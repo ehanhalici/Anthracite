@@ -1,6 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/editing/doc_source_edit.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
@@ -15,7 +16,13 @@ staload "ui_workspace/tabs/ui_tab.sats"
 fun failed(): int = anth_die_int()
 
 fun bytes(s: string): Buf = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), i: int(j), b: !BufN(c), s: string): void =

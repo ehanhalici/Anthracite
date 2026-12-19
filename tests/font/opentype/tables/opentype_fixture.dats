@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -73,7 +74,13 @@ in
 end
 
 implement ot_fixture_words(s) = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val sn = bufn_make(max(n, 1))
     var b = buf_make(n + 8)
 in

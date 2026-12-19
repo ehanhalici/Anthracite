@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -50,7 +51,13 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
     end
 
 fun fixture(value: string): ScalarText = let
-    val size = strlen_sz(value)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(value)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     var input = buf_make(size + 1)
     val () = buf_append(input, c_str_ptr(value), size)
     val cap = size + 1

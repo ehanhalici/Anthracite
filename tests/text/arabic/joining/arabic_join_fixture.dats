@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
@@ -30,7 +31,13 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): v
         ()
 
 implement arabic_test_bytes(source) = let
-    val size = strlen_sz(source)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(source)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val b = bufn_make(max(size, 1))
 in
     let

@@ -91,20 +91,20 @@ fun scan_token{n,e,p:nat | p <= e; e <= n}(
     p: int(p),
     token: string
 ): bool = let
-    val measured = strlen_fit(token)
-    val k = measured.length
+    val k = strlen_of(token)
 in
-    if not(measured.fits) then
-        false
-    else if p + k > e then
-        false
-    else if p + k < e then (
-        if token_delim(bufn_get(b, p + k)) then
-            token_match(b, p, token, 0, k)
-        else
+    if strlen_fits(k) then
+        if p + k > e then
             false
-    ) else
-        token_match(b, p, token, 0, k)
+        else if p + k < e then (
+            if token_delim(bufn_get(b, p + k)) then
+                token_match(b, p, token, 0, k)
+            else
+                false
+        ) else
+            token_match(b, p, token, 0, k)
+    else
+        false
 end
 
 (* Word i of an owned table: the table grows to hold it first, so the store is proven. *)

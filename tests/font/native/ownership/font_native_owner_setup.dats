@@ -1,6 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_asset_files.hats"
+staload "foundation/arith.sats"
 
 fun copy{c,n,i:nat} .<n>. (left: int(n), s: string, b: !BufN(c), index: int(i)): void =
     if left = 0 then
@@ -50,7 +51,13 @@ end
 
 fun loaded(r: !Rend, assets: !NativeTextAssets): Nat = let
     val text = "Ş İ بَّ"
-    val size = strlen_sz(text)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(text)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(size, 1))
 in
     let

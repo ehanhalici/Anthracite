@@ -64,8 +64,15 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
             fold@(a)
         end
 
-fun label_px(f: !Font, r: !Rend, text: string): PxNat =
-    font_width(f, r, c_str_ptr(text), strlen_sz(text))
+(* A label too long to be a size (os/cstr.sats) takes no width. *)
+fun label_px(f: !Font, r: !Rend, text: string): PxNat = let
+    val n = strlen_of(text)
+in
+    if strlen_fits(n) then
+        font_width(f, r, c_str_ptr(text), n)
+    else
+        0
+end
 
 fun side_btn_width(): PxNat = UI_TOPBAR_ICON_SZ
 

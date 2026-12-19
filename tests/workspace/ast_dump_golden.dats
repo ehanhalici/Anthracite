@@ -15,7 +15,15 @@ staload "ui_workspace/common/ui_common.sats"
 #define DUMP_BYTES 4096
 fun dump(text: string): Buf = let
     var d: Doc = doc_open()
-    val () = doc_insert(d, c_str_ptr(text), strlen_sz(text))
+    val () =
+        (let
+            val n = strlen_of(text)
+        in
+            if strlen_fits(n) then
+                doc_insert(d, c_str_ptr(text), n)
+            else
+                ()
+        end)
     val () = ast_parse_all(d)
     var out: Buf = buf_make(DUMP_BYTES)
     val () = ast_dump(d, out)

@@ -68,7 +68,15 @@ fun note_state(pf: !Ingress | path: string):<1> NoteState =
 fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
     var dvfs: Doc = doc_open()
     val text = "vfs test content\n"
-    val () = doc_insert(dvfs, c_str_ptr(text), strlen_sz(text))
+    val () =
+        (let
+            val n = strlen_of(text)
+        in
+            if strlen_fits(n) then
+                doc_insert(dvfs, c_str_ptr(text), n)
+            else
+                ()
+        end)
     val disk_path = selftest_fixture_path(root, "vfs.txt")
     val p = buf_cstr(disk_path)
     val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
@@ -260,16 +268,24 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font):<1> void = let
     val () = platform_dimensions(p, w, h)
     val () = rend_begin(r, w, h)
     val () = rend_rect(r, 0, 0, w, h, col_bg())
-    (* The drawn width carries no meaning for the selftest title. *)
-    val () = seen_int(font_draw(
-        f,
-        r,
-        SELFTEST_TITLE_X,
-        SELFTEST_TITLE_Y,
-        c_str_ptr(SELFTEST_TITLE),
-        strlen_sz(SELFTEST_TITLE),
-        col_text()
-    ))
+    val () =
+        (let
+            val n = strlen_of(SELFTEST_TITLE)
+        in
+            if strlen_fits(n) then
+                (* The drawn width carries no meaning for the selftest title. *)
+                seen_int(font_draw(
+                    f,
+                    r,
+                    SELFTEST_TITLE_X,
+                    SELFTEST_TITLE_Y,
+                    c_str_ptr(SELFTEST_TITLE),
+                    n,
+                    col_text()
+                ))
+            else
+                ()
+        end)
     val () = rend_flush(r)
     val () = plat_swap(p)
 in

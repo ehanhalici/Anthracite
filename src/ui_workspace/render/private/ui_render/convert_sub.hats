@@ -87,7 +87,7 @@ fn convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     else let
         val sym = math_cmd_lookup(buffer_c_string(cbuf))
         val () =
-            if igt(strlen_sz(sym), 0) then
+            if not(cstr_is_empty(sym)) then
                 buffer_append_string(out, sym)
             else
                 buffer_append_string(out, buffer_c_string(cbuf))

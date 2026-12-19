@@ -9,6 +9,7 @@ staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -21,7 +22,13 @@ staload "data_text/bidi/bidi_status.sats"
 staload "text/bidi/bidi_fixture.sats"
 
 fun fixture(value: string): ScalarText = let
-    val size = strlen_sz(value)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(value)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     var source = buf_make(size + 1)
     val () = buf_append(source, c_str_ptr(value), size)
     val text = bidi_fixture_text(source, 0, size)

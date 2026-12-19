@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
@@ -15,7 +16,13 @@ staload "text/normalization/normalization_contracts.sats"
 fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 
 fun fixture(value: string): ScalarText = let
-    val size = strlen_sz(value)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(value)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     var bytes = buf_make(size + 1)
     val () = buf_append(bytes, c_str_ptr(value), size)
     val result = text_decode(bytes, size)

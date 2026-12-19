@@ -4,6 +4,7 @@ staload "foundation/doc_pixel.sats"
 staload "os/fs.sats"
 staload "os/fs_buf.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "core_runtime/workers.sats"
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
@@ -63,7 +64,13 @@ fun is_selection_rgb{c,i:nat}(image: !BufN(c), i: int(i)): bool =
 extern fun native_visual_layout_cases(f: !Font, r: !Rend): Nat = "ext#native_visual_layout_cases"
 
 fun bytes(s: string): Buf = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
@@ -200,10 +207,15 @@ fun projected{b:bool}(state: !option_vt(VisualRows, b)): Nat =
     | Some_vt(rows) => let
             val+ VisualRows(text, map, lines, data, n, key, plans) = rows
             val expected = "İŞ Başlık\n"
-            val length = strlen_sz(expected)
         in
-            test_miss(ieq(buf_len(text), length)
-                andalso test_text_token_is(text, 0, length, expected))
+            test_miss(let
+                val length = strlen_of(expected)
+            in
+                if strlen_fits(length) then
+                    ieq(buf_len(text), length) andalso test_text_token_is(text, 0, length, expected)
+                else
+                    false
+            end)
         end
 
 fun markdown(f: !Font, r: !Rend): Nat = let
@@ -1872,7 +1884,15 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = font_set_px(f, 20)
     var d: Doc = doc_open()
     val s = "# Big Heading\nnormal **bold**\n"
-    val () = doc_insert(d, c_str_ptr(s), strlen_sz(s))
+    val () =
+        (let
+            val n = strlen_of(s)
+        in
+            if strlen_fits(n) then
+                doc_insert(d, c_str_ptr(s), n)
+            else
+                ()
+        end)
     val () = doc_set_cursor_active(d, true)
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
@@ -2026,7 +2046,15 @@ fun deferred_text(d: &Doc >> Doc, lines: int): void = let
                     "\t    Girintili uzun bir paragraf satırı **kalın** sözcüklerle sarıldığında alt satırları aynı girintiden başlamalıdır ki işçi yolu da denensin.\n"
                 else
                     "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
-            val () = doc_insert(d, c_str_ptr(s), strlen_sz(s))
+            val () =
+                (let
+                    val n = strlen_of(s)
+                in
+                    if strlen_fits(n) then
+                        doc_insert(d, c_str_ptr(s), n)
+                    else
+                        ()
+                end)
         in
             go(left - 1, d, i + 1)
         end

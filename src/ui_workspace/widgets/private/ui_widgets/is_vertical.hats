@@ -495,8 +495,16 @@ implement ui_divider(r, x, y, len, is_vert) =
     else
         rend_rect(r, x, y, len, 1, col_line())
 
-implement ui_badge(f, r, x, y, s, bg_col, text_col) = let
-    val n = strlen_sz(s)
+fn badge_sized(
+    f: !Font,
+    r: !Rend,
+    x: UiX,
+    y: UiY,
+    s: string,
+    n: Sz,
+    bg_col: uint,
+    text_col: uint
+):<1> void = let
     val tw = font_width(f, r, c_str_ptr(s), n)
     val bw = arith_add(tw, 14)
     val bh = font_line_h(f) + 2
@@ -504,4 +512,14 @@ implement ui_badge(f, r, x, y, s, bg_col, text_col) = let
     val () = rend_rrect_ex(r, x, y, bw, bh, rad, rad, rad, rad, bg_col, bg_col, 1, col_line(), 1)
     val () = draw_s(f, r, arith_add(x, 7), y + 1, s, text_col)
 in
+end
+
+(* A badge text too long to be a size (os/cstr.sats) draws no badge. *)
+implement ui_badge(f, r, x, y, s, bg_col, text_col) = let
+    val n = strlen_of(s)
+in
+    if strlen_fits(n) then
+        badge_sized(f, r, x, y, s, n, bg_col, text_col)
+    else
+        ()
 end

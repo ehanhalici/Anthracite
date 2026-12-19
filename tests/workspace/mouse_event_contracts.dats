@@ -151,9 +151,12 @@ fun number_is(a: !App, which: Number, n: int, name: string): int =
     expect(name, number_matches(number_of(a, which), n, name))
 
 fun is_text(b: !Buf, s: string): bool = let
-    val n = strlen_sz(s)
+    val n = strlen_of(s)
 in
-    ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
+    if strlen_fits(n) then
+        ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
+    else
+        false
 end
 
 (* Whether b holds s; when not, the text found is printed with the case. *)

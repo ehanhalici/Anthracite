@@ -967,6 +967,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   uzunluk `size_t` olarak okunur ve `SZ_MAX` ile karşılaştırılır; sınırı aşan dize görünür biçimde reddedilir
   (günlük satırı + çağıranın ret yolu), sığan uzunluk tipte `[n:nat | n <= SZ_MAX] int(n)` döner. Yeni C değer
   güveni yok: C yalnız `strlen`'i verir, sınır ATS tarafında sınanır. Ulaşılabilir girdide davranış aynı.
+  Kapanış (A9, 2026-12-19): "görünür ret" günlük satırıyla değil tipte: `strlen_of` sonucu
+  `StrlenResult` (sığan `Sz` ya da `SZ_MAX + 1`; boyut olarak ancak `strlen_fits` dalında kullanılır), her
+  çağıran sığmayan kolu kendi ret yoluna bağlar; sessiz 0 yok, yeni günlük yok, kabuğa taşıma yok
+  (ayrıntı aşağıda "`strlen_of` sonuç tipi").
 - **Bağlam eylemi konumu tipli (A9, 2026-12-19):** `OtContextAction.position` `natLte(65535)`
   (değer `ot_u16_row` ile okunan 16 bitlik sözcük); `glyph_context_arena_node` dizini `Nat` alıyor.
   Kalkan `reason=negative_index` günlüğü ulaşılamazdı: tek kaynak çağıran
@@ -1127,6 +1131,27 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `a + b`'yi yakaladığını sınıyor. `buf_append_at` uygulamada kullanılmıyordu: `mem.sats`/`mem.dats`'tan
   silindi, aynı günlük metniyle `tests/memory/buf_append_at_contracts.dats` içinde `buf_index_borrow` +
   `bufn_capacity` + `buf_append_range` üzerine yazıldı. Uygulamanın davranışı aynı.
+- **`strlen_of` sonuç tipi (A9, 2026-12-19):** `os/cstr.sats`'ta `StrlenFit` kaydı, `strlen_fit` ve
+  sığmayan dizede sessizce 0 veren `strlen_sz` kalktı; tek uzunluk yüzü `strlen_of` (makro, aynı
+  `SZ_MAX` karşılaştırması) `StrlenResult = [n:nat | n <= SZ_MAX + 1] int(n)` döndürür: sığan
+  uzunluk ya da sığmayan dize için `STRLEN_TOO_LONG` (`SZ_MAX + 1`, her boyutun bir ötesi; eksi değer
+  ve denetimli aritmetik yok). Değer ancak `strlen_fits(n)` (`n <= SZ_MAX`) dalında boyut (`Sz`)
+  olarak kullanılabilir, ret değeri uzunluk sanılamaz; çağıran `else` kolunda kendi ret yolunu yazar. Önce
+  `datavtype StrlenResult = StrlenFits of Sz | StrlenTooLong of ()` denendi: kurucu kutulu olduğu için
+  her çağrı bir yığın hücresi ayırıyordu ve `performance_budgets` boşta kare `heap_allocs max=1 limit=0`
+  ile düştü; düz, indeksli tamsayı ayırmasız aynı iki durumu taşır. Genel bir monad yok. Uzunluğa değil
+  yalnız boşluğa bakan çağıranlar (`igt(strlen_sz(x), 0)`, `ile/ieq(.., 0)`; 26 yer) uzunluk ölçmez:
+  `cstr_is_empty` (`c_str_byte(s, 0) = 0`, yeni C güveni yok), bu yüzden sığmama sorusu onlarda doğmaz.
+  Kalan çağıranlar iki kolu açıkça yazar (`strlen_of` src 41, tools 1, tests 52; önce
+  `strlen_sz`/`strlen_fit` src 76, tools 1, tests 57); ortak `strlen_or(s, fallback)` yazılmadı (sessiz
+  yutmanın adlı hâli olurdu). Ulaşılamaz kolun (2^30 baytlık C dizesi) yeni davranışı, çağıranın var
+  olan ret yolu: belge/sekme ekleme ve sarma hiçbir şey yapmaz (`md_wrap` sekmeleri eşitlemeden olduğu
+  gibi döner), genişlik 0, çizim yok (rozet hiç çizilmez), yol/belirteç/etiket eşleşmesi `false`,
+  Markdown yolu değil, OpenType etiketi değil (`None_vt`), yerel varlık kökü `NativeAssetsRejected`
+  (4000 bayt sınırı koluyla aynı) ve yol birleştirme `rejected()`, arama önbelleği `CacheSkip`/saklamaz,
+  yazı tipi kaynak yolu boş, boşluk sorusunda sığmayan dize artık boş değil sayılır (eskiden boş).
+  Testlerde sığmayan fikstür boş girdi olur ve beklentisi düşer, denetimler `false`/`test_miss` verir.
+  Ulaşılabilir her girdide davranış ve günlük bit bit aynı; yeni günlük yok, kabuğa taşıma yok.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

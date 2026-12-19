@@ -240,7 +240,7 @@ taşınmamış dosyalar
 Duvarın bilinen açıkları (henüz taşınmadı): `os/diag.sats` (günlük yazma) ve
 `os/selftest_fixture.sats` (selftest fixture dizini ve `ANTHRACITE_CONFIG_DIR`) ham yüz
 listesinde değildir; `core_platform/platform.sats`'taki `plat_wait` / `plat_pending`
-(X bağlantısında bekleme ve bekleyen olay sayısı) `Ingress` istemez. Saf C dize/sayı yardımcıları (`c_strlen_size`, `c_strcmp`, `c_str_byte`,
+(X bağlantısında bekleme ve bekleyen olay sayısı) `Ingress` istemez. Saf C dize/sayı yardımcıları (`c_strlen_size` ve onu sınayan `strlen_of`/`strlen_fits`, `cstr_is_empty`, `c_strcmp`, `c_str_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 

@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
@@ -30,7 +31,13 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), source: string, b: !BufN(c), i: int(i))
         ()
 
 implement nominal_test_bytes(source) = let
-    val length = strlen_sz(source)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val length =
+        (let
+            val k = strlen_of(source)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(length, 1))
 in
     let

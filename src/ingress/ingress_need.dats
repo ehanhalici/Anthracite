@@ -96,7 +96,7 @@ fun sniff_image(path: string): Sniffed =
 fun has_shadow(path: string): bool = let
     val vfs = buf_make(VFS_PATH_BYTES)
     val vp = vfs_of(path, vfs)
-    val shadow = igt(strlen_sz(vp), 0) andalso ieq(fs_exists(vp), 1)
+    val shadow = not(cstr_is_empty(vp)) andalso ieq(fs_exists(vp), 1)
     val () = buf_free(vfs)
 in
     shadow
@@ -174,7 +174,7 @@ fun base_path_of(path: string): Buf = let
     var out: Buf = buf_make(VFS_PATH_BYTES)
     val () = buf_push_cstr(out, vp)
     val () =
-        if igt(strlen_sz(vp), 0) then
+        if not(cstr_is_empty(vp)) then
             buf_push_cstr_range(out, ".base", 0, 5)
         else
             ()
@@ -236,13 +236,13 @@ in
 end
 
 fun write_shadow(path: string, b: !Buf): bool =
-    if ile(strlen_sz(path), 0) then
+    if cstr_is_empty(path) then
         false
     else let
         val vfs = buf_make(VFS_PATH_BYTES)
         val vp = vfs_of(path, vfs)
         val ok = (
-            if igt(strlen_sz(vp), 0) then
+            if not(cstr_is_empty(vp)) then
                 note_write(vp, b)
             else
                 false
@@ -254,7 +254,7 @@ fun write_shadow(path: string, b: !Buf): bool =
 
 (* The note itself, then its unsaved copy is removed (a failed removal is reported). *)
 fun write_physical(path: string, b: !Buf): bool =
-    if ile(strlen_sz(path), 0) then
+    if cstr_is_empty(path) then
         false
     else let
         var seconds: lint = 0L
@@ -270,7 +270,7 @@ fun write_physical(path: string, b: !Buf): bool =
         val vfs = buf_make(VFS_PATH_BYTES)
         val vp = vfs_of(path, vfs)
         val ul = (
-            if igt(strlen_sz(vp), 0) andalso ieq(fs_exists(vp), 1) then
+            if not(cstr_is_empty(vp)) andalso ieq(fs_exists(vp), 1) then
                 fs_unlink(vp)
             else
                 0

@@ -32,9 +32,16 @@ in
     if v < 32 then ~1 else if v > 126 then ~1 else v
 end
 
+(* A string too long to be a size (os/cstr.sats) is no tag. *)
+fn four_bytes(text: string):<> bool = let
+    val n = strlen_of(text)
+in
+    if strlen_fits(n) then n = 4 else false
+end
+
 (* The word of four printable bytes: at most 126 * 2^24 + ... < 2^31, a proven sum. *)
 implement ot_tag_of_string(text) =
-    if strlen_sz(text) != 4 then
+    if not(four_bytes(text)) then
         None_vt()
     else let
         val a = printable(c_str_byte(text, 0))

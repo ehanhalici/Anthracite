@@ -17,7 +17,13 @@ staload "data_text/normalization/normalization_graph.sats"
 staload "data_text/normalization/normalization_graph_build.sats"
 
 fun bytes(value: string): Buf = let
-    val size = strlen_sz(value)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(value)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     var result = buf_make(size + 1)
     val () = buf_append(result, c_str_ptr(value), size)
 in

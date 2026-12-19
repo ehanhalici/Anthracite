@@ -180,8 +180,20 @@ fn delete_selection(d: &Doc >> Doc):<1> void =
     else
         ()
 
-fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> void =
-    doc_wrap(d, open_mark, strlen_sz(open_mark), close_mark, strlen_sz(close_mark))
+(* A mark too long to be a size (os/cstr.sats) wraps nothing. *)
+fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> void = let
+    val o = strlen_of(open_mark)
+in
+    if strlen_fits(o) then (let
+        val c = strlen_of(close_mark)
+    in
+        if strlen_fits(c) then
+            doc_wrap(d, open_mark, o, close_mark, c)
+        else
+            ()
+    end) else
+        ()
+end
 
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
 fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int):<1> bool =
@@ -284,9 +296,14 @@ fn run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void =
         wrap_selection(d, ITALIC_MARK, ITALIC_MARK)
     else if is_cmd(cmd, CMD_WRAP_WIKILINK) then
         wrap_selection(d, WIKILINK_OPEN, WIKILINK_CLOSE)
-    else if is_cmd(cmd, CMD_INDENT) then
-        doc_insert(d, c_str_ptr(INDENT_TEXT), strlen_sz(INDENT_TEXT))
-    else
+    else if is_cmd(cmd, CMD_INDENT) then let
+        val n = strlen_of(INDENT_TEXT)
+    in
+        if strlen_fits(n) then
+            doc_insert(d, c_str_ptr(INDENT_TEXT), n)
+        else
+            ()
+    end else
         ()
 
 fn run_edit_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void =

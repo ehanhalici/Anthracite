@@ -205,7 +205,7 @@ fn embedded_entries_ok{c:nat}(names: &Buf >> _, meta: &Buf >> _, c: int(c)):<1> 
     val () = buf_unindex_var(names)
 in
     records
-        andalso (ieq(strlen_sz(embedded_font_default_ref()), 0)
+        andalso (cstr_is_empty(embedded_font_default_ref())
             orelse ige(embedded_font_find(embedded_font_default_ref()), 0))
 end
 

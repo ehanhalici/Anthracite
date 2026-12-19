@@ -16,6 +16,16 @@ staload "foundation/pixel.sats"
 (* A label's width is a screen coordinate (font_width), so a row's width, the label plus its paddings,
    is a sum of screen coordinates. *)
 
+(* A label too long to be a size (os/cstr.sats) takes no width. *)
+fn label_px(f: !Font, r: !Rend, text: string):<1> PxNat = let
+    val n = strlen_of(text)
+in
+    if strlen_fits(n) then
+        font_width(f, r, c_str_ptr(text), n)
+    else
+        0
+end
+
 fn nat_max{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c >= a; c >= b; c == a || c == b] int(c) =
     if a > b then a else b
 
@@ -47,7 +57,7 @@ fun measure_var_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
         best
     else let
         val lbl = menu_var_label(mv, i)
-        val tw = font_width(f, r, c_str_ptr(lbl), strlen_sz(lbl))
+        val tw = label_px(f, r, lbl)
         val opens_sub = not(is_sub_none(menu_var_submenu(mv, i)))
         val pr = menu_pad_r(toggle_of(opens_sub orelse is_on(var_has_mark(mv))))
         val rw = tw + UI_MENU_PAD_L + pr
@@ -70,7 +80,7 @@ fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
         best
     else let
         val lbl = menu_sub_label(sub, i)
-        val tw = font_width(f, r, c_str_ptr(lbl), strlen_sz(lbl))
+        val tw = label_px(f, r, lbl)
         val rw = tw + UI_MENU_PAD_L + UI_MENU_PAD_R
     in
         measure_sub_w_m(rem - 1, f, r, sub, i + 1, nat_max(best, rw))

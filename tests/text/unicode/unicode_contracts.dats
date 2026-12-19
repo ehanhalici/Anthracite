@@ -8,12 +8,19 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
 fun fixture_bytes(value: string): Buf = let
-    val size = strlen_sz(value)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val size =
+        (let
+            val k = strlen_of(value)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     var bytes = buf_make(size + 1)
     val () = buf_append(bytes, c_str_ptr(value), size)
 in

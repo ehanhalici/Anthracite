@@ -462,9 +462,12 @@ in
 end
 
 fn link_path_prefix(path: !Buf, token: string):<1> bool = let
-    val length = strlen_sz(token)
+    val length = strlen_of(token)
 in
-    ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
+    if strlen_fits(length) then
+        ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
+    else
+        false
 end
 
 fn embed_external_path(path: !Buf):<1> bool =

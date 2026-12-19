@@ -27,9 +27,12 @@ fun valid(b: !Buf): bool =
         end
 
 fun matches(b: !Buf, expected: string): bool = let
-    val length = strlen_sz(expected)
+    val length = strlen_of(expected)
 in
-    ieq(buf_len(b), length) andalso test_text_token_is(b, 0, length, expected) andalso valid(b)
+    if strlen_fits(length) then
+        ieq(buf_len(b), length) andalso test_text_token_is(b, 0, length, expected) andalso valid(b)
+    else
+        false
 end
 
 fun check(source: string, expected: string): int = let

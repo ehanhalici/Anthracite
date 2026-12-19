@@ -82,13 +82,16 @@ implement native_asset_path(location, kind) = let
         case+ path.root of
         | GeneratedAssetRoot() => location.generated
         | SourceAssetRoot() => location.source
-    val root_size = strlen_fit(root)
     val size = sz2i(string1_length(path.name))
 in
-    if root_size.fits then
-        joined(root, path.name, root_size.length, size)
-    else
-        rejected()
+    let
+        val root_size = strlen_of(root)
+    in
+        if strlen_fits(root_size) then
+            joined(root, path.name, root_size, size)
+        else
+            rejected()
+    end
 end
 
 implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}

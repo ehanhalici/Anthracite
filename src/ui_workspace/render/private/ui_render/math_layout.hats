@@ -791,7 +791,7 @@ fn mnamed_flat{nD1,tD1:nat}{l:nat | l <= 6}{ce:int}(
                 matom_str(f, r, sym, cs, paint)
     in
         mitem_of(ce, bx, (if ieq(code, 9) then 1 else 2))
-    end else if igt(strlen_sz(sym), 0) then
+    end else if not(cstr_is_empty(sym)) then
         mitem_of(ce, matom_str(f, r, math_font_safe(sym), c, paint), 0)
     else
         mitem_of(ce, matom_str(f, r, name, c, paint), 0)

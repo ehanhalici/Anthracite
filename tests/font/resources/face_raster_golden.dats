@@ -90,8 +90,14 @@ fun print_path(path: !Buf): void = let
 in
     if n = 0 then
         print!(" none")
-    else
-        print!(" ", n - strlen_sz(c_argv(1)))
+    else (let
+        val k = strlen_of(c_argv(1))
+    in
+        if strlen_fits(k) then
+            print!(" ", n - k)
+        else
+            print!(" none")
+    end)
 end
 
 fun print_paths(f: !Font): void = let

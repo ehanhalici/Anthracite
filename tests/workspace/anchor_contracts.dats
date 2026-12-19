@@ -5,11 +5,18 @@
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
 
 fun bytes(text: string): Buf = let
-    val length = strlen_sz(text)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val length =
+        (let
+            val k = strlen_of(text)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(length, 1))
 
     fun fill{c,n,i:nat} .<n>. (left: int(n), b: !BufN(c), i: int(i)): void =

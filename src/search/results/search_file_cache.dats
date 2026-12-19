@@ -101,8 +101,14 @@ fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
     else
         true
 
-fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool =
-    ieq(m, strlen_sz(path)) andalso same_text(b, m, path, 0)
+fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool = let
+    val n = strlen_of(path)
+in
+    if strlen_fits(n) then
+        ieq(m, n) andalso same_text(b, m, path, 0)
+    else
+        false
+end
 
 fn copy_of(b: !Buf):<1> Buf = let
     val () = buf_index_borrow(b)
@@ -308,23 +314,24 @@ implement search_file_cache_lookup(cache, path, now, limit) =
         CacheSkip()
     else if now.length > g0int2int_int_lint(limit) then
         CacheSkip()
-    else let
-        (* a path too long to be a size (os/cstr.sats) is no path of any buffer *)
-        val measured = strlen_fit(path)
+    else (
+    (* a path too long to be a size (os/cstr.sats) is no path of any buffer *)
+    let
+        val n = strlen_of(path)
     in
-        if measured.fits then (
-            case+ cached(cache, path, measured.length, now) of
+        if strlen_fits(n) then (
+            case+ cached(cache, path, n, now) of
             | ~Some_vt(data) => CacheHit(data)
             | ~None_vt() => CacheMiss()
         ) else
             CacheSkip()
-    end
+    end)
 
 implement search_file_cache_keep(cache, path, now, data) = let
-    val measured = strlen_fit(path)
+    val n = strlen_of(path)
 in
-    if measured.fits then
-        keep(cache, path, measured.length, now, data)
+    if strlen_fits(n) then
+        keep(cache, path, n, now, data)
     else
         ()
 end

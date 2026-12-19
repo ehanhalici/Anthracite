@@ -1,5 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "support/test_text_scan.hats"
+staload "foundation/arith.sats"
 
 fun marks_fixture_failed(): int = anth_die_int()
 
@@ -35,7 +36,13 @@ fun words{d,n,i:nat} .<n>. (
         index
 
 implement marks_test_words(source) = let
-    val length = strlen_sz(source)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val length =
+        (let
+            val k = strlen_of(source)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(length, 1))
 in
     let

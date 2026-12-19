@@ -1,6 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "foundation/arith.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
@@ -10,7 +11,13 @@ staload "data_font/private/font_native_owner.sats"
 staload "data_font/resources/font_owner.sats"
 
 fun bytes(s: string): Buf = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =

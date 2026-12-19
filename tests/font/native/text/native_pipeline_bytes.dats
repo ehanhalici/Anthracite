@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+staload "foundation/arith.sats"
 
 fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i)): void =
     if left = 0 then
@@ -11,7 +12,13 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
         ()
 
 implement pipeline_bytes(text) = let
-    val n = strlen_sz(text)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(text)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 in
     let

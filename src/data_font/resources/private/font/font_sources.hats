@@ -11,7 +11,14 @@ fun append_text{n:nat}(b: &Buf >> _, text: string, n: int(n)):<1> void =
 fun replace_text(b: &Buf >> _, text: string):<1> void = let
     val () = buf_clear(b)
 in
-    append_text(b, text, strlen_sz(text))
+    let
+        val n = strlen_of(text)
+    in
+        if strlen_fits(n) then
+            append_text(b, text, n)
+        else
+            ()
+    end
 end
 
 (* The process-wide counter starts at 0 and counts up; it goes negative only after 2^31 loads. That

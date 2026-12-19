@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
@@ -26,7 +27,13 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), b: !BufN(c), s: string, i: int(i)): void =
         ()
 
 fun fixture(s: string): DecodeResult = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 in
     let
@@ -98,7 +105,12 @@ fun check(
                 else
                     ()
         in
-            (errors + (test_miss(ieq(strlen_sz(want), (n + 1)))))
+            (errors
+                + (test_miss(let
+                    val k = strlen_of(want)
+                in
+                    if strlen_fits(k) then ieq(k, n + 1) else false
+                end)))
         end
 
 implement line_contract_units(map, width, category, db) = let

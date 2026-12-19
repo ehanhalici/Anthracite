@@ -58,7 +58,15 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val lh = font_line_h(f)
     var d: Doc = doc_open()
     val txt = "# Big Heading\nnormal **bold** text\n"
-    val () = doc_insert(d, c_str_ptr(txt), strlen_sz(txt))
+    val () =
+        (let
+            val n = strlen_of(txt)
+        in
+            if strlen_fits(n) then
+                doc_insert(d, c_str_ptr(txt), n)
+            else
+                ()
+        end)
     val () = doc_set_cursor_active(d, true)
     val () = doc_set_caret_move(d, 15)
     var cache: Cache = cache_empty();
@@ -392,7 +400,7 @@ fun chk_var_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
         true
     else let
         val lbl = menu_var_label(mv, i)
-        val tw = font_width(fnt, r, c_str_ptr(lbl), strlen_sz(lbl))
+        val tw = label_px(fnt, r, lbl)
         val has_sub = not(is_sub_none(menu_var_submenu(mv, i)))
         val pr = (
             if has_sub then
@@ -430,7 +438,7 @@ fun chk_sub_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
         true
     else let
         val lbl = menu_sub_label(sub, i)
-        val tw = font_width(fnt, r, c_str_ptr(lbl), strlen_sz(lbl))
+        val tw = label_px(fnt, r, lbl)
         val fits = ile(arith_add(UI_MENU_PAD_L, arith_add(tw, UI_MENU_PAD_R)), sw)
         val ry = arith_add(100, menu_sub_row_y(sub, i))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
@@ -481,8 +489,7 @@ in
     rows_ok andalso vp1 andalso vp2 andalso vp3
 end
 
-fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool = let
-    val slen = strlen_sz(s)
+fun chk_fit_sized(fnt: !Font, r: !Rend, s: string, slen: Sz, max_w: int): bool = let
     val fit_n = ui_fit_str_bytes(fnt, r, c_str_ptr(s), slen, max_w)
     val fw =
         if igt(fit_n, 0) then
@@ -491,6 +498,16 @@ fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool = let
             0
 in
     ige(fit_n, 0) andalso ile(fit_n, slen) andalso ile(fw, max_w)
+end
+
+(* A string too long to be a size (os/cstr.sats) fails the check. *)
+fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool = let
+    val slen = strlen_of(s)
+in
+    if strlen_fits(slen) then
+        chk_fit_sized(fnt, r, s, slen, max_w)
+    else
+        false
 end
 
 fun chk_fit_str_all_w(fnt: !Font, r: !Rend, s: string): bool =
@@ -511,21 +528,26 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
         val tw = tab_box_w(800, arith_sub(21, rem))
         val text_w = arith_sub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
-        val tlen = strlen_sz(title)
         val ell_w = font_width(fnt, r, c_str_ptr("…"), 3)
-        val fit_ok =
-            if igt(text_w, ell_w) then let
-                val fit_n =
-                    ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, arith_sub(text_w, ell_w))
-                val fw =
-                    if igt(fit_n, 0) then
-                        font_width(fnt, r, c_str_ptr(title), fit_n)
-                    else
-                        0
-            in
-                sum_at_most(fw, ell_w, text_w)
-            end else
-                true
+        val fit_ok = let
+            val tlen = strlen_of(title)
+        in
+            if strlen_fits(tlen) then
+                if igt(text_w, ell_w) then let
+                    val fit_n =
+                        ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, arith_sub(text_w, ell_w))
+                    val fw =
+                        if igt(fit_n, 0) then
+                            font_width(fnt, r, c_str_ptr(title), fit_n)
+                        else
+                            0
+                in
+                    sum_at_most(fw, ell_w, text_w)
+                end else
+                    true
+            else
+                false
+        end
         (* 8 + text_w <= tw - 22 *)
         val sep_ok = sum_at_most(text_w, 30, tw)
     in
@@ -559,11 +581,8 @@ fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
     val m1 = "Düzenle"
     val m2 = "Okuma"
     val mode_ok =
-        ile(arith_add(28, arith_add(font_width(fnt, r, c_str_ptr(m1), strlen_sz(m1)), 8)), mw)
-            andalso ile(
-                arith_add(28, arith_add(font_width(fnt, r, c_str_ptr(m2), strlen_sz(m2)), 8)),
-                mw
-            )
+        ile(arith_add(28, arith_add(label_px(fnt, r, m1), 8)), mw)
+            andalso ile(arith_add(28, arith_add(label_px(fnt, r, m2), 8)), mw)
     val fit_ok =
         chk_fit_str_all_w(fnt, r, "Madde işaretli liste")
             andalso chk_fit_str_all_w(fnt, r, "[x] İşaretli liste")

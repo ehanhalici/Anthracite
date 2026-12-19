@@ -12,6 +12,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "os/fs.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
@@ -35,7 +36,13 @@ typedef Cluster = @{
 }
 
 fun bytes(s: string): Buf = let
-    val n = strlen_sz(s)
+    (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
+    val n =
+        (let
+            val k = strlen_of(s)
+        in
+            if strlen_fits(k) then k else 0
+        end): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
