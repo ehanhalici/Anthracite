@@ -48,7 +48,7 @@ fn reject_present(
     kind: string,
     why: ConfReason,
     fallback: string
-):<1> void =
+):<!wrt> void =
     if reason_absent(why) then
         ()
     else
@@ -58,7 +58,7 @@ fn px_refused(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-):<1> Option_vt(FontPx) = let
+):<!wrt> Option_vt(FontPx) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
     None_vt()
@@ -70,7 +70,7 @@ fn px_checked{v:int}(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-):<1> Option_vt(FontPx) =
+):<!wrt> Option_vt(FontPx) =
     if v >= FONT_MIN then (
         if v <= FONT_MAX then
             Some_vt(v)
@@ -85,7 +85,7 @@ fn px_value{v:int}(
     kind: string,
     fallback: string,
     fb: FontPx
-):<1> FontPx =
+):<!wrt> FontPx =
     case+ px_checked(v, rj, kind, fallback) of
     | ~Some_vt(px) => px
     | ~None_vt() => fb
@@ -153,7 +153,7 @@ fn sidew_refused(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-):<1> Option_vt(SideW) = let
+):<!wrt> Option_vt(SideW) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
     None_vt()
@@ -165,7 +165,7 @@ fn sidew_checked{v:int}(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-):<1> Option_vt(SideW) =
+):<!wrt> Option_vt(SideW) =
     if v >= SIDE_MIN then (
         if v <= PX_MAX_VALUE then
             Some_vt(v)
@@ -185,7 +185,7 @@ in
     session_fallback_sidew()
 end
 
-fn sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string):<1> SideW =
+fn sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string):<!wrt> SideW =
     case+ sidew_checked(v, rj, kind, "session_fallback_sidew") of
     | ~Some_vt(w) => w
     | ~None_vt() => session_fallback_sidew()
