@@ -1,8 +1,8 @@
 (* The size limits of the document and its tables, at the size where each one starts:
 
-   - no argument: a Markdown table of 70 columns. The projection pads the cells of the first 64
-     columns (visual_projection TABLE_COLUMNS) to the widest cell of their column; a column past
-     64 keeps no width, so its cells are drawn as written. Nothing is logged.
+   - no argument: a Markdown table of 70 columns. The projection keeps a width for every column of
+     the table (an array made for the table's own column count, no fixed column limit), so all 70
+     columns are padded to the widest cell of their column and none is cut.
    - one argument: an insertion of 2^30 bytes (one past the text limit SZ_MAX = 2^30 - 1) ends the
      process before a byte is copied (mem capacity_refused, requested=1073741825);
    - two arguments: an insertion of I32_MAX bytes, the same (requested=2147483647).
@@ -21,7 +21,6 @@ staload "ui_workspace/common/ui_common.sats"
 #include "support/test_text_scan.hats"
 
 macdef TABLE_COLUMN_COUNT = 70
-macdef PADDED_COLUMNS = 64
 
 fun proj_key(): VisualKey =
     @{
@@ -82,17 +81,13 @@ fun repeat{k:nat} .<k>. (b: &Buf >> _, k: int(k), piece: string): void =
     end else
         ()
 
-(* The projection today: the 64 first columns padded to "wide" (and their delimiter cells drawn
-   as six rules), the 6 columns past 64 drawn as written ("h", and an empty delimiter cell). *)
+(* The projection: every column padded to "wide" (and its delimiter cell drawn as six rules). *)
 fun table_expected(): Buf = let
     var b = buf_make(0)
-    val rest = TABLE_COLUMN_COUNT - PADDED_COLUMNS
     val () = buffer_append_string(b, "│")
-    val () = repeat(b, PADDED_COLUMNS, " h    │")
-    val () = repeat(b, rest, " h │")
+    val () = repeat(b, TABLE_COLUMN_COUNT, " h    │")
     val () = buffer_append_string(b, "\n│")
-    val () = repeat(b, PADDED_COLUMNS, "──────│")
-    val () = repeat(b, rest, "│")
+    val () = repeat(b, TABLE_COLUMN_COUNT, "──────│")
     val () = buffer_append_string(b, "\n│")
     val () = repeat(b, TABLE_COLUMN_COUNT, " wide │")
     val () = buffer_append_string(b, "\n")

@@ -105,7 +105,6 @@ macdef PAD_MAX = 120
 stadef PAD_MAX_S = 120
 
 macdef PAD_DASH = 128
-macdef TABLE_COLUMNS = 64
 
 (* A parsed position (at most the text length, a size). *)
 fn mask_at_k{k:nat | k <= SZ_MAX}(mask: &Buf >> _, k: int(k)):<1> int = let
@@ -147,13 +146,22 @@ fn pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int):<1> void =
 (* A column's width: the shown codepoints of a cell, at most the text length. *)
 typedef CellWidth = [w:nat | w <= SZ_MAX] int(w)
 
-fn widths_get{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int):<> CellWidth =
-    case+ node_ix(TABLE_COLUMNS, col) of
+fn widths_get{nc:nat}{l:addr}(
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
+    col: int
+):<> CellWidth =
+    case+ node_ix(nc, col) of
     | @{found = true, at = k} => arrayptr_get_at<CellWidth>(widths, i2sz(k))
     | @{found = false, at = _} => 0
 
-fn widths_set{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int, v: CellWidth):<!wrt> void =
-    case+ node_ix(TABLE_COLUMNS, col) of
+fn widths_set{nc:nat}{l:addr}(
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
+    col: int,
+    v: CellWidth
+):<!wrt> void =
+    case+ node_ix(nc, col) of
     | @{found = true, at = k} => arrayptr_set_at<CellWidth>(widths, i2sz(k), v)
     | @{found = false, at = _} => ()
 
@@ -414,11 +422,12 @@ in
 end
 
 (* One cell: its width counts toward the column. Rows on a raw line are left out. *)
-fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
+fun cell_width_row{n,t:nat}{c:nat | c < n}{nc:nat}{l:addr} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     mask: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     ci: int(c)
 ):<1> void = let
     val () = (
@@ -428,8 +437,8 @@ fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
             val w = cell_width(d, mask, doc_node_start_at(d, ci), doc_node_end_at(d, ci))
             val col = doc_node_aux_at(d, ci)
         in
-            if w > widths_get(widths, col) then
-                widths_set(widths, col, w)
+            if w > widths_get(nc, widths, col) then
+                widths_set(nc, widths, col, w)
             else
                 ()
         end
@@ -437,17 +446,67 @@ fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
     val next = sibling_after(d, n, ci)
 in
     if next >= 0 then
-        cell_width_row(d, n, mask, widths, next)
+        cell_width_row(d, n, mask, nc, widths, next)
     else
         ()
 end
 
-fun table_widths{n,t:nat}{r:nat | r < n}{l:addr} .<n-r>. (
+(* The cells of a row from cell node c on, counted onto acc: at most the nodes before c, so the
+   count of a row never passes the node table. A cell's column is its place among the cells of
+   its row (the parser numbers them so), so a row of k cells holds the columns 0 .. k - 1. *)
+fun row_cols{n,t:nat | n <= DOC_NODE_MAX}{c:nat | c < n}{a:nat | a <= c} .<n-c>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    ci: int(c),
+    acc: int(a)
+):<1> [k:nat | k <= n] int(k) = let
+    val next = sibling_after(d, n, ci)
+in
+    if next < 0 then (
+        if is_kind(doc_node_kind_at(d, ci), KTableCell) then
+            acc + 1
+        else
+            acc
+    ) else if is_kind(doc_node_kind_at(d, ci), KTableCell) then
+        row_cols(d, n, next, acc + 1)
+    else
+        row_cols(d, n, next, acc)
+end
+
+(* The larger of two counts: one of them. *)
+fn wider{a,b:nat}(x: int(a), y: int(b)):<> [k:nat | k == a || k == b] int(k) =
+    if x > y then x else y
+
+(* The columns of a table from row r on: the most cells any row holds (rows on a raw line count
+   too, a wider array than their width pass needs). The width array is made for this count, so
+   no column of any size is left without its width. *)
+fun table_cols{n,t:nat | n <= DOC_NODE_MAX}{r:nat | r < n}{m:nat | m <= n} .<n-r>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    ri: int(r),
+    most: int(m)
+):<1> [k:nat | k <= n] int(k) = let
+    val first = node_in(n, doc_node_first_child_at(d, ri))
+    val next = sibling_after(d, n, ri)
+in
+    if first < 0 then (
+        if next >= 0 then
+            table_cols(d, n, next, most)
+        else
+            most
+    ) else if next >= 0 then
+        table_cols(d, n, next, wider(row_cols(d, n, first, 0), most))
+    else
+        wider(row_cols(d, n, first, 0), most)
+end
+
+fun table_widths{n,t:nat}{r:nat | r < n}{nc:nat}{l:addr} .<n-r>. (
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     ri: int(r)
 ):<1> void = let
     val () = (
@@ -459,7 +518,7 @@ fun table_widths{n,t:nat}{r:nat | r < n}{l:addr} .<n-r>. (
             val first = node_in(n, doc_node_first_child_at(d, ri))
         in
             if first >= 0 then
-                cell_width_row(d, n, mask, widths, first)
+                cell_width_row(d, n, mask, nc, widths, first)
             else
                 ()
         end
@@ -467,7 +526,7 @@ fun table_widths{n,t:nat}{r:nat | r < n}{l:addr} .<n-r>. (
     val next = sibling_after(d, n, ri)
 in
     if next >= 0 then
-        table_widths(d, n, key, mask, widths, next)
+        table_widths(d, n, key, mask, nc, widths, next)
     else
         ()
 end
@@ -596,12 +655,13 @@ fn pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
         )
     | @{found = false, at = _} => pad_cell_rejected(d, mask, pad, delim, cw, cs, ce)
 
-fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
+fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     mask: &Buf >> _,
     pad: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     delim: int(r),
     ci: int(c)
 ):<1> void = let
@@ -610,7 +670,7 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
             ()
         else let
             val col = doc_node_aux_at(d, ci)
-            val cw = widths_get(widths, col)
+            val cw = widths_get(nc, widths, col)
         in
             if cw > 0 then
                 pad_cell(
@@ -630,19 +690,20 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     val next = sibling_after(d, n, ci)
 in
     if next >= 0 then
-        pad_cells(d, n, mask, pad, widths, delim, next)
+        pad_cells(d, n, mask, pad, nc, widths, delim, next)
     else
         ()
 end
 
 (* A row: each cell's content gets its gap and alignment pad. *)
-fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
+fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
     pad: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     delim: int(r),
     ri: int(c)
 ):<1> void = let
@@ -655,7 +716,7 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
             val first = node_in(n, doc_node_first_child_at(d, ri))
         in
             if first >= 0 then
-                pad_cells(d, n, mask, pad, widths, delim, first)
+                pad_cells(d, n, mask, pad, nc, widths, delim, first)
             else
                 ()
         end
@@ -663,25 +724,26 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     val next = sibling_after(d, n, ri)
 in
     if next >= 0 then
-        pad_rows(d, n, key, mask, pad, widths, delim, next)
+        pad_rows(d, n, key, mask, pad, nc, widths, delim, next)
     else
         ()
 end
 
 (* The delimiter row draws as a rule: its pipes are vertical rules and each
    segment end carries dashes as wide as its column. seg segments start at or before p. *)
-fun delim_segments{n,t:nat}{p,e:nat | p <= e; e <= t}{g:nat | g <= p}{l:addr} .<e-p>. (
+fun delim_segments{n,t:nat}{p,e:nat | p <= e; e <= t}{g:nat | g <= p}{nc:nat}{l:addr} .<e-p>. (
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     p: int(p),
     e: int(e),
     seg: int(g)
 ):<1> void = let
     prval () = doc_bounds(d)
     val q = seg_end(d, p, e)
-    val cw = widths_get(widths, seg)
+    val cw = widths_get(nc, widths, seg)
     val () =
         if cw > 0 then
             pad_set_k(pad, q, PAD_DASH + cap_pad_k(cw + 2))
@@ -691,7 +753,7 @@ in
     if q < e then let
         val () = mask_fill_at(mask, q, q + 1, MASK_RULE)
     in
-        delim_segments(d, mask, pad, widths, q + 1, e, seg + 1)
+        delim_segments(d, mask, pad, nc, widths, q + 1, e, seg + 1)
     end else
         ()
 end
@@ -709,12 +771,13 @@ fn pad_delim_rejected(s: int):<1> void =
 
 (* A delimiter row [s, e) outside the text draws nothing: a negative start is reported as its
    two reads of the first non-blank and its body start were. *)
-fn pad_delim{n,t:nat}{l:addr}(
+fn pad_delim{n,t:nat}{nc:nat}{l:addr}(
     d: !DocOf(n, t),
     key: &VisualKey,
     mask: &Buf >> _,
     pad: &Buf >> _,
-    widths: !arrayptr(CellWidth, l, 64),
+    nc: int(nc),
+    widths: !arrayptr(CellWidth, l, nc),
     s: int,
     e: int
 ):<1> void =
@@ -733,7 +796,7 @@ fn pad_delim{n,t:nat}{l:addr}(
                             else
                                 ()
                     in
-                        delim_segments(d, mask, pad, widths, b, q, 0)
+                        delim_segments(d, mask, pad, nc, widths, b, q, 0)
                     end
                 | @{found = false, at = _} => pad_delim_rejected(s)
             )
@@ -753,7 +816,7 @@ fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
         if next >= 0 then find_delim(d, n, next) else ~1
     end
 
-fn pad_table{n,t:nat}{i:nat | i < n}(
+fn pad_table{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i < n}(
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
@@ -761,31 +824,33 @@ fn pad_table{n,t:nat}{i:nat | i < n}(
     pad: &Buf >> _,
     i: int(i)
 ):<1> void = let
-    val [lw:addr] widths = mem_array_make_elt<CellWidth>(i2sz(TABLE_COLUMNS), 0)
     val first = node_in(n, doc_node_first_child_at(d, i))
-    val () =
-        if first < 0 then
-            ()
-        else let
-            val delim = find_delim(d, n, first)
-            val () = table_widths(d, n, key, mask, widths, first)
-            val () = pad_rows(d, n, key, mask, pad, widths, delim, first)
-        in
+in
+    if first < 0 then
+        ()
+    else let
+        val nc = table_cols(d, n, first, 0)
+        val [lw:addr] widths = mem_array_make_elt<CellWidth>(i2sz(nc), 0)
+        val delim = find_delim(d, n, first)
+        val () = table_widths(d, n, key, mask, nc, widths, first)
+        val () = pad_rows(d, n, key, mask, pad, nc, widths, delim, first)
+        val () =
             if delim >= 0 then
                 pad_delim(
                     d,
                     key,
                     mask,
                     pad,
+                    nc,
                     widths,
                     doc_node_start_at(d, delim),
                     doc_node_end_at(d, delim)
                 )
             else
                 ()
-        end
-in
-    mem_array_free<CellWidth>(widths, i2sz(TABLE_COLUMNS))
+    in
+        mem_array_free<CellWidth>(widths, i2sz(nc))
+    end
 end
 
 fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (

@@ -1110,6 +1110,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `ui_workspace/visual/visual_wrap.dats`'taki yerel `ROW_PENDING_WIDTH` kopyası alan dışı, dokunulmadı).
   Ulaşılabilir her girdide davranış aynı.
 
+- **Geniş tablolar tam hizalı (kullanıcı onaylı davranış değişikliği):** 64 sütunu aşan Markdown tablosunun
+  65. ve sonraki sütunları artık kırpılmıyor: görsel izdüşüm (`visual_projection`) sütun genişliklerini sabit
+  64'lük dizide değil, tablonun kendi sütun sayısına (en çok hücreli satır) göre ayrılan tipli dizide tutuyor
+  (bellek tablo başına O(sütun)); her sütun en geniş hücresine dolgulanıyor, ayraç hücreleri çiziliyor. Sütun
+  sınırı kalmadı: kullanılmayan `MAX_TABLE_COLS` (ast.sats) ve `TABLE_COLUMNS` kalktı. `size_limit_contracts`
+  beklentisi 70 sütunun hepsini hizalı bekliyor (önceden 6'sı olduğu gibi çiziliyordu). Başka davranış aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
