@@ -17,7 +17,7 @@ staload "data_font/opentype/tables/ot_item_variation.sats"
 typedef S16 = [i:int | ~32768 <= i; i <= 32767] int(i)
 
 (* A region outside its list or outside the image is logged and contributes 0, never read. *)
-fun region_missing(): [s:nat | s <= 65536] int(s) = let
+fn region_missing():<1> [s:nat | s <= 65536] int(s) = let
     val () = println!("event=item_var_region status=rejected reason=region_outside_list")
 in
     0
@@ -26,10 +26,10 @@ end
 (* The scalars below are quotients of 64-bit products of 16-bit quantities (a row of the axis over
    its tent, the product of two weights), proven 0..65536: the quotient of x * 65536 by d > x is
    below 65537 (quotient_lt) and natural (quotient_le), so it narrows to an int with no test. *)
-fun fixed16_ratio{x,d:int | 0 <= x; x < d; d <= 65535}(
+fn fixed16_ratio{x,d:int | 0 <= x; x < d; d <= 65535}(
     x: int(x),
     d: int(d)
-): [s:nat | s <= 65536] int(s) = let
+):<> [s:nat | s <= 65536] int(s) = let
     prval () = quotient_le{x * 65536,d}()
     prval () = quotient_lt{x * 65536}{d}{65537,65537 * d}(mul_make{65537,d}())
     val wide = llint_mul(g1int2int_int_llint(x), g1int2int_int_llint(65536))
@@ -38,19 +38,19 @@ in
 end
 
 (* The axis scalar of a coordinate: start <= c < peak rises, peak < c <= finish falls. *)
-fun tent_rising{s,p,x:int | ~32768 <= s; s <= x; x < p; p <= 32767}(
+fn tent_rising{s,p,x:int | ~32768 <= s; s <= x; x < p; p <= 32767}(
     start: int(s),
     peak: int(p),
     c: int(x)
-): [r:nat | r <= 65536] int(r) = fixed16_ratio(c - start, peak - start)
+):<> [r:nat | r <= 65536] int(r) = fixed16_ratio(c - start, peak - start)
 
-fun tent_falling{p,f,x:int | ~32768 <= p; p < x; x <= f; f <= 32767}(
+fn tent_falling{p,f,x:int | ~32768 <= p; p < x; x <= f; f <= 32767}(
     peak: int(p),
     finish: int(f),
     c: int(x)
-): [r:nat | r <= 65536] int(r) = fixed16_ratio(finish - c, finish - peak)
+):<> [r:nat | r <= 65536] int(r) = fixed16_ratio(finish - c, finish - peak)
 
-fun axis_scalar(start: S16, peak: S16, finish: S16, c: S16): [s:nat | s <= 65536] int(s) =
+fn axis_scalar(start: S16, peak: S16, finish: S16, c: S16):<> [s:nat | s <= 65536] int(s) =
     if start > peak then
         0
     else if peak > finish then
@@ -72,7 +72,7 @@ fun axis_scalar(start: S16, peak: S16, finish: S16, c: S16): [s:nat | s <= 65536
    axis, else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. The count is
    the caller's, of any sign and size: none above it is never an axis (axis < count), and a count
    past 1000000000 is not the header-plus-words length of any buffer (a buffer is at most SZ_MAX). *)
-fun axis_coord{k,a:nat | a <= 65535}{c:int}(coords: !BufN(k), axis: int(a), count: int(c)): S16 =
+fn axis_coord{k,a:nat | a <= 65535}{c:int}(coords: !BufN(k), axis: int(a), count: int(c)):<1> S16 =
     if axis < count then let
         val len = bufn_len(coords)
         val at0 = 2 * axis
@@ -94,10 +94,10 @@ fun axis_coord{k,a:nat | a <= 65535}{c:int}(coords: !BufN(k), axis: int(a), coun
 
 (* The product of two 16.16 weights, rescaled: acc * sc / 65536 of weights in 0..65536, at most
    65536 by the product's bound (the quotient of at most 65536 * 65536 by 65536). *)
-fun weigh{a,w:nat | a <= 65536; w <= 65536}(
+fn weigh{a,w:nat | a <= 65536; w <= 65536}(
     acc: int(a),
     sc: int(w)
-): [s:nat | s <= 65536] int(s) = let
+):<> [s:nat | s <= 65536] int(s) = let
     prval pf = mul_make{a,w}()
     prval () = arith_mul_nat_bound{65536,65536}(pf)
     prval () = quotient_le{a * w,65536}()
@@ -121,7 +121,7 @@ fun region_scalar_axes
     axes: int(a),
     acc: [x:nat | x <= 65536] int(x),
     i: int(i)
-): [r:nat | r <= 65536] int(r) =
+):<1> [r:nat | r <= 65536] int(r) =
     if i >= axes then
         acc
     else if acc = 0 then
@@ -138,17 +138,17 @@ fun region_scalar_axes
 
 (* The first byte of a region of the list, in 64-bit arithmetic: the product of the region
    index and the axis stride is a 32-bit value of two 16-bit counts, which a font may overflow. *)
-fun region_at{a:nat | a <= 65535}(regionIndex: int, axes: int(a)): llint =
+fn region_at{a:nat | a <= 65535}(regionIndex: int, axes: int(a)):<> llint =
     4LL + g0int2int_int_llint(regionIndex) * g0int2int_int_llint(6 * axes)
 
-fun region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}(
+fn region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     coords: !BufN(k),
     axisCount: int(c),
     axes: int(a),
     atL: llint
-): [r:nat | r <= 65536] int(r) =
+):<1> [r:nat | r <= 65536] int(r) =
     if atL + g0int2int_int_llint(6 * axes) > g0int2int_int_llint(s.length) then
         region_missing()
     else let
@@ -164,13 +164,13 @@ fun region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int
             region_scalar_axes(b, s, coords, axisCount, at, axes, WORD16_MODULUS, 0)
     end
 
-fun region_scalar_in{n,k:nat}(
+fn region_scalar_in{n,k:nat}(
     b: !BufN(n),
     regions: OtVariationRegionList,
     regionIndex: int,
     coords: !BufN(k),
     axisCount: int
-): [r:nat | r <= 65536] int(r) = let
+):<1> [r:nat | r <= 65536] int(r) = let
     val s = ot_span_lift(regions.span)
     val m = bufn_len(b)
     val axes = regions.axisCount

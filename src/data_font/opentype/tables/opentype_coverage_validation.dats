@@ -15,7 +15,14 @@ fun list_valid
     {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l; i <= c}
     {p,g:int}
     .<c-i>.
-(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), previous: int(p), glyphs: int(g)): bool =
+(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    count: int(c),
+    i: int(i),
+    previous: int(p),
+    glyphs: int(g)
+):<1> bool =
     if i >= count then
         true
     else let
@@ -29,11 +36,11 @@ fun list_valid
             list_valid(b, s, count, i + 1, gid, glyphs)
     end
 
-fun parse_list{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_list{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtCoverageRead = let
+):<1> OtCoverageRead = let
     val count = ot_u16_at(b, s, 2)
 in
     if 4 + 2 * count > s.length then
@@ -60,7 +67,7 @@ fun ranges_count
     previous: int(p),
     total: int(t),
     glyphs: int(g)
-): [r:int | ~2 <= r; r <= 65536] int(r) =
+):<1> [r:int | ~2 <= r; r <= 65536] int(r) =
     if i >= count then
         total
     else let
@@ -80,11 +87,11 @@ fun ranges_count
             ranges_count(b, s, count, i + 1, last, total + (last - first) + 1, glyphs)
     end
 
-fun parse_ranges{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_ranges{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtCoverageRead = let
+):<1> OtCoverageRead = let
     val count = ot_u16_at(b, s, 2)
 in
     if 4 + 6 * count > s.length then
@@ -101,11 +108,11 @@ in
     end
 end
 
-fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtCoverageRead =
+):<1> OtCoverageRead =
     case+ ot_encoding_of(ot_u16_at(b, s, 0)) of
     | ~None_vt() => CoverageRejected(ot_error(OtFormat(), s))
     | ~Some_vt(encoding) =>
@@ -127,7 +134,7 @@ in
         parse_encoding(b, s, glyphs)
 end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): OtCoverageRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> OtCoverageRead = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

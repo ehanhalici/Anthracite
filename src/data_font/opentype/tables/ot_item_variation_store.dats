@@ -16,7 +16,7 @@ staload "data_font/opentype/tables/ot_item_variation.sats"
 fun validate_subtables
     {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; i <= c}
     .<c-i>.
-(b: !BufN(n), span: OtSpanAt(o, l), count: int(c), i: int(i)): bool =
+(b: !BufN(n), span: OtSpanAt(o, l), count: int(c), i: int(i)):<1> bool =
     if i >= count then
         true
     else let
@@ -35,17 +35,17 @@ fun validate_subtables
 
 (* The bytes a list of regions of axisCount axes needs: 4 + regionCount * axisCount * 6, in 64-bit
    arithmetic (two 16-bit counts can pass 32 bits). *)
-fun regions_needed(axisCount: natLte(65535), regionCount: natLte(65535)): llint =
+fn regions_needed(axisCount: natLte(65535), regionCount: natLte(65535)):<> llint =
     4LL + g0int2int_int_llint(regionCount) * g0int2int_int_llint(6 * axisCount)
 
-fun check_region_bounds{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; c <= 65535}(
+fn check_region_bounds{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     rspan: OtSpan,
     axisCount: natLte(65535),
     regionCount: natLte(65535),
     count: int(c)
-): OtItemVarStoreRead =
+):<1> OtItemVarStoreRead =
     if g0int2int_int_llint(rspan.length) < regions_needed(axisCount, regionCount) then
         ItemVarStoreRejected(ot_error(OtBounds(), span))
     else if not(validate_subtables(b, span, count, 0)) then
@@ -61,12 +61,12 @@ fun check_region_bounds{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= 
         ItemVarStoreAccepted(info)
     end
 
-fun parse_store_regions{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; c <= 65535}(
+fn parse_store_regions{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     rlistChild: OtChildSzOf(n),
     count: int(c)
-): OtItemVarStoreRead =
+):<1> OtItemVarStoreRead =
     case+ rlistChild.kind of
     | ChildPresent() => let
             val rspan = rlistChild.span
@@ -85,10 +85,10 @@ fun parse_store_regions{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= 
 
 (* A present region list lies at or after the subtable offsets and before the end of the span,
    so a store whose offsets do not fit its span has no valid region list: OtBounds, as before. *)
-fun parse_store{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn parse_store{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l)
-): OtItemVarStoreRead =
+):<1> OtItemVarStoreRead =
     if span.length < 8 then
         ItemVarStoreRejected(ot_error(OtBounds(), span))
     else if ot_u16_at(b, span, 0) != 1 then
@@ -112,7 +112,7 @@ in
     parse_store(b, span)
 end
 
-fun store_missing(): I32 = let
+fn store_missing():<1> I32 = let
     val () = println!("event=item_var_store status=rejected reason=subtable_outside_store")
 in
     0
@@ -120,7 +120,7 @@ end
 
 (* The data of an outer index: the subtable offset is a proven read of the offsets table, and a
    subtable the offset does not name (absent, or outside the store) adds nothing. *)
-fun store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u < d}(
+fn store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u < d}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     store: OtItemVarStoreInfo,
@@ -129,7 +129,7 @@ fun store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u 
     innerIndex: int,
     coords: !BufN(k),
     axisCount: int
-): I32 =
+):<1> I32 =
     if 8 + 4 * outer + 4 > s.length then
         store_missing()
     else let
@@ -143,14 +143,14 @@ fun store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u 
         | ChildInvalid() => 0
     end
 
-fun store_delta_bound{n,k:nat}(
+fn store_delta_bound{n,k:nat}(
     b: !BufN(n),
     store: OtItemVarStoreInfo,
     outerIndex: int,
     innerIndex: int,
     coords: !BufN(k),
     axisCount: int
-): I32 = let
+):<1> I32 = let
     val outer = airlock_int(outerIndex)
     val dc = store.dataCount
 in

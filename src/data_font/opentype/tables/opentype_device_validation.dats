@@ -12,13 +12,13 @@ staload "data_font/opentype/tables/opentype_packing.sats"
 
 (* The last word of the packed values is proven inside the span (6 + 2*words <= length): the bits
    after the last value are zero. *)
-fun padding_valid{n,o,l,v,w:nat | o + l <= n; o + l <= SZ_MAX; 1 <= w; 6 + 2 * w <= l; v <= 65536}(
+fn padding_valid{n,o,l,v,w:nat | o + l <= n; o + l <= SZ_MAX; 1 <= w; 6 + 2 * w <= l; v <= 65536}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking,
     values: int(v),
     words: int(w)
-): bool = let
+):<1> bool = let
     val unused = ot_packing_unused(packing, values)
     val last = ot_u16_at(b, s, 6 + 2 * (words - 1))
 in
@@ -26,13 +26,13 @@ in
 end
 
 (* The packed words that hold last - first + 1 values lie inside the span. *)
-fun packed_values{n,o,l,f,e:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; f <= e; e <= 65535}(
+fn packed_values{n,o,l,f,e:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; f <= e; e <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking,
     first: int(f),
     last: int(e)
-): OtDeviceRead = let
+):<1> OtDeviceRead = let
     val values = last - first + 1
     val words = ot_packing_words(packing, values)
 in
@@ -44,11 +44,11 @@ in
         DeviceAccepted(@{span = s, packing = packing, first = first, last = last})
 end
 
-fun packed{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
+fn packed{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking
-): OtDeviceRead = let
+):<1> OtDeviceRead = let
     val first = ot_u16_at(b, s, 0)
     val last = ot_u16_at(b, s, 2)
 in
@@ -58,10 +58,10 @@ in
         packed_values(b, s, packing, first, last)
 end
 
-fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtDeviceRead =
+):<1> OtDeviceRead =
     if s.length < 6 then
         DeviceRejected(ot_error(OtBounds(), s))
     else let
@@ -82,7 +82,7 @@ in
     parse_encoding(b, s)
 end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan): OtDeviceRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan):<1> OtDeviceRead = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

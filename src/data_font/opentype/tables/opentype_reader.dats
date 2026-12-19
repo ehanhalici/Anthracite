@@ -182,7 +182,7 @@ in
     end
 end
 
-fun word_bound{n:nat}(b: !BufN(n), s0: OtSpan, at: int): OtWordRead = let
+fn word_bound{n:nat}(b: !BufN(n), s0: OtSpan, at: int):<1> OtWordRead = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

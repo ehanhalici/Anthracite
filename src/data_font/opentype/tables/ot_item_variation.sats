@@ -13,7 +13,7 @@ staload "data_font/opentype/tables/ot_item_variation_types.sats"
 fun ot_item_var_store_parse_n{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpanAt(o, l)
-): OtItemVarStoreRead
+):<1> OtItemVarStoreRead
 
 fun ot_item_var_region_scalar_n{n,k:nat}(
     b: !BufN(n),
@@ -21,7 +21,7 @@ fun ot_item_var_region_scalar_n{n,k:nat}(
     regionIndex: int,
     coords: !BufN(k),
     axisCount: int
-): [s:nat | s <= 65536] int(s)
+):<1> [s:nat | s <= 65536] int(s)
 
 fun ot_item_var_store_delta_n{n,k:nat}(
     b: !BufN(n),
@@ -30,7 +30,7 @@ fun ot_item_var_store_delta_n{n,k:nat}(
     innerIndex: int,
     coords: !BufN(k),
     axisCount: int
-): I32
+):<1> I32
 
 fun ot_item_var_data_delta_n{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
@@ -39,4 +39,4 @@ fun ot_item_var_data_delta_n{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}(
     inner: int,
     coords: !BufN(k),
     axisCount: int
-): I32
+):<1> I32

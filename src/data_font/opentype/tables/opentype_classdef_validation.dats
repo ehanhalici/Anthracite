@@ -9,7 +9,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 
-fun upper{a,b:nat | a <= 65535; b <= 65535}(a: int(a), b: int(b)): [m:nat | m <= 65535] int(m) =
+fn upper{a,b:nat | a <= 65535; b <= 65535}(a: int(a), b: int(b)):<> [m:nat | m <= 65535] int(m) =
     if a > b then a else b
 
 (* The rows were proven inside the span by the count test, and the span inside the first SZ_MAX
@@ -23,7 +23,7 @@ fun list_maximum
     count: int(c),
     i: int(i),
     maximum: int(x)
-): [m:nat | m <= 65535] int(m) =
+):<1> [m:nat | m <= 65535] int(m) =
     if i >= count then
         maximum
     else let
@@ -32,11 +32,11 @@ fun list_maximum
         list_maximum(b, s, count, i + 1, upper(value, maximum))
     end
 
-fun parse_list{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_list{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtClassRead =
+):<1> OtClassRead =
     if s.length < 6 then
         ClassRejected(ot_error(OtBounds(), s))
     else let
@@ -74,7 +74,7 @@ fun ranges_maximum
     previous: int(pp),
     maximum: int(x),
     glyphs: int(g)
-): [r:int | ~1 <= r; r <= 65535] int(r) =
+):<1> [r:int | ~1 <= r; r <= 65535] int(r) =
     if i >= count then
         maximum
     else let
@@ -93,11 +93,11 @@ fun ranges_maximum
             ranges_maximum(b, s, count, i + 1, last, upper(value, maximum), glyphs)
     end
 
-fun parse_ranges{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_ranges{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtClassRead = let
+):<1> OtClassRead = let
     val count = ot_u16_at(b, s, 2)
 in
     if 4 + 6 * count > s.length then
@@ -118,11 +118,11 @@ in
     end
 end
 
-fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
+fn parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int(g)
-): OtClassRead =
+):<1> OtClassRead =
     case+ ot_encoding_of(ot_u16_at(b, s, 0)) of
     | ~None_vt() => ClassRejected(ot_error(OtFormat(), s))
     | ~Some_vt(encoding) =>
@@ -144,7 +144,7 @@ in
         parse_encoding(b, s, glyphs)
 end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): OtClassRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> OtClassRead = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

@@ -17,7 +17,7 @@ fun valid{n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; i <= c}
     count: int(c),
     glyphs: int,
     i: int(i)
-): bool =
+):<1> bool =
     if i >= count then
         true
     else if ot_u16_at(b, s, header + 2 * i) >= glyphs then
@@ -34,13 +34,13 @@ end
 
 (* The public face: a negative count, a header outside the span or rows past it are a caller's
    bug (callers bound the rows first): the array is reported invalid, visibly, never read. *)
-fun rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2}(
+fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     header: int(h),
     count: int(c),
     glyphs: int
-): bool = valid(b, s, header, count, glyphs, 0)
+):<1> bool = valid(b, s, header, count, glyphs, 0)
 
 (* The header and count are the caller's plain numbers: lifted at this entry. *)
 implement ot_glyph_array_valid_in{n,o,l}(b, s, header0, count0, glyphs) = let
@@ -62,7 +62,7 @@ in
         rows_in(b, s, h, c, glyphs)
 end
 
-fun valid_bound{n:nat}(b: !BufN(n), s0: OtSpan, header: int, count: int, glyphs: int): bool = let
+fn valid_bound{n:nat}(b: !BufN(n), s0: OtSpan, header: int, count: int, glyphs: int):<1> bool = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

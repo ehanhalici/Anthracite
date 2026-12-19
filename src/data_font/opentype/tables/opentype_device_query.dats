@@ -13,19 +13,19 @@ staload "data_font/opentype/tables/opentype_packing.sats"
 (* The stored descriptor is bound to the image once per query: its span inside the bytes and
    the word of the entry inside its span. A validated device always binds; one that does not is
    logged and adjusts by 0, never reads outside its words. *)
-fun unbound(): [d:int | ~128 <= d; d <= 127] int(d) = let
+fn unbound():<1> [d:int | ~128 <= d; d <= 127] int(d) = let
     val () = println!("event=device status=rejected reason=descriptor_outside_image")
 in
     0
 end
 
 (* The field of the entry at an index of the table, in the word its slot names. *)
-fun field_at{n,o,l,i:nat | o + l <= n; o + l <= SZ_MAX; i <= 65535}(
+fn field_at{n,o,l,i:nat | o + l <= n; o + l <= SZ_MAX; i <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking,
     index: int(i)
-): [d:int | ~128 <= d; d <= 127] int(d) = let
+):<1> [d:int | ~128 <= d; d <= 127] int(d) = let
     val slot = ot_packing_slot(packing, index)
     val k = slot.word
     and after = slot.after
@@ -41,13 +41,13 @@ end
 
 (* A ppem inside the table's size range, from a first size that is a uint16 (a parse never stores
    another): the entry index is ppem - first. *)
-fun entry_at{n,o,l,f,p:nat | o + l <= n; o + l <= SZ_MAX; f <= p; p <= 65535}(
+fn entry_at{n,o,l,f,p:nat | o + l <= n; o + l <= SZ_MAX; f <= p; p <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking,
     first: int(f),
     ppem: int(p)
-): [d:int | ~128 <= d; d <= 127] int(d) = field_at(b, s, packing, ppem - first)
+):<1> [d:int | ~128 <= d; d <= 127] int(d) = field_at(b, s, packing, ppem - first)
 
 (* A ppem inside the stored size range [first, last] of uint16 sizes: the descriptor's span is
    bound to the image once, the entry then read with no further test. *)

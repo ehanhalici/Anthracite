@@ -24,7 +24,7 @@ fun list_index
     gid: int(g),
     lo: int(lo),
     hi: int(hi)
-): OtIndexOf =
+):<1> OtIndexOf =
     if lo >= hi then
         OT_INDEX_MISS
     else let
@@ -52,7 +52,7 @@ fun range_index
     gid: int(g),
     lo: int(lo),
     hi: int(hi)
-): OtIndexOf =
+):<1> OtIndexOf =
     if lo >= hi then
         OT_INDEX_MISS
     else let
@@ -84,7 +84,7 @@ implement ot_coverage_index_bound{n,m}(b, c, glyph) =
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
    is the validated running total. A row of a range that a font states past the total is a miss,
    never an index of a table: the rows are bytes of the image, which the type cannot bound. *)
-fun slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)): OtSlotOf(t) =
+fn slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)):<> OtSlotOf(t) =
     if not(r.found) then
         OT_SLOT_MISS
     else if r.index < c.total then
@@ -110,12 +110,12 @@ implement ot_coverage_vacant{m}() =
 
 (* A descriptor bound to the first m bytes: its span inside them (and inside the first SZ_MAX
    bytes), its count a uint16 (a parse never stores another), its rows inside its span. *)
-fun bind_rows{m,t:nat}{o,l,k:nat | o + l <= m; o + l <= SZ_MAX; k <= 65535}(
+fn bind_rows{m,t:nat}{o,l,k:nat | o + l <= m; o + l <= SZ_MAX; k <= 65535}(
     s: OtSpanAt(o, l),
     encoding: OtEncoding,
     k: int(k),
     total: int(t)
-): Option_vt(OtCoverageBoundOf(m, t)) =
+):<> Option_vt(OtCoverageBoundOf(m, t)) =
     case+ encoding of
     | OtList() =>
         if 4 + 2 * k <= s.length then

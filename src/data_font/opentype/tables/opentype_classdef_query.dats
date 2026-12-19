@@ -24,7 +24,7 @@ fun range_value
     gid: int(g),
     lo: int(lo),
     hi: int(hi)
-): natLte(65535) =
+):<1> natLte(65535) =
     if lo >= hi then
         0
     else let
@@ -41,16 +41,16 @@ fun range_value
 
 (* A glyph the table does not list (below first or past count) is in class 0, the OpenType
    default class: an answer of the format, not a corrected value. *)
-fun unlisted(): natLte(65535) = 0
+fn unlisted():<> natLte(65535) = 0
 
-fun list_value{n,o,l,h,c,f:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; f <= 65535}{g:int}(
+fn list_value{n,o,l,h,c,f:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; f <= 65535}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     head: int(h),
     count: int(c),
     first: int(f),
     gid: int(g)
-): natLte(65535) =
+):<1> natLte(65535) =
     if gid < first then
         unlisted()
     else let
@@ -88,20 +88,20 @@ implement ot_classdef_vacant{m}(image) =
 (* The unbound faces take a stored descriptor whose span is plain numbers: the gate lifts it once
    and tests it against the image (the counts are uint16 values by their type). A validated table of this image always passes; one that does not is
    logged and answered as class 0, never a read outside its rows. *)
-fun unbound(): natLte(65535) = let
+fn unbound():<1> natLte(65535) = let
     val () = println!("event=classdef status=rejected reason=descriptor_outside_image")
 in
     0
 end
 
-fun value_rows{n,o,l,k,f:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535; f <= 65535}{g:int}(
+fn value_rows{n,o,l,k,f:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535; f <= 65535}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     encoding: OtEncoding,
     k: int(k),
     first: int(f),
     gid: int(g)
-): natLte(65535) =
+):<1> natLte(65535) =
     case+ encoding of
     | OtList() =>
         if 6 + 2 * k <= s.length then
@@ -135,7 +135,7 @@ fun bind_rows
     k: int(k),
     first: int(f),
     maximum: int(x)
-): Option_vt(OtClassDefBoundOf(m)) =
+):<!ntm> Option_vt(OtClassDefBoundOf(m)) =
     case+ encoding of
     | OtList() =>
         if 6 + 2 * k <= s.length then
@@ -166,11 +166,11 @@ fun bind_rows
         else
             None_vt()
 
-fun bind_in{m:nat}{o,l:nat | o + l <= m; o + l <= SZ_MAX}(
+fn bind_in{m:nat}{o,l:nat | o + l <= m; o + l <= SZ_MAX}(
     image: int(m),
     s: OtSpanAt(o, l),
     c: OtClassInfo
-): Option_vt(OtClassDefBoundOf(m)) =
+):<!ntm> Option_vt(OtClassDefBoundOf(m)) =
     if s.length = 0 then (
         if c.count = 0 then
             Some_vt(ot_classdef_vacant(image))

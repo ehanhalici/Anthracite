@@ -36,7 +36,7 @@ in
         ot_lookup_flags_at(code)
 end
 
-fun skips_mark(f: OtLookupFlags, attachment: int, member: bool): bool =
+fn skips_mark(f: OtLookupFlags, attachment: int, member: bool):<1> bool =
     if f.ignoreMarks then
         true
     else if f.useMarkSet then

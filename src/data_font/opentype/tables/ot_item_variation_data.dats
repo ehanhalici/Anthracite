@@ -16,7 +16,7 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/tables/ot_item_variation_types.sats"
 staload "data_font/opentype/tables/ot_item_variation.sats"
 
-fun row_missing(): I32 = let
+fn row_missing():<1> I32 = let
     val () = println!("event=item_var_delta status=rejected reason=row_outside_data")
 in
     0
@@ -29,7 +29,7 @@ stadef COLUMN_MAX = 2147483648
 stadef SUM_MAX = 65535 * COLUMN_MAX
 stadef ROUNDED_CAP = COLUMN_MAX * 65536
 
-fun round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)): I32 =
+fn round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)):<> I32 =
     if acc >= g1int2int_int_llint(0) then let
         val up = llint_add(acc, g1int2int_int_llint(32768))
         prval () = quotient_le{t + 32768,65536}()
@@ -50,20 +50,20 @@ fun round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)): I32 =
 (* The row of an item: the product of the item index and the row stride is a 64-bit value of
    two 16-bit quantities, compared with the data's length before it becomes a 32-bit offset. The
    head of the rows and the stride are proven int sums; only the product is 64-bit. *)
-fun row_start{c,w:nat | c <= 65535; w <= 32767}(inner: int, count: int(c), words: int(w)): llint =
+fn row_start{c,w:nat | c <= 65535; w <= 32767}(inner: int, count: int(c), words: int(w)):<> llint =
     g0int2int_int_llint(6 + 2 * count)
         + g0int2int_int_llint(inner) * g0int2int_int_llint(words + count)
 
 (* The columns of a row lie inside the span: k < words reads the 16-bit column at rowAt + 2k, a
    later one the byte at rowAt + words + k, and both end before rowAt + words + count. *)
-fun column_delta{n,o,l,w,c,a,k:nat | o + l <= n; o + l <= SZ_MAX; a + w + c <= l; k < c}(
+fn column_delta{n,o,l,w,c,a,k:nat | o + l <= n; o + l <= SZ_MAX; a + w + c <= l; k < c}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     rowAt: int(a),
     words: int(w),
     count: int(c),
     k: int(k)
-): [d:int | ~32768 <= d; d <= 32767] int(d) =
+):<1> [d:int | ~32768 <= d; d <= 32767] int(d) =
     if k < words then
         ot_s16_at(b, s, rowAt + 2 * k)
     else let
@@ -96,7 +96,7 @@ fun sum_delta_columns
     rowAt: int(a),
     k: int(k),
     acc: llint(t)
-): [r:int | ~SUM_MAX <= r; r <= SUM_MAX] llint(r) =
+):<1> [r:int | ~SUM_MAX <= r; r <= SUM_MAX] llint(r) =
     if k >= count then
         acc
     else let
@@ -122,7 +122,7 @@ fun sum_delta_columns
     end
 
 (* The 15 low bits of the field count the 16-bit columns. *)
-fun words_of{r:nat | r <= 65535}(raw: int(r)): [w:nat | w <= 32767] int(w) =
+fn words_of{r:nat | r <= 65535}(raw: int(r)):<> [w:nat | w <= 32767] int(w) =
     if raw >= 32768 then raw - 32768 else raw
 
 fun row_sum
@@ -137,7 +137,7 @@ fun row_sum
     count: int(c),
     words: int(w),
     rowAt: int(r)
-): I32 =
+):<1> I32 =
     if rowAt < 6 + 2 * count then
         row_missing()
     else if rowAt > s.length then
@@ -158,7 +158,7 @@ fun row_sum
             g1int2int_int_llint(0)
         ))
 
-fun rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 65535; w <= 32767}(
+fn rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 65535; w <= 32767}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     regions: OtVariationRegionList,
@@ -167,7 +167,7 @@ fun rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 655
     axisCount: int,
     count: int(c),
     words: int(w)
-): I32 = let
+):<1> I32 = let
     val rowAtL = row_start(inner, count, words)
 in
     if rowAtL + g0int2int_int_llint(words) + g0int2int_int_llint(count)
