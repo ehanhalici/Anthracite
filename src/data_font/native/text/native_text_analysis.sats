@@ -9,10 +9,10 @@ staload "data_text/line_break/line_types.sats"
 
 (* Pure paragraph analysis. No font selection, GSUB/GPOS, pixel layout,
    filesystem access, GPU calls or AST coordinates occur in this layer. *)
-fun native_text_analyze(
+fun native_text_analyze{l:nat}(
     assets: !NativeTextAssets,
     source: !Buf,
-    length: int,
+    length: int(l),
     direction: ParagraphDirection
 ):<1> NativeAnalysisRead
 fun native_text_analysis_count{n:nat}(a: !NativeTextAnalysisOf(n)):<> [4 * n <= SZ_MAX] int(n)

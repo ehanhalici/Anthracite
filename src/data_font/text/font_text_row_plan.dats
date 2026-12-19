@@ -1,12 +1,12 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fn selected_plan(
+fn selected_plan{l:nat}(
     hit: Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     source: !Buf,
-    length: int,
+    length: int(l),
     options: FontSpanOptions
 ):<1> FontSpanRead =
     case+ hit of
@@ -19,11 +19,11 @@ fn selected_plan(
             FontSpanAccepted(layout)
         end
 
-fn session_plan(
+fn session_plan{l:nat}(
     f: !Font,
     session: &FontTextSession >> _,
     source: !Buf,
-    length: int
+    length: int(l)
 ):<1> FontSpanRead = let
     val+ ~FontTextSession(assets, cache, primary, fallback, metrics, spare) = session
     val px = font_get_px(f)
@@ -47,11 +47,11 @@ in
     result
 end
 
-fn dispatch(
+fn dispatch{l:nat}(
     f: !Font,
     state: &Option_vt(FontTextSession) >> _,
     source: !Buf,
-    length: int
+    length: int(l)
 ):<1> FontSpanRead =
     case+ state of
     | @None_vt() => let

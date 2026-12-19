@@ -16,11 +16,11 @@ typedef FontSpanOptions = @{
 
 (* One paragraph/line. The caller owns the source and Font. Both measurement
    and rendering consume this same immutable positioned layout. *)
-fun font_span_make(
+fun font_span_make{l:nat}(
     f: !Font,
     assets: !NativeTextAssets,
     source: !Buf,
-    length: int,
+    length: int(l),
     options: FontSpanOptions
 ):<1> FontSpanRead
 fun font_span_from_analysis(

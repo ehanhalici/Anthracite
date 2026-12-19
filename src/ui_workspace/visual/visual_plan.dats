@@ -47,8 +47,13 @@ fn fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _):<1>
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
     val () = buffer_append_range_of(scratch, text, row.start, row.finish)
+    val first = row.start
+    val last = row.finish
 in
-    font_text_row_plan(f, scratch, row.finish - row.start)
+    if first <= last then
+        font_text_row_plan(f, scratch, last - first)
+    else
+        FontSpanRejected(SpanAnalysis())
 end
 
 fn from_paragraph(

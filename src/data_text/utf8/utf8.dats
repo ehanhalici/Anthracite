@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 #include "data_text/private/buf_slot.hats"
@@ -32,17 +31,11 @@ in
     end
 end
 
-(* The module's one length gate: the plain length is lifted once and every bound below is the
-   comparison that follows (airlock_int states nothing). *)
-implement text_decode(source, length) = let
-    val l = airlock_int(length)
-in
-    if l < 0 then
+(* The module's one length gate: the two comparisons below are the whole check. *)
+implement text_decode(source, length) =
+    if length > buf_len(source) then
         InvalidTextSpan()
-    else if l > buf_len(source) then
-        InvalidTextSpan()
-    else if l > UTF8_DECODE_MAX_BYTES then
+    else if length > UTF8_DECODE_MAX_BYTES then
         InvalidTextSpan()
     else
-        decode_owned(source, l, utf8_measure(source, l))
-end
+        decode_owned(source, length, utf8_measure(source, length))

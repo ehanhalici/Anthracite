@@ -49,8 +49,8 @@ fun font_text_boundaries(f: !Font, b: !Buf, length: int):<1> Buf
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
 fun font_text_wrap_metrics{k:int}(f: !Font, b: !Buf, length: int(k)):<1> WrapMetrics(k)
 (* Transfer a measured cache plan, or shape once on a miss. Caller owns it. *)
-fun font_text_row_plan(f: !Font, b: !Buf, length: int):<1> FontSpanRead
-fun font_text_paragraph_analysis(f: !Font, b: !Buf, length: int):<1> NativeAnalysisRead
+fun font_text_row_plan{l:nat}(f: !Font, b: !Buf, length: int(l)):<1> FontSpanRead
+fun font_text_paragraph_analysis{l:nat}(f: !Font, b: !Buf, length: int(l)):<1> NativeAnalysisRead
 fun font_text_line_plan(
     f: !Font,
     paragraph: !NativeTextAnalysis,

@@ -5,10 +5,10 @@ staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fn analyze{b:bool}(
+fn analyze{b:bool}{l:nat}(
     state: !option_vt(FontTextSession, b),
     source: !Buf,
-    length: int
+    length: int(l)
 ):<1> NativeAnalysisRead =
     case+ state of
     | None_vt() => NativeAnalysisRejected(@{reason = AnalysisSpan(), detail = length})

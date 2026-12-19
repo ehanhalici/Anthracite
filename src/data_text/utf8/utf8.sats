@@ -128,10 +128,9 @@ macdef UTF8_DECODE_MAX_BYTES = 268435456
 
 stadef UTF8_DECODE_LIMIT = 268435456
 
-(* The length comes from outside the module as a plain int: it is read once here (the module's
-   one length gate) against 0, the logical length and UTF8_DECODE_MAX_BYTES; any other length is
-   InvalidTextSpan. *)
-fun text_decode(source: !Buf, length: int):<1> DecodeResult
+(* The length is a natural: it is compared here (the module's one length gate) against the logical
+   length and UTF8_DECODE_MAX_BYTES; any longer span is InvalidTextSpan. *)
+fun text_decode{l:nat}(source: !Buf, length: int(l)):<1> DecodeResult
 fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> [4 * n <= SZ_MAX] int(n)
 (* The malformed subparts counted while decoding (kept through composition, which can leave fewer scalars). *)
 fun scalar_errors{n:nat}(text: !ScalarTextOf(n)):<> [e:nat] int(e)

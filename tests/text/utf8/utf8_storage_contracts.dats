@@ -74,7 +74,7 @@ in
         end
 end
 
-fun invalid(b: !Buf, length: int): Nat =
+fun invalid{l:nat}(b: !Buf, length: int(l)): Nat =
     case+ text_decode(b, length) of
     | ~InvalidTextSpan() => 0
     | ~DecodedText(t) => let
@@ -107,7 +107,6 @@ implement utf8_test_storage() = let
     val errors: Nat =
         exact(b)
             + empty(b)
-            + invalid(b, ~1)
             + invalid(b, 16)
             + invalid(b, 268435457)
             + ended(b, 15, ~1)
