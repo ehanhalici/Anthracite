@@ -11,7 +11,7 @@ staload "foundation/arith.sats"
    the product is formed, so the product never wraps; the division is by the instance's
    constant size and folds at compile time. More is refused (mem_array_refused stops the
    process before anything is allocated). *)
-fun{a:vt@ype} mem_array_bytes(n: size_t): int = let
+fun{a:vt@ype} mem_array_bytes(n: size_t):<1> int = let
     val elt = sizeof<a>
 in
     if elt > i2sz(0) then (
@@ -65,7 +65,7 @@ fun{a:t@ype} mem_array_copy_from{l1,l2:addr}{n,m,i:nat | n <= m; i <= n} .<n-i>.
     target: !arrayptr(a, l2, m),
     i: size_t(i),
     n: size_t(n)
-): void =
+):<!wrt> void =
     if i < n then let
         val () = arrayptr_set_at<a>(target, i, arrayptr_get_at<a>(source, i))
     in
