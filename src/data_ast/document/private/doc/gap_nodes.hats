@@ -95,6 +95,17 @@ fun stored_size(what: string, v: I32):<1> Sz =
 
 implement doc_stored_size(what, v) = stored_size(what, v)
 
+(* clamp: a node's start and end are written only from a DocPos (node_init through doc_node_add,
+   doc_node_close_at; doc_set_at excludes both fields, node_zero_at writes 0), so the stored word
+   is always a position and neither branch changes it: they state its range for the type. *)
+fn stored_pos(v: I32):<> DocPos =
+    if v < 0 then
+        0
+    else if v > SZ_MAX_VALUE then
+        SZ_MAX_VALUE
+    else
+        v
+
 fun stored_ref(what: string, v: int):<1> [r:int | r >= ~1] int(r) = let
     val k = airlock_int(v)
 in

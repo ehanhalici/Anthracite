@@ -315,9 +315,9 @@ end
 
 implement doc_node_kind_at(d, i) = kind_of(node_get_at(d, i, 0))
 
-implement doc_node_start_at(d, i) = node_get_at(d, i, 1)
+implement doc_node_start_at(d, i) = stored_pos(node_get_at(d, i, 1))
 
-implement doc_node_end_at(d, i) = node_get_at(d, i, 2)
+implement doc_node_end_at(d, i) = stored_pos(node_get_at(d, i, 2))
 
 implement doc_node_depth_at(d, i) = stored_nat("node_depth", node_get_at(d, i, 3))
 

@@ -8,7 +8,9 @@
 
 (* A closed wiki link [[inner_st .. c_pos]]: the node over p .. c_pos + 2, then its
    children. The target ends at the pipe when there is one. *)
-fun wiki_closed_pipe{t,p,s,q,c,en,m:nat | p <= s; s <= q; q < c; c + 2 <= en; en <= t}(
+fun wiki_closed_pipe
+    {t,p,s,q,c,en,m:nat | p <= s; s <= q; q < c; c + 2 <= en; en <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
@@ -32,7 +34,7 @@ in
         None_vt()
 end
 
-fun wiki_closed_plain{t,p,s,c,en,m:nat | p <= s; s <= c; c + 2 <= en; en <= t}(
+fun wiki_closed_plain{t,p,s,c,en,m:nat | p <= s; s <= c; c + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
@@ -55,13 +57,13 @@ in
         None_vt()
 end
 
-fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t}(
+fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     open: WikiOpen(m)
 ):<1> Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, wiki_open_len(open))
@@ -82,13 +84,13 @@ in
 end
 
 (* Two delimiter bytes at p, then the closing pair (the caller read p + 1 < en). *)
-fun parse_delim2{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX}(
+fun parse_delim2{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     ch: int,
     kind: NodeKind,
@@ -124,13 +126,13 @@ in
         | ~None_vt() => None_vt()
 end
 
-fun parse_delim1{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
+fun parse_delim1{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     ch: int,
     kind: NodeKind,
@@ -169,7 +171,15 @@ end
 (* The children of a link over [p, r_p]: the label [l_st, r_b), the two-byte mark at r_b,
    the destination up to r_p and its closing mark; all of it inside [.., en). *)
 fun link_add_children
-    {t,p,l,rb,rp,en,dp:nat | p < l; l <= rb; rb + 2 <= rp; rp < en; en <= t; dp < INLINE_DEPTH_MAX}
+    {t,p,l,rb,rp,en,dp:nat |
+        p < l;
+        l <= rb;
+        rb + 2 <= rp;
+        rp < en;
+        en <= t;
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
+    }
 (
     d: &DocText(t) >> DocText(t),
     lnk: int,
@@ -194,14 +204,21 @@ in
 end
 
 fun link_unclosed
-    {t,p,l,rb,en,dp,o:nat | p < en; l <= rb; rb + 1 < en; en <= t; dp < INLINE_DEPTH_MAX}
+    {t,p,l,rb,en,dp,o:nat |
+        p < en;
+        l <= rb;
+        rb + 1 < en;
+        en <= t;
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
+    }
 (
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     l_st: int(l),
     r_b: int(rb),
     depth: int(dp),
@@ -231,13 +248,13 @@ in
 end
 
 (* The image opener "![" at p, with the rest of the range holding at least one more byte. *)
-fun img_unclosed{t,p,en:nat | p + 2 <= en; en <= t}(
+fun img_unclosed{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int
+    txt_st: DocPos
 ):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val lnk = doc_node_add(d, KImage, p, en, parent, last_sib, 0, FL_ERROR)
@@ -261,13 +278,13 @@ end
 
 (* No "](...)" after the label: an image may still be an unclosed "![" run. The label
    starts at l_st = p + l, the length of the opener. *)
-fun link_declined{t,p,l,ls,en:nat | ls == p + l; 1 <= l; ls <= en; en <= t}(
+fun link_declined{t,p,l,ls,en:nat | ls == p + l; 1 <= l; ls <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     l_st: int(ls),
     open: LinkOpen(l)
 ):<1> Option_vt(inl_end(p, en)) =
@@ -288,14 +305,15 @@ fun link_closed
         rb + 2 <= re;
         re < en;
         en <= t;
-        dp < INLINE_DEPTH_MAX
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
     }
 (
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     open: LinkOpen(o),
     l_st: int(l),
@@ -318,13 +336,22 @@ end
 (* "[text][http(s)://url]": Obsidian renders it as an external link, so it is read as
    "[text](url)". A label that is not an http(s) address with something after the
    scheme, or one holding a space, is declined and keeps its plain-text reading. *)
-fun link_url_ref{t,p,l,rb,en,dp:nat | p < l; l <= rb; rb + 1 < en; en <= t; dp < INLINE_DEPTH_MAX}(
+fun link_url_ref
+    {t,p,l,rb,en,dp:nat |
+        p < l;
+        l <= rb;
+        rb + 1 < en;
+        en <= t;
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
+    }
+(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     l_st: int(l),
     r_b: int(rb)
@@ -369,7 +396,8 @@ fun link_after_label
         l <= rb;
         rb + 1 < en;
         en <= t;
-        dp < INLINE_DEPTH_MAX
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
     }
 (
     d: &DocText(t) >> DocText(t),
@@ -377,7 +405,7 @@ fun link_after_label
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     open: LinkOpen(o),
     l_st: int(l),
@@ -404,14 +432,21 @@ end
 
 (* The label starts at p + l, the length of the opener: 1 for a link, 2 for an image. *)
 fun try_link_or_image
-    {t,p,l,en,dp:nat | 1 <= l; l <= 2; p + l <= en; en <= t; dp < INLINE_DEPTH_MAX}
+    {t,p,l,en,dp:nat |
+        1 <= l;
+        l <= 2;
+        p + l <= en;
+        en <= t;
+        dp < INLINE_DEPTH_MAX;
+        t <= DOC_TEXT_MAX
+    }
 (
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     depth: int(dp),
     open: LinkOpen(l)
 ):<1> Option_vt(inl_end(p, en)) = let
@@ -426,13 +461,13 @@ in
     | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, open)
 end
 
-fun mathb_unclosed{t,p,en:nat | p + 2 <= en; en <= t}(
+fun mathb_unclosed{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int
+    txt_st: DocPos
 ):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val m_node = doc_node_add(d, KMathb, p, en, parent, last_sib, 0, FL_ERROR)
@@ -454,12 +489,12 @@ in
         None_vt()
 end
 
-fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t}(
+fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     m_node: int,
     p: int(p),
     c_pos: int(c),
-    m_end: int
+    m_end: DocPos
 ):<1> void = let
     val inner = pos_add(p, c_pos, 2)
     val m1 = doc_node_add(d, KMark, p, inner, m_node, ~1, 0, 0)
@@ -475,13 +510,13 @@ fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t}(
 in
 end
 
-fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t}(
+fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int
+    txt_st: DocPos
 ):<1> Option_vt(inl_end(p, en)) =
     case+ find_pair_at(d, pos_add(p, en, 2), en, 36, 36) of
     | ~Some_vt(c_pos) => let
@@ -506,12 +541,12 @@ fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t}(
         else
             None_vt()
 
-fun math_attach{t,p,c:nat | p + 1 <= c; c <= t}(
+fun math_attach{t,p,c:nat | p + 1 <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     m_node: int,
     p: int(p),
     c_pos: int(c),
-    m_end: int
+    m_end: DocPos
 ):<1> void = let
     val inner = pos_add(p, c_pos, 1)
     val m1 = doc_node_add(d, KMark, p, inner, m_node, ~1, 0, 0)
@@ -527,13 +562,13 @@ fun math_attach{t,p,c:nat | p + 1 <= c; c <= t}(
 in
 end
 
-fun try_math_single{t,p,en:nat | p < en; en <= t}(
+fun try_math_single{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int
+    txt_st: DocPos
 ):<1> Option_vt(inl_end(p, en)) =
     case+ find_char_at(d, pos_add(p, en, 1), en, 36) of
     | ~Some_vt(c_pos) => let

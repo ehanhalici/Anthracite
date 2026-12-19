@@ -157,8 +157,8 @@ fun add_child_node{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     stk: &Buf >> _,
     kind: NodeKind,
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     aux: int,
     flags: int
 ):<1> NodeRef = let
@@ -229,7 +229,7 @@ fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
 fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
-    ls: int,
+    ls: DocPos,
     le: int(le),
     p: int(p),
     hashes: int(h)
@@ -342,8 +342,8 @@ fun code_add_raw{t:nat}(
     d: &DocText(t) >> DocText(t),
     c_node: int,
     last: NodeRef,
-    raw_st: int,
-    raw_en: int
+    raw_st: DocPos,
+    raw_en: DocPos
 ):<1> NodeRef =
     if igt(raw_en, raw_st) then
         doc_node_add(d, KRaw, raw_st, raw_en, c_node, last, 0, 0)
@@ -359,6 +359,7 @@ fun code_add_closed
         0 < nxt;
         nxt <= cs;
         cs <= ce;
+        ce <= t;
         t <= DOC_TEXT_MAX
     }
 (
@@ -387,7 +388,7 @@ fun code_add_open{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     flen: int(fl),
     le: int(le),
-    ln_end: int,
+    ln_end: DocPos,
     tl: int(t)
 ):<1> void = let
     val m_last = code_add_head(d, c_node, p, flen, le)

@@ -8,7 +8,7 @@
 [checked_calls]
 "src" = 605
 "src/core_runtime" = 14
-"src/data_ast/document" = 162
+"src/data_ast/document" = 161
 "src/data_ast/layout" = 2
 "src/data_font/glyph/position" = 70
 "src/data_font/glyph/substitution" = 21

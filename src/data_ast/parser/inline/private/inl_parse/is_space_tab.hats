@@ -46,8 +46,8 @@ fun emit_text{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     parent: int,
     last_sib: &NodeRef >> _,
-    st: int,
-    en: int
+    st: DocPos,
+    en: DocPos
 ):<1> void =
     if ile(en, st) then
         ()
@@ -220,13 +220,13 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
     ) else
         None_vt()
 
-fun codespan_unclosed{t,p,en,n:nat | p < en; p + n <= en; en <= t}(
+fun codespan_unclosed{t,p,en,n:nat | p < en; p + n <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     n: int(n)
 ):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -250,13 +250,13 @@ in
 end
 
 (* The backtick at p opens a run of n >= 1 (its end is found from p + 1). *)
-fun try_codespan{t,p,en:nat | p < en; en <= t}(
+fun try_codespan{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int
+    txt_st: DocPos
 ):<1> Option_vt(inl_end(p, en)) = let
     val q = run_end_at(d, pos_add(p, en, 1), en, CHAR_BACKTICK)
     val n = q - p
@@ -293,7 +293,7 @@ in
 end
 
 (* The anchor of a wiki target: the "#" at hash, inside [.., en). *)
-fun wiki_add_anchor{tD1,h,e:nat | h < e}(
+fun wiki_add_anchor{tD1,h,e:nat | h < e; e <= DOC_TEXT_MAX}(
     d: &DocText(tD1) >> DocText(tD1),
     wiki_node: int,
     m_prev: int,
@@ -308,7 +308,7 @@ in
 end
 
 (* The target [st, en) of a wiki link, split at its first "#" when it has one. *)
-fun wiki_add_target{t,s,e:nat | s <= e; e <= t}(
+fun wiki_add_target{t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     wiki_node: int,
     m_prev: int,
@@ -330,7 +330,7 @@ fun wiki_add_target{t,s,e:nat | s <= e; e <= t}(
     | ~None_vt() => doc_node_add(d, KWikiTarget, st, en, wiki_node, m_prev, 0, hide_flag)
 
 (* The target before the pipe at q, the pipe mark, the alias after it up to en. *)
-fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t}(
+fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     wiki_node: int,
     m1: int,
@@ -391,9 +391,9 @@ fun wiki_attach_end{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     w_node: int,
     last_ch: int,
-    inner_st: int,
-    c_pos: int,
-    w_end: int
+    inner_st: DocPos,
+    c_pos: DocPos,
+    w_end: DocPos
 ):<1> void = let
     (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
@@ -401,14 +401,14 @@ fun wiki_attach_end{tD1:nat}(
 in
 end
 
-fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t}(
+fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     w_node: int,
-    p: int,
+    p: DocPos,
     inner_st: int(s),
     pipe: int(q),
     c_pos: int(c),
-    w_end: int
+    w_end: DocPos
 ):<1> void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_pipe_parts(d, w_node, m1, inner_st, pipe, c_pos)
@@ -416,13 +416,13 @@ in
     wiki_attach_end(d, w_node, last_ch, inner_st, c_pos, w_end)
 end
 
-fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t}(
+fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     w_node: int,
-    p: int,
+    p: DocPos,
     inner_st: int(s),
     c_pos: int(c),
-    w_end: int
+    w_end: DocPos
 ):<1> void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_target(d, w_node, m1, inner_st, c_pos, 0)
@@ -444,13 +444,13 @@ fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e}(
             KEmbed
     | WikiOpenLink() => KWiki
 
-fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t}(
+fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
-    txt_st: int,
+    txt_st: DocPos,
     open: WikiOpen(m)
 ):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)

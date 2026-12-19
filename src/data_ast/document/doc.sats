@@ -34,6 +34,9 @@ prfun doc_bounds{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX; n <= DOC_NODE_MA
 (* A line of the table: the lines are fewer than DOC_LINE_MAX. *)
 typedef DocLine = [l:nat | l < DOC_LINE_MAX] int(l)
 
+(* A byte position of a node: a natural number within the text bound. *)
+typedef DocPos = [p:nat | p <= DOC_TEXT_MAX] int(p)
+
 (* The change of a length by an edit: bytes inserted minus bytes removed. *)
 typedef DocDelta = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
 
@@ -175,17 +178,18 @@ fun task_next_mark(m: TaskMark):<> TaskMark
 (* The byte written inside the brackets: a byte value. *)
 fun task_mark_byte(m: TaskMark):<> [b:nat | b < 256] int(b)
 
-(* Node field readers by a node index i < n (proven by the type). Positions
-   (start, end, cstart, cend, subend, fold ends), the layout values (height, y),
-   aux and flags stay plain int: they are stored words that callers write
-   through doc_set_at unconstrained, so no range is provable at the read: the
-   positions are ByteOffset and aux / flags StoredWord. The height and y come from
-   the layout table as document coordinates.
+(* Node field readers by a node index i < n (proven by the type). The start and end are
+   positions (DocPos): only doc_node_add and doc_node_close write them, both from a DocPos
+   (doc_set_at cannot), so the stored word is a position. The other positions (cstart, cend, subend, fold ends), aux and
+   flags stay plain int: they are stored words that callers write through doc_set_at
+   unconstrained, so no range is provable at the read: the positions are ByteOffset and
+   aux / flags StoredWord. The height and y come from the layout table as document
+   coordinates.
    The depth is a count, and parent / first child / next sibling are a node index or
    ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeKind
-fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
-fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
+fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
+fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
 fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> [c:nat] int(c)
 fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> Toggle
 fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
@@ -210,8 +214,8 @@ fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc):<> void
 fun doc_node_add{n,t:nat}(
     d: &DocOf(n, t) >> DocText(t),
     kind: NodeKind,
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     parent: int,
     prev_sib: int,
     aux: int,
@@ -221,14 +225,14 @@ fun doc_node_add{n,t:nat}(
 fun doc_node_close_at{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
-    en: int,
+    en: DocPos,
     cs: int,
     ce: int
 ):<!ntm,!wrt> void
 (* The same for the index doc_node_add returned: a negative index (the add was
    refused, its reason already recorded) closes nothing; an index outside the
    table records PARSE_NODE_INDEX. *)
-fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: int, cs: int, ce: int):<1> void
+fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: DocPos, cs: int, ce: int):<1> void
 (* The first child of node i of the given kind, or ~1 when there is none (or i
    is not a node). *)
 fun doc_find_child{nD1,tD1:nat}(
@@ -357,14 +361,14 @@ fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
 fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
 fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
 fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
-(* The bytes copied (0 for an empty range or a capacity below one). *)
-fun doc_slice_buf{nD1,tD1:nat}(
+(* The bytes copied (0 for an empty range or a capacity below one): at most the capacity. *)
+fun doc_slice_buf{nD1,tD1:nat}{c:int}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
     dst: !Buf,
-    cap: int
-):<1> [n:nat] int(n)
+    cap: int(c)
+):<1> [k:nat | k <= max(c,0)] int(k)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _):<1> void
 (* dst becomes the bytes [a, e) of the text: the length is e - a, the capacity only grows. *)
 fun doc_text_range{nD1,tD1:nat}{a,e:nat | a <= e; e <= tD1}(
@@ -451,8 +455,9 @@ fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> [s:nat | s <= 3] int(s)
    recorded as PARSE_NODE_INDEX. *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: int):<1> void
 (* Write field f < 16 (NF_ constants) of node i < n in the node table. NF_HEIGHT and NF_Y are the
-   layout table's, written by doc_layout_store_node_extent and doc_layout_store_node_top. *)
-fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16; f != 5; f != 13}(
+   layout table's, written by doc_layout_store_node_extent and doc_layout_store_node_top; NF_START
+   and NF_END are positions, written only by doc_node_add and doc_node_close. *)
+fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16; f != 1; f != 2; f != 5; f != 13}(
     d: !DocOf(n, t),
     i: int(i),
     f: int(f),

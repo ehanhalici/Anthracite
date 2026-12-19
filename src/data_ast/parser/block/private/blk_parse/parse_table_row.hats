@@ -85,7 +85,7 @@ fun table_head{t,a1,b1,a2,b2:nat | a1 <= b1; b1 <= t; a2 <= b2; b2 <= t; t <= DO
     le1: int(b1),
     ls2: int(a2),
     le2: int(b2),
-    tbl_end: int
+    tbl_end: DocPos
 ):<1> @(NodeRef, NodeRef) = let
     val t_node = add_child_node(d, stk, KTable, ls1, tbl_end, 0, 0)
 in
@@ -190,8 +190,8 @@ fun table_rows{t,s:nat | s <= t; t <= DOC_TEXT_MAX} .<t-s>. (
     prev: NodeRef,
     st: int(s),
     len: int(t),
-    last_le: int
-):<1> [q:nat | s <= q; q <= t] @(int, int(q)) =
+    last_le: DocPos
+):<1> [q:nat | s <= q; q <= t] @(DocPos, int(q)) =
     if st >= len then
         @(last_le, st)
     else let
@@ -358,7 +358,7 @@ fun find_fndef_colon{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     le: int(e)
 ):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) = find_fndef_colon_at(d, p, le)
 
-fun parse_footnote_body{t,s,f:nat | s <= f; f <= t}(
+fun parse_footnote_body{t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     start: int(s),

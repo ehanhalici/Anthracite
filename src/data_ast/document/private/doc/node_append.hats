@@ -23,8 +23,8 @@ fun node_init{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     kind: NodeKind,
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     depth: int,
     aux: int
 ):<!ntm,!wrt> void = let
@@ -43,8 +43,8 @@ end
 fun node_link{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     parent: int,
     flags: int
 ):<!ntm,!wrt> void = let
@@ -77,8 +77,8 @@ fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
     d: &DocOf(n, t) >> DocText(t),
     n: int(n),
     kind: NodeKind,
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     pa: int(pa),
     ps: int(ps),
     aux: int,
@@ -104,9 +104,7 @@ implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) = let
     val [pa:int] pa = airlock_int(parent)
     val [ps:int] ps = airlock_int(prev_sib)
 in
-    if st < 0 then
-        ~1
-    else if st >= en then
+    if st >= en then
         ~1
     else if en > len then
         ~1

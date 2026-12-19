@@ -335,6 +335,26 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}
             | @{found = true, at = k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
         end
 
+(* A saved node at its moved range: a range outside the positions is refused as doc_node_add
+   refuses it (a start below 0, an end not after the start, an end past the text). *)
+fun shifted_node_add{tD1:nat}(
+    d: &DocText(tD1) >> DocText(tD1),
+    k: NodeKind,
+    st: I32,
+    en: I32,
+    par: int,
+    aux: int,
+    flg: int
+):<1> [r:int | r >= ~1] int(r) =
+    if st < 0 then
+        ~1
+    else if st >= en then
+        ~1
+    else if en > SZ_MAX_VALUE then
+        ~1
+    else
+        doc_node_add(d, k, st, en, par, ~1, aux, flg)
+
 fun copy_one_node{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
@@ -352,7 +372,7 @@ fun copy_one_node{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i <
     val par = shifted_link("saved_parent", parent_word, idxdelta, ~1)
     val aux = saved_word(old_b, total, i, NF_AUX)
     val flg = saved_word(old_b, total, i, NF_FLAGS)
-    val new_i = doc_node_add(d, k, st, en, par, ~1, aux, flg)
+    val new_i = shifted_node_add(d, k, st, en, par, aux, flg)
 in
     if ige(new_i, 0) then (
         restore_copied_parent(d, old_b, total, par0, idxdelta);

@@ -212,7 +212,7 @@ fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle):<1> bool =
 
 fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int):<1> Option_vt(Sz) =
     case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = k} => Some_vt(doc_stored_size("node_start", doc_node_start_at(d, k)))
+    | @{found = true, at = k} => Some_vt(doc_node_start_at(d, k))
     | @{found = false, at = _} => None_vt()
 
 fun selftest_check_head_preserve():<1> int = let

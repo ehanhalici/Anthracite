@@ -126,32 +126,35 @@ in
 end
 
 (* The bytes [a, b) of the text, at most cap of them. *)
-fun slice_span{nD1,tD1,a,b:nat | a <= b; b <= tD1}(
+fun slice_span{nD1,tD1,a,b:nat | a <= b; b <= tD1}{c:nat | c <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     a: int(a),
     b: int(b),
     dst: !Buf,
-    cap: Sz
-):<1> Sz = let
+    cap: int(c)
+):<1> [k:nat | k <= c] int(k) = let
     prval () = doc_bounds(d)
     val avail = arith_sub(b, a)
-    val n = (if avail > cap then cap else avail): [n:nat | a + n <= b] int(n)
+    val n = (if avail > cap then cap else avail): [n:nat | a + n <= b; n <= c] int(n)
 in
     if n > 0 then slice_copy(d, a, n, dst) else 0
 end
 
 (* clamp: a capacity past the largest size cannot take more than the text holds, so the bytes
    copied are the same for SZ_MAX as for it. A capacity below one copies nothing. *)
-fun slice_capped{nD1,tD1,a,b:nat | a <= b; b <= tD1}(
+fun slice_capped{nD1,tD1,a,b:nat | a <= b; b <= tD1}{c:int}(
     d: !DocOf(nD1, tD1),
     a: int(a),
     b: int(b),
     dst: !Buf,
-    cap: int
-):<1> Sz =
-    case+ text_ix(SZ_BOUND, if cap > SZ_MAX_VALUE then SZ_MAX_VALUE else cap) of
-    | @{found = false, at = _} => 0
-    | @{found = true, at = c} => slice_span(d, a, b, dst, c)
+    cap: int(c)
+):<1> [k:nat | k <= max(c,0)] int(k) =
+    if cap > SZ_MAX_VALUE then
+        slice_span(d, a, b, dst, SZ_MAX_VALUE)
+    else if cap >= 0 then
+        slice_span(d, a, b, dst, cap)
+    else
+        0
 
 (* The bytes copied: none for an empty range or a capacity below one. A start past the text and an
    end before it leave an empty range; a start before the text is the text start and an end past it

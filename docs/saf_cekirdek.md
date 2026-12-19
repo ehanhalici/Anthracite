@@ -987,6 +987,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `decoded_sizes` (yalnız test/iz araçlarının `decode_png/bmp/jpg` yüzleri) ret satırını kendisi
   basmaya devam ediyor: `img_diff` izi bu satırı bekliyor (`pure_effect_calls` `src/data_image` 3 → 1).
 
+- A9 `doc.sats` ortak yüz: `doc_node_start_at/end_at` `DocPos` (`[p:nat | p <= DOC_TEXT_MAX]`) döner;
+  `doc_node_add` `st`/`en`, `doc_node_close(_at)` `en` `DocPos` alır, `doc_set_at` bu iki alana
+  yazamaz. Düğüm tablosu ham sözcük olduğu için okuma `stored_pos` ile tipe girer (`(* clamp: *)`:
+  her yazım bir `DocPos`, kırpma değeri hiç değiştirmez; etki `<!ntm>` kaldı, günlük yok).
+  `doc_node_add`'in `st < 0` dalı tipe geçti; kayıtlı düğüm kopyası (`bsearch_resync`
+  `shifted_node_add`) aynı ret sırasını (başlangıç < 0, bitiş <= başlangıç, bitiş metin dışı)
+  çağrıdan önce uygular. Ayrıştırıcı konumları `DocPos`/`t <= DOC_TEXT_MAX` ile tiplendi.
+  `doc_slice_buf` dönüşü `[k <= max(cap, 0)]`. Ulaşılabilir her girdide düğümler, günlükler aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

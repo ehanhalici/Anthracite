@@ -50,15 +50,15 @@ fun parse_fenced_code
 fun parse_hr{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     stk: &Buf >> _,
-    ls: int,
-    le: int
+    ls: DocPos,
+    le: DocPos
 ):<1> void = let
     (* A rule has no child to link; a refusal is recorded in doc_parse_status. *)
     val _ = add_child_node(d, stk, KHr, ls, le, 0, 0)
 in
 end
 
-fun parse_para_line{t,ls,le:nat | ls <= le; le <= t}(
+fun parse_para_line{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     ls: int(ls),
@@ -128,7 +128,7 @@ end
 fun parse_quote{t,p,le:nat | p < le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
-    ls: int,
+    ls: DocPos,
     le: int(le),
     p: int(p)
 ):<1> void = let
@@ -219,13 +219,13 @@ fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
     end else
         type_en
 
-fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t}(
+fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     c_node: int,
-    p: int,
+    p: DocPos,
     le: int(le),
-    t_st: int,
-    t_en: int,
+    t_st: DocPos,
+    t_en: DocPos,
     m2_en: int(m2)
 ):<1> NodeRef = let
     val head = doc_node_add(d, KCalloutHead, p, le, c_node, ~1, 0, 0)
@@ -246,7 +246,7 @@ in
     head
 end
 
-fun callout_add_body{t,s,f:nat | s <= f; f <= t}(
+fun callout_add_body{t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     c_node: int,
     previous: NodeRef,
@@ -365,7 +365,7 @@ fun callout_body_lines_at
     node: int,
     line: int(line),
     previous: NodeRef,
-    finish: &int >> _,
+    finish: &DocPos >> _,
     level: int(k)
 ):<1> [q:int | line <= q; q <= t] int(q) =
     if line < tl then let
@@ -396,7 +396,7 @@ fun callout_body_lines_at
                                 val () = finish := line_finish
                             in
                                 if ige(nested, 0) then let
-                                    var nested_end: int = line_finish
+                                    var nested_end: DocPos = line_finish
                                     val head = callout_make_head(d, nested, head_at, line_finish)
                                     val next_line = callout_body_lines_at(
                                         d,
@@ -462,7 +462,7 @@ fun parse_callout_block
     tl: int(t)
 ):<1> blk_end(cur, t) = let
     val fold_aux = callout_fold_aux(d, p, le)
-    var callout_end: int = le
+    var callout_end: DocPos = le
     val c_node = add_child_node(d, stk, KCallout, ls, le, fold_aux, 0)
 in
     if ige(c_node, 0) then let
@@ -493,7 +493,7 @@ fun task_box_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
         None_vt()
 
 (* The list item's paragraph from content_st, then the item itself closes. *)
-fun list_item_para{t,c,le:nat | c <= le; le <= t}(
+fun list_item_para{t,c,le:nat | c <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     li: int,
     last_s: NodeRef,
@@ -537,7 +537,7 @@ end
 fun parse_list_line{t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
-    ls: int,
+    ls: DocPos,
     le: int(le),
     p: int(p),
     list: NodeKind,
@@ -557,7 +557,7 @@ end
 fun parse_list_item{t,p,le:nat | p + 2 <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
-    ls: int,
+    ls: DocPos,
     le: int(le),
     p: int(p)
 ):<1> void = parse_list_line(d, stk, ls, le, p, KUl, 2)
@@ -614,8 +614,8 @@ fun parse_table_delim{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     parent: int,
     prev: NodeRef,
-    ls: int,
-    le: int
+    ls: DocPos,
+    le: DocPos
 ):<1> NodeRef = doc_node_add(d, KTableDelim, ls, le, parent, prev, 0, 0)
 
 (* The end of the table cell starting at p: the next pipe, or e. *)
