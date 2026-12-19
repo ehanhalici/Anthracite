@@ -1301,7 +1301,7 @@ fun run(f: !Font, r: !Rend, path: string, start: int, count: int, edited: &int >
     val lh = font_document_line_px(f, font_line_h(f))
     var d: Doc = doc_open()
     val loaded = doc_load(d, path)
-    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, 0)
     var seed: int = start
     var width: PxNat = WIDTH_WIDE

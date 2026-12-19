@@ -20,6 +20,7 @@ staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
+staload "flag.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_layout_cache.sats"
 #include "support/test_layout_px.hats"
@@ -559,7 +560,7 @@ fun edits{n:nat} .<n>. (
 fun type_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
     val n = doc_nlines(d)
     val line = long_line_from(n, d, n / 2)
-    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, doc_line_start(d, line) + TYPE_CARET_COLUMN)
 in
     (* clamp: a caret line within a third of a page of the top scrolls to the top (offset 0) *)

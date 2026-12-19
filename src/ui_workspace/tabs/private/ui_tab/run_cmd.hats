@@ -103,7 +103,7 @@ fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) => let
-            val () = doc_set_cursor_active(doc, focused andalso until = 0)
+            val () = doc_set_cursor_active(doc, if focused andalso until = 0 then On else Off)
         in
             if until >= 0 then
                 tabs_sync_cursor_focus_m(rest, focused, until - 1)

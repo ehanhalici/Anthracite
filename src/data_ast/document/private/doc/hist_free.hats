@@ -268,7 +268,12 @@ implement doc_cursor_active(d) =
 implement doc_set_cursor_active(d, active) =
     case+ d of
     | @DOC(s) => let
-            val () = s.cursor_active := (if active then 1 else 0)
+            val () =
+                s.cursor_active := (
+                    case+ active of
+                    | On() => 1
+                    | Off() => 0
+                )
         in
             fold@(d)
         end

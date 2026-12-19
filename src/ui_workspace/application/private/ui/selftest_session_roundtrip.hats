@@ -67,7 +67,7 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
             else
                 ()
         end)
-    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, 15)
     var cache: Cache = cache_empty();
     var vault = buf_make(8);
@@ -77,7 +77,7 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val b_step = doc_line_extent(d, 1)
     val l0_prev = doc_line_is_preview(d, 0, 0)
     val l1_raw = not(doc_line_is_preview(d, 0, 1))
-    val () = doc_set_cursor_active(d, false)
+    val () = doc_set_cursor_active(d, Off)
     val blurred_all_prev = doc_line_is_preview(d, 0, 0) andalso doc_line_is_preview(d, 0, 1)
     val () = cache_free(cache);
     val () = buf_free(vault);

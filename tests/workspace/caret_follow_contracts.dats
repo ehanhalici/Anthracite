@@ -1017,7 +1017,7 @@ fun tab_of(dir: string, name: string): Tabs = let
             ()
         else
             println!("event=caret_follow_failure case=load name=", name)
-    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_cursor_active(d, On)
     var title = buf_make(8)
     val () = buffer_append_string(title, name)
 in

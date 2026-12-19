@@ -1893,7 +1893,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
             else
                 ()
         end)
-    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
@@ -1919,7 +1919,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
                     andalso ige(r1.finish - r1.start, 15)
             end
     val () = doc_visual_put(d, state)
-    val () = doc_set_cursor_active(d, false)
+    val () = doc_set_cursor_active(d, Off)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
     val state2 = doc_visual_take(d)
     val ok_blur =

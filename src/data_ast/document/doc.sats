@@ -305,7 +305,7 @@ typedef SelSpan(t:int) = [a,b:nat | a <= b; b <= t] @{
 
 fun doc_selection{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> SelSpan(tD1)
 fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool
-fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: bool):<!wrt> void
+fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: Toggle):<!wrt> void
 fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int):<1> @(int, int)
 fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int, line: int):<1> bool
 fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> NodeKind

@@ -319,7 +319,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
 [flag_params]
 "src" = 1
-"src/data_ast/document" = 1
 "src/data_font/text" = 1
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
