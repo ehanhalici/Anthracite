@@ -21,7 +21,7 @@ fun copy{c1,c2,l,i,n:nat | l <= 65535; 4 * (l + 1) <= c1; 4 * l <= c2; i + n == 
     output: !BufN(c2),
     lookups: int(l),
     i: int(i)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -31,7 +31,7 @@ fun copy{c1,c2,l,i,n:nat | l <= 65535; 4 * (l + 1) <= c1; 4 * l <= c2; i + n == 
     end
 
 (* n words; one spare byte keeps an empty table allocated. *)
-fun words_store{n:nat | n <= 65536}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
+fn words_store{n:nat | n <= 65536}(n: int(n)):<1> [c:nat | 4 * n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(4 * n)
 
 (* The planned lookups in ascending order, each with its owner words start .. start+count of m.
@@ -54,7 +54,7 @@ fun entries
     m: int(m),
     n: int(k),
     xs: list_vt(OtPlanEntry(m), k)
-): OtPlanEntries(m) =
+):<!wrt> OtPlanEntries(m) =
     if i <= 0 then
         PlanEntries(n, xs)
     else let
@@ -94,14 +94,14 @@ fun entries
 
 (* Counts and prefix sums come from the same edge traversal, so they agree; a disagreement
    rejects the table (OtFormat) after releasing the work tables. *)
-fun reject_plan{kind:int}{c1,c2,c5,m:nat | m <= OT_WORK_MAX}{lo:addr}(
+fn reject_plan{kind:int}{c1,c2,c5,m:nat | m <= OT_WORK_MAX}{lo:addr}(
     span: OtSpan,
     counts: BufN(c1),
     offsets: BufN(c2),
     owners: arrayptr(OtPlanOwner, lo, m),
     m: int(m),
     cursors: BufN(c5)
-): OtPlanRead(kind) = let
+):<1> OtPlanRead(kind) = let
     val () = bufn_free(counts)
     and () = bufn_free(offsets)
     and () = mem_array_free(owners, i2sz(m))
@@ -110,12 +110,12 @@ in
     PlanRejected(ot_error(OtFormat(), span))
 end
 
-fun assemble{kind:int}{m:nat | m <= OT_WORK_MAX}{lo:addr}(
+fn assemble{kind:int}{m:nat | m <= OT_WORK_MAX}{lo:addr}(
     span: OtSpan,
     entries: OtPlanEntries(m),
     owners: arrayptr(OtPlanOwner, lo, m),
     m: int(m)
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     case+ entries of
     | ~PlanEntriesBad() => let
             val () = mem_array_free(owners, i2sz(m))
@@ -139,7 +139,7 @@ fun filled
     owners: arrayptr(OtPlanOwner, lo, m),
     l: int(l),
     m: int(m)
-): OtPlanRead(kind) = let
+):<1> OtPlanRead(kind) = let
     val rows = entries(l, l, counts, offsets, m, 0, list_vt_nil())
     val () = bufn_free(counts)
     and () = bufn_free(offsets)
@@ -147,7 +147,7 @@ in
     assemble(span, rows, owners, m)
 end
 
-fun sized{nb,im:nat | im <= nb}{kind:int}{l,c1,m:nat | l <= 65535; 4 * l <= c1; m <= OT_WORK_MAX}(
+fn sized{nb,im:nat | im <= nb}{kind:int}{l,c1,m:nat | l <= 65535; 4 * l <= c1; m <= OT_WORK_MAX}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
@@ -155,7 +155,7 @@ fun sized{nb,im:nat | im <= nb}{kind:int}{l,c1,m:nat | l <= 65535; 4 * l <= c1; 
     l: int(l),
     counts: BufN(c1),
     m: int(m)
-): OtPlanRead(kind) = let
+):<1> OtPlanRead(kind) = let
     val offsets = words_store(l + 1)
     val owners = mem_array_make_elt<OtPlanOwner>(i2sz(m), 0)
     val cursors = words_store(l)
@@ -182,13 +182,13 @@ in
     end
 end
 
-fun build_sized{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+fn build_sized{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
     selected: !OtFeatureSelection,
     l: int(l)
-): OtPlanRead(kind) = let
+):<1> OtPlanRead(kind) = let
     val counts = words_store(l)
     val seen = words_store(l)
     val total = ot_plan_count_edges{nb,im}(b, fr, selected, l, counts, seen)
@@ -202,14 +202,14 @@ in
         sized{nb,im}{kind}(b, fr, span, selected, l, counts, total)
 end
 
-fun finish{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+fn finish{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
     count: int(l),
     selection: OtFeatureSelection,
     cost: [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     if cost < 0 then let
         val () = ot_plan_selection_dispose(selection)
     in
@@ -221,13 +221,13 @@ fun finish{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
         result
     end
 
-fun picked{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+fn picked{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
     count: int(l),
     read: OtFeatureSelectionRead
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     case+ read of
     | ~SelectionRejected() => PlanRejected(ot_error(OtFormat(), span))
     | ~SelectionAccepted(selection) => let
@@ -238,7 +238,7 @@ fun picked{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
 
 (* The language system lies inside the table's own span (it lies inside the image by its type). The
    conditions are the differences of the offsets: both are naturals, so no sum is formed. *)
-fun language_inside{o,l,io,il:nat}(sp: OtSpanAt(o, l), ip: OtSpanAt(io, il)): bool =
+fn language_inside{o,l,io,il:nat}(sp: OtSpanAt(o, l), ip: OtSpanAt(io, il)):<> bool =
     if sp.offset < ip.offset then
         false
     else let
@@ -250,12 +250,12 @@ fun language_inside{o,l,io,il:nat}(sp: OtSpanAt(o, l), ip: OtSpanAt(io, il)): bo
             sp.length <= ip.length - skipped
     end
 
-fun validate_language{nb,m:nat | m <= nb}{io,il:nat | io + il <= m}(
+fn validate_language{nb,m:nat | m <= nb}{io,il:nat | io + il <= m}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     ip: OtSpanAt(io, il),
     language: OtChildOf(m)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     case+ language.kind of
     | ChildMissing() => None_vt()
     | ChildInvalid() => Some_vt(ot_error(OtBounds(), language.span))
@@ -272,24 +272,24 @@ fun validate_language{nb,m:nat | m <= nb}{io,il:nat | io + il <= m}(
             end
         end
 
-fun selected_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+fn selected_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
     count: int(l),
     language: OtChildOf(im),
     set: !OtFeatureSet
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     picked{nb,im}{kind}(b, fr, span, count, ot_plan_selection{nb,im}(b, fr, language, set))
 
-fun requested_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+fn requested_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(im),
     span: OtSpan,
     count: int(l),
     language: OtChildOf(im),
     set: !OtFeatureSet
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     picked{nb,im}{kind}(
         b,
         fr,

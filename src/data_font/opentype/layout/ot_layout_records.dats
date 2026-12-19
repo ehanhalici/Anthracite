@@ -11,7 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_records.sats"
 
-fun list_unbound(): natLte(65535) = let
+fn list_unbound():<1> natLte(65535) = let
     val () = println!("event=ot_records status=rejected reason=list_outside_image")
 in
     0
@@ -28,19 +28,19 @@ implement ot_record_list_at(b, s, header) =
         @{span = s, header = header, count = count}
     end
 
-fun bad_tag(): OtTag = let
+fn bad_tag():<1> OtTag = let
     val () = println!("event=ot_records status=rejected reason=row_outside_image")
 in
     @{code = 0}
 end
 
 (* The rows of the list lie inside its span once the row compared. *)
-fun record_tag_bound{nb,o,l,h,i:nat | o + l <= nb; h <= 4; i <= 65535}(
+fn record_tag_bound{nb,o,l,h,i:nat | o + l <= nb; h <= 4; i <= 65535}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     h: int(h),
     index: int(i)
-): OtTag =
+):<1> OtTag =
     if h + 6 * index + 4 > s.length then
         bad_tag()
     else
@@ -48,7 +48,7 @@ fun record_tag_bound{nb,o,l,h,i:nat | o + l <= nb; h <= 4; i <= 65535}(
 
 implement ot_record_tag_at(b, r, index) = record_tag_bound(b, r.span, r.header, index)
 
-fun child_unbound{m:nat}(): OtChildOf(m) = let
+fn child_unbound{m:nat}():<1> OtChildOf(m) = let
     val () = println!("event=ot_records status=rejected reason=row_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
@@ -57,7 +57,7 @@ end
 fun record_child_bound
     {nb,m:nat}
     {o,l,h,c,i:nat | o + l <= m; m <= nb; h <= 4; c <= 65535; i <= 65535}
-(b: !BufN(nb), s: OtSpanAt(o, l), h: int(h), c: int(c), index: int(i)): OtChildOf(m) =
+(b: !BufN(nb), s: OtSpanAt(o, l), h: int(h), c: int(c), index: int(i)):<1> OtChildOf(m) =
     if h + 6 * index + 6 > s.length then
         child_unbound{m}()
     else
@@ -82,7 +82,13 @@ end
 fun find_n
     {n,o,l,h,c,lo,hi:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; lo <= hi; hi <= c}
     .<hi-lo>.
-(b: !BufN(n), r: OtRecordsAt(o, l, h, c), tag: OtTag, lo: int(lo), hi: int(hi)): OtRecordIndexOf =
+(
+    b: !BufN(n),
+    r: OtRecordsAt(o, l, h, c),
+    tag: OtTag,
+    lo: int(lo),
+    hi: int(hi)
+):<1> OtRecordIndexOf =
     if lo >= hi then
         OT_INDEX_MISS
     else let
@@ -97,20 +103,20 @@ fun find_n
             @{found = true, index = mid}
     end
 
-fun find_unbound(): OtRecordIndexOf = let
+fn find_unbound():<1> OtRecordIndexOf = let
     val () = println!("event=ot_record_find status=rejected reason=list_outside_image")
 in
     OT_INDEX_MISS
 end
 
 (* A list whose rows do not fit its span (never a validated one) is logged and finds nothing. *)
-fun find_bound{nb,m:nat}{o,l,h,c:nat | o + l <= m; m <= nb; h <= 4; c <= 65535}(
+fn find_bound{nb,m:nat}{o,l,h,c:nat | o + l <= m; m <= nb; h <= 4; c <= 65535}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     h: int(h),
     c: int(c),
     tag: OtTag
-): OtRecordIndexOf =
+):<1> OtRecordIndexOf =
     if h + 6 * c > s.length then
         find_unbound()
     else
@@ -140,7 +146,7 @@ fun ordered_n{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     previous: int
-): bool =
+):<1> bool =
     if i >= r.count then
         true
     else let
@@ -161,7 +167,7 @@ fun distinct_n{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l;
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     previous: int
-): bool =
+):<1> bool =
     if i >= r.count then
         true
     else let

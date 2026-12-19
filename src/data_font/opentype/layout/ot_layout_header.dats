@@ -13,21 +13,21 @@ staload "data_font/opentype/layout/ot_layout_records.sats"
 
 (* The header was proven at least floor >= 10 bytes long, so the three offsets are proven reads;
    each list needs its two-byte count inside its own span. *)
-fun missing_child{n:nat}(): OtChildOf(n) =
+fn missing_child{n:nat}():<> OtChildOf(n) =
     @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
-fun present(kind: OtChildKind): bool =
+fn present(kind: OtChildKind):<> bool =
     case+ kind of
     | ChildPresent() => true
     | ChildMissing() => false
     | ChildInvalid() => false
 
-fun offsets{n,o,l:nat | o + l <= n; 10 <= l}{f:int}(
+fn offsets{n,o,l:nat | o + l <= n; 10 <= l}{f:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     floor: int(f),
     variations: OtChildOf(n)
-): OtLayoutHeaderReadOf(n) = let
+):<1> OtLayoutHeaderReadOf(n) = let
     val scripts = ot_child_n{n,o,l}(s, ot_u16n(b, s, 4), floor)
     val features = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6), floor)
     val lookups = ot_child_n{n,o,l}(s, ot_u16n(b, s, 8), floor)
@@ -60,10 +60,10 @@ in
     end
 end
 
-fun version_one{n,o,l:nat | o + l <= n; 10 <= l}(
+fn version_one{n,o,l:nat | o + l <= n; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtLayoutHeaderReadOf(n) =
+):<1> OtLayoutHeaderReadOf(n) =
     if s.length < 14 then
         HeaderRejectedOf(ot_error(OtBounds(), s))
     else let
@@ -96,7 +96,7 @@ implement ot_layout_info_of(info) =
         variations = info.variations
     }
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan): OtLayoutHeaderRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan):<1> OtLayoutHeaderRead = let
     val s = ot_span_lift(s0)
 in
     if not(ot_span_in(bufn_len(b), s)) then
@@ -116,10 +116,10 @@ in
 end
 
 (* ---- binding a stored descriptor (public faces) ---- *)
-fun records_bind{n:nat}{m:nat | m <= n}(
+fn records_bind{n:nat}{m:nat | m <= n}(
     m: int(m),
     r: OtRecordList
-): Option_vt(OtRecordHeadOf(n)) = let
+):<> Option_vt(OtRecordHeadOf(n)) = let
     val s = ot_span_lift(r.span)
     val h = r.header
     val c = r.count
@@ -132,10 +132,10 @@ in
         Some_vt(@{span = s, header = h, count = c})
 end
 
-fun info_bind{n:nat}{m:nat | m <= n}(
+fn info_bind{n:nat}{m:nat | m <= n}(
     m: int(m),
     info: &OtLayoutInfo
-): Option_vt(OtLayoutInfoOf(n)) = let
+):<> Option_vt(OtLayoutInfoOf(n)) = let
     val s = ot_span_lift(info.span)
     val ls = ot_span_lift(info.lookups)
     val lc = info.lookupCount

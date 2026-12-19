@@ -21,7 +21,7 @@ fun subtables{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:
     count: int(c),
     i: int(i),
     floor: int(f)
-): bool =
+):<1> bool =
     if i >= count then
         true
     else let
@@ -47,7 +47,7 @@ fun checked
     set: natLte(65535),
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if not(ot_layout_charge(remaining, count + 1)) then
         Some_vt(ot_error(OtCapacity(), s))
     else if not(ot_lookup_dependencies(f, set, caps)) then
@@ -57,14 +57,14 @@ fun checked
     else
         ot_lookup_extension_validate_n(b, s, action, count, floor)
 
-fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
+fn flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     action: OtLookupKind(kind),
     f: OtLookupFlags,
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val count = ot_u16n(b, s, 4)
 in
     if f.useMarkSet then (
@@ -88,13 +88,13 @@ in
         checked(b, s, action, f, count, 6 + 2 * count, 0, caps, remaining)
 end
 
-fun lookup{kind:int}{n,o,l:nat | o + l <= n}(
+fn lookup{kind:int}{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 6 then
         Some_vt(ot_error(OtBounds(), s))
     else
@@ -113,7 +113,7 @@ fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i 
     caps: OtGdefCapabilities,
     i: int(i),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= count then
         None_vt()
     else let

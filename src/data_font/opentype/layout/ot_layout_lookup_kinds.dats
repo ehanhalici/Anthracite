@@ -10,7 +10,7 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 
-fun kinds_1(code: int): Option_vt(OtLookupKind(1)) =
+fn kinds_1(code: int):<> Option_vt(OtLookupKind(1)) =
     case+ code of
     | 1 => Some_vt(SubSingle())
     | 2 => Some_vt(SubMultiple())
@@ -22,7 +22,7 @@ fun kinds_1(code: int): Option_vt(OtLookupKind(1)) =
     | 8 => Some_vt(SubReverse())
     | _ => None_vt()
 
-fun kinds_2(code: int): Option_vt(OtLookupKind(2)) =
+fn kinds_2(code: int):<> Option_vt(OtLookupKind(2)) =
     case+ code of
     | 1 => Some_vt(PosSingle())
     | 2 => Some_vt(PosPair())
@@ -60,7 +60,7 @@ implement ot_lookup_kind_code(action) =
     | PosChained() => 8
     | PosExtension() => 9
 
-fun span_unbound{m:nat}(): OtChildOf(m) = let
+fn span_unbound{m:nat}():<1> OtChildOf(m) = let
     val () = println!("event=ot_lookup status=rejected reason=lookup_list_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}

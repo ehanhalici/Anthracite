@@ -17,30 +17,30 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 
 (* The table is parsed over the image: the header binds every descriptor to the bytes and the
    validators read them by proven indices. The stored table keeps the unindexed descriptors. *)
-fun scripts{kind:int}{n:nat}(
+fn scripts{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
     remaining: &WorkLeft >> WorkLeft
-): OtLayoutBoundRead(kind, n) =
+):<1> OtLayoutBoundRead(kind, n) =
     case+ ot_scripts_work_n(b, info, remaining) of
     | ~Some_vt(e) => LayoutBoundRejected(e)
     | ~None_vt() => LayoutBoundAccepted(OtLayoutStructureOf(info))
 
-fun features{kind:int}{n:nat}(
+fn features{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
     remaining: &WorkLeft >> WorkLeft
-): OtLayoutBoundRead(kind, n) =
+):<1> OtLayoutBoundRead(kind, n) =
     case+ ot_features_work_n(b, info, remaining) of
     | ~Some_vt(e) => LayoutBoundRejected(e)
     | ~None_vt() => scripts{kind}{n}(b, info, remaining)
 
-fun structure{kind:int}{n:nat}(
+fn structure{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities
-): OtLayoutBoundRead(kind, n) = let
+):<1> OtLayoutBoundRead(kind, n) = let
     var remaining: WorkLeft = OT_WORK_BUDGET
 in
     case+ ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) of

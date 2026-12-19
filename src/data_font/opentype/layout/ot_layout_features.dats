@@ -13,10 +13,10 @@ staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/features/ot_feature_params.sats"
 
-fun info_at{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
+fn info_at{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l)
-): OtFeatureInfoOf(m) =
+):<1> OtFeatureInfoOf(m) =
     if s.length < 4 then let
         val () = println!("event=ot_feature status=rejected reason=feature_outside_image")
     in
@@ -45,7 +45,7 @@ fun indices_valid{n,o,l,c,i:nat | o + l <= n; c <= 65535; 4 + 2 * c <= l; i <= c
     count: int(c),
     i: int(i),
     lookups: natLte(65535)
-): bool =
+):<1> bool =
     if i >= count then
         true
     else if ot_u16n(b, s, 4 + 2 * i) >= lookups then
@@ -53,7 +53,11 @@ fun indices_valid{n,o,l,c,i:nat | o + l <= n; c <= 65535; 4 + 2 * c <= l; i <= c
     else
         indices_valid(b, s, count, i + 1, lookups)
 
-fun feature_params_check{n:nat}(b: !BufN(n), tag: OtTag, params: OtChildOf(n)): Option_vt(OtError) =
+fn feature_params_check{n:nat}(
+    b: !BufN(n),
+    tag: OtTag,
+    params: OtChildOf(n)
+):<1> Option_vt(OtError) =
     case+ ot_feature_params_parse_n(b, tag, params) of
     | ~FeatureParamsRejected(e) => Some_vt(e)
     | ~FeatureParamsAccepted(params) => let
@@ -62,13 +66,13 @@ fun feature_params_check{n:nat}(b: !BufN(n), tag: OtTag, params: OtChildOf(n)): 
             None_vt()
         end
 
-fun feature_validate{n,o,l:nat | o + l <= n}(
+fn feature_validate{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     tag: OtTag,
     s: OtSpanAt(o, l),
     lookups: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -93,7 +97,7 @@ fun validate{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i
     i: int(i),
     lookups: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= r.count then
         None_vt()
     else let

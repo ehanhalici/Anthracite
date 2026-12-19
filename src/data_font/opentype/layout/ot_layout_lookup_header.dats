@@ -20,12 +20,12 @@ implement ot_lookup_header_floor(h) =
 
 (* The lookup header proven inside the image: the subtable count and the mark-set index are
    proven reads once the offsets (and the mark-set field) fit the span. *)
-fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
+fn flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     a: OtLookupKind(kind),
     f: OtLookupFlags
-): OtLookupHeaderRead(kind) = let
+):<1> OtLookupHeaderRead(kind) = let
     val count = ot_u16n(b, s, 4)
 in
     if f.useMarkSet then (
@@ -45,11 +45,11 @@ in
         LookupHeaderAccepted(@{span = s, action = a, flags = f, count = count, markSet = 0})
 end
 
-fun action{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
+fn action{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     a: OtLookupKind(kind)
-): OtLookupHeaderRead(kind) =
+):<1> OtLookupHeaderRead(kind) =
     case+ ot_lookup_flags_at(ot_u16n(b, s, 2)) of
     | ~FlagsRejected(reason) => LookupHeaderRejected(ot_error(reason, s))
     | ~FlagsAccepted(f) => flagged(b, s, a, f)
@@ -62,11 +62,11 @@ implement ot_lookup_header_parse_n(b, s, domain) =
         | ~None_vt() => LookupHeaderRejected(ot_error(OtUnsupported(), s))
         | ~Some_vt(a) => action(b, s, a)
 
-fun parse_bound{kind:int}{n:nat}(
+fn parse_bound{kind:int}{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
     domain: OtLayoutDomain(kind)
-): OtLookupHeaderRead(kind) = let
+):<1> OtLookupHeaderRead(kind) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then
@@ -77,7 +77,7 @@ end
 
 implement ot_lookup_header_parse(b, s, domain) = parse_bound(b, s, domain)
 
-fun subtable_unbound(): OtChild = let
+fn subtable_unbound():<1> OtChild = let
     val () = println!("event=ot_lookup_header status=rejected reason=subtable_offset_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}

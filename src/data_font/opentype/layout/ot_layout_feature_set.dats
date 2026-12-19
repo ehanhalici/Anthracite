@@ -15,7 +15,7 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 
 (* Big-endian tag word i of a table of c >= 4*(i+1) bytes; a first byte above 127
    cannot be a tag and reads as -1, like sfnt_be32. *)
-fun tag_word{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(b: !BufN(c), i: int(i)): OtTagCode = let
+fn tag_word{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(b: !BufN(c), i: int(i)):<1> OtTagCode = let
     val hi = sfnt_u16_at(b, 4 * i)
 in
     if hi > 32767 then
@@ -30,7 +30,7 @@ fun convert{c,count,i,n:nat | i + n == count; count <= 65535; 4 * count <= c; c 
     b: !BufN(c),
     count: int(count),
     index: int(i)
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else let
@@ -45,14 +45,14 @@ fun convert{c,count,i,n:nat | i + n == count; count <= 65535; 4 * count <= c; c 
         end
     end
 
-fun reject(b: Buf, reason: OtErrorReason): OtFeatureSetRead = let
+fn reject(b: Buf, reason: OtErrorReason):<1> OtFeatureSetRead = let
     val () = buf_free(b)
 in
     FeatureSetRejected(reason)
 end
 
 (* The tags are ordered in place; a table the sort cannot order (a negative tag word) is rejected. *)
-fun sorted{c,n:nat | 4 * n <= c; n <= 65535}(b: BufN(c), count: int(n)): OtFeatureSetRead =
+fn sorted{c,n:nat | 4 * n <= c; n <= 65535}(b: BufN(c), count: int(n)):<1> OtFeatureSetRead =
     if word_rows_sort(b, count, 1, 0) then
         FeatureSetAccepted(OtFeatureSet(b, count))
     else let
@@ -63,10 +63,10 @@ fun sorted{c,n:nat | 4 * n <= c; n <= 65535}(b: BufN(c), count: int(n)): OtFeatu
 
 (* The words are the table's bytes four at a time: its length is a multiple of four and holds
    at most 65535 of them. *)
-fun checked{c,n:nat | 4 * n <= c; n <= 65535; c <= SZ_MAX}(
+fn checked{c,n:nat | 4 * n <= c; n <= 65535; c <= SZ_MAX}(
     table: BufN(c),
     count: int(n)
-): OtFeatureSetRead =
+):<1> OtFeatureSetRead =
     if convert(count, table, count, 0) then
         sorted(table, count)
     else
@@ -91,7 +91,7 @@ fun find{c,n,lo,hi:nat | 4 * n <= c; n <= 65535; lo <= hi; hi <= n} .<hi-lo>. (
     code: int,
     lo: int(lo),
     hi: int(hi)
-): bool =
+):<> bool =
     if lo >= hi then
         false
     else let

@@ -19,14 +19,14 @@ typedef EdgeTotal = [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 
 (* One new owner edge of lookup: the per-lookup count and the total both stay under their
    budgets (the font's own counts are far below: a lookup has at most one edge per feature). *)
-fun count_edge{c1,c2,lk,k,t:nat | 4 * lk <= c1; 4 * lk <= c2; k < lk; t <= OT_WORK_MAX}(
+fn count_edge{c1,c2,lk,k,t:nat | 4 * lk <= c1; 4 * lk <= c2; k < lk; t <= OT_WORK_MAX}(
     lookups: int(lk),
     counts: !BufN(c1),
     seen: !BufN(c2),
     lookup: int(k),
     stamp: int,
     total: int(t)
-): EdgeTotal =
+):<!wrt> EdgeTotal =
     if total >= OT_WORK_BUDGET then
         ~1
     else let
@@ -67,7 +67,7 @@ fun edges
     feature: int(fe),
     i: int(i),
     total: int(t)
-): EdgeTotal =
+):<1> EdgeTotal =
     if r = 0 then
         total
     else let
@@ -101,7 +101,7 @@ fun feature_edges
     seen: !BufN(c2),
     feature: int(fe),
     total: int(t)
-): EdgeTotal = let
+):<1> EdgeTotal = let
     val fs = f.span
 in
     if fs.length < 4 then
@@ -140,7 +140,7 @@ fun features
     seen: !BufN(c2),
     i: int(i),
     total: int(t)
-): EdgeTotal =
+):<1> EdgeTotal =
     if n = 0 then
         total
     else if bufn_get(selected, i) = 0 then
@@ -180,7 +180,7 @@ fun prefixes
     all: int(l),
     i: int(i),
     total: int(t)
-): EdgeTotal = let
+):<!wrt> EdgeTotal = let
     val () = bufn_set32(offsets, i, total)
 in
     if r = 0 then

@@ -11,7 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 
-fun byte_valid(value: int): bool = value >= 32 andalso value <= 126
+fn byte_valid(value: int):<> bool = value >= 32 andalso value <= 126
 
 (* A tag is four printable ASCII bytes; the top bit of the first byte is clear in a nonnegative word. *)
 implement ot_tag_valid(code) =

@@ -11,14 +11,14 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fun entry{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i < c}{f:int}{kind:int}(
+fn entry{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i < c}{f:int}{kind:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
     count: int(c),
     i: int(i),
     floor: int(f)
-): OtExtensionRead(kind) = let
+):<1> OtExtensionRead(kind) = let
     val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6 + 2 * i), floor)
 in
     case+ child.kind of
@@ -35,7 +35,7 @@ fun rest{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int}{
     count: int(c),
     i: int(i),
     floor: int(f)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= count then
         None_vt()
     else
@@ -57,13 +57,13 @@ implement ot_extension_lookup_validate_n(b, s, domain, count, floor) =
 
 (* The rows must lie inside the span and the floor inside [rows, length]; otherwise the lookup
    is rejected before any read. *)
-fun validate_bound{n:nat}{kind:int}(
+fn validate_bound{n:nat}{kind:int}(
     b: !BufN(n),
     s0: OtSpan,
     domain: OtLayoutDomain(kind),
     count: natLte(65535),
     floor: Sz
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val s = ot_span_lift(s0)
 in
     if not(ot_span_in(bufn_len(b), s)) then

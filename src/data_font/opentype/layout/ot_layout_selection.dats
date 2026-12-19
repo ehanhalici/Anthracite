@@ -27,17 +27,17 @@ in
     end
 end
 
-fun default_unbound{m:nat}(): OtChildOf(m) = let
+fn default_unbound{m:nat}():<1> OtChildOf(m) = let
     val () = println!("event=ot_language status=rejected reason=script_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
 (* The script table holds its default offset and language count. *)
-fun default_of{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
+fn default_of{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l)
-): OtChildOf(m) =
+):<1> OtChildOf(m) =
     if s.length < 4 then
         default_unbound{m}()
     else let

@@ -21,7 +21,7 @@ fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 
     i: int(i),
     features: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= r.count then
         None_vt()
     else let
@@ -32,13 +32,13 @@ fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 
         | ~None_vt() => languages(b, r, i + 1, features, remaining)
     end
 
-fun default_language{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 4 <= h}(
+fn default_language{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 4 <= h}(
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     tag: OtTag,
     features: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val child = ot_child_n{n,o,l}(r.span, ot_u16n(b, r.span, 0), 4 + 6 * r.count)
     val default = ot_tag_default()
 in
@@ -52,13 +52,13 @@ in
     | ChildPresent() => ot_language_work_n(b, child.span, features, remaining)
 end
 
-fun script{n,o,l:nat | o + l <= n}(
+fn script{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     tag: OtTag,
     features: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -82,7 +82,7 @@ fun scripts{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i 
     i: int(i),
     features: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= r.count then
         None_vt()
     else let

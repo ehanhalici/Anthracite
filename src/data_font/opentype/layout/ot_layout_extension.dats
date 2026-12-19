@@ -11,7 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fun action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int): Option_vt(OtLookupKind(kind)) =
+fn action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int):<> Option_vt(OtLookupKind(kind)) =
     case+ domain of
     | OtSubstitution() =>
         if raw = 7 then
@@ -24,11 +24,11 @@ fun action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int): Option_vt(OtLoo
         else
             ot_lookup_kind_of(domain, raw)
 
-fun target{n,o,l:nat | o + l <= n; 8 <= l}{kind:int}(
+fn target{n,o,l:nat | o + l <= n; 8 <= l}{kind:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     action: OtLookupKind(kind)
-): OtExtensionRead(kind) = let
+):<1> OtExtensionRead(kind) = let
     val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 4), 8)
 in
     case+ child.kind of
@@ -51,11 +51,11 @@ implement ot_extension_parse_n(b, s, domain) =
         | ~None_vt() => ExtensionRejected(ot_error(OtFormat(), s))
         | ~Some_vt(action) => target(b, s, action)
 
-fun parse_bound{n:nat}{kind:int}(
+fn parse_bound{n:nat}{kind:int}(
     b: !BufN(n),
     s0: OtSpan,
     domain: OtLayoutDomain(kind)
-): OtExtensionRead(kind) = let
+):<1> OtExtensionRead(kind) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

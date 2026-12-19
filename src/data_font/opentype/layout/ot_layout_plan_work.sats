@@ -18,20 +18,20 @@ fun ot_plan_selection{nb,m:nat | m <= nb}(
     features: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet
-): OtFeatureSelectionRead
+):<1> OtFeatureSelectionRead
 fun ot_plan_selection_requested{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     features: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet
-): OtFeatureSelectionRead
-fun ot_plan_selection_dispose(selected: OtFeatureSelection): void
+):<1> OtFeatureSelectionRead
+fun ot_plan_selection_dispose(selected: OtFeatureSelection):<1> void
 (* Reference work of the selected features. ~1 means over OT_WORK_BUDGET: the plan is rejected. *)
 fun ot_plan_reference_cost{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     features: OtRecordHeadOf(m),
     selected: !OtFeatureSelection
-): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+):<1> [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 (* l lookups: counts and seen hold l words, offsets l+1 words, owners m slots.
    The total of owner edges; ~1 means a selected feature names a lookup outside the table, or a
    count that does not fit its budget: the plan is rejected. *)
@@ -42,14 +42,14 @@ fun ot_plan_count_edges{nb,m:nat | m <= nb}{c1,c2,l:nat | l <= 65535; 4 * l <= c
     lookups: int(l),
     counts: !BufN(c1),
     seen: !BufN(c2)
-): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+):<1> [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 (* The prefix sum of the counts; ~1 if a count does not fit the budget, so it never equals a valid
    total. *)
 fun ot_plan_prefix{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2}(
     counts: !BufN(c1),
     offsets: !BufN(c2),
     n: int(l)
-): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+):<!wrt> [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 fun ot_plan_fill
     {nb,m:nat | m <= nb}
     {c1,c2,l,mm:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2; mm <= OT_WORK_MAX}
@@ -63,4 +63,4 @@ fun ot_plan_fill
     seen: !BufN(c2),
     owners: !arrayptr(OtPlanOwner, lo, mm),
     capacity: int(mm)
-): bool
+):<1> bool

@@ -43,7 +43,7 @@ fun select
     flags: !BufN(c),
     features: int(f),
     i: int(i)
-): bool =
+):<1> bool =
     if r = 0 then
         true
     else let
@@ -62,17 +62,17 @@ fun select
     end
 
 (* One flag byte per feature; one spare byte keeps an empty table allocated. *)
-fun flag_store{f:nat}(f: int(f)): [c:nat | f <= c] BufN(c) =
+fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
     if f = 0 then bufn_make(1) else bufn_make(f)
 
-fun language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; m <= nb; f <= c}(
+fn language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; m <= nb; f <= c}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     ls: OtSpanAt(o, l),
     set: !OtFeatureSet,
     flags: !BufN(c),
     f: int(f)
-): bool =
+):<1> bool =
     if ls.length < 6 then
         false
     else let
@@ -90,17 +90,17 @@ fun language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; m <= nb; f <= c}(
     end
 
 (* One flag byte per feature; one spare byte keeps an empty table allocated. *)
-fun flag_store{f:nat}(f: int(f)): [c:nat | f <= c] BufN(c) =
+fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
     if f = 0 then bufn_make(1) else bufn_make(f)
 
-fun language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
+fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet,
     flags: !BufN(c),
     f: int(f)
-): bool =
+):<1> bool =
     case+ language.kind of
     | ChildMissing() => true
     | ChildInvalid() => true
@@ -111,13 +111,13 @@ fun language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
             language_flags{nb,m}(b, fr, ls, set, flags, f)
         end
 
-fun selected_flags{nb,m:nat}{f:nat | m <= nb; f <= 65535}(
+fn selected_flags{nb,m:nat}{f:nat | m <= nb; f <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet,
     f: int(f)
-): OtFeatureSelectionRead = let
+):<1> OtFeatureSelectionRead = let
     val [c:int] flags = flag_store(f)
     val ok = language_selected{nb,m}(b, fr, language, set, flags, f)
 in
@@ -130,12 +130,12 @@ in
     end
 end
 
-fun requested_bound{nb,m:nat | m <= nb}(
+fn requested_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet
-): OtFeatureSelectionRead = let
+):<1> OtFeatureSelectionRead = let
     val head = fr
 in
     selected_flags{nb,m}(b, fr, language, set, head.count)
@@ -144,12 +144,12 @@ end
 implement ot_plan_selection_requested{nb,m}(b, features, language, set) =
     requested_bound{nb,m}(b, features, language, set)
 
-fun require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
+fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
     language: OtChildOf(m),
     flags: !BufN(c),
     f: int(f)
-): bool =
+):<1> bool =
     case+ language.kind of
     | ChildMissing() => true
     | ChildInvalid() => true
@@ -168,12 +168,12 @@ fun require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
                 true
         end
 
-fun selection_bound{nb,m:nat | m <= nb}(
+fn selection_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     language: OtChildOf(m),
     set: !OtFeatureSet
-): OtFeatureSelectionRead =
+):<1> OtFeatureSelectionRead =
     case+ requested_bound{nb,m}(b, fr, language, set) of
     | ~SelectionRejected() => SelectionRejected()
     | ~SelectionAccepted(selected) => let
@@ -199,11 +199,11 @@ in
 end
 
 (* The reference work of one feature: its lookup indices and its own record. *)
-fun feature_work{nb,m:nat}{i:nat | m <= nb; i <= 65535}(
+fn feature_work{nb,m:nat}{i:nat | m <= nb; i <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     i: int(i)
-): [e:nat | e <= 65536] int(e) = let
+):<1> [e:nat | e <= 65536] int(e) = let
     val feature = ot_feature_at_in{nb,m}(b, fr, i)
     val count = feature.count
 in
@@ -211,12 +211,12 @@ in
 end
 
 (* Nothing for a feature that was not selected. *)
-fun selected_work{nb,m:nat}{c,i:nat | m <= nb; i < c; i <= 65535}(
+fn selected_work{nb,m:nat}{c,i:nat | m <= nb; i < c; i <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     flags: !BufN(c),
     i: int(i)
-): [e:nat | e <= 65536] int(e) =
+):<1> [e:nat | e <= 65536] int(e) =
     if bufn_get(flags, i) = 0 then
         0
     else
@@ -236,7 +236,7 @@ fun cost
     all: int(f),
     i: int(i),
     total: int(t)
-): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r) =
+):<1> [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r) =
     if n = 0 then
         total
     else let

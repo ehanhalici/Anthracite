@@ -13,14 +13,14 @@ staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
 (* The feature takes the next free owner slot of the lookup, if the capacity is not used up: the
    slot is a proven index of the owner table and the feature a uint16 by its type. *)
-fun place{c1,lk,k,m,fe:nat | 4 * lk <= c1; k < lk; m <= OT_WORK_MAX; fe <= 65535}{lo:addr}(
+fn place{c1,lk,k,m,fe:nat | 4 * lk <= c1; k < lk; m <= OT_WORK_MAX; fe <= 65535}{lo:addr}(
     lookups: int(lk),
     cursors: !BufN(c1),
     owners: !arrayptr(OtPlanOwner, lo, m),
     capacity: int(m),
     lookup: int(k),
     feature: int(fe)
-): bool = let
+):<!wrt> bool = let
     val at = bufn_get32(cursors, lookup)
 in
     if at < 0 then
@@ -63,7 +63,7 @@ fun edges
     capacity: int(m),
     feature: int(fe),
     i: int(i)
-): bool =
+):<1> bool =
     if r = 0 then
         true
     else let
@@ -101,7 +101,7 @@ fun feature_edges
     owners: !arrayptr(OtPlanOwner, lo, mm),
     capacity: int(mm),
     feature: int(fe)
-): bool = let
+):<1> bool = let
     val fs = f.span
 in
     if fs.length < 4 then
@@ -142,7 +142,7 @@ fun features
     owners: !arrayptr(OtPlanOwner, lo, mm),
     capacity: int(mm),
     i: int(i)
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else if bufn_get(selected, i) = 0 then
