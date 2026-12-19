@@ -456,7 +456,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/unicode" = 55
 "src/data_text/utf8" = 25
 "src/data_text/word_break" = 32
-"src/effect" = 47
 "src/foundation" = 18
 "src/search" = 45
 "src/search/literal" = 34

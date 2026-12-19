@@ -64,7 +64,7 @@ implement stat_read_free(r) =
     | ~StatRejected(_) => ()
 
 implement dir_list_free(xs) = let
-    fun walk{n:nat} .<n>. (xs: DirList(n)): void =
+    fun walk{n:nat} .<n>. (xs: DirList(n)):<1> void =
         case+ xs of
         | ~DirListNil() => ()
         | ~DirListCons(name, kind, rest) => let
@@ -82,7 +82,7 @@ implement dir_read_free(r) =
     | ~DirMissing() => ()
 
 implement stamped_list_free(xs) = let
-    fun walk{n:nat} .<n>. (xs: StampedList(n)): void =
+    fun walk{n:nat} .<n>. (xs: StampedList(n)):<1> void =
         case+ xs of
         | ~StampedNil() => ()
         | ~StampedCons(name, _, _, _, rest) => let
@@ -110,7 +110,7 @@ implement source_stamp_same(a, b) =
         andalso a.device = b.device
         andalso a.inode = b.inode
 
-fun fs_op_free(fop: FsOp): void =
+fn fs_op_free(fop: FsOp):<1> void =
     case+ fop of
     | ~FsMkdir(p) => buf_free(p)
     | ~FsCreateEmpty(p) => buf_free(p)
@@ -192,7 +192,7 @@ in
 end
 
 implement needs_free(xs) = let
-    fun walk{k:nat}{n:nat} .<n>. (xs: Needs(k, n)): void =
+    fun walk{k:nat}{n:nat} .<n>. (xs: Needs(k, n)):<1> void =
         case+ xs of
         | ~NeedsNil() => ()
         | ~NeedsCons(x, rest) => let
@@ -205,7 +205,7 @@ in
 end
 
 implement answers_free(xs) = let
-    fun walk{k:nat}{n:nat} .<n>. (xs: Answers(k, n)): void =
+    fun walk{k:nat}{n:nat} .<n>. (xs: Answers(k, n)):<1> void =
         case+ xs of
         | ~AnswersNil() => ()
         | ~AnswersCons(x, rest) => let
@@ -218,7 +218,7 @@ in
 end
 
 implement needs_reverse{k}{n}(xs) = let
-    fun walk{a,b:nat} .<a>. (xs: Needs(k, a), acc: Needs(k, b)): Needs(k, a + b) =
+    fun walk{a,b:nat} .<a>. (xs: Needs(k, a), acc: Needs(k, b)):<1> Needs(k, a + b) =
         case+ xs of
         | ~NeedsNil() => acc
         | ~NeedsCons(x, rest) => walk(rest, NeedsCons(x, acc))
@@ -227,7 +227,7 @@ in
 end
 
 implement answers_reverse{k}{n}(xs) = let
-    fun walk{a,b:nat} .<a>. (xs: Answers(k, a), acc: Answers(k, b)): Answers(k, a + b) =
+    fun walk{a,b:nat} .<a>. (xs: Answers(k, a), acc: Answers(k, b)):<1> Answers(k, a + b) =
         case+ xs of
         | ~AnswersNil() => acc
         | ~AnswersCons(x, rest) => walk(rest, AnswersCons(x, acc))
