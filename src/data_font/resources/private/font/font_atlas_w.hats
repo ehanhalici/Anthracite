@@ -41,15 +41,17 @@ implement put_file(f, b) =
    image the offsets were proven in (a window or a CFF span of the installed face). The bytes
    are compared with n once per read; bytes of another length (a face swapped between the
    lookup and the read) are reported and read as 0, never read at a stray offset. *)
+fun file_image_mismatch_noted():<1> void =
+    println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
+
 fun file_image_mismatch():<1> [v:nat | v < 256] int(v) = let
-    val () =
-        println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
+    val () = file_image_mismatch_noted()
 in
     0
 end
 
 fun file_image_mismatch16():<1> [v:nat | v <= 65535] int(v) = let
-    val _ = file_image_mismatch()
+    val () = file_image_mismatch_noted()
 in
     0
 end

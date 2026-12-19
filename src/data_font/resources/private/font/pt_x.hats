@@ -112,7 +112,7 @@ in
     if n = len then
         glyph_component_read(b, o, l, p, glyphs)
     else let
-        val _ = file_image_mismatch()
+        val () = file_image_mismatch_noted()
     in
         InvalidComponent()
     end
