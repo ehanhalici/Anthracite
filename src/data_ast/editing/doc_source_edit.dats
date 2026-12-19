@@ -27,7 +27,7 @@ typedef Queried = @(bool, Edges)
 
 (* A boundary is an offset inside the queried span, so a size; moved by the start of the span it
    stays in 32 bits. *)
-fun absolute(b: SourceBoundaries, start: Sz): Edges =
+fn absolute(b: SourceBoundaries, start: Sz):<> Edges =
     @{
         previous = arith_add(start, b.previous),
         lower = arith_add(start, b.lower),
@@ -36,7 +36,7 @@ fun absolute(b: SourceBoundaries, start: Sz): Edges =
     }
 
 (* The end of line `line`: the start of the next one, or the end of the text for the last. *)
-fun line_stop{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: Nat): [s:nat] int(s) = let
+fn line_stop{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: Nat):<1> [s:nat] int(s) = let
     val lines = doc_nlines(d)
 in
     if line < lines - 1 then
@@ -45,13 +45,13 @@ in
         doc_text_len(d)
 end
 
-fun line_query{nD1,tD1:nat}(
+fn line_query{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     line: Nat,
     at: Nat,
     scratch: &Buf >> _
-): Queried = let
+):<1> Queried = let
     val start = doc_line_start(d, line)
     val stop = line_stop(d, line)
     val n = stop - start
@@ -67,12 +67,12 @@ in
         @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
 end
 
-fun boundaries{nD1,tD1:nat}(
+fn boundaries{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     at: Nat,
     scratch: &Buf >> _
-): Queried = let
+):<1> Queried = let
     val line = doc_line_of(d, at)
     val q = line_query(f, d, line, at, scratch)
 in
@@ -93,7 +93,7 @@ datatype EraseDirection =
       EraseBefore
     | EraseAfter
 
-fun erase_range(d: &Doc >> Doc, direction: EraseDirection, lo: Edges, hi: Edges): void = let
+fn erase_range(d: &Doc >> Doc, direction: EraseDirection, lo: Edges, hi: Edges):<1> void = let
     val c = doc_caret(d)
     val a = doc_anchor(d)
     val start =
@@ -114,7 +114,7 @@ in
     doc_delete_range(d, start, stop)
 end
 
-fun erase(f: !Font, d: &Doc >> Doc, direction: EraseDirection, scratch: &Buf >> _): bool = let
+fn erase(f: !Font, d: &Doc >> Doc, direction: EraseDirection, scratch: &Buf >> _):<1> bool = let
     val c = doc_caret(d)
     val a = doc_anchor(d)
     val lo = boundaries(f, d, min(c, a), scratch)
@@ -128,7 +128,7 @@ in
         false
 end
 
-fun move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
+fn move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int):<!ntm,!wrt> bool =
     if q.0 then let
         val () = doc_set_caret_move(d, to)
     in
@@ -136,7 +136,7 @@ fun move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
     end else
         false
 
-fun extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
+fn extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int):<!ntm,!wrt> bool =
     if q.0 then let
         val () = doc_set_caret_extend(d, to)
     in
@@ -144,7 +144,7 @@ fun extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
     end else
         false
 
-fun apply(f: !Font, d: &Doc >> Doc, edit: SourceEdit, scratch: &Buf >> _): bool = let
+fn apply(f: !Font, d: &Doc >> Doc, edit: SourceEdit, scratch: &Buf >> _):<1> bool = let
     val c = doc_caret(d)
     val a = doc_anchor(d)
 in

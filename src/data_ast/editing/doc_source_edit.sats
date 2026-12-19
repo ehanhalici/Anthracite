@@ -10,4 +10,4 @@ datatype SourceEdit =
     | SourceBackspace
     | SourceDelete
 
-fun doc_source_edit(f: !Font, d: &Doc >> Doc, edit: SourceEdit, scratch: &Buf >> _): bool
+fun doc_source_edit(f: !Font, d: &Doc >> Doc, edit: SourceEdit, scratch: &Buf >> _):<1> bool
