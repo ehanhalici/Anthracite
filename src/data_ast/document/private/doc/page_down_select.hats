@@ -146,29 +146,20 @@ fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     prval () = doc_bounds(d)
     val slen = arith_sub(b, a)
     var sel_buf = buf_make(slen + 1)
-    val got = doc_slice_buf(d, a, b, sel_buf, slen)
+    val () = doc_text_range(d, a, b, sel_buf)
+    val () = remove_cut(d, a, b)
+    val () = doc_insert_sized_str(d, pre, plen)
+    val () = doc_insert_at(d, sel_buf, slen)
+    val () = doc_insert_sized_str(d, suf, suflen)
+    val () = buf_free(sel_buf)
+    (* The caret goes to the end of the wrapped text; each step stops at the new text length,
+       which is where the move itself would stop. *)
+    val t2 = doc_text_len(d)
+    val p1 = min(t2, arith_add(a, plen))
+    val p2 = min(t2, arith_add(p1, slen))
+    val new_pos = min(t2, arith_add(p2, suflen))
 in
-    if got < slen then let
-        val () =
-            println!("event=wrap status=rejected reason=short_slice wanted=", slen, " got=", got)
-    in
-        buf_free(sel_buf)
-    end else let
-        val () = buf_extend(sel_buf, slen)
-        val () = remove_cut(d, a, b)
-        val () = doc_insert_sized_str(d, pre, plen)
-        val () = doc_insert_at(d, sel_buf, slen)
-        val () = doc_insert_sized_str(d, suf, suflen)
-        val () = buf_free(sel_buf)
-        (* The caret goes to the end of the wrapped text; each step stops at the new text length,
-           which is where the move itself would stop. *)
-        val t2 = doc_text_len(d)
-        val p1 = min(t2, arith_add(a, plen))
-        val p2 = min(t2, arith_add(p1, slen))
-        val new_pos = min(t2, arith_add(p2, suflen))
-    in
-        doc_set_caret_move(d, new_pos)
-    end
+    doc_set_caret_move(d, new_pos)
 end
 
 fun wrap_at_caret(
