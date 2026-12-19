@@ -14,7 +14,7 @@ fun anth_buf_copy_c(
     src_cap: int,
     src_off: int,
     n: int
-): void = "mac#anth_buf_copy"
+):<!wrt> void = "mac#anth_buf_copy"
 fun anth_copy_to_ptr_c(
     src: ptr,
     src_cap: int,
@@ -23,4 +23,4 @@ fun anth_copy_to_ptr_c(
     dst_cap: int,
     dst_off: int,
     n: int
-): void = "mac#anth_copy_to_ptr"
+):<!wrt> void = "mac#anth_copy_to_ptr"

@@ -126,17 +126,17 @@ in
     BUF(A, n, 0)
 end
 
-fun grow_target{a,b:nat | b >= 1; a <= SZ_MAX; b <= SZ_MAX}(
+fn grow_target{a,b:nat | b >= 1; a <= SZ_MAX; b <= SZ_MAX}(
     a: int(a),
     b: int(b)
-): [c:pos | a <= c; b <= c; c <= SZ_MAX] int(c) = if a > b then a else b
+):<> [c:pos | a <= c; b <= c; c <= SZ_MAX] int(c) = if a > b then a else b
 
 (* The capacity a growth to need asks for: at least double the old one (buf_ensure's
    policy), at most SZ_MAX, never below need. *)
-fun grow_to{c,k:nat | c <= SZ_MAX; k <= SZ_MAX}(
+fn grow_to{c,k:nat | c <= SZ_MAX; k <= SZ_MAX}(
     cap: int(c),
     need: int(k)
-): [m:pos | k <= m; c <= m; m <= SZ_MAX] int(m) = let
+):<> [m:pos | k <= m; c <= m; m <= SZ_MAX] int(m) = let
     val twice = 2 * cap
 in
     if twice > SZ_MAX_VALUE then
@@ -149,7 +149,7 @@ in
         1
 end
 
-fun len_clamp{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= b] int(c) = if a < b then a else b
+fn len_clamp{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= b] int(c) = if a < b then a else b
 
 fun resize_pos{c:nat}{n:pos | n <= SZ_MAX}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
     val+ ~BUF(A, cap, len) = b
@@ -226,11 +226,11 @@ implement seen_buf(b) =
    m <= n), so bufn_len hands that bound to its callers. A dynamic length is
    accepted only when 0 <= v <= cap; otherwise the length stays unchanged and
    the caller learns it from the result. *)
-fun length_put{n:nat}{v:int}(
+fn length_put{n:nat}{v:int}(
     cap: int(n),
     len: &([m:nat | m <= n] int(m)) >> _,
     v: int(v)
-): bool = let
+):<!wrt> bool = let
     val k = v
 in
     if k < 0 then
@@ -313,10 +313,10 @@ implement buf_ensure(b, n) =
 (* Append and push grow the indexed view first (bufn_reserve states the new
    capacity), so the terminator and the pushed byte are proven stores. The
    appended length is a natural number by its type. *)
-fun clone_target{n:nat | n <= SZ_MAX}{k:int}(
+fn clone_target{n:nat | n <= SZ_MAX}{k:int}(
     c0: int(n),
     floor: int(k)
-): [c:pos | n <= c; c <= SZ_MAX] int(c) = grow_target(c0, admit_capacity(floor))
+):<1> [c:pos | n <= c; c <= SZ_MAX] int(c) = grow_target(c0, admit_capacity(floor))
 
 (* The whole capacity c0 of src lies inside the copy's capacity (c0 <= target): a proven
    copy, and the length l0 <= c0 fits the copy too. *)
@@ -333,11 +333,11 @@ implement buf_clone(src, floor) =
             buf_index_close(d)
         end
 
-fun length_cut{n,k:nat}(
+fn length_cut{n,k:nat}(
     cap: int(n),
     len: &([m:nat | m <= n] int(m)) >> [m:nat | m <= n] int(m),
     v: int(k)
-): void = let
+):<!wrt> void = let
     val l = len
 in
     if l > v then len := v else ()
@@ -355,7 +355,7 @@ fun nul_scan{l:addr}{n:nat | n <= SZ_MAX}{i:nat | i <= n} .<n-i>. (
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i)
-): [k:nat | k <= n] int(k) =
+):<> [k:nat | k <= n] int(k) =
     if i < cap then (
         if byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i))) = 0 then
             i
@@ -594,7 +594,7 @@ end
    Both ranges lie inside their allocations by type, so the bytes move with one memmove and no
    test; k = 0 moves nothing (the offsets are at most the capacity, inside the allocation). *)
 
-fun bytes_move(dst: ptr, src: ptr, k: size_t): void = let
+fn bytes_move(dst: ptr, src: ptr, k: size_t):<!wrt> void = let
     (* memmove returns its destination, dst itself: nothing to check *)
     val _ = c_memmove(dst, src, k)
 in
@@ -630,24 +630,24 @@ end
 
 (* x clamped into [0, m]; the result never lies below x unless x is past m
    (clamp_lo), and never above x unless x is negative (clamp_hi). *)
-fun clamp_lo{m:nat}{x:int}(
+fn clamp_lo{m:nat}{x:int}(
     m: int(m),
     x: int(x)
-): [h:nat | h <= m; h >= x || (x > m && h == m)] int(h) =
+):<> [h:nat | h <= m; h >= x || (x > m && h == m)] int(h) =
     if x < 0 then 0 else if x < m then x else m
 
-fun clamp_hi{m:nat}{x:int}(
+fn clamp_hi{m:nat}{x:int}(
     m: int(m),
     x: int(x)
-): [h:nat | h <= m; h <= x || (x < 0 && h == 0)] int(h) =
+):<> [h:nat | h <= m; h <= x || (x < 0 && h == 0)] int(h) =
     if x < 0 then 0 else if x < m then x else m
 
-fun is_class(v: int, c1: int, c2: int): bool = if v = c1 then true else v = c2
+fn is_class(v: int, c1: int, c2: int):<> bool = if v = c1 then true else v = c2
 
 (* What a range scan looks for, given by each scan as a local instance of this template: a
    byte of the class {c1, c2} (find) or a byte outside it (skip). The loops below are
    specialised per instance, so the choice costs nothing inside them. *)
-extern fun{} scan$hit(v: int, c1: int, c2: int): bool
+extern fun{} scan$hit(v: int, c1: int, c2: int):<> bool
 
 (* first i in [i, h) whose byte the scan looks for *)
 fun{} scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
@@ -656,7 +656,7 @@ fun{} scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
     h: int(h),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (i <= r && r < h)] int(r) =
+):<> [r:int | r >= ~1; r < 0 || (i <= r && r < h)] int(r) =
     if i < h then let
         val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))
     in
@@ -674,7 +674,7 @@ fun{} scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>.
     i: int(i),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (lo <= r && r < i)] int(r) =
+):<> [r:int | r >= ~1; r < 0 || (lo <= r && r < i)] int(r) =
     if i > lo then let
         val j = i - 1
         val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(j)))
@@ -686,14 +686,14 @@ fun{} scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>.
     end else
         ~1
 
-fun{} fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn{} fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     len: int(m),
     from: int(f),
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     val [lo:int] lo = clamp_lo(len, from)
     val [hi:int] hi = clamp_hi(len, to)
 in
@@ -705,14 +705,14 @@ in
         ~1
 end
 
-fun{} bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn{} bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     len: int(m),
     from: int(f),
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     val [lo:int] lo = clamp_lo(len, from)
     val [hi:int] hi = clamp_hi(len, to)
 in
@@ -726,7 +726,7 @@ end
 
 (* The scans of the class {c1, c2} (find) and of the bytes outside it (skip); cap states the
    static capacity n for the template calls. *)
-fun find_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn find_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -734,13 +734,13 @@ fun find_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
 in
     fwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
 end
 
-fun find_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn find_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -748,13 +748,13 @@ fun find_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
 in
     bwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
 end
 
-fun skip_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn skip_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -762,13 +762,13 @@ fun skip_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
 in
     fwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
 end
 
-fun skip_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fn skip_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -776,7 +776,7 @@ fun skip_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     to: int(t),
     c1: int,
     c2: int
-): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
 in
     bwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
@@ -858,13 +858,13 @@ implement buf_peek(b, i) =
             r
         end
 
-fun byte_is_in{l:addr}{n:nat}{m:nat | m <= n}{i:int}(
+fn byte_is_in{l:addr}{n:nat}{m:nat | m <= n}{i:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
     i: int(i),
     c: int
-): bool = let
+):<> bool = let
     val k = i
 in
     if k < 0 then
@@ -886,11 +886,11 @@ implement buf_byte_is(b, i, c) =
         end
 
 (* [off, off+n) fits inside m: the offset and count are static facts. *)
-fun fit{m:nat}{o0,k0:int}(
+fn fit{m:nat}{o0,k0:int}(
     m: int(m),
     off0: int(o0),
     n0: int(k0)
-): @(bool, [o,k:nat | o + k <= m] @(int(o), int(k))) = let
+):<> @(bool, [o,k:nat | o + k <= m] @(int(o), int(k))) = let
     val off = off0
     val n = n0
 in
@@ -961,7 +961,7 @@ fun eq_loop
     ao: int(ao),
     bo: int(bo),
     k: int(k)
-): bool =
+):<> bool =
     if k > 0 then let
         val x = byte2int0(arrayptr_get_at(A1, g1int2uint_int_size(ao)))
         val y = byte2int0(arrayptr_get_at(A2, g1int2uint_int_size(bo)))
@@ -973,7 +973,7 @@ fun eq_loop
     end else
         true
 
-fun range_eq_in
+fn range_eq_in
     {l1,l2:addr}
     {n1,n2:nat | n1 <= SZ_MAX; n2 <= SZ_MAX}
     {m1,m2:nat | m1 <= n1; m2 <= n2}
@@ -988,7 +988,7 @@ fun range_eq_in
     len2: int(m2),
     bo: int(y),
     n: int(k)
-): bool = let
+):<> bool = let
     val @(ok1, @(o1, k1)) = fit(len1, ao, n)
     val @(ok2, @(o2, k2)) = fit(len2, bo, n)
 in
@@ -1019,7 +1019,7 @@ implement buf_range_eq(a, ao, b, bo, n) =
 (* x and y are the same byte up to ASCII case: equal, or one is the other case of the letter x
    (A..Z is 65..90, a..z is 97..122). Only the buffer byte x has a range, so the case offset is
    taken from it. *)
-fun same_ascii_ci{x:nat | x < 256}(x: int(x), y: int): bool =
+fn same_ascii_ci{x:nat | x < 256}(x: int(x), y: int):<> bool =
     if x = y then
         true
     else if x >= 65 then (
@@ -1037,7 +1037,7 @@ fun same_ascii_ci{x:nat | x < 256}(x: int(x), y: int): bool =
 (* How a string compares with the buffer bytes, given by each comparison as a local instance of
    this template: exactly, or ASCII letters without case. The loop is specialised per instance,
    so the choice costs nothing inside it. *)
-extern fun{} str$same{x:nat | x < 256}(x: int(x), y: int): bool
+extern fun{} str$same{x:nat | x < 256}(x: int(x), y: int):<> bool
 
 (* The bytes of s from index j on match the buffer bytes from o on, up to the NUL of s, which
    must come at or before the length: s is read only up to its NUL, so no length is taken from C.
@@ -1049,7 +1049,7 @@ fun{} str_loop
     {o:nat | o <= m}
     {j:nat | j <= o}
     .<m-o>.
-(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)): bool = let
+(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)):<1> bool = let
     val y = c_str_byte(s, j)
 in
     if y = 0 then
@@ -1065,12 +1065,12 @@ in
         false
 end
 
-fun{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
+fn{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     A: !arrayptr(byte, l, n + 1),
     len: int(m),
     off: int(o),
     s: string
-): bool =
+):<1> bool =
     if off < 0 then
         false
     else if off > len then
@@ -1080,25 +1080,25 @@ fun{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
 
 (* The exact and the ASCII-caseless comparison; cap states the static capacity n for the
    template calls. *)
-fun has_str_exact{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
+fn has_str_exact{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
     off: int(o),
     s: string
-): bool = let
+):<1> bool = let
     implement str$same<>(x, y) = x = y
 in
     has_str_in<> {l}{n}{m}(A, len, off, s)
 end
 
-fun has_str_fold{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
+fn has_str_fold{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
     off: int(o),
     s: string
-): bool = let
+):<1> bool = let
     implement str$same<>(x, y) = same_ascii_ci(x, y)
 in
     has_str_in<> {l}{n}{m}(A, len, off, s)
@@ -1127,7 +1127,7 @@ implement buf_has_str_at_ci(b, off, s) =
 implement buf_terminate(b) =
     case+ b of
     | @BUF(A, cap, len) => let
-            val () = arrayptr_set_at(A, g1int2uint_int_size(len), int2byte0(0))
+            val () = arrayptr_set_at(A, g1int2uint_int_size(len), byte_of_int(0))
         in
             fold@(b)
         end
@@ -1135,7 +1135,7 @@ implement buf_terminate(b) =
 fun cstr_len_loop{j:nat | j <= SZ_MAX} .<SZ_MAX-j>. (
     s: string,
     j: int(j)
-): [n:nat | n <= SZ_MAX] int(n) =
+):<1> [n:nat | n <= SZ_MAX] int(n) =
     if c_str_byte(s, j) = 0 then
         j
     else if j < SZ_MAX_VALUE then
@@ -1151,7 +1151,7 @@ fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
     s: string,
     j: int(j),
     k: int(k)
-): void =
+):<1> void =
     if k > 0 then let
         val () = buf_push(b, c_str_byte(s, j))
     in
@@ -1160,7 +1160,7 @@ fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
         ()
 
 (* x clamped into [0, m]. *)
-fun clamp_to{m:nat}{x:int}(m: int(m), x: int(x)): [h:nat | h <= m] int(h) =
+fn clamp_to{m:nat}{x:int}(m: int(m), x: int(x)):<> [h:nat | h <= m] int(h) =
     if x < 0 then 0 else if x < m then x else m
 
 implement buf_push_cstr_range(b, s, from, to) = let
