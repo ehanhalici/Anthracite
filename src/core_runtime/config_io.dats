@@ -35,14 +35,14 @@ implement config_read(pf | path) =
             ConfigMissing()
         end
 
-fun reason_error(why: ConfReason): IngressError =
+fn reason_error(why: ConfReason):<> IngressError =
     case+ why of
     | ConfAbsent() => IngressMissing()
     | ConfNotNumber() => IngressMalformed()
     | ConfOutOfRange() => IngressOutOfRange()
     | ConfMalformed() => IngressMalformed()
 
-fun log_rejects{n:nat} .<n>. (rj: ConfRejects(n)): void =
+fun log_rejects{n:nat} .<n>. (rj: ConfRejects(n)):<1> void =
     case+ rj of
     | ~ConfRejectsNil() => ()
     | ~ConfRejectsCons(kind, why, fallback, rest) => let
@@ -53,14 +53,14 @@ fun log_rejects{n:nat} .<n>. (rj: ConfRejects(n)): void =
 
 implement config_log_rejects(rj) = log_rejects(rj)
 
-fun write_checked(pf: !Ingress | event: string, path: string, b: !Buf): void =
+fn write_checked(pf: !Ingress | event: string, path: string, b: !Buf):<1> void =
     if ingress_write_file(pf | path, b, buf_len(b)) then
         ()
     else
         report_failure(event, path)
 
 (* <config dir>/<name> into dst; Off when the directory cannot be made (dst empty). *)
-fun config_path(pf: !Ingress | name: string, dst: &Buf >> Buf): Toggle = let
+fn config_path(pf: !Ingress | name: string, dst: &Buf >> Buf):<1> Toggle = let
     val ok = ingress_config_dir(pf | dst)
 in
     if ok then let
@@ -74,14 +74,14 @@ in
     end
 end
 
-fun read_if(pf: !Ingress | ok: Toggle, path: !Buf): ConfigRead =
+fn read_if(pf: !Ingress | ok: Toggle, path: !Buf):<1> ConfigRead =
     if is_on(ok) then
         config_read(pf | buffer_c_string(path))
     else
         ConfigMissing()
 
 (* The bytes of vaults.json (empty when there is none). *)
-fun vaults_bytes(pf: !Ingress | ): Buf = let
+fn vaults_bytes(pf: !Ingress | ):<1> Buf = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = config_path(pf | "/vaults.json", path)
     val r = read_if(pf | ok, path)
@@ -107,7 +107,7 @@ in
     bufn_free(b)
 end
 
-fun write_vaults_json(pf: !Ingress | path: string, vault: string): void = let
+fn write_vaults_json(pf: !Ingress | path: string, vault: string):<1> void = let
     val b = buf_index_open(vaults_bytes(pf | ))
     val json = conf_vaults_json(b, vault)
     val () = bufn_free(b)
@@ -136,7 +136,7 @@ end
 
 (* <config dir>/<vault dir>/session.json; the vault directory is made when it is new.
    Off without a configuration directory (nothing is read or written then). *)
-fun session_path(pf: !Ingress | vault: string, dst: &Buf >> Buf): Toggle = let
+fn session_path(pf: !Ingress | vault: string, dst: &Buf >> Buf):<1> Toggle = let
     val ok = config_path(pf | "/", dst)
 in
     if is_on(ok) then let
@@ -233,7 +233,7 @@ in
         end
 end
 
-fun tree_sort_in(bytes: Buf): TreeSort = let
+fn tree_sort_in(bytes: Buf):<1> TreeSort = let
     val b = buf_index_open(bytes)
     var rj: ConfRejectList = ConfRejectsNil()
     val sort = prefs_tree_sort(b, rj)
@@ -256,7 +256,7 @@ end
 
 (* The choices of config.json with the rejected fields found while reading them (none when there
    is no file): the caller logs them or lets them go. *)
-fun choices_in(bytes: Buf): @(TreeSort, RunPrefs, ConfRejectList) = let
+fn choices_in(bytes: Buf):<1> @(TreeSort, RunPrefs, ConfRejectList) = let
     val b = buf_index_open(bytes)
     var rj: ConfRejectList = ConfRejectsNil()
     val sort = prefs_tree_sort(b, rj)
@@ -267,7 +267,7 @@ in
     @(sort, run, found)
 end
 
-fun choices_read(pf: !Ingress | ): @(TreeSort, RunPrefs, ConfRejectList) = let
+fn choices_read(pf: !Ingress | ):<1> @(TreeSort, RunPrefs, ConfRejectList) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = config_path(pf | "/config.json", path)
     val r = read_if(pf | ok, path)
@@ -312,7 +312,7 @@ implement config_keybindings_path(pf | dst) =
     else
         buffer_clear(dst)
 
-fun write_default_keybindings(pf: !Ingress | path: string): void = let
+fn write_default_keybindings(pf: !Ingress | path: string):<1> void = let
     var json = buf_make(8192)
     val () = keymap_default_json(json)
     val () = write_checked(pf | "keybindings_init", path, json)

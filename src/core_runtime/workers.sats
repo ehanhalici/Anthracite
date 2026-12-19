@@ -51,15 +51,15 @@ typedef WorkerConfig = @{
     search = bool (* vault search on the workers *)
 }
 
-fun workers_configure(config: WorkerConfig): void
+fun workers_configure(config: WorkerConfig):<1> void
 (* Switch only the parallel wrap / search of the current configuration (main thread). *)
-fun workers_set_wrap(on: Toggle): void
-fun workers_set_search(on: Toggle): void
+fun workers_set_wrap(on: Toggle):<!wrt> void
+fun workers_set_search(on: Toggle):<!wrt> void
 (* How many search jobs may run at once (main thread): 0 sets no limit. *)
-fun workers_set_search_limit(limit: int): void = "ext#anth_workers_set_search_limit"
-fun search_worker_limit(): int = "ext#anth_search_worker_limit"
+fun workers_set_search_limit(limit: int):<!wrt> void = "ext#anth_workers_set_search_limit"
+fun search_worker_limit():<!ref> int = "ext#anth_search_worker_limit"
 (* The cores the pool found on this machine, 0 before it started. *)
-fun workers_host_cores(): int = "ext#anth_workers_host_cores"
+fun workers_host_cores():<!ref> int = "ext#anth_workers_host_cores"
 (* The same for a caller that is not ATS (the C stress test): size < 0 is automatic,
    a size above WORKER_POOL_LIMIT is the limit; flags are 0 or not 0. *)
 fun workers_configure_flat(
@@ -68,67 +68,74 @@ fun workers_configure_flat(
     counters: int,
     wrap: int,
     search: int
-): void = "ext#anth_workers_configure"
+):<1> void = "ext#anth_workers_configure"
 
 macdef WORKER_JOB_WRAP = 0
 macdef WORKER_JOB_SEARCH = 1
 
-fun workers_ensure(): int = "ext#anth_workers_ensure"
+fun workers_ensure():<1> int = "ext#anth_workers_ensure"
 (* The workers of the pool: at most POOL_MAX = 32 (kernel/workers.dats, pool_count). *)
-fun workers_count(): [n:nat | n <= 32] int(n) = "ext#anth_workers_count"
-fun workers_active(): int = "ext#anth_workers_active"
-fun workers_is_active(worker: int): bool = "ext#anth_workers_is_active"
+fun workers_count():<!ref> [n:nat | n <= 32] int(n) = "ext#anth_workers_count"
+fun workers_active():<1> int = "ext#anth_workers_active"
+fun workers_is_active(worker: int):<1> bool = "ext#anth_workers_is_active"
 (* Half of the smallest L2 share of a started worker, at most half of the default L2 (1 MiB). *)
-fun workers_chunk_bytes(): [c:int | 1 <= c; c <= 524288] int(c) = "ext#anth_workers_chunk_bytes"
-fun workers_has_room(worker: int): bool = "ext#anth_workers_has_room"
-fun workers_queued(worker: int): int = "ext#anth_workers_queued"
+fun workers_chunk_bytes():<!ref> [c:int | 1 <= c; c <= 524288] int(c) = "ext#anth_workers_chunk_bytes"
+fun workers_has_room(worker: int):<!ref,!wrt> bool = "ext#anth_workers_has_room"
+fun workers_queued(worker: int):<!ref> int = "ext#anth_workers_queued"
 
 (* A job kind: WORKER_JOB_WRAP or WORKER_JOB_SEARCH. *)
 typedef WorkerKind = natLt(2)
 
-fun workers_has_result(worker: int, kind: WorkerKind): bool = "ext#anth_workers_has_result"
+fun workers_has_result(
+    worker: int,
+    kind: WorkerKind
+):<!ref,!wrt> bool = "ext#anth_workers_has_result"
 (* Raw transfer (main thread): call submit only after has_room, take only
    after has_result; misuse aborts. Typed wrappers bind anth_k_submit_box (the kind is the static
    index of the job, ui_workspace/workers/worker_jobs.sats). *)
-fun workers_submit(worker: int, kind: WorkerKind, job: ptr): void = "ext#anth_workers_submit"
-fun workers_take(worker: int, kind: WorkerKind): ptr = "ext#anth_workers_take"
-fun visual_next_build(): int = "ext#anth_visual_next_build"
+fun workers_submit(
+    worker: int,
+    kind: WorkerKind,
+    job: ptr
+):<!ref,!wrt> void = "ext#anth_workers_submit"
+fun workers_take(worker: int, kind: WorkerKind):<!ref,!wrt> ptr = "ext#anth_workers_take"
+fun visual_next_build():<!wrt> int = "ext#anth_visual_next_build"
 (* Background line-shaping dispatch record (main thread only). *)
-fun wrap_plan(document: ptr, build: int, start: int): int = "ext#anth_wrap_plan"
-fun wrap_set_cursor(cursor: int): void = "ext#anth_wrap_set_cursor"
-fun wrap_start(): int = "ext#anth_wrap_start"
+fun wrap_plan(document: ptr, build: int, start: int):<!ref,!wrt> int = "ext#anth_wrap_plan"
+fun wrap_set_cursor(cursor: int):<!wrt> void = "ext#anth_wrap_set_cursor"
+fun wrap_start():<!ref> int = "ext#anth_wrap_start"
 (* An active worker with ring room and fewer than `cap` queued jobs (0..31), or ~1 when none qualifies. *)
-fun wrap_pick_worker(cap: int): [r:int | r >= ~1; r < 32] int(r) = "ext#anth_wrap_pick_worker"
-fun workers_pick(cap: int): [r:int | r >= ~1; r < 32] int(r) = "ext#anth_workers_pick"
-fun wrap_sent(worker: int): void = "ext#anth_wrap_sent"
-fun wrap_received(worker: int): void = "ext#anth_wrap_received"
-fun wrap_outstanding(): int = "ext#anth_wrap_outstanding"
-fun wrap_disable(): void = "ext#anth_wrap_disable"
-fun wrap_enabled(): bool = "ext#anth_wrap_enabled"
+fun wrap_pick_worker(cap: int):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_wrap_pick_worker"
+fun workers_pick(cap: int):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_workers_pick"
+fun wrap_sent(worker: int):<!ref,!wrt> void = "ext#anth_wrap_sent"
+fun wrap_received(worker: int):<!ref,!wrt> void = "ext#anth_wrap_received"
+fun wrap_outstanding():<!ref> int = "ext#anth_wrap_outstanding"
+fun wrap_disable():<!wrt> void = "ext#anth_wrap_disable"
+fun wrap_enabled():<1> bool = "ext#anth_wrap_enabled"
 
 (* Running parallel search plan (main thread only). At most SEARCH_PLAN_CHUNKS
    chunks: the planner stops opening chunks there (the last one grows). *)
 macdef SEARCH_PLAN_CHUNKS = 4096
 
-fun search_begin(capacity: int): int = "ext#anth_search_begin"
-fun search_plan_push(first_file: int): void = "ext#anth_search_plan_push"
-fun search_plan_close(files: int): void = "ext#anth_search_plan_close"
-fun search_generation(): int = "ext#anth_search_generation"
-fun search_active(): bool = "ext#anth_search_active"
-fun search_finish(): void = "ext#anth_search_finish"
-fun search_chunks(): int = "ext#anth_search_chunks"
-fun search_first(chunk: int): int = "ext#anth_search_first"
-fun search_dispatched(): int = "ext#anth_search_dispatched"
-fun search_set_dispatched(n: int): void = "ext#anth_search_set_dispatched"
-fun search_merged(): int = "ext#anth_search_merged"
-fun search_set_merged(n: int): void = "ext#anth_search_set_merged"
-fun search_has_parked(chunk: int): bool = "ext#anth_search_has_parked"
-fun search_park_raw(chunk: int, result: ptr): void = "ext#anth_search_park"
-fun search_unpark_raw(chunk: int): ptr = "ext#anth_search_unpark"
-fun search_parallel_enabled(): bool = "ext#anth_search_parallel_enabled"
-fun search_sent(): void = "ext#anth_search_sent"
-fun search_got(): void = "ext#anth_search_got"
-fun search_inflight(): int = "ext#anth_search_inflight"
+fun search_begin(capacity: int):<!ref,!wrt> int = "ext#anth_search_begin"
+fun search_plan_push(first_file: int):<!ref,!wrt> void = "ext#anth_search_plan_push"
+fun search_plan_close(files: int):<!ref,!wrt> void = "ext#anth_search_plan_close"
+fun search_generation():<!ref> int = "ext#anth_search_generation"
+fun search_active():<!ref> bool = "ext#anth_search_active"
+fun search_finish():<!wrt> void = "ext#anth_search_finish"
+fun search_chunks():<!ref> int = "ext#anth_search_chunks"
+fun search_first(chunk: int):<!ref> int = "ext#anth_search_first"
+fun search_dispatched():<!ref> int = "ext#anth_search_dispatched"
+fun search_set_dispatched(n: int):<!wrt> void = "ext#anth_search_set_dispatched"
+fun search_merged():<!ref> int = "ext#anth_search_merged"
+fun search_set_merged(n: int):<!wrt> void = "ext#anth_search_set_merged"
+fun search_has_parked(chunk: int):<!ref> bool = "ext#anth_search_has_parked"
+fun search_park_raw(chunk: int, result: ptr):<!ref,!wrt> void = "ext#anth_search_park"
+fun search_unpark_raw(chunk: int):<!ref,!wrt> ptr = "ext#anth_search_unpark"
+fun search_parallel_enabled():<1> bool = "ext#anth_search_parallel_enabled"
+fun search_sent():<!ref,!wrt> void = "ext#anth_search_sent"
+fun search_got():<!ref,!wrt> void = "ext#anth_search_got"
+fun search_inflight():<!ref> int = "ext#anth_search_inflight"
 
 (* Pool sums: 0 jobs, 1 steals, 2 busy ns, 3 cycles, 4 instructions, 5 cache misses. *)
 macdef WORKER_TOTAL_JOBS = 0
@@ -138,6 +145,6 @@ macdef WORKER_TOTAL_CYCLES = 3
 macdef WORKER_TOTAL_INSTRUCTIONS = 4
 macdef WORKER_TOTAL_CACHE_MISSES = 5
 
-fun workers_total(field: int): llint = "ext#anth_workers_total"
+fun workers_total(field: int):<!ref> llint = "ext#anth_workers_total"
 (* Worker thread entry (pthread start routine). *)
-fun worker_main(index: ptr): ptr = "ext#anth_worker_main"
+fun worker_main(index: ptr):<1> ptr = "ext#anth_worker_main"

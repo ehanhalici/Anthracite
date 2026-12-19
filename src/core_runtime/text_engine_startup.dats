@@ -22,7 +22,7 @@ staload "mem.sats"
 
 (* A failed start is a value: the caller (application) ends the session
    instead of the process aborting here. *)
-fun activated(result: FontTextEnable): bool =
+fn activated(result: FontTextEnable):<1> bool =
     case+ result of
     | ~FontTextEnabled() => let
             val () = println!(
@@ -45,7 +45,7 @@ fun activated(result: FontTextEnable): bool =
             false
         end
 
-fun pool_started(f: !Font): bool = let
+fn pool_started(f: !Font):<1> bool = let
     (* The worker pool is created once here and lives until the process exits. *)
     val workers = workers_ensure()
     val () = println!("event=worker_pool workers=", workers, " chunk_bytes=", workers_chunk_bytes())
@@ -53,7 +53,7 @@ in
     font_text_active(f)
 end
 
-fun engine_started(pf: !Ingress | f: !Font, trace: bool): bool =
+fn engine_started(pf: !Ingress | f: !Font, trace: bool):<1> bool =
     if not(workspace_arabic_font_start(pf | f)) then
         false
     else let
@@ -94,7 +94,7 @@ implement workspace_use_font_file(pf | f, path) =
 
 (* The embedded default face (with its style faces), and fontconfig's Arabic face when it
    brought no fallback face. *)
-fun default_primary(pf: !Ingress | f: !Font): bool =
+fn default_primary(pf: !Ingress | f: !Font):<1> bool =
     if font_load_default(pf | f) then let
         val () = workspace_system_fallback(pf | f)
     in
@@ -103,7 +103,7 @@ fun default_primary(pf: !Ingress | f: !Font): bool =
         false
 
 (* fontconfig's monospace face: the last resort when the embedded face does not load. *)
-fun system_primary(pf: !Ingress | f: !Font): bool =
+fn system_primary(pf: !Ingress | f: !Font):<1> bool =
     case+ ingress_font_path(pf | FontQueryMono()) of
     | ~FontPathNone() => false
     | ~FontPathFound(path) => let
@@ -140,7 +140,7 @@ datatype WorkerText =
     | WorkerTextReady
     | WorkerTextAbsent
 
-fun worker_text_of(result: FontTextEnable): WorkerText =
+fn worker_text_of(result: FontTextEnable):<> WorkerText =
     case+ result of
     | ~FontTextEnabled() => WorkerTextReady()
     | ~FontTextAlreadyEnabled() => WorkerTextReady()

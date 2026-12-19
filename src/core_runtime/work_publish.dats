@@ -19,7 +19,7 @@ in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end
 
-fun report_print(x: WorkReport): void =
+fn report_print(x: WorkReport):<1> void =
     case+ x of
     | ~ReportWrapKeptOneRow() =>
         log_warn("visual_wrap", "line too long for break tables; kept as one row", "")
@@ -35,7 +35,7 @@ fun report_print(x: WorkReport): void =
     | ~ReportShapedRefused(reason, line) =>
         println!("event=visual_shaped status=rejected reason=", reason, " line=", line)
 
-fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)): void =
+fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of
     | ~WorkReportsNil() => ()
     | ~WorkReportsCons(x, rest) => let

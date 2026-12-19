@@ -22,7 +22,7 @@ fun digits{n:nat}{i:nat | i <= n} .<n-i>. (
     len: size_t(n),
     i: size_t(i),
     acc: [a:nat | a <= 1000009] int(a)
-): DigitCount =
+):<> DigitCount =
     if i < len then let
         val c = char2int1(string_get_at(s, i))
     in
@@ -44,7 +44,7 @@ typedef SizeRead = @{
     count = PoolCount
 }
 
-fun count_limited(k: DigitCount): SizeRead =
+fn count_limited(k: DigitCount):<1> SizeRead =
     if k >= 0 then (
         if k <= WORKER_POOL_LIMIT then
             @{automatic = false, count = k}
@@ -60,7 +60,7 @@ fun count_limited(k: DigitCount): SizeRead =
     end
 
 (* (size_auto, size) *)
-fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
+fn read_size(pf: !Ingress | chosen: OptValue):<1> SizeRead =
     case+ ingress_env(pf | "ANTHRACITE_WORKERS") of
     | ~EnvUnset() =>
         if chosen > 0 then
@@ -74,7 +74,7 @@ fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
             @{automatic = true, count = 0}
         end
 
-fun chosen_prefs(pf: !Ingress | ): RunPrefs = let
+fn chosen_prefs(pf: !Ingress | ):<1> RunPrefs = let
     (* why: the sort is the application's concern; its read also logs rejected fields *)
     val @(_, run) = config_load_choices_quiet(pf | )
 in

@@ -9,4 +9,4 @@ fun application_run(
     pf: !Ingress | p: !Plat,
     r: !Rend,
     vault: Option_vt(string)
-): [r:nat | r <= 1] int(r)
+):<1> [r:nat | r <= 1] int(r)

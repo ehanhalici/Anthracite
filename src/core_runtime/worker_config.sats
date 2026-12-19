@@ -16,7 +16,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_runtime/workers.sats"
 
-fun worker_config_read(pf: !Ingress | (*none*) ): WorkerConfig
+fun worker_config_read(pf: !Ingress | (*none*) ):<1> WorkerConfig
 (* The search's job limit from config.json's search_threads (0: none, also when
    ANTHRACITE_PARALLEL_SEARCH is set), for workers_set_search_limit. *)
-fun worker_search_limit(pf: !Ingress | (*none*) ): [k:nat | k <= 32] int(k)
+fun worker_search_limit(pf: !Ingress | (*none*) ):<1> [k:nat | k <= 32] int(k)

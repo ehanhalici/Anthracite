@@ -8,7 +8,7 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 (* A path variable through the door (ingress_env_path: unset is the build's default; an empty
    value is rejected, logged, and takes the default too). *)
-fun configured(value: string,fallback: string): string =
+fn configured(value: string,fallback: string):<> string =
   if c_strlen(value) > 0 then value else fallback
 macdef TEXT_DATA = "@CMAKE_CURRENT_BINARY_DIR@"
 macdef UNICODE_SOURCE = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/unicode/18.0.0"

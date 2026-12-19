@@ -23,14 +23,14 @@ datatype ClipOutcome =
     | ClipLost (* another client took the selection (SelectionClear / not owner) *)
     | ClipTimedOut (* no answer before the deadline *)
 
-fun outcome_name(o: ClipOutcome): string =
+fn outcome_name(o: ClipOutcome):<> string =
     case+ o of
     | ClipReceived() => "received"
     | ClipRefused() => "refused"
     | ClipLost() => "lost"
     | ClipTimedOut() => "timed_out"
 
-fun outcome_retry(o: ClipOutcome): bool =
+fn outcome_retry(o: ClipOutcome):<> bool =
     case+ o of
     | ClipReceived() => false
     | ClipTimedOut() => false
@@ -49,7 +49,7 @@ fun same_text_from{c,d,n,i:nat | n <= c; n <= d; i <= n} .<n-i>. (
     s: !BufN(d),
     n: int(n),
     i: int(i)
-): [r:nat | r <= 1] int(r) =
+):<> [r:nat | r <= 1] int(r) =
     if i >= n then
         1
     else if bufn_get(b, i) <> bufn_get(s, i) then
@@ -57,14 +57,14 @@ fun same_text_from{c,d,n,i:nat | n <= c; n <= d; i <= n} .<n-i>. (
     else
         same_text_from(b, s, n, i + 1)
 
-fun clip_match_in{c,d:nat}(b: !BufN(c), s: !BufN(d)): [r:nat | r <= 1] int(r) = let
+fn clip_match_in{c,d:nat}(b: !BufN(c), s: !BufN(d)):<> [r:nat | r <= 1] int(r) = let
     val n = bufn_len(b)
     val m = bufn_len(s)
 in
     if n = m then same_text_from(b, s, n, 0) else 0
 end
 
-fun clip_match{c:nat}(b: !BufN(c), s: &Buf >> _): [r:nat | r <= 1] int(r) = let
+fn clip_match{c:nat}(b: !BufN(c), s: &Buf >> _):<> [r:nat | r <= 1] int(r) = let
     val () = buf_index_var(s)
     val r = clip_match_in(b, s)
     val () = buf_unindex_var(s)
@@ -74,7 +74,12 @@ end
 
 (* Handles one event: answers requests, reads the pasted bytes; ClipTimedOut = keep waiting.
    matched is 1 when the pasted bytes equal the text. *)
-fun take_sel(pf: !Ingress | p: !Plat, ev: Event, data: &Buf >> _, matched: &int >> _): ClipOutcome =
+fn take_sel(
+    pf: !Ingress | p: !Plat,
+    ev: Event,
+    data: &Buf >> _,
+    matched: &int >> _
+):<1> ClipOutcome =
     case+ ev of
     | ~EvSelRequest(req) => let
             val n = buf_len(data)
@@ -121,7 +126,7 @@ fun clip_wait_steps{k:nat} .<k>. (
     data: &Buf >> _,
     matched: &int >> _,
     deadline: Deadline
-): ClipOutcome =
+):<1> ClipOutcome =
     if left = 0 then
         ClipTimedOut()
     else if ingress_now(pf | ) >= deadline then
@@ -140,7 +145,7 @@ fun clip_wait_steps{k:nat} .<k>. (
         | ClipLost() => outcome
     end
 
-fun clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _, matched: &int >> _): ClipOutcome = let
+fn clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _, matched: &int >> _):<1> ClipOutcome = let
     val () = plat_own(p, SelClipboard())
 in
     if not(plat_owns(p, SelClipboard())) then
@@ -163,7 +168,7 @@ fun clip_attempts{k:nat} .<k>. (
     p: !Plat,
     data: &Buf >> _,
     matched: &int >> _
-): ClipOutcome = let
+):<1> ClipOutcome = let
     val outcome = clip_attempt(pf | p, data, matched)
     val () = println!(
         "event=clipboard_selftest attempt=",

@@ -14,18 +14,18 @@ staload "data_font/native/text/native_text_assets.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/font_files.sats"
 
-fun face(pf: !Ingress | path: string, primary: bool): Option_vt(Answer(nk_file)) =
+fn face(pf: !Ingress | path: string, primary: bool):<1> Option_vt(Answer(nk_file)) =
     case+ font_face_need(path, primary) of
     | ~None_vt() => None_vt()
     | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
 
-fun worker_face(w: !WorkerIngress | path: string, primary: bool): Option_vt(Answer(nk_file)) =
+fn worker_face(w: !WorkerIngress | path: string, primary: bool):<1> Option_vt(Answer(nk_file)) =
     case+ font_face_need(path, primary) of
     | ~None_vt() => None_vt()
     | ~Some_vt(n) => Some_vt(ingress_worker_answer(w | n))
 
 (* The log line of what the face parse noticed (data_font/sfnt returns it as a note). *)
-fun note_face(note: SfntNote): void =
+fn note_face(note: SfntNote):<1> void =
     case+ note of
     | SfntNoteNone() => ()
     | SfntNoteDirectoryHeaderOutsideFile() =>
@@ -38,14 +38,14 @@ fun note_face(note: SfntNote): void =
         println!("event=sfnt_ttc status=rejected reason=standalone_size_overflow")
 
 (* The log line of a face whose bytes are not the ones it was parsed from. *)
-fun note_bind(bind: SfntBind): void =
+fn note_bind(bind: SfntBind):<1> void =
     case+ bind of
     | SfntBindAccepted() => ()
     | SfntBindImageLengthMismatch() => println!(
             "event=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face"
         )
 
-fun face_loaded(use: FaceUse): bool = let
+fn face_loaded(use: FaceUse):<1> bool = let
     val () = note_face(use.note)
     val () = note_bind(use.bind)
 in
@@ -77,7 +77,7 @@ implement font_worker_load_emoji_file(w | f, path) =
 
 (* The log line of a style face of the loaded default face that is not there: its style is
    drawn from the regular face. *)
-fun style_noted(f: !Font, face: StyleFace, name: string): void =
+fn style_noted(f: !Font, face: StyleFace, name: string):<1> void =
     if font_has_style_face(f, face) then
         ()
     else

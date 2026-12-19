@@ -18,7 +18,7 @@ staload "core_runtime/work_publish.sats"
 (* The first argument is a vault only when it names an existing directory;
    anything else (an option such as --help, a missing path) is reported and the
    last active vault is used, so it is never registered as a vault. *)
-fun vault_at(pf: !Ingress | vault: Option_vt(string)): string =
+fn vault_at(pf: !Ingress | vault: Option_vt(string)):<1> string =
     case+ vault of
     | ~Some_vt(arg) =>
         if ingress_is_dir(pf | arg) then
@@ -31,7 +31,7 @@ fun vault_at(pf: !Ingress | vault: Option_vt(string)): string =
         end
     | ~None_vt() => ""
 
-fun run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string): [r:nat | r <= 1] int(r) = let
+fn run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string):<1> [r:nat | r <= 1] int(r) = let
     val app = app_open(pf | path)
     val font = font_open()
     val ready = workspace_font_start(pf | font)

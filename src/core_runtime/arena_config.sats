@@ -20,8 +20,8 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_runtime/kernel/arena.sats"
 
-fun arena_config_read(pf: !Ingress | (*none*) ): ArenaConfig
+fun arena_config_read(pf: !Ingress | (*none*) ):<1> ArenaConfig
 (* Opens the arena with config. When it is already open (an allocation came first), config
    is not used: event=arena_config status=rejected reason=already_started
    fallback=arena_defaults is logged. *)
-fun arena_config_apply(config: ArenaConfig): void
+fun arena_config_apply(config: ArenaConfig):<1> void

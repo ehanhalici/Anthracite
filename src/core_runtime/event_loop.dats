@@ -20,7 +20,7 @@ staload "core_runtime/event_repaint.sats"
 staload "core_runtime/frame_trace.sats"
 staload "core_runtime/performance.sats"
 
-fun damage(a: !App, ev: !Event): Repaint = let
+fn damage(a: !App, ev: !Event):<1> Repaint = let
     val k = ingress_event_kind(ev)
 in
     if is_kind_ev(k, KindMotion) then
@@ -40,7 +40,7 @@ datatype EventRoute =
 (* The window effects of an event: the input method on a key, the stop on a close
    or a termination signal, the new size on a resize (ingress proved it positive). A
    rejected event was logged by ingress when it was read; the loop drops it. *)
-fun plat_route(p: !Plat, ev: !Event): EventRoute =
+fn plat_route(p: !Plat, ev: !Event):<!wrt> EventRoute =
     case+ ev of
     | EvKey(_) => let
             val () = plat_ensure_im(p)
@@ -77,7 +77,7 @@ fun plat_route(p: !Plat, ev: !Event): EventRoute =
     | EvSelLost() => RouteDelivered()
     | EvRejected(_) => RouteDropped()
 
-fun dispatch(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, ev: Event): Repaint = let
+fn dispatch(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, ev: Event):<1> Repaint = let
     var w: int = 0
     var h: int = 0
     val () = platform_dimensions(p, w, h)
@@ -103,7 +103,7 @@ fun drain_batch{batch:nat} .<batch>. (
     f: !Font,
     r: !Rend,
     dirty: Repaint
-): Repaint =
+):<1> Repaint =
     if batch_left = 0 then
         dirty
     else let
@@ -121,7 +121,7 @@ fun drain_batch{batch:nat} .<batch>. (
         end
     end
 
-fun drain(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
+fn drain(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend):<1> Repaint = let
     val t0 = performance_mark()
     val dirty = drain_batch(pf | EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
     val () = performance_mark_end(PERF_PHASE_EVENT_DISPATCH, t0)
@@ -132,7 +132,7 @@ in
 end
 
 (* trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the loop starts. *)
-fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void = let
+fn frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void = let
     val started = ingress_now(pf | )
     val pf0 = performance_mark()
     var w: int = 0
@@ -150,14 +150,14 @@ in
     frame_trace(trace, started, ingress_now(pf | ))
 end
 
-fun frame_draw_if_needed(
+fn frame_draw_if_needed(
     pf: !Ingress | p: !Plat,
     a: !App,
     f: !Font,
     r: !Rend,
     dirty: Repaint,
     trace: Toggle
-): void =
+):<1> void =
     if app_work_pending(pf | a) then
         frame_present(pf | p, a, f, r, trace)
     else
@@ -165,14 +165,14 @@ fun frame_draw_if_needed(
         | RepaintClean() => ()
         | RepaintNeeded() => frame_present(pf | p, a, f, r, trace)
 
-fun frame_draw(
+fn frame_draw(
     pf: !Ingress | p: !Plat,
     a: !App,
     f: !Font,
     r: !Rend,
     dirty: Repaint,
     trace: Toggle
-): void = let
+):<1> void = let
     val () = frame_draw_if_needed(pf | p, a, f, r, dirty, trace)
 in
     platform_wait_logged(
@@ -187,7 +187,7 @@ end
 (* The session loop runs until the window closes; it is the one place a frame
    budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
    a tail call, so it compiles to a jump and uses no stack per frame. *)
-fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void =
+fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void =
     if is_off(plat_running(p)) then
         ()
     else let
@@ -212,7 +212,7 @@ fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Togg
         end
     end
 
-fun first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void = let
+fn first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void = let
     val () = frame_present(pf | p, a, f, r, trace)
     val () = println!("event=workspace_frame status=presented")
 in

@@ -16,7 +16,7 @@ in
         ()
 end
 
-fun drain{k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat): void =
+fun drain{k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat):<1> void =
     if left = 0 then
         ()
     else if plat_pending(p) = 0 then

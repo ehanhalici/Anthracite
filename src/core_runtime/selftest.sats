@@ -9,6 +9,6 @@ fun runtime_selftest(
     pf: !Ingress | p: !Plat,
     r: !Rend,
     started_at: Instant
-): [r:nat | r <= 1] int(r)
+):<1> [r:nat | r <= 1] int(r)
 (* Compare tracked Buf bytes with a caller snapshot at the same owner boundary: 1 when equal, else 0. *)
-fun runtime_selftest_memory_check(before: [n:nat] int(n)): [r:nat | r <= 1] int(r)
+fun runtime_selftest_memory_check(before: [n:nat] int(n)):<1> [r:nat | r <= 1] int(r)
