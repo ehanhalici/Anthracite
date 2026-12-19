@@ -13,11 +13,7 @@ staload "data_font/glyph/pass/glyph_pass_window.sats"
 
 implement glyph_window_reverse_match(b, t, w, span) = let
     val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
-    val count =
-        if glyph_window_span_valid(span, limits, capacity) then
-            span.count
-        else
-            0
+    val taken = glyph_window_span_taken(span, limits, capacity)
 in
-    gsub_reverse_match_bound(b, t, glyphs, count, span.start)
+    gsub_reverse_match_bound(b, t, glyphs, taken.count, span.start)
 end

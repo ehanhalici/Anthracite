@@ -17,9 +17,9 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 
-(* The filled slots fit the columns (4*i <= c); a slot is written only below capacity / 4, so the count after it
-   still does. *)
-fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>. (
+(* At most maximum slots are filled (i <= x) and they fit the columns (4*x <= c): a slot is written only while
+   the count is below maximum, so the count after it still is at most maximum. *)
+fun walk{nb:nat}{n,k,c,x,i:nat | c <= SZ_MAX; 4 * x <= c; i <= x}{gm:nat | gm <= nb} .<k>. (
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -27,15 +27,15 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
     meta: &GlyphRunMeta,
     o: GlyphWindowSelection,
     node: GlyphLink(n),
-    maximum: int,
+    maximum: int(x),
     glyphs: !BufN(c),
     nodes: !BufN(c),
     count: int(i),
     remaining: &WorkLeft >> WorkLeft
-):<1> GlyphWindowRows(c) =
+):<1> GlyphWindowRows(x) =
     if node < 0 then
         @{status = WindowReady(), count = count, input = 0}
-    else if ige(count, maximum) then
+    else if count >= maximum then
         @{status = WindowReady(), count = count, input = 0}
     else if left = 0 then
         @{status = WindowReference(), count = 0, input = 0}
@@ -65,7 +65,7 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
                     count,
                     remaining
                 )
-            else if count < bufn_capacity(glyphs) / 4 then let
+            else let
                 val () = glyph_window_write(s, node, glyphs, nodes, count)
             in
                 walk(
@@ -82,8 +82,7 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
                     count + 1,
                     remaining
                 )
-            end else
-                @{status = WindowCapacity(), count = 0, input = 0}
+            end
         end
     end
 

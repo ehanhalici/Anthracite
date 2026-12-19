@@ -20,8 +20,7 @@ staload "data_font/glyph/pass/glyph_pass_window.sats"
 
 (* The slots of the three runs together may take GLYPH_ALLOCATION_BYTES_LIMIT / 8 of them: each run is compared with
    what the earlier ones left, so the sum is never formed before it is known to fit. *)
-fn sized{b,i,l:nat | 1 <= i}(
-    limits: OtContextLimits,
+fn sized{b,i,l:nat | 1 <= i; b <= 65535; i <= 65535; l <= 65535}(
     back: int(b),
     input: int(i),
     look: int(l)
@@ -38,24 +37,21 @@ in
         val slots = (back + input) + look
         val glyphs = bufn_make(4 * slots)
         and nodes = bufn_make(4 * slots)
+        val limits: GlyphWindowLimits(b, i, l) = @{back = back, input = input, look = look}
     in
         WindowAllocated(GlyphContextWindow(glyphs, nodes, limits, slots))
     end
 end
 
 implement glyph_window_make(limits) = let
-    val back = airlock_int(limits.back)
-    and input = airlock_int(limits.input)
-    and look = airlock_int(limits.look)
+    val back = limits.back
+    and input = limits.input
+    and look = limits.look
 in
-    if back < 0 then
-        WindowRejected(WindowReference())
-    else if input < 1 then
-        WindowRejected(WindowReference())
-    else if look < 0 then
+    if input < 1 then
         WindowRejected(WindowReference())
     else
-        sized(limits, back, input, look)
+        sized(back, input, look)
 end
 
 implement glyph_window_dispose(w) = let

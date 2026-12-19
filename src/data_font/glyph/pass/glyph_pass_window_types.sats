@@ -4,15 +4,24 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 
-(* Two uint32 columns of one capacity c; n slots fit them (4*n <= c) and c is a size, proven once when the
-   window is built. *)
+(* The back, input and look runs of a window (or of a subtable inside it), typed. *)
+typedef GlyphWindowLimits(b:int,i:int,l:int) = @{
+    back = int(b),
+    input = int(i),
+    look = int(l)
+}
+
+(* Two uint32 columns of one capacity c; the b + i + l slots of the window's limits fit them
+   (4*(b+i+l) <= c) and c is a size, proven once when the window is built. *)
 datavtype GlyphContextWindow =
-    {n,c:nat | 4 * n <= c; c <= SZ_MAX} GlyphContextWindow of (
-        BufN(c),
-        BufN(c),
-        OtContextLimits,
-        int(n)
-    )
+    {b,i,l,c:nat |
+        1 <= i;
+        b <= 65535;
+        i <= 65535;
+        l <= 65535;
+        4 * (b + i + l) <= c;
+        c <= SZ_MAX
+    } GlyphContextWindow of (BufN(c), BufN(c), GlyphWindowLimits(b, i, l), int(b + i + l))
 
 datatype GlyphWindowStatus =
       WindowReady
