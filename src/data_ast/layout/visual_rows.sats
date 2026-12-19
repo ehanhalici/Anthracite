@@ -146,48 +146,48 @@ datavtype VisualRows =
     )
 
 (* A negative count is rejected visibly and makes the table with no slots. *)
-fun visual_plans_make(count: int, lines: int): VisualPlans
-fun visual_plans_take(plans: !VisualPlans, row: int): Option_vt(FontSpanLayout)
-fun visual_plans_put(plans: !VisualPlans, row: int, layout: FontSpanLayout): void
+fun visual_plans_make(count: int, lines: int):<1> VisualPlans
+fun visual_plans_take(plans: !VisualPlans, row: int):<1> Option_vt(FontSpanLayout)
+fun visual_plans_put(plans: !VisualPlans, row: int, layout: FontSpanLayout):<1> void
 (* Hit path without boxes: lend moves the row's VisualPlanOwned box out of its slot
    (VisualPlanEmpty when the slot holds another row or nothing; a stale plan is
    disposed), the caller reads the layout in place, and return puts the same box
    back into the slot of the row it names (disposed when over the byte budget). *)
-fun visual_plans_lend(plans: !VisualPlans, row: int): VisualPlanSlot
-fun visual_plans_return(plans: !VisualPlans, slot: VisualPlanSlot): void
-fun visual_plan_slot_release(slot: VisualPlanSlot): void
-fun visual_plans_dispose(plans: VisualPlans): void
-fun visual_plans_bytes(plans: !VisualPlans): MemBytes
+fun visual_plans_lend(plans: !VisualPlans, row: int):<1> VisualPlanSlot
+fun visual_plans_return(plans: !VisualPlans, slot: VisualPlanSlot):<1> void
+fun visual_plan_slot_release(slot: VisualPlanSlot):<1> void
+fun visual_plans_dispose(plans: VisualPlans):<1> void
+fun visual_plans_bytes(plans: !VisualPlans):<1> MemBytes
 fun visual_paragraphs_make(
     count: int
-): VisualParagraphs (* a negative count: rejected visibly, no slots *)
-fun visual_paragraphs_dispose(paragraphs: VisualParagraphs): void
-fun visual_paragraphs_take(paragraphs: !VisualParagraphs, line: int): Option_vt(VisualParagraph)
+):<1> VisualParagraphs (* a negative count: rejected visibly, no slots *)
+fun visual_paragraphs_dispose(paragraphs: VisualParagraphs):<1> void
+fun visual_paragraphs_take(paragraphs: !VisualParagraphs, line: int):<1> Option_vt(VisualParagraph)
 fun visual_paragraphs_put(
     paragraphs: !VisualParagraphs,
     line: int,
     paragraph: VisualParagraph
-): void
-fun visual_paragraph_take(plans: !VisualPlans, line: int): Option_vt(VisualParagraph)
-fun visual_paragraph_put(plans: !VisualPlans, line: int, paragraph: VisualParagraph): void
-fun visual_paragraph_dispose(paragraph: VisualParagraph): void
-fun visual_rows_dispose(rows: VisualRows): void
-fun visual_rows_matches(rows: !VisualRows, key: VisualKey): bool
-fun visual_key_context_matches(a: VisualKey, b: VisualKey): bool
+):<1> void
+fun visual_paragraph_take(plans: !VisualPlans, line: int):<1> Option_vt(VisualParagraph)
+fun visual_paragraph_put(plans: !VisualPlans, line: int, paragraph: VisualParagraph):<1> void
+fun visual_paragraph_dispose(paragraph: VisualParagraph):<1> void
+fun visual_rows_dispose(rows: VisualRows):<1> void
+fun visual_rows_matches(rows: !VisualRows, key: VisualKey):<1> bool
+fun visual_key_context_matches(a: VisualKey, b: VisualKey):<1> bool
 (* Table reads parse the caller's index once against the table's own size:
    @(true, v), or @(false, _) when the index is not in the table (no row, line or
    source position of these rows); the caller handles the miss. A stored word that is not a value
    of its type (no writer stores one) is a miss as well. *)
-fun visual_rows_count(rows: !VisualRows, line: int): @(bool, RowGap)
-fun visual_rows_at(rows: !VisualRows, index: int): @(bool, VisualRow)
-fun visual_rows_offset(rows: !VisualRows, source: int): @(bool, Sz)
+fun visual_rows_count(rows: !VisualRows, line: int):<1> @(bool, RowGap)
+fun visual_rows_at(rows: !VisualRows, index: int):<1> @(bool, VisualRow)
+fun visual_rows_offset(rows: !VisualRows, source: int):<1> @(bool, Sz)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
-fun visual_rows_first(rows: !VisualRows, line: int): @(bool, RowCount)
-fun visual_rows_close_line(rows: !VisualRows, line: int): void
+fun visual_rows_first(rows: !VisualRows, line: int):<1> @(bool, RowCount)
+fun visual_rows_close_line(rows: !VisualRows, line: int):<1> void
 (* false: the table has no rows. *)
-fun visual_rows_find(rows: !VisualRows, offset: int): @(bool, RowCount)
+fun visual_rows_find(rows: !VisualRows, offset: int):<1> @(bool, RowCount)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
-fun visual_rows_append(rows: &VisualRows >> VisualRows, row: VisualRow): bool
+fun visual_rows_append(rows: &VisualRows >> VisualRows, row: VisualRow):<1> bool
 
 (* LinePending: the line holds a placeholder row; LineSettled: it holds its rows;
    LineOutsideTable: the line (or its row data) is not in the tables, the caller stops. *)
@@ -196,14 +196,14 @@ datatype LinePending =
     | LineSettled
     | LineOutsideTable
 
-fun visual_rows_line_pending(rows: !VisualRows, line: int): LinePending
+fun visual_rows_line_pending(rows: !VisualRows, line: int):<> LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
 fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
     lines: &Buf >> _,
     data: !BufN(c),
     n: int(n),
     line: int
-): LinePending
+):<> LinePending
 
 (* Line table (visual_projection_make): word l (l <= lines) is the first row of line l, word
    lines + 1 + l is the wrap target line l was shaped for (VISUAL_LINE_TARGET_NONE: the line
@@ -212,20 +212,20 @@ fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
 macdef VISUAL_LINE_TARGET_NONE = ~1
 
 (* The lines of the table (0 for a table without target words). *)
-fun visual_rows_lines(rows: !VisualRows): Sz
+fun visual_rows_lines(rows: !VisualRows):<!wrt> Sz
 (* @(false, _) for a line outside the table. *)
-fun visual_rows_target(rows: !VisualRows, line: int): @(bool, int)
+fun visual_rows_target(rows: !VisualRows, line: int):<1> @(bool, int)
 (* A line outside the table is rejected visibly and nothing is stored. *)
-fun visual_rows_set_target(rows: !VisualRows, line: int, target: int): void
+fun visual_rows_set_target(rows: !VisualRows, line: int, target: int):<1> void
 (* visual_key_context_matches without the raw (caret) lines and the view range: rows built
    under a and b may share a line's rows when that line's own inputs are equal (the range only
    decides whether a line is shaped, which its stored target records). *)
-fun visual_key_carry_matches(a: VisualKey, b: VisualKey): bool
+fun visual_key_carry_matches(a: VisualKey, b: VisualKey):<1> bool
 (* Pending-line count lives in the last word of the line table (see visual_projection_make). *)
-fun visual_rows_pending(rows: !VisualRows): [n:nat] int(n)
+fun visual_rows_pending(rows: !VisualRows):<1> [n:nat] int(n)
 (* A negative count is rejected visibly and the stored count stays. *)
-fun visual_rows_set_pending(rows: !VisualRows, count: int): void
+fun visual_rows_set_pending(rows: !VisualRows, count: int):<1> void
 (* The plan slots move into the result (which holds no paragraphs); `plans` keeps its paragraph
    analyses and gets empty slots of the same count. A splice moves the plans of the rows it copies
    from the result to their new row index, so no plan is kept under an index that changed. *)
-fun visual_plans_detach(plans: &VisualPlans >> VisualPlans): VisualPlans
+fun visual_plans_detach(plans: &VisualPlans >> VisualPlans):<1> VisualPlans

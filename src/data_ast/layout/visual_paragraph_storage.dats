@@ -24,7 +24,7 @@ fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     ) | p: ptr(l + i * sizeof(VisualParagraphSlot)),
     i: int(i),
     n: int(n)
-): (array_v(VisualParagraphSlot, l, n) | void) =
+):<!wrt>(array_v(VisualParagraphSlot, l, n) | void) =
     if i >= n then let
         prval () = array_v_unnil(rest)
     in
@@ -39,7 +39,7 @@ fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
 
 (* A negative slot count is rejected visibly: the table is made with no slots. A table has a
    slot per line, so a count past the line bound is no line count either (rejected the same). *)
-fun slot_count(count: int): [n:nat | n <= SZ_MAX] int(n) = let
+fn slot_count(count: int):<1> [n:nat | n <= SZ_MAX] int(n) = let
     val c = index_below(VISUAL_LINE_COUNT_BOUND, count)
 in
     if c >= 0 then
@@ -76,7 +76,7 @@ in
     native_text_analysis_dispose(analysis)
 end
 
-fun release(slot: VisualParagraphSlot): void =
+fn release(slot: VisualParagraphSlot):<1> void =
     case+ slot of
     | ~None_vt() => ()
     | ~Some_vt(paragraph) => visual_paragraph_dispose(paragraph)
@@ -89,7 +89,7 @@ fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     ) | p: ptr(l + i * sizeof(VisualParagraphSlot)),
     i: int(i),
     n: int(n)
-): (array_v(VisualParagraphSlot?, l, n) | void) =
+):<1>(array_v(VisualParagraphSlot?, l, n) | void) =
     if i >= n then let
         prval () = array_v_unnil(rest)
     in
@@ -110,7 +110,7 @@ in
     mem_array_ptr_free<VisualParagraphSlot>(uninitialized, gc | p, i2sz(n))
 end
 
-fun slot_bytes(slot: !VisualParagraphSlot): MemBytes =
+fn slot_bytes(slot: !VisualParagraphSlot):<> MemBytes =
     case+ slot of
     | None_vt() => 0LL
     | Some_vt(paragraph) => let
@@ -119,7 +119,10 @@ fun slot_bytes(slot: !VisualParagraphSlot): MemBytes =
             bytes
         end
 
-fun take_slot(slot: &VisualParagraphSlot >> _, bytes: &MemBytes >> _): VisualParagraphSlot = let
+fn take_slot(
+    slot: &VisualParagraphSlot >> _,
+    bytes: &MemBytes >> _
+):<!wrt> VisualParagraphSlot = let
     val old = slot
     val () = bytes := mem_bytes_less(bytes, slot_bytes(old))
     val () = slot := None_vt()
@@ -128,12 +131,12 @@ in
 end
 
 (* Slot `at` of n: the line index is parsed once against the static count n. *)
-fun take_at{l:addr}{n:nat}(
+fn take_at{l:addr}{n:nat}(
     pf: array_v(VisualParagraphSlot, l, n) | p: ptr(l),
     n: int(n),
     line: int,
     bytes: &MemBytes >> _
-): (array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) = let
+):<1>(array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) = let
     val s = index_below(n, line)
 in
     if s >= 0 then let
@@ -154,11 +157,11 @@ in
     result
 end
 
-fun put_slot(
+fn put_slot(
     slot: &VisualParagraphSlot >> _,
     paragraph: VisualParagraph,
     bytes: &MemBytes >> _
-): void = let
+):<1> void = let
     val old = slot
     val () = bytes := mem_bytes_less(bytes, slot_bytes(old))
     val () = release(old)
@@ -168,13 +171,13 @@ in
     slot := Some_vt(paragraph)
 end
 
-fun put_at{l:addr}{n:nat}(
+fn put_at{l:addr}{n:nat}(
     pf: array_v(VisualParagraphSlot, l, n) | p: ptr(l),
     n: int(n),
     line: int,
     paragraph: VisualParagraph,
     bytes: &MemBytes >> _
-): (array_v(VisualParagraphSlot, l, n) | void) = let
+):<1>(array_v(VisualParagraphSlot, l, n) | void) = let
     val s = index_below(n, line)
 in
     if s >= 0 then let

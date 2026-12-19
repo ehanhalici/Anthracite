@@ -29,7 +29,7 @@ in
     bufn_free(data)
 end
 
-fun projection(a: VisualProjection, b: VisualProjection): bool =
+fn projection(a: VisualProjection, b: VisualProjection):<> bool =
     case+ a of
     | VisualSource() => (
             case+ b of
@@ -44,7 +44,7 @@ fun projection(a: VisualProjection, b: VisualProjection): bool =
 (* Faces load lazily while shaping. Rows built while a face was not loaded yet
    never needed it (shaping would have loaded it), so a later load of that face
    keeps them valid; any other face change does not. *)
-fun same_face(font: int, generation: int, current: int, current_generation: int): bool =
+fn same_face(font: int, generation: int, current: int, current_generation: int):<1> bool =
     ilt(font, 0) orelse (ieq(font, current) andalso ieq(generation, current_generation))
 
 (* The view range moves with every edit (its end is the text length when unbounded); it only
@@ -88,16 +88,16 @@ end
    the n records (40 * n <= c). Row records (VISUAL_ROW_WORDS words)
    are parsed once per record: the row index against the row count, the word
    indices inside a record are then proven from that single parse. *)
-fun row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
+fn row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
     d: !BufN(c),
     b: int(b),
     f: int(f)
-): int = bufn_get32(d, b + f)
+):<> int = bufn_get32(d, b + f)
 
 (* Row i of n: the data table holds its n records by its type. The
    caller's row index is parsed once against n by a static branch; false = i is
    not a row of the table (no row was read). *)
-fun no_row(): VisualRow =
+fn no_row():<> VisualRow =
     @{
         start = 0,
         finish = 0,
@@ -114,10 +114,10 @@ fun no_row(): VisualRow =
 (* A record is written from a VisualRow (row_put_at), so its positions are sizes and its extents
    pixels; the words are parsed back into those types once per record. A record that is not one
    is reported and read as no row. *)
-fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
+fn row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
     b: int(b)
-): @(bool, VisualRow) = let
+):<1> @(bool, VisualRow) = let
     val start = index_below(SIZE_BOUND, row_word(d, b, 0))
     val finish = index_below(SIZE_BOUND, row_word(d, b, 1))
     val height = index_below(ROW_EXTENT_BOUND, row_word(d, b, 6))
@@ -126,7 +126,7 @@ fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
     val indent = index_below(ROW_WIDTH_BOUND, row_word(d, b, 9))
 
-    fun broken(word: int): @(bool, VisualRow) = let
+    fn broken(word: int):<1> @(bool, VisualRow) = let
         val () = println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
     in
         @(false, no_row())
@@ -164,11 +164,11 @@ in
     )
 end
 
-fun row_read{c,n:nat | c <= SZ_MAX; 40 * n <= c}(
+fn row_read{c,n:nat | c <= SZ_MAX; 40 * n <= c}(
     d: !BufN(c),
     n: int(n),
     i: int
-): @(bool, VisualRow) = let
+):<1> @(bool, VisualRow) = let
     val k = index_below(n, i)
 in
     if k >= 0 then
@@ -177,11 +177,11 @@ in
         @(false, no_row())
 end
 
-fun row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
+fn row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
     b: int(b),
     row: VisualRow
-): void = let
+):<!wrt> void = let
     val () = bufn_set32(d, b, row.start)
     val () = bufn_set32(d, b + 1, row.finish)
     val () = bufn_set32(d, b + 2, row.width)
@@ -196,21 +196,21 @@ in
 end
 
 (* Record k is appended after the table is grown to hold it (k is below VISUAL_ROW_MAX_COUNT). *)
-fun row_put{c,k:nat | k < VISUAL_ROW_MAX_S}(
+fn row_put{c,k:nat | k < VISUAL_ROW_MAX_S}(
     d: &BufN(c) >> BufN(c2),
     k: int(k),
     row: VisualRow
-): #[c2:nat | 40 * k + 40 <= c2; c2 <= SZ_MAX] void = let
+):<1> #[c2:nat | 40 * k + 40 <= c2; c2 <= SZ_MAX] void = let
     val () = bufn_reserve(d, 40 * k + 40)
 in
     row_put_at(d, 10 * k, row)
 end
 
 (* The word index w of a table, parsed once against the table's own capacity, or NO_INDEX. *)
-fun word_slot{c:nat | c <= SZ_MAX}(
+fn word_slot{c:nat | c <= SZ_MAX}(
     b: !BufN(c),
     w: int
-): [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
+):<> [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
     val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
 in
     if k < 0 then
@@ -224,11 +224,11 @@ end
 (* Word w of a table: @(true, v), or @(false, 0) when w is not a word of the table. A word outside
    [0, m) is no value of the table either (the writers store sizes and row counts): the same
    miss. *)
-fun word_at{c:nat | c <= SZ_MAX}{m:pos}(
+fn word_at{c:nat | c <= SZ_MAX}{m:pos}(
     b: !BufN(c),
     w: int,
     m: int(m)
-): @(bool, [v:nat | v < m] int(v)) = let
+):<> @(bool, [v:nat | v < m] int(v)) = let
     val k = word_slot(b, w)
     val v = (
         if k >= 0 then
@@ -241,7 +241,7 @@ in
 end
 
 (* The pair (line, line + 1): the number of rows of a line. *)
-fun word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int): @(bool, RowGap) = let
+fn word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int):<> @(bool, RowGap) = let
     val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
 in
     if k >= 0 then let
@@ -255,15 +255,15 @@ end
 
 (* The pending-line count is the last whole word of the line index: the length is a
    static bound, so the slot is proven; a table shorter than one word has no count. *)
-fun pending_slot{c:nat | c <= SZ_MAX}(
+fn pending_slot{c:nat | c <= SZ_MAX}(
     lines: !BufN(c)
-): [k:int | k < 0 || 4 * k + 4 <= c] int(k) = let
+):<> [k:int | k < 0 || 4 * k + 4 <= c] int(k) = let
     val q = bufn_len(lines) / 4
 in
     if q >= 1 then q - 1 else NO_INDEX
 end
 
-fun pending_get{c:nat | c <= SZ_MAX}(lines: !BufN(c)): [n:nat] int(n) = let
+fn pending_get{c:nat | c <= SZ_MAX}(lines: !BufN(c)):<1> [n:nat] int(n) = let
     val k = pending_slot(lines)
 in
     if k >= 0 then let
@@ -285,7 +285,7 @@ in
 end
 
 (* A negative count is rejected visibly; the stored count stays as it was. *)
-fun pending_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), count: int): void = let
+fn pending_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), count: int):<1> void = let
     val k = pending_slot(lines)
 in
     if k >= 0 then (
@@ -302,9 +302,9 @@ end
 
 (* The table holds 2 * lines + 2 words (visual_projection_make); a shorter one has no lines.
    The words of the lines are then in the table: 8 * lines + 8 bytes of the capacity. *)
-fun table_lines{c:nat | c <= SZ_MAX}(
+fn table_lines{c:nat | c <= SZ_MAX}(
     lines: !BufN(c)
-): [n:nat | n == 0 || 8 * n + 8 <= c] int(n) = let
+):<!wrt> [n:nat | n == 0 || 8 * n + 8 <= c] int(n) = let
     val q = bufn_len(lines) / 4
 in
     if q >= 2 then (q - 2) / 2 else 0
@@ -312,17 +312,17 @@ end
 
 (* Word of line l's target: past the line words, so the word is proven; ~1 for a line outside
    the table. *)
-fun target_word{c:nat | c <= SZ_MAX}(
+fn target_word{c:nat | c <= SZ_MAX}(
     lines: !BufN(c),
     line: int
-): [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
+):<!wrt> [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
     val n = table_lines(lines)
     val at = index_below(n, line)
 in
     if at >= 0 then n + 1 + at else NO_INDEX
 end
 
-fun target_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int, target: int): void = let
+fn target_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int, target: int):<1> void = let
     val k = target_word(lines, line)
 in
     if k >= 0 then
@@ -331,7 +331,7 @@ in
         println!("event=visual_rows_set_target status=rejected reason=line_outside line=", line)
 end
 
-fun target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int): @(bool, int) = let
+fn target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int):<1> @(bool, int) = let
     val k = target_word(lines, line)
 in
     if k >= 0 then
@@ -466,7 +466,7 @@ fun search{lo,hi:nat | lo <= hi; hi < VISUAL_ROW_INDEX_BOUND_S} .<hi-lo>. (
     x: int,
     lo: int(lo),
     hi: int(hi)
-): @(bool, RowCount) =
+):<1> @(bool, RowCount) =
     if lo >= hi then let
         (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
         val at = (if lo > 0 then lo - 1 else 0): RowCount
@@ -496,12 +496,12 @@ end
 
 (* A line outside the line table, or whose first row is outside the row data, is
    reported as LineOutsideTable: the caller owns the miss. *)
-fun line_is_pending{cl,cd:nat | cl <= SZ_MAX; cd <= SZ_MAX}(
+fn line_is_pending{cl,cd:nat | cl <= SZ_MAX; cd <= SZ_MAX}(
     l: !BufN(cl),
     d: !BufN(cd),
     n: RowCount,
     line: int
-): LinePending = let
+):<> LinePending = let
     val at = index_below(VISUAL_TABLE_WORD_BOUND, line)
 in
     if at < 0 then

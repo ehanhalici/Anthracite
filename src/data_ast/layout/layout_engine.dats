@@ -48,7 +48,7 @@ stadef WIDGET_MAX = PX_SUM_MAX + 12
 
 macdef WIDGET_MAX_VALUE = 134217740
 
-fun rejected_value(event: string, reason: string, value: llint): void =
+fn rejected_value(event: string, reason: string, value: llint):<1> void =
     println!("event=", event, " status=rejected reason=", reason, " value=", value)
 
 implement doc_math_block_height(lh) = arith_add(lh, MATH_BLOCK_PADDING_PIXELS)
@@ -56,13 +56,13 @@ implement doc_math_block_height(lh) = arith_add(lh, MATH_BLOCK_PADDING_PIXELS)
 (* The rows of a line holding the bytes [st, en) of the text: its visual rows when shaped, else its
    code points (without the closing newline) wrapped at wc columns, else 1. A row holds at least one
    byte and an empty line is one row, so they are at most en - st + 1. *)
-fun line_rows_in{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
+fn line_rows_in{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     line: int,
     st: int(s),
     en: int(e),
     wc: WrapCols
-): [r:pos | r <= e - s + 1] int(r) = let
+):<1> [r:pos | r <= e - s + 1] int(r) = let
     prval () = doc_bounds(d)
     val [l:int] le = (
         if st >= en then
@@ -86,11 +86,11 @@ end
 
 (* A stored line start that does not open a span of the text (it lies past the next line's start
    or past the text) has no bytes to wrap: the line is one row. *)
-fun line_source_rows{nD1,tD1:nat}(
+fn line_source_rows{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: LineNo,
     wc: WrapCols
-): [r:pos | r <= DOC_PX_ROWS] int(r) = let
+):<1> [r:pos | r <= DOC_PX_ROWS] int(r) = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val [s:int] st = doc_line_start(d, line)
@@ -111,10 +111,10 @@ end
 
 (* The extra height of a heading line in the read view: a fraction of the line height (at most 3 / 4
    of it, written with the quotient, so at most 3 * lh) and a constant pad. *)
-fun line_heading_extra{h:nat | h <= PX_SUM_MAX}(
+fn line_heading_extra{h:nat | h <= PX_SUM_MAX}(
     k: NodeKind,
     lh: int(h)
-): [x:nat | x <= 3 * h + 24] int(x) =
+):<1> [x:nat | x <= 3 * h + 24] int(x) =
     if is_kind(k, KH1) then
         arith_add(quotient(arith_mul(lh, 3), 4), 24)
     else if is_kind(k, KH2) then
@@ -134,7 +134,7 @@ fun advance_node_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     st: int
-): int =
+):<!ntm> int =
     if i >= n then
         n
     else if doc_node_start_at(d, i) < st then let
@@ -144,12 +144,12 @@ fun advance_node_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
     end else
         i
 
-fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int): int =
+fn advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int):<!ntm> int =
     case+ node_ix(n, cur) of
     | @{found = false, at = _} => n
     | @{found = true, at = c} => advance_node_cursor_at(d, n, c, st)
 
-fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: LineNo): int =
+fn line_end_of{n,t:nat}(d: !DocOf(n, t), line: LineNo):<1> int =
     if arith_add(line, 1) < doc_nlines(d) then
         doc_line_start(d, arith_add(line, 1))
     else
@@ -157,13 +157,13 @@ fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: LineNo): int =
 
 (* The text rows of its line a visible image or embed is placed below: every row for one beside
    other text, the marker row for an embed that is a list item's own content, none otherwise. *)
-fun widget_rows_above{n,t:nat}{i:nat | i < n}{r:pos}(
+fn widget_rows_above{n,t:nat}{i:nat | i < n}{r:pos}(
     d: !DocOf(n, t),
     i: int(i),
     st: int,
     en: int,
     rows: int(r)
-): [w:nat | w <= r] int(w) =
+):<1> [w:nat | w <= r] int(w) =
     if embed_is_inline(d, st, en, doc_node_start_at(d, i), doc_node_end_at(d, i)) then
         rows
     else if is_kind(doc_node_kind_at(d, i), KEmbed) andalso doc_node_on_list_line(d, i) then
@@ -179,7 +179,7 @@ fun line_widget_rows_at{n,t:nat}{i:nat | i <= n}{r:pos} .<n-i>. (
     st: int,
     en: int,
     rows: int(r)
-): [w:nat | w <= r] int(w) =
+):<1> [w:nat | w <= r] int(w) =
     if i >= n then
         0
     else if doc_node_start_at(d, i) >= en then
@@ -201,24 +201,24 @@ fun line_widget_rows_at{n,t:nat}{i:nat | i <= n}{r:pos} .<n-i>. (
             line_widget_rows_at(d, n, i + 1, st, en, rows)
     end
 
-fun line_widget_rows{n,t:nat}{r:pos}(
+fn line_widget_rows{n,t:nat}{r:pos}(
     d: !DocOf(n, t),
     n: int(n),
     i: int,
     st: int,
     en: int,
     rows: int(r)
-): [w:nat | w <= r] int(w) =
+):<1> [w:nat | w <= r] int(w) =
     case+ node_ix(n, i) of
     | @{found = false, at = _} => 0
     | @{found = true, at = c} => line_widget_rows_at(d, n, c, st, en, rows)
 
 (* A stored widget height is at most a block (PX_SUM_MAX) and its pad: one above it was never
    placed by a block bind; it is rejected visibly and the line gets no widget height from it. *)
-fun widget_extent{n,t:nat}{i:nat | i < n}(
+fn widget_extent{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i)
-): [h:nat | h <= WIDGET_MAX] int(h) = let
+):<1> [h:nat | h <= WIDGET_MAX] int(h) = let
     val h = doc_node_extent_at(d, i)
 in
     if h <= llint_of_int(WIDGET_MAX_VALUE) then
@@ -232,12 +232,12 @@ end
 
 (* The height of node i as a widget (image, embed, display math): 0 when it is none or is hidden.
    Display math not measured yet stands a text line high. *)
-fun visible_widget_height{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
+fn visible_widget_height{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(n, t),
     i: int(i),
     k: NodeKind,
     lh: int(h)
-): [w:nat | w <= WIDGET_MAX] int(w) =
+):<1> [w:nat | w <= WIDGET_MAX] int(w) =
     if not(is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)) then
         0
     else if not(is_off(doc_node_hidden_at(d, i))) then
@@ -271,7 +271,7 @@ fun line_scan_extras_at
     is_read: int,
     acc_w: int(a),
     acc_h: int(x)
-): [a2,x2:nat | a2 <= WIDGET_MAX; x2 <= 3 * h + 24] @(int(a2), int(x2)) =
+):<1> [a2,x2:nat | a2 <= WIDGET_MAX; x2 <= 3 * h + 24] @(int(a2), int(x2)) =
     if i >= n then
         @(acc_w, acc_h)
     else let
@@ -296,7 +296,7 @@ fun line_scan_extras_at
         end
     end
 
-fun line_scan_extras{n,t:nat}{h:nat | h <= PX_SUM_MAX}(
+fn line_scan_extras{n,t:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(n, t),
     n: int(n),
     i: int,
@@ -304,7 +304,7 @@ fun line_scan_extras{n,t:nat}{h:nat | h <= PX_SUM_MAX}(
     en: int,
     lh: int(h),
     is_read: int
-): [a,x:nat | a <= WIDGET_MAX; x <= 3 * h + 24] @(int(a), int(x)) =
+):<1> [a,x:nat | a <= WIDGET_MAX; x <= 3 * h + 24] @(int(a), int(x)) =
     case+ node_ix(n, i) of
     | @{found = false, at = _} => @(0, 0)
     | @{found = true, at = c} => line_scan_extras_at(d, n, c, st, en, lh, is_read, 0, 0)
@@ -317,7 +317,7 @@ fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     en: int
-): bool =
+):<1> bool =
     if i >= n then
         false
     else if doc_node_start_at(d, i) >= en then
@@ -330,27 +330,27 @@ fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
         line_hidden_scan(d, n, i + 1, en)
     end
 
-fun line_hidden_flag{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, en: int): bool =
+fn line_hidden_flag{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, en: int):<1> bool =
     case+ node_ix(n, i) of
     | @{found = false, at = _} => false
     | @{found = true, at = c} => line_hidden_scan(d, n, c, en)
 
 (* rows * x for x at most a document line height (or twice it): at most rows * that bound, by the
    product lemma of arith.sats. *)
-fun rows_times_lh{r:nat | r <= DOC_PX_ROWS}{x:nat | x <= PX_SUM_MAX}(
+fn rows_times_lh{r:nat | r <= DOC_PX_ROWS}{x:nat | x <= PX_SUM_MAX}(
     rows: int(r),
     x: int(x)
-): [c:nat | c <= r * PX_SUM_MAX] llint(c) = let
+):<> [c:nat | c <= r * PX_SUM_MAX] llint(c) = let
     prval pf = mul_make{r,x}()
     prval () = arith_mul_nat_bound{r,PX_SUM_MAX}(pf)
 in
     llint_mul(llint_of_int(rows), llint_of_int(x))
 end
 
-fun rows_times_2lh{r:nat | r <= DOC_PX_ROWS}{x:nat | x <= 2 * PX_SUM_MAX}(
+fn rows_times_2lh{r:nat | r <= DOC_PX_ROWS}{x:nat | x <= 2 * PX_SUM_MAX}(
     rows: int(r),
     x: int(x)
-): [c:nat | c <= r * (2 * PX_SUM_MAX)] llint(c) = let
+):<> [c:nat | c <= r * (2 * PX_SUM_MAX)] llint(c) = let
     prval pf = mul_make{r,x}()
     prval () = arith_mul_nat_bound{r,2 * PX_SUM_MAX}(pf)
 in
@@ -359,11 +359,11 @@ end
 
 (* The row height of a heading line: lh scaled by n / d (n <= 2d), at least lh. The quotient is at
    most 2 * lh; one above it is rejected visibly and the row keeps lh. *)
-fun heading_row_px{h:nat | h <= PX_SUM_MAX}{n,dd:pos | n <= 2 * dd; dd <= 20}(
+fn heading_row_px{h:nat | h <= PX_SUM_MAX}{n,dd:pos | n <= 2 * dd; dd <= 20}(
     lh: int(h),
     snum: int(n),
     sden: int(dd)
-): [x:nat | h <= x; x <= 2 * h] int(x) = let
+):<1> [x:nat | h <= x; x <= 2 * h] int(x) = let
     prval pf = mul_make{h,n}()
     prval () = arith_mul_nat_bound{PX_SUM_MAX,40}(pf)
     prval pdm = divmod_istot{h * n,dd}()
@@ -381,7 +381,7 @@ in
     end
 end
 
-fun line_calc_step{n,t:nat}{h:nat | h <= PX_SUM_MAX}{r:pos | r <= DOC_PX_ROWS}(
+fn line_calc_step{n,t:nat}{h:nat | h <= PX_SUM_MAX}{r:pos | r <= DOC_PX_ROWS}(
     d: !DocOf(n, t),
     line: int,
     nn: int(n),
@@ -391,7 +391,7 @@ fun line_calc_step{n,t:nat}{h:nat | h <= PX_SUM_MAX}{r:pos | r <= DOC_PX_ROWS}(
     st: int,
     en: int,
     cur: &int >> _
-): [s:nat | s <= ROW * r + LINE] llint(s) = let
+):<1> [s:nat | s <= ROW * r + LINE] llint(s) = let
     val hid = doc_is_line_hidden(d, line)
 in
     if ieq(hid, 1) then
@@ -432,11 +432,11 @@ end
 (* The bytes [s, e) of a line and whether its stored start opens a span of the text at or after b
    (the bytes laid out before it): a line that does not has no bytes of its own to wrap. A flat
    triple, the flag's index the condition, so a line costs no allocation. *)
-fun line_span{nD1,tD1:nat}{b:nat | b <= tD1}(
+fn line_span{nD1,tD1:nat}{b:nat | b <= tD1}(
     d: !DocOf(nD1, tD1),
     line: LineNo,
     b: int(b)
-): [s,e:int] @(bool(b <= s && s <= e && e <= tD1), int(s), int(e)) = let
+):<1> [s,e:int] @(bool(b <= s && s <= e && e <= tD1), int(s), int(e)) = let
     val t = doc_text_len(d)
     val [s:int] st = doc_line_start(d, line)
     val [e:int] en = (
@@ -457,11 +457,11 @@ in
 end
 
 (* ROW * m + LINE as a document coordinate: the most a line of m rows (its bytes + 1) may step. *)
-fun line_step_bound{m:nat | m <= DOC_PX_ROWS + 1}(m: int(m)): llint(ROW * m + LINE) =
+fn line_step_bound{m:nat | m <= DOC_PX_ROWS + 1}(m: int(m)):<> llint(ROW * m + LINE) =
     llint_add(llint_mul(llint_of_int(ROW_VALUE), llint_of_int(m)), llint_of_int(LINE_VALUE))
 
 (* The largest document coordinate, 2^60. *)
-fun docpx_max(): llint(DOC_PX_MAX) =
+fn docpx_max():<> llint(DOC_PX_MAX) =
     llint_mul(llint_of_int(DOC_PX_WORD_VALUE), llint_of_int(DOC_PX_WORD_VALUE))
 
 (* left = nlines - line lines remain; each step lays out one. A walk that has consumed b bytes and
@@ -485,7 +485,7 @@ fun assign_lines_left
     is_read: int,
     wc: WrapCols,
     cur: &int >> _
-): DocPx = let
+):<1> DocPx = let
     prval () = doc_bounds(d)
 in
     if left = 0 then
@@ -538,21 +538,21 @@ in
     end
 end
 
-fun assign_lines_all{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn assign_lines_all{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
     wc: WrapCols,
     cur: &int >> _
-): DocPx = assign_lines_left(doc_nlines(d), d, lh, 0, 0, llint_of_int(0), is_read, wc, cur)
+):<1> DocPx = assign_lines_left(doc_nlines(d), d, lh, 0, 0, llint_of_int(0), is_read, wc, cur)
 
 (* first: the line of the node start; the last line is found walking forward from it. *)
-fun stamp_height{n,t:nat}{i:nat | i < n}(
+fn stamp_height{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     k: NodeKind,
     first: int
-): void =
+):<1> void =
     if not(doc_visual_active(d))
         orelse is_inline(k)
         orelse is_kind(k, KImage)
@@ -583,7 +583,7 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(
 
 (* line: the line of the node start; k: its kind. A widget below text rows sits that many rows
    lower; a y past the document coordinates is rejected visibly and the node keeps its line's y. *)
-fun stamp_y{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
+fn stamp_y{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(n, t),
     lh: int(h),
     is_read: int,
@@ -591,7 +591,7 @@ fun stamp_y{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     i: int(i),
     k: NodeKind,
     line: LineNo
-): DocPx = let
+):<1> DocPx = let
     val ly = doc_line_top(d, line)
     val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
 in
@@ -618,14 +618,14 @@ in
 end
 
 (* Node i, whose start lies on `line`: its y and its height. *)
-fun stamp_node{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
+fn stamp_node{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(n, t),
     lh: int(h),
     is_read: int,
     wc: WrapCols,
     i: int(i),
     line: LineNo
-): void = let
+):<1> void = let
     val k = doc_node_kind_at(d, i)
     val () = doc_layout_store_node_top(d, i, stamp_y(d, lh, is_read, wc, i, k, line))
 in
@@ -642,7 +642,7 @@ fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     wc: WrapCols,
     i: int(i),
     line: int
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -670,7 +670,7 @@ fun fill_liney_left
     b: int(b),
     y: llint(v),
     wc: WrapCols
-): DocPx = let
+):<1> DocPx = let
     prval () = doc_bounds(d)
 in
     if left = 0 then
@@ -692,19 +692,19 @@ in
     end
 end
 
-fun fill_plain_lines{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn fill_plain_lines{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     wc: WrapCols
-): DocPx = fill_liney_left(doc_nlines(d), d, 0, lh, 0, llint_of_int(0), wc)
+):<1> DocPx = fill_liney_left(doc_nlines(d), d, 0, lh, 0, llint_of_int(0), wc)
 
-fun doc_layout_calc{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn doc_layout_calc{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     n: int,
     is_read: int,
     colw: int
-): DocPx = let
+):<1> DocPx = let
     val wc = doc_wrap_cols(colw)
 in
     if is_off(doc_is_md(d)) orelse ieq(n, 0) then
@@ -720,14 +720,14 @@ in
 end
 
 (* The step of a line laid out again in place: its span from the text start. *)
-fun line_restep{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn line_restep{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
     wc: WrapCols,
     line: LineNo,
     cur: &int >> _
-): DocPx = let
+):<1> DocPx = let
     prval () = doc_bounds(d)
 in
     let
@@ -778,7 +778,7 @@ fun restep
     line: int(l),
     last: int(e),
     cur: &int >> _
-): void =
+):<1> void =
     if line > last then
         ()
     else let
@@ -802,7 +802,7 @@ fun reflow
     {b:nat | b <= tD1}
     {v:nat | v <= WALK(b,n - l)}
     .<n-l>.
-(nlines: int(n), d: !DocOf(nD1, tD1), line: int(l), b: int(b), y: llint(v)): Reflowed = let
+(nlines: int(n), d: !DocOf(nD1, tD1), line: int(l), b: int(b), y: llint(v)):<1> Reflowed = let
     prval () = doc_bounds(d)
 in
     if line >= nlines then
@@ -838,11 +838,11 @@ end
 
 (* The y of line a (0 < a < n) after the stored lines above it: the stored y and step of line
    a - 1, checked against the bound of the layout walk at a (WALK with the bytes before line a). *)
-fun reflow_at{nD1,tD1:nat}{n,a:nat | a < n; n <= DOC_LINE_MAX}(
+fn reflow_at{nD1,tD1:nat}{n,a:nat | a < n; n <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     nlines: int(n),
     a: int(a)
-): Reflowed = let
+):<1> Reflowed = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val b = doc_line_start(d, a)
@@ -884,7 +884,7 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     i: int(i),
     from: int,
     line: int
-): void =
+):<1> void =
     if i >= n then
         ()
     else if igt(doc_node_end_at(d, i), from) then let
@@ -901,7 +901,7 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 (* The last line of a dirty range cut to the lines of the document: the last line itself when it
    is one, the final line when it lies past them, and ~1 (before every line) when it is negative. *)
-fun clamp_last{n:nat}(nlines: int(n), last: int): [b:int | ~1 <= b; b < n] int(b) = let
+fn clamp_last{n:nat}(nlines: int(n), last: int):<1> [b:int | ~1 <= b; b < n] int(b) = let
     val g = index_below(nlines, last)
 in
     if g >= 0 then
@@ -915,7 +915,7 @@ end
 (* first is a line of the document (the caller rejects a dirty range outside it before
    calling); last is clamped to the final line, since the rows of trailing lines may
    have changed after the range was marked. *)
-fun doc_layout_update
+fn doc_layout_update
     {nD1,tD1:nat}
     {n:nat | n <= DOC_LINE_MAX}
     {a:nat | a < n}
@@ -928,7 +928,7 @@ fun doc_layout_update
     nlines: int(n),
     a: int(a),
     last: int
-): Reflowed = let
+):<1> Reflowed = let
     val wc = doc_wrap_cols(colw)
     val [b:int] b = clamp_last(nlines, last)
     var cur: int = 0
@@ -955,11 +955,11 @@ typedef LaidOut = @{
     height = DocPx
 }
 
-fun laid_out(source: string, height: DocPx): LaidOut = @{source = source, height = height}
+fn laid_out(source: string, height: DocPx):<> LaidOut = @{source = source, height = height}
 
 (* The int faces: a document coordinate past an int is rejected visibly (the document then has no
    height) rather than narrowed silently. *)
-fun layout_height(laid: LaidOut): [n:nat] int(n) = let
+fn layout_height(laid: LaidOut):<1> [n:nat] int(n) = let
     val h = laid.height
 in
     if h <= llint_of_int(LAYOUT_INT_MAX) then
@@ -976,7 +976,7 @@ in
     end
 end
 
-fun layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
@@ -984,7 +984,7 @@ fun layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     version: int,
     key: int,
     wrap: int
-): LaidOut = let
+):<1> LaidOut = let
     val () = performance_note(PERF_LAYOUT_BUILDS, 1)
     val height = doc_layout_calc(d, lh, doc_nnodes(d), is_read, colw)
     val () = doc_visual_index(d)
@@ -994,7 +994,7 @@ in
 end
 
 (* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
-fun layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
@@ -1002,7 +1002,7 @@ fun layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     version: int,
     key: int,
     wrap: int
-): LaidOut = let
+):<1> LaidOut = let
     val @(first, last) = doc_layout_dirty_rows(d)
 in
     if ilt(first, 0) then
@@ -1040,14 +1040,14 @@ end
 
 (* Lines [first, last] re-laid out in place (their y is set by the reflow that follows);
    last is clamped to the final line, an empty range does nothing. *)
-fun restep_lines{nD1,tD1:nat}(
+fn restep_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     lh: PxSumNat,
     is_read: int,
     wc: WrapCols,
     first: int,
     last: int
-): void = let
+):<1> void = let
     val nlines = doc_nlines(d)
     val f = index_below(nlines, first)
     val stop = clamp_last(nlines, last)
@@ -1064,11 +1064,11 @@ end
 (* The line right after the last one (the only line past the table that has a line before it in the
    table) is the end of the last line; every other line outside the table (negative, or further
    past) has no line before it in the table, so the height is 0 as the line geometry reads it. *)
-fun reflow_past{nD1,tD1:nat}{n:nat | n <= DOC_LINE_MAX}(
+fn reflow_past{nD1,tD1:nat}{n:nat | n <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     nlines: int(n),
     line: int
-): Reflowed = let
+):<1> Reflowed = let
     val after = index_below(arith_add(nlines, 1), line)
 in
     if after >= 1 then let
@@ -1088,7 +1088,7 @@ end
 
 (* The y of every line from `line` on, after the steps before it: the document height. A line
    past the table has no lines to move: the height is the end of the line before it. *)
-fun reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): Reflowed = let
+fn reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> Reflowed = let
     val nlines = doc_nlines(d)
     val l = index_below(nlines, line)
 in
@@ -1103,7 +1103,7 @@ end
    (doc_layout_mark_rows); the lines below are moved and the nodes from the first such line on
    re-stamped, as doc_layout_update does. A stored value outside the layout bound builds the
    layout again. *)
-fun layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+fn layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
@@ -1112,7 +1112,7 @@ fun layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     key: int,
     wrap: int,
     edited: DocLayoutEdited
-): LaidOut = let
+):<1> LaidOut = let
     val () = performance_note(PERF_LAYOUT_UPDATES, 1)
     val wc = doc_wrap_cols(colw)
     val () = doc_layout_ast_prepare_lines(d, lh, edited.first, edited.last)
@@ -1139,19 +1139,19 @@ end
 
 (* The edited path needs stamped node heights (visual rows) and a markdown node table; the
    cached layout must be the one the edits started from, under the same key and caret lines. *)
-fun edits_apply{nD1,tD1:nat}(
+fn edits_apply{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     edited: DocLayoutEdited,
     key: int,
     is_read: int
-): bool =
+):<1> bool =
     edited.found
         andalso doc_visual_active(d)
         andalso is_on(doc_is_md(d))
         andalso igt(doc_nnodes(d), 0)
         andalso doc_layout_cache_match(d, edited.base, key, is_read)
 
-fun layout_changed{nD1,tD1:nat}(
+fn layout_changed{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     lh: PxSumNat,
     is_read: int,
@@ -1159,7 +1159,7 @@ fun layout_changed{nD1,tD1:nat}(
     version: int,
     key: int,
     wrap: int
-): LaidOut = let
+):<1> LaidOut = let
     val edited = doc_layout_edited(d)
 in
     if edits_apply(d, edited, key, is_read) then
@@ -1168,12 +1168,12 @@ in
         layout_rebuild(d, lh, is_read, colw, version, key, wrap)
 end
 
-fun layout_laid{nD1,tD1:nat}(
+fn layout_laid{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line_height: PxSumNat,
     is_read: int,
     colw: int
-): LaidOut = let
+):<1> LaidOut = let
     val [h:int] lh = (if line_height < 8 then 8 else line_height): PxSumNat
     val version = doc_layout_version(d)
     val wrap = doc_wrap_cols(colw)

@@ -9,7 +9,7 @@ staload "airlock.sats"
 
 macdef NO_INDEX = arith_neg(1)
 
-fn index_below{n:nat}(n: int(n), i: int): [k:int | ~1 <= k; k < n] int(k) = let
+fn index_below{n:nat}(n: int(n), i: int):<> [k:int | ~1 <= k; k < n] int(k) = let
     val [j:int] j = airlock_int(i)
 in
     if j < 0 then

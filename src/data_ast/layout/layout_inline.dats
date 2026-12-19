@@ -30,14 +30,14 @@ macdef CHAR_LOWER_X = 120
 (* The walks below stay inside [0, l) with l <= t (the text length): every position is a
    proven index of the text, every step moves it forward, and the measure l - p is the bytes
    left. The limit l is the line end cut to the text (the bytes past it are not there). *)
-fn is_digit(c: int): bool = c >= CHAR_ZERO andalso c <= CHAR_NINE
+fn is_digit(c: int):<> bool = c >= CHAR_ZERO andalso c <= CHAR_NINE
 
 (* The first position at or after p holding no digit, or l. *)
 fun skip_digits{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     d: !DocOf(n, t),
     p: int(p),
     l: int(l)
-): [q:nat | p <= q; q <= l] int(q) =
+):<!ntm> [q:nat | p <= q; q <= l] int(q) =
     if p >= l then
         p
     else if is_digit(doc_byte_at(d, p)) then
@@ -50,7 +50,7 @@ fn bullet_ahead{n,t,p,l:nat | p < l; l <= t; l <= SZ_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     l: int(l)
-): [b:bool | ~b || p + 2 <= l] bool(b) =
+):<!ntm> [b:bool | ~b || p + 2 <= l] bool(b) =
     if p + 1 >= l then
         false
     else if doc_byte_at(d, p + 1) = CHAR_SPACE then
@@ -63,7 +63,7 @@ fn task_box_ahead{n,t,p,l:nat | p < l; l <= t; l <= SZ_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     l: int(l)
-): [b:bool | ~b || p + 4 <= l] bool(b) =
+):<!ntm> [b:bool | ~b || p + 4 <= l] bool(b) =
     if p + 3 >= l then
         false
     else let
@@ -83,7 +83,7 @@ fn ordered_gap{n,t,q,l:nat | q <= l; l <= t; l <= SZ_MAX}(
     d: !DocOf(n, t),
     q: int(q),
     l: int(l)
-): [g:nat | g <= 2; q + g <= l] int(g) =
+):<!ntm> [g:nat | g <= 2; q + g <= l] int(g) =
     if q + 1 >= l then
         0
     else let
@@ -101,7 +101,7 @@ fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     p: int(p),
     ns: int,
     l: int(l)
-): [q:nat | p <= q; q <= l] int(q) =
+):<!ntm> [q:nat | p <= q; q <= l] int(q) =
     if p >= l then
         p
     else if p >= ns then
@@ -131,7 +131,7 @@ fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
         end
     end
 
-fn is_text_byte(c: int): bool =
+fn is_text_byte(c: int):<> bool =
     not(c = CHAR_SPACE orelse c = CHAR_TAB orelse c = CHAR_LF orelse c = CHAR_CR)
 
 (* Is there non-whitespace source in [p, l)? *)
@@ -139,7 +139,7 @@ fun scan_text{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     d: !DocOf(n, t),
     p: int(p),
     l: int(l)
-): bool =
+):<!ntm> bool =
     if p >= l then
         false
     else if is_text_byte(doc_byte_at(d, p)) then
@@ -155,7 +155,7 @@ fun has_text{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     ns: int,
     ne: int,
     l: int(l)
-): bool =
+):<!ntm> bool =
     if p >= l then
         false
     else if p >= ns andalso p < ne then let
@@ -168,7 +168,7 @@ fun has_text{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
         has_text(d, p + 1, ns, ne, l)
 
 (* The limit of the walk: the line end cut to [0, t]. *)
-fun walk_limit{t:nat | t <= SZ_MAX}(t: int(t), en: int): [l:nat | l <= t; l <= SZ_MAX] int(l) = let
+fn walk_limit{t:nat | t <= SZ_MAX}(t: int(t), en: int):<> [l:nat | l <= t; l <= SZ_MAX] int(l) = let
     val g = index_below(t + 1, en)
 in
     if g >= 0 then g else if en < 0 then 0 else t

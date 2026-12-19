@@ -6,4 +6,4 @@ staload "data_ast/document/doc.sats"
    below the text rows of its line and the line step counts those rows. A line whose bounds lie
    outside the text holds nothing to read there: the bytes of [st, en) the text has are read, an
    empty or inverted range has no text. *)
-fun embed_is_inline{n,t:nat}(d: !DocOf(n, t), st: int, en: int, ns: int, ne: int): bool
+fun embed_is_inline{n,t:nat}(d: !DocOf(n, t), st: int, en: int, ns: int, ne: int):<!ntm> bool
