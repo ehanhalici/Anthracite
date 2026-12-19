@@ -25,14 +25,14 @@ staload "foundation/arith.sats"
 
 (* Row k of the meta table (4 words): the table is grown to hold it first, so the four stores
    are proven. *)
-fun tree_row_store{k:nat | k < 4000}(
+fn tree_row_store{k:nat | k < 4000}(
     meta: &Buf >> _,
     k: int(k),
     depth: int,
     isdir: DirMark,
     text_off: int,
     path_len: int
-): void = let
+):<1> void = let
     val () = buf_index_var(meta)
     val () = bufn_reserve(meta, 16 * k + 16)
     val () = bufn_set32(meta, 4 * k, depth)
@@ -44,7 +44,7 @@ in
 end
 
 (* Row k of the walk: its meta row and its path, and the count one higher. *)
-fun tree_add{k:nat | k < 4000}(
+fn tree_add{k:nat | k < 4000}(
     meta: &Buf >> _,
     text: &Buf >> _,
     n: &TreeRows >> _,
@@ -52,7 +52,7 @@ fun tree_add{k:nat | k < 4000}(
     depth: int,
     isdir: DirMark,
     path: !Buf
-): void = let
+):<1> void = let
     val () = tree_row_store(meta, k, depth, isdir, buf_len(text), buf_len(path))
     val () = buffer_append_all(text, path)
 in
@@ -65,7 +65,7 @@ end
    are capped by MAX_TREE_ITEMS. *)
 macdef MAX_TREE_ENTRIES = 1000000
 
-fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
+fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)):<1> void =
     case+ fs of
     | ~TreeFramesNil() => ()
     | ~TreeFramesCons(d, path, xs, left, rest) => let
@@ -89,7 +89,7 @@ in
 end
 
 (* A directory entry is a directory row, anything else a file row. *)
-fun mark_of_kind(kind: FileKind): DirMark =
+fn mark_of_kind(kind: FileKind):<> DirMark =
     case+ kind of
     | KindDir() => DirYes()
     | KindFile() => DirNo()
@@ -102,7 +102,7 @@ fun advance{s,m:nat} .<s,m>. (
     meta: &Buf >> _,
     text: &Buf >> _,
     n: &TreeRows >> _
-): TreeScan =
+):<1> TreeScan =
     case+ fs of
     | ~TreeFramesNil() => TreeScanDone()
     | ~TreeFramesCons(d, path, xs, left, rest) =>
@@ -239,25 +239,25 @@ in
     taken
 end
 
-fun rn_trim_left{n:nat}(b: !Buf, n: int(n)): [k:nat | k <= n] int(k) = let
+fn rn_trim_left{n:nat}(b: !Buf, n: int(n)):<1> [k:nat | k <= n] int(k) = let
     val r = buf_skip_either(b, 0, n, 32, 9)
 in
     if r >= 0 then r else n
 end
 
-fun rn_trim_right{st,n:nat | st <= n; n <= SZ_MAX}(
+fn rn_trim_right{st,n:nat | st <= n; n <= SZ_MAX}(
     b: !Buf,
     st: int(st),
     n: int(n)
-): [k:nat | k <= n] int(k) = let
+):<1> [k:nat | k <= n] int(k) = let
     val r = buf_rskip_either(b, st, n, 32, 9)
 in
     if r >= 0 then r + 1 else st
 end
 
-fun rn_has_slash{en:nat}(b: !Buf, en: int(en)): bool = buf_find_byte(b, 0, en, 47) >= 0
+fn rn_has_slash{en:nat}(b: !Buf, en: int(en)):<1> bool = buf_find_byte(b, 0, en, 47) >= 0
 
-fun rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: bool): TreeOp = let
+fn rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: bool):<1> TreeOp = let
     var dir = buf_make(DO_RENAME_DIR_INITIAL_BYTES)
     val () = dirname_of(old, dir)
     val () = child_path(dir, trimmed, out_new)
@@ -276,7 +276,7 @@ in
         )
 end
 
-fun rn_valid(trimmed: !Buf): bool = let
+fn rn_valid(trimmed: !Buf):<1> bool = let
     val tlen = buf_len(trimmed)
     val ts = buffer_c_string(trimmed)
 in
@@ -286,7 +286,7 @@ in
 end
 
 (* The name trimmed of blanks, when it is a usable file name. *)
-fun rn_trimmed(name: !Buf): Option_vt(Buf) = let
+fn rn_trimmed(name: !Buf):<1> Option_vt(Buf) = let
     val n = buf_len(name)
     val st = rn_trim_left(name, n)
     val en = rn_trim_right(name, st, n)
@@ -334,9 +334,9 @@ in
         end
 end
 
-fun last_dot{n:nat}(b: !Buf, n: int(n)): [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
+fn last_dot{n:nat}(b: !Buf, n: int(n)):<1> [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
 
-fun split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf): void = let
+fn split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf):<1> void = let
     val n = buf_len(name)
     val dot = (
         if is_dir orelse ile(n, 1) then
@@ -354,7 +354,7 @@ in
         buffer_append_range_of(stem, name, 0, n)
 end
 
-fun make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Buf): void = let
+fn make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Buf):<1> void = let
     val () = buffer_clear(dst)
     val dlen = buf_len(dir)
     val () = buffer_append_all(dst, dir)
@@ -374,7 +374,7 @@ in
 end
 
 (* A candidate path: probe it, or give up after 1000. rem candidates are left, the next is idx. *)
-fun dup_next{rem,idx:nat | rem + idx == 1001}(
+fn dup_next{rem,idx:nat | rem + idx == 1001}(
     rem: int(rem),
     dir: Buf,
     stem: Buf,
@@ -382,7 +382,7 @@ fun dup_next{rem,idx:nat | rem + idx == 1001}(
     idx: int(idx),
     is_dir: bool,
     out: &Buf >> Buf
-): DupStep =
+):<1> DupStep =
     if rem = 0 then let
         val () = buf_free(dir)
         val () = buf_free(stem)
@@ -452,7 +452,7 @@ fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
     en: int(en),
     at_seg_start: bool,
     rem: int(rem)
-): bool =
+):<1> bool =
     if rem = 0 then
         false
     else let
@@ -470,7 +470,7 @@ fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
     end
 
 (* The vault length without one trailing slash. *)
-fun vault_len_no_slash(vault: !Buf): Sz = let
+fn vault_len_no_slash(vault: !Buf):<1> Sz = let
     val vlen0 = buf_len(vault)
 in
     if vlen0 <= 1 then
@@ -482,7 +482,7 @@ in
 end
 
 (* The target must be longer than vault + '/', so the segment walk below has tlen - (vlen + 1) > 0 bytes. *)
-fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
+fn path_strictly_inside_vault(vault: !Buf, target: !Buf):<1> bool = let
     val vlen = vault_len_no_slash(vault)
     val tlen = buf_len(target)
 in

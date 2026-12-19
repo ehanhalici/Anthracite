@@ -52,17 +52,22 @@ fun tree_scan_start(
     depth: [d:nat | d <= 6] int(d),
     n: TreeRows,
     sort: TreeSort
-): TreeScan
+):<1> TreeScan
 fun tree_scan_resume(
     w: TreeWalk,
     a: Answer(nk_stamped),
     meta: &Buf >> _,
     text: &Buf >> _,
     n: &TreeRows >> _
-): TreeScan
-fun tree_walk_free(w: TreeWalk): void
-fun tree_scan_continue(r: TreeRest, meta: &Buf >> _, text: &Buf >> _, n: &TreeRows >> _): TreeScan
-fun tree_rest_free(r: TreeRest): void
+):<1> TreeScan
+fun tree_walk_free(w: TreeWalk):<1> void
+fun tree_scan_continue(
+    r: TreeRest,
+    meta: &Buf >> _,
+    text: &Buf >> _,
+    n: &TreeRows >> _
+):<1> TreeScan
+fun tree_rest_free(r: TreeRest):<1> void
 
 (* ---- Changes --------------------------------------------------------------------
 
@@ -72,31 +77,31 @@ datavtype TreeOp =
     | TreeOpAsk of (Need(nk_op), Buf, string)
 
 (* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
-fun tree_create_op(dir: !Buf, name: !Buf, isdir: Toggle): TreeOp
-fun tree_create_note_op(dir: !Buf, name: !Buf): TreeOp
-fun tree_create_dir_op(dir: !Buf, name: !Buf): TreeOp
+fun tree_create_op(dir: !Buf, name: !Buf, isdir: Toggle):<1> TreeOp
+fun tree_create_note_op(dir: !Buf, name: !Buf):<1> TreeOp
+fun tree_create_dir_op(dir: !Buf, name: !Buf):<1> TreeOp
 (* Creating never replaces what is already there: when the stat of the target finds
    something, the change is dropped (the shell logs it) and the caller opens what exists. *)
-fun tree_create_taken(a: Answer(nk_stat)): bool
+fun tree_create_taken(a: Answer(nk_stat)):<1> bool
 
 (* Renaming old to name (trimmed) in the same directory, keeping .md on a note: first the
    kind of old is asked (a directory never gets .md), none for an empty, "." / ".." or
    slashed name; then the rename, none when the name is unchanged. out_new is the new path. *)
-fun tree_rename_plan(old: !Buf, name: !Buf, out_new: &Buf >> Buf): Option_vt(Need(nk_stat))
-fun tree_rename_stat(old: !Buf, name: !Buf, out_new: &Buf >> Buf, a: Answer(nk_stat)): TreeOp
+fun tree_rename_plan(old: !Buf, name: !Buf, out_new: &Buf >> Buf):<1> Option_vt(Need(nk_stat))
+fun tree_rename_stat(old: !Buf, name: !Buf, out_new: &Buf >> Buf, a: Answer(nk_stat)):<1> TreeOp
 
 (* Deleting target strictly inside the vault (never the vault, never a path with a ".."
    segment): none outside it. Its kind is asked; a directory (or is_dir) is removed with its
    tree, a file is unlinked (reported when it fails); nothing happens to a missing target.
    It is deleted when a last stat finds nothing there. *)
-fun tree_delete_in_vault_plan(vault: !Buf, target: !Buf): Option_vt(Need(nk_stat))
+fun tree_delete_in_vault_plan(vault: !Buf, target: !Buf):<1> Option_vt(Need(nk_stat))
 
 datavtype TreeDelete =
     | TreeDeleteMissing of ()
     | TreeDeleteAsk of (TreeOp)
 
-fun tree_delete_in_vault_stat(target: !Buf, is_dir: bool, a: Answer(nk_stat)): TreeDelete
-fun tree_delete_gone(a: Answer(nk_stat)): bool
+fun tree_delete_in_vault_stat(target: !Buf, is_dir: bool, a: Answer(nk_stat)):<1> TreeDelete
+fun tree_delete_gone(a: Answer(nk_stat)):<1> bool
 
 (* Duplicating src as "<stem> <k><ext>" beside it, k the first of 1..1000 whose path is free:
    each candidate's stat is asked in turn, then the copy (a directory with its tree). *)
@@ -108,5 +113,5 @@ datavtype DupStep =
     | DupAsk of (Need(nk_stat), DupProbe)
     | DupCopy of (Need(nk_op))
 
-fun tree_dup_plan(src: !Buf, is_dir: bool, out_path: &Buf >> Buf): DupStep
-fun tree_dup_probe(src: !Buf, k: DupProbe, a: Answer(nk_stat), out_path: &Buf >> Buf): DupStep
+fun tree_dup_plan(src: !Buf, is_dir: bool, out_path: &Buf >> Buf):<1> DupStep
+fun tree_dup_probe(src: !Buf, k: DupProbe, a: Answer(nk_stat), out_path: &Buf >> Buf):<1> DupStep
