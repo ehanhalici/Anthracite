@@ -1026,6 +1026,23 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   tipi zaten `n <= SZ_MAX` der, bu yüzden girişte `val cap = bufn_capacity(b)` kanıtı açar (ortak `.sats`
   imzaları değişmedi). `ot_u16_row`/`ot_child_dyn` aynı koşulu imzada ister. Ulaşılabilir her girdide davranış
   ve günlük aynı. C-ARITH `opentype/tables` 4 → 0.
+- **`c_strlen` tipli uzunluk yüzü uygulandı (A9, 2026-12-19):** `os/cstr.sats`: C yalnız
+  `c_strlen_size` (`mac#strlen`, `[n:nat] size_t(n)`; doğalsallık size_t'nin işaretsizliğinden, değer
+  sınırı güveni yok) verir. Tek karşılaştırma `strlen_fit` makrosunda: uzunluk size_t olarak `SZ_MAX`
+  ile karşılaştırılır, sonuç verisi `StrlenFit = @{fits, length: Sz}`; sığmayan dize `fits = false`,
+  `length = 0` döner ve çağıran kendi ret yolunu seçer. `strlen_sz` yalnız `.length`'tir (ret yolu boş
+  dize olan çağıranlar için). Yardımcı işlev değil makro: şablon gövdesi başka modülden
+  `staload _` ile alınamaz (M001), bağlanacak yeni bir `.dats` her test hedefine eklenmeyi isterdi;
+  makro tanım dosyasının (strict olmayan) işleçleriyle açılır. Yardımcı saf ve günlük yazmaz:
+  çağıranların çoğu saf çekirdekte (ATS024); ret görünürlüğü `fits` verisidir. Taşınan 132 çağrı
+  (78 dosya). Kalkan ulaşılamaz dallar: `native_text_assets_paths` `reason=negative_length` günlüğü
+  (sığmayan kök boş yol verir, yükleyici reddeder), `font_sources` `reason=negative_length`
+  (sığmayan yol hiçbir şey eklemez), `search_file_cache` `reason=negative_path_length` ve `Option_vt`
+  kutusu (sığmayan yol önbelleği atlar), `tools/script/text_scan` `reason=negative_token_length` +
+  durma (sığmayan belirteç bulunmaz), `page_down_select` `text_ix(SZ_BOUND, ..)` kapısı, öz testlerde
+  `tab_ix`, testlerde negatif uzunluk durmaları ve `airlock_int/airlock_pos` sarmaları. Eski düz
+  `c_strlen` yalnız `src/data_font/opentype/layout/ot_layout_tags.dats:37` için kaldı (başka ajanın
+  alanı); o satır `strlen_sz(text) != 4` olunca silinir. Ulaşılabilir girdide davranış aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
