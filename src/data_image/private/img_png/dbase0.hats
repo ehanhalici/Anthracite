@@ -25,7 +25,7 @@ fun huff_init{ns:nat | 1 <= ns; ns <= 288}(
     counts: &CountsOf(ns)? >> CountsOf(ns),
     syms: &SymsOf(ns)? >> SymsOf(ns),
     ns: int(ns)
-): void = let
+):<!ntm,!wrt> void = let
     val () = array_initize_elt<CountOf(ns)>(counts, i2sz(16), 0)
 in
     array_initize_elt<SymOf(ns)>(syms, g1int2uint_int_size(16 * ns), 0)
@@ -48,7 +48,7 @@ fun scan_len
     len: int(l),
     s: int(s),
     i: int(i)
-): [q:nat | i <= q; q <= nsym] int(q) =
+):<!wrt> [q:nat | i <= q; q <= nsym] int(q) =
     if s >= nsym then
         i
     else if lens.[o + s] = len then let
@@ -75,7 +75,7 @@ fun build_rows
     o: int(o),
     nsym: int(nsym),
     l: int(l)
-): void =
+):<!wrt> void =
     if l >= 16 then
         ()
     else let
@@ -99,7 +99,7 @@ fun huff_build
     ns: int(ns),
     o: int(o),
     nsym: int(nsym)
-): void = let
+):<!ntm,!wrt> void = let
     prval pfm = mul_make{1,ns}()
     prval () = arith_mul_nat_bound{16,288}(pfm)
 in
@@ -126,7 +126,7 @@ fun hdec_loop
     base: int(base),
     len: int(l),
     r: int(r)
-): [s:int | ~1 <= s; s < ns] int(s) =
+):<1> [s:int | ~1 <= s; s < ns] int(s) =
     if len >= 16 then
         ~1
     else if is_on(st.err) then
@@ -155,7 +155,7 @@ fun huff_decode{c:nat}{ns:nat | 1 <= ns; ns <= 288}(
     counts: &CountsOf(ns),
     syms: &SymsOf(ns),
     ns: int(ns)
-): [s:int | ~1 <= s; s < ns] int(s) = let
+):<1> [s:int | ~1 <= s; s < ns] int(s) = let
     prval pfm = mul_make{1,ns}()
     prval () = arith_mul_nat_bound{16,288}(pfm)
 in
@@ -170,7 +170,7 @@ fun length_of{c:nat}{s:nat | 257 <= s; s <= 287}(
     src: !BufN(c),
     st: &BitSOf(c),
     s: int(s)
-): [n:nat | n <= 514] int(n) =
+):<!ntm,!wrt> [n:nat | n <= 514] int(n) =
     if s < 265 then
         s - 254
     else if s = 285 then
@@ -187,7 +187,7 @@ fun length_of{c:nat}{s:nat | 257 <= s; s <= 287}(
     end
 
 (* The weight of the symbol's place in its group of two: all of pw, or none. *)
-fun group_share{g:nat | g <= 1}{p:nat}(g: int(g), pw: int(p)): [m:nat | m <= p] int(m) =
+fn group_share{g:nat | g <= 1}{p:nat}(g: int(g), pw: int(p)):<> [m:nat | m <= p] int(m) =
     if g = 1 then pw else 0
 
 (* The distance of a distance symbol 0..31 (~1 when the code failed, which is distance 0). *)
@@ -195,7 +195,7 @@ fun dist_of{c:nat}{s:int | ~1 <= s; s <= 31}(
     src: !BufN(c),
     st: &BitSOf(c),
     s: int(s)
-): [n:nat | n <= 65536] int(n) =
+):<!ntm,!wrt> [n:nat | n <= 65536] int(n) =
     if s < 4 then
         s + 1
     else let
@@ -216,7 +216,7 @@ fun copy_loop
     {d:nat | d <= b}
     {i:nat | i <= ln}
     .<ln-i>.
-(dst: !BufN(nd), b: int(b), d: int(d), ln: int(ln), i: int(i)): void =
+(dst: !BufN(nd), b: int(b), d: int(d), ln: int(ln), i: int(i)):<!wrt> void =
     if i >= ln then
         ()
     else let
@@ -227,7 +227,7 @@ fun copy_loop
     end
 
 (* False when the distance is not within the window: the caller rejects the stream. *)
-fun copy_out{d:int}{ln:nat | ln <= 514}(dst: &Buf, dist: int(d), ln: int(ln)): bool = let
+fun copy_out{d:int}{ln:nat | ln <= 514}(dst: &Buf, dist: int(d), ln: int(ln)):<1> bool = let
     val () = buf_index_var(dst)
     val b = bufn_len(dst)
 in

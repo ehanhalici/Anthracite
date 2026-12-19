@@ -58,21 +58,21 @@ macdef JPG_ADOBE_PAYLOAD_BYTES = 12
 macdef JPG_ADOBE_TRANSFORM_OFFSET = 11
 
 (* Bitwise integer helper functions *)
-fun iand(a: int, b: int): int = anth_iand(a, b)
+fun iand(a: int, b: int):<1> int = anth_iand(a, b)
 
-fun ior(a: int, b: int): int =
+fn ior(a: int, b: int):<> int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
 (* Bit shifts of a signed value by a count proven below 32 (the C shift is
    defined there): the left and logical right shifts act on its two's
    complement bits. *)
-fun shl_int{k:nat | k < 32}(a: int, k: int(k)): int =
+fn shl_int{k:nat | k < 32}(a: int, k: int(k)):<> int =
     g0uint2int_uint_int(g0uint_lsl_uint(g0int2uint_int_uint(a), k))
 
-fun lsr_int{k:nat | k < 32}(a: int, k: int(k)): int =
+fn lsr_int{k:nat | k < 32}(a: int, k: int(k)):<> int =
     g0uint2int_uint_int(g0uint_lsr_uint(g0int2uint_int_uint(a), k))
 
-fun bmask(n: int): int =
+fn bmask(n: int):<> int =
     case+ n of
     | 0 => 0
     | 1 => 1
@@ -183,5 +183,5 @@ typedef JpgRowOff = [v:nat | v <= JPG_ROW_OFF_MAX] int(v)
 (* The decoder reads an owned copy of the input. *)
 #include "data_image/byte_or_zero.hats"
 
-fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 =
+fn be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)):<> JpgWord16 =
     256 * byte_or_zero(b, p) + byte_or_zero(b, p + 1)

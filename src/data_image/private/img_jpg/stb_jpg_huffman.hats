@@ -53,7 +53,7 @@ fun huff_tables_init(
     hs: &HuffSyms? >> HuffSyms,
     hl: &HuffLims? >> HuffLims,
     fac: &FastAcTab? >> FastAcTab
-): void = let
+):<!ntm,!wrt> void = let
     val () = array_initize_elt<FastEnt>(hf, i2sz(4096), 0)
     val () = array_initize_elt<HuffSym>(hs, i2sz(2056), @{size = 0, sym = 0})
     val () = array_initize_elt<HuffLim>(hl, i2sz(144), @{maxcode = 0, delta = 0})
@@ -137,7 +137,7 @@ in
     pm
 end
 
-fun jpg_pow2{n:nat | n <= 15}(n: int(n)): [p:int] (EXP2(n, p) | int(p)) =
+fn jpg_pow2{n:nat | n <= 15}(n: int(n)):<> [p:int] (EXP2(n, p) | int(p)) =
     if n = 0 then
         (EXP2bas() | 1)
     else if n = 1 then
@@ -184,27 +184,28 @@ typedef JpgWin =
         EXP2(24 - k, g), MUL(h, g, l) | @{k = int(k), g = int(g), l = int(l)}
     )
 
-fun win_empty(): JpgWin = (jpg_exp2_24(), mul_make{0,16777216}() | @{k = 0, g = 16777216, l = 0})
+fn win_empty():<> JpgWin = (jpg_exp2_24(), mul_make{0,16777216}() | @{k = 0, g = 16777216, l = 0})
 
-fun win_make{k:nat | k <= 24}{g,h,l:int | 0 <= l; l + g <= 16777216}(
+fn win_make{k:nat | k <= 24}{g,h,l:int | 0 <= l; l + g <= 16777216}(
     pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | k: int(k),
     g: int(g),
     l: int(l)
-): JpgWin = (pfg, pfm | @{k = k, g = g, l = l})
+):<> JpgWin = (pfg, pfm | @{k = k, g = g, l = l})
 
-fun win_bits(w: JpgWin): [k:nat | k <= 24] int(k) = let
+fn win_bits(w: JpgWin):<> [k:nat | k <= 24] int(k) = let
     val (_, _ | r) = w
 in
     r.k
 end
 
 (* The top 16 bits of the window (a / 256), and a / 65536. *)
-fun win_hi16{a:nat | a < 16777216}(
+fn win_hi16{a:nat | a < 16777216}(
     a: int(a)
-): [t:int | 0 <= t; 256 * t <= a; a < 256 * t + 256] int(t) = a / 256
+):<> [t:int | 0 <= t; 256 * t <= a; a < 256 * t + 256] int(t) = a / 256
 
-fun win_div65536{a:nat}(a: int(a)): [q:int | 0 <= q; 65536 * q <= a; a < 65536 * q + 65536] int(q) =
-    a / 65536
+fn win_div65536{a:nat}(
+    a: int(a)
+):<> [q:int | 0 <= q; 65536 * q <= a; a < 65536 * q + 65536] int(q) = a / 65536
 
 (* The value of n <= 15 bits of a window holding k >= n bits, and the window
    after them. Reading n bits: with l = 256 * t + lo, x = t * 2^n = 65536 * v + m and
@@ -212,17 +213,12 @@ fun win_div65536{a:nat}(a: int(a)): [q:int | 0 <= q; 65536 * q <= a; a < 65536 *
    value of the n bits and 256 * m + y the window after them. m is a multiple
    of 2^n below 2^16 and y <= 255 * 2^n, so 256 * m + y < 2^24, and it is
    (h - v * 2^(k - n)) * 2^(24 - k + n): the bits left, zero below. *)
-fun win_take
-    {k:nat | k <= 24}
-    {g,h,l:int | 0 <= l; l + g <= 16777216}
-    {n:nat | n <= k; n <= 15}
-    {p:int}
-(
+fn win_take{k:nat | k <= 24}{g,h,l:int | 0 <= l; l + g <= 16777216}{n:nat | n <= k; n <= 15}{p:int}(
     pfg: EXP2(24 - k, g), pfm: MUL(h, g, l), pfp: EXP2(n, p) | k: int(k),
     l: int(l),
     g: int(g),
     p: int(p)
-): [v,g2,h2,l2:int | 0 <= v; v < p; 0 <= l2; l2 + g2 <= 16777216] (
+):<> [v,g2,h2,l2:int | 0 <= v; v < p; 0 <= l2; l2 + g2 <= 16777216] (
     EXP2(24 - k + n, g2), MUL(h2, g2, l2) | @(int(v), int(g2), int(l2))
 ) = let
     prval () = exp2_ispos(pfp)
@@ -261,12 +257,12 @@ end
 (* One byte b into a window of k <= 16 bits, right below them: with
    g = 256 * u the window becomes l + b * u, h becomes 256 * h + b, and
    l + (b + 1) * u <= l + g keeps it below 2^24. *)
-fun win_put{k:nat | k <= 16}{g,h,l:int | 0 <= l; l + g <= 16777216}(
+fn win_put{k:nat | k <= 16}{g,h,l:int | 0 <= l; l + g <= 16777216}(
     pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | k: int(k),
     g: int(g),
     l: int(l),
     b: JpgByte
-): JpgWin = let
+):<> JpgWin = let
     prval [u:int] (pfu, pmu) = exp2_split{8,16 - k}(pfg, jpg_exp2_8())
     prval () = mul_isfun(pmu, mul_make{256,u}())
     prval () = exp2_is_mono(pfu, jpg_exp2_16())
@@ -295,7 +291,7 @@ typedef JpgBits(n:int) = @{
     src_pos = [p:nat | p <= n] int(p)
 }
 
-fun bitstream_init{n,p:nat | p <= n}(p0: int(p)): JpgBits(n) =
+fn bitstream_init{n,p:nat | p <= n}(p0: int(p)):<> JpgBits(n) =
     @{win = win_empty(), pend = 0, pend_byte = 0, marker = JPG_MARK_NONE, nomore = 0, src_pos = p0}
 
 typedef MarkerRead(lo:int,n:int) = @{
@@ -309,7 +305,7 @@ fun skip_ff_bytes{c:nat}{n:jpg_len}{p:nat | p <= n} .<n-p>. (
     src: !BufN(c),
     nsrc: int(n),
     pos: int(p)
-): MarkerRead(p, n) =
+):<> MarkerRead(p, n) =
     if pos >= nsrc then
         @{pos = pos, mark = JPG_MARK_NONE}
     else let
@@ -328,7 +324,7 @@ fun stream_byte{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-): [b:int | ~1 <= b; b < 256] int(b) = let
+):<!ntm,!wrt> [b:int | ~1 <= b; b < 256] int(b) = let
     val pos = bst.src_pos
 in
     if bst.nomore <> 0 then
@@ -366,7 +362,7 @@ fun grow_buffer_loop{n:jpg_len}{c:nat}{r:nat} .<r>. (
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-): void =
+):<!ntm,!wrt> void =
     if r <= 0 then
         ()
     else let
@@ -398,8 +394,11 @@ fun grow_buffer_loop{n:jpg_len}{c:nat}{r:nat} .<r>. (
         end
     end
 
-fun grow_buffer{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): void =
-    grow_buffer_loop(5, src, nsrc, bst)
+fun grow_buffer{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+):<!ntm,!wrt> void = grow_buffer_loop(5, src, nsrc, bst)
 
 (* A read of nb bits when the window holds fewer: stb refills when the bits
    it holds (the window and the byte aside) are fewer than nb; otherwise the
@@ -418,7 +417,7 @@ fun bits_refill
     g: int(g),
     l: int(l),
     nb: int(nb)
-): void =
+):<!ntm,!wrt> void =
     if k + bst.pend < nb then
         grow_buffer(src, nsrc, bst)
     else let
@@ -433,7 +432,7 @@ fun bits_need{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 16}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     nb: int(nb)
-): void = let
+):<!ntm,!wrt> void = let
     val (pfg, pfm | w) = bst.win
 in
     if w.k < nb then
@@ -443,7 +442,7 @@ in
 end
 
 (* An empty buffer, for a new scan or after a restart marker. *)
-fun bits_clear{n:nat}(bst: &JpgBits(n) >> _): void = let
+fun bits_clear{n:nat}(bst: &JpgBits(n) >> _):<!ntm,!wrt> void = let
     val () = bst.win := win_empty()
 in
     bst.pend := 0
@@ -451,7 +450,11 @@ end
 
 (* At a restart stb refills when it holds fewer than 24 bits (a marker must
    follow). *)
-fun bits_restart_fill{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): void =
+fun bits_restart_fill{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+):<!ntm,!wrt> void =
     if win_bits(bst.win) + bst.pend < 24 then
         grow_buffer(src, nsrc, bst)
     else
@@ -465,7 +468,7 @@ fun extend_receive{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 15}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     nb: int(nb)
-): [p,x:int | 1 - p <= x; x <= p - 1] (EXP2(nb, p) | int(x)) = let
+):<!ntm,!wrt> [p,x:int | 1 - p <= x; x <= p - 1] (EXP2(nb, p) | int(x)) = let
     val () = bits_need(src, nsrc, bst, nb)
     val (pfg, pfm | w) = bst.win
 in
@@ -491,7 +494,7 @@ fun get_bits{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 14}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     nb: int(nb)
-): [p,v:int | 0 <= v; v < p] (EXP2(nb, p) | int(v)) = let
+):<!ntm,!wrt> [p,v:int | 0 <= v; v < p] (EXP2(nb, p) | int(v)) = let
     val () = bits_need(src, nsrc, bst, nb)
     val (pfg, pfm | w) = bst.win
 in
@@ -513,7 +516,7 @@ fun get_bit{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-): [b:nat | b <= 1] int(b) = let
+):<!ntm,!wrt> [b:nat | b <= 1] int(b) = let
     val () = bits_need(src, nsrc, bst, 1)
     val (pfg, pfm | w) = bst.win
 in
@@ -537,7 +540,7 @@ fun huff_slow_step{t:nat | t < 8}{k:int | 10 <= k; k <= 17} .<17-k>. (
     slot: int(t),
     temp: int,
     k: int(k)
-): [r:int | 10 <= r; r <= 17] int(r) =
+):<> [r:int | 10 <= r; r <= 17] int(r) =
     if k >= 17 then
         17
     else if temp < (hl.[18 * slot + k]).maxcode then
@@ -555,7 +558,7 @@ fun huff_decode_slow{n:nat}{t:nat | t < 8}{k:nat | k <= 24}{g,h,l:int | 0 <= l; 
     k: int(k),
     g: int(g),
     l: int(l)
-): HuffRead = let
+):<!ntm,!wrt> HuffRead = let
     val j = huff_slow_step(hl, slot, l / 256, 10)
 in
     if j = 17 then
@@ -583,7 +586,7 @@ in
 end
 
 (* The 9 bits at the top of the window: the lookahead index. *)
-fun huff_peek9(w: JpgWin): [i:nat | i < 512] int(i) = let
+fn huff_peek9(w: JpgWin):<> [i:nat | i < 512] int(i) = let
     val (pfg, _ | r) = w
     prval () = exp2_ispos(pfg)
 in
@@ -598,7 +601,7 @@ fun huff_decode{n:jpg_len}{c:nat}{t:nat | t < 8}(
     hl: &HuffLims,
     slot: int(t),
     bst: &JpgBits(n) >> _
-): HuffRead = let
+):<!ntm,!wrt> HuffRead = let
     val () = bits_need(src, nsrc, bst, 16)
     val (pfg, pfm | w) = bst.win
     prval () = exp2_ispos(pfg)
@@ -627,7 +630,7 @@ fun huff_size_put{t:nat | t < 8}{k:nat | k <= 256}(
     slot: int(t),
     k: int(k),
     sz: HuffLen
-): void = let
+):<!ntm,!wrt> void = let
     val i = 257 * slot + k
     val e = hs.[i]
 in
@@ -639,7 +642,7 @@ fun huff_sym_put{t:nat | t < 8}{k:nat | k < 256}(
     slot: int(t),
     k: int(k),
     v: JpgByte
-): void = let
+):<!ntm,!wrt> void = let
     val i = 257 * slot + k
     val e = hs.[i]
 in
@@ -652,7 +655,7 @@ fun fill_size_loop{t:nat | t < 8}{c,k:nat | k + c <= 256} .<c>. (
     sz: HuffLen,
     count: int(c),
     k: int(k)
-): void =
+):<!ntm,!wrt> void =
     if count <= 0 then
         ()
     else let
@@ -676,7 +679,7 @@ fun build_huff_sizes
     soff: int(s),
     i: int(i),
     k: int(k)
-): [r:int | r == ~1 || (0 <= r && r <= 256)] int(r) =
+):<!ntm,!wrt> [r:int | r == ~1 || (0 <= r && r <= 256)] int(r) =
     if i >= 16 then let
         val () = huff_size_put(hs, slot, k, 0)
     in
@@ -696,9 +699,9 @@ fun build_huff_sizes
 (* The codes are assigned in the 16-bit code space: a code of length j covers
    2^(16 - j) of it, and S, the space used so far, is the next code of length
    j shifted to 16 bits. The space of k codes is at most 2^15 * k. *)
-fun len_unit{j:int | 1 <= j; j <= 16}(
+fn len_unit{j:int | 1 <= j; j <= 16}(
     j: int(j)
-): [u:int | 1 <= u; u <= 32768; j > 9 || u >= 128] int(u) =
+):<> [u:int | 1 <= u; u <= 32768; j > 9 || u >= 128] int(u) =
     if j = 1 then
         32768
     else if j = 2 then
@@ -733,7 +736,7 @@ fun len_unit{j:int | 1 <= j; j <= 16}(
         1
 
 (* The next code of length j: the space used so far over 2^(16 - j). *)
-fun len_first_code{j:int | 1 <= j; j <= 16}{s:nat}(j: int(j), s: int(s)): [q:nat | q <= s] int(q) =
+fn len_first_code{j:int | 1 <= j; j <= 16}{s:nat}(j: int(j), s: int(s)):<> [q:nat | q <= s] int(q) =
     if j = 1 then
         s / 32768
     else if j = 2 then
@@ -776,7 +779,7 @@ fun fill_fast_entries{t:nat | t < 8}{b:nat | b <= 65536}{m,i:nat | i <= m; m <= 
     base: int(b),
     count: int(m),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= count then
         ()
     else let
@@ -789,7 +792,7 @@ fun init_fast_table{t:nat | t < 8}{i:nat | i <= 512} .<512-i>. (
     hf: &HuffFast,
     slot: int(t),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= 512 then
         ()
     else let
@@ -816,7 +819,7 @@ fun build_codes_len
     u: int(u),
     s: int(s),
     k: int(k)
-): [k2,s2:nat | k <= k2; k2 <= 256; s2 <= 32768 * k2] @(int(k2), int(s2)) =
+):<!wrt> [k2,s2:nat | k <= k2; k2 <= 256; s2 <= 32768 * k2] @(int(k2), int(s2)) =
     if k >= 256 then
         @(k, s)
     else if (hs.[257 * slot + k]).size = j then let
@@ -838,7 +841,15 @@ fun build_huff_codes_loop
     {j:int | 1 <= j; j <= 17}
     {k,s:nat | k <= 256; s <= 32768 * k}
     .<17-j>.
-(hf: &HuffFast, hs: &HuffSyms, hl: &HuffLims, slot: int(t), j: int(j), k: int(k), s: int(s)): void =
+(
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    slot: int(t),
+    j: int(j),
+    k: int(k),
+    s: int(s)
+):<!ntm,!wrt> void =
     if j >= 17 then let
         val i = 18 * slot + 17
         val e = hl.[i]
@@ -861,7 +872,7 @@ fun build_huffman_table{c:nat}{t:nat | t < 8}{s:nat | s + 16 <= JPG_READ_MAX}(
     slot: int(t),
     src: !BufN(c),
     soff: int(s)
-): [k:int | ~1 <= k; k <= 256] int(k) = let
+):<!ntm,!wrt> [k:int | ~1 <= k; k <= 256] int(k) = let
     val nsymbols = build_huff_sizes(hs, slot, src, soff, 0, 0)
 in
     if nsymbols < 0 then
@@ -876,18 +887,21 @@ end
 
 (* ---- the fast AC table ----
    The lookahead index x shifted left by len bits, kept to 9 bits. *)
-fun fast_ac_shift9{x:nat | x < 512}{l:nat} .<l>. (x: int(x), l: int(l)): [y:nat | y < 512] int(y) =
+fun fast_ac_shift9{x:nat | x < 512}{l:nat} .<l>. (
+    x: int(x),
+    l: int(l)
+):<> [y:nat | y < 512] int(y) =
     if l <= 0 then
         x
     else
         fast_ac_shift9((2 * x) % 512, l - 1)
 
 (* x shifted right by r bits. *)
-fun fast_ac_halve{x:nat | x < 512}{r:nat} .<r>. (x: int(x), r: int(r)): [y:nat | y < 512] int(y) =
+fun fast_ac_halve{x:nat | x < 512}{r:nat} .<r>. (x: int(x), r: int(r)):<> [y:nat | y < 512] int(y) =
     if r <= 0 then x else fast_ac_halve(x / 2, r - 1)
 
 (* 2^m for a value width of 1..9 bits. *)
-fun fast_ac_pow2{m:int | 1 <= m; m <= 9}(m: int(m)): [w:int | 2 <= w; w <= 512] int(w) =
+fn fast_ac_pow2{m:int | 1 <= m; m <= 9}(m: int(m)):<> [w:int | 2 <= w; w <= 512] int(w) =
     case+ m of
     | 1 => 2
     | 2 => 4
@@ -902,11 +916,11 @@ fun fast_ac_pow2{m:int | 1 <= m; m <= 9}(m: int(m)): [w:int | 2 <= w; w <= 512] 
 (* The value of the magbits bits that follow a code of length len in the
    lookahead index i, extended to a signed coefficient (len + magbits <= 9):
    below half its range it is v - (2^magbits - 1). *)
-fun fast_ac_value{i:nat | i < 512}{l,m:nat | 1 <= m; l + m <= 9}(
+fn fast_ac_value{i:nat | i < 512}{l,m:nat | 1 <= m; l + m <= 9}(
     i: int(i),
     len: int(l),
     magbits: int(m)
-): [v:int | ~511 <= v; v < 512] int(v) = let
+):<> [v:int | ~511 <= v; v < 512] int(v) = let
     val v = fast_ac_halve(fast_ac_shift9(i, len), 9 - magbits)
     val w = fast_ac_pow2(magbits)
 in
@@ -919,7 +933,7 @@ fun fast_ac_one{a:nat | a < 4}{i:nat | i < 512}(
     hs: &HuffSyms,
     a: int(a),
     i: int(i)
-): void = let
+):<!ntm,!wrt> void = let
     val slot = 4 + a
     val fast = hf.[512 * slot + i]
     val () = fac.[512 * a + i] := @{s = 0, run = 0, cf = 0}
@@ -955,7 +969,7 @@ fun build_fast_ac_loop{a:nat | a < 4}{i:nat | i <= 512} .<512-i>. (
     hs: &HuffSyms,
     a: int(a),
     i: int(i)
-): void =
+):<!ntm,!wrt> void =
     if i >= 512 then
         ()
     else let
@@ -964,7 +978,7 @@ fun build_fast_ac_loop{a:nat | a < 4}{i:nat | i <= 512} .<512-i>. (
         build_fast_ac_loop(fac, hf, hs, a, i + 1)
     end
 
-fun build_fast_ac(fac: &FastAcTab, hf: &HuffFast, hs: &HuffSyms, a: JpgSel): void =
+fun build_fast_ac(fac: &FastAcTab, hf: &HuffFast, hs: &HuffSyms, a: JpgSel):<!ntm,!wrt> void =
     build_fast_ac_loop(fac, hf, hs, a, 0)
 
 #endif

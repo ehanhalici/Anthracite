@@ -7,7 +7,7 @@ fun zero_lens_loop{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     lens: &(@[Len15][n]),
     n: int(n),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= n then
         ()
     else let
@@ -27,35 +27,35 @@ prfn exp2_const_5(): EXP2(5, 32) = EXP2ind(exp2_const_4())
 
 prfn exp2_const_7(): EXP2(7, 128) = EXP2ind(EXP2ind(exp2_const_5()))
 
-fun read2{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 4] int(v) = let
+fun read2{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [v:nat | v < 4] int(v) = let
     val (pf | @(p, v)) = read_bits(src, st, 2)
     prval () = exp2_isfun(pf, exp2_const_2())
 in
     v
 end
 
-fun read3{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 8] int(v) = let
+fun read3{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [v:nat | v < 8] int(v) = let
     val (pf | @(p, v)) = read_bits(src, st, 3)
     prval () = exp2_isfun(pf, exp2_const_3())
 in
     v
 end
 
-fun read4{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 16] int(v) = let
+fun read4{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [v:nat | v < 16] int(v) = let
     val (pf | @(p, v)) = read_bits(src, st, 4)
     prval () = exp2_isfun(pf, exp2_const_4())
 in
     v
 end
 
-fun read5{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 32] int(v) = let
+fun read5{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [v:nat | v < 32] int(v) = let
     val (pf | @(p, v)) = read_bits(src, st, 5)
     prval () = exp2_isfun(pf, exp2_const_5())
 in
     v
 end
 
-fun read7{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 128] int(v) = let
+fun read7{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [v:nat | v < 128] int(v) = let
     val (pf | @(p, v)) = read_bits(src, st, 7)
     prval () = exp2_isfun(pf, exp2_const_7())
 in
@@ -76,7 +76,7 @@ fun symloop_loop{c:nat}{r:nat} .<r,1>. (
     dic: &CountsOf(32),
     dis: &SymsOf(32),
     dst: &Buf
-): bool =
+):<1> bool =
     if rem <= 0 then
         false
     else if buf_len(dst) > PNG_MAX_INFLATE_BYTES then
@@ -108,7 +108,7 @@ and sym_copy{c:nat}{r:pos}{s:nat | 257 <= s; s <= 287} .<r,0>. (
     dis: &SymsOf(32),
     dst: &Buf,
     s: int(s)
-): bool = let
+):<1> bool = let
     val ln = length_of(src, st, s)
     val dc = huff_decode(src, st, dic, dis, 32)
     val dd = dist_of(src, st, dc)
@@ -127,10 +127,10 @@ fun symloop{c:nat}(
     dic: &CountsOf(32),
     dis: &SymsOf(32),
     dst: &Buf
-): bool = symloop_loop(PNG_INFLATE_SYMBOLS, src, st, lic, lis, dic, dis, dst)
+):<1> bool = symloop_loop(PNG_INFLATE_SYMBOLS, src, st, lic, lis, dic, dis, dst)
 
 (* ---- fixed block ---- *)
-fun set_fixed_loop{i:nat | i <= 288} .<288-i>. (lens: &(@[Len15][320]), i: int(i)): void =
+fun set_fixed_loop{i:nat | i <= 288} .<288-i>. (lens: &(@[Len15][320]), i: int(i)):<!wrt> void =
     if i >= 288 then
         ()
     else let
@@ -148,7 +148,7 @@ fun set_fixed_loop{i:nat | i <= 288} .<288-i>. (lens: &(@[Len15][320]), i: int(i
         set_fixed_loop(lens, i + 1)
     end
 
-fun set_dist5_loop{i:nat | i <= 32} .<32-i>. (lens: &(@[Len15][320]), i: int(i)): void =
+fun set_dist5_loop{i:nat | i <= 32} .<32-i>. (lens: &(@[Len15][320]), i: int(i)):<!wrt> void =
     if i >= 32 then
         ()
     else let
@@ -166,7 +166,7 @@ fun decode_fixed{c:nat}(
     dic: &CountsOf(32),
     dis: &SymsOf(32),
     dst: &Buf
-): bool = let
+):<1> bool = let
     val () = set_fixed_loop(lens, 0)
     val () = set_dist5_loop(lens, 0)
     val () = huff_build(lens, lic, lis, 288, 0, 288)
@@ -178,7 +178,7 @@ end
 (* ---- dynamic block: the code lengths ---- *)
 
 (* The order the code-length alphabet's lengths are stored in. *)
-fun cl_order{i:nat | i < 19}(i: int(i)): [v:nat | v < 19] int(v) =
+fn cl_order{i:nat | i < 19}(i: int(i)):<> [v:nat | v < 19] int(v) =
     case+ i of
     | 0 => 16
     | 1 => 17
@@ -206,7 +206,7 @@ fun read_cl_loop{c:nat}{n,i:nat | i <= n; n <= 19} .<n-i>. (
     cl_lens: &(@[Len15][19]),
     ncl: int(n),
     i: int(i)
-): void =
+):<!ntm,!wrt> void =
     if i >= ncl then
         ()
     else let
@@ -222,7 +222,7 @@ fun fill_lens_loop{nl:nat | nl <= SZ_MAX}{i,rep,k:nat | i + rep <= nl; k <= rep}
     rep: int(rep),
     v: Len15,
     k: int(k)
-): void =
+):<!wrt> void =
     if k >= rep then
         ()
     else let
@@ -243,7 +243,7 @@ fun read_lens_loop{c:nat}{nl,i:nat | i <= nl; nl <= 320} .<nl-i,2>. (
     nlen: int(nl),
     i: int(i),
     prev: Len15
-): bool =
+):<1> bool =
     if i >= nlen then
         true
     else if is_on(st.err) then
@@ -271,7 +271,7 @@ and read_lens_code{c:nat}{nl,i:nat | i <= nl; nl <= 320}{s:nat | 16 <= s; s <= 1
     i: int(i),
     prev: Len15,
     s: int(s)
-): bool =
+):<1> bool =
     if s = 16 then let
         val rep = 3 + read2(src, st)
     in
@@ -296,7 +296,7 @@ and read_rep{c:nat}{nl,i:nat | i <= nl; nl <= 320}{rep:pos | rep <= 138} .<nl-i,
     i: int(i),
     rep: int(rep),
     v: Len15
-): bool =
+):<1> bool =
     if i + rep > nlen then
         false
     else let
@@ -318,7 +318,7 @@ fun decode_dyn{c:nat}(
     dic: &CountsOf(32),
     dis: &SymsOf(32),
     dst: &Buf
-): bool = let
+):<1> bool = let
     val hlit = 257 + read5(src, st)
     val hdist = 1 + read5(src, st)
     val hclen = 4 + read4(src, st)
@@ -338,7 +338,7 @@ end
 (* ---- stored block ----
    The window is dropped (its whole bytes are lost with it, as they always were), the length and its
    complement follow at the stream position, then the bytes. *)
-fun decode_stored{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf): bool = let
+fun decode_stored{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf):<1> bool = let
     val () = st.acc := 0
     val () = st.nb := 0
     val p = st.p
@@ -379,7 +379,7 @@ fun blocks_loop{c:nat}{r:nat} .<r>. (
     dic: &CountsOf(32),
     dis: &SymsOf(32),
     dst: &Buf
-): bool =
+):<1> bool =
     if rem <= 0 then
         false
     else if is_on(st.err) then
@@ -407,7 +407,7 @@ fun blocks_loop{c:nat}{r:nat} .<r>. (
     end
 
 (* The tables live on the stack for the whole stream: about 24 KB. *)
-fun blocks{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf): bool = let
+fun blocks{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf):<1> bool = let
     var lens: @[Len15][320]
     var cll: @[Len15][19]
     var clc: @[CountOf(19)][16]
@@ -432,7 +432,7 @@ fun inflate{c:nat}{m:nat | 3 <= m; m <= c; m <= SZ_MAX}(
     src: !BufN(c),
     n: int(m),
     dst: &Buf
-): bool = let
+):<1> bool = let
     val cmf = bufn_get(src, 0)
     val flg = bufn_get(src, 1)
     var st: BitSOf(c) = @{

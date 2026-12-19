@@ -34,7 +34,7 @@ macdef BMP_HEADER_PAD_VALUE = 64
 
 (* A copy of the borrowed file: capacity max(capacity, BMP_HEADER_PAD_BYTES), the same length and
    bytes, the rest zero. The capacity is a static fact of the result. *)
-fun bmp_pad_copy{m:nat}(src: !BufN(m)): [n:nat | n >= BMP_HEADER_PAD_BYTES] BufN(n) = let
+fn bmp_pad_copy{m:nat}(src: !BufN(m)):<1> [n:nat | n >= BMP_HEADER_PAD_BYTES] BufN(n) = let
     val cap = bufn_capacity(src)
     val room = (
         if cap >= BMP_HEADER_PAD_VALUE then
@@ -49,13 +49,13 @@ in
     d
 end
 
-fun hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)): [v:nat | v < 256] int(v) =
+fn hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)):<> [v:nat | v < 256] int(v) =
     bufn_get(src, o)
 
 (* Two's complement: the top byte carries the sign, so a negative field (a
    top-down height) is representable; the sum of the four scaled bytes is
    proven to stay in the int range. *)
-fun hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)): I32 = let
+fn hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)):<> I32 = let
     val top = bufn_get(src, o + 3)
     val signed_top = (if top >= 128 then top - 256 else top): [t:int | ~128 <= t; t < 128] int(t)
 in
@@ -66,7 +66,7 @@ in
 end
 
 (* The row of w 24-bit pixels padded to a multiple of 4 bytes: 4 * ceil(3w / 4). *)
-fun bmp_stride{w:nat | w <= BMP_SIDE_MAX}(w: int(w)): [s:nat | s <= BMP_STRIDE_MAX] int(s) =
+fn bmp_stride{w:nat | w <= BMP_SIDE_MAX}(w: int(w)):<> [s:nat | s <= BMP_STRIDE_MAX] int(s) =
     4 * ((3 * w + 3) / 4)
 
 #include "data_image/byte_or_zero.hats"
@@ -77,7 +77,7 @@ fun bmp_row_slow
     {p0,w:nat | w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}
     {x:nat | x <= w}
     .<w-x>.
-(src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)): void =
+(src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)):<1> void =
     if x >= w then
         ()
     else let
@@ -98,7 +98,7 @@ fun bmp_row_fast
     {p0,w:nat | p0 + 3 * w <= n; w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}
     {x:nat | x <= w}
     .<w-x>.
-(src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)): void =
+(src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)):<1> void =
     if x >= w then
         ()
     else let
@@ -114,12 +114,12 @@ fun bmp_row_fast
     end
 
 (* One span check per row: the 3 * w bytes at p0. *)
-fun bmp_row{n:nat}{p0,w:nat | w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}(
+fn bmp_row{n:nat}{p0,w:nat | w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}(
     src: !BufN(n),
     dst: &Buf >> _,
     p0: int(p0),
     w: int(w)
-): void =
+):<1> void =
     if p0 + 3 * w <= bufn_capacity(src) then
         bmp_row_fast(src, dst, p0, w, 0)
     else
@@ -131,11 +131,11 @@ datatype BmpRowOrder =
     | TopDown
 
 (* The file row that holds output row y. *)
-fun bmp_source_row{h:pos}{y:nat | y < h}(
+fn bmp_source_row{h:pos}{y:nat | y < h}(
     order: BmpRowOrder,
     h: int(h),
     y: int(y)
-): [r:nat | r < h] int(r) =
+):<> [r:nat | r < h] int(r) =
     case+ order of
     | BottomUp() => h - 1 - y
     | TopDown() => y
@@ -158,7 +158,7 @@ fun bmp_rows
     stride: int(s),
     order: BmpRowOrder,
     y: int(y)
-): void =
+):<1> void =
     if y >= h then
         ()
     else let
@@ -171,30 +171,30 @@ fun bmp_rows
     end
 
 (* w * h pixels of 4 bytes: the product is bounded by BMP_SIDE_MAX^2, and positive. *)
-fun bmp_pixel_bytes{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}(
+fn bmp_pixel_bytes{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}(
     w: int(w),
     h: int(h)
-): [b:int | b >= 4] int(b) = let
+):<> [b:int | b >= 4] int(b) = let
     val (pf | area) = arith_mul_bounded{BMP_SIDE_MAX,BMP_SIDE_MAX}(w, h)
     prval () = mul_pos_pos_pos(pf)
 in
     4 * area
 end
 
-fun bmp_rejected(): Decoded = let
+fn bmp_rejected():<1> Decoded = let
     val () = println!("event=bmp_decode status=rejected reason=invalid_header_field")
 in
     DecodedRejected(buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES))
 end
 
 (* An accepted header: every bound the row arithmetic needs is a static fact. *)
-fun bmp_decode_fit{n:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat | o <= SZ_MAX}(
+fn bmp_decode_fit{n:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat | o <= SZ_MAX}(
     src: !BufN(n),
     w: int(w),
     h: int(h),
     off: int(o),
     order: BmpRowOrder
-): Decoded = let
+):<1> Decoded = let
     var dst = buf_make(bmp_pixel_bytes(w, h))
     val () = bmp_rows(src, dst, w, h, off, bmp_stride(w), order, 0)
 in
@@ -203,10 +203,10 @@ end
 
 (* Gate, last step: the pixel offset lies within the file (so it is a size), the bit depth is 24
    and the compression is none. *)
-fun bmp_gate_offset
+fn bmp_gate_offset
     {n:nat | n >= BMP_HEADER_PAD_BYTES}
     {w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}
-(src: !BufN(n), w: int(w), h: int(h), order: BmpRowOrder): Decoded = let
+(src: !BufN(n), w: int(w), h: int(h), order: BmpRowOrder):<1> Decoded = let
     val off = hdr_le32(src, 10)
     val read_bits = hdr_byte(src, 28) + 256 * hdr_byte(src, 29)
 in
@@ -224,10 +224,10 @@ end
 
 (* Gate, second step: the height is a nonzero size within the bound; its sign is the row order.
    The magnitude of a negative height is taken after its bound is known (INT_MIN is rejected). *)
-fun bmp_gate_height{n:nat | n >= BMP_HEADER_PAD_BYTES}{w:pos | w <= BMP_SIDE_MAX}(
+fn bmp_gate_height{n:nat | n >= BMP_HEADER_PAD_BYTES}{w:pos | w <= BMP_SIDE_MAX}(
     src: !BufN(n),
     w: int(w)
-): Decoded = let
+):<1> Decoded = let
     val h0 = hdr_le32(src, 22)
 in
     if h0 > 0 then (
@@ -245,7 +245,7 @@ in
 end
 
 (* Gate, first step: the width is a nonzero size within the bound. *)
-fun decode_bmp_bn{n:nat | n >= BMP_HEADER_PAD_BYTES}(src: !BufN(n)): Decoded = let
+fn decode_bmp_bn{n:nat | n >= BMP_HEADER_PAD_BYTES}(src: !BufN(n)):<1> Decoded = let
     val w = hdr_le32(src, 18)
 in
     if w <= 0 then
@@ -283,7 +283,7 @@ implement decode_bmp(src, wout, hout) =
         end
 
 (* The fixture's fields are single bytes: a 32-bit little-endian word with the other bytes zero. *)
-fun push_le32_byte(b: &Buf >> _, v: int): void = let
+fn push_le32_byte(b: &Buf >> _, v: int):<1> void = let
     val () = buf_push(b, v)
     val () = buf_push(b, 0)
     val () = buf_push(b, 0)
@@ -291,7 +291,7 @@ in
     buf_push(b, 0)
 end
 
-fun push_bmp_file_hdr(b: &Buf >> _): void = let
+fn push_bmp_file_hdr(b: &Buf >> _):<1> void = let
     val () = buf_push(b, 66)
     val () = buf_push(b, 77)
     val () = push_le32_byte(b, 62)
@@ -300,7 +300,7 @@ fun push_bmp_file_hdr(b: &Buf >> _): void = let
 in
 end
 
-fun push_bmp_info_hdr(b: &Buf >> _): void = let
+fn push_bmp_info_hdr(b: &Buf >> _):<1> void = let
     val () = push_le32_byte(b, 40)
     val () = push_le32_byte(b, 2)
     val () = push_le32_byte(b, 1)
@@ -317,7 +317,7 @@ fun push_bmp_info_hdr(b: &Buf >> _): void = let
 in
 end
 
-fun push_bmp_pixels(b: &Buf >> _): void = let
+fn push_bmp_pixels(b: &Buf >> _):<1> void = let
     val () = buf_push(b, 30)
     val () = buf_push(b, 20)
     val () = buf_push(b, 10)

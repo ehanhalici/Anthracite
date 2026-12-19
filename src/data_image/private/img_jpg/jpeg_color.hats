@@ -8,10 +8,10 @@ datatype JpegColorSpace =
     | JpegCMYK of ()
     | JpegYCCK of ()
 
-fun jpeg_has_rgb_ids{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): bool =
+fn jpeg_has_rgb_ids{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)):<> bool =
     hdr.c0.id = char2int0('R') andalso hdr.c1.id = char2int0('G') andalso hdr.c2.id = char2int0('B')
 
-fun jpeg_color_space{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): JpegColorSpace = let
+fun jpeg_color_space{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)):<1> JpegColorSpace = let
     val count = hdr.ncomp
     val adobe = hdr.app14
     val jfif = hdr.jfif
@@ -40,7 +40,7 @@ fun jpeg_write_rgb{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     red: int,
     green: int,
     blue: int
-): void = let
+):<!ntm,!wrt> void = let
     val () = bufn_set(out, o, red)
     val () = bufn_set(out, o + 1, green)
     val () = bufn_set(out, o + 2, blue)
@@ -56,7 +56,7 @@ fun jpeg_ycck_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     cb: JpgByte,
     cr: JpgByte,
     black: JpgByte
-): void = let
+):<!ntm,!wrt> void = let
     val c = ycbcr_rgb(y, cb, cr)
 in
     jpeg_write_rgb(
@@ -76,7 +76,7 @@ fun jpeg_color_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     p2: JpgByte,
     p3: JpgByte,
     color: JpegColorSpace
-): void =
+):<!ntm,!wrt> void =
     case+ color of
     | JpegGray() => jpeg_write_rgb(out, o, p0, p0, p0)
     | JpegRGB() => jpeg_write_rgb(out, o, p0, p1, p2)
@@ -103,7 +103,7 @@ fun jpeg_render_columns
     w: int(w),
     color: JpegColorSpace,
     x: int(x)
-): void =
+):<!ntm,!wrt> void =
     if x >= w then
         ()
     else let
@@ -135,6 +135,6 @@ fun jpeg_render_row_bn
     plane3: !BufN(w + 4),
     w: int(w),
     color: JpegColorSpace
-): void = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
+):<!ntm,!wrt> void = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
 
 #endif

@@ -6,13 +6,13 @@ macdef YCBCR_G_CR = ~748800
 macdef YCBCR_G_CB = ~360960
 macdef YCBCR_B_CB = 1858048
 
-fun div4(x: int): int = lsr_int(x, 2)
+fn div4(x: int):<> int = lsr_int(x, 2)
 
-fun div16(x: int): int = lsr_int(x, 4)
+fn div16(x: int):<> int = lsr_int(x, 4)
 
 (* x and y are samples (0..255): their product is a natural below 65026, so t + t / 256 fits an
    int by type. *)
-fun blinn_8x8(x: JpgByte, y: JpgByte): int = let
+fn blinn_8x8(x: JpgByte, y: JpgByte):<> int = let
     val (pf | xy) = arith_mul_bounded{255,255}(x, y)
     prval () = arith_mul_nat_bound{255,255}(pf)
     val t = xy + 128
@@ -35,7 +35,7 @@ fun rs_row1
     {so,w:nat | so + w <= ns; w <= nd}
     {i:nat | i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)):<!wrt> void =
     if i >= w then
         ()
     else let
@@ -49,7 +49,7 @@ fun rs_v2
     {no,fo,w:nat | no + w <= nn; fo + w <= nn; w <= nd}
     {i:nat | i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w), i: int(i)):<!ntm,!wrt> void =
     if i >= w then
         ()
     else let
@@ -65,7 +65,7 @@ fun rs_h2_mid
     {so,w:nat | w >= 2; so + w <= ns; 2 * w <= nd}
     {i:int | 1 <= i; i <= w - 1}
     .<w-1-i>.
-(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)):<!ntm,!wrt> void =
     if i >= w - 1 then
         ()
     else let
@@ -84,7 +84,7 @@ fun rs_h2{nd,ns:nat | nd <= SZ_MAX; ns <= SZ_MAX}{so,w:nat | w >= 1; so + w <= n
     src: !BufN(ns),
     so: int(so),
     w: int(w)
-): void =
+):<!ntm,!wrt> void =
     if w >= 2 then let
         val v0 = bufn_get(src, so)
         val v1 = bufn_get(src, so + 1)
@@ -116,7 +116,7 @@ fun rs_hv2_mid
     w: int(w),
     t_prev: JpgTap,
     i: int(i)
-): JpgTap =
+):<!ntm,!wrt> JpgTap =
     if i >= w then
         t_prev
     else let
@@ -132,7 +132,7 @@ fun rs_hv2_mid
 fun rs_hv2
     {nd,nn:nat | nd <= SZ_MAX; nn <= SZ_MAX}
     {no,fo,w:nat | w >= 1; no + w <= nn; fo + w <= nn; 2 * w <= nd}
-(dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w)): void =
+(dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w)):<!ntm,!wrt> void =
     if w >= 2 then let
         val n0 = bufn_get(src, no)
         val f0 = bufn_get(src, fo)
@@ -156,7 +156,7 @@ fun rs_gen2
     {so,w:nat | so + w <= ns; 2 * w <= nd}
     {i:nat | i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)):<!wrt> void =
     if i >= w then
         ()
     else let
@@ -172,7 +172,7 @@ fun rs_gen3
     {so,w:nat | so + w <= ns; 3 * w <= nd}
     {i:nat | i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)):<!wrt> void =
     if i >= w then
         ()
     else let
@@ -189,7 +189,7 @@ fun rs_gen4
     {so,w:nat | so + w <= ns; 4 * w <= nd}
     {i:nat | i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+(dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)):<!wrt> void =
     if i >= w then
         ()
     else let
@@ -211,7 +211,7 @@ datatype ResampleKind =
     | RsGen3
     | RsGen4
 
-fun resample_kind(hs: JpgFactor, vs: JpgFactor): ResampleKind =
+fn resample_kind(hs: JpgFactor, vs: JpgFactor):<> ResampleKind =
     if hs = 1 then
         (if vs = 2 then RsV2() else RsRow1())
     else if hs = 2 then (
@@ -240,7 +240,7 @@ fun resample_run
     fo: int(fo),
     w: int(w),
     kind: ResampleKind
-): int = let
+):<!ntm,!wrt> int = let
     val ns = bufn_capacity(srcn)
     val nd = bufn_capacity(dst)
 in
@@ -313,7 +313,7 @@ fun gather_loop
     {o:nat | o <= JPG_ROW_OFF_MAX; o + m <= ns; m <= JPG_SIDE_MAX}
     {i:nat | i <= m}
     .<m-i>.
-(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), m: int(m), i: int(i)): void =
+(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), m: int(m), i: int(i)):<!wrt> void =
     if i >= m then
         ()
     else let
@@ -328,7 +328,14 @@ fun gather_row
     {nt,ns:nat}
     {tb,w:nat | tb + w <= nt; nt <= SZ_MAX; w <= JPG_SIDE_MAX}
     {o:nat | o <= JPG_ROW_OFF_MAX}
-(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), w: int(w), ns: int(ns)): void =
+(
+    tmp: !BufN(nt),
+    tb: int(tb),
+    src: !BufN(ns),
+    off: int(o),
+    w: int(w),
+    ns: int(ns)
+):<!ntm,!wrt> void =
     if off >= ns then
         ()
     else let
@@ -351,7 +358,7 @@ fun resample_gather
     foff: int(fo),
     ww: int(w),
     kind: ResampleKind
-): bool = let
+):<1> bool = let
     val tmp = bufn_make(2 * ww + 1)
     val cap = bufn_capacity(src)
     val () = gather_row(tmp, 0, src, noff, ww, cap)
@@ -370,7 +377,7 @@ fun resample_row_bn{nd,ns:nat}(
     w: JpgSide,
     hs: JpgFactor,
     vs: JpgFactor
-): bool = let
+):<1> bool = let
     val kind = resample_kind(hs, vs)
     val st = resample_run(dst, src, noff, foff, w, kind)
 in
@@ -391,7 +398,7 @@ typedef Rgb = @{
 (* The 20-bit fixed-point value s as a sample: s >> 20 saturated to 0..255. A negative s
    shifts to a negative sample, and s >= 2^28 to one above 255; in between the shift is the
    division of a natural. *)
-fun clamp_fixed20{s:int}(s: int(s)): JpgByte =
+fn clamp_fixed20{s:int}(s: int(s)):<> JpgByte =
     if s < 0 then
         0
     else if s >= 268435456 then
@@ -402,9 +409,9 @@ fun clamp_fixed20{s:int}(s: int(s)): JpgByte =
 (* The green term cb * G_CB with its low 16 bits cleared (the stb_image fixed-point
    rounding). |cb * G_CB| is below 2^26, so biased by 2^26 it is a natural whose
    remainder by 65536 is its low 16 bits. *)
-fun ycbcr_green_cb{c:int | ~128 <= c; c <= 127}(
+fn ycbcr_green_cb{c:int | ~128 <= c; c <= 127}(
     cb: int(c)
-): [g:int | ~46000000 <= g; g <= 46300000] int(g) = let
+):<> [g:int | ~46000000 <= g; g <= 46300000] int(g) = let
     val u = cb * YCBCR_G_CB
     val low = (u + 67108864) % 65536
 in
@@ -412,7 +419,7 @@ in
 end
 
 (* YCbCr to clamped RGB; the caller stores the three channels. *)
-fun ycbcr_rgb(y_val: JpgByte, cb_val: JpgByte, cr_val: JpgByte): Rgb = let
+fn ycbcr_rgb(y_val: JpgByte, cb_val: JpgByte, cr_val: JpgByte):<> Rgb = let
     val y_fixed = y_val * 1048576 + 524288
     val cr = cr_val - 128
     val cb = cb_val - 128

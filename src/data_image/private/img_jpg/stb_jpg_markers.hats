@@ -106,7 +106,7 @@ typedef JpgHeaderAny =
         pb <= JPG_PLANES_MAX
     ] JpgHeader(mx, my, pb)
 
-fun jpg_comp_init(): JpgComp(1, 1, 64) =
+fn jpg_comp_init():<> JpgComp(1, 1, 64) =
     @{
         id = 0,
         h = 1,
@@ -123,11 +123,11 @@ fun jpg_comp_init(): JpgComp(1, 1, 64) =
         plane_off = 0
     }
 
-fun jpg_raw_init(): JpgRaw = @{id = 0, h = 1, v = 1, tq = 0}
+fn jpg_raw_init():<> JpgRaw = @{id = 0, h = 1, v = 1, tq = 0}
 
 (* The state before any marker: no frame yet (its fields are overwritten by the
    SOF gate before anything reads them), no Adobe transform. *)
-fun jpg_header_init(): JpgHeader(1, 1, 64) =
+fn jpg_header_init():<> JpgHeader(1, 1, 64) =
     @{
         width = 1,
         height = 1,
@@ -174,10 +174,10 @@ fun jpg_header_init(): JpgHeader(1, 1, 64) =
         decoded = 0
     }
 
-fun jpg_comp{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
+fn jpg_comp{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i)
-): JpgComp(gx, gy, gb) =
+):<> JpgComp(gx, gy, gb) =
     if i = 0 then
         hdr.c0
     else if i = 1 then
@@ -191,7 +191,7 @@ fun jpg_raw_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i),
     r: JpgRaw
-): void =
+):<!ntm,!wrt> void =
     if i = 0 then
         hdr.r0 := r
     else if i = 1 then
@@ -201,10 +201,10 @@ fun jpg_raw_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     else
         hdr.r3 := r
 
-fun jpg_hd{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
+fn jpg_hd{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i)
-): JpgSel =
+):<> JpgSel =
     if i = 0 then
         hdr.hd0
     else if i = 1 then
@@ -214,10 +214,10 @@ fun jpg_hd{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     else
         hdr.hd3
 
-fun jpg_ha{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
+fn jpg_ha{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i)
-): JpgSel =
+):<> JpgSel =
     if i = 0 then
         hdr.ha0
     else if i = 1 then
@@ -232,7 +232,7 @@ fun jpg_tables_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     i: int(i),
     hd: JpgSel,
     ha: JpgSel
-): void =
+):<!ntm,!wrt> void =
     if i = 0 then let
         val () = hdr.hd0 := hd
     in
@@ -251,10 +251,10 @@ fun jpg_tables_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
         hdr.ha3 := ha
     end
 
-fun jpg_pred{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
+fn jpg_pred{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i)
-): JpgDiff =
+):<> JpgDiff =
     if i = 0 then
         hdr.pred0
     else if i = 1 then
@@ -268,7 +268,7 @@ fun jpg_pred_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i),
     v: JpgDiff
-): void =
+):<!ntm,!wrt> void =
     if i = 0 then
         hdr.pred0 := v
     else if i = 1 then
@@ -278,7 +278,7 @@ fun jpg_pred_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     else
         hdr.pred3 := v
 
-fun jpg_preds_reset{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): void = let
+fun jpg_preds_reset{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)):<!ntm,!wrt> void = let
     val () = hdr.pred0 := 0
     val () = hdr.pred1 := 0
     val () = hdr.pred2 := 0
@@ -286,10 +286,10 @@ in
     hdr.pred3 := 0
 end
 
-fun jpg_order{gx,gy:jpg_mcu}{gb:jpg_pb}{k:nat | k < 4}(
+fn jpg_order{gx,gy:jpg_mcu}{gb:jpg_pb}{k:nat | k < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     k: int(k)
-): JpgSel =
+):<> JpgSel =
     if k = 0 then
         hdr.order0
     else if k = 1 then
@@ -303,7 +303,7 @@ fun jpg_order_set{gx,gy:jpg_mcu}{gb:jpg_pb}{k:nat | k < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     k: int(k),
     ci: JpgSel
-): void =
+):<!ntm,!wrt> void =
     if k = 0 then
         hdr.order0 := ci
     else if k = 1 then
@@ -317,14 +317,14 @@ fun jpg_order_set{gx,gy:jpg_mcu}{gb:jpg_pb}{k:nat | k < 4}(
    word); every tag and field offset below is a few bytes past it. *)
 stadef JPG_PAYLOAD_MAX = SZ_MAX + 65536
 
-fun jpeg_is_jfif{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)): bool =
+fn jpeg_is_jfif{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)):<> bool =
     byte_or_zero(src, offset) = char2int0('J')
         andalso byte_or_zero(src, offset + 1) = char2int0('F')
         andalso byte_or_zero(src, offset + 2) = char2int0('I')
         andalso byte_or_zero(src, offset + 3) = char2int0('F')
         andalso byte_or_zero(src, offset + 4) = 0
 
-fun jpeg_is_adobe{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)): bool =
+fn jpeg_is_adobe{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)):<> bool =
     byte_or_zero(src, offset) = char2int0('A')
         andalso byte_or_zero(src, offset + 1) = char2int0('d')
         andalso byte_or_zero(src, offset + 2) = char2int0('o')
@@ -340,7 +340,7 @@ fun parse_color_marker{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb),
     marker: int
-): bool = let
+):<1> bool = let
     val pos = bst.src_pos
     val length_bytes = be16_at(src, pos)
     val end_offset = pos + length_bytes
@@ -374,7 +374,11 @@ in
     end
 end
 
-fun get_marker{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): int = let
+fun get_marker{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+):<!ntm,!wrt> int = let
     val pos = bst.src_pos
 in
     if bst.marker <> JPG_MARK_NONE then let
@@ -412,7 +416,7 @@ fun parse_dqt_entries
     t: JpgSel,
     sixteen: int(s),
     i: int(i)
-): [r:int | q + 64 - i <= r; r <= q + 128 - 2 * i] int(r) =
+):<1> [r:int | q + 64 - i <= r; r <= q + 128 - 2 * i] int(r) =
     if i >= 64 then
         p
     else let
@@ -434,7 +438,7 @@ fun parse_dqt_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     p: int(p),
     end_p: int(n),
     dqt: &JpgQuantTab
-): bool =
+):<1> bool =
     if p >= end_p then
         true
     else let
@@ -461,7 +465,7 @@ fun parse_dqt{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     dqt: &JpgQuantTab
-): bool = let
+):<1> bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
     val end_p = pos + len
@@ -490,7 +494,7 @@ fun read_huff_values
     slot: int(t),
     nsymbols: int(k),
     i: int(i)
-): int(q + k - i) =
+):<!ntm,!wrt> int(q + k - i) =
     if i >= nsymbols then
         p
     else let
@@ -511,7 +515,7 @@ fun parse_dht_one{c:nat}{q:nat | q + 16 + 256 <= JPG_READ_MAX}{tc:nat | tc <= 1}
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab
-): [r:int | r == ~1 || (q + 16 <= r && r <= q + 16 + 256)] int(r) = let
+):<!ntm,!wrt> [r:int | r == ~1 || (q + 16 <= r && r <= q + 16 + 256)] int(r) = let
     val slot = 4 * tc + th
     val nsymbols = build_huffman_table(hf, hs, hl, slot, src, p1)
 in
@@ -538,7 +542,7 @@ fun parse_dht_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab
-): bool =
+):<!ntm,!wrt> bool =
     if p >= end_p then
         true
     else let
@@ -570,7 +574,7 @@ fun parse_dht{n:jpg_len}{c:nat}(
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab
-): bool = let
+):<!ntm,!wrt> bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
     val end_p = pos + len
@@ -592,7 +596,7 @@ fun parse_dri{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb)
-): bool = let
+):<!ntm,!wrt> bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
 in
@@ -610,10 +614,10 @@ end
 
 (* m / f for two sampling factors when f divides m, else 0 (the frame is
    refused). A nonzero ratio also states f <= m. *)
-fun factor_ratio{m,f:int | 1 <= m; m <= 4; 1 <= f; f <= 4}(
+fn factor_ratio{m,f:int | 1 <= m; m <= 4; 1 <= f; f <= 4}(
     m: int(m),
     f: int(f)
-): [r:int | r == 0 || (1 <= r && r <= 4 && f <= m && FACTOR_RATIO(m,f,r))] int(r) =
+):<> [r:int | r == 0 || (1 <= r && r <= 4 && f <= m && FACTOR_RATIO(m,f,r))] int(r) =
     if f = 1 then
         m
     else if f = 2 then
@@ -627,10 +631,10 @@ fun factor_ratio{m,f:int | 1 <= m; m <= 4; 1 <= f; f <= 4}(
 
 (* ceil(a / f) for a factor f: the samples of a component whose factor is f
    times smaller than the frame maximum (stb: ceil(a * h / h_max)). *)
-fun ceil_by_factor{a:int | 1 <= a; a <= JPG_SIDE_MAX}{f:int | 1 <= f; f <= 4}(
+fn ceil_by_factor{a:int | 1 <= a; a <= JPG_SIDE_MAX}{f:int | 1 <= f; f <= 4}(
     a: int(a),
     f: int(f)
-): [x:int | 1 <= x; x <= JPG_SIDE_MAX; CEIL_BY(a,f,x)] int(x) =
+):<> [x:int | 1 <= x; x <= JPG_SIDE_MAX; CEIL_BY(a,f,x)] int(x) =
     if f = 1 then
         a
     else if f = 2 then
@@ -646,10 +650,10 @@ stadef MCU_FITS(m:int,k:int) =
     (m == 1 && k <= 1024) || (m == 2 && k <= 512) || (m == 3 && k <= 342) || (m == 4 && k <= 256)
 
 (* ceil(a / (8 * m)): MCUs along a side of a samples. *)
-fun mcu_count{a:int | 1 <= a; a <= JPG_SIDE_MAX}{m:int | 1 <= m; m <= 4}(
+fn mcu_count{a:int | 1 <= a; a <= JPG_SIDE_MAX}{m:int | 1 <= m; m <= 4}(
     a: int(a),
     m: int(m)
-): [k:int | 1 <= k; MCU_FITS(m,k); MCU_COVERS(m,k,a)] int(k) =
+):<> [k:int | 1 <= k; MCU_FITS(m,k); MCU_COVERS(m,k,a)] int(k) =
     if m = 1 then
         (a + 7) / 8
     else if m = 2 then
@@ -662,12 +666,12 @@ fun mcu_count{a:int | 1 <= a; a <= JPG_SIDE_MAX}{m:int | 1 <= m; m <= 4}(
 (* One side of a component plane: k MCUs of a component with factor f whose
    frame maximum is m = f * s are b = k * f blocks, and they cover the
    ceil(a / s) samples of the side. *)
-fun side_geom
+fn side_geom
     {a:int | 1 <= a; a <= JPG_SIDE_MAX}
     {m:int | 1 <= m; m <= 4}
     {k:int | 1 <= k; MCU_FITS(m,k); MCU_COVERS(m,k,a)}
     {f,s:int | 1 <= f; f <= 4; FACTOR_RATIO(m,f,s)}
-(a: int(a), k: int(k), f: int(f), s: int(s)): [x,b:int |
+(a: int(a), k: int(k), f: int(f), s: int(s)):<> [x,b:int |
     b == k * f;
     1 <= b;
     b <= JPG_PLANE_BLOCKS;
@@ -713,7 +717,7 @@ fun comp_from_raw
     mx: int(mx),
     my: int(my),
     po: int(po)
-): JpgCompAt(mx, my, po) = let
+):<1> JpgCompAt(mx, my, po) = let
     val ch = r.h
     val cv = r.v
     val hs = factor_ratio(hmax, ch)
@@ -756,7 +760,7 @@ and comp_placeholder{mx,my:int | 1 <= mx; mx <= JPG_MCU_MAX; 1 <= my; my <= JPG_
     mx: int(mx),
     my: int(my),
     po: int(po)
-): JpgCompAt(mx, my, po) = let
+):<!ntm> JpgCompAt(mx, my, po) = let
     val (pf | area) = arith_mul_bounded{JPG_MCU_MAX,JPG_MCU_MAX}(mx, my)
     prval () = mul_elim(pf)
     prval () = mul_pos_pos_pos(pf)
@@ -799,7 +803,7 @@ fun parse_sof_comps
     i: int(i),
     hmax: JpgFactor,
     vmax: JpgFactor
-): bool =
+):<!ntm,!wrt> bool =
     if i >= ncomp then let
         val () = hdr.hmax := hmax
         val () = hdr.vmax := vmax
@@ -843,7 +847,7 @@ fun frame_set{gx,gy:jpg_mcu}{gb:jpg_pb}{gx2,gy2:jpg_mcu}{gb2:jpg_pb}(
     c1: JpgComp(gx2, gy2, gb2),
     c2: JpgComp(gx2, gy2, gb2),
     c3: JpgComp(gx2, gy2, gb2)
-): void = let
+):<!ntm,!wrt> void = let
     val () = hdr.mcu_x := mx
     val () = hdr.mcu_y := my
     val () = hdr.plane_bytes := pb
@@ -861,7 +865,11 @@ fun sof_setup
     {gx,gy:jpg_mcu}
     {gb:jpg_pb}
     {a,b:int | 1 <= a; a <= JPG_SIDE_MAX; 1 <= b; b <= JPG_SIDE_MAX}
-(hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2), w: int(a), h: int(b)): #[gx2,gy2,gb2:int |
+(
+    hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
+    w: int(a),
+    h: int(b)
+):<1> #[gx2,gy2,gb2:int |
     1 <= gx2;
     gx2 <= JPG_MCU_MAX;
     1 <= gy2;
@@ -920,7 +928,7 @@ in
 end
 
 (* A frame has 1 (gray), 3 or 4 components. *)
-fun jpg_comp_count_ok{c:int}(c: int(c)): bool(c == 1 || c == 3 || c == 4) =
+fn jpg_comp_count_ok{c:int}(c: int(c)):<> bool(c == 1 || c == 3 || c == 4) =
     if c = 1 then
         true
     else if c = 3 then
@@ -936,7 +944,7 @@ fun parse_sof{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
     prog: int
-): #[gx2,gy2,gb2:int |
+):<1> #[gx2,gy2,gb2:int |
     1 <= gx2;
     gx2 <= JPG_MCU_MAX;
     1 <= gy2;
@@ -984,7 +992,7 @@ fun find_comp_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i>. (
     ncomp: int(k),
     cid: int,
     i: int(i)
-): [r:int | ~1 <= r; r < k] int(r) =
+):<1> [r:int | ~1 <= r; r < k] int(r) =
     if i >= ncomp then
         ~1
     else if ieq((jpg_comp(hdr, i)).id, cid) then
@@ -1007,7 +1015,7 @@ fun parse_sos_comps
     ncomp: int(k),
     ns: int(ns),
     i: int(i)
-): bool =
+):<1> bool =
     if i >= ns then
         true
     else let
@@ -1033,7 +1041,7 @@ fun parse_sos_comps
 
 (* 2^sl, the bit a refinement scan with successive approximation low sl
    refines. *)
-fun succ_bit_of(sl: JpgNibble): JpgSuccBit =
+fn succ_bit_of(sl: JpgNibble):<> JpgSuccBit =
     case+ sl of
     | 0 => 1
     | 1 => 2
@@ -1067,7 +1075,7 @@ fun sos_init_scan
     hdr: &JpgHeader(gx, gy, gb),
     p_spec: int(q),
     seg_end: int(e)
-): void = let
+):<!ntm,!wrt> void = let
     val aa = byte_or_zero(src, p_spec + 2)
     val () = hdr.spec_start := byte_or_zero(src, p_spec)
     val () = hdr.spec_end := byte_or_zero(src, p_spec + 1)
@@ -1081,7 +1089,7 @@ fun sos_init_scan
 in
 end
 
-fun jpeg_scan_parameters_valid{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): bool = let
+fun jpeg_scan_parameters_valid{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)):<1> bool = let
     val start = hdr.spec_start
     val finish = hdr.spec_end
     val high = hdr.succ_high
@@ -1106,7 +1114,7 @@ fun parse_sos{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb)
-): bool = let
+):<1> bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
     val ns = byte_or_zero(src, pos + 2)
@@ -1140,7 +1148,7 @@ fun skip_marker_segment{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-): bool = let
+):<!ntm,!wrt> bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
     val next_p = pos + len

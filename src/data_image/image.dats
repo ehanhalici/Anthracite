@@ -59,12 +59,12 @@ datavtype Image_ =
 
 assume Image = Image_
 
-fun pix_free(p: ImagePix): void =
+fn pix_free(p: ImagePix):<1> void =
     case+ p of
     | ~PixNone() => ()
     | ~PixSome(pf | w, h, b) => bufn_free(b)
 
-fun pix_width(p: !ImagePix): [w:nat | w <= IMAGE_SIDE_MAX] int(w) =
+fn pix_width(p: !ImagePix):<> [w:nat | w <= IMAGE_SIDE_MAX] int(w) =
     case+ p of
     | PixNone() => 0
     | @PixSome(pf | w, h, b) => let
@@ -74,7 +74,7 @@ fun pix_width(p: !ImagePix): [w:nat | w <= IMAGE_SIDE_MAX] int(w) =
             v
         end
 
-fun pix_height(p: !ImagePix): [h:nat | h <= IMAGE_SIDE_MAX] int(h) =
+fn pix_height(p: !ImagePix):<> [h:nat | h <= IMAGE_SIDE_MAX] int(h) =
     case+ p of
     | PixNone() => 0
     | @PixSome(pf | w, h, b) => let
@@ -85,7 +85,7 @@ fun pix_height(p: !ImagePix): [h:nat | h <= IMAGE_SIDE_MAX] int(h) =
         end
 
 (* 1 when the image holds pixels. *)
-fun pix_present(p: !ImagePix): [r:nat | r <= 1] int(r) =
+fn pix_present(p: !ImagePix):<> [r:nat | r <= 1] int(r) =
     case+ p of
     | PixNone() => 0
     | @PixSome(pf | w, h, b) => let
@@ -121,7 +121,7 @@ implement image_height(im) =
         end
 
 (* The texture of the pixels; none while the loader holds no image. *)
-fun pix_upload(p: !ImagePix, r: !Rend): uint =
+fn pix_upload(p: !ImagePix, r: !Rend):<1> uint =
     case+ p of
     | PixNone() => u_zero()
     | @PixSome(pf | w, h, b) => let
@@ -140,7 +140,7 @@ implement img_upload(im, r) =
             t
         end
 
-fun img_store(im: !Image, pix: ImagePix): void =
+fn img_store(im: !Image, pix: ImagePix):<1> void =
     case+ im of
     | @IMG(s) => let
             val old = s.pix
@@ -152,7 +152,7 @@ fun img_store(im: !Image, pix: ImagePix): void =
 
 (* Signature bytes 0..3: the length is tested once, and a length of at least four is a
    capacity of at least four, so the four reads are proven. A shorter file is unknown. *)
-fun img_detect_bn{n:nat}(src: !BufN(n)): ImageFormat =
+fn img_detect_bn{n:nat}(src: !BufN(n)):<> ImageFormat =
     if bufn_len(src) < IMAGE_SIGNATURE_PREFIX_BYTES then
         FormatUnknown()
     else let
@@ -175,7 +175,7 @@ fun img_detect_bn{n:nat}(src: !BufN(n)): ImageFormat =
             FormatUnknown()
     end
 
-fun img_detect_type(src: &Buf >> _): ImageFormat = let
+fn img_detect_type(src: &Buf >> _):<> ImageFormat = let
     val () = buf_index_var(src)
     val fmt = img_detect_bn(src)
     val () = buf_unindex_var(src)
@@ -184,7 +184,7 @@ in
 end
 
 (* Every decoder hands over its verdict with the accepted size as a static fact. *)
-fun img_decode_typed(fmt: ImageFormat, src: !Buf): Decoded =
+fn img_decode_typed(fmt: ImageFormat, src: !Buf):<1> Decoded =
     case+ fmt of
     | FormatPng() => decode_png_sized(src)
     | FormatBmp() => decode_bmp_sized(src)
@@ -217,11 +217,11 @@ primplement scale_lt_lemma{tx,tw,sw,a,q,qy}(pfa, pfq) =
     end else
         ()
 
-fun scale_lt{tx,tw,sw:int | 0 <= tx; tx < tw; 1 <= sw; tw <= IMAGE_SIDE_MAX; sw <= IMAGE_SIDE_MAX}(
+fn scale_lt{tx,tw,sw:int | 0 <= tx; tx < tw; 1 <= sw; tw <= IMAGE_SIDE_MAX; sw <= IMAGE_SIDE_MAX}(
     tx: int(tx),
     tw: int(tw),
     sw: int(sw)
-): [q:nat | q < sw] int(q) = let
+):<> [q:nat | q < sw] int(q) = let
     val [c:int] (pfa | a) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(tx, sw)
     prval () = mul_nat_nat_nat(pfa)
     val q = arith_ndiv(a, tw)
@@ -271,7 +271,7 @@ fun resize_row
     tw: int(tw),
     dr: int(dr),
     x: int(x)
-): void =
+):<!wrt> void =
     if x >= tw then
         ()
     else let
@@ -312,7 +312,7 @@ fun resize_rows
     tw: int(tw),
     th: int(th),
     y: int(y)
-): void =
+):<!wrt> void =
     if y >= th then
         ()
     else let
@@ -329,11 +329,11 @@ fun resize_rows
     end
 
 (* The pixels resampled to tw x th; none stays none. The old buffer is released. *)
-fun pix_resize{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
+fn pix_resize{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
     old: ImagePix,
     tw: int(tw),
     th: int(th)
-): ImagePix =
+):<1> ImagePix =
     case+ old of
     | ~PixNone() => PixNone()
     | ~PixSome(pfs | sw, sh, src) => let
@@ -348,11 +348,11 @@ fun pix_resize{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
             PixSome(pfd | tw, th, dst)
         end
 
-fun img_resize_to{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
+fn img_resize_to{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
     im: !Image,
     tw: int(tw),
     th: int(th)
-): void =
+):<1> void =
     case+ im of
     | @IMG(s) => let
             val old = s.pix
@@ -363,11 +363,11 @@ fun img_resize_to{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
 
 (* The side an image above IMAGE_MAX_DIMENSION_PIXELS is scaled down to, the other side keeping
    the proportion (at least one pixel). The longer side is the one above the limit. *)
-fun img_downscale_if_needed{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
+fn img_downscale_if_needed{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
     im: !Image,
     w: int(w),
     h: int(h)
-): void =
+):<1> void =
     if w >= h then (
         if w > IMAGE_MAX_DIMENSION_PIXELS then let
             val q = scale_lt(IMAGE_MAX_DIMENSION_PIXELS, w, h)
@@ -385,7 +385,7 @@ fun img_downscale_if_needed{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
         ()
 
 (* The file's bytes when the reader delivered a non-empty file within the image limit. *)
-fun img_bytes(input: TextFileResult): Option_vt(Buf) =
+fn img_bytes(input: TextFileResult):<1> Option_vt(Buf) =
     case+ input of
     | ~TextFileError(code) => None_vt()
     | ~TextFile(b) => let
@@ -401,11 +401,11 @@ fun img_bytes(input: TextFileResult): Option_vt(Buf) =
 
 (* The decoded pixels as the stored kind: the buffer holds w * h * 4 bytes (a decoder that left
    it shorter is extended, as before) and has room for them, which the type records. *)
-fun img_pix_of{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
+fn img_pix_of{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
     w: int(w),
     h: int(h),
     px: Buf
-): ImagePix = let
+):<1> ImagePix = let
     val (pf | area) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(h, w)
     prval () = mul_pos_pos_pos(pf)
     val bytes = 4 * area
@@ -430,12 +430,12 @@ datavtype ImageOutcome =
     | OutcomeStored
     | OutcomeFailed of ImageFault
 
-fun img_fault_text(why: ImageFault): string =
+fn img_fault_text(why: ImageFault):<> string =
     case+ why of
     | FaultRead() => "file open/read failed"
     | FaultDecode() => "decode failed"
 
-fun img_apply_decoded(im: !Image, dec: Decoded): ImageOutcome =
+fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
     case+ dec of
     | ~DecodedRejected(px) => let
             val () = buf_free(px)
@@ -450,7 +450,7 @@ fun img_apply_decoded(im: !Image, dec: Decoded): ImageOutcome =
         end
 
 (* The load without its log line: what was stored, or why nothing was. *)
-fun img_load_outcome(im: !Image, input: TextFileResult): ImageOutcome =
+fn img_load_outcome(im: !Image, input: TextFileResult):<1> ImageOutcome =
     case+ img_bytes(input) of
     | ~None_vt() => OutcomeFailed(FaultRead())
     | ~Some_vt(bytes) => let
@@ -463,7 +463,7 @@ fun img_load_outcome(im: !Image, input: TextFileResult): ImageOutcome =
         end
 
 (* The one place a load is logged. *)
-fun img_report(outcome: ImageOutcome, path: string, f: string, l: int): [r:nat | r <= 1] int(r) =
+fn img_report(outcome: ImageOutcome, path: string, f: string, l: int):<1> [r:nat | r <= 1] int(r) =
     case+ outcome of
     | ~OutcomeStored() => let
             val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
@@ -476,18 +476,18 @@ fun img_report(outcome: ImageOutcome, path: string, f: string, l: int): [r:nat |
             0
         end
 
-fun img_load_impl(
+fn img_load_impl(
     im: !Image,
     path: string,
     input: TextFileResult,
     f: string,
     l: int
-): [r:nat | r <= 1] int(r) = img_report(img_load_outcome(im, input), path, f, l)
+):<1> [r:nat | r <= 1] int(r) = img_report(img_load_outcome(im, input), path, f, l)
 
 implement img_load(im, path, input) = img_load_impl(im, path, input, SOURCE_FILE, SOURCE_LINE)
 
 (* 1 when the loader holds an image. *)
-fun img_present(im: !Image): [r:nat | r <= 1] int(r) =
+fn img_present(im: !Image):<> [r:nat | r <= 1] int(r) =
     case+ im of
     | @IMG(s) => let
             val r = pix_present(s.pix)
@@ -515,7 +515,7 @@ implement img_resize(im, w2, h2) =
     end
 
 (* The byte at i of the stored pixels, or ~1 outside them. *)
-fun pix_byte_of{i:nat}(p: !ImagePix, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
+fn pix_byte_of{i:nat}(p: !ImagePix, i: int(i)):<> [v:int | ~1 <= v; v < 256] int(v) =
     case+ p of
     | PixNone() => ~1
     | @PixSome(pf | w, h, b) => let
@@ -528,7 +528,7 @@ fun pix_byte_of{i:nat}(p: !ImagePix, i: int(i)): [v:int | ~1 <= v; v < 256] int(
             v
         end
 
-fun pix{i:nat}(im: !Image, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
+fun pix{i:nat}(im: !Image, i: int(i)):<!ntm> [v:int | ~1 <= v; v < 256] int(v) =
     case+ im of
     | @IMG(s) => let
             val v = pix_byte_of(s.pix, i)
@@ -538,11 +538,11 @@ fun pix{i:nat}(im: !Image, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
         end
 
 (* v within 30 of the expected sample t. *)
-fun near{v:int | ~1 <= v; v < 256}{t:nat | t < 256}(v: int(v), t: int(t)): bool =
+fn near{v:int | ~1 <= v; v < 256}{t:nat | t < 256}(v: int(v), t: int(t)):<> bool =
     v - t <= 30 andalso t - v <= 30
 
 (* The decoders run on bytes built in memory: a missing file reaches img_load as the reader's error. *)
-fun selftest_png_ok(im: !Image): int = let
+fn selftest_png_ok(im: !Image):<1> int = let
     val pn = img_load(im, "selftest.png", TextFile(make_png()))
     val pr = pix(im, 0)
     val pg = pix(im, 1)
@@ -562,7 +562,7 @@ in
     )
 end
 
-fun selftest_bmp_ok(im: !Image): int = let
+fn selftest_bmp_ok(im: !Image):<1> int = let
     val bn = img_load(im, "selftest.bmp", TextFile(make_bmp()))
     val br = pix(im, 0)
     val bg = pix(im, 1)
@@ -582,7 +582,7 @@ in
     )
 end
 
-fun selftest_jpg_ok(im: !Image, pok: int, bok: int): int = let
+fn selftest_jpg_ok(im: !Image, pok: int, bok: int):<1> int = let
     val jn = img_load(im, "selftest.jpg", TextFile(make_jpg()))
     val jr = pix(im, 0)
     val jg = pix(im, 1)

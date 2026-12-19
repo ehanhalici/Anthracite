@@ -3,7 +3,7 @@
 
 (* The place in its 8x8 block, row by row, of entry k of the zigzag order; a k before the block is
    its first place, one past it its last. *)
-fun dezigzag(k: int): [z:nat | z < 64] int(z) =
+fun dezigzag(k: int):<1> [z:nat | z < 64] int(z) =
     case+ k of
     | 0 => 0
     | 1 => 1
@@ -76,20 +76,24 @@ fun dezigzag(k: int): [z:nat | z < 64] int(z) =
    as zeros. *)
 typedef JpgQuantTab = @[JpgWord16][256]
 
-fun quant_tab_init(dqt: &JpgQuantTab? >> JpgQuantTab): void =
+fun quant_tab_init(dqt: &JpgQuantTab? >> JpgQuantTab):<!ntm,!wrt> void =
     array_initize_elt<JpgWord16>(dqt, i2sz(256), 0)
 
-fun dequant_get{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i)): JpgWord16 =
+fn dequant_get{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i)):<> JpgWord16 =
     dqt.[64 * tbl + idx]
 
-fun dequant_set{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i), v: JpgWord16): void =
-    dqt.[64 * tbl + idx] := v
+fun dequant_set{i:nat | i < 64}(
+    dqt: &JpgQuantTab,
+    tbl: JpgSel,
+    idx: int(i),
+    v: JpgWord16
+):<!ntm,!wrt> void = dqt.[64 * tbl + idx] := v
 
 (* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient
    (tied to the value). *)
 stadef JPG_COEF_BOUND = 32767
 
-fun coef_fits{c:int}(c: int(c)): bool(~JPG_COEF_BOUND <= c && c <= JPG_COEF_BOUND) =
+fn coef_fits{c:int}(c: int(c)):<> bool(~JPG_COEF_BOUND <= c && c <= JPG_COEF_BOUND) =
     if c <= JPG_COEF_MAX then
         c >= ~JPG_COEF_MAX
     else
@@ -106,7 +110,7 @@ typedef DeqScaled = [b:bool][p:int | ~b || (~2048 <= p && p <= 2048)] @{
     v = int(p)
 }
 
-fun deq_scale{c,dq:int}(c: int(c), dq: int(dq)): DeqScaled =
+fn deq_scale{c,dq:int}(c: int(c), dq: int(dq)):<> DeqScaled =
     if dq <= 0 then
         @{fits = (dq = 0), v = 0}
     else let
@@ -133,7 +137,7 @@ fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 6
     data: !BufN(nd),
     db: int(db),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= 64 then
         ()
     else let
@@ -142,8 +146,10 @@ fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 6
         zero_block_loop(data, db, i + 1)
     end
 
-fun zero_block{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(data: !BufN(nd), db: int(db)): void =
-    zero_block_loop(data, db, 0)
+fun zero_block{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+    data: !BufN(nd),
+    db: int(db)
+):<!ntm,!wrt> void = zero_block_loop(data, db, 0)
 
 (* A dequantized coefficient, the input of the IDCT (JPG_DEQ_MAX), and the 64
    of one block in natural order. *)
@@ -151,7 +157,7 @@ typedef JpgDeq = [v:int | ~2048 <= v; v <= 2048] int(v)
 
 typedef JpgDeqBlock = @[JpgDeq][64]
 
-fun deq_block_zero(blk: &JpgDeqBlock? >> JpgDeqBlock): void =
+fun deq_block_zero(blk: &JpgDeqBlock? >> JpgDeqBlock):<!ntm,!wrt> void =
     array_initize_elt<JpgDeq>(blk, i2sz(64), 0)
 
 fun dequantize_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 64} .<64-i>. (
@@ -161,7 +167,7 @@ fun dequantize_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 6
     tb: JpgSel,
     blk: &JpgDeqBlock,
     i: int(i)
-): bool =
+):<!ntm,!wrt> bool =
     if i >= 64 then
         true
     else let
@@ -184,6 +190,6 @@ fun dequantize_bn{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
     dqt: &JpgQuantTab,
     tbl: JpgSel,
     blk: &JpgDeqBlock
-): bool = dequantize_loop(data, db, dqt, tbl, blk, 0)
+):<!ntm,!wrt> bool = dequantize_loop(data, db, dqt, tbl, blk, 0)
 
 #endif

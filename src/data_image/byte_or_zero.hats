@@ -3,7 +3,7 @@
 
 (* The byte of an owned input at p; one at or past its capacity reads as 0 (a truncated file fails
    its own validation). *)
-fn byte_or_zero{c,p:nat}(src: !BufN(c), p: int(p)): [v:nat | v < 256] int(v) =
+fn byte_or_zero{c,p:nat}(src: !BufN(c), p: int(p)):<> [v:nat | v < 256] int(v) =
     if p < bufn_capacity(src) then
         bufn_get(src, p)
     else

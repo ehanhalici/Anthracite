@@ -7,6 +7,6 @@ staload "data_image/img_common.sats"
    No production C JPEG fallback is called.
    The verdict of the frame gate: the accepted size (1..8192 per side) as a static fact and the
    pixels, or the empty rejection buffer. The caller frees the buffer. *)
-fun decode_jpg_sized(src: !Buf): Decoded
-fun decode_jpg(src: !Buf, wout: &int >> _, hout: &int >> _): Buf
-fun make_jpg(): Buf
+fun decode_jpg_sized(src: !Buf):<1> Decoded
+fun decode_jpg(src: !Buf, wout: &int >> _, hout: &int >> _):<1> Buf
+fun make_jpg():<1> Buf

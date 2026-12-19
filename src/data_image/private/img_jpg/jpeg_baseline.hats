@@ -42,7 +42,7 @@ fun decode_baseline_single_loop
     height: int(height),
     bits: &JpgBits(n) >> _,
     scan: &ScanState >> _
-): bool =
+):<1> bool =
     if y >= height then
         true
     else if x >= width then
@@ -138,7 +138,7 @@ fun decode_baseline_single_comp{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:n
     block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _,
     scan: &ScanState >> _
-): bool = let
+):<1> bool = let
     val component = jpg_order(hdr, 0)
     val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, component)
 in
@@ -180,7 +180,7 @@ fun decode_one_baseline_scan{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat 
     scratch: &JpgColBlock,
     block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _
-): bool = let
+):<1> bool = let
     val () = reset_entropy_for_scan{gx,gy}{gb}{n}(hdr, bits)
     val count = hdr.scan_n
     var scan: ScanState = scan_state_init(hdr.restart)
@@ -230,7 +230,7 @@ fun mark_baseline_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i
     hdr: &JpgHeader(gx, gy, gb),
     index: int(i),
     count: int(k)
-): void =
+):<!ntm,!wrt> void =
     if index >= count then
         ()
     else let
@@ -255,7 +255,7 @@ fun baseline_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np =
     block: &JpgDeqBlock,
     marker: int,
     next_marker: &int >> _
-): bool =
+):<1> bool =
     if ieq(marker, JPG_MARK_SOS) then let
         val header_ok = parse_sos(src, nsrc, bits, hdr)
         val ok =
@@ -316,7 +316,7 @@ fun baseline_scans_loop
     scratch: &JpgColBlock,
     block: &JpgDeqBlock,
     marker: int
-): bool =
+):<1> bool =
     if ieq(marker, JPG_MARK_EOI) then
         ieq(hdr.decoded, bmask(hdr.ncomp))
     else if ieq(marker, JPG_MARK_NONE) then
@@ -377,7 +377,7 @@ fun decode_baseline_all{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np 
     scratch: &JpgColBlock,
     block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _
-): bool = let
+):<1> bool = let
     val marker = get_marker(src, nsrc, bits)
 in
     baseline_scans_loop(

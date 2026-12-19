@@ -32,7 +32,7 @@ typedef JpgCol = [v:int | ~IDCT_COL_MAX <= v; v <= IDCT_COL_MAX] int(v)
 (* The column pass output: 64 words, row r at 8 * r. *)
 typedef JpgColBlock = @[JpgCol][64]
 
-fun col_block_init(cols: &JpgColBlock? >> JpgColBlock): void =
+fun col_block_init(cols: &JpgColBlock? >> JpgColBlock):<!ntm,!wrt> void =
     array_initize_elt<JpgCol>(cols, i2sz(64), 0)
 
 typedef IdctIn(b:int) = [s:int | ~b <= s; s <= b] int(s)
@@ -54,7 +54,7 @@ typedef IdctOut(b:int,bias:int) = @{
 
 (* stb's one-dimensional IDCT of eight inputs of at most b, the bias added to
    every output. *)
-fun idct_1d{b:nat | b <= IDCT_COL_MAX}{bias:nat | bias <= 16842752}(
+fn idct_1d{b:nat | b <= IDCT_COL_MAX}{bias:nat | bias <= 16842752}(
     s0: IdctIn(b),
     s1: IdctIn(b),
     s2: IdctIn(b),
@@ -64,7 +64,7 @@ fun idct_1d{b:nat | b <= IDCT_COL_MAX}{bias:nat | bias <= 16842752}(
     s6: IdctIn(b),
     s7: IdctIn(b),
     bias: int(bias)
-): IdctOut(b, bias) = let
+):<> IdctOut(b, bias) = let
     (* even part *)
     val e1 = (s2 + s6) * IDCT_CONST_0_541
     val e2 = e1 + s6 * IDCT_CONST_N1_847
@@ -105,11 +105,11 @@ end
 (* A column word shifted down by 10 bits (stb's arithmetic shift, a floor
    division): the word is raised by a multiple of 1024 that makes it a natural
    number, divided, and lowered by the same multiple over 1024. *)
-fun idct_col_shift(w: IdctWord(2048, 512)): JpgCol = (w + 1024 * 61221) / 1024 - 61221
+fn idct_col_shift(w: IdctWord(2048, 512)):<> JpgCol = (w + 1024 * 61221) / 1024 - 61221
 
 (* A row word shifted down by 17 bits and clamped to a sample: a negative word
    shifts to a negative value, which clamps to 0. *)
-fun idct_row_sample(w: IdctWord(IDCT_COL_MAX, 16842752)): [v:nat | v < 256] int(v) =
+fn idct_row_sample(w: IdctWord(IDCT_COL_MAX, 16842752)):<> [v:nat | v < 256] int(v) =
     if w < 0 then
         0
     else let
@@ -119,7 +119,11 @@ fun idct_row_sample(w: IdctWord(IDCT_COL_MAX, 16842752)): [v:nat | v < 256] int(
     end
 
 (* Column c of the coefficient block into column c of the column words. *)
-fun idct_col_save{c:nat | c < 8}(cols: &JpgColBlock, c: int(c), o: IdctOut(2048, 512)): void = let
+fun idct_col_save{c:nat | c < 8}(
+    cols: &JpgColBlock,
+    c: int(c),
+    o: IdctOut(2048, 512)
+):<!ntm,!wrt> void = let
     val () = cols.[c] := idct_col_shift(o.w0)
     val () = cols.[c + 8] := idct_col_shift(o.w1)
     val () = cols.[c + 16] := idct_col_shift(o.w2)
@@ -133,7 +137,11 @@ end
 
 (* A column whose AC coefficients are all zero: every word is d0 * 4 (what
    the full transform gives, 4096 * d0 + 512 shifted down by 10). *)
-fun idct_col_shortcut{c:nat | c < 8}(cols: &JpgColBlock, c: int(c), d0: JpgDeq): void = let
+fun idct_col_shortcut{c:nat | c < 8}(
+    cols: &JpgColBlock,
+    c: int(c),
+    d0: JpgDeq
+):<!ntm,!wrt> void = let
     val term = d0 * 4
     val () = cols.[c] := term
     val () = cols.[c + 8] := term
@@ -146,7 +154,7 @@ in
     cols.[c + 56] := term
 end
 
-fun idct_col{c:nat | c < 8}(cols: &JpgColBlock, blk: &JpgDeqBlock, c: int(c)): void = let
+fun idct_col{c:nat | c < 8}(cols: &JpgColBlock, blk: &JpgDeqBlock, c: int(c)):<!ntm,!wrt> void = let
     val d0 = blk.[c]
     val d1 = blk.[c + 8]
     val d2 = blk.[c + 16]
@@ -169,7 +177,11 @@ in
         idct_col_save(cols, c, idct_1d{2048}(d0, d1, d2, d3, d4, d5, d6, d7, IDCT_COL_BIAS))
 end
 
-fun idct_cols{c:nat | c <= 8} .<8-c>. (cols: &JpgColBlock, blk: &JpgDeqBlock, c: int(c)): void =
+fun idct_cols{c:nat | c <= 8} .<8-c>. (
+    cols: &JpgColBlock,
+    blk: &JpgDeqBlock,
+    c: int(c)
+):<!ntm,!wrt> void =
     if c >= 8 then
         ()
     else let
@@ -182,7 +194,7 @@ fun idct_row_save{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}(
     dst: !BufN(nd),
     b: int(b),
     o: IdctOut(IDCT_COL_MAX, 16842752)
-): void = let
+):<!ntm,!wrt> void = let
     val () = bufn_set(dst, b, idct_row_sample(o.w0))
     val () = bufn_set(dst, b + 1, idct_row_sample(o.w1))
     val () = bufn_set(dst, b + 2, idct_row_sample(o.w2))
@@ -199,7 +211,7 @@ fun idct_row{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
     b: int(b),
     cols: &JpgColBlock,
     r: int(r)
-): void = let
+):<!ntm,!wrt> void = let
     val i = 8 * r
     val v0 = cols.[i]
     val v1 = cols.[i + 1]
@@ -221,7 +233,7 @@ fun idct_rows
     {r:nat | r <= 8}
     {d:nat | d + (7 - r) * s + 8 <= nd}
     .<8-r>.
-(dst: !BufN(nd), db: int(d), out_stride: int(s), cols: &JpgColBlock, r: int(r)): void =
+(dst: !BufN(nd), db: int(d), out_stride: int(s), cols: &JpgColBlock, r: int(r)):<!ntm,!wrt> void =
     if r >= 8 then
         ()
     else let
@@ -240,7 +252,7 @@ fun stbi_idct_block{np:nat | np <= SZ_MAX}{o,s:nat | o + 7 * s + 8 <= np; s <= J
     out_stride: int(s),
     blk: &JpgDeqBlock,
     cols: &JpgColBlock
-): void = let
+):<!ntm,!wrt> void = let
     val () = idct_cols(cols, blk, 0)
 in
     idct_rows(dst, out_off, out_stride, cols, 0)

@@ -8,16 +8,16 @@ staload "data_image/img_common.sats"
 
 absviewtype Image = ptr
 
-fun img_open(): Image
-fun img_free(im: Image): void
+fun img_open():<> Image
+fun img_free(im: Image):<1> void
 (* 1 when the file's bytes (as the reader delivered them) were decoded and stored, 0 when the
    read failed, the file is empty or above IMAGE_MAX_FILE_BYTES, or it does not decode (logged
    with path, which names the file and is never opened here). *)
-fun img_load(im: !Image, path: string, input: TextFileResult): [r:nat | r <= 1] int(r)
-fun image_width(im: !Image): [w:nat | w <= IMAGE_SIDE_MAX] int(w)
-fun image_height(im: !Image): [h:nat | h <= IMAGE_SIDE_MAX] int(h)
-fun img_upload(im: !Image, r: !Rend): uint
+fun img_load(im: !Image, path: string, input: TextFileResult):<1> [r:nat | r <= 1] int(r)
+fun image_width(im: !Image):<> [w:nat | w <= IMAGE_SIDE_MAX] int(w)
+fun image_height(im: !Image):<> [h:nat | h <= IMAGE_SIDE_MAX] int(h)
+fun img_upload(im: !Image, r: !Rend):<1> uint
 (* 1 when the pixels were resampled to target_w x target_h, 0 for an empty image or a size below 1 (logged when negative). *)
-fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)): [r:nat | r <= 1] int(r)
+fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)):<1> [r:nat | r <= 1] int(r)
 (* 1 when every image self-test check passed, else 0. *)
-fun img_selftest(): [r:nat | r <= 1] int(r)
+fun img_selftest():<1> [r:nat | r <= 1] int(r)

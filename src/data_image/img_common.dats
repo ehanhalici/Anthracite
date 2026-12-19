@@ -26,7 +26,7 @@ fun push_hex_pairs{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     digits: !Buf,
     p: int(p),
     n: int(n)
-): void =
+):<1> void =
     if n - p < 2 then
         ()
     else let

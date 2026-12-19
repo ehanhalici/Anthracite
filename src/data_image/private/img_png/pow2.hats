@@ -26,7 +26,7 @@ typedef BitSOf(c:int) = @{
 }
 
 (* Takes up to three bytes, from an empty window. *)
-fun bitfill{c:nat}(src: !BufN(c), st: &BitSOf(c)): void = let
+fun bitfill{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> void = let
     val p0 = st.p
     val n = st.n
 in
@@ -61,7 +61,7 @@ in
     end
 end
 
-fun read_one_bit{c:nat}(src: !BufN(c), st: &BitSOf(c)): [b:nat | b <= 1] int(b) = let
+fun read_one_bit{c:nat}(src: !BufN(c), st: &BitSOf(c)):<!ntm,!wrt> [b:nat | b <= 1] int(b) = let
     val () = if st.nb < 1 then bitfill(src, st) else ()
     val nb = st.nb
 in
@@ -87,7 +87,7 @@ fun bits_loop{c:nat}{k,i:nat | i <= k; k <= 14}{w,a:nat | a < w}{p:pos} .<k-i>. 
     i: int(i),
     w: int(w),
     acc: int(a)
-): [q,v:nat | v < q; q == p] @(int(q), int(v)) =
+):<!ntm,!wrt> [q,v:nat | v < q; q == p] @(int(q), int(v)) =
     if i >= k then let
         prval () = exp2_isfun(pfw, pfk)
     in
@@ -106,7 +106,7 @@ fun read_bits{c:nat}{k:nat | k <= 14}(
     src: !BufN(c),
     st: &BitSOf(c),
     k: int(k)
-): [p,v:nat | v < p; p <= 16384] (EXP2(k, p) | @(int(p), int(v))) = let
+):<!ntm,!wrt> [p,v:nat | v < p; p <= 16384] (EXP2(k, p) | @(int(p), int(v))) = let
     prval [p:int] pfk = exp2_istot{k}()
     prval () = exp2_ispos(pfk)
     prval () = exp2_is_mono(pfk, exp2_const_14())
