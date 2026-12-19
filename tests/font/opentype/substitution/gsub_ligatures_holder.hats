@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
@@ -11,6 +12,29 @@ fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubL
     case+ gsub_ligatures_parse_bound(b, span, glyphs) of
     | ~LigaturesBoundRejected(e) => LigaturesRejected(e)
     | ~LigaturesBoundAccepted(info) => LigaturesAccepted(GsubLigatures(info))
+
+(* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
+fun gsub_ligatures_validated{n,m:nat}(
+    b: !BufN(n),
+    info: GsubLigatureInfoOf(m),
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) =
+    if info.image <= bufn_capacity(b) then
+        gsub_ligatures_validate_in{n,m}(b, info, remaining)
+    else
+        Some_vt(ot_error(OtBounds(), info.span))
+
+fun gsub_ligatures_validate(
+    b: !Buf,
+    info: GsubLigatureInfo,
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) = let
+    val () = buf_index_borrow(b)
+    val r = gsub_ligatures_validated(b, info, remaining)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
 
 fun gsub_ligatures_missing(): GsubLigatureResult =
     @{matched = false, glyph = 0, components = 0, rule = 0}

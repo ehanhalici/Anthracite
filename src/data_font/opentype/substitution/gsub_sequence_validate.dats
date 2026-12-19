@@ -94,23 +94,3 @@ implement gsub_sequences_validate_in{n,m}{kind}(b, info, domain, remaining) =
         Some_vt(ot_error(OtCapacity(), info.span))
     else
         sequences(info.count, b, info, domain, remaining, 0)
-
-(* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
-fn validated{n,m:nat}{kind:int}(
-    b: !BufN(n),
-    info: GsubSequenceInfoOf(m),
-    domain: GsubSequenceDomain(kind),
-    remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError) =
-    if info.image <= bufn_capacity(b) then
-        gsub_sequences_validate_in{n,m}(b, info, domain, remaining)
-    else
-        Some_vt(ot_error(OtBounds(), info.span))
-
-implement gsub_sequences_validate(b, info, domain, remaining) = let
-    val () = buf_index_borrow(b)
-    val r = validated(b, info, domain, remaining)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end

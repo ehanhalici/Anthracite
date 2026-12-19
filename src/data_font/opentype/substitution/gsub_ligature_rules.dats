@@ -138,22 +138,3 @@ in
     else
         sets(info.count, b, info, remaining, 0)
 end
-
-(* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
-fn validated{n,m:nat}(
-    b: !BufN(n),
-    info: GsubLigatureInfoOf(m),
-    remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError) =
-    if info.image <= bufn_capacity(b) then
-        gsub_ligatures_validate_in{n,m}(b, info, remaining)
-    else
-        Some_vt(ot_error(OtBounds(), info.span))
-
-implement gsub_ligatures_validate(b, info, remaining) = let
-    val () = buf_index_borrow(b)
-    val r = validated(b, info, remaining)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end

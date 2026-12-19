@@ -2,11 +2,6 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 
-fun gsub_ligatures_validate(
-    b: !Buf,
-    info: GsubLigatureInfo,
-    remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError)
 (* Largest ligature component count over all rules; always a natural number. *)
 (* The same over the indexed image: a stored descriptor is bound to it once per call; a child outside
    it (never a validated table) is logged and read as an invalid child / the count 0. *)

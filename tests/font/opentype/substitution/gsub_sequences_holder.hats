@@ -1,11 +1,37 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/substitution/gsub_sequences.sats"
 staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 staload "font/opentype/substitution/gsub_sequences_holder.sats"
+
+(* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
+fun gsub_sequences_validated{n,m:nat}{kind:int}(
+    b: !BufN(n),
+    info: GsubSequenceInfoOf(m),
+    domain: GsubSequenceDomain(kind),
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) =
+    if info.image <= bufn_capacity(b) then
+        gsub_sequences_validate_in{n,m}(b, info, domain, remaining)
+    else
+        Some_vt(ot_error(OtBounds(), info.span))
+
+fun gsub_sequences_validate{kind:int}(
+    b: !Buf,
+    info: GsubSequenceInfo,
+    domain: GsubSequenceDomain(kind),
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) = let
+    val () = buf_index_borrow(b)
+    val r = gsub_sequences_validated(b, info, domain, remaining)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
 
 fun gsub_sequences_parse{kind:int}{nb:nat}(
     b: !BufN(nb),
