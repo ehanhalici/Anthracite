@@ -24,23 +24,23 @@ staload "foundation/pixel.sats"
 #include "foundation/quotient.hats"
 
 (* The face's units per em as a divisor: 1 when the face states none. *)
-fun divisor(units: SfntUnits): [d:pos | d <= 16384] int(d) = if units > 0 then units else 1
+fn divisor(units: SfntUnits):<> [d:pos | d <= 16384] int(d) = if units > 0 then units else 1
 
 (* A line of the face, ascender - descender + line gap, in font units: three metrics of 16 bits. *)
-fun line_span(
+fn line_span(
     asc: SfntMetric,
     desc: SfntMetric,
     lgap: SfntMetric
-): [s:int | ~98303 <= s; s <= 98302] int(s) = asc - desc + lgap
+):<> [s:int | ~98303 <= s; s <= 98302] int(s) = asc - desc + lgap
 
 (* The line metrics of a size, in pixels: a metric of the face (|m| <= 98303 font units) times the
    size (<= FONT_PX_MAX) over the units per em is at most 98303 * 96 pixels, a screen coordinate.
    A negative product truncates toward 0, so it reads as no height (the callers' floor applies). *)
-fun scaled_metric{m:nat | m <= 98303}{s:int | ~m <= s; s <= m}(
+fn scaled_metric{m:nat | m <= 98303}{s:int | ~m <= s; s <= m}(
     metric: int(s),
     px: FontPx,
     units: SfntUnits
-): [h:int | h <= 9437088] int(h) = let
+):<1> [h:int | h <= 9437088] int(h) = let
     val (pf | numer) = arith_mul_bounded{98303,FONT_PX_MAX}(metric, px)
     prval () = arith_mul_bound_lemma{98303,FONT_PX_MAX}(pf)
 in
@@ -50,19 +50,19 @@ in
         quotient(numer, divisor(units))
 end
 
-fun ttf_line_height(
+fn ttf_line_height(
     px: FontPx,
     units: SfntUnits,
     asc: SfntMetric,
     desc: SfntMetric,
     lgap: SfntMetric
-): PxNat = let
+):<1> PxNat = let
     val lh0 = scaled_metric{98303}(line_span(asc, desc, lgap), px, units)
 in
     if lh0 < 12 then 12 else lh0
 end
 
-fun ttf_ascent_px(px: FontPx, units: SfntUnits, asc: SfntMetric): PxNat = let
+fn ttf_ascent_px(px: FontPx, units: SfntUnits, asc: SfntMetric):<1> PxNat = let
     val ap = scaled_metric{98303}(asc, px, units)
 in
     if ap > 0 then ap else 12
@@ -87,7 +87,7 @@ end
 
 (* The line height of a size from the face's metrics: two pixels more than the size when the face
    states no units per em. *)
-fun line_of(f: !Font, px: FontPx): [h:int | h <= 9437088] int(h) = let
+fn line_of(f: !Font, px: FontPx):<1> [h:int | h <= 9437088] int(h) = let
     val units = font_get_units(f)
 in
     if units > 0 then
@@ -100,14 +100,14 @@ in
         px + 2
 end
 
-fun scaled_line_h(f: !Font, px: FontPx): PxNat = let
+fn scaled_line_h(f: !Font, px: FontPx):<1> PxNat = let
     val lh0 = line_of(f, px)
 in
     if lh0 < px then px else lh0
 end
 
 (* The ascender of a size: two pixels less than the size when the face states no units per em. *)
-fun ascent_of(f: !Font, px: FontPx): [a:int | a <= 9437088] int(a) = let
+fn ascent_of(f: !Font, px: FontPx):<1> [a:int | a <= 9437088] int(a) = let
     val units = font_get_units(f)
 in
     if units > 0 then
@@ -116,14 +116,14 @@ in
         px - 2
 end
 
-fun scaled_asc_px(f: !Font, px: FontPx): [a:pos | a <= 9437088] int(a) = let
+fn scaled_asc_px(f: !Font, px: FontPx):<1> [a:pos | a <= 9437088] int(a) = let
     val ap = ascent_of(f, px)
 in
     if ap > 0 then ap else 12
 end
 
 (* The configured or zoomed size: below 8 is 8, above 80 is 80. *)
-fun configured_px{i:int}(p: int(i)): [n:int | 8 <= n; n <= 80] int(n) =
+fn configured_px{i:int}(p: int(i)):<> [n:int | 8 <= n; n <= 80] int(n) =
     if p < 8 then 8 else if p > 80 then 80 else p
 
 (* The configured or zoomed size is parsed once, here. *)

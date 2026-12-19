@@ -14,7 +14,7 @@ staload "data_font/resources/font_embedded_c.sats"
 
 (* The table size is a build-time constant. A count that is negative or past EMBEDDED_FONTS_MAX is
    rejected visibly (the negative_count line, whichever side it is out on) and read as no faces. *)
-fun count_refused(): int(0) = let
+fn count_refused():<1> int(0) = let
     val () = println!("event=embedded_font_count status=rejected reason=negative_count")
 in
     0
@@ -43,7 +43,7 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     rem: int(n),
     face_ref: string,
     index: int(i)
-): [r:int | r >= ~1] int(r) =
+):<1> [r:int | r >= ~1] int(r) =
     if rem = 0 then
         ~1
     else if ieq(c_strcmp(embedded_ref_at_c(index), face_ref), 0) then
@@ -53,7 +53,7 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
 
 implement embedded_font_find(face_ref) = find_from(embedded_font_count(), face_ref, 0)
 
-fun copy_face(index: int): TextFileResult = let
+fn copy_face(index: int):<1> TextFileResult = let
     val size = airlock_int(embedded_bytes_at_c(index))
 in
     if size >= 0 then let

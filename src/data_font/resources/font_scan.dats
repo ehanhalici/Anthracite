@@ -32,12 +32,12 @@ typedef Crossings = [c:nat | c <= 250] int(c)
 (* The crossing of the edge with the sub-scanline y_sub (y0 <> y1 and the line lies between
    them). The differences are taken in doubles: both ends are exact in a double, so the
    difference is the int one whenever that does not overflow. *)
-fun collect_cross{c:nat | c < 250}{e:nat | e < EDGE_CAP}(
+fn collect_cross{c:nat | c < 250}{e:nat | e < EDGE_CAP}(
     f: !Font,
     y_sub: int,
     e: int(e),
     nc: int(c)
-): Crossings = let
+):<1> Crossings = let
     val y0 = edge_get(f, e, 1)
     val y1 = edge_get(f, e, 3)
     val x0 = edge_get(f, e, 0)
@@ -51,12 +51,12 @@ in
     nc + 1
 end
 
-fun cross_step{c:nat | c < 250}{e:nat | e < EDGE_CAP}(
+fn cross_step{c:nat | c < 250}{e:nat | e < EDGE_CAP}(
     f: !Font,
     y_sub: int,
     e: int(e),
     nc: int(c)
-): Crossings = let
+):<1> Crossings = let
     val y0 = edge_get(f, e, 1)
     val y1 = edge_get(f, e, 3)
     val hit = (y0 <= y_sub andalso y1 > y_sub) orelse (y1 <= y_sub andalso y0 > y_sub)
@@ -76,7 +76,7 @@ fun collect_walk{k,e,c:nat | e + k <= EDGE_CAP; c <= 250} .<k>. (
     y_sub: int,
     e: int(e),
     nc: int(c)
-): Crossings =
+):<1> Crossings =
     if left = 0 then
         nc
     else if nc >= MAX_ROW_CROSSINGS then
@@ -85,7 +85,7 @@ fun collect_walk{k,e,c:nat | e + k <= EDGE_CAP; c <= 250} .<k>. (
         collect_walk(left - 1, f, y_sub, e + 1, cross_step(f, y_sub, e, nc))
 
 (* The swap bubbles cell i down; cells 2i and 2i+1 stay below the 512-word table. *)
-fun cross_swap{i:nat | i <= 250} .<i>. (f: !Font, i: int(i)): void =
+fun cross_swap{i:nat | i <= 250} .<i>. (f: !Font, i: int(i)):<!wrt> void =
     if i = 0 then
         ()
     else let
@@ -106,7 +106,7 @@ fun cross_swap{i:nat | i <= 250} .<i>. (f: !Font, i: int(i)): void =
         end
     end
 
-fun cross_sort_walk{k,i:nat | i + k <= 251} .<k>. (left: int(k), f: !Font, i: int(i)): void =
+fun cross_sort_walk{k,i:nat | i + k <= 251} .<k>. (left: int(k), f: !Font, i: int(i)):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -115,7 +115,7 @@ fun cross_sort_walk{k,i:nat | i + k <= 251} .<k>. (left: int(k), f: !Font, i: in
         cross_sort_walk(left - 1, f, i + 1)
     end
 
-fun cross_sort(f: !Font, n: Crossings): void =
+fn cross_sort(f: !Font, n: Crossings):<!wrt> void =
     if n <= 1 then
         ()
     else
@@ -123,12 +123,12 @@ fun cross_sort(f: !Font, n: Crossings): void =
 
 (* Spans lie inside the glyph box [0, bw): a pixel of the span takes amt of coverage, at most 64.
    The caller proves px < bw and 0 < amt, so no pixel is clipped and no empty amount is dropped. *)
-fun add_cov_px{px,w,amt:nat | px < w; w <= 1024; 0 < amt; amt <= 16384}(
+fn add_cov_px{px,w,amt:nat | px < w; w <= 1024; 0 < amt; amt <= 16384}(
     f: !Font,
     px: int(px),
     bw: int(w),
     amt: int(amt)
-): void = let
+):<!wrt> void = let
     val sum = cov_get(f, px) + amt
 in
     cov_set(f, px, if sum < 64 then sum else 64)
@@ -139,7 +139,7 @@ fun fill_mid_cov{n,px,w:nat | px + n <= w; w <= 1024} .<n>. (
     f: !Font,
     px: int(px),
     bw: int(w)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -151,12 +151,12 @@ fun fill_mid_cov{n,px,w:nat | px + n <= w; w <= 1024} .<n>. (
 (* The pixels from px0 to px1 of one span [a, b) in sixteenths, a < b <= 16 bw: the first and
    last pixel take their part, the pixels between take a whole pixel each. px0 < px1 holds
    here, so no pixel is out of the box and no part is empty. *)
-fun paint_span_pixels{a,b,w:nat | a < b; b <= 16 * w; w <= 1024}(
+fn paint_span_pixels{a,b,w:nat | a < b; b <= 16 * w; w <= 1024}(
     f: !Font,
     bw: int(w),
     a: int(a),
     b: int(b)
-): void = let
+):<!wrt> void = let
     val px0 = a / SUBPIX_SCALE
     val px1 = (b - 1) / SUBPIX_SCALE
 in
@@ -174,18 +174,18 @@ end
 
 (* The span [a, b) in sixteenths of the box [0, bw), once both ends are inside it on the left
    (a >= 0) and on the right (b <= 16 bw): empty or reversed, it paints nothing. *)
-fun paint_clipped{a,b,w:int | a >= 0; b <= 16 * w; w <= 1024; w >= 0}(
+fn paint_clipped{a,b,w:int | a >= 0; b <= 16 * w; w <= 1024; w >= 0}(
     f: !Font,
     bw: int(w),
     a: int(a),
     b: int(b)
-): void =
+):<!wrt> void =
     if a < b then
         paint_span_pixels(f, bw, a, b)
     else
         ()
 
-fun paint_from{a,w:nat | w <= 1024}(f: !Font, bw: int(w), a: int(a), cur_x: I32): void = let
+fn paint_from{a,w:nat | w <= 1024}(f: !Font, bw: int(w), a: int(a), cur_x: I32):<!wrt> void = let
     val edge = bw * SUBPIX_SCALE
 in
     if cur_x < edge then
@@ -196,7 +196,7 @@ end
 
 (* The span between two crossings, clipped to the glyph box: a span starting off-screen draws
    from pixel 0 and one ending past the box stops at its edge. *)
-fun paint_sub_span{w:nat | w <= 1024}(f: !Font, bw: int(w), prev_x: I32, cur_x: I32): void =
+fn paint_sub_span{w:nat | w <= 1024}(f: !Font, bw: int(w), prev_x: I32, cur_x: I32):<!wrt> void =
     if prev_x < 0 then
         paint_from(f, bw, 0, cur_x)
     else
@@ -210,7 +210,7 @@ fun wind_sub_walk{k,i:nat | i + k <= 250}{w:nat | w <= 1024} .<k>. (
     i: int(i),
     w: int,
     prev: I32
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -225,7 +225,11 @@ fun wind_sub_walk{k,i:nat | i + k <= 250}{w:nat | w <= 1024} .<k>. (
         wind_sub_walk(left - 1, f, bw, i + 1, saturating_sum(w, d), x)
     end
 
-fun zero_row_cov{n,i:nat | i + n <= COVERAGE_CAP} .<n>. (left: int(n), f: !Font, px: int(i)): void =
+fun zero_row_cov{n,i:nat | i + n <= COVERAGE_CAP} .<n>. (
+    left: int(n),
+    f: !Font,
+    px: int(i)
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -240,7 +244,7 @@ fun scan_sub_lines
     {w:nat | w <= 1024}
     {ne:nat | ne <= EDGE_CAP}
     .<n>.
-(left: int(n), f: !Font, bw: int(w), py: int(py), sy: int(sy), ne: int(ne)): void =
+(left: int(n), f: !Font, bw: int(w), py: int(py), sy: int(sy), ne: int(ne)):<1> void =
     if left = 0 then
         ()
     else let
@@ -253,7 +257,7 @@ fun scan_sub_lines
     end
 
 (* Small sizes (18 px and below) boost a partly covered pixel a little: a0 + a0 (255 - a0) / 640. *)
-fun boost_alpha{a:nat | a <= 255}(a0: int(a)): [r:nat | r <= 255] int(r) = let
+fn boost_alpha{a:nat | a <= 255}(a0: int(a)):<> [r:nat | r <= 255] int(r) = let
     val [p:int] (pf | prod) = arith_mul_bounded{255,255}(a0, 255 - a0)
     prval () = mul_nat_nat_nat(pf)
     val boosted = a0 + prod / 640
@@ -261,7 +265,7 @@ in
     if boosted < 255 then boosted else 255
 end
 
-fun alpha_of{a:nat | a <= 255}(f: !Font, a0: int(a)): [r:nat | r <= 255] int(r) =
+fn alpha_of{a:nat | a <= 255}(f: !Font, a0: int(a)):<> [r:nat | r <= 255] int(r) =
     if font_get_px(f) > 18 then
         a0
     else if a0 > 0 then
@@ -270,7 +274,7 @@ fun alpha_of{a:nat | a <= 255}(f: !Font, a0: int(a)): [r:nat | r <= 255] int(r) 
         a0
 
 (* The coverage of a pixel (a byte, at most 64 in practice) as an alpha of 0..255. *)
-fun cov_to_alpha{c:nat | c < 256}(f: !Font, cov_val: int(c)): [a:nat | a <= 255] int(a) = let
+fn cov_to_alpha{c:nat | c < 256}(f: !Font, cov_val: int(c)):<> [a:nat | a <= 255] int(a) = let
     val q = (cov_val * 255 + 32) / 64
 in
     if q < 255 then
@@ -285,7 +289,15 @@ fun emit_row_to_atlas
     {n,px:nat}
     {x0,y0,py,w:nat | px + n <= w; x0 + w <= 1024; y0 + py < 1024; w <= 1024}
     .<n>.
-(left: int(n), f: !Font, x0: int(x0), y0: int(y0), py: int(py), px: int(px), w: int(w)): void =
+(
+    left: int(n),
+    f: !Font,
+    x0: int(x0),
+    y0: int(y0),
+    py: int(py),
+    px: int(px),
+    w: int(w)
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -309,7 +321,7 @@ fun scan_atlas_rows
     bh: int(h),
     py: int(py),
     ne: int(ne)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

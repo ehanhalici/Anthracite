@@ -8,7 +8,7 @@ fun document_scaled{v:int | ~32768 <= v; v <= 32768}(
     value: int(v),
     px: FontPx,
     units: SfntFaceUnits
-): [h:nat | h <= FACE_METRIC_MAX] int(h) =
+):<1> [h:nat | h <= FACE_METRIC_MAX] int(h) =
     if value < 0 then let
         val () = println!(
             "event=font_document_metrics status=rejected reason=negative_face_metric value=",
@@ -31,7 +31,10 @@ typedef DocumentFace(m:int,s:int) = [a,d,h:nat | a <= m; d <= m; a + d <= s; h <
     height = int(h)
 }
 
-fun document_face(info: SfntMetadata, px: FontPx): DocumentFace(FACE_METRIC_MAX, FACE_METRICS_MAX) =
+fun document_face(
+    info: SfntMetadata,
+    px: FontPx
+):<1> DocumentFace(FACE_METRIC_MAX, FACE_METRICS_MAX) =
     if not(info.present) then
         @{ascent = 0, descent = 0, height = 0}
     else let
@@ -47,7 +50,7 @@ fun document_base(
     p: DocumentFace(FACE_METRIC_MAX, FACE_METRICS_MAX),
     asc: PxNat,
     height: PxNat
-): DocumentFace(PX_MAX, PX_MAX) =
+):<!ntm> DocumentFace(PX_MAX, PX_MAX) =
     if p.height > 0 then
         p
     else

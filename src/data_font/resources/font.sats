@@ -50,27 +50,27 @@ stadef EMBEDDED_FONTS_MAX = 67108863
 
 absviewtype Font = ptr
 
-fun font_open(): Font
-fun font_free(f: Font): void
-fun font_release(slot: Option_vt(Font)): void
+fun font_open():<1> Font
+fun font_free(f: Font):<1> void
+fun font_release(slot: Option_vt(Font)):<1> void
 (* One more of k in the work this Font's thread counted (foundation/work_tally.sats). *)
-fun font_count(f: !Font, k: WorkCount): void
+fun font_count(f: !Font, k: WorkCount):<!wrt> void
 (* The counted work, the Font's tally left empty: the shell publishes it
    (core_runtime/work_publish.sats). *)
-fun font_tally_take(f: !Font): WorkTally
+fun font_tally_take(f: !Font):<!wrt> WorkTally
 (* One more report of the work on this Font's thread; the reports in the order they were made,
    the Font left with none (the shell logs them, core_runtime/work_publish.sats). *)
-fun font_report(f: !Font, x: WorkReport): void
-fun font_reports_take(f: !Font): WorkReports
+fun font_report(f: !Font, x: WorkReport):<!wrt> void
+fun font_reports_take(f: !Font):<1> WorkReports
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (font_face_need is None), a file face is the shell's answer to font_face_need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
    unreadable is not loaded (false). *)
-fun font_face_need(path: string, primary: bool): Option_vt(Need(nk_file))
+fun font_face_need(path: string, primary: bool):<1> Option_vt(Need(nk_file))
 (* font_face_need with the window fixed: the primary face is read up to FACE_FILE_MAX_BYTES, any
    other face up to the read limit. The flag version stays for its caller in the shell. *)
-fun font_face_need_primary(path: string): Option_vt(Need(nk_file))
-fun font_face_need_fallback(path: string): Option_vt(Need(nk_file))
+fun font_face_need_primary(path: string):<1> Option_vt(Need(nk_file))
+fun font_face_need_fallback(path: string):<1> Option_vt(Need(nk_file))
 
 typedef FaceUse = @{
     used = bool,
@@ -78,10 +78,10 @@ typedef FaceUse = @{
     bind = SfntBind
 }
 
-fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
-fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
-fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
-fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
+fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
+fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
+fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
+fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
 (* A style face of the loaded primary face. It is taken only when its glyphs are the primary's
    (the same glyph count and units per em); loading another primary face drops it. *)
 fun font_use_style_face(
@@ -89,17 +89,17 @@ fun font_use_style_face(
     face: StyleFace,
     path: string,
     file: Option_vt(Answer(nk_file))
-): FaceUse
-fun font_has_style_face(f: !Font, face: StyleFace): bool
+):<1> FaceUse
+fun font_has_style_face(f: !Font, face: StyleFace):<!ntm> bool
 
 (* The build's default embedded face (IBM Plex Mono Regular) with its embedded style faces, then
    any other embedded face (without style faces); false when none loads (the shell then asks
    fontconfig). A style face that does not load leaves its style to the regular face. *)
-fun font_load_embedded_default(f: !Font): FaceUse
+fun font_load_embedded_default(f: !Font):<1> FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
-fun font_has_fallback(f: !Font): bool
-fun font_has_ttf(f: !Font): Toggle
-fun font_set_px(f: !Font, px: int): void
+fun font_has_fallback(f: !Font):<1> bool
+fun font_has_ttf(f: !Font):<> Toggle
+fun font_set_px(f: !Font, px: int):<1> void
 
 (* A pixel size: at most FONT_PX_MAX. The sizes a Font is set to come from font_set_px (8..80, the
    configured and zoomed size) and from the scaled draws (1..96); a size read back from outside the
@@ -107,24 +107,24 @@ fun font_set_px(f: !Font, px: int): void
 stadef FONT_PX_MAX = 96
 typedef FontPx = [n:nat | n <= FONT_PX_MAX] int(n)
 
-fun font_get_px(f: !Font): FontPx
+fun font_get_px(f: !Font):<> FontPx
 (* A size outside 0..FONT_PX_MAX is rejected visibly (event=font_set_px_val) and the stored size
    stays. *)
-fun font_set_px_val(f: !Font, v: int): void
+fun font_set_px_val(f: !Font, v: int):<1> void
 (* A size already in range. *)
-fun font_set_px_of(f: !Font, v: FontPx): void
+fun font_set_px_of(f: !Font, v: FontPx):<!wrt> void
 (* Line height and ascender in pixels, as the metric setters compute them from the size and the
    face's metrics: screen coordinates. *)
-fun font_line_h(f: !Font): PxNat
-fun font_asc(f: !Font): PxNat
-fun font_tex(f: !Font): uint
+fun font_line_h(f: !Font):<> PxNat
+fun font_asc(f: !Font):<> PxNat
+fun font_tex(f: !Font):<> uint
 
 (* The atlas is a square of FONT_ATLAS_SIDE pixels, fixed when the Font is opened (no writer of
    its size exists). *)
 stadef FONT_ATLAS_SIDE = 1024
 
-fun font_atlas_w(f: !Font): int(FONT_ATLAS_SIDE)
-fun font_atlas_h(f: !Font): int(FONT_ATLAS_SIDE)
+fun font_atlas_w(f: !Font):<> int(FONT_ATLAS_SIDE)
+fun font_atlas_h(f: !Font):<> int(FONT_ATLAS_SIDE)
 (* Lists the embedded faces in name order. paths holds "embedded:<name>" references,
    names the bare face names; meta has four words per face: path offset and bytes,
    name offset and bytes. *)
@@ -133,10 +133,10 @@ fun font_list_embedded(
     names: &Buf >> _,
     meta: &Buf >> _,
     cnt: &int >> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
-): void
+):<1> void
 (* 1 when every self check passed, 0 otherwise. *)
-fun font_selftest(r: !Rend): [r:int | r >= 0; r <= 1] int(r)
+fun font_selftest(r: !Rend):<1> [r:int | r >= 0; r <= 1] int(r)
 (* Which face files the Font was loaded from (0 = none yet). Appends copies of
    the primary and fallback paths (empty when unset). *)
-fun font_source_id(f: !Font): [n:nat] int(n)
-fun font_source_paths(f: !Font, primary: &Buf >> _, fallback: &Buf >> _): void
+fun font_source_id(f: !Font):<> [n:nat] int(n)
+fun font_source_paths(f: !Font, primary: &Buf >> _, fallback: &Buf >> _):<1> void

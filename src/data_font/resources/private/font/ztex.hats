@@ -1,11 +1,11 @@
-fun ztex(): uint = u_zero()
+fun ztex():<1> uint = u_zero()
 
 (* The words are cleared one by one: 4*i+4 <= c holds from the invariant i + r = c/4. *)
 fun zero_words{c:nat | c <= SZ_MAX}{i,r:nat | 4 * (i + r) <= c} .<r>. (
     b: !BufN(c),
     i: int(i),
     r: int(r)
-): void =
+):<!wrt> void =
     if r = 0 then
         ()
     else let
@@ -84,12 +84,12 @@ implement font_open() =
         reports = WorkReportsNil()
     })
 
-fun release_fallback(file: Option_vt(Buf)): void =
+fun release_fallback(file: Option_vt(Buf)):<1> void =
     case+ file of
     | ~None_vt() => ()
     | ~Some_vt(b) => buf_free(b)
 
-fun release_style(held: Option_vt(StyleFace_)): void =
+fun release_style(held: Option_vt(StyleFace_)):<1> void =
     case+ held of
     | ~None_vt() => ()
     | ~Some_vt(face) => let
@@ -197,7 +197,7 @@ implement f_registry(f) =
             value
         end
 
-fun present_units(m: SfntMetadata): SfntUnits = if m.present then m.info.units else 0
+fun present_units(m: SfntMetadata):<!ntm> SfntUnits = if m.present then m.info.units else 0
 
 (* The face counts are read from the installed face (0 for none): one source of truth that
    moves with the face when a fallback is swapped in. The units per em of an absent face read 0

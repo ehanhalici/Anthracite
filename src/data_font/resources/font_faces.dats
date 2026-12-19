@@ -27,7 +27,7 @@ staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_metrics.sats"
 
 (* The vertical metrics of the primary face; its counts and tables are read from its info. *)
-fun install_face_metrics(f: !Font, info: SfntInfo): void = let
+fn install_face_metrics(f: !Font, info: SfntInfo):<!wrt> void = let
     val () = font_set_ascender(f, info.ascender)
     val () = font_set_descender(f, info.descender)
 in
@@ -35,7 +35,7 @@ in
 end
 
 (* The note of a refused face: the directory's own, else the one the TTC unpack left. *)
-fun face_refused(error: SfntError, note: SfntNote): FaceUse =
+fn face_refused(error: SfntError, note: SfntNote):<> FaceUse =
     case+ error.note of
     | SfntNoteNone() => @{used = false, note = note, bind = SfntBindAccepted()}
     | SfntNoteDirectoryHeaderOutsideFile() => @{
@@ -51,12 +51,12 @@ fun face_refused(error: SfntError, note: SfntNote): FaceUse =
             bind = SfntBindAccepted()
         }
 
-fun face_used(note: SfntNote, bind: SfntBind): FaceUse = @{used = true, note = note, bind = bind}
+fn face_used(note: SfntNote, bind: SfntBind):<> FaceUse = @{used = true, note = note, bind = bind}
 
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
 
-fun face_need{l:int}(path: string, limit: int(l)): Option_vt(Need(nk_file)) =
+fn face_need{l:int}(path: string, limit: int(l)):<1> Option_vt(Need(nk_file)) =
     if embedded_font_is_ref(path) then
         None_vt()
     else
@@ -72,7 +72,7 @@ implement font_face_need(path, primary) =
     else
         font_face_need_fallback(path)
 
-fun file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
+fn file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     case+ file of
     | ~None_vt() => RejectedSfnt(SfntIo(~1))
     | ~Some_vt(a) =>
@@ -92,7 +92,7 @@ fun file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
                 note
             )
 
-fun open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
+fn open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     if embedded_font_is_ref(path) then let
         val () = (
             case+ file of
@@ -108,7 +108,7 @@ fun open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote): 
 
 (* A primary face file holds more than FACE_FILE_MIN_BYTES and at most FACE_FILE_MAX_BYTES
    (the read refuses a larger one). *)
-fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool =
+fn face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))):<1> bool =
     if embedded_font_is_ref(path) then
         true
     else
@@ -125,7 +125,7 @@ fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool 
                 | FileRejected(e) => false
 
 (* Glyphs drawn before a face came in are drawn again. *)
-fun drop_drawn_glyphs(f: !Font): void = let
+fn drop_drawn_glyphs(f: !Font):<1> void = let
     val () = clear_atlas(f)
     val () = clear_cache(f)
 in
@@ -133,14 +133,14 @@ in
 end
 
 (* Only the fallback's path is noted: another thread opens it again (font_source_paths). *)
-fun install_side(
+fn install_side(
     f: !Font,
     side: SideFace,
     path: string,
     b: Buf,
     info: SfntInfo,
     loca: SfntLoca
-): SfntBind =
+):<1> SfntBind =
     case+ side of
     | SideFallback() => let
             val bind = install_fallback(f, b, info, loca)
@@ -151,12 +151,12 @@ fun install_side(
     | SideSymbol() => install_symbol(f, b, info, loca)
     | SideEmoji() => install_emoji(f, b, info, loca)
 
-fun use_side_face(
+fn use_side_face(
     f: !Font,
     side: SideFace,
     path: string,
     file: Option_vt(Answer(nk_file))
-): FaceUse = let
+):<1> FaceUse = let
     var note = SfntNoteNone()
 in
     case+ open_face(path, file, note) of
@@ -199,7 +199,7 @@ end
    shell asks (core_runtime/text_engine_startup: workspace_system_fallback). *)
 implement font_has_fallback(f) = font_has_fb(f)
 
-fun fit_px_after_load(f: !Font): void = let
+fn fit_px_after_load(f: !Font):<1> void = let
     val cur_px = font_get_px(f)
     val px_val = if cur_px >= 8 then cur_px else 18
     val () = font_set_px_of(f, 0)
@@ -207,7 +207,7 @@ in
     font_set_px(f, px_val)
 end
 
-fun commit_font(f: !Font, face: SfntFace): SfntBind = let
+fn commit_font(f: !Font, face: SfntFace):<1> SfntBind = let
     val+ ~SfntFace(b, info, loca) = face
     (* The style faces belong to the face being replaced. *)
     val () = drop_style_faces(f)

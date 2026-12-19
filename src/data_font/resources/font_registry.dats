@@ -13,7 +13,7 @@ staload "data_font/resources/font_registry.sats"
    as every generation counter does (ids are only compared between live fonts). *)
 (* The stored counter starts at 0 and only ever holds ids this function returned, so it is never
    negative; a negative value is rejected visibly and numbering restarts at 1. *)
-fun next_id(current: int): [n:pos] int(n) = let
+fn next_id(current: int):<1> [n:pos] int(n) = let
     val c = airlock_int(current)
 in
     if c >= SIGNED_INT_MAX_VALUE then

@@ -9,13 +9,13 @@ staload "data_font/resources/font.sats"
 macdef EMBEDDED_FONTS_MAX_VALUE = 67108863
 
 (* Number of faces in the table; fixed when the executable is built. *)
-fun embedded_font_count(): [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
+fun embedded_font_count():<1> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
 (* The reference and the bare name of face index: the table's own strings, with their length. *)
-fun embedded_font_ref(index: int): [n:nat] string(n)
-fun embedded_font_name(index: int): [n:nat] string(n)
-fun embedded_font_default_ref(): string
-fun embedded_font_is_ref(path: string): bool
+fun embedded_font_ref(index: int):<> [n:nat] string(n)
+fun embedded_font_name(index: int):<> [n:nat] string(n)
+fun embedded_font_default_ref():<> string
+fun embedded_font_is_ref(path: string):<> bool
 (* Table index of face_ref: >= 0 when found, ~1 when no embedded face has that reference. *)
-fun embedded_font_find(face_ref: string): [r:int | r >= ~1] int(r)
+fun embedded_font_find(face_ref: string):<1> [r:int | r >= ~1] int(r)
 (* Copies the face image into an owned buffer. *)
-fun embedded_font_read(face_ref: string): TextFileResult
+fun embedded_font_read(face_ref: string):<1> TextFileResult

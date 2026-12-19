@@ -49,7 +49,7 @@ fun edge_store{n:nat | n < EDGE_CAP}(
     y0: int,
     x1: int,
     y1: int
-): void =
+):<!ntm,!wrt> void =
     case+ f of
     | @FONT(s) => let
             val b = n * 4
@@ -106,7 +106,7 @@ fun component_in{c,n,o,l,p,g:nat | o + l <= n; p <= l}(
     l: int(l),
     p: int(p),
     glyphs: int(g)
-): ComponentReadOf(p, l) = let
+):<1> ComponentReadOf(p, l) = let
     val len = bufn_len(b)
 in
     if n = len then
@@ -232,7 +232,7 @@ fun upload_rect{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     y: int(y),
     w: int(w),
     h: int(h)
-): void = let
+):<1> void = let
     val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
     val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 1024)
     val () = rend_tex_sub_bufn(r, tex, x, y, w, h, a, y * 1024 + x)

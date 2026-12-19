@@ -24,18 +24,18 @@ staload "data_text/source/text_source.sats"
 (* Embedded face listing and default selection. *)
 staload "data_font/resources/private/font_catalog.sats"
 
-fun buf_append_str{n:nat}(b: &Buf >> _, s: string(n)): void =
+fn buf_append_str{n:nat}(b: &Buf >> _, s: string(n)):<1> void =
     buf_append(b, c_str_ptr(s), sz2i(string1_length(s)))
 
 (* Record i occupies words 4i .. 4i+3 of meta: 16*i+16 <= c proves all four offsets. *)
-fun meta_words{c,i:nat | 16 * i + 16 <= c; c <= SZ_MAX}(
+fn meta_words{c,i:nat | 16 * i + 16 <= c; c <= SZ_MAX}(
     meta: !BufN(c),
     i: int(i),
     poff: int,
     plen: int,
     noff: int,
     nlen: int
-): void = let
+):<!wrt> void = let
     val () = bufn_set32(meta, 4 * i, poff)
     val () = bufn_set32(meta, 4 * i + 1, plen)
     val () = bufn_set32(meta, 4 * i + 2, noff)
@@ -45,14 +45,14 @@ end
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. The table grows to hold
    16 bytes for each of the i + 1 records first; bufn_reserve states the capacity it reached. *)
-fun meta_put{i:nat | i < EMBEDDED_FONTS_MAX}(
+fn meta_put{i:nat | i < EMBEDDED_FONTS_MAX}(
     meta: &Buf >> _,
     i: int(i),
     poff: int,
     plen: int,
     noff: int,
     nlen: int
-): void = let
+):<1> void = let
     val () = buf_index_var(meta)
     val () = bufn_reserve(meta, (i + 1) * META_RECORD_BYTES)
     val () = meta_words(meta, i, poff, plen, noff, nlen)
@@ -60,12 +60,12 @@ in
     buf_unindex_var(meta)
 end
 
-fun list_one{i:nat | i < EMBEDDED_FONTS_MAX}(
+fn list_one{i:nat | i < EMBEDDED_FONTS_MAX}(
     index: int(i),
     paths: &Buf >> _,
     names: &Buf >> _,
     meta: &Buf >> _
-): void = let
+):<1> void = let
     val face_ref = embedded_font_ref(index)
     val name = embedded_font_name(index)
     val poff = buf_len(paths)
@@ -83,7 +83,7 @@ fun list_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     paths: &Buf >> _,
     names: &Buf >> _,
     meta: &Buf >> _
-): void =
+):<1> void =
     if rem = 0 then
         ()
     else let
@@ -108,7 +108,7 @@ fun load_embedded_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     f: !Font,
     index: int(i),
     last: FaceUse
-): FaceUse =
+):<1> FaceUse =
     if rem = 0 then
         last
     else let
@@ -121,7 +121,7 @@ fun load_embedded_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     end
 
 (* The style faces of the default face, embedded beside it (cmake/EmbeddedFonts.cmake). *)
-fun style_face_ref(face: StyleFace): string =
+fn style_face_ref(face: StyleFace):<> string =
     case+ face of
     | StyleFaceStrong() => "embedded:IBMPlexMono-SemiBold"
     | StyleFaceItalic() => "embedded:IBMPlexMono-LightItalic"
@@ -129,14 +129,14 @@ fun style_face_ref(face: StyleFace): string =
 
 (* A style face that does not load leaves its style to the regular face (font_has_style_face
    tells). *)
-fun load_style(f: !Font, face: StyleFace): void = let
+fn load_style(f: !Font, face: StyleFace):<1> void = let
     val use = font_use_style_face(f, face, style_face_ref(face), None_vt())
 in
     ()
 end
 
 (* The build-time default face with its style faces first, then any other embedded face. *)
-fun load_embedded_default(f: !Font): FaceUse = let
+fn load_embedded_default(f: !Font):<1> FaceUse = let
     val use = font_use_face(f, embedded_font_default_ref(), None_vt())
 in
     if use.used then let

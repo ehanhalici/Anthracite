@@ -32,7 +32,7 @@ fun atlas_cols{k,c,x,w,y,a:nat | c + k <= w; x + w <= 1024; y < 1024; a <= 255 *
     w: int(w),
     row: int(y),
     a: int(a)
-): [s:nat | s <= 255 * w] int(s) =
+):<> [s:nat | s <= 255 * w] int(s) =
     if left = 0 then
         a
     else
@@ -51,7 +51,7 @@ fun atlas_sum_rows
     h: int(h),
     row: int(r),
     acc: int(acc)
-): [s:nat | s <= 261120 * h] int(s) =
+):<> [s:nat | s <= 261120 * h] int(s) =
     if left = 0 then
         acc
     else let
@@ -61,7 +61,7 @@ fun atlas_sum_rows
     end
 
 (* The box is parsed once; one that leaves the atlas sums to 0. *)
-fun atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int): int = let
+fn atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int):<> int = let
     val x = airlock_int(x0)
     and y = airlock_int(y0)
     and w = airlock_int(w0)
@@ -87,13 +87,13 @@ in
         atlas_sum_rows(h, f, x, y, w, h, 0, 0)
 end
 
-fun glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _): int = let
+fn glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _):<1> int = let
     val () = font_glyph(f, r, 65, g)
 in
     atlas_sum(f, g.x0, g.y0, g.bw, g.bh)
 end
 
-fun chk_lower{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
+fn chk_lower{b:nat | b < 256}(b: int(b)):<> [r:nat | r < 256] int(r) =
     if b < 65 then b else if b > 90 then b else b + 32
 
 (* Both names lie inside the table (o + l <= cn, compared once per pair by the caller),
@@ -109,7 +109,7 @@ fun chk_cmp_ci
     o2: int(o2),
     l2: int(l2),
     k: int(k)
-): [r:int | ~1 <= r; r <= 1] int(r) =
+):<> [r:int | ~1 <= r; r <= 1] int(r) =
     if k >= l1 then
         (if k >= l2 then 0 else ~1)
     else if k >= l2 then
@@ -129,13 +129,13 @@ fun chk_cmp_ci
 (* The listing records give the name spans, read from the meta table as words; a span outside
    the names table is a broken listing. A span o + l reaches past the table when o is past it,
    or l is past what is left after o (o + l itself is never formed). *)
-fun chk_names_ordered{cn:nat | cn <= SZ_MAX}(
+fn chk_names_ordered{cn:nat | cn <= SZ_MAX}(
     names: !BufN(cn),
     pno: I32,
     pnl: I32,
     no: I32,
     nl: I32
-): bool = let
+):<> bool = let
     val cap = bufn_capacity(names)
 in
     if pno < 0 then
@@ -162,7 +162,7 @@ end
 fun chk_entries_m
     {n,cn,cm,cnt,i:nat | i + n == cnt; 16 * cnt <= cm; cn <= SZ_MAX; cm <= SZ_MAX}
     .<n>.
-(rem: int(n), names: !BufN(cn), meta: !BufN(cm), i: int(i), cnt: int(cnt)): bool =
+(rem: int(n), names: !BufN(cn), meta: !BufN(cm), i: int(i), cnt: int(cnt)):<> bool =
     if rem = 0 then
         true
     else let
@@ -187,17 +187,17 @@ fun chk_entries_m
 
 (* The listing (possibly empty) is ordered and the default face, when set, is listed. The
    records are checked only when the meta table holds 16 bytes for each: cnt <= cap / 16. *)
-fun embedded_records_ok{cn,cm,c:nat | cn <= SZ_MAX; cm <= SZ_MAX}(
+fn embedded_records_ok{cn,cm,c:nat | cn <= SZ_MAX; cm <= SZ_MAX}(
     names: !BufN(cn),
     meta: !BufN(cm),
     cnt: int(c)
-): bool =
+):<> bool =
     if cnt <= bufn_capacity(meta) / 16 then
         chk_entries_m(cnt, names, meta, 0, cnt)
     else
         false
 
-fun embedded_entries_ok{c:nat}(names: &Buf >> _, meta: &Buf >> _, c: int(c)): bool = let
+fn embedded_entries_ok{c:nat}(names: &Buf >> _, meta: &Buf >> _, c: int(c)):<1> bool = let
     val () = buf_index_var(names)
     val () = buf_index_var(meta)
     val records = embedded_records_ok(names, meta, c)
@@ -209,7 +209,7 @@ in
             orelse ige(embedded_font_find(embedded_font_default_ref()), 0))
 end
 
-fun embedded_listing_selftest(): int = let
+fn embedded_listing_selftest():<1> int = let
     var paths = buf_make(1024)
     var names = buf_make(512)
     var meta = buf_make(256)
@@ -227,7 +227,7 @@ end
    cmake/EmbeddedFonts.cmake) as the primary face of this Font only. *)
 macdef SECOND_FACE_REF = "embedded:IBMPlexMono-SemiBold"
 
-fun second_face_loads(f: !Font): bool = let
+fn second_face_loads(f: !Font):<1> bool = let
     val use = font_use_face(f, SECOND_FACE_REF, None_vt())
 in
     use.used

@@ -41,20 +41,24 @@ implement put_file(f, b) =
    image the offsets were proven in (a window or a CFF span of the installed face). The bytes
    are compared with n once per read; bytes of another length (a face swapped between the
    lookup and the read) are reported and read as 0, never read at a stray offset. *)
-fun file_image_mismatch(): [v:nat | v < 256] int(v) = let
+fun file_image_mismatch():<1> [v:nat | v < 256] int(v) = let
     val () =
         println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
 in
     0
 end
 
-fun file_image_mismatch16(): [v:nat | v <= 65535] int(v) = let
+fun file_image_mismatch16():<1> [v:nat | v <= 65535] int(v) = let
     val _ = file_image_mismatch()
 in
     0
 end
 
-fun image_u8{c,n,p:nat | p < n}(b: !BufN(c), n: int(n), p: int(p)): [v:nat | v < 256] int(v) = let
+fun image_u8{c,n,p:nat | p < n}(
+    b: !BufN(c),
+    n: int(n),
+    p: int(p)
+):<1> [v:nat | v < 256] int(v) = let
     val len = bufn_len(b)
 in
     if n = len then
@@ -67,7 +71,7 @@ fun image_u16{c,n,p:nat | p + 2 <= n; c <= SZ_MAX}(
     b: !BufN(c),
     n: int(n),
     p: int(p)
-): [v:nat | v <= 65535] int(v) = let
+):<1> [v:nat | v <= 65535] int(v) = let
     val len = bufn_len(b)
 in
     if n = len then
@@ -78,14 +82,14 @@ end
 
 (* The signed 32-bit word of two big-endian halves; the high half is the two's complement
    one, so a half of 0x8000 or more is negative. *)
-fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)): I32 =
+fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)):<!ntm> I32 =
     if hi < 32768 then
         hi * 65536 + lo
     else
         (hi - 65536) * 65536 + lo
 
 (* A mismatch reads both halves as 0, each reported like a 16-bit read. *)
-fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(b: !BufN(c), n: int(n), p: int(p)): I32 = let
+fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(b: !BufN(c), n: int(n), p: int(p)):<1> I32 = let
     val len = bufn_len(b)
 in
     if n = len then
@@ -137,7 +141,7 @@ implement font_cff_i32_at(f, n, p) =
             v
         end
 
-fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)): void = let
+fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)):<!ntm,!wrt> void = let
     val () = zero_words(b, 0, 262144)
 in
     bufn_set_len(b, 0)
@@ -175,7 +179,7 @@ implement install_face_tables(f, info, loca) =
             bind
         end
 
-fun{a:vt@ype} trade(x: &a >> _, y: &a >> _): void = let
+fun{a:vt@ype} trade(x: &a >> _, y: &a >> _):<!ntm,!wrt> void = let
     val t = x
     val () = x := y
 in
@@ -195,7 +199,7 @@ fun slot_exchange(
     held_cff_ctx: &SfntCffContext >> _,
     held_dir: &SfntCharMap >> _,
     held_loca: &SfntLoca >> _
-): void =
+):<!ntm,!wrt> void =
     case+ held_file of
     | @Some_vt(source) => let
             val () = trade<Buf>(file, source)
@@ -266,12 +270,12 @@ implement swap_em(f) =
         end
 
 (* The CFF context is built on the font blob, which then moves on to the Font. *)
-fun cff_ctx_of(b: &Buf, info: SfntInfo): SfntCffContext =
+fun cff_ctx_of(b: &Buf, info: SfntInfo):<1> SfntCffContext =
     case+ info.outline of
     | OutlineTrueType() => sfnt_cff_context_empty()
     | OutlineCff() => sfnt_cff_context(b, info)
 
-fun fallback_cff_ctx(b0: Buf, info: SfntInfo): @(SfntCffContext, Buf) = let
+fun fallback_cff_ctx(b0: Buf, info: SfntInfo):<1> @(SfntCffContext, Buf) = let
     var b = b0
     val ctx = cff_ctx_of(b, info)
 in
@@ -292,7 +296,7 @@ fun slot_install(
     b0: Buf,
     info: SfntInfo,
     loca: SfntLoca
-): SfntBind = let
+):<1> SfntBind = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
     val () = font_native_cache_reset(shapes)
     val () = generation := font_native_generation_next(generation)
@@ -410,7 +414,7 @@ fun face_exchange(
     loca: &SfntLoca >> _,
     cff_ctx: &SfntCffContext >> _,
     held: &Option_vt(StyleFace_) >> _
-): void =
+):<!ntm,!wrt> void =
     case+ held of
     | @Some_vt(face) => let
             val () =
@@ -443,25 +447,25 @@ implement swap_style(f, face) =
         end
 
 (* The glyphs of a style face are the primary's when the counts and units per em agree. *)
-fun same_glyphs(primary: SfntMetadata, info: SfntInfo): bool =
+fun same_glyphs(primary: SfntMetadata, info: SfntInfo):<1> bool =
     primary.present
         andalso ieq(primary.info.glyphs, info.glyphs)
         andalso ieq(primary.info.units, info.units)
 
-fun style_built(b0: Buf, info: SfntInfo, loca: SfntLoca): StyleFace_ = let
+fun style_built(b0: Buf, info: SfntInfo, loca: SfntLoca):<1> StyleFace_ = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in
     STYLE_FACE(@{file = b, info = @{present = true, info = info}, loca = loca, cff_ctx = cff_ctx})
 end
 
-fun style_put(held: &Option_vt(StyleFace_) >> _, face: StyleFace_): void = let
+fun style_put(held: &Option_vt(StyleFace_) >> _, face: StyleFace_):<1> void = let
     val old = held
     val () = held := Some_vt(face)
 in
     release_style(old)
 end
 
-fun style_drop(held: &Option_vt(StyleFace_) >> _): void = let
+fun style_drop(held: &Option_vt(StyleFace_) >> _):<1> void = let
     val old = held
     val () = held := None_vt()
 in
@@ -499,7 +503,7 @@ implement drop_style_faces(f) =
             fold@(f)
         end
 
-fun held_style(held: !Option_vt(StyleFace_)): bool =
+fun held_style(held: !Option_vt(StyleFace_)):<!ntm> bool =
     case+ held of
     | Some_vt(_) => true
     | None_vt() => false

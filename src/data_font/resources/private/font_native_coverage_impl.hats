@@ -11,7 +11,7 @@ fun covered_file{n:nat}(
     assets: !NativeTextAssets,
     a: !NativeTextAnalysisOf(n),
     item: NativeTextItem
-): bool =
+):<1> bool =
     if not(info.present) then
         false
     else let
@@ -42,7 +42,7 @@ fun covered_fallback{n:nat}(
     assets: !NativeTextAssets,
     a: !NativeTextAnalysisOf(n),
     item: NativeTextItem
-): bool =
+):<1> bool =
     case+ b of
     | @None_vt() => let
             prval () = fold@(b)
@@ -62,7 +62,7 @@ fun covered_in{n:nat}(
     a: !NativeTextAnalysisOf(n),
     item: NativeTextItem,
     face: FontGlyphFace
-): bool =
+):<1> bool =
     case+ f of
     | @FONT(s) => let
             val result =
