@@ -8,15 +8,15 @@ staload "foundation/instant.sats"
 
 (* Optional telemetry, implemented in ATS2 by core_runtime/kernel/thread_stats.dats.
    No ownership or algorithmic decisions depend on it. *)
-fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
-fun performance_reset(): void = "ext#anth_performance_reset"
-fun performance_note(key: int, amount: int): void = "ext#anth_performance_note"
+fun performance_enable(enabled: int):<!wrt> void = "ext#anth_performance_enable"
+fun performance_reset():<!ref,!wrt> void = "ext#anth_performance_reset"
+fun performance_note(key: int, amount: int):<!ntm,!ref,!wrt> void = "ext#anth_performance_note"
 (* amount more of a counter in one step: the shell publishing a tally counted elsewhere
    (core_runtime/work_publish.sats); 0 adds nothing. *)
-fun performance_note_total(key: int, amount: uint): void
-fun performance_value(key: int): ullint = "ext#anth_performance_value"
+fun performance_note_total(key: int, amount: uint):<!ntm,!ref,!wrt> void
+fun performance_value(key: int):<!ref> ullint = "ext#anth_performance_value"
 (* The calling thread's own count of a counter (its row only; no other thread writes it). *)
-fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"
+fun performance_here(key: int):<!ntm,!ref,!wrt> [n:nat] int(n) = "ext#anth_performance_here"
 
 (* A phase start and end. The perf layer reads the monotonic clock itself (main thread
    only, profiling on); the caller passes only the phase and the mark, so core code that
@@ -25,10 +25,10 @@ fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"
    elapsed time is proven 64-bit arithmetic. *)
 typedef PerfMark = [t:nat | t <= INSTANT_MAX] llint(t)
 
-fun performance_mark(): PerfMark
-fun performance_mark_end(phase: int, t0: PerfMark): void
-fun performance_phase_total(phase: int): ullint = "ext#anth_perf_phase_total"
-fun performance_phase_count(phase: int): ullint = "ext#anth_perf_phase_count"
-fun performance_phase_max(phase: int): ullint = "ext#anth_perf_phase_max"
-fun performance_runtime_init(): void = "mac#anth_perf_runtime_init"
-fun performance_set_sample_tag(tag: int): void = "ext#anth_perf_set_sample_tag"
+fun performance_mark():<!ref,!wrt> PerfMark
+fun performance_mark_end(phase: int, t0: PerfMark):<!ref,!wrt> void
+fun performance_phase_total(phase: int):<!ref> ullint = "ext#anth_perf_phase_total"
+fun performance_phase_count(phase: int):<!ref> ullint = "ext#anth_perf_phase_count"
+fun performance_phase_max(phase: int):<!ref> ullint = "ext#anth_perf_phase_max"
+fun performance_runtime_init():<> void = "mac#anth_perf_runtime_init"
+fun performance_set_sample_tag(tag: int):<!wrt> void = "ext#anth_perf_set_sample_tag"

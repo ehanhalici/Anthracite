@@ -46,53 +46,55 @@ typedef StatStep = [v:int | ~STAT_STEP <= v; v <= STAT_STEP] llint(v)
 extern fun k_stats_load{s,k:nat | s < STATS_SLOTS; k < STATS_WORDS}(
     s: int s,
     k: int k
-): I64 = "mac#anth_k_stats_load"
+):<!ref> I64 = "mac#anth_k_stats_load"
 extern fun k_stats_store{s,k:nat | s < STATS_SLOTS; k < STATS_WORDS}(
     s: int s,
     k: int k,
     v: llint
-): void = "mac#anth_k_stats_store"
+):<!wrt> void = "mac#anth_k_stats_store"
 extern fun k_stats_fetch_add{s,k:nat | s < STATS_SLOTS; k < STATS_WORDS}(
     s: int s,
     k: int k,
     v: llint
-): void = "mac#anth_k_stats_fetch_add"
+):<!wrt> void = "mac#anth_k_stats_fetch_add"
 (* The claim counter is an atomic fetch_add cell: nothing bounds it but its C int width. *)
-extern fun k_stats_claim(): I32 = "mac#anth_k_stats_claim"
-extern fun k_stats_claimed(): I32 = "mac#anth_k_stats_claimed"
-extern fun k_main_claim(): bool = "mac#anth_k_main_claim"
-extern fun k_perf_enabled(): int = "mac#anth_k_perf_enabled"
-extern fun k_perf_set_enabled(v: int): void = "mac#anth_k_perf_set_enabled"
-extern fun k_sample_tag_set(v: int): void = "mac#anth_k_sample_tag_set"
+extern fun k_stats_claim():<!wrt> I32 = "mac#anth_k_stats_claim"
+extern fun k_stats_claimed():<!ref> I32 = "mac#anth_k_stats_claimed"
+extern fun k_main_claim():<!wrt> bool = "mac#anth_k_main_claim"
+extern fun k_perf_enabled():<!ref> int = "mac#anth_k_perf_enabled"
+extern fun k_perf_set_enabled(v: int):<!wrt> void = "mac#anth_k_perf_set_enabled"
+extern fun k_sample_tag_set(v: int):<!wrt> void = "mac#anth_k_sample_tag_set"
 (* The phase table: total nanoseconds, calls and longest nanoseconds of each phase, every word
    written only as a Count64 (below) and read back as one (tools/lint/tcb.toml,
    c_cells_hold_their_writes). *)
 extern fun k_phase_load{t,p:nat | t < 3; p < PHASE_SLOTS}(
     t: int t,
     p: int p
-): Count64 = "mac#anth_k_phase_load"
+):<!ref> Count64 = "mac#anth_k_phase_load"
 extern fun k_phase_store{t,p:nat | t < 3; p < PHASE_SLOTS}(
     t: int t,
     p: int p,
     v: Count64
-): void = "mac#anth_k_phase_store"
+):<!wrt> void = "mac#anth_k_phase_store"
 (* Thread-local cells written only here: the row + 1 (0: none yet) and the main-thread answer (0
    unknown, 1 main, 2 other). A read gives back the type of the writes (tools/lint/tcb.toml,
    c_cells_hold_their_writes). *)
-extern fun k_tls_stats_slot(): natLte(STATS_SLOTS) = "mac#anth_k_tls_stats_slot"
-extern fun k_tls_stats_set_slot(v: natLte(STATS_SLOTS)): void = "mac#anth_k_tls_stats_set_slot"
-extern fun k_tls_is_main(): natLte(2) = "mac#anth_k_tls_is_main"
-extern fun k_tls_set_is_main(v: natLte(2)): void = "mac#anth_k_tls_set_is_main"
-extern fun k_clock_ns(): I64 = "mac#anth_k_clock_ns"
+extern fun k_tls_stats_slot():<!ref> natLte(STATS_SLOTS) = "mac#anth_k_tls_stats_slot"
+extern fun k_tls_stats_set_slot(
+    v: natLte(STATS_SLOTS)
+):<!wrt> void = "mac#anth_k_tls_stats_set_slot"
+extern fun k_tls_is_main():<!ref> natLte(2) = "mac#anth_k_tls_is_main"
+extern fun k_tls_set_is_main(v: natLte(2)):<!wrt> void = "mac#anth_k_tls_set_is_main"
+extern fun k_clock_ns():<!ref> I64 = "mac#anth_k_clock_ns"
 
-fun to_ull(x: llint): ullint =
+fn to_ull(x: llint):<> ullint =
     if x > 0LL then
         g0int2uint_llint_ullint(x)
     else
         g0int2uint_llint_ullint(0LL)
 
 (* A statistics word as read: within COUNT64_MAX on either side (clamp, see StatWord). *)
-fun stat_word(v: I64): StatWord =
+fn stat_word(v: I64):<> StatWord =
     if v > COUNT64_MAX_VALUE then
         COUNT64_MAX_VALUE
     else if v < 0LL - COUNT64_MAX_VALUE then
@@ -101,7 +103,7 @@ fun stat_word(v: I64): StatWord =
         v
 
 (* A uint amount as a step: its high and low 16 bits, each a natural int, joined in 64 bits. *)
-fun uint_step(amount: uint): StatStep = let
+fn uint_step(amount: uint):<> StatStep = let
     val high = llint_of_any_int(g0uint2int_uint_int(g0uint_lsr_uint(amount, 16)))
     val low = llint_of_any_int(g0uint2int_uint_int(g0uint_land_uint(amount, 65535u)))
 in
@@ -122,7 +124,7 @@ in
 end
 
 (* ---- rows ---- *)
-fun clamp_slot(i: I32): stats_slot =
+fn clamp_slot(i: I32):<> stats_slot =
     if i < 0 then
         SHARED_SLOT
     else if i < STATS_SLOTS then
@@ -132,7 +134,7 @@ fun clamp_slot(i: I32): stats_slot =
 
 (* Threads beyond the table share the last row; only that row needs atomic
    read-modify-write, every other row has a single writer. *)
-fun claim_slot(): stats_slot = let
+fn claim_slot():<!ntm,!ref,!wrt> stats_slot = let
     val s = clamp_slot(k_stats_claim())
     val () = k_tls_stats_set_slot(s + 1)
     val () = arena_set_owner_slot(s + 1)
@@ -155,7 +157,7 @@ in
         0
 end
 
-fun row_add{k:nat | k < STATS_WORDS}(s: stats_slot, k: int k, v: StatStep): void =
+fn row_add{k:nat | k < STATS_WORDS}(s: stats_slot, k: int k, v: StatStep):<!ref,!wrt> void =
     if s = SHARED_SLOT then
         k_stats_fetch_add(s, k, v)
     else
@@ -169,7 +171,7 @@ fun sum_rows{k:nat | k < STATS_WORDS}{i,n:nat | i <= n; n <= STATS_SLOTS} .<n-i>
     i: int i,
     n: int n,
     acc: StatSum(i)
-): StatSum(n) =
+):<!ref> StatSum(n) =
     if i < n then
         sum_rows(k, i + 1, n, acc + stat_word(k_stats_load(i, k)))
     else
@@ -178,7 +180,7 @@ fun sum_rows{k:nat | k < STATS_WORDS}{i,n:nat | i <= n; n <= STATS_SLOTS} .<n-i>
 fun clear_row{s:nat | s < STATS_SLOTS}{k:nat | k <= WORD_LIVE} .<WORD_LIVE-k>. (
     s: int s,
     k: int k
-): void =
+):<!wrt> void =
     if k < WORD_LIVE then let
         val () = k_stats_store(s, k, 0LL)
     in
@@ -186,7 +188,7 @@ fun clear_row{s:nat | s < STATS_SLOTS}{k:nat | k <= WORD_LIVE} .<WORD_LIVE-k>. (
     end else
         ()
 
-fun clear_rows{i,n:nat | i <= n; n <= STATS_SLOTS} .<n-i>. (i: int i, n: int n): void =
+fun clear_rows{i,n:nat | i <= n; n <= STATS_SLOTS} .<n-i>. (i: int i, n: int n):<!wrt> void =
     if i < n then let
         val () = clear_row(i, 0)
     in
@@ -211,12 +213,12 @@ in
 end
 
 (* ---- counters ---- *)
-fun perf_on(): bool = k_perf_enabled() <> 0
+fn perf_on():<!ref> bool = k_perf_enabled() <> 0
 
 implement performance_enable(enabled) = k_perf_set_enabled(if enabled <> 0 then 1 else 0)
 
 (* The counter a key names; ~1 for a key that names none. *)
-fun counter_ix(key: int): [k:int | ~1 <= k; k < WORD_LIVE] int(k) = let
+fn counter_ix(key: int):<> [k:int | ~1 <= k; k < WORD_LIVE] int(k) = let
     val k = int_of_llint(llint_of_any_int(key))
 in
     if k < 0 then
@@ -285,7 +287,7 @@ in
 end
 
 (* ---- phases (main thread only; other threads' calls are ignored) ---- *)
-fun clear_phases{p:nat | p <= PHASE_SLOTS} .<PHASE_SLOTS-p>. (p: int p): void =
+fun clear_phases{p:nat | p <= PHASE_SLOTS} .<PHASE_SLOTS-p>. (p: int p):<!wrt> void =
     if p < PHASE_SLOTS then let
         val () = k_phase_store(PHASE_TOTAL, p, 0LL)
         val () = k_phase_store(PHASE_CALLS, p, 0LL)
@@ -303,10 +305,14 @@ end
 
 (* A phase's time from mark t0 to now, held at COUNT64_MAX (clamp: 208 days of one phase, which no
    session reaches), as its total and longest time are (count64_add). *)
-fun phase_elapsed(t0: PerfMark, now: Instant): Count64 =
+fn phase_elapsed(t0: PerfMark, now: Instant):<> Count64 =
     if now > t0 then count64_of(now - t0) else 0LL
 
-fun phase_record{p:nat | p < PHASE_SLOTS}(p: int p, t0: PerfMark, now: Instant): void = let
+fn phase_record{p:nat | p < PHASE_SLOTS}(
+    p: int p,
+    t0: PerfMark,
+    now: Instant
+):<!ref,!wrt> void = let
     val elapsed = phase_elapsed(t0, now)
     val () = k_phase_store(PHASE_TOTAL, p, count64_add(k_phase_load(PHASE_TOTAL, p), elapsed))
     val () = k_phase_store(PHASE_CALLS, p, count64_add(k_phase_load(PHASE_CALLS, p), 1LL))
@@ -326,7 +332,7 @@ implement performance_mark() =
         0LL
 
 (* The phase a number names; ~1 for a number that names none. *)
-fun phase_ix(phase: int): [p:int | ~1 <= p; p < PHASE_SLOTS] int(p) = let
+fn phase_ix(phase: int):<> [p:int | ~1 <= p; p < PHASE_SLOTS] int(p) = let
     val p = int_of_llint(llint_of_any_int(phase))
 in
     if p < 0 then
@@ -353,7 +359,7 @@ implement performance_mark_end(phase, t0) =
             ()
     end
 
-fun phase_word{t:nat | t < 3}(t: int t, phase: int): ullint = let
+fn phase_word{t:nat | t < 3}(t: int t, phase: int):<!ref> ullint = let
     val p = phase_ix(phase)
 in
     if p < 0 then
@@ -383,7 +389,7 @@ end
 (* The owner row is the arena's record for the block just freed (slot + 1 of
    another thread), or the calling thread's own row (tag 0: own block, or
    memory outside the arena). *)
-fun owner_slot(self: stats_slot): stats_slot = let
+fn owner_slot(self: stats_slot):<!ref> stats_slot = let
     val tag = arena_freed_slot()
 in
     if tag < 1 then self else tag - 1
@@ -391,7 +397,7 @@ end
 
 (* n bytes back to the owner of the block just freed: its own row, or the remote word of
    another thread's row. *)
-fun live_release(s: stats_slot, n: int): void = let
+fn live_release(s: stats_slot, n: int):<!ref,!wrt> void = let
     val owner = owner_slot(s)
     val bytes = llint_of_any_int(n)
 in
@@ -410,7 +416,7 @@ end
 
 implement thread_stats_release(n) = live_release(thread_stats_slot(), n)
 
-fun row_live(s: stats_slot): StatSum(2) =
+fn row_live(s: stats_slot):<!ref> StatSum(2) =
     stat_word(k_stats_load(s, WORD_LIVE)) - stat_word(k_stats_load(s, WORD_REMOTE))
 
 (* clamp: live bytes past the int range read as its end (they were cut to 32 bits before). *)

@@ -46,41 +46,46 @@ typedef ArenaConfig = @{
 (* On, automatic reservation, prefault on: what the arena opens with when the first
    allocation comes before arena_configure. A function, not a val: a module built with
    ATS_DYNLOADFLAG 0 never runs its top-level initialisers. *)
-fun arena_config_default(): ArenaConfig
+fun arena_config_default():<> ArenaConfig
 
 (* Opens the arena with config when this call is the one that opens it: true. False when
    the arena was already open (or is being opened by another thread): config is not used.
    A reserve_cap below ARENA_RESERVE_MIN is not one the shell hands over (it rejects such
    values): the arena takes the automatic size. Its type keeps it at most the limit. It
    allocates nothing. *)
-fun arena_configure(config: ArenaConfig): bool
+fun arena_configure(config: ArenaConfig):<!ref,!wrt> bool
 
-fun arena_malloc(size: size_t): ptr = "ext#anth_arena_malloc"
-fun arena_calloc(count: size_t, size: size_t): ptr = "ext#anth_arena_calloc"
-fun arena_realloc(p: ptr, size: size_t): ptr = "ext#anth_arena_realloc"
-fun arena_free(p: ptr): void = "ext#anth_arena_free"
-fun arena_usable(p: ptr): size_t = "ext#anth_arena_usable"
+fun arena_malloc(size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_malloc"
+fun arena_calloc(count: size_t, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_calloc"
+fun arena_realloc(p: ptr, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_realloc"
+fun arena_free(p: ptr):<!ref,!wrt> void = "ext#anth_arena_free"
+fun arena_usable(p: ptr):<!ref,!wrt> size_t = "ext#anth_arena_usable"
 (* For the block the calling thread freed last: the statistics slot + 1 of
    the thread owning its heap when that is another thread, else 0 (own block,
    or a block outside the arena). Read right after the free, on the same
    thread; the free path already holds the segment header, so this costs no
    extra lookup. *)
-fun arena_freed_slot(): natLte(STATS_SLOTS) = "ext#anth_arena_freed_slot"
+fun arena_freed_slot():<!ref> natLte(STATS_SLOTS) = "ext#anth_arena_freed_slot"
 (* The calling thread's statistics slot + 1 (thread_stats.dats, when it claims its row). *)
-fun arena_set_owner_slot(slot: natLte(STATS_SLOTS)): void = "ext#anth_arena_set_owner_slot"
+fun arena_set_owner_slot(
+    slot: natLte(STATS_SLOTS)
+):<!ntm,!ref,!wrt> void = "ext#anth_arena_set_owner_slot"
 (* 0 reserved, 1 committed, 2 segments, 3 heaps, 4 remote frees, 5 libc fallbacks, 6 enabled. *)
-fun arena_stat(field: int): llint = "ext#anth_arena_stat"
-fun arena_heap_address(heap: int): ptr = "ext#anth_arena_heap_address"
-fun arena_heap_size(): lint = "ext#anth_arena_heap_size"
+fun arena_stat(field: int):<!ntm,!ref,!wrt> llint = "ext#anth_arena_stat"
+fun arena_heap_address(heap: int):<> ptr = "ext#anth_arena_heap_address"
+fun arena_heap_size():<> lint = "ext#anth_arena_heap_size"
 (* Cold slow paths of the allocation fast path (first call, first use in a
    thread); kernel.cats declares them cold and out of line. *)
-fun arena_start_init(): void = "ext#anth_arena_start_init"
-fun arena_first_heap(): int = "ext#anth_arena_first_heap"
+fun arena_start_init():<!ntm,!ref,!wrt> void = "ext#anth_arena_start_init"
+fun arena_first_heap():<!ref,!wrt> int = "ext#anth_arena_first_heap"
 (* pthread key destructor and prefault thread (C start routines). *)
-fun arena_heap_abandon(value: ptr): void = "ext#anth_arena_heap_abandon"
-fun arena_populate(bytes: ptr): ptr = "ext#anth_arena_populate"
+fun arena_heap_abandon(value: ptr):<!ref,!wrt> void = "ext#anth_arena_heap_abandon"
+fun arena_populate(bytes: ptr):<!wrt> ptr = "ext#anth_arena_populate"
 (* ATS runtime hooks (ccomp/runtime/pats_ccomp_memalloc_user.h). *)
-fun arena_hook_malloc(size: size_t): ptr = "ext#atsruntime_malloc_user"
-fun arena_hook_calloc(count: size_t, size: size_t): ptr = "ext#atsruntime_calloc_user"
-fun arena_hook_realloc(p: ptr, size: size_t): ptr = "ext#atsruntime_realloc_user"
-fun arena_hook_free(p: ptr): void = "ext#atsruntime_mfree_user"
+fun arena_hook_malloc(size: size_t):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_malloc_user"
+fun arena_hook_calloc(
+    count: size_t,
+    size: size_t
+):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_calloc_user"
+fun arena_hook_realloc(p: ptr, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_realloc_user"
+fun arena_hook_free(p: ptr):<!ref,!wrt> void = "ext#atsruntime_mfree_user"

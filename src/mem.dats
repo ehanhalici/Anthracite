@@ -60,24 +60,24 @@ datavtype SizeAdmitted(int) =
 (* The refusal is logged and the process ends, as when the arena runs out of memory
    (tools/lint/tcb.toml, memory_exhaustion): a size past SZ_MAX is never allocated. The line
    goes to stderr, which is not buffered, so it is written before the abort. *)
-fun capacity_refused{k:int}(requested: size_t): SizeAdmitted(k) = let
+fn capacity_refused{k:int}(requested: size_t):<1> SizeAdmitted(k) = let
     val () =
         prerrln!("event=mem_capacity status=failed requested=", requested, " limit=", SZ_MAX_VALUE)
 in
     anth_die_box{SizeAdmitted(k)}()
 end
 
-fun size_refused{k:nat}(k: int(k)): [k <= SZ_MAX] void = let
+fn size_refused{k:nat}(k: int(k)):<1> [k <= SZ_MAX] void = let
     val+ ~SIZE_ADMITTED() = capacity_refused{k}(i2sz(k))
 in
     ()
 end
 
-fun size_admit{k:nat}(k: int(k)): [k <= SZ_MAX] void =
+fn size_admit{k:nat}(k: int(k)):<1> [k <= SZ_MAX] void =
     if k <= SZ_MAX_VALUE then () else size_refused(k)
 
 (* A requested capacity: at least 1 (a request below 1 asks for the smallest buffer). *)
-fun admit_capacity{k:int}(n0: int(k)): [m:pos | m <= SZ_MAX] int(m) =
+fn admit_capacity{k:int}(n0: int(k)):<1> [m:pos | m <= SZ_MAX] int(m) =
     if n0 >= 1 then let
         val () = size_admit(n0)
     in
@@ -89,7 +89,7 @@ fun admit_capacity{k:int}(n0: int(k)): [m:pos | m <= SZ_MAX] int(m) =
 
 (* The bytes of a refused request for the log: the exact product, or the largest size_t when
    the product does not fit one (the request is past every limit either way). elt > 0. *)
-fun requested_bytes(n: size_t, elt: size_t): size_t = let
+fn requested_bytes(n: size_t, elt: size_t):<> size_t = let
     val size_limit = g0uint_lnot_size(i2sz(0))
 in
     if n <= size_limit / elt then
@@ -115,7 +115,7 @@ implement mem_array_refund(bytes) = thread_stats_release(bytes)
 
 (* ---- construction / destruction ---- *)
 
-fun make_pos{n:pos | n <= SZ_MAX}(n: int(n)): Buf_(n) = let
+fn make_pos{n:pos | n <= SZ_MAX}(n: int(n)):<!ntm,!ref,!wrt> Buf_(n) = let
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
     (* memset returns its destination, p itself: nothing to check *)
     val _ = c_memset(p, 0, g1int2uint_int_size(n + 1))
@@ -150,7 +150,10 @@ end
 
 fn len_clamp{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= b] int(c) = if a < b then a else b
 
-fun resize_pos{c:nat}{n:pos | n <= SZ_MAX}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
+fn resize_pos{c:nat}{n:pos | n <= SZ_MAX}(
+    b: &Buf_(c) >> Buf_(n),
+    n: int(n)
+):<!ntm,!ref,!wrt> void = let
     val+ ~BUF(A, cap, len) = b
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
     (* memset and memcpy return their destination, p itself: nothing to check *)
@@ -171,11 +174,11 @@ end
    and the new capacity is at least double the old one (buf_ensure's policy), at most SZ_MAX,
    never below need. One shared function for bufn_reserve, buf_ensure and buf_resize, so the
    callers' fast paths (need <= capacity) stay a compare and a return. *)
-fun grow_buffer{c:nat | c <= SZ_MAX}{k:nat}(
+fn grow_buffer{c:nat | c <= SZ_MAX}{k:nat}(
     b: &Buf_(c) >> Buf_(m),
     cap: int(c),
     need: int(k)
-): #[m:pos | k <= m; c <= m; m <= SZ_MAX] void = let
+):<1> #[m:pos | k <= m; c <= m; m <= SZ_MAX] void = let
     val () = size_admit(need)
 in
     resize_pos(b, grow_to(cap, need))
@@ -899,7 +902,7 @@ end
 
 (* ---- append a source range (see mem.sats buf_append_at) ---- *)
 
-fun append_reject_reason(st: int, n: int): string =
+fn append_reject_reason(st: int, n: int):<> string =
     if st < 0 then
         "negative_start"
     else if n < 0 then
@@ -908,7 +911,7 @@ fun append_reject_reason(st: int, n: int): string =
         "past_capacity"
 
 (* The range is not read: the destination keeps its bytes and its length. *)
-fun append_rejected(st: int, n: int, cap: int): void =
+fn append_rejected(st: int, n: int, cap: int):<1> void =
     println!(
         "event=buf_append_at status=rejected reason=",
         append_reject_reason(st, n),

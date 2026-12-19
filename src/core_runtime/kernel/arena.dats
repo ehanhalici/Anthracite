@@ -105,119 +105,131 @@ datatype ArenaFault =
     | FaultFreeKind
     | FaultNoOwner
 
-extern fun k_seg_reset(s: seg): void = "mac#anth_k_seg_reset"
-extern fun k_seg_magic(s: seg): int = "mac#anth_k_seg_magic"
-extern fun k_seg_set_magic(s: seg, v: int): void = "mac#anth_k_seg_set_magic"
-extern fun k_seg_kind(s: seg): int = "mac#anth_k_seg_kind"
-extern fun k_seg_set_kind(s: seg, v: int): void = "mac#anth_k_seg_set_kind"
-extern fun k_seg_owner(s: seg): int = "mac#anth_k_seg_owner"
-extern fun k_seg_set_owner(s: seg, v: int): void = "mac#anth_k_seg_set_owner"
-extern fun k_seg_next(s: seg): int = "mac#anth_k_seg_next"
-extern fun k_seg_set_next(s: seg, v: int): void = "mac#anth_k_seg_set_next"
+extern fun k_seg_reset(s: seg):<!wrt> void = "mac#anth_k_seg_reset"
+extern fun k_seg_magic(s: seg):<!ref> int = "mac#anth_k_seg_magic"
+extern fun k_seg_set_magic(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_magic"
+extern fun k_seg_kind(s: seg):<!ref> int = "mac#anth_k_seg_kind"
+extern fun k_seg_set_kind(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_kind"
+extern fun k_seg_owner(s: seg):<!ref> int = "mac#anth_k_seg_owner"
+extern fun k_seg_set_owner(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_owner"
+extern fun k_seg_next(s: seg):<!ref> int = "mac#anth_k_seg_next"
+extern fun k_seg_set_next(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_next"
 (* Segment headers lie in memory the arena hands out next to user blocks: what they hold is read as
    any 64-bit value and validated where it is read (list_seg, large_release). *)
-extern fun k_seg_span(s: seg): I64 = "mac#anth_k_seg_span"
-extern fun k_seg_set_span(s: seg, v: llint): void = "mac#anth_k_seg_set_span"
-extern fun k_seg_usable(s: seg): I64 = "mac#anth_k_seg_usable"
-extern fun k_seg_set_usable(s: seg, v: llint): void = "mac#anth_k_seg_set_usable"
-extern fun k_seg_class(s: seg, p: pg): int = "mac#anth_k_seg_class"
-extern fun k_seg_set_class(s: seg, p: pg, c: int): void = "mac#anth_k_seg_set_class"
-extern fun k_heap_free(h: hid, c: cls): ptr = "mac#anth_k_heap_free"
-extern fun k_heap_set_free(h: hid, c: cls, p: ptr): void = "mac#anth_k_heap_set_free"
+extern fun k_seg_span(s: seg):<!ref> I64 = "mac#anth_k_seg_span"
+extern fun k_seg_set_span(s: seg, v: llint):<!wrt> void = "mac#anth_k_seg_set_span"
+extern fun k_seg_usable(s: seg):<!ref> I64 = "mac#anth_k_seg_usable"
+extern fun k_seg_set_usable(s: seg, v: llint):<!wrt> void = "mac#anth_k_seg_set_usable"
+extern fun k_seg_class(s: seg, p: pg):<!ref> int = "mac#anth_k_seg_class"
+extern fun k_seg_set_class(s: seg, p: pg, c: int):<!wrt> void = "mac#anth_k_seg_set_class"
+extern fun k_heap_free(h: hid, c: cls):<!ref> ptr = "mac#anth_k_heap_free"
+extern fun k_heap_set_free(h: hid, c: cls, p: ptr):<!wrt> void = "mac#anth_k_heap_set_free"
 (* The heap table's cells (static storage of kernel.cats), each written only through the typed
    binding below and read back as that type (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
-extern fun k_heap_bump(h: hid, c: cls): Bump = "mac#anth_k_heap_bump"
-extern fun k_heap_set_bump(h: hid, c: cls, v: Bump): void = "mac#anth_k_heap_set_bump"
-extern fun k_heap_bump_end(h: hid, c: cls): BumpEnd = "mac#anth_k_heap_bump_end"
-extern fun k_heap_set_bump_end(h: hid, c: cls, v: BumpEnd): void = "mac#anth_k_heap_set_bump_end"
-extern fun k_heap_segment(h: hid): maybe_seg = "mac#anth_k_heap_segment"
-extern fun k_heap_set_segment(h: hid, v: maybe_seg): void = "mac#anth_k_heap_set_segment"
-extern fun k_heap_next_page(h: hid): natLte(PAGES) = "mac#anth_k_heap_next_page"
-extern fun k_heap_set_next_page(h: hid, v: natLte(PAGES)): void = "mac#anth_k_heap_set_next_page"
-extern fun k_heap_set_index(h: hid, v: int): void = "mac#anth_k_heap_set_index"
-extern fun k_heap_remote_frees(h: hid): Count64 = "mac#anth_k_heap_remote_frees"
-extern fun k_heap_set_remote_frees(h: hid, v: Count64): void = "mac#anth_k_heap_set_remote_frees"
-extern fun k_heap_segments(h: hid): Count64 = "mac#anth_k_heap_segments"
-extern fun k_heap_set_segments(h: hid, v: Count64): void = "mac#anth_k_heap_set_segments"
-extern fun k_heap_remote_take(h: hid): ptr = "mac#anth_k_heap_remote_take"
-extern fun k_heap_remote_load(h: hid): ptr = "mac#anth_k_heap_remote_load"
-extern fun k_heap_remote_cas(h: hid, seen: ptr, p: ptr): bool = "mac#anth_k_heap_remote_cas"
+extern fun k_heap_bump(h: hid, c: cls):<!ref> Bump = "mac#anth_k_heap_bump"
+extern fun k_heap_set_bump(h: hid, c: cls, v: Bump):<!wrt> void = "mac#anth_k_heap_set_bump"
+extern fun k_heap_bump_end(h: hid, c: cls):<!ref> BumpEnd = "mac#anth_k_heap_bump_end"
+extern fun k_heap_set_bump_end(
+    h: hid,
+    c: cls,
+    v: BumpEnd
+):<!wrt> void = "mac#anth_k_heap_set_bump_end"
+extern fun k_heap_segment(h: hid):<!ref> maybe_seg = "mac#anth_k_heap_segment"
+extern fun k_heap_set_segment(h: hid, v: maybe_seg):<!wrt> void = "mac#anth_k_heap_set_segment"
+extern fun k_heap_next_page(h: hid):<!ref> natLte(PAGES) = "mac#anth_k_heap_next_page"
+extern fun k_heap_set_next_page(
+    h: hid,
+    v: natLte(PAGES)
+):<!wrt> void = "mac#anth_k_heap_set_next_page"
+extern fun k_heap_set_index(h: hid, v: int):<!wrt> void = "mac#anth_k_heap_set_index"
+extern fun k_heap_remote_frees(h: hid):<!ref> Count64 = "mac#anth_k_heap_remote_frees"
+extern fun k_heap_set_remote_frees(
+    h: hid,
+    v: Count64
+):<!wrt> void = "mac#anth_k_heap_set_remote_frees"
+extern fun k_heap_segments(h: hid):<!ref> Count64 = "mac#anth_k_heap_segments"
+extern fun k_heap_set_segments(h: hid, v: Count64):<!wrt> void = "mac#anth_k_heap_set_segments"
+extern fun k_heap_remote_take(h: hid):<!wrt> ptr = "mac#anth_k_heap_remote_take"
+extern fun k_heap_remote_load(h: hid):<!ref> ptr = "mac#anth_k_heap_remote_load"
+extern fun k_heap_remote_cas(h: hid, seen: ptr, p: ptr):<!wrt> bool = "mac#anth_k_heap_remote_cas"
 (* A heap's owner tag (statistics slot + 1, 0: none) and the calling thread's tag of its last free:
    cells written only with such a tag (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
-extern fun k_heap_owner_slot(h: hid): natLte(STATS_SLOTS) = "mac#anth_k_heap_owner_slot"
+extern fun k_heap_owner_slot(h: hid):<!ref> natLte(STATS_SLOTS) = "mac#anth_k_heap_owner_slot"
 extern fun k_heap_set_owner_slot(
     h: hid,
     v: natLte(STATS_SLOTS)
-): void = "mac#anth_k_heap_set_owner_slot"
-extern fun k_heap_address(h: hid): ptr = "mac#anth_k_heap_address"
-extern fun k_heap_bytes(): lint = "mac#anth_k_heap_bytes"
-extern fun k_block_next(p: ptr): ptr = "mac#anth_k_block_next"
-extern fun k_block_set_next(p: ptr, q: ptr): void = "mac#anth_k_block_set_next"
+):<!wrt> void = "mac#anth_k_heap_set_owner_slot"
+extern fun k_heap_address(h: hid):<> ptr = "mac#anth_k_heap_address"
+extern fun k_heap_bytes():<> lint = "mac#anth_k_heap_bytes"
+extern fun k_block_next(p: ptr):<!ref> ptr = "mac#anth_k_block_next"
+extern fun k_block_set_next(p: ptr, q: ptr):<!wrt> void = "mac#anth_k_block_set_next"
 (* The distance of an address from the arena base, any 64-bit value (validated by arena_off). *)
-extern fun k_ptr_off(p: ptr): I64 = "mac#anth_k_ptr_off"
-extern fun k_off_ptr(o: llint): ptr = "mac#anth_k_off_ptr"
+extern fun k_ptr_off(p: ptr):<!ref> I64 = "mac#anth_k_ptr_off"
+extern fun k_off_ptr(o: llint):<!ref> ptr = "mac#anth_k_off_ptr"
 (* The class of each 16-byte size step, written once by build_classes (c_cells_hold_their_writes). *)
-extern fun k_class_of{i:nat | i < CLASS_INDEX}(i: int i): cls = "mac#anth_k_class_of"
+extern fun k_class_of{i:nat | i < CLASS_INDEX}(i: int i):<!ref> cls = "mac#anth_k_class_of"
 extern fun k_set_class_of{i:nat | i < CLASS_INDEX}(
     i: int i,
     v: cls
-): void = "mac#anth_k_set_class_of"
-extern fun k_large_free(b: bucket): int = "mac#anth_k_large_free"
-extern fun k_set_large_free(b: bucket, s: int): void = "mac#anth_k_set_large_free"
+):<!wrt> void = "mac#anth_k_set_class_of"
+extern fun k_large_free(b: bucket):<!ref> int = "mac#anth_k_large_free"
+extern fun k_set_large_free(b: bucket, s: int):<!wrt> void = "mac#anth_k_set_large_free"
 (* The abandoned-heap stack, under LOCK_ABANDONED (c_cells_hold_their_writes). *)
-extern fun k_abandoned(i: hid): hid = "mac#anth_k_abandoned"
-extern fun k_set_abandoned(i: hid, h: hid): void = "mac#anth_k_set_abandoned"
-extern fun k_abandoned_count(): natLte(HEAPS) = "mac#anth_k_abandoned_count"
-extern fun k_set_abandoned_count(n: natLte(HEAPS)): void = "mac#anth_k_set_abandoned_count"
-extern fun k_enabled(): int = "mac#anth_k_arena_enabled"
-extern fun k_set_enabled(v: int): void = "mac#anth_k_arena_set_enabled"
+extern fun k_abandoned(i: hid):<!ref> hid = "mac#anth_k_abandoned"
+extern fun k_set_abandoned(i: hid, h: hid):<!wrt> void = "mac#anth_k_set_abandoned"
+extern fun k_abandoned_count():<!ref> natLte(HEAPS) = "mac#anth_k_abandoned_count"
+extern fun k_set_abandoned_count(n: natLte(HEAPS)):<!wrt> void = "mac#anth_k_set_abandoned_count"
+extern fun k_enabled():<!ref> int = "mac#anth_k_arena_enabled"
+extern fun k_set_enabled(v: int):<!wrt> void = "mac#anth_k_arena_set_enabled"
 (* The reservation size and the commit level: root cells written only as a Reserve and read back as
    one (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
-extern fun k_reserve(): Reserve = "mac#anth_k_arena_reserve"
-extern fun k_set_reserve(v: Reserve): void = "mac#anth_k_arena_set_reserve"
+extern fun k_reserve():<!ref> Reserve = "mac#anth_k_arena_reserve"
+extern fun k_set_reserve(v: Reserve):<!wrt> void = "mac#anth_k_arena_set_reserve"
 (* The reservation bump before adding n: any 64-bit value (validated by arena_off). *)
-extern fun k_next_add(n: llint): I64 = "mac#anth_k_arena_next_add"
-extern fun k_committed_acquire(): Reserve = "mac#anth_k_committed_acquire"
-extern fun k_committed_relaxed(): Reserve = "mac#anth_k_committed_relaxed"
-extern fun k_committed_release(v: Reserve): void = "mac#anth_k_committed_release"
-extern fun k_state(): int = "mac#anth_k_arena_state"
-extern fun k_claim(): bool = "mac#anth_k_arena_claim"
-extern fun k_ready(): void = "mac#anth_k_arena_ready"
-extern fun k_heap_count_add(): int = "mac#anth_k_heap_count_add"
-extern fun k_heap_count(): int = "mac#anth_k_heap_count"
-extern fun k_libc_fallback_add(): void = "mac#anth_k_libc_fallback_add"
-extern fun k_libc_fallback(): llint = "mac#anth_k_libc_fallback"
-extern fun k_lock(i: natLt(3)): void = "mac#anth_k_lock"
-extern fun k_unlock(i: natLt(3)): void = "mac#anth_k_unlock"
+extern fun k_next_add(n: llint):<!wrt> I64 = "mac#anth_k_arena_next_add"
+extern fun k_committed_acquire():<!ref> Reserve = "mac#anth_k_committed_acquire"
+extern fun k_committed_relaxed():<!ref> Reserve = "mac#anth_k_committed_relaxed"
+extern fun k_committed_release(v: Reserve):<!wrt> void = "mac#anth_k_committed_release"
+extern fun k_state():<!ref> int = "mac#anth_k_arena_state"
+extern fun k_claim():<!wrt> bool = "mac#anth_k_arena_claim"
+extern fun k_ready():<!wrt> void = "mac#anth_k_arena_ready"
+extern fun k_heap_count_add():<!wrt> int = "mac#anth_k_heap_count_add"
+extern fun k_heap_count():<!ref> int = "mac#anth_k_heap_count"
+extern fun k_libc_fallback_add():<!wrt> void = "mac#anth_k_libc_fallback_add"
+extern fun k_libc_fallback():<!ref> llint = "mac#anth_k_libc_fallback"
+extern fun k_lock(i: natLt(3)):<!wrt> void = "mac#anth_k_lock"
+extern fun k_unlock(i: natLt(3)):<!wrt> void = "mac#anth_k_unlock"
 (* The calling thread's heap + 1, 0: none yet (c_cells_hold_their_writes). *)
-extern fun k_tls_heap(): natLte(HEAPS) = "mac#anth_k_tls_heap"
-extern fun k_tls_set_heap(v: natLte(HEAPS)): void = "mac#anth_k_tls_set_heap"
-extern fun k_tls_freed_slot(): natLte(STATS_SLOTS) = "mac#anth_k_tls_freed_slot"
-extern fun k_tls_set_freed_slot(v: natLte(STATS_SLOTS)): void = "mac#anth_k_tls_set_freed_slot"
-extern fun k_key_create(): void = "mac#anth_k_heap_key_create"
-extern fun k_key_set(v: int): void = "mac#anth_k_heap_key_set"
-extern fun k_key_value(p: ptr): int = "mac#anth_k_key_value"
+extern fun k_tls_heap():<!ref> natLte(HEAPS) = "mac#anth_k_tls_heap"
+extern fun k_tls_set_heap(v: natLte(HEAPS)):<!wrt> void = "mac#anth_k_tls_set_heap"
+extern fun k_tls_freed_slot():<!ref> natLte(STATS_SLOTS) = "mac#anth_k_tls_freed_slot"
+extern fun k_tls_set_freed_slot(
+    v: natLte(STATS_SLOTS)
+):<!wrt> void = "mac#anth_k_tls_set_freed_slot"
+extern fun k_key_create():<!wrt> void = "mac#anth_k_heap_key_create"
+extern fun k_key_set(v: int):<!wrt> void = "mac#anth_k_heap_key_set"
+extern fun k_key_value(p: ptr):<> int = "mac#anth_k_key_value"
 (* The physical memory sysconf reports: any 64-bit value. *)
-extern fun k_phys_bytes(): I64 = "mac#anth_k_phys_bytes"
-extern fun k_map_reserve(n: llint): ptr = "mac#anth_k_map_reserve"
-extern fun k_map_failed(p: ptr): bool = "mac#anth_k_map_failed"
-extern fun k_unmap(p: ptr, n: llint): void = "mac#anth_k_unmap"
-extern fun k_raw_off_aligned(p: ptr): lint = "mac#anth_k_raw_off_aligned"
-extern fun k_set_base(p: ptr, off: lint): void = "mac#anth_k_set_base"
-extern fun k_protect(off: llint, n: llint): int = "mac#anth_k_protect"
-extern fun k_hugepage(off: llint, n: llint): void = "mac#anth_k_hugepage"
-extern fun k_populate(n: lint): void = "mac#anth_k_populate"
-extern fun k_populate_start(n: llint): void = "mac#anth_k_populate_start"
-extern fun k_populate_bytes(p: ptr): lint = "mac#anth_k_populate_bytes"
-extern fun k_libc_malloc(n: llint): ptr = "mac#anth_k_libc_malloc"
-extern fun k_libc_realloc(p: ptr, n: llint): ptr = "mac#anth_k_libc_realloc"
-extern fun k_libc_free(p: ptr): void = "mac#anth_k_libc_free"
-extern fun k_zero(p: ptr, n: llint): void = "mac#anth_k_zero"
-extern fun k_small_pages(off: llint, n: llint): void = "mac#anth_k_small_pages"
-extern fun k_copy(d: ptr, s: ptr, n: llint): void = "mac#anth_k_copy"
+extern fun k_phys_bytes():<!ref> I64 = "mac#anth_k_phys_bytes"
+extern fun k_map_reserve(n: llint):<!wrt> ptr = "mac#anth_k_map_reserve"
+extern fun k_map_failed(p: ptr):<> bool = "mac#anth_k_map_failed"
+extern fun k_unmap(p: ptr, n: llint):<!wrt> void = "mac#anth_k_unmap"
+extern fun k_raw_off_aligned(p: ptr):<> lint = "mac#anth_k_raw_off_aligned"
+extern fun k_set_base(p: ptr, off: lint):<!wrt> void = "mac#anth_k_set_base"
+extern fun k_protect(off: llint, n: llint):<!wrt> int = "mac#anth_k_protect"
+extern fun k_hugepage(off: llint, n: llint):<!wrt> void = "mac#anth_k_hugepage"
+extern fun k_populate(n: lint):<!wrt> void = "mac#anth_k_populate"
+extern fun k_populate_start(n: llint):<!wrt> void = "mac#anth_k_populate_start"
+extern fun k_populate_bytes(p: ptr):<> lint = "mac#anth_k_populate_bytes"
+extern fun k_libc_malloc(n: llint):<!wrt> ptr = "mac#anth_k_libc_malloc"
+extern fun k_libc_realloc(p: ptr, n: llint):<!wrt> ptr = "mac#anth_k_libc_realloc"
+extern fun k_libc_free(p: ptr):<!wrt> void = "mac#anth_k_libc_free"
+extern fun k_zero(p: ptr, n: llint):<!wrt> void = "mac#anth_k_zero"
+extern fun k_small_pages(off: llint, n: llint):<!wrt> void = "mac#anth_k_small_pages"
+extern fun k_copy(d: ptr, s: ptr, n: llint):<!wrt> void = "mac#anth_k_copy"
 (* A size_t as the long C converts it to: any 64-bit value (a size from 2^63 up reads below 0). *)
-extern fun k_size_lint(n: size_t): I64 = "mac#anth_k_size_lint"
-extern fun k_lint_size(n: llint): size_t = "mac#anth_k_lint_size"
+extern fun k_size_lint(n: size_t):<> I64 = "mac#anth_k_size_lint"
+extern fun k_lint_size(n: llint):<> size_t = "mac#anth_k_lint_size"
 
 (* PTRDIFF_MAX, the largest object C can address: LONG_MAX of the LP64 build
    (c_long_long_is_64_bits). *)
@@ -225,9 +237,9 @@ stadef SIZE_LIMIT = 9223372036854775807
 
 macdef SIZE_LIMIT_VALUE = 9223372036854775807LL
 
-extern fun k_die(msg: string): void = "mac#anth_k_arena_die"
+extern fun k_die(msg: string):<!wrt> void = "mac#anth_k_arena_die"
 
-fun fault_text(f: ArenaFault): string =
+fn fault_text(f: ArenaFault):<> string =
     case+ f of
     | FaultCachedHeader() => "cached span header"
     | FaultCachedLink() => "cached span link"
@@ -241,23 +253,23 @@ fun fault_text(f: ArenaFault): string =
     | FaultFreeKind() => "free of a block in a segment of unknown kind"
     | FaultNoOwner() => "small segment without an owner heap"
 
-fun arena_fault_die(f: ArenaFault): void = k_die(fault_text(f))
+fn arena_fault_die(f: ArenaFault):<!wrt> void = k_die(fault_text(f))
 
-fun llmin(a: llint, b: llint): llint = if a < b then a else b
+fn llmin(a: llint, b: llint):<> llint = if a < b then a else b
 
 (* An indexed int as an llint, the same value. *)
-fun llint_of{v:int}(v: int(v)): llint(v) = g1int2int_int_llint(v)
+fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
 
 (* The heap an index names; an index outside the heap table names none (~1). A range test, not a
    clamp. *)
-fun hid_in{i:int}(i: int i): maybe_hid = if i < 0 then ~1 else if i < HEAPS then i else ~1
+fn hid_in{i:int}(i: int i):<> maybe_hid = if i < 0 then ~1 else if i < HEAPS then i else ~1
 
 (* The heap a C int names (c_int_is_32_bits): the heap count's old value, a segment header's owner,
    a caller's heap index. *)
-fun maybe_hid_of(i: int): maybe_hid = hid_in(int_of_llint(llint_of_any_int(i)))
+fn maybe_hid_of(i: int):<> maybe_hid = hid_in(int_of_llint(llint_of_any_int(i)))
 
 (* The heap a link (heap + 1; 0 or less names none) points at: the thread key's value, a C int. *)
-fun link_hid(v: int): maybe_hid = let
+fn link_hid(v: int):<> maybe_hid = let
     val v = int_of_llint(llint_of_any_int(v))
 in
     if v > 0 then hid_in(v - 1) else ~1
@@ -265,7 +277,7 @@ end
 
 (* The segment an index names; an index outside the segment table names none (~1). A range test,
    not a clamp. *)
-fun seg_in{i:int}(i: int i): maybe_seg =
+fn seg_in{i:int}(i: int i):<> maybe_seg =
     if i < 0 then
         ~1
     else if i < SEGS_MAX then
@@ -273,12 +285,12 @@ fun seg_in{i:int}(i: int i): maybe_seg =
     else
         ~1
 
-fun seg_offset(s: seg): [v:nat | v <= ARENA_SPAN - SEG_BYTES] llint(v) = llint_of(s) * SEG_SIZE
+fn seg_offset(s: seg):<> [v:nat | v <= ARENA_SPAN - SEG_BYTES] llint(v) = llint_of(s) * SEG_SIZE
 
 (* An arena offset: off when it lies in the reservation, else ~1. The reservation never passes the
    segment table (Reserve), so an offset below it is below the table: its segment index
    off / SEG_SIZE is below SEGS_MAX. *)
-fun arena_off(off: I64): [v:int | v >= ~1; v < ARENA_SPAN] llint(v) =
+fn arena_off(off: I64):<!ref> [v:int | v >= ~1; v < ARENA_SPAN] llint(v) =
     if off < 0LL then
         0LL - 1LL
     else if off >= k_reserve() then
@@ -288,11 +300,11 @@ fun arena_off(off: I64): [v:int | v >= ~1; v < ARENA_SPAN] llint(v) =
 
 (* The arena offset of an address, ~1 outside the reservation (the reservation stays 0 unless the
    arena came up, so every address is outside while it is off). *)
-fun ptr_off(p: ptr): [v:int | v >= ~1; v < ARENA_SPAN] llint(v) = arena_off(k_ptr_off(p))
+fn ptr_off(p: ptr):<!ref> [v:int | v >= ~1; v < ARENA_SPAN] llint(v) = arena_off(k_ptr_off(p))
 
 (* ---- size classes: 16..128 step 16, then four per doubling up to 32 KB ---- *)
 (* A quarter of the doubling g starts at: 128 << g over 4. *)
-fun doubling_quarter(g: natLt(8)): [q:int | 32 <= q; q <= 4096] int(q) =
+fn doubling_quarter(g: natLt(8)):<> [q:int | 32 <= q; q <= 4096] int(q) =
     if g < 1 then
         32
     else if g < 2 then
@@ -311,10 +323,10 @@ fun doubling_quarter(g: natLt(8)): [q:int | 32 <= q; q <= 4096] int(q) =
         4096
 
 (* The class k of the four between p and 2p (p = 4q): p + (k + 1) * q. *)
-fun doubling_step{q:int | 32 <= q; q <= 4096}(
+fn doubling_step{q:int | 32 <= q; q <= 4096}(
     q: int(q),
     k: natLt(4)
-): [v:int | 16 <= v; v <= SMALL_BYTES] int(v) =
+):<> [v:int | 16 <= v; v <= SMALL_BYTES] int(v) =
     if k < 1 then
         q * 5
     else if k < 2 then
@@ -326,7 +338,7 @@ fun doubling_step{q:int | 32 <= q; q <= 4096}(
 
 (* The bytes of a block of class c, the same table kernel.cats used to hold: computed, so no
    cell stands between the class and its size. *)
-fun class_size{c:nat | c < NCLASS}(c: int(c)): [v:int | 16 <= v; v <= SMALL_BYTES] int(v) =
+fn class_size{c:nat | c < NCLASS}(c: int(c)):<> [v:int | 16 <= v; v <= SMALL_BYTES] int(v) =
     if c < 8 then
         (c + 1) * 16
     else let
@@ -336,7 +348,7 @@ fun class_size{c:nat | c < NCLASS}(c: int(c)): [v:int | 16 <= v; v <= SMALL_BYTE
         doubling_step(doubling_quarter(d / 4), d % 4)
     end
 
-fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int): cls =
+fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int):<> cls =
     if c >= NCLASS - 1 then
         c
     else if class_size(c) < size then
@@ -344,7 +356,7 @@ fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int): cls =
     else
         c
 
-fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls): void =
+fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls):<!wrt> void =
     if i < CLASS_INDEX then let
         val c = smallest_fit(c, i * 16)
         val () = k_set_class_of(i, c)
@@ -353,11 +365,11 @@ fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls)
     end else
         ()
 
-fun build_classes(): void = fill_class_of(0, 0)
+fn build_classes():<!wrt> void = fill_class_of(0, 0)
 
 (* The class of a small request. A size of 0 or less rounds, as C divides, to step 0, whose class is
    the first. *)
-fun class_for{v:int | v <= SMALL_BYTES}(size: llint(v)): cls =
+fn class_for{v:int | v <= SMALL_BYTES}(size: llint(v)):<!ref> cls =
     if size <= 0LL then
         0
     else let
@@ -371,7 +383,7 @@ fun class_for{v:int | v <= SMALL_BYTES}(size: llint(v)): cls =
 
 (* ---- reservation ---- *)
 (* The largest whole number of segments in x bytes, as bytes: x less its remainder. *)
-fun seg_floor{x:nat | x <= ARENA_SPAN}(x: llint(x)): [p:nat | p <= x] llint(p) = let
+fn seg_floor{x:nat | x <= ARENA_SPAN}(x: llint(x)):<> [p:nat | p <= x] llint(p) = let
     prval [q:int,r:int] pdm = divmod_istot{x,SEG_BYTES}()
     prval () = divmod_mul_elim(pdm)
     prval pq = divmod_elim(pdm)
@@ -381,10 +393,10 @@ in
 end
 
 (* At most the largest reservation. *)
-fun reserve_min{a:nat}(a: llint(a)): Reserve = if a < DEFAULT_RESERVE then a else DEFAULT_RESERVE
+fn reserve_min{a:nat}(a: llint(a)):<> Reserve = if a < DEFAULT_RESERVE then a else DEFAULT_RESERVE
 
 (* min(RAM/4, the limit); 2 GiB when sysconf reports no memory. *)
-fun reserve_auto(): Reserve = let
+fn reserve_auto():<!ref> Reserve = let
     val phys = k_phys_bytes()
 in
     if phys > 0LL then
@@ -395,20 +407,20 @@ end
 
 (* The configured cap when it can hold the first commit (its type keeps it at most the limit),
    else the automatic size; whole segments. *)
-fun reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)): Reserve =
+fn reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)):<!ref> Reserve =
     if cap >= INITIAL_COMMIT then
         seg_floor(cap)
     else
         seg_floor(reserve_auto())
 
 (* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
-fun prefault_start(c: ArenaConfig): void =
+fn prefault_start(c: ArenaConfig):<!wrt> void =
     if c.prefault then
         k_populate_start(INITIAL_COMMIT)
     else
         ()
 
-fun arena_init(c: ArenaConfig): void = let
+fn arena_init(c: ArenaConfig):<!ref,!wrt> void = let
     val () = build_classes()
     val () = k_key_create()
 in
@@ -449,13 +461,13 @@ in
     the_null_ptr
 end
 
-fun await_init(): void = if k_state() = 2 then () else await_init()
+fun await_init():<!ntm,!ref> void = if k_state() = 2 then () else await_init()
 
 implement arena_config_default() =
     @{enabled = true, reserve_cap = ARENA_RESERVE_AUTO, prefault = true}
 
 (* Only the thread that won the claim opens the arena; the others wait for it. *)
-fun open_claimed(c: ArenaConfig): void = let
+fn open_claimed(c: ArenaConfig):<!ref,!wrt> void = let
     val () = arena_init(c)
 in
     k_ready()
@@ -475,28 +487,28 @@ implement arena_configure(c) =
     end else
         false
 
-fun ensure_init(): void = if k_state() = 2 then () else arena_start_init()
+fn ensure_init():<!ntm,!ref,!wrt> void = if k_state() = 2 then () else arena_start_init()
 
-fun enabled(): bool = k_enabled() <> 0
+fn enabled():<!ref> bool = k_enabled() <> 0
 
-fun in_arena(p: ptr): bool = ptr_off(p) >= 0LL
+fn in_arena(p: ptr):<!ref> bool = ptr_off(p) >= 0LL
 
 (* The segment of an arena offset: below SEGS_MAX, as the offset lies below the segment table. *)
-fun seg_at{v:nat | v < ARENA_SPAN}(off: llint(v)): seg = let
+fn seg_at{v:nat | v < ARENA_SPAN}(off: llint(v)):<> seg = let
     prval () = quotient_lt{v}{SEG_BYTES}{SEGS_MAX,ARENA_SPAN}(mul_make{SEGS_MAX,SEG_BYTES}())
 in
     int_of_llint(off / SEG_SIZE)
 end
 
 (* The segment holding arena offset `off`, or ~1 outside the reservation. *)
-fun seg_of(off: I64): maybe_seg = let
+fn seg_of(off: I64):<!ref> maybe_seg = let
     val o = arena_off(off)
 in
     if o < 0LL then ~1 else seg_at(o)
 end
 
 (* The page of an arena offset: below PAGES, as its place in the segment lies below SEG_SIZE. *)
-fun page_of(off: Off): pg = let
+fn page_of(off: Off):<> pg = let
     val [r:int] r = off % SEG_SIZE
     prval () = quotient_lt{r}{PAGE_BYTES}{PAGES,SEG_BYTES}(mul_make{PAGES,PAGE_BYTES}())
 in
@@ -506,10 +518,14 @@ end
 (* ---- commit ---- *)
 (* The next commit step from done: at most COMMIT_STEP and at most the room left below the
    reservation. *)
-fun commit_step{r:int}(room: llint(r)): [s:int | s <= r; s <= 67108864] llint(s) =
+fn commit_step{r:int}(room: llint(r)):<> [s:int | s <= r; s <= 67108864] llint(s) =
     if room < COMMIT_STEP then room else COMMIT_STEP
 
-fun commit_steps{k:nat} .<k>. (done: Reserve, target: llint, left: int k): @(Reserve, bool) =
+fun commit_steps{k:nat} .<k>. (
+    done: Reserve,
+    target: llint,
+    left: int k
+):<!ref,!wrt> @(Reserve, bool) =
     if done >= target then
         @(done, true)
     else if left = 0 then
@@ -528,7 +544,7 @@ fun commit_steps{k:nat} .<k>. (done: Reserve, target: llint, left: int k): @(Res
         end
     end
 
-fun commit_to(target: llint): bool =
+fn commit_to(target: llint):<!ref,!wrt> bool =
     if k_committed_acquire() >= target then
         true
     else let
@@ -542,11 +558,11 @@ fun commit_to(target: llint): bool =
 
 (* ---- span cache (large blocks and fresh segments), under LOCK_LARGE ---- *)
 (* The segment a span-cache link (segment + 1) names; 0 and less name none. *)
-fun link_seg{v:int}(v: int v): maybe_seg = if v > 0 then seg_in(v - 1) else ~1
+fn link_seg{v:int}(v: int v):<> maybe_seg = if v > 0 then seg_in(v - 1) else ~1
 
 (* The cache's one stop on a link or header it cannot trust: s names a segment (its header is
    wrong) or none (the link is). *)
-fun cache_fault(s: maybe_seg): @(maybe_seg, Span) = let
+fn cache_fault(s: maybe_seg):<!wrt> @(maybe_seg, Span) = let
     val () = arena_fault_die(
         if s >= 0 then
             FaultCachedHeader
@@ -561,7 +577,7 @@ end
    segment + 1, so the zeroed root table reads as empty; a link is a C int (c_int_is_32_bits) of the
    root table or of a segment header. The header must carry the segment magic and a span the arena
    writes (whole segments up to SPAN_MAX). *)
-fun list_seg(v: int): @(maybe_seg, Span) = let
+fn list_seg(v: int):<!ref,!wrt> @(maybe_seg, Span) = let
     val v = int_of_llint(llint_of_any_int(v))
 in
     if v = 0 then
@@ -596,7 +612,7 @@ fun best_span{k:nat} .<k>. (
     best_bytes: Span,
     best_prev: maybe_seg,
     left: int k
-): @(maybe_seg, Span, maybe_seg) =
+):<!ref,!wrt> @(maybe_seg, Span, maybe_seg) =
     if left = 0 then
         @(best, best_bytes, best_prev)
     else if cur < 0 then
@@ -611,7 +627,7 @@ fun best_span{k:nat} .<k>. (
             best_span(next, next_span, cur, want, best, best_bytes, best_prev, left - 1)
     end
 
-fun pop_span(b: bucket, want: llint): @(maybe_seg, Span) = let
+fn pop_span(b: bucket, want: llint):<!ref,!wrt> @(maybe_seg, Span) = let
     val @(head, head_span) = list_seg(k_large_free(b))
     val @(found, span, prev) = best_span(head, head_span, ~1, want, ~1, 0LL, ~1, SEGS_MAX)
 in
@@ -632,7 +648,7 @@ end
 fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (
     b: int b,
     want: llint
-): @(maybe_seg, Span) =
+):<!ref,!wrt> @(maybe_seg, Span) =
     if b <= BUCKETS then let
         val @(s, span) = pop_span(b, want)
     in
@@ -644,7 +660,7 @@ fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (
         @(~1, 0LL)
 
 (* The bucket of a span of `segments` segments: its own up to BUCKETS, else the unsorted bucket 0. *)
-fun exact_bucket{v:nat}(segments: llint(v)): bucket =
+fn exact_bucket{v:nat}(segments: llint(v)):<> bucket =
     if segments <= 64LL then
         int_of_llint(segments)
     else
@@ -652,19 +668,19 @@ fun exact_bucket{v:nat}(segments: llint(v)): bucket =
 
 (* The bucket of the next bigger span size; the unsorted bucket 0 at the top of the buckets (pop_larger
    asks only for sizes below it). *)
-fun bigger_bucket{v:nat}(segments: llint(v)): bucket = let
+fn bigger_bucket{v:nat}(segments: llint(v)):<> bucket = let
     val b = exact_bucket(segments)
 in
     if b < BUCKETS then b + 1 else 0
 end
 
-fun pop_exact{v:nat}(segments: llint(v), want: llint): @(maybe_seg, Span) =
+fn pop_exact{v:nat}(segments: llint(v), want: llint):<!ref,!wrt> @(maybe_seg, Span) =
     if segments <= 64LL then
         pop_span(exact_bucket(segments), want)
     else
         @(~1, 0LL)
 
-fun pop_larger{v:nat}(segments: llint(v), want: llint): @(maybe_seg, Span) =
+fn pop_larger{v:nat}(segments: llint(v), want: llint):<!ref,!wrt> @(maybe_seg, Span) =
     if segments < 64LL then
         pop_bigger(bigger_bucket(segments), want)
     else
@@ -672,7 +688,11 @@ fun pop_larger{v:nat}(segments: llint(v), want: llint): @(maybe_seg, Span) =
 
 (* The cached span for a request: the exact size, and for SpanAtLeast the smallest bigger one,
    then the unsorted bucket. *)
-fun pop_cached{v:nat}(segments: llint(v), fit: SpanFit, want: llint): @(maybe_seg, Span) = let
+fn pop_cached{v:nat}(
+    segments: llint(v),
+    fit: SpanFit,
+    want: llint
+):<!ref,!wrt> @(maybe_seg, Span) = let
     val @(first, span) = pop_exact(segments, want)
 in
     if first >= 0 then
@@ -693,10 +713,10 @@ end
 (* Reuse a cached span first: exact size, else (for large blocks) the
    smallest bigger one, keeping its full span so it returns to its own bucket
    later; otherwise bump the reservation. (segment, span bytes), segment ~1 on failure. *)
-fun span_take{n:int | 1 <= n; n <= 32769}(
+fn span_take{n:int | 1 <= n; n <= 32769}(
     segments: llint(n),
     fit: SpanFit
-): @(maybe_seg, Span) = let
+):<!ref,!wrt> @(maybe_seg, Span) = let
     val want = segments * SEG_SIZE
     val () = k_lock(LOCK_LARGE)
     val @(s, span) = pop_cached(segments, fit, want)
@@ -720,7 +740,7 @@ in
     end
 end
 
-fun large_release(s: seg): void = let
+fn large_release(s: seg):<!ref,!wrt> void = let
     (* A span below 0 is not one the arena writes: its segment goes to the unsorted bucket 0, as
        a span past the buckets does. *)
     val span = k_seg_span(s)
@@ -737,7 +757,7 @@ in
 end
 
 (* ---- heaps ---- *)
-fun adopt_abandoned(): maybe_hid = let
+fn adopt_abandoned():<!ref,!wrt> maybe_hid = let
     val () = k_lock(LOCK_ABANDONED)
     val n = k_abandoned_count()
     val h: maybe_hid =
@@ -774,7 +794,7 @@ in
     end
 end
 
-fun fresh_heap(): maybe_hid = let
+fn fresh_heap():<!wrt> maybe_hid = let
     val fresh = maybe_hid_of(k_heap_count_add())
 in
     if fresh >= 0 then let
@@ -787,18 +807,18 @@ in
         ~1
 end
 
-fun heap_source(adopted: maybe_hid): maybe_hid = if adopted >= 0 then adopted else fresh_heap()
+fn heap_source(adopted: maybe_hid):<!wrt> maybe_hid = if adopted >= 0 then adopted else fresh_heap()
 
-fun heap_create(): maybe_hid = let
+fn heap_create():<!ref,!wrt> maybe_hid = let
     val h = heap_source(adopt_abandoned())
     val () = if h >= 0 then k_key_set(h + 1) else ()
 in
     h
 end
 
-fun current_heap(): maybe_hid = k_tls_heap() - 1
+fn current_heap():<!ref> maybe_hid = k_tls_heap() - 1
 
-fun first_heap(): maybe_hid = let
+fn first_heap():<!ref,!wrt> maybe_hid = let
     val created = heap_create()
     val () = k_tls_set_heap(created + 1)
 in
@@ -807,7 +827,7 @@ end
 
 implement arena_first_heap() = first_heap()
 
-fun heap(): maybe_hid = let
+fn heap():<!ref,!wrt> maybe_hid = let
     val h = current_heap()
 in
     if h >= 0 then h else first_heap()
@@ -815,7 +835,7 @@ end
 
 (* A small block's class, after checking that `p` lies in a small segment
    page with a class: anything else is a corrupted free list. *)
-fun page_class(s: seg, off: Off): cls = let
+fn page_class(s: seg, off: Off):<!ref,!wrt> cls = let
     (* The class byte of a page header, a C int (c_int_is_32_bits) of memory next to user blocks. *)
     val c = int_of_llint(llint_of_any_int(k_seg_class(s, page_of(off))))
 in
@@ -830,7 +850,7 @@ in
 end
 
 (* The class of a small block at arena offset off, after checking that its segment is a small one. *)
-fun small_class(off: Off): cls = let
+fn small_class(off: Off):<!ref,!wrt> cls = let
     val s = seg_at(off)
 in
     if k_seg_kind(s) <> SEG_SMALL then let
@@ -843,7 +863,7 @@ end
 
 (* The same for a block a remote free list links to: the link lies in block memory, so it is checked
    against the reservation first. *)
-fun validate_small(p: ptr): cls = let
+fn validate_small(p: ptr):<!ref,!wrt> cls = let
     val off = ptr_off(p)
 in
     if off < 0LL then let
@@ -854,7 +874,7 @@ in
         small_class(off)
 end
 
-fun push_free(h: hid, c: cls, p: ptr): void = let
+fn push_free(h: hid, c: cls, p: ptr):<!ref,!wrt> void = let
     val () = k_block_set_next(p, k_heap_free(h, c))
 in
     k_heap_set_free(h, c, p)
@@ -864,7 +884,7 @@ end
    freed twice). Reaching it is a visible arena_fault_die, never a list cut short in silence. *)
 macdef DRAIN_BLOCK_LIMIT = 1073741824
 
-fun drain_list_with_limit{f:nat} .<f>. (left: int f, h: hid, p: ptr): void =
+fun drain_list_with_limit{f:nat} .<f>. (left: int f, h: hid, p: ptr):<!ref,!wrt> void =
     if ptr_is_null(p) then
         ()
     else if left = 0 then
@@ -877,11 +897,11 @@ fun drain_list_with_limit{f:nat} .<f>. (left: int f, h: hid, p: ptr): void =
         drain_list_with_limit(left - 1, h, next)
     end
 
-fun drain_list(h: hid, p: ptr): void = drain_list_with_limit(DRAIN_BLOCK_LIMIT, h, p)
+fn drain_list(h: hid, p: ptr):<!ref,!wrt> void = drain_list_with_limit(DRAIN_BLOCK_LIMIT, h, p)
 
-fun drain_remote(h: hid): void = drain_list(h, k_heap_remote_take(h))
+fn drain_remote(h: hid):<!ref,!wrt> void = drain_list(h, k_heap_remote_take(h))
 
-fun pop_free(h: hid, c: cls): ptr = let
+fn pop_free(h: hid, c: cls):<!ref,!wrt> ptr = let
     val p = k_heap_free(h, c)
 in
     if ptr_is_null(p) then
@@ -901,7 +921,7 @@ in
     end
 end
 
-fun mark_pages{i:nat | i <= PAGES} .<PAGES-i>. (s: seg, i: int i): void =
+fun mark_pages{i:nat | i <= PAGES} .<PAGES-i>. (s: seg, i: int i):<!wrt> void =
     if i < PAGES then let
         val () = k_seg_set_class(s, i, CLASS_NONE)
     in
@@ -909,7 +929,7 @@ fun mark_pages{i:nat | i <= PAGES} .<PAGES-i>. (s: seg, i: int i): void =
     end else
         ()
 
-fun fresh_segment(h: hid): bool = let
+fn fresh_segment(h: hid):<!ref,!wrt> bool = let
     val @(s, _) = span_take(1LL, SpanExact)
 in
     if s < 0 then
@@ -932,11 +952,11 @@ end
 
 (* The bytes of whole blocks of `size` in one page, (PAGE_SIZE / size) * size: the page less its
    remainder. *)
-fun page_blocks{z:int | 16 <= z; z <= SMALL_BYTES}(
+fn page_blocks{z:int | 16 <= z; z <= SMALL_BYTES}(
     size: int(z)
-): [v:nat | v <= PAGE_BYTES] llint(v) = PAGE_SIZE - PAGE_SIZE % llint_of(size)
+):<> [v:nat | v <= PAGE_BYTES] llint(v) = PAGE_SIZE - PAGE_SIZE % llint_of(size)
 
-fun new_page(h: hid, c: cls): bool =
+fn new_page(h: hid, c: cls):<!ref,!wrt> bool =
     if k_heap_next_page(h) >= PAGES andalso not(fresh_segment(h)) then
         false
     else let
@@ -960,7 +980,7 @@ fun new_page(h: hid, c: cls): bool =
         end
     end
 
-fun bump_take(h: hid, c: cls): ptr = let
+fn bump_take(h: hid, c: cls):<!ref,!wrt> ptr = let
     val b = k_heap_bump(h, c)
 in
     if b < k_heap_bump_end(h, c) then let
@@ -971,7 +991,7 @@ in
         the_null_ptr
 end
 
-fun small_alloc(h: hid, c: cls): ptr = let
+fn small_alloc(h: hid, c: cls):<!ref,!wrt> ptr = let
     val p = pop_free(h, c)
 in
     if ptr_isnot_null(p) then
@@ -997,9 +1017,9 @@ end
 
 (* The segments of a block of `size` bytes after its header page: at least one, and for a size up
    to the table span one past its segments. *)
-fun block_segments{z:nat | z <= ARENA_SPAN}(
+fn block_segments{z:nat | z <= ARENA_SPAN}(
     size: llint(z)
-): [n:int | 1 <= n; n <= 32769] llint(n) = let
+):<> [n:int | 1 <= n; n <= 32769] llint(n) = let
     prval () = quotient_lt{PAGE_BYTES
         + z
         + SEG_BYTES
@@ -1008,7 +1028,7 @@ in
     (PAGE_SIZE + size + SEG_SIZE - 1LL) / SEG_SIZE
 end
 
-fun large_alloc(h: maybe_hid, size: ArenaSize): ptr = let
+fn large_alloc(h: maybe_hid, size: ArenaSize):<!ref,!wrt> ptr = let
     val segments = block_segments(size)
     val @(s, span) = span_take(segments, SpanAtLeast)
 in
@@ -1038,7 +1058,7 @@ in
     end
 end
 
-fun libc_fallback(size: I64): ptr = let
+fn libc_fallback(size: I64):<!wrt> ptr = let
     val () = k_libc_fallback_add()
 in
     k_libc_malloc(if size > 0LL then size else 1LL)
@@ -1046,7 +1066,7 @@ end
 
 (* A block the arena serves: small ones from the calling thread's heap (with no heap, a span), a
    size above SMALL_MAX from a span. The size is below the table span (alloc). *)
-fun alloc_in(h: maybe_hid, size: ArenaSize): ptr =
+fn alloc_in(h: maybe_hid, size: ArenaSize):<!ref,!wrt> ptr =
     if size > SMALL_MAX then
         large_alloc(h, size)
     else if h >= 0 then
@@ -1056,7 +1076,7 @@ fun alloc_in(h: maybe_hid, size: ArenaSize): ptr =
 
 (* A size below 0 (a size_t from 2^63 up) or above the table span is no block any reservation holds:
    libc answers it, as it answers a request the arena cannot meet. *)
-fun alloc(size: I64): ptr = let
+fn alloc(size: I64):<!ntm,!ref,!wrt> ptr = let
     val () = ensure_init()
 in
     if not(enabled()) then
@@ -1076,7 +1096,7 @@ in
     end
 end
 
-fun usable(p: ptr): I64 =
+fn usable(p: ptr):<!ref,!wrt> I64 =
     if ptr_is_null(p) then
         0LL
     else let
@@ -1100,7 +1120,7 @@ fun usable(p: ptr): I64 =
    (a broken protocol), never a silent result. *)
 macdef CAS_RETRY_LIMIT = 268435456
 
-fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr): void =
+fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr):<!ref,!wrt> void =
     if left = 0 then
         arena_fault_die(FaultPushRetryLimit)
     else let
@@ -1113,11 +1133,12 @@ fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr): void 
             remote_push_with_limit(left - 1, owner, p)
     end
 
-fun remote_push(owner: hid, p: ptr): void = remote_push_with_limit(CAS_RETRY_LIMIT, owner, p)
+fn remote_push(owner: hid, p: ptr):<!ref,!wrt> void =
+    remote_push_with_limit(CAS_RETRY_LIMIT, owner, p)
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)
-fun foreign_slot(owner: maybe_hid, self: maybe_hid): natLte(STATS_SLOTS) =
+fn foreign_slot(owner: maybe_hid, self: maybe_hid):<!ref> natLte(STATS_SLOTS) =
     if owner < 0 then
         0
     else if owner = self then
@@ -1126,7 +1147,7 @@ fun foreign_slot(owner: maybe_hid, self: maybe_hid): natLte(STATS_SLOTS) =
         k_heap_owner_slot(owner)
 
 (* A block of a large segment goes back to the span cache. *)
-fun release_large(s: seg, owner: maybe_hid): void = let
+fn release_large(s: seg, owner: maybe_hid):<!ref,!wrt> void = let
     val () = k_tls_set_freed_slot(foreign_slot(owner, current_heap()))
 in
     large_release(s)
@@ -1134,7 +1155,7 @@ end
 
 (* A block of a small segment goes back to its owner heap: onto its free list when the owner is the
    calling thread, else onto the owner's remote stack. *)
-fun release_small(s: seg, off: Off, p: ptr, owner: maybe_hid): void = let
+fn release_small(s: seg, off: Off, p: ptr, owner: maybe_hid):<!ref,!wrt> void = let
     val c = page_class(s, off)
     val self = current_heap()
     val () = k_tls_set_freed_slot(foreign_slot(owner, self))
@@ -1153,7 +1174,7 @@ in
     end
 end
 
-fun release(p: ptr): void =
+fn release(p: ptr):<!ref,!wrt> void =
     if ptr_is_null(p) then
         k_tls_set_freed_slot(0)
     else let
@@ -1184,13 +1205,13 @@ fun release(p: ptr): void =
 (* Whether a block of `have` usable bytes keeps a request of `size`: it fits and fills more than
    half. A `have` below 0 (no size the arena writes) keeps nothing: no size is both at most it and
    above its half. *)
-fun keeps(size: I64, have: I64): bool =
+fn keeps(size: I64, have: I64):<> bool =
     if have < 0LL then
         false
     else
         size <= have andalso size > have / 2LL
 
-fun resize(p: ptr, size: I64): ptr =
+fn resize(p: ptr, size: I64):<!ntm,!ref,!wrt> ptr =
     if ptr_is_null(p) then
         alloc(size)
     else if not(in_arena(p)) then
@@ -1217,7 +1238,7 @@ fun resize(p: ptr, size: I64): ptr =
 (* ---- exported API ---- *)
 implement arena_malloc(size) = alloc(k_size_lint(size))
 
-fun zeroed_block(n: [v:nat | v <= SIZE_LIMIT] llint(v)): ptr = let
+fn zeroed_block(n: [v:nat | v <= SIZE_LIMIT] llint(v)):<!ntm,!ref,!wrt> ptr = let
     val p = alloc(n)
 in
     if ptr_isnot_null(p) then let
@@ -1230,10 +1251,10 @@ end
 
 (* n * each, for n at most SIZE_LIMIT / each: at most SIZE_LIMIT (the quotient times the divisor
    does not pass the dividend). *)
-fun product_within{n,e:int | n >= 0; e >= 1; n <= ndiv(SIZE_LIMIT,e)}(
+fn product_within{n,e:int | n >= 0; e >= 1; n <= ndiv(SIZE_LIMIT,e)}(
     n: llint(n),
     each: llint(e)
-): [v:nat | v <= SIZE_LIMIT] llint(v) = let
+):<> [v:nat | v <= SIZE_LIMIT] llint(v) = let
     prval [q:int,r:int] pdm = divmod_istot{SIZE_LIMIT,e}()
     prval () = divmod_mul_elim(pdm)
     prval pq = divmod_elim(pdm)
@@ -1249,7 +1270,7 @@ end
 
 (* A zeroed block of count * size bytes; no block when the product passes PTRDIFF_MAX. A count or
    size from 2^63 up (below 0 as a long) has such a product with any other factor but 0. *)
-fun zeroed(n: I64, each: I64): ptr =
+fn zeroed(n: I64, each: I64):<!ntm,!ref,!wrt> ptr =
     if n < 0LL then
         the_null_ptr
     else if each < 0LL then
@@ -1271,10 +1292,10 @@ implement arena_usable(p) = k_lint_size(usable(p))
 
 (* Every ATS allocation is counted (heap_allocs) when the counters are on; off, the note returns at
    its first test. *)
-extern fun arena_counting(): int = "mac#anth_k_perf_enabled"
+extern fun arena_counting():<!ref> int = "mac#anth_k_perf_enabled"
 
 (* Off (the app), the cost is one inlined load and branch; the call is made only while counting. *)
-fun count_alloc(): void =
+fn count_alloc():<!ntm,!ref,!wrt> void =
     if arena_counting() <> 0 then
         performance_note(PERF_HEAP_ALLOCS, 1)
     else
@@ -1308,7 +1329,7 @@ end
 
 implement arena_freed_slot() = k_tls_freed_slot()
 
-fun heap_tally(tally: HeapTally, i: hid): Count64 =
+fn heap_tally(tally: HeapTally, i: hid):<!ref> Count64 =
     case+ tally of
     | TallySegments() => k_heap_segments(i)
     | TallyRemoteFrees() => k_heap_remote_frees(i)
@@ -1321,7 +1342,7 @@ fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (
     i: int i,
     n: int,
     acc: TallySum(i)
-): TallySum(HEAPS) =
+):<!ref> TallySum(HEAPS) =
     if i >= HEAPS then
         acc
     else if i < n then
@@ -1329,13 +1350,13 @@ fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (
     else
         acc
 
-fun heaps_used(): int = let
+fn heaps_used():<!ref> int = let
     val n = k_heap_count()
 in
     if n > HEAPS then HEAPS else n
 end
 
-fun heap_total(tally: HeapTally): llint = heap_sum(tally, 0, heaps_used(), 0LL)
+fn heap_total(tally: HeapTally):<!ref> llint = heap_sum(tally, 0, heaps_used(), 0LL)
 
 implement arena_stat(field) = let
     val () = ensure_init()

@@ -27,8 +27,8 @@ typedef Ix(n:int) = [k:nat | k < n] int(k)
 
 (* The calling thread's live bytes: never negative (its frees only lower what it allocated). *)
 fun mem_live():<1> [n:nat] int(n)
-fun buf_make{k:int}(n: int(k)): Buf
-fun buf_free(b: Buf): void
+fun buf_make{k:int}(n: int(k)):<1> Buf
+fun buf_free(b: Buf):<!ntm,!ref,!wrt> void
 fun buf_cap(b: !Buf):<> Sz
 fun buf_len(b: !Buf):<> Sz
 fun seen_buf(b: !Buf):<> void
@@ -51,7 +51,7 @@ fun buf_clone{k:int}(src: !Buf, floor: int(k)):<1> Buf
 fun buf_extend{k:nat}(b: &Buf >> _, n: int(k)):<1> void
 
 fun bufn_make{n:pos}(n: int(n)):<1> BufN(n)
-fun bufn_free{n:nat}(b: BufN(n)):<1> void
+fun bufn_free{n:nat}(b: BufN(n)):<!ntm,!ref,!wrt> void
 fun buf_index_open(b: Buf):<> [n:nat | n <= SZ_MAX] BufN(n)
 fun buf_index_close{n:nat}(b: BufN(n)):<> Buf
 fun bufn_capacity{n:nat}(b: !BufN(n)):<> [n <= SZ_MAX] int(n)
@@ -121,14 +121,14 @@ fun buf_append_whole{m:nat}(dst: &Buf >> _, src: !BufN(m)):<1> void
    count at the array's own static size, so the bytes given back are the bytes charged, and the
    arrayptr is linear: code that forgets the release does not type-check. The bytes of one
    array are a size too: more than SZ_MAX ends the process like a Buf request does. *)
-fun{a:t@ype} mem_array_make_elt{n:int}(n: size_t(n), x: a): [l:addr] arrayptr(a, l, n)
+fun{a:t@ype} mem_array_make_elt{n:int}(n: size_t(n), x: a):<1> [l:addr] arrayptr(a, l, n)
 fun{a:vt@ype} mem_array_make_list_vt{n:nat}(
     n: int(n),
     xs: list_vt(a, n)
 ):<1> [l:addr] arrayptr(a, l, n)
 (* n elements, element i holding i. *)
 fun{} mem_array_make_range{n:nat}(n: int(n)):<1> [l:addr] arrayptr(intBtw(0, n), l, n)
-fun{a:t@ype} mem_array_free{l:addr}{n:int}(A: arrayptr(a, l, n), n: size_t(n)): void
+fun{a:t@ype} mem_array_free{l:addr}{n:int}(A: arrayptr(a, l, n), n: size_t(n)):<1> void
 (* The uninitialized form, for owners that keep the array view and the pointer apart. *)
 fun{a:vt@ype} mem_array_ptr_alloc{n:int}(
     n: size_t(n)
@@ -151,8 +151,8 @@ fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m}(
    the instance's constant size (it folds at compile time). The charge and the refund take
    those admitted bytes; a request past SZ_MAX goes to mem_array_refused, which logs it and
    stops the process before anything is allocated (it never returns). *)
-fun mem_array_charge(bytes: int):<1> void
-fun mem_array_refund(bytes: int):<1> void
+fun mem_array_charge(bytes: int):<!ntm,!ref,!wrt> void
+fun mem_array_refund(bytes: int):<!ntm,!ref,!wrt> void
 fun mem_array_refused(n: size_t, elt: size_t):<1> Sz
 
 (* C ABI exit. Byte access goes through BufN, the scan primitives or buf_cstr.
