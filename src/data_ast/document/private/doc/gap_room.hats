@@ -40,7 +40,7 @@ fun line_word_in{c:nat}(lines: !BufN(c), i: int):<1> Sz = let
 in
     if k < 0 then
         0
-    else if 4 * k + 4 <= m then
+    else if k < m / 4 then
         stored_size("line_start", bufn_get32(lines, k))
     else
         0

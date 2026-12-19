@@ -191,7 +191,7 @@ end
 (* Paragraph motion. A blank line holds only bytes up to the space (CR and tab included) before
    its line feed; the walk over its bytes goes from the start toward the end of the line (the
    distance to the text end is the measure). *)
-fun para_span_blank{n,t:nat}{i:nat | i <= t} .<t-i>. (
+fun para_span_blank{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
     i: int(i),
     t: int(t),

@@ -48,6 +48,7 @@ fun node_link{n,t:nat}{i:nat | i < n}(
     parent: int,
     flags: int
 ):<!ntm,!wrt> void = let
+    prval () = doc_bounds(d)
     val () = node_put_at(d, i, 11, st)
     val () = node_put_at(d, i, 12, en)
     val () = node_put_at(d, i, 6, parent)
@@ -71,6 +72,10 @@ fun node_link_back{n,t,k:nat}{pa,ps:int | pa < k; ps < k; k < n}(
     else
         ()
 
+(* clamp: a node's depth is its parent's plus one and a parent precedes its child, so a depth stays
+   below the node count, which doc_node_add keeps under MAX_NODES; the cap is never reached. *)
+fn depth_below{c:nat}(c: int(c)):<> [r:nat] int(r) = if c < MAX_NODES then c + 1 else c
+
 (* pa is an earlier node or none (-1), ps an earlier sibling or none: parent
    links always fall in index, the measure of every upward walk. *)
 fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
@@ -86,7 +91,7 @@ fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
 ):<1> [r:int | r >= ~1; r <= n] int(r) = let
     val dp = (
         if pa >= 0 then
-            doc_node_depth_at(d, pa) + 1
+            depth_below(doc_node_depth_at(d, pa))
         else
             0
     )

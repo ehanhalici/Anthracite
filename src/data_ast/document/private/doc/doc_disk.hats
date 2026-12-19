@@ -82,7 +82,7 @@ implement doc_base_equals(d, b) =
             same
         end
 
-fun text_equals_from{n,t:nat}{i:nat | i <= t} .<t-i>. (
+fun text_equals_from{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
     t: int(t),
     b: !Buf,

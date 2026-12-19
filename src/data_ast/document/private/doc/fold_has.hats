@@ -13,7 +13,11 @@ implement fold_has(d, off) =
 (* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
    is len/4; the table is grown to hold it (no-op when it already does) and the
    store is proven. *)
-fun fold_put{c,k:nat}(folds: &BufN(c) >> BufN(c2), k: int(k), off: int):<1> #[c2:nat] void = let
+fun fold_put{c,k:nat | 4 * k <= SZ_MAX}(
+    folds: &BufN(c) >> BufN(c2),
+    k: int(k),
+    off: int
+):<1> #[c2:nat] void = let
     val () = bufn_reserve(folds, 4 * k + 4)
 in
     bufn_set32(folds, k, off)

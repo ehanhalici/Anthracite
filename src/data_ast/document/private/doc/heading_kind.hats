@@ -224,7 +224,7 @@ fun find_line_heading_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. 
         end
     end
 
-fun find_line_first_node{n,t:nat}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
+fun find_line_first_node{n,t:nat | n <= DOC_NODE_MAX}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
     d: !DocOf(n, t),
     lo: int(lo),
     hi: int(hi),

@@ -60,6 +60,8 @@ vtypedef Hist = [n:nat] HistN(n)
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/document/private/doc/gap_nodes.hats"
 #include "data_ast/document/private/doc/hist_free.hats"
+(* From here on + - * / % and ~ are the proven operations (foundation/arith_strict.hats). *)
+#include "foundation/arith_strict.hats"
 #include "data_ast/document/private/doc/doc_disk.hats"
 #include "data_ast/document/private/doc/fold_has.hats"
 #include "data_ast/document/private/doc/folds_apply_edit.hats"
@@ -73,8 +75,6 @@ vtypedef Hist = [n:nat] HistN(n)
 #include "data_ast/document/private/doc/line_heading_pad.hats"
 #include "data_ast/document/private/doc/doc_insert_reparse.hats"
 #include "data_ast/document/private/doc/doc_down_target.hats"
-(* From here on + - * / % and ~ are the proven operations (foundation/arith_strict.hats). *)
-#include "foundation/arith_strict.hats"
 #include "data_ast/document/private/doc/page_down_select.hats"
 #include "data_ast/document/private/doc/doc_load_checked.hats"
 #include "data_ast/document/private/doc/selftest_fm_check.hats"
