@@ -78,14 +78,20 @@ fun workers_ensure(): int = "ext#anth_workers_ensure"
 fun workers_count(): [n:nat | n <= 32] int(n) = "ext#anth_workers_count"
 fun workers_active(): int = "ext#anth_workers_active"
 fun workers_is_active(worker: int): bool = "ext#anth_workers_is_active"
-fun workers_chunk_bytes(): int = "ext#anth_workers_chunk_bytes"
+(* Half of the smallest L2 share of a started worker, at most half of the default L2 (1 MiB). *)
+fun workers_chunk_bytes(): [c:int | 1 <= c; c <= 524288] int(c) = "ext#anth_workers_chunk_bytes"
 fun workers_has_room(worker: int): bool = "ext#anth_workers_has_room"
 fun workers_queued(worker: int): int = "ext#anth_workers_queued"
-fun workers_has_result(worker: int, kind: int): bool = "ext#anth_workers_has_result"
+
+(* A job kind: WORKER_JOB_WRAP or WORKER_JOB_SEARCH. *)
+typedef WorkerKind = natLt(2)
+
+fun workers_has_result(worker: int, kind: WorkerKind): bool = "ext#anth_workers_has_result"
 (* Raw transfer (main thread): call submit only after has_room, take only
-   after has_result; misuse aborts. Typed wrappers bind anth_k_submit_box. *)
-fun workers_submit(worker: int, kind: int, job: ptr): void = "ext#anth_workers_submit"
-fun workers_take(worker: int, kind: int): ptr = "ext#anth_workers_take"
+   after has_result; misuse aborts. Typed wrappers bind anth_k_submit_box (the kind is the static
+   index of the job, ui_workspace/workers/worker_jobs.sats). *)
+fun workers_submit(worker: int, kind: WorkerKind, job: ptr): void = "ext#anth_workers_submit"
+fun workers_take(worker: int, kind: WorkerKind): ptr = "ext#anth_workers_take"
 fun visual_next_build(): int = "ext#anth_visual_next_build"
 (* Background line-shaping dispatch record (main thread only). *)
 fun wrap_plan(document: ptr, build: int, start: int): int = "ext#anth_wrap_plan"

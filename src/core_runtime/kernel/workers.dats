@@ -265,8 +265,13 @@ extern fun k_set_cpu_word{w,i:nat | w < POOL_MAX; i < CPU_WORDS}(
 ): void = "mac#anth_k_set_cpu_word"
 extern fun k_core{w:nat | w < POOL_MAX}(w: int w): int = "mac#anth_k_core"
 extern fun k_set_core{w:nat | w < POOL_MAX}(w: int w, v: int): void = "mac#anth_k_set_core"
-extern fun k_chunk{w:nat | w < POOL_MAX}(w: int w): int = "mac#anth_k_chunk"
-extern fun k_set_chunk{w:nat | w < POOL_MAX}(w: int w, v: int): void = "mac#anth_k_set_chunk"
+(* A worker's chunk bytes, written only as half an L2 share (setup_worker) and read back as such
+   (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
+extern fun k_chunk{w:nat | w < POOL_MAX}(w: int w): natLte(CHUNK_SHARE_MAX) = "mac#anth_k_chunk"
+extern fun k_set_chunk{w:nat | w < POOL_MAX}(
+    w: int w,
+    v: natLte(CHUNK_SHARE_MAX)
+): void = "mac#anth_k_set_chunk"
 extern fun k_hw_fd{w,i:nat | w < POOL_MAX; i < 3}(w: int w, i: int i): int = "mac#anth_k_hw_fd"
 extern fun k_set_hw_fd{w,i:nat | w < POOL_MAX; i < 3}(
     w: int w,
@@ -1841,15 +1846,27 @@ in
         false
 end
 
-fun min_chunk{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (
+(* The smaller of best and a worker's chunk that is set (above 0). *)
+fun chunk_min{b:int | 1 <= b}(
+    c: natLte(CHUNK_SHARE_MAX),
+    best: int(b)
+): [m:int | 1 <= m; m <= b] int(m) =
+    if c < 1 then
+        best
+    else if c < best then
+        c
+    else
+        best
+
+fun min_chunk{i:nat | i <= POOL_MAX}{b:int | 1 <= b; b <= DEFAULT_L2_BYTES / 2} .<POOL_MAX-i>. (
     i: int i,
     n: natLte(POOL_MAX),
-    best: int
-): int =
+    best: int(b)
+): [c:int | 1 <= c; c <= DEFAULT_L2_BYTES / 2] int(c) =
     if i < n then let
         val c = k_chunk(i)
     in
-        min_chunk(i + 1, n, if c > 0 andalso c < best then c else best)
+        min_chunk(i + 1, n, chunk_min(c, best))
     end else
         best
 
@@ -1886,15 +1903,11 @@ in
         ))
 end
 
-fun valid_kind(kind: int): bool = kind = WORKER_JOB_WRAP orelse kind = WORKER_JOB_SEARCH
-
 implement workers_submit(worker, kind, job) = let
     val w = started_worker(worker)
 in
     if w < 0 then
         contract_halt_die("submit target")
-    else if not(valid_kind(kind)) then
-        contract_halt_die("submit kind")
     else if not(ring_push(w, RING_JOBS, kind, job)) then
         contract_halt_die("submit without room")
     else let
@@ -1911,8 +1924,6 @@ implement workers_has_result(worker, kind) = let
     val w = started_worker(worker)
 in
     if w < 0 then
-        false
-    else if not(valid_kind(kind)) then
         false
     else let
         val r = result_ring(kind)
@@ -1933,10 +1944,6 @@ implement workers_take(worker, kind) = let
 in
     if w < 0 then let
         val () = contract_halt_die("take target")
-    in
-        the_null_ptr
-    end else if not(valid_kind(kind)) then let
-        val () = contract_halt_die("take kind")
     in
         the_null_ptr
     end else if not(workers_has_result(w, kind)) then let

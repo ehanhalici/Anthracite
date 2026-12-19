@@ -880,6 +880,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   test bildirimleri `long long`). Yığın sayaçlarının toplamı `Count64` okumalarla kanıtlı (128 × 2^54
   sığar); değerler aynı. Arena'da denetimli işlem kalmadı.
 
+- A9 `core_runtime/kernel` (işçi yüzü): iş türü tipli (`WorkerKind = natLt(2)`;
+  `workers_submit/take/has_result`). ATS çağıranları türü işin statik indisinden
+  (`worker_jobs.sats`, kernel.cats'in tek satırlık kutusu) ya da `WORKER_JOB_*` sabitinden verir;
+  `submit kind` ve `take kind` durmaları ile `has_result`'ın tür sınaması tipten ulaşılamaz, silindi.
+  C sürücüsü (`kernel_stress_contracts.c`) yalnız 0/1 verir. `workers_chunk_bytes` 1..2^19 tipli
+  döner; işçinin parça hücresi tipli (`k_chunk`, yarım L2 payı, `c_cells_hold_their_writes`).
+  İşçi ve parça numarası parametreleri tiplenmedi: çağıranları (src/search, src/ui_workspace) düz
+  `int` taşıyor ve havuz 32'den küçük olabildiğinden `submit target`/`take target`/park durmaları
+  tipli olsa da kalırdı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
