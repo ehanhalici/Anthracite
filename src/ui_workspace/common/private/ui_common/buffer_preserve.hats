@@ -184,22 +184,24 @@ in
     buf_cstr(b)
 end
 
+(* The length is compared as the size_t it is before it becomes an int: a suffix no longer than
+   b, never a longer length cut to 32 bits. *)
 implement ends{m}(b, s) = let
     val n = buf_len(b)
-    val m = sz2i(string1_length(s))
+    val len = string1_length(s)
 in
-    if m <= n then
-        buf_has_str_at(b, n - m, s)
+    if len <= i2sz(n) then
+        buf_has_str_at(b, n - sz2i(len), s)
     else
         false
 end
 
 implement ends_ci{m}(b, s) = let
     val n = buf_len(b)
-    val m = sz2i(string1_length(s))
+    val len = string1_length(s)
 in
-    if m <= n then
-        buf_has_str_at_ci(b, n - m, s)
+    if len <= i2sz(n) then
+        buf_has_str_at_ci(b, n - sz2i(len), s)
     else
         false
 end
