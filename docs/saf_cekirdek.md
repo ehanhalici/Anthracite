@@ -799,6 +799,9 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kaynak uzunluğundaki zorunlu kırılımı taşımazsa ve kaynak tam dolu ise ulaşılır, çözümleme bu
   konumu her zaman 5 yazar). `merge_segment`'in yerel tablo sınamaları tipten her zaman
   doğru olduğu için kalktı. `OtShapeContext.required` tipli `OtIndexOf` (düz `OtIndex` kalktı).
+- A9 CFF kalır (kullanıcı kararı, 2026-12-19): fontconfig yedekleri (Arapça `:lang=ar` ve gömülü
+  yüz düşerse sistem monospace) OTTO/CFF yüz getirebilir; bugün kabul edilip çizilir. CFF ayrıştırıcısı
+  ve rasterleştiricisi silinmez, ret yoluna çevrilmez.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
