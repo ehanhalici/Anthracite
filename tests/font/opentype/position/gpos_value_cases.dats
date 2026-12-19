@@ -80,7 +80,7 @@ in
         end
 end
 
-fun formats{n:nat} .<n>. (n: int(n), code: int, acc: Nat): Nat =
+fun formats{n:nat} .<n>. (n: int(n), code: Int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let

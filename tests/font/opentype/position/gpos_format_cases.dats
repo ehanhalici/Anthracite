@@ -44,7 +44,7 @@ end
 
 (* Errors are accumulated in tail position so the 65536-step scan runs in
    constant stack space at every optimization level. *)
-fun masks{n:nat} .<n>. (n: int(n), code: int, acc: Nat): Nat =
+fun masks{n:nat} .<n>. (n: int(n), code: Int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let

@@ -32,16 +32,15 @@ in
 end
 
 (* The caller's floor is any int: one inside the parent is accepted, any other is the bounds error
-   (the test-only face's one gate; the lift is airlock_int, the comparisons are the face's own). *)
-fn slot_floor{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r:int}(
+   (the test-only face's one gate; the comparisons are the face's own). *)
+fn slot_floor{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r,f:int}(
     b: !BufN(n),
     parent: OtSpanAt(o, l),
     offset: int(r),
-    floor0: int,
+    floor: int(f),
     presence: OtAnchorPresence
 ):<1> OtAnchorSlotRead = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
-    val floor = airlock_int(floor0)
 in
     if floor < 0 then
         AnchorSlotRejected(ot_error(OtBounds(), parent))
@@ -51,11 +50,11 @@ in
         ot_anchor_slot_parse_at(b, parent, offset, floor, presence)
 end
 
-fn slot_bound{n:nat}{r:int}(
+fn slot_bound{n:nat}{r,f:int}(
     b: !BufN(n),
     p0: OtSpan,
     offset: int(r),
-    floor: int,
+    floor: int(f),
     presence: OtAnchorPresence
 ):<1> OtAnchorSlotRead = let
     val p = ot_span_lift(p0)
@@ -66,7 +65,7 @@ in
         AnchorSlotRejected(ot_error(OtBounds(), p0))
 end
 
-implement ot_anchor_slot_parse{r}(b, parent, offset, floor, presence) = let
+implement ot_anchor_slot_parse{r,f}(b, parent, offset, floor, presence) = let
     val () = buf_index_borrow(b)
     val r = slot_bound(b, parent, offset, floor, presence)
     val () = buf_unindex_borrow(b)

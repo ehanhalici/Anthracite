@@ -10,11 +10,11 @@ fun ot_anchor_cache_capacity{c:int}(
 ):<> [r:bool | ~r || (0 <= c && c <= OT_ANCHOR_SLOTS_MAX)] bool(r)
 (* A floor the caller does not bound: one inside the parent is accepted, any other is the bounds
    error. Only the conformance tests call it (they hold the floor as a plain int). *)
-fun ot_anchor_slot_parse{r:int}(
+fun ot_anchor_slot_parse{r,f:int}(
     b: !Buf,
     parent: OtSpan,
     offset: int(r),
-    floor: int,
+    floor: int(f),
     presence: OtAnchorPresence
 ):<1> OtAnchorSlotRead
 (* The same for a floor inside the parent. *)

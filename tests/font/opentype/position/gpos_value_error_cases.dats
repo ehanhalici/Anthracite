@@ -28,7 +28,7 @@ in
         end
 end
 
-fun value(offset: int, length: int, at: int, floor: int): Nat = let
+fun value(offset: int, length: int, at: Int, floor: Int): Nat = let
     val b = ot_fixture_words("0001 0000 0000 0000")
     val errors =
         case+ ot_value_format(16) of

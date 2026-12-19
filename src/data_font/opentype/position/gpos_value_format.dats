@@ -69,16 +69,12 @@ implement ot_value_format_word(code) =
     else
         ValueFormatRejected()
 
-(* The caller's code is any int: a byte is a format, anything else is rejected (the test-only
-   face's one gate: the lift is airlock_int, the comparisons are the face's own). Only the
+(* The caller's code is any int: a byte is a format, anything else is rejected. Only the
    conformance tests call it. *)
-implement ot_value_format(code0) = let
-    val code = airlock_int(code0)
-in
+implement ot_value_format(code) =
     if code < 0 then
         ValueFormatRejected()
     else if code > 255 then
         ValueFormatRejected()
     else
         ValueFormatAccepted(ot_value_format_of(code))
-end

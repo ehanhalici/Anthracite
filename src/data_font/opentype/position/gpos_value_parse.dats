@@ -85,18 +85,16 @@ fn parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
     else
         ValueRejected(ot_error(OtBounds(), s))
 
-(* The caller's offset and floor are any ints (the test-only face's one gate: the lift is
-   airlock_int, the comparisons are the face's own). *)
-fn parse_gated{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+(* The caller's offset and floor are any ints (the test-only face's one gate: the comparisons
+   are the face's own). *)
+fn parse_gated{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{a,g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at0: int,
+    at: int(a),
     f: OtValueFormat,
-    floor0: int
+    floor: int(g)
 ):<1> OtValueRead = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
-    val at = airlock_int(at0)
-    and floor = airlock_int(floor0)
 in
     if at < 0 then
         ValueRejected(ot_error(OtBounds(), s))
@@ -110,12 +108,12 @@ in
         parse_in(b, s, at, f, floor)
 end
 
-fn parse_bound{n:nat}(
+fn parse_bound{n:nat}{a,g:int}(
     b: !BufN(n),
     s0: OtSpan,
-    at: int,
+    at: int(a),
     f: OtValueFormat,
-    floor: int
+    floor: int(g)
 ):<1> OtValueRead = let
     val s = ot_span_lift(s0)
 in

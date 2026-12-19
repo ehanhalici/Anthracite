@@ -5,7 +5,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 
 (* A code the caller does not bound: a byte is a format, anything else is rejected. Only the
    conformance tests call it (they walk codes held as plain ints). *)
-fun ot_value_format(code: int):<> OtValueFormatRead
+fun ot_value_format{c:int}(code: int(c)):<> OtValueFormatRead
 (* The same for a uint16 format word a typed reader returned: a byte is a format, a word above 255
    (reserved bits set) is rejected, and the word needs no gate. *)
 fun ot_value_format_word{c:nat | c <= 65535}(code: int(c)):<> OtValueFormatRead
@@ -30,12 +30,12 @@ fun ot_adjustment_sample_at{nb:nat}{p:int}(
 ):<1> OtPixelSample
 (* at is relative to the immediate parent, NOT always the lookup subtable.
    For PairPos format 1 this is the PairSet table. floor covers all its records. *)
-fun ot_value_parse(
+fun ot_value_parse{a,f:int}(
     b: !Buf,
     parent: OtSpan,
-    at: int,
+    at: int(a),
     format: OtValueFormat,
-    floor: int
+    floor: int(f)
 ):<1> OtValueRead
 (* The same for an offset and a floor inside the parent: the record of the format at the offset
    and the floor after its end are the facts of the caller's types, the parse has no bounds test. *)
