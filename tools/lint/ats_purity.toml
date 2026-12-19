@@ -318,7 +318,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 5
 "src/data_image" = 2
 "src/data_text/grapheme" = 1
-"src/search" = 1
 "src/ui_workspace/common" = 1
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).

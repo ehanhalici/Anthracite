@@ -54,7 +54,7 @@ in
         @(~1, 0)
     else if l < 0 then
         @(~1, 0)
-    else if l <= bufn_capacity(ixp) - o then
+    else if l <= bufn_len(ixp) - o then
         @(o, l)
     else
         @(~1, 0)
