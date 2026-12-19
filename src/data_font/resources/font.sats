@@ -63,12 +63,10 @@ fun font_tally_take(f: !Font):<!wrt> WorkTally
 fun font_report(f: !Font, x: WorkReport):<!wrt> void
 fun font_reports_take(f: !Font):<1> WorkReports
 (* A face reads no file: a face built into the program (an embedded reference) needs no
-   request (font_face_need is None), a file face is the shell's answer to font_face_need
+   request (the need is None), a file face is the shell's answer to the need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
-   unreadable is not loaded (false). *)
-fun font_face_need(path: string, primary: bool):<1> Option_vt(Need(nk_file))
-(* font_face_need with the window fixed: the primary face is read up to FACE_FILE_MAX_BYTES, any
-   other face up to the read limit. The flag version stays for its caller in the shell. *)
+   unreadable is not loaded (false). The primary face is read up to FACE_FILE_MAX_BYTES, any
+   other face up to the read limit. *)
 fun font_face_need_primary(path: string):<1> Option_vt(Need(nk_file))
 fun font_face_need_fallback(path: string):<1> Option_vt(Need(nk_file))
 

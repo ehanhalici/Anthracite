@@ -1,4 +1,5 @@
-(* The shell side of the font's requests (data_font font_face_need, native_text_assets_needs):
+(* The shell side of the font's requests (data_font font_face_need_primary and
+   font_face_need_fallback, native_text_assets_needs):
    face files and the Unicode asset files are read through the door, on the main thread under
    the shell's capability, on a worker thread under the thread's own. *)
 staload "mem.sats"

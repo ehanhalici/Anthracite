@@ -66,12 +66,6 @@ implement font_face_need_primary(path) = face_need(path, FACE_FILE_MAX_BYTES)
 
 implement font_face_need_fallback(path) = face_need(path, FACE_READ_LIMIT_BYTES)
 
-implement font_face_need(path, primary) =
-    if primary then
-        font_face_need_primary(path)
-    else
-        font_face_need_fallback(path)
-
 fn file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     case+ file of
     | ~None_vt() => RejectedSfnt(SfntIo(~1))

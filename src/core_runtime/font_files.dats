@@ -14,13 +14,13 @@ staload "data_font/native/text/native_text_assets.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/font_files.sats"
 
-fn face(pf: !Ingress | path: string, primary: bool):<1> Option_vt(Answer(nk_file)) =
-    case+ font_face_need(path, primary) of
+fn face(pf: !Ingress | need: Option_vt(Need(nk_file))):<1> Option_vt(Answer(nk_file)) =
+    case+ need of
     | ~None_vt() => None_vt()
     | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
 
-fn worker_face(w: !WorkerIngress | path: string, primary: bool):<1> Option_vt(Answer(nk_file)) =
-    case+ font_face_need(path, primary) of
+fn worker_face(w: !WorkerIngress | need: Option_vt(Need(nk_file))):<1> Option_vt(Answer(nk_file)) =
+    case+ need of
     | ~None_vt() => None_vt()
     | ~Some_vt(n) => Some_vt(ingress_worker_answer(w | n))
 
@@ -52,28 +52,29 @@ in
     use.used
 end
 
-implement font_load_file(pf | f, path) = face_loaded(font_use_face(f, path, face(pf | path, true)))
+implement font_load_file(pf | f, path) =
+    face_loaded(font_use_face(f, path, face(pf | font_face_need_primary(path))))
 
 implement font_load_fallback_file(pf | f, path) =
-    face_loaded(font_use_fallback_face(f, path, face(pf | path, false)))
+    face_loaded(font_use_fallback_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_load_symbol_file(pf | f, path) =
-    face_loaded(font_use_symbol_face(f, path, face(pf | path, false)))
+    face_loaded(font_use_symbol_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_load_emoji_file(pf | f, path) =
-    face_loaded(font_use_emoji_face(f, path, face(pf | path, false)))
+    face_loaded(font_use_emoji_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_worker_load_file(w | f, path) =
-    face_loaded(font_use_face(f, path, worker_face(w | path, true)))
+    face_loaded(font_use_face(f, path, worker_face(w | font_face_need_primary(path))))
 
 implement font_worker_load_fallback_file(w | f, path) =
-    face_loaded(font_use_fallback_face(f, path, worker_face(w | path, false)))
+    face_loaded(font_use_fallback_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 implement font_worker_load_symbol_file(w | f, path) =
-    face_loaded(font_use_symbol_face(f, path, worker_face(w | path, false)))
+    face_loaded(font_use_symbol_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 implement font_worker_load_emoji_file(w | f, path) =
-    face_loaded(font_use_emoji_face(f, path, worker_face(w | path, false)))
+    face_loaded(font_use_emoji_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 (* The log line of a style face of the loaded default face that is not there: its style is
    drawn from the regular face. *)
