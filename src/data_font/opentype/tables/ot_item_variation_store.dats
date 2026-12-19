@@ -35,8 +35,18 @@ fun validate_subtables
 
 (* The bytes a list of regions of axisCount axes needs: 4 + regionCount * axisCount * 6, in 64-bit
    arithmetic (two 16-bit counts can pass 32 bits). *)
-fn regions_needed(axisCount: natLte(65535), regionCount: natLte(65535)):<> llint =
-    4LL + g0int2int_int_llint(regionCount) * g0int2int_int_llint(6 * axisCount)
+fn regions_needed{a,r:nat | a <= 65535; r <= 65535}(
+    axisCount: int(a),
+    regionCount: int(r)
+):<> llint = let
+    prval pf = mul_make{r,6 * a}()
+    prval () = arith_mul_nat_bound{65535,393210}(pf)
+in
+    llint_add(
+        g1int2int_int_llint(4),
+        llint_mul(g1int2int_int_llint(regionCount), g1int2int_int_llint(6 * axisCount))
+    )
+end
 
 fn check_region_bounds{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 8 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),

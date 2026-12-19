@@ -49,10 +49,22 @@ fn round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)):<> I32 =
 
 (* The row of an item: the product of the item index and the row stride is a 64-bit value of
    two 16-bit quantities, compared with the data's length before it becomes a 32-bit offset. The
-   head of the rows and the stride are proven int sums; only the product is 64-bit. *)
-fn row_start{c,w:nat | c <= 65535; w <= 32767}(inner: int, count: int(c), words: int(w)):<> llint =
-    g0int2int_int_llint(6 + 2 * count)
-        + g0int2int_int_llint(inner) * g0int2int_int_llint(words + count)
+   head of the rows and the stride are proven int sums; only the product is 64-bit, at most
+   2^31 * 98302 either way. *)
+stadef ROW_SPAN = 2147483648 * 98302 + 131076
+
+fn row_start{c,w:nat | c <= 65535; w <= 32767}(
+    inner: int,
+    count: int(c),
+    words: int(w)
+):<> [r:int | ~ROW_SPAN <= r; r <= ROW_SPAN] llint(r) = let
+    val [i:int] index = llint_of_any_int(inner)
+    val stride = g1int2int_int_llint(words + count)
+    prval pf = mul_make{i,w + c}()
+    prval () = arith_mul_bound_lemma{2147483648,98302}(pf)
+in
+    llint_add(g1int2int_int_llint(6 + 2 * count), llint_mul(index, stride))
+end
 
 (* The columns of a row lie inside the span: k < words reads the 16-bit column at rowAt + 2k, a
    later one the byte at rowAt + words + k, and both end before rowAt + words + count. *)
@@ -170,8 +182,8 @@ fn rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 6553
 ):<1> I32 = let
     val rowAtL = row_start(inner, count, words)
 in
-    if rowAtL + g0int2int_int_llint(words) + g0int2int_int_llint(count)
-        > g0int2int_int_llint(s.length)
+    if llint_add(llint_add(rowAtL, g1int2int_int_llint(words)), g1int2int_int_llint(count))
+        > g1int2int_int_llint(s.length)
     then
         row_missing()
     else

@@ -47,24 +47,29 @@ implement ot_child_n(parent, relative, floor) =
     else
         @{
             kind = ChildPresent(),
-            span = @{offset = parent.offset + relative, length = parent.length - relative}
+            span = @{offset = parent.offset + relative, length = arith_sub(parent.length, relative)}
         }
 
 (* count rows of stride bytes after header bytes fit in the span. The numbers are a caller's that
-   holds no bound (a field of a record it walks): the comparisons order the operations, so the
-   difference and the quotient cannot overflow, but the operands carry no index for the solver
-   to see it; they stay the plain operators of this unstrict part until the callers are typed. *)
-implement ot_rows_fit(s, header, count, stride) =
-    if header < 0 then
+   holds no bound (a field of a record it walks): widened to 64 bits, the comparisons order the
+   operations, so the difference is a natural and the quotient is by a positive stride (the same
+   value as the 32-bit one). *)
+implement ot_rows_fit(s, header, count, stride) = let
+    val length = llint_of_any_int(s.length)
+    and head = llint_of_any_int(header)
+    and step = llint_of_any_int(stride)
+in
+    if head < 0LL then
         false
-    else if header > s.length then
+    else if head > length then
         false
     else if count < 0 then
         false
-    else if stride <= 0 then
+    else if step <= 0LL then
         false
     else
-        count <= (s.length - header) / stride
+        llint_of_any_int(count) <= llint_ndiv(llint_sub(length, head), step)
+end
 
 (* ---- strict from here: every + - * / % below proves that its result fits ---- *)
 #include "foundation/arith_strict.hats"

@@ -138,8 +138,18 @@ fun region_scalar_axes
 
 (* The first byte of a region of the list, in 64-bit arithmetic: the product of the region
    index and the axis stride is a 32-bit value of two 16-bit counts, which a font may overflow. *)
-fn region_at{a:nat | a <= 65535}(regionIndex: int, axes: int(a)):<> llint =
-    4LL + g0int2int_int_llint(regionIndex) * g0int2int_int_llint(6 * axes)
+stadef REGION_SPAN = 2147483648 * 393210 + 4
+
+fn region_at{a:nat | a <= 65535}(
+    regionIndex: int,
+    axes: int(a)
+):<> [r:int | ~REGION_SPAN <= r; r <= REGION_SPAN] llint(r) = let
+    val [i:int] index = llint_of_any_int(regionIndex)
+    prval pf = mul_make{i,6 * a}()
+    prval () = arith_mul_bound_lemma{2147483648,393210}(pf)
+in
+    llint_add(g1int2int_int_llint(4), llint_mul(index, g1int2int_int_llint(6 * axes)))
+end
 
 fn region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}(
     b: !BufN(n),
@@ -147,9 +157,9 @@ fn region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}
     coords: !BufN(k),
     axisCount: int(c),
     axes: int(a),
-    atL: llint
+    atL: [t:int | ~REGION_SPAN <= t; t <= REGION_SPAN] llint(t)
 ):<1> [r:nat | r <= 65536] int(r) =
-    if atL + g0int2int_int_llint(6 * axes) > g0int2int_int_llint(s.length) then
+    if llint_add(atL, g1int2int_int_llint(6 * axes)) > g1int2int_int_llint(s.length) then
         region_missing()
     else let
         val at = airlock_int(airlock_i32(atL))
