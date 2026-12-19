@@ -64,56 +64,67 @@ fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
         copy_keep_lines(d, dst, arith_add(cur, 1), n)
     end
 
-(* The line index of a scan: at most the lines before it plus one per byte scanned, so it stays
-   below LINE_SCAN_MAX (a sum of two limits, a size). *)
-stadef LINE_SCAN_MAX = 1342177278
-stadef LINE_COPY_MAX = 1610612733
-
-(* Every newline at j in [j, en), j < en, starts a line at j + 1: its word goes to cur_idx. *)
+(* Every newline at j in [j, en), j < en, starts a line at j + 1: its word goes to cur_idx. The
+   scan places the left newlines count_edit_nls counted in the same range (left > 0) and stops
+   after the last one, so the lines it writes stay below c + a, the new line count at most
+   (lines_apply_splice: keep + added <= new_n <= DOC_LINE_MAX). *)
 fun scan_add_edit_nls_in
     {n,t:nat}
     {e:nat | e <= t}
-    {j,c:nat | j < e; c + e - j <= LINE_SCAN_MAX}
+    {j,c:nat | j < e}
+    {a:pos | c + a <= DOC_LINE_MAX}
     .<e-j>.
 (
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     dst: &Buf >> _,
-    cur_idx: int(c)
-):<1> [r:nat | r <= c + e - j] int(r) = let
+    cur_idx: int(c),
+    left: int(a)
+):<1> [r:nat | r <= c + a] int(r) = let
     prval () = doc_bounds(d)
     val b = doc_byte_at(d, j)
     val j1 = arith_add(j, 1)
 in
     if b = 10 then let
         val () = word_store(dst, cur_idx, j1)
+        val c1 = arith_add(cur_idx, 1)
+        val a1 = arith_sub(left, 1)
     in
-        if j1 < en then
-            scan_add_edit_nls_in(d, j1, en, dst, arith_add(cur_idx, 1))
-        else
-            arith_add(cur_idx, 1)
+        if j1 < en then (
+            if a1 > 0 then
+                scan_add_edit_nls_in(d, j1, en, dst, c1, a1)
+            else
+                c1
+        ) else
+            c1
     end else if j1 < en then
-        scan_add_edit_nls_in(d, j1, en, dst, cur_idx)
+        scan_add_edit_nls_in(d, j1, en, dst, cur_idx, left)
     else
         cur_idx
 end
 
-fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c:nat | c + e <= LINE_SCAN_MAX}(
+fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c,a:nat | c + a <= DOC_LINE_MAX}(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     dst: &Buf >> _,
-    cur_idx: int(c)
-):<1> [r:nat | r <= c + e] int(r) =
-    if j < en then
-        scan_add_edit_nls_in(d, j, en, dst, cur_idx)
-    else
+    cur_idx: int(c),
+    left: int(a)
+):<1> [r:nat | r <= c + a] int(r) =
+    if j < en then (
+        if left > 0 then
+            scan_add_edit_nls_in(d, j, en, dst, cur_idx, left)
+        else
+            cur_idx
+    ) else
         cur_idx
 
+(* The old lines [cur, n) go to cur_idx on: the last index written is below
+   ci + nl - c <= DOC_LINE_MAX, the new line count. *)
 fun copy_tail_shifted
     {nD1,tD1:nat}
-    {c,nl,ci:nat | c <= nl; nl <= DOC_LINE_MAX; ci + nl - c <= LINE_COPY_MAX}
+    {c,nl,ci:nat | c <= nl; nl <= DOC_LINE_MAX; ci + nl - c <= DOC_LINE_MAX}
     .<nl-c>.
 (
     d: !DocOf(nD1, tD1),
@@ -156,7 +167,7 @@ in
     if new_n <= DOC_LINE_LIMIT then let
         var new_b = buf_make(max(4096, arith_mul(arith_add(new_n, 4), 4)))
         val () = copy_keep_lines(d, new_b, 0, keep)
-        val after_nl = scan_add_edit_nls(d, at, en, new_b, keep)
+        val after_nl = scan_add_edit_nls(d, at, en, new_b, keep, added)
         val () = copy_tail_shifted(d, tail, old_n, new_b, after_nl, delta)
         val () = d_lines_replace(d, new_b)
     in

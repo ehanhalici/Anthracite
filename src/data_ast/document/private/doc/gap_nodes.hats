@@ -1,23 +1,17 @@
-(* Store word i of an owned table: the table is grown to hold it first (the
-   capacity is then a static index), so the store is proven. A negative index
-   stores nothing and is reported. *)
-fun word_store(b: &Buf >> _, i: int, v: int):<1> void = let
-    val k = airlock_int(i)
-in
-    if k >= 0 then let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, 4 * k + 4)
-        val () = bufn_set32(b, k, v)
-    in
-        buf_unindex_var(b)
-    end else
-        println!("event=word_store status=rejected reason=negative_index index=", i)
-end
-
 (* Everything below, and every later group of doc.dats, uses the proven + - * / % and ~
-   (foundation/arith_strict.hats). word_store above stays outside: its index is an unbounded line
-   number, and the room 4 * i + 4 is left to the checked int product. *)
+   (foundation/arith_strict.hats). *)
 #include "foundation/arith_strict.hats"
+
+(* Store word i of a line table: the table is grown to hold it first (the capacity is then a
+   static index), so the store is proven. The index is a line (below DOC_LINE_MAX = 2^28 - 1), so
+   the room 4 * i + 4 is at most 2^30 - 4, a size. *)
+fun word_store(b: &Buf >> _, i: DocLine, v: int):<1> void = let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, 4 * i + 4)
+    val () = bufn_set32(b, i, v)
+in
+    buf_unindex_var(b)
+end
 
 (* The two indexed tables of the document owner.
 

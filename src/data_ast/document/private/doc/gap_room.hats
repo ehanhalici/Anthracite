@@ -88,26 +88,27 @@ implement doc_line_extent(d, i) =
         end
 
 (* Line start words: word_store grows the table to hold word ln (a no-op when it
-   already does) and rejects a negative ln visibly. *)
-fun lines_put(lines: &Buf >> Buf, ln: int, off: int):<1> void = word_store(lines, ln, off)
+   already does). *)
+fun lines_put(lines: &Buf >> Buf, ln: DocLine, off: int):<1> void = word_store(lines, ln, off)
 
-fun room_for_line{l:nat}(lines: &Buf >> Buf, ln: int(l)):<1> void =
-    if ln < DOC_LINE_LIMIT then let
-        val need = arith_mul(arith_add(ln, 1), 4)
-    in
-        if buf_cap(lines) < need then
-            buf_resize(lines, max(arith_mul(need, 2), 4096))
-        else
-            ()
-    end else
-        (* The table of that many lines is past SZ_MAX bytes: mem refuses the request. *)
-        buf_resize(lines, 1073741824)
-
-fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int):<1> void = let
-    val () = room_for_line(lines, ln)
-    val () = lines_put(lines, ln, off)
+fun room_for_line(lines: &Buf >> Buf, ln: DocLine):<1> void = let
+    val need = arith_mul(arith_add(ln, 1), 4)
 in
+    if buf_cap(lines) < need then
+        buf_resize(lines, max(arith_mul(need, 2), 4096))
+    else
+        ()
 end
+
+fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int):<1> void =
+    if ln < DOC_LINE_LIMIT then let
+        val () = room_for_line(lines, ln)
+    in
+        lines_put(lines, ln, off)
+    end else
+        (* The table of that many lines is past SZ_MAX bytes: mem refuses the request and ends
+           the process. *)
+        buf_resize(lines, 1073741824)
 
 (* Line starts of the physical byte range [from, to) of the gap buffer: each
    newline at physical position r starts a line at logical position
@@ -268,7 +269,7 @@ in
         line_forward(d, n, l, off)
 end
 
-fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int):<1> void =
+fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: DocLine, off: int):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = word_store(s.lines, i, off)
