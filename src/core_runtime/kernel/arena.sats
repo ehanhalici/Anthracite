@@ -69,7 +69,7 @@ fun arena_freed_slot(): natLte(STATS_SLOTS) = "ext#anth_arena_freed_slot"
 (* The calling thread's statistics slot + 1 (thread_stats.dats, when it claims its row). *)
 fun arena_set_owner_slot(slot: natLte(STATS_SLOTS)): void = "ext#anth_arena_set_owner_slot"
 (* 0 reserved, 1 committed, 2 segments, 3 heaps, 4 remote frees, 5 libc fallbacks, 6 enabled. *)
-fun arena_stat(field: int): lint = "ext#anth_arena_stat"
+fun arena_stat(field: int): llint = "ext#anth_arena_stat"
 fun arena_heap_address(heap: int): ptr = "ext#anth_arena_heap_address"
 fun arena_heap_size(): lint = "ext#anth_arena_heap_size"
 (* Cold slow paths of the allocation fast path (first call, first use in a

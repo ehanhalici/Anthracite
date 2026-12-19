@@ -43,7 +43,7 @@ in
     buf_free(b)
 end
 
-fun stat_is(field: int, want: lint): bool = g0int_eq(arena_stat(field), want)
+fun stat_is(field: int, want: llint): bool = g0int_eq(arena_stat(field), want)
 
 fun disabled_mode(): Nat = let
     val off = @{enabled = false, reserve_cap = ARENA_RESERVE_AUTO, prefault = false}
@@ -51,8 +51,8 @@ fun disabled_mode(): Nat = let
     val fallbacks_before = arena_stat(STAT_LIBC_FALLBACKS)
     val () = allocate_some()
     val libc = test_miss(g0int_gt(arena_stat(STAT_LIBC_FALLBACKS), fallbacks_before))
-    val not_enabled = test_miss(stat_is(STAT_ENABLED, 0L))
-    val no_reserve = test_miss(stat_is(STAT_RESERVED, 0L))
+    val not_enabled = test_miss(stat_is(STAT_ENABLED, 0LL))
+    val no_reserve = test_miss(stat_is(STAT_RESERVED, 0LL))
     val again = test_miss(not(arena_configure(arena_config_default())))
 in
     (opened + libc) + (not_enabled + no_reserve + again)
@@ -63,7 +63,7 @@ fun late_mode(pf: !Ingress | (*none*) ): Nat = let
     val () = arena_config_apply(arena_config_read(pf | ))
     val () = allocate_some()
 in
-    test_miss(stat_is(STAT_ENABLED, 1L))
+    test_miss(stat_is(STAT_ENABLED, 1LL))
 end
 
 (* Resident memory reached PREFAULT_SEEN_KB within the wait. *)

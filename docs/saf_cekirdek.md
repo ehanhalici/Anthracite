@@ -876,6 +876,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   listesinin blok belleğinden okunan bağında kalır (arena belleği, okunduğu yerde denetlenir);
   `usable` yolunda tipten ulaşılamaz. Kalan tek denetimli işlem `arena_stat` toplamı.
 
+- A9 `core_runtime/kernel` (`arena_stat`): yüz `llint` döndürür (eskiden `lint`; C ABI'de aynı 64 bit,
+  test bildirimleri `long long`). Yığın sayaçlarının toplamı `Count64` okumalarla kanıtlı (128 × 2^54
+  sığar); değerler aynı. Arena'da denetimli işlem kalmadı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

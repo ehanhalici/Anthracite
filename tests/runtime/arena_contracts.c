@@ -36,7 +36,7 @@ void *anth_arena_calloc(size_t count, size_t size);
 void *anth_arena_realloc(void *ptr, size_t size);
 void anth_arena_free(void *ptr);
 size_t anth_arena_usable(void *ptr);
-long anth_arena_stat(int field); /* 0 reserved 1 committed 2 segments 3 heaps 4 remote frees 5 libc fallbacks 6 enabled */
+long long anth_arena_stat(int field); /* 0 reserved 1 committed 2 segments 3 heaps 4 remote frees 5 libc fallbacks 6 enabled */
 void *anth_arena_heap_address(int heap);
 long anth_arena_heap_size(void);
 typedef struct { unsigned long long reserved, committed, segments, threads, remote_frees, libc_fallback; int enabled; } AnthArenaStats;

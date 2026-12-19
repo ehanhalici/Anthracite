@@ -186,7 +186,7 @@ extern fun k_ready(): void = "mac#anth_k_arena_ready"
 extern fun k_heap_count_add(): int = "mac#anth_k_heap_count_add"
 extern fun k_heap_count(): int = "mac#anth_k_heap_count"
 extern fun k_libc_fallback_add(): void = "mac#anth_k_libc_fallback_add"
-extern fun k_libc_fallback(): lint = "mac#anth_k_libc_fallback"
+extern fun k_libc_fallback(): llint = "mac#anth_k_libc_fallback"
 extern fun k_lock(i: natLt(3)): void = "mac#anth_k_lock"
 extern fun k_unlock(i: natLt(3)): void = "mac#anth_k_unlock"
 (* The calling thread's heap + 1, 0: none yet (c_cells_hold_their_writes). *)
@@ -242,8 +242,6 @@ fun fault_text(f: ArenaFault): string =
     | FaultNoOwner() => "small segment without an owner heap"
 
 fun arena_fault_die(f: ArenaFault): void = k_die(fault_text(f))
-
-fun lint_of(i: int): lint = g0int2int_int_lint(i)
 
 fun llmin(a: llint, b: llint): llint = if a < b then a else b
 
@@ -1310,20 +1308,20 @@ end
 
 implement arena_freed_slot() = k_tls_freed_slot()
 
-(* A heap's counters read for arena_stat, whose face is lint: the same cells as k_heap_segments and
-   k_heap_remote_frees, read as plain lint (a read; every write stays Count64). *)
-extern fun k_heap_segments_stat(h: hid): lint = "mac#anth_k_heap_segments"
-extern fun k_heap_remote_frees_stat(h: hid): lint = "mac#anth_k_heap_remote_frees"
-(* The reservation size and the commit level read the same way (every write stays a Reserve). *)
-extern fun k_reserve_stat(): lint = "mac#anth_k_arena_reserve"
-extern fun k_committed_stat(): lint = "mac#anth_k_committed_acquire"
-
-fun heap_tally(tally: HeapTally, i: hid): lint =
+fun heap_tally(tally: HeapTally, i: hid): Count64 =
     case+ tally of
-    | TallySegments() => k_heap_segments_stat(i)
-    | TallyRemoteFrees() => k_heap_remote_frees_stat(i)
+    | TallySegments() => k_heap_segments(i)
+    | TallyRemoteFrees() => k_heap_remote_frees(i)
 
-fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (tally: HeapTally, i: int i, n: int, acc: lint): lint =
+(* Each heap's counter is a Count64, so the first i heaps sum to at most i * COUNT64_MAX. *)
+typedef TallySum(i:int) = [a:nat | a <= i * COUNT64_MAX] llint(a)
+
+fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (
+    tally: HeapTally,
+    i: int i,
+    n: int,
+    acc: TallySum(i)
+): TallySum(HEAPS) =
     if i >= HEAPS then
         acc
     else if i < n then
@@ -1337,25 +1335,25 @@ in
     if n > HEAPS then HEAPS else n
 end
 
-fun heap_total(tally: HeapTally): lint = heap_sum(tally, 0, heaps_used(), 0L)
+fun heap_total(tally: HeapTally): llint = heap_sum(tally, 0, heaps_used(), 0LL)
 
 implement arena_stat(field) = let
     val () = ensure_init()
 in
     if field = 0 then
-        k_reserve_stat()
+        k_reserve()
     else if field = 1 then
-        k_committed_stat()
+        k_committed_acquire()
     else if field = 2 then
         heap_total(TallySegments)
     else if field = 3 then
-        lint_of(heaps_used())
+        g0int2int_int_llint(heaps_used())
     else if field = 4 then
         heap_total(TallyRemoteFrees)
     else if field = 5 then
         k_libc_fallback()
     else
-        lint_of(k_enabled())
+        g0int2int_int_llint(k_enabled())
 end
 
 implement arena_heap_address(heap) = let

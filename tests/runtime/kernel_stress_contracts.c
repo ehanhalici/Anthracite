@@ -37,7 +37,7 @@
 /* ATS2 kernel (core_runtime/kernel/*.dats). Booleans are read through & 0xff. */
 void *anth_arena_malloc(size_t size);
 void anth_arena_free(void *ptr);
-long anth_arena_stat(int field);
+long long anth_arena_stat(int field);
 int anth_workers_ensure(void);
 void anth_workers_configure(int size, int jitter, int counters, int wrap, int search);
 int anth_workers_count(void);
@@ -342,7 +342,7 @@ static int mode_arena(void) {
   atomic_store(&monitor_stop, 1);
   join_all(&monitor, 1);
   CHECK(anth_stats_live_bytes() == baseline, "live bytes %lld, expected %lld", anth_stats_live_bytes(), baseline);
-  CHECK(anth_arena_stat(5) == 0, "%ld allocations fell back to libc", anth_arena_stat(5));
+  CHECK(anth_arena_stat(5) == 0, "%lld allocations fell back to libc", anth_arena_stat(5));
   CHECK(anth_arena_stat(4) > 0, "no cross-thread free happened");
   return 0;
 }
