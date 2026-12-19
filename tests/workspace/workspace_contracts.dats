@@ -876,22 +876,16 @@ fun insert_bytes{remaining:nat} .<remaining>. (
         ()
 
 fun insert_checked(text: string, document: &Doc >> Doc): void = let
-    val n = airlock_int(c_strlen(text))
+    val n = strlen_sz(text)
 in
-    if n >= 0 then
-        insert_bytes(n, document, text, 0)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
+    insert_bytes(n, document, text, 0)
 end
 
 fun compare_document(text: string): Nat = let
     var incremental: Doc = doc_open()
     var reference: Doc = doc_open()
     val () = insert_checked(text, incremental)
-    val () = doc_insert(reference, c_str_ptr(text), c_strlen(text))
+    val () = doc_insert(reference, c_str_ptr(text), strlen_sz(text))
     val () = ast_parse_all(reference)
     var actual: Buf = buf_make(TEST_BUFFER_BYTES)
     var expected: Buf = buf_make(TEST_BUFFER_BYTES)
@@ -924,7 +918,7 @@ end
 fun undo_crash_regression(): Nat = let
     var doc: Doc = doc_open()
     val text = "first line\nsecond line\nthird line\n"
-    val () = doc_insert(doc, c_str_ptr(text), c_strlen(text))
+    val () = doc_insert(doc, c_str_ptr(text), strlen_sz(text))
     val () = doc_insert(doc, c_str_ptr("extra\n"), 6)
     val () = doc_undo(doc)
     val () = doc_undo(doc)
@@ -947,7 +941,7 @@ macdef CUT_SELECTED = "alpha line one"
 
 fun cut_tab(): Tabs = let
     var d: Doc = doc_open()
-    val () = doc_insert(d, c_str_ptr(CUT_TEXT), c_strlen(CUT_TEXT))
+    val () = doc_insert(d, c_str_ptr(CUT_TEXT), strlen_sz(CUT_TEXT))
 in
     tabs_of(tabs_append(TNil(), d, buf_make(0), buf_make(0), 0LL))
 end

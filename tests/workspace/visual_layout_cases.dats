@@ -63,8 +63,8 @@ fun is_selection_rgb{c,i:nat}(image: !BufN(c), i: int(i)): bool =
 extern fun native_visual_layout_cases(f: !Font, r: !Rend): Nat = "ext#native_visual_layout_cases"
 
 fun bytes(s: string): Buf = let
-    val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(max(n, 1)))
+    val n = strlen_sz(s)
+    val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
         if left = 0 then
@@ -76,17 +76,12 @@ fun bytes(s: string): Buf = let
         end else
             ()
 in
-    if n >= 0 then let
+    let
         val () = copy(n, s, bn, 0)
         var b = buf_index_close(bn)
         val () = buf_extend(b, n)
     in
         b
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 
@@ -205,7 +200,7 @@ fun projected{b:bool}(state: !option_vt(VisualRows, b)): Nat =
     | Some_vt(rows) => let
             val+ VisualRows(text, map, lines, data, n, key, plans) = rows
             val expected = "İŞ Başlık\n"
-            val length = c_strlen(expected)
+            val length = strlen_sz(expected)
         in
             test_miss(ieq(buf_len(text), length)
                 andalso test_text_token_is(text, 0, length, expected))
@@ -1877,7 +1872,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = font_set_px(f, 20)
     var d: Doc = doc_open()
     val s = "# Big Heading\nnormal **bold**\n"
-    val () = doc_insert(d, c_str_ptr(s), c_strlen(s))
+    val () = doc_insert(d, c_str_ptr(s), strlen_sz(s))
     val () = doc_set_cursor_active(d, true)
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
@@ -2031,7 +2026,7 @@ fun deferred_text(d: &Doc >> Doc, lines: int): void = let
                     "\t    Girintili uzun bir paragraf satırı **kalın** sözcüklerle sarıldığında alt satırları aynı girintiden başlamalıdır ki işçi yolu da denensin.\n"
                 else
                     "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
-            val () = doc_insert(d, c_str_ptr(s), c_strlen(s))
+            val () = doc_insert(d, c_str_ptr(s), strlen_sz(s))
         in
             go(left - 1, d, i + 1)
         end

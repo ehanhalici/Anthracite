@@ -151,7 +151,7 @@ fun number_is(a: !App, which: Number, n: int, name: string): int =
     expect(name, number_matches(number_of(a, which), n, name))
 
 fun is_text(b: !Buf, s: string): bool = let
-    val n = c_strlen(s)
+    val n = strlen_sz(s)
 in
     ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
 end

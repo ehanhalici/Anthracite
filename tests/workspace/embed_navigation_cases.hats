@@ -33,7 +33,7 @@ fun nested_link_check(
     var path: Buf = buf_make(0)
     var anchor: Buf = buf_make(0)
     val kind = test_embed_navigation(cache, root, path, anchor)
-    val length = c_strlen(anchor_text)
+    val length = strlen_sz(anchor_text)
     val matched =
         buffer_equal_from(path, expected, 0)
             andalso ieq(buf_len(anchor), length)

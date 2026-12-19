@@ -109,7 +109,7 @@ fun type_letter(pf: !Ingress | a: !App, f: !Font, c: KeyChar, typed: string, nam
 fun paste_arrives(pf: !Ingress | a: !App, s: string): void = app_paste(pf | a, bytes_of(s))
 
 fun is_text(b: !Buf, s: string): bool = let
-    val n = c_strlen(s)
+    val n = strlen_sz(s)
 in
     ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
 end

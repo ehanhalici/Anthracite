@@ -148,23 +148,11 @@ in
     if ok then 0 else 1
 end
 
-fun append_checked(b: &Buf >> Buf, value: string, size: int): void = let
-    val n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(value), n)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
-end
-
 fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
     if igt(length, 0) then let
-        val total = c_strlen(text)
-        var whole = buf_make(airlock_int(total))
-        val () = append_checked(whole, text, total)
+        val total = strlen_sz(text)
+        var whole = buf_make(total)
+        val () = buf_append(whole, c_str_ptr(text), total)
         var slice = buf_make(airlock_int(length))
         val () = buffer_append_sized(
             slice,
@@ -182,7 +170,7 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
 fun split_case(text: string, split: int): int = let
     var d: Doc = doc_open()
     val () = insert_range(d, text, 0, split)
-    val () = insert_range(d, text, split, c_strlen(text) - split)
+    val () = insert_range(d, text, split, strlen_sz(text) - split)
     val errors = compare(d, split, 0)
     val () = doc_free(d)
 in
@@ -205,7 +193,7 @@ end
 
 fun edit_case(text: string, position: int, mode: EditCase, code: int): int = let
     var d: Doc = doc_open()
-    val () = doc_insert(d, c_str_ptr(text), c_strlen(text))
+    val () = doc_insert(d, c_str_ptr(text), strlen_sz(text))
     val () = apply_edit(d, position, mode)
     val errors = compare(d, position, code)
     val () = doc_free(d)
@@ -228,12 +216,7 @@ fun positions{n:nat} .<n>. (left: int(n), text: string, position: int, acc: int)
 fun fixtures{n:nat} .<n>. (left: int(n), index: int, acc: int): int =
     if left > 0 then let
         val text = fixture(index)
-        val errors =
-            (let
-                val n = airlock_int(c_strlen(text) + 1)
-            in
-                if n >= 0 then positions(n, text, 0, 0) else 1
-            end): int
+        val errors = positions(strlen_sz(text) + 1, text, 0, 0)
         val () = println!("event=incremental_fixture index=", index, " errors=", errors)
     in
         fixtures(left - 1, index + 1, acc + errors)

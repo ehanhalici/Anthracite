@@ -191,7 +191,7 @@ in
         tabs_cmd(t2, 0, c2)
 end
 
-fun type_text(ts: Tabs, s: string): Tabs = tabs_ins(ts, 0, c_str_ptr(s), c_strlen(s))
+fun type_text(ts: Tabs, s: string): Tabs = tabs_ins(ts, 0, c_str_ptr(s), strlen_sz(s))
 
 (* ---- The oracle ---- *)
 (* A named check: printed when it fails. *)

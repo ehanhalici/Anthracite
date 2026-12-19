@@ -9,8 +9,8 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
 
 fun bytes(text: string): Buf = let
-    val length = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(max(length, 1)))
+    val length = strlen_sz(text)
+    val bn = bufn_make(max(length, 1))
 
     fun fill{c,n,i:nat} .<n>. (left: int(n), b: !BufN(c), i: int(i)): void =
         if left = 0 then
@@ -22,17 +22,12 @@ fun bytes(text: string): Buf = let
         end else
             ()
 in
-    if length >= 0 then let
+    let
         val () = fill(length, bn, 0)
         var buffer = buf_index_close(bn)
         val () = buf_extend(buffer, length)
     in
         buffer
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 
