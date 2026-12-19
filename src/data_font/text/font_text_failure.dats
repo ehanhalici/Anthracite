@@ -2,18 +2,6 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
 
-fn failure_code(error: FontSpanFailure):<> int =
-    case+ error of
-    | SpanAnalysis() => 1
-    | SpanItems() => 2
-    | SpanContext() => 3
-    | SpanShaping() => 4
-    | SpanCapacity() => 5
-    | SpanOverflow() => 6
-    | SpanParagraph() => 7
-    | SpanMissing() => 8
-    | SpanUnsupported() => 9
-
 implement font_text_valued(value) =
     (FontTextSealed() | @{issue = FontTextReady(), value = value, error = SpanShaping()})
 
@@ -53,6 +41,25 @@ in
     read
 end
 
+(* A failed layout is logged with its detail code, then answered as 0 pixels. *)
+fn layout_failed(detail: int):<1> int(0) = let
+    val () = println!("event=native_text_dispatch reason=layout detail=", detail)
+in
+    0
+end
+
+fn layout_failure(error: FontSpanFailure):<1> int(0) =
+    case+ error of
+    | SpanAnalysis() => layout_failed(1)
+    | SpanItems() => layout_failed(2)
+    | SpanContext() => layout_failed(3)
+    | SpanShaping() => layout_failed(4)
+    | SpanCapacity() => layout_failed(5)
+    | SpanOverflow() => layout_failed(6)
+    | SpanParagraph() => layout_failed(7)
+    | SpanMissing() => layout_failed(8)
+    | SpanUnsupported() => layout_failed(9)
+
 implement font_text_result_pixels(result) = let
     val read = font_text_open_pixels(result)
 in
@@ -63,12 +70,5 @@ in
         in
             0
         end
-    | FontTextFailed() => let
-            val () = println!(
-                "event=native_text_dispatch reason=layout detail=",
-                failure_code(read.error)
-            )
-        in
-            0
-        end
+    | FontTextFailed() => layout_failure(read.error)
 end

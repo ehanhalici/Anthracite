@@ -109,9 +109,10 @@ fn head{a:bool}(
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
 
-(* The length is parsed once against the buffer: 0 <= length <= its capacity (a size), else the request is refused. *)
+(* The length is parsed once, as a 32-bit int, against the buffer: 0 <= length <= its capacity (a size), else the
+   request is refused. *)
 implement font_text_cache_prepare(slot, f, assets, b, length0, options) = let
-    val length = airlock_int(length0)
+    val length = int_of_llint(llint_of_any_int(length0))
 in
     if length < 0 then
         Some_vt(SpanAnalysis())

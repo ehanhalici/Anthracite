@@ -6,6 +6,7 @@ staload "data_text/line_break/line_types.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
+#include "foundation/saturating.hats"
 
 fn break_code(b: LineBreak):<> int =
     case+ b of
@@ -20,10 +21,10 @@ in
     flags
 end
 
-(* A scalar start comes from the analysis (a natural); a start past the flag table is reported as false
-   (the caller falls back to the no-break table). *)
-fn flag_put{c,a:nat}(flags: !BufN(c), at: int(a), code: int):<!wrt> bool =
-    if at < bufn_capacity(flags) then let
+(* A scalar start comes from the analysis (a natural); a start past the flag table (its L + 1 flags, by its type)
+   is reported as false (the caller falls back to the no-break table). *)
+fn flag_put{L,a:nat}(flags: !BufN(L + 1), length: int(L), at: int(a), code: int):<!wrt> bool =
+    if at <= length then let
         val () = bufn_set(flags, at, code)
     in
         true
@@ -31,10 +32,11 @@ fn flag_put{c,a:nat}(flags: !BufN(c), at: int(a), code: int):<!wrt> bool =
         false
 
 (* left counts the scalars still to visit; the scalar at hand is total - left, so no index is incremented. *)
-fun fill{n,m,c:nat | m <= n} .<m>. (
+fun fill{n,m,L:nat | m <= n} .<m>. (
     left: int(m),
     a: !NativeTextAnalysisOf(n),
-    flags: !BufN(c),
+    flags: !BufN(L + 1),
+    length: int(L),
     total: int(n)
 ):<1> bool =
     if left = 0 then
@@ -46,6 +48,7 @@ fun fill{n,m,c:nat | m <= n} .<m>. (
             if native_text_analysis_grapheme_at(a, i) then
                 flag_put(
                     flags,
+                    length,
                     scalar_start_at(text, i),
                     break_code(native_text_analysis_break(a, i))
                 )
@@ -53,7 +56,7 @@ fun fill{n,m,c:nat | m <= n} .<m>. (
                 true
     in
         if ok then
-            fill(arith_sub(left, 1), a, flags, total)
+            fill(arith_sub(left, 1), a, flags, length, total)
         else
             false
     end
@@ -64,7 +67,7 @@ fn analyzed{L:nat | L <= SZ_MAX}(assets: !NativeTextAssets, b: !Buf, n: int(L)):
     | ~NativeAnalysisAccepted(a) => let
             val flags = bufn_make(n + 1)
             val count = native_text_analysis_count(a)
-            val filled = fill(count, a, flags, count)
+            val filled = fill(count, a, flags, n, count)
             val () = bufn_set(flags, n, 5)
             val () = native_text_analysis_dispose(a)
         in
@@ -99,16 +102,17 @@ end
 
 (* A negative length is rejected visibly. A length past SZ_MAX is no length of a Buf (at most SZ_MAX
    bytes) and is rejected the same way. *)
-fn active{b:bool}(state: !option_vt(FontTextSession, b), source: !Buf, n: int):<1> Buf = let
-    val length = airlock_int(n)
-in
+fn active{b:bool}{n:int}(
+    state: !option_vt(FontTextSession, b),
+    source: !Buf,
+    length: int(n)
+):<1> Buf =
     if length < 0 then
         rejected("negative_length")
     else if length > SZ_MAX_VALUE then
         rejected("length_past_size")
     else
         buf_index_close(active_tables(state, source, length))
-end
 
 implement font_text_boundaries(f, b, n) = let
     val state = font_text_take(f)
@@ -206,9 +210,8 @@ fun merge
     else let
         val at = arith_add(base, i)
         val () = bufn_set(flags, at, bufn_get(local_flags, i))
-        val sum =
-            llint_add(llint_of_any_int(total), llint_of_any_int(bufn_get32(local_advances, i)))
-        val () = bufn_set32(advances, at, airlock_i32(sum))
+        (* clamp: a sum past the int range stops at its end (saturating.hats) *)
+        val () = bufn_set32(advances, at, saturating_sum(total, bufn_get32(local_advances, i)))
     in
         merge(
             arith_sub(left, 1),

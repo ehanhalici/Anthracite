@@ -8,13 +8,13 @@ staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/utf8/utf8.sats"
 
 (* left counts the scalars still to visit; the scalar at hand is total - left, so no index is incremented. *)
-fun snap{n,m:nat | m <= n} .<m>. (
+fun snap{n,m:nat | m <= n}{l:int} .<m>. (
     left: int(m),
     a: !NativeTextAnalysisOf(n),
     source: int,
-    length: int,
+    length: int(l),
     total: int(n)
-):<1> int =
+):<1> [h:int | h == l || h >= 0] int(h) =
     if left = 0 then
         length
     else let
@@ -28,7 +28,11 @@ fun snap{n,m:nat | m <= n} .<m>. (
             snap(left - 1, a, source, length, total)
     end
 
-fn click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: int, length: int):<1> int = let
+fn click_offset{n:nat}{l:int}(
+    layout: !FontSpanLayoutOf(n),
+    source: int,
+    length: int(l)
+):<1> [h:int | h == l || h >= 0] int(h) = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
     val count = native_text_analysis_count(a)
 in
@@ -68,18 +72,17 @@ in
 end
 
 (* The hit offsets and widths come from layout rows, so the logged branches are a defensive fallback only. *)
-fn hit_size(value: int):<1> [h:nat | h <= SZ_MAX] int(h) = let
-    val v = airlock_int(value)
-in
+fn hit_size{v:int}(v: int(v)):<1> [h:nat | h <= SZ_MAX] int(h) =
     if v < 0 then
         hit_rejected("negative_hit")
     else if v <= SZ_MAX_VALUE then
         v
     else
         hit_rejected("hit_past_sizes")
-end
 
-implement font_span_text_hit(layout, query, length) = let
+(* The caller's plain length is read once as a 32-bit int. *)
+implement font_span_text_hit(layout, query, length0) = let
+    val length = int_of_llint(llint_of_any_int(length0))
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
     if query.caret then

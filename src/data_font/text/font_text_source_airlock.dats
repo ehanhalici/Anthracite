@@ -10,9 +10,10 @@ in
     0
 end
 
-(* The one place a raw text length from outside is parsed (negative is refused); font_draw, font_width and the raw copy use it. *)
+(* The one place a raw text length from outside is parsed, once as a 32-bit int (negative is refused); font_draw,
+   font_width and the raw copy use it. *)
 implement font_text_raw_length(n) = let
-    val k = airlock_int(n)
+    val k = int_of_llint(llint_of_any_int(n))
 in
     if k >= 0 then
         @{usable = true, size = k}
