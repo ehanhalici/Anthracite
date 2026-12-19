@@ -10,7 +10,7 @@ L=[(U+'application/private/ui/down_menu_clip.hats','tab_pane_shift_down'),
 (T+'/src/mem.dats','fit')]
 r=[]
 for f,n in L:
-    t=open(f).read(); m=re.search(r'^fun %s\b.*?(?=\n\n(?:\(\*|fun |implement |%%\{|extern |typedef )|\Z)'%n,t,re.S|re.M); assert m,(f,n)
+    t=open(f).read(); m=re.search(r'^(?:fun|fn|fnx) %s\b.*?(?=\n\n(?:\(\*|fun |fn |fnx |implement |%%\{|extern |typedef )|\Z)'%n,t,re.S|re.M); assert m,(f,n)
     r.append(m.group(0))
 t=open(I).read(); n=re.subn(r'\(\*EXTRACTED:.*?\*\)',lambda _:'\n\n'.join(r)+'\n',t); assert n[1]==1
 open(O,'w').write(n[0])
