@@ -494,8 +494,8 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   yapılandırmasını korur.
 - `mem_live` yalnız proje sayacına kaydedilmiş tahsisleri ölçer: `Buf` yükü ve `mem` yüzünden
   ayrılan tipli diziler (`mem_array_*`, `src/mem_array.hats`); X11/GPU/stb tahsisleri ve kutulu
-  ATS kurucuları dışındadır. `live=1530113` başlangıç ortamında (tipli diziler sayılmadan önce)
-  gözlenen referanstır.
+  ATS kurucuları dışındadır. `live=10340218` Release `--selftest` bütçe satırında (`DISPLAY=:7.0`, tipli diziler
+  sayılırken) gözlenen referanstır.
 - Bulunan eski davranış hatalarını [hata listesine](olasi_hatalar.md) kanıt ve
   yeniden üretmeyle yazın. Belgelerde bulunmayan API'ler uygulanmış gibi
   gösterilmez.
