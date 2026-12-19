@@ -68,7 +68,7 @@ fun language{nb,m:nat | m <= nb}(
     case+ request of
     | ShapeDefaultLanguage() => ot_language_default_of{nb,m}(b, script)
 
-fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)): OtIndex =
+fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)): OtIndexOf =
     case+ l.kind of
     | ChildPresent() => let
             val info = ot_language_info_in{nb,m}(b, l.span)

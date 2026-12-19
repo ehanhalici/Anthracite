@@ -12,7 +12,7 @@ typedef OtShapeContext(kind:int,m:int) = @{
     request = OtShapeRequest,
     masks = OtShapeMasks,
     language = OtChildOf(m),
-    required = OtIndex,
+    required = OtIndexOf,
     requiredStage = OtShapeStage
 }
 

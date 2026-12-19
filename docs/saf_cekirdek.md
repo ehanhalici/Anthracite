@@ -792,6 +792,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (`gpos_mark_anchors reason=negative_count`, `gpos_ligature_group reason=negative_anchor_count`).
   `ot_tag_of_string` C dizesi baytını bir kez tipler (`int_of_llint(llint_of_any_int(..))`), aralığı
   var olan yazdırılabilir sınamasından gelir; C sınırına güven eklenmedi.
+- A9 `data_font/text` ve `opentype/shape`: `segment_tables` ve `fresh` kaynağı ödünç alıp
+  `buf_append_range` ile kopyalar; sığmayan aralıkta eskisi gibi hiçbir şey kopyalanmaz, ama
+  `event=buf_append_at status=rejected` satırı artık basılmaz (`fresh`'te ulaşılamaz: öncesinde
+  `font_text_cache_prepare` uzunluğu kapasiteyle sınar; `segment_tables`'ta yalnız kırılım tablosu
+  kaynak uzunluğundaki zorunlu kırılımı taşımazsa ve kaynak tam dolu ise ulaşılır, çözümleme bu
+  konumu her zaman 5 yazar). `merge_segment`'in yerel tablo sınamaları tipten her zaman
+  doğru olduğu için kalktı. `OtShapeContext.required` tipli `OtIndexOf` (düz `OtIndex` kalktı).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
