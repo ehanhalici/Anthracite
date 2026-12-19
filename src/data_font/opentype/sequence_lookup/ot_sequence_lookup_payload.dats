@@ -13,13 +13,13 @@ staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 
-fun extended{nb:nat}{kind:int}(
+fn extended{nb:nat}{kind:int}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     d: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, nb) =
+):<1> GsubSequenceBoundRead(kind, nb) =
     case+ ot_extension_parse(b, s, OtSubstitution()) of
     | ~ExtensionRejected(e) => SequencesBoundRejected(e)
     | ~ExtensionAccepted(v) =>

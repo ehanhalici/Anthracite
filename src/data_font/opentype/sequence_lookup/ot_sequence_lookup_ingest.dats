@@ -15,14 +15,14 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 
-fun payload{nb:nat}{kind:int}(
+fn payload{nb:nat}{kind:int}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     d: GsubSequenceDomain(kind),
     i: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, nb) = let
+):<1> GsubSequenceBoundRead(kind, nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
     case+ child.kind of
@@ -38,7 +38,7 @@ fun read{nb:nat}{n,i:nat | i <= n}{kind:int} .<n-i>. (
     d: GsubSequenceDomain(kind),
     t: OtSequenceTables(nb, n, i),
     remaining: &WorkLeft >> WorkLeft
-): OtSequenceTablesRead(nb) = let
+):<1> OtSequenceTablesRead(nb) = let
     val+ OtSequenceTables(rows, count, filled) = t
 in
     if filled = count then

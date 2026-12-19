@@ -13,7 +13,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun empty{m:nat}(image: int(m)): GsubSequenceInfoOf(m) =
+fn empty{m:nat}(image: int(m)):<> GsubSequenceInfoOf(m) =
     @{
         image = image,
         span = @{offset = 0, length = 0},

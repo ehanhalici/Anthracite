@@ -20,7 +20,7 @@ fun multiple{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     t: !OtSequenceTables(m, n, n),
     glyph: int,
     i: int(i)
-): GsubSequenceView =
+):<1> GsubSequenceView =
     if i < ot_sequence_tables_count(t) then let
         val v = gsub_sequences_query_info_in{nb,m}(b, ot_sequence_tables_get(t, i), glyph)
     in
@@ -37,7 +37,7 @@ fun alternate{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     glyph: natLte(65535),
     choice: int,
     i: int(i)
-): GsubSingleResult =
+):<1> GsubSingleResult =
     if i < ot_sequence_tables_count(t) then let
         val v = gsub_alternate_select_info_in{nb,m}(b, ot_sequence_tables_get(t, i), glyph, choice)
     in

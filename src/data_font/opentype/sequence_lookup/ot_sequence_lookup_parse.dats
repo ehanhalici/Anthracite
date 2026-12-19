@@ -15,22 +15,22 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 
-fun cache{nb:nat}{kind:int}{g:nat | g <= 65535}(
+fn cache{nb:nat}{kind:int}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g),
     d: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb) =
+):<1> OtSequenceLookupBoundRead(kind, nb) =
     case+ ot_sequence_tables_read(b, h, glyphs, d) of
     | ~SequenceTablesRejected(e) => SequenceLookupBoundRejected(e)
     | ~SequenceTablesAccepted(t) => SequenceLookupBoundAccepted(OtSequenceLookupAt(h, glyphs, t))
 
-fun checked{nb:nat}{kind:int}{g:nat | g <= 65535}(
+fn checked{nb:nat}{kind:int}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g),
     d: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb) =
+):<1> OtSequenceLookupBoundRead(kind, nb) =
     if ot_sequence_action_matches(d, h.action) then
         cache(b, h, glyphs, d)
     else
@@ -61,7 +61,10 @@ implement ot_sequence_lookup_parse_bound(b, s, glyphs, d) =
 
 (* The deleting lookup's header with no subtables and an empty table array: no glyph matches it,
    so it never reaches the run engine. It keeps the image length of the lookup it replaces. *)
-fun inert_at{m:nat}(image: int(m), lookup: OtSequenceLookupOf(0, m)): OtSequenceLookupOf(2, m) = let
+fn inert_at{m:nat}(
+    image: int(m),
+    lookup: OtSequenceLookupOf(0, m)
+):<1> OtSequenceLookupOf(2, m) = let
     val+ ~OtSequenceLookupAt(h, glyphs, tables) = lookup
     val () = ot_sequence_tables_dispose(tables)
     val bare: OtLookupInfo(1) = @{
@@ -78,12 +81,12 @@ in
     OtSequenceLookupAt(bare, glyphs, ot_sequence_tables_make{m}(image, 0))
 end
 
-fun deleting_bound{nb:nat}{g:pos | g <= 65535}(
+fn deleting_bound{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int(g),
     e: OtError
-): OtSequenceLookupBoundRead(2, nb) =
+):<1> OtSequenceLookupBoundRead(2, nb) =
     case+ ot_sequence_lookup_parse_bound(b, s, glyphs, GsubDeletion()) of
     | ~SequenceLookupBoundRejected(other) => SequenceLookupBoundRejected(e)
     | ~SequenceLookupBoundAccepted(lookup) =>

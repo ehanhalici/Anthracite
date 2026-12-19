@@ -14,19 +14,19 @@ fun ot_sequence_lookup_parse_bound{kind:int}{nb:nat}{g:pos | g <= 65535}(
     span: OtSpan,
     glyphs: int(g),
     domain: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb)
+):<1> OtSequenceLookupBoundRead(kind, nb)
 fun ot_multiple_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(2, m),
     glyph: int
-): GsubSequenceView
+):<1> GsubSequenceView
 fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(3, m),
     glyph: natLte(65535),
     choice: int
-): GsubSingleResult
-fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)): void
+):<1> GsubSingleResult
+fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)):<1> void
 (* A Multiple lookup of a substitution graph, bound to the image it is parsed from (m = the image's n).
    One that only deletes glyphs (an empty sequence, which reads cleanly under GsubDeletion) is kept with
    no subtables: the run engine has no deletion, so it substitutes nothing and the face's other lookups
@@ -35,4 +35,4 @@ fun ot_multiple_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int(g)
-): OtSequenceLookupBoundRead(2, nb)
+):<1> OtSequenceLookupBoundRead(2, nb)
