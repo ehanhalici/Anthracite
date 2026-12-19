@@ -1043,6 +1043,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `tab_ix`, testlerde negatif uzunluk durmaları ve `airlock_int/airlock_pos` sarmaları. Son düz
   çağıran `ot_layout_tags.dats` `strlen_sz(text) != 4` oldu ve eski düz `c_strlen` silindi. Ulaşılabilir girdide davranış aynı.
 
+- **`opentype/position` C-ARITH 0 (A9, 2026-12-19):** `OtFilledTable` kurucusu `n <= SZ_MAX` taşır.
+  `ot_value_cache_capacity` / `ot_anchor_cache_capacity` artık `OT_WORK_BUDGET / sizeof` bölmesi yerine
+  sabit tavanla (`OT_VALUE_ROWS_MAX = OT_WORK_BUDGET / 176`, `OT_ANCHOR_SLOTS_MAX = OT_WORK_BUDGET / 112`)
+  karşılaştırır, çünkü çözücü `sizeof > 0` bilmez. Kabul/ret aynı. Bağ: `OtValueInfo` ya da `OtAnchorSlot`
+  düzeni değişirse tavan kendiliğinden kaymaz; `gpos_pair_stress_cases` `row_limit` ve `gpos_anchor_cases`
+  `slot_limit` boyutu ve tam bölümü sınar, düzen değişince kırılır ve sabit elle güncellenir.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
