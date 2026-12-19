@@ -55,13 +55,14 @@ in
                 val () = font_span_dispose(layout)
             in
                 FontSpanRejected(SpanOverflow())
-            end else if font_span_order(assets, layout) then
-                FontSpanAccepted(layout)
-            else let
-                val () = font_span_dispose(layout)
-            in
-                FontSpanRejected(SpanItems())
-            end
+            end else
+                case+ font_span_order(assets, layout) of
+                | ~None_vt() => FontSpanAccepted(layout)
+                | ~Some_vt(error) => let
+                        val () = font_span_dispose(layout)
+                    in
+                        FontSpanRejected(error)
+                    end
         end
 end
 

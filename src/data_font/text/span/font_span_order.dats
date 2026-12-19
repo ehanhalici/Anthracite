@@ -77,11 +77,11 @@ implement font_span_order(assets, layout) = let
     val+ NativeTextAux(base, s, b, br, mirrors) = aux
 in
     case+ bidi_document_line(doc, b, text, 0, scalar_count(text)) of
-    | ~LineRejected() => false
+    | ~LineRejected() => Some_vt(SpanItems())
     | ~LineOrdered(visual) => let
             val result = ordered(layout, visual, scalar_count(text))
             val () = bidi_order_dispose(visual)
         in
-            result
+            if result then None_vt() else Some_vt(SpanItems())
         end
 end

@@ -20,7 +20,12 @@ fun font_span_fill{n:nat}(
     faces: !arrayptr(FontSpanCandidate, n),
     options: FontSpanOptions
 ):<1> Option_vt(FontSpanFailure)
-fun font_span_order{n:nat}(assets: !NativeTextAssets, layout: !FontSpanLayoutOf(n)):<1> bool
+(* The visual order of the parts and the total advance; a line the bidi document rejects, or an order that does not
+   cover the parts, is a broken itemization (SpanItems). *)
+fun font_span_order{n:nat}(
+    assets: !NativeTextAssets,
+    layout: !FontSpanLayoutOf(n)
+):<1> Option_vt(FontSpanFailure)
 (* A zeroed table of 4*n bytes (one spare byte when n is 0): one 32-bit word per entry. Its capacity is a size. *)
 fun font_span_word_table{n:nat | 4 * n <= SZ_MAX}(
     n: int(n)

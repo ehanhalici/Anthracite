@@ -3,16 +3,6 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 
-fn shape_failure_code(result: !FontNativeRead):<> int =
-    case+ result of
-    | FontNativeShaped(run) => 0
-    | FontNativeNoFace() => 1
-    | FontNativeCacheError(error) => 2
-    | FontNativeUnsupported(script) => 3
-    | FontNativePlanError(error) => 4
-    | FontNativeTextError(error) => 5
-    | FontNativeRunError(error) => 6
-
 fn ot_reason_code(reason: OtErrorReason):<> int =
     case+ reason of
     | OtBounds() => 1
@@ -24,16 +14,6 @@ fn ot_reason_code(reason: OtErrorReason):<> int =
     | OtReference() => 7
     | OtUnsupported() => 8
     | OtCapacity() => 9
-
-fn ot_reason(result: !FontNativeRead):<> int =
-    case+ result of
-    | FontNativePlanError(error) => ot_reason_code(error.reason)
-    | FontNativeCacheError(error) => ot_reason_code(error.reason)
-    | FontNativeShaped(run) => 0
-    | FontNativeNoFace() => 0
-    | FontNativeUnsupported(script) => 0
-    | FontNativeTextError(error) => error.detail
-    | FontNativeRunError(error) => 0
 
 implement font_run_ready(status) =
     case+ status of
@@ -105,30 +85,35 @@ in
     Some_vt(reason)
 end
 
+fn failure_logged(item: NativeTextItem, code: int, detail: int):<1> void =
+    println!(
+        "event=native_span_shaping reason_code=",
+        code,
+        " detail=",
+        detail,
+        " source_start=",
+        item.sourceStart,
+        " source_end=",
+        item.sourceEnd,
+        " script=",
+        item.script.code
+    )
+
+(* A shaping failure is logged with its reason code and its detail (the OpenType reason, or the text error's). *)
 fn logged{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: !FontNativeRead
-):<1> void = let
-    val code = shape_failure_code(result)
-in
-    if ine(code, 0) then
-        println!(
-            "event=native_span_shaping reason_code=",
-            code,
-            " detail=",
-            ot_reason(result),
-            " source_start=",
-            item.sourceStart,
-            " source_end=",
-            item.sourceEnd,
-            " script=",
-            item.script.code
-        )
-    else
-        ()
-end
+):<1> void =
+    case+ result of
+    | FontNativeShaped(run) => ()
+    | FontNativeNoFace() => failure_logged(item, 1, 0)
+    | FontNativeCacheError(error) => failure_logged(item, 2, ot_reason_code(error.reason))
+    | FontNativeUnsupported(script) => failure_logged(item, 3, 0)
+    | FontNativePlanError(error) => failure_logged(item, 4, ot_reason_code(error.reason))
+    | FontNativeTextError(error) => failure_logged(item, 5, error.detail)
+    | FontNativeRunError(error) => failure_logged(item, 6, 0)
 
 fn stored{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
@@ -286,17 +271,23 @@ fn placed{n,i:nat | i < n}(
             notdef(f, assets, a, c, layout, options, index, item)
         end
 
-fn pending(error: FontSpanFailure):<> bool =
+(* What a part's failure does to the walk: a missing or unsupported face skips the part, any other failure ends
+   the walk with it. *)
+datatype SpanPartOutcome =
+      SpanPartSkipped
+    | SpanPartEnds
+
+fn part_outcome(error: FontSpanFailure):<> SpanPartOutcome =
     case+ error of
-    | SpanAnalysis() => false
-    | SpanItems() => false
-    | SpanContext() => false
-    | SpanShaping() => false
-    | SpanCapacity() => false
-    | SpanOverflow() => false
-    | SpanParagraph() => false
-    | SpanMissing() => true
-    | SpanUnsupported() => true
+    | SpanAnalysis() => SpanPartEnds()
+    | SpanItems() => SpanPartEnds()
+    | SpanContext() => SpanPartEnds()
+    | SpanShaping() => SpanPartEnds()
+    | SpanCapacity() => SpanPartEnds()
+    | SpanOverflow() => SpanPartEnds()
+    | SpanParagraph() => SpanPartEnds()
+    | SpanMissing() => SpanPartSkipped()
+    | SpanUnsupported() => SpanPartSkipped()
 
 fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     left: int(m),
@@ -318,11 +309,12 @@ fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
         val face = arrayptr_get_at<FontSpanCandidate>(faces, i2sz(index))
     in
         case+ placed(f, assets, a, c, layout, options, index, item, face, pen) of
-        | ~Some_vt(error) =>
-            if pending(error) then
-                walk(left - 1, f, assets, a, c, layout, faces, options, index + 1, pen)
-            else
-                Some_vt(error)
+        | ~Some_vt(error) => (
+                case+ part_outcome(error) of
+                | SpanPartSkipped() =>
+                    walk(left - 1, f, assets, a, c, layout, faces, options, index + 1, pen)
+                | SpanPartEnds() => Some_vt(error)
+            )
         | ~None_vt() => let
                 val part = font_span_part_at(layout, index)
                 (* The running total of the advances: a line wider than a width is an overflow. *)
