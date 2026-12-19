@@ -12,7 +12,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 
-fun missing_child_n{n:nat}(): OtChildOf(n) =
+fn missing_child_n{n:nat}():<> OtChildOf(n) =
     @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
 (* The records lie inside the span (6 + 6*count <= length): each is a proven read. *)
@@ -23,7 +23,7 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; n <= SZ_MAX; 6 + 6 * c <= l; i + m 
     count: int(c),
     target: int,
     i: int(i)
-): OtChildOf(n) =
+):<1> OtChildOf(n) =
     if m = 0 then
         missing_child_n{n}()
     else let
@@ -37,11 +37,11 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; n <= SZ_MAX; 6 + 6 * c <= l; i + m 
             find_subst(m - 1, b, span, count, target, i + 1)
     end
 
-fun subst_in{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn subst_in{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     substSpan: OtSpanAt(o, l),
     featureIndex: int
-): OtChildOf(n) =
+):<1> OtChildOf(n) =
     if substSpan.length < 6 then
         missing_child_n{n}()
     else if ot_u16n(b, substSpan, 0) != 1 then

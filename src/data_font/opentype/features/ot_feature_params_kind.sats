@@ -9,4 +9,4 @@ datatype OtParamsKind =
     | ParamsKindVariant
     | ParamsKindOpaque
 
-fun ot_params_kind_of(tag: OtTag): OtParamsKind
+fun ot_params_kind_of(tag: OtTag):<> OtParamsKind

@@ -16,10 +16,10 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
 (* The header proven inside the image: the u32 record count is bounded by the span in the
    division form (no overflow), so every record read is a proven index; ~1 is a count that
    does not fit (the caller rejects the table with OtBounds). *)
-fun parse_n{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn parse_n{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l)
-): [c:int | c >= ~1; c < 0 || 8 + 8 * c <= l] int(c) =
+):<1> [c:int | c >= ~1; c < 0 || 8 + 8 * c <= l] int(c) =
     if span.length < 8 then
         ~1
     else let
@@ -33,7 +33,7 @@ fun parse_n{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
             count
     end
 
-fun parse_in{n:nat | n <= SZ_MAX}(b: !BufN(n), span: OtSpan): OtFeatureVariationsRead = let
+fn parse_in{n:nat | n <= SZ_MAX}(b: !BufN(n), span: OtSpan):<1> OtFeatureVariationsRead = let
     val s = ot_span_lift(span)
 in
     if not(ot_span_in(bufn_len(b), s)) then
@@ -65,7 +65,7 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 4 + 2 * c <= l; i 
     count: int(c),
     lookups: int,
     i: int(i)
-): bool =
+):<1> bool =
     if i >= count then
         true
     else let
@@ -77,11 +77,11 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 4 + 2 * c <= l; i 
             validate_lookups(b, span, count, lookups, i + 1)
     end
 
-fun validate_alt_feature{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn validate_alt_feature{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     lookups: int
-): bool =
+):<1> bool =
     if s.length < 4 then
         false
     else let
@@ -109,7 +109,7 @@ fun validate_subst_records
     lookups: int,
     floor: int(f),
     i: int(i)
-): OtFault =
+):<1> OtFault =
     if i >= count then
         None_vt()
     else let
@@ -130,12 +130,12 @@ fun validate_subst_records
             | ChildInvalid() => Some_vt(OtBounds())
     end
 
-fun validate_subst_table{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn validate_subst_table{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     features: int,
     lookups: int
-): OtFault =
+):<1> OtFault =
     if s.length < 6 then
         Some_vt(OtBounds())
     else if ine(ot_u16n(b, s, 0), 1) orelse ine(ot_u16n(b, s, 2), 0) then
@@ -150,7 +150,10 @@ fun validate_subst_table{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     end
 
 (* Format 1: the filter values are signed 16-bit reads inside the 8-byte condition. *)
-fun validate_condition{n,o,l:nat | o + l <= n; n <= SZ_MAX}(b: !BufN(n), s: OtSpanAt(o, l)): bool =
+fn validate_condition{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+):<1> bool =
     if s.length < 8 then
         false
     else let
@@ -165,7 +168,7 @@ fun validate_conditions
     {n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; i <= c}
     {f:int}
     .<c-i>.
-(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), floor: int(f), i: int(i)): OtFault =
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), floor: int(f), i: int(i)):<1> OtFault =
     if i >= count then
         None_vt()
     else let
@@ -181,10 +184,10 @@ fun validate_conditions
         | ChildInvalid() => Some_vt(OtBounds())
     end
 
-fun validate_condition_set{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn validate_condition_set{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtFault =
+):<1> OtFault =
     if s.length < 2 then
         Some_vt(OtBounds())
     else let
@@ -196,18 +199,18 @@ fun validate_condition_set{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
             validate_conditions(b, s, count, 2 + 4 * count, 0)
     end
 
-fun cset_valid{n:nat | n <= SZ_MAX}(b: !BufN(n), cset: OtChildOf(n)): OtFault =
+fn cset_valid{n:nat | n <= SZ_MAX}(b: !BufN(n), cset: OtChildOf(n)):<1> OtFault =
     case+ cset.kind of
     | ChildMissing() => None_vt()
     | ChildInvalid() => Some_vt(OtBounds())
     | ChildPresent() => validate_condition_set(b, cset.span)
 
-fun subst_valid{n:nat | n <= SZ_MAX}(
+fn subst_valid{n:nat | n <= SZ_MAX}(
     b: !BufN(n),
     subst: OtChildOf(n),
     features: int,
     lookups: int
-): OtFault =
+):<1> OtFault =
     case+ subst.kind of
     | ChildPresent() => validate_subst_table(b, subst.span, features, lookups)
     | ChildMissing() => Some_vt(OtBounds())
@@ -223,7 +226,7 @@ fun validate_variation_records
     features: int,
     lookups: int,
     i: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if i >= count then
         None_vt()
     else let
@@ -240,12 +243,12 @@ fun validate_variation_records
             | ~None_vt() => validate_variation_records(b, s, count, features, lookups, i + 1)
     end
 
-fun validate_present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn validate_present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     features: int,
     lookups: int
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 8 then
         Some_vt(ot_error(OtBounds(), s))
     else if ine(ot_u16n(b, s, 0), 1) orelse ine(ot_u16n(b, s, 2), 0) then
@@ -259,10 +262,10 @@ fun validate_present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
             Some_vt(ot_error(OtBounds(), s))
     end
 
-fun validate_child{n:nat | n <= SZ_MAX}(
+fn validate_child{n:nat | n <= SZ_MAX}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n)
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val v = info.variations
 in
     case+ v.kind of

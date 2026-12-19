@@ -396,7 +396,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # effects named, :<!wrt> ...). ATS2 checks a declared effect set, so the annotation is the proof.
 [unannotated_effects]
 "src/data_font" = 133
-"src/data_font/opentype/features" = 56
 "src/data_font/opentype/shape" = 45
 "src/data_font/resources" = 194
 "src/data_font/text" = 133

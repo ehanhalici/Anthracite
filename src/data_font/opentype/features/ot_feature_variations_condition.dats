@@ -16,12 +16,12 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
 (* A coordinate buffer of exactly a header plus one word per axis: its length less the header
    is twice the axis count. The count is a plain int of the face, so the equation is read as
    its quotient and remainder (no product of it). *)
-fun header_sized{r:nat}(rest: int(r), count: int): bool =
+fn header_sized{r:nat}(rest: int(r), count: int):<1> bool =
     ieq(rest % 2, 0) andalso ieq(rest / 2, count)
 
 (* The word of an axis at offset 8 when the buffer is exactly a header plus one word per axis,
    else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. *)
-fun axis_word{k,a:nat | a <= 65535}(coords: !BufN(k), axis: int(a), count: int): int = let
+fn axis_word{k,a:nat | a <= 65535}(coords: !BufN(k), axis: int(a), count: int):<1> int = let
     val len = bufn_len(coords)
     val at0 = 2 * axis
     val at8 = 8 + 2 * axis
@@ -39,7 +39,7 @@ in
         0
 end
 
-fun axis_coord{k,a:nat | a <= 65535}(coords: !BufN(k), axis: int(a), count: int): int =
+fn axis_coord{k,a:nat | a <= 65535}(coords: !BufN(k), axis: int(a), count: int):<1> int =
     if ilt(axis, count) then
         axis_word(coords, axis, count)
     else
@@ -67,7 +67,7 @@ fun all_conditions{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; 
     coords: !BufN(k),
     axisCount: int,
     i: int(i)
-): OtConditionVerdict =
+):<1> OtConditionVerdict =
     if m = 0 then
         ConditionHolds()
     else let
@@ -85,12 +85,12 @@ fun all_conditions{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; 
     end
 
 (* The set of a record: its count and offsets are read inside the span. *)
-fun present_set{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}(
+fn present_set{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     coords: !BufN(k),
     axisCount: int
-): OtConditionVerdict =
+):<1> OtConditionVerdict =
     if span.length < 2 then
         ConditionMalformed()
     else let
