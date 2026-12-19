@@ -62,7 +62,7 @@ fun note_source(path: string, vfs: !Buf): string = let
     val () = fs_vfs_buf(path, vfs, 511)
     val vp = buf_cstr(vfs)
 in
-    if igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1) andalso igt(fs_size(vp), 0) then
+    if igt(strlen_sz(vp), 0) andalso ieq(fs_exists(vp), 1) andalso igt(fs_size(vp), 0) then
         vp
     else
         path
@@ -179,7 +179,7 @@ end
 (* <home>/.config, then <home>/.config/anthracite (home "" is the working directory). *)
 fun home_config_dir(b: &Buf >> Buf, home: string): bool = let
     val () =
-        if igt(c_strlen(home), 0) then
+        if igt(strlen_sz(home), 0) then
             (push_str(b, home); push_str(b, "/.config"))
         else
             push_str(b, ".config")
@@ -459,7 +459,7 @@ implement ingress_font_path(pf | q) = let
         | FontQueryArabic() => c_fc_arabic_font_buf(b, 512)
     ): int
 in
-    if ieq(ok, 1) andalso igt(c_strlen(buf_cstr(b)), 0) then
+    if ieq(ok, 1) andalso igt(strlen_sz(buf_cstr(b)), 0) then
         FontPathFound(b)
     else let
         val () = buf_free(b)
@@ -488,7 +488,7 @@ implement ingress_config_dir(pf | dst) = let
     val () = buf_clear(dst)
     val override = ingress_env_path(pf | "ANTHRACITE_CONFIG_DIR", "config_dir_home")
 in
-    if igt(c_strlen(override), 0) then let
+    if igt(strlen_sz(override), 0) then let
         val () = push_str(dst, override)
     in
         ensure_dir_at(buf_cstr(dst))
