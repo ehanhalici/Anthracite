@@ -7,13 +7,13 @@ datavtype LiteralTable =
     {t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX} LiteralTable of (BufN(t), int(e))
 
 (* Consumes the bytes; None_vt when the data is corrupt (they are released). *)
-fun literal_case_open(table: Buf): Option_vt(LiteralTable)
+fun literal_case_open(table: Buf):<1> Option_vt(LiteralTable)
 (* The folded scalar of a scalar, or the scalar itself when the table has no entry. *)
-fun literal_case_lookup{t,e,c:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; c <= I32_MAX}(
+fn literal_case_lookup{t,e,c:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; c <= I32_MAX}(
     table: !BufN(t),
     count: int(e),
     scalar: int(c)
-): [r:nat | r <= I32_MAX] int(r)
+):<1> [r:nat | r <= I32_MAX] int(r)
 fun literal_fold{t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX}(
     table: !BufN(t),
     count: int(e),
@@ -21,4 +21,4 @@ fun literal_fold{t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX}(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _
-): void
+):<1> void

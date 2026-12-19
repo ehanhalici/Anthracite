@@ -13,7 +13,7 @@ staload "search/literal/literal_work.sats"
 (* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
 macdef NO_SCALAR = arith_neg(1)
 
-fun scalar_valid(cp: int): bool =
+fn scalar_valid(cp: int):<> bool =
     cp >= 0
         andalso cp <= UNICODE_MAX_SCALAR
         andalso not(cp >= UNICODE_SURROGATE_START andalso cp < UNICODE_SURROGATE_LIMIT)
@@ -21,12 +21,12 @@ fun scalar_valid(cp: int): bool =
 (* Entry i < e occupies words 3+2i and 4+2i; 4*(3+2e) <= t proves both. The
    entries were checked at load (scalar_valid), so a negative word never gets
    here; the logged fallback keeps the lookup total and returns the scalar. *)
-fun folded_word{t,e,i,c:nat | c <= I32_MAX; 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i < e}(
+fn folded_word{t,e,i,c:nat | c <= I32_MAX; 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i < e}(
     table: !BufN(t),
     count: int(e),
     i: int(i),
     cp: int(c)
-): [r:nat | r <= I32_MAX] int(r) = let
+):<1> [r:nat | r <= I32_MAX] int(r) = let
     val w = bufn_get32(table, 4 + 2 * i)
 in
     if w >= 0 then
@@ -63,7 +63,7 @@ fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i <= e} .<e-i>. (
     count: int(e),
     i: int(i),
     previous: int
-): bool =
+):<1> bool =
     if i >= count then
         true
     else let
@@ -83,12 +83,15 @@ fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i <= e} .<e-i>. (
     end
 
 (* The header words and the entries of a table whose length covers exactly its count. *)
-fun table_sound{t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX}(table: !BufN(t), count: int(e)): bool =
+fn table_sound{t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX}(
+    table: !BufN(t),
+    count: int(e)
+):<1> bool =
     bufn_get32(table, SEARCH_CASE_HEADER_MAGIC) = SEARCH_CASE_MAGIC
         andalso bufn_get32(table, SEARCH_CASE_HEADER_VERSION) = SEARCH_CASE_VERSION
         andalso entries(table, count, 0, NO_SCALAR)
 
-fun table_reject{t:nat}(table: BufN(t)): Option_vt(LiteralTable) = let
+fn table_reject{t:nat}(table: BufN(t)):<1> Option_vt(LiteralTable) = let
     val () = println!("event=literal_case_open status=rejected reason=invalid_table")
     val () = bufn_free(table)
 in
@@ -98,10 +101,10 @@ end
 (* The length of the bytes holds the header, the remaining bytes are whole entries, and the
    count word names exactly them: 12 + 8 * count is the length, which lies inside the
    capacity (bufn_len), so no entry read leaves the table. *)
-fun table_counted{t,m:nat | m <= t; t <= SZ_MAX}(
+fn table_counted{t,m:nat | m <= t; t <= SZ_MAX}(
     table: BufN(t),
     bytes: int(m)
-): Option_vt(LiteralTable) =
+):<1> Option_vt(LiteralTable) =
     if bytes < SEARCH_CASE_HEADER_WORDS * WORD32_BYTES then
         table_reject(table)
     else let

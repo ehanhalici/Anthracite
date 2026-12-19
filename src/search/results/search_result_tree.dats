@@ -20,20 +20,20 @@ macdef NO_ROW = arith_neg(1)
 (* A row of a table of n rows fits a size: 16 bytes per row, 16 * n <= SZ_MAX. *)
 stadef ROW_BYTES = 16
 
-fun word_is_all_ones{a:nat | a + 4 <= SZ_MAX}(meta: !Buf, at: int(a)): bool =
+fn word_is_all_ones{a:nat | a + 4 <= SZ_MAX}(meta: !Buf, at: int(a)):<1> bool =
     buf_byte_is(meta, at, WORD_BYTE_ALL_ONES)
         andalso buf_byte_is(meta, at + 1, WORD_BYTE_ALL_ONES)
         andalso buf_byte_is(meta, at + 2, WORD_BYTE_ALL_ONES)
         andalso buf_byte_is(meta, at + 3, WORD_BYTE_ALL_ONES)
 
 (* Rows in the table: its byte length is a size, so the count is a natural whose rows fit it. *)
-fun row_count(meta: !Buf): [n:nat | ROW_BYTES * n <= SZ_MAX] int(n) =
+fn row_count(meta: !Buf):<1> [n:nat | ROW_BYTES * n <= SZ_MAX] int(n) =
     buf_len(meta) / (SEARCH_RESULT_WORDS * WORD32_BYTES)
 
 (* The one gate of the row tables: a caller's int parsed against the row count n. The result
    is the row itself when 0 <= row < n and the typed sentinel ~1 otherwise, so a reader below
    it holds a proven row and tests nothing more. *)
-fn row_ix{n:nat}(n: int(n), row: int): [k:int | ~1 <= k; k < n] int(k) = let
+fn row_ix{n:nat}(n: int(n), row: int):<> [k:int | ~1 <= k; k < n] int(k) = let
     val [r:int] r = airlock_int(row)
 in
     if r < 0 then
@@ -45,7 +45,7 @@ in
 end
 
 (* The match word of row r is all ones: the row is a file header. *)
-fun header_at{r:nat | ROW_BYTES * r + ROW_BYTES <= SZ_MAX}(meta: !Buf, row: int(r)): bool =
+fn header_at{r:nat | ROW_BYTES * r + ROW_BYTES <= SZ_MAX}(meta: !Buf, row: int(r)):<1> bool =
     word_is_all_ones(meta, (row * SEARCH_RESULT_WORDS + SEARCH_RESULT_MATCH) * WORD32_BYTES)
 
 implement search_row_is_header(meta, row) = let
@@ -60,7 +60,7 @@ datatype GroupState =
     | GroupShown of ()
     | GroupHidden of ()
 
-fun group_state{r:int}(collapsed: !Buf, row: int(r)): GroupState =
+fn group_state{r:int}(collapsed: !Buf, row: int(r)):<1> GroupState =
     if buf_byte_is(collapsed, row, 1) then
         GroupHidden()
     else
@@ -74,7 +74,7 @@ fun count_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .
     i: int(i),
     visible: int(v),
     state: GroupState
-): [x:nat | v <= x; x <= v + n] int(x) =
+):<1> [x:nat | v <= x; x <= v + n] int(x) =
     if left = 0 then
         visible
     else if header_at(meta, i) then
@@ -92,7 +92,7 @@ fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<
     i: int(i),
     visible: int(v),
     state: GroupState
-): [x:int | ~1 <= x; x < r] int(x) =
+):<1> [x:int | ~1 <= x; x < r] int(x) =
     if left = 0 then
         NO_ROW
     else if header_at(meta, i) then (
@@ -132,7 +132,7 @@ implement search_source_row(meta, collapsed, visible) =
         find_walk{n}(rows, meta, collapsed, visible, 0, 0, GroupShown())
     end
 
-fun set_len_max{n,a,b:nat | a <= n; b <= n}(buf: !BufN(n), a: int(a), b: int(b)): void =
+fn set_len_max{n,a,b:nat | a <= n; b <= n}(buf: !BufN(n), a: int(a), b: int(b)):<!wrt> void =
     if a > b then
         bufn_set_len(buf, a)
     else
@@ -140,7 +140,7 @@ fun set_len_max{n,a,b:nat | a <= n; b <= n}(buf: !BufN(n), a: int(a), b: int(b))
 
 (* The flag byte of row r is read and flipped after the flag table grew to
    r + 1 bytes (bufn_reserve proves r < capacity). *)
-fun toggle_row{r:nat | r < SZ_MAX}(collapsed: &Buf >> _, row: int(r)): void = let
+fn toggle_row{r:nat | r < SZ_MAX}(collapsed: &Buf >> _, row: int(r)):<1> void = let
     val () = buf_index_var(collapsed)
     val length = bufn_len(collapsed)
     val () = bufn_reserve(collapsed, row + 1)
@@ -166,11 +166,11 @@ in
 end
 
 (* The row after row + step, wrapping: past the last row to 0, before the first to the last. *)
-fun wrap_row{r,rows,s:int | 0 <= r; r < rows; ROW_BYTES * rows <= SZ_MAX; s == 1 || s == ~1}(
+fn wrap_row{r,rows,s:int | 0 <= r; r < rows; ROW_BYTES * rows <= SZ_MAX; s == 1 || s == ~1}(
     row: int(r),
     step: int(s),
     count: int(rows)
-): [k:int | 0 <= k; k < rows] int(k) =
+):<> [k:int | 0 <= k; k < rows] int(k) =
     if row + step < 0 then
         count - 1
     else if row + step >= count then
@@ -189,7 +189,7 @@ fun next_result
     row: int(r),
     step: int(s),
     count: int(rows)
-): [k:int | ~1 <= k; k < rows] int(k) =
+):<1> [k:int | ~1 <= k; k < rows] int(k) =
     if left = 0 then
         NO_ROW
     else if header_at(meta, row) then
@@ -203,7 +203,7 @@ fn first_row{rows,s:int | 0 < rows; ROW_BYTES * rows <= SZ_MAX; s == 1 || s == ~
     count: int(rows),
     current: int,
     step: int(s)
-): [k:int | 0 <= k; k < rows] int(k) = let
+):<> [k:int | 0 <= k; k < rows] int(k) = let
     val [c:int] c = airlock_int(current)
 in
     if c < ~step then

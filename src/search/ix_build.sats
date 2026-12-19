@@ -28,19 +28,19 @@ datavtype IxWalkStep =
     | IxWalkDir of (Need(nk_dir), IxWalk)
     | {k:nat} IxWalkStamps of (Needs(nk_stamp, k), IxWalk)
 
-fun ix_walk_start(vault: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _): IxWalkStep
+fun ix_walk_start(vault: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _):<1> IxWalkStep
 fun ix_walk_resume(
     w: IxWalk,
     a: Answer(nk_dir),
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
     trunc: &int >> _
-): IxWalkStep
+):<1> IxWalkStep
 fun ix_walk_stamped{k:nat}(
     w: IxWalk,
     a: Answers(nk_stamp, k),
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
     trunc: &int >> _
-): IxWalkStep
-fun ix_walk_free(w: IxWalk): void
+):<1> IxWalkStep
+fun ix_walk_free(w: IxWalk):<1> void

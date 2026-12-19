@@ -29,27 +29,31 @@ datavtype IxFilesOf(n:int) =
 
 vtypedef IxFiles = [n:nat] IxFilesOf(n)
 
-fun ix_files_make(): IxFilesOf(0)
-fun ix_files_free(files: IxFiles): void
+fun ix_files_make():<1> IxFilesOf(0)
+fun ix_files_free(files: IxFiles):<1> void
 (* Forgets every record (the storage is kept). *)
-fun ix_files_clear(files: &IxFiles >> _): void
-fun ix_file_count{n:nat}(ixf: !IxFilesOf(n)): [32 * n <= SZ_MAX] int(n)
+fun ix_files_clear(files: &IxFiles >> _):<!wrt> void
+fn ix_file_count{n:nat}(ixf: !IxFilesOf(n)):<!wrt> [32 * n <= SZ_MAX] int(n)
 (* The record count as a plain int, for callers that hold the catalog in a record field. *)
-fun ix_file_total(ixf: &IxFiles >> _): [n:nat] int(n)
+fun ix_file_total(ixf: &IxFiles >> _):<1> [n:nat] int(n)
 (* A record id read from stored data, parsed once: None when the catalog holds
    no such record, so the caller owns the miss. *)
-fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int): Option_vt(Ix(n))
+fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int):<1> Option_vt(Ix(n))
 (* A stored word as it was written (a size, a time, an offset, a state): no range is claimed
    beyond the 32-bit word itself. *)
-fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f)): I32
+fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(
+    ixf: !IxFilesOf(n),
+    fid: int(i),
+    field: int(f)
+):<!wrt> I32
 fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(
     ixf: !IxFilesOf(n),
     fid: int(i),
     field: int(f),
     v: int
-): void
+):<!wrt> void
 (* Appends a record and returns its id (the previous count). *)
-fun ix_file_add(
+fn ix_file_add(
     ixf: &IxFiles >> _,
     poff: int,
     plen: int,
@@ -59,4 +63,4 @@ fun ix_file_add(
     dver: int,
     sfirst: int,
     scnt: int
-): [id:nat | 32 * id + 32 <= SZ_MAX] int(id)
+):<1> [id:nat | 32 * id + 32 <= SZ_MAX] int(id)

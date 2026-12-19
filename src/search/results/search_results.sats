@@ -31,18 +31,18 @@ fun search_append_matches(
     metadata: &Buf >> _,
     jumps: &Buf >> _,
     rows: &int >> _
-): SearchAppendResult
+):<1> SearchAppendResult
 (* A file is searched in its open tab's text when a tab has it (search_tab_text), else in the
    source the shell read (its unsaved copy first, at most LITERAL_SOURCE_LIMIT_BYTES): the
    request search_source_need, then search_append_read (a source that cannot be read is a
    file cut short). The worker's cached path asks the source stamp first
    (search_source_stamp_need) and reads only on a cache miss. *)
-fun search_tab_text{n:nat}(path: !Buf, tabs: !TabList(n)): Option_vt(Buf)
+fun search_tab_text{n:nat}(path: !Buf, tabs: !TabList(n)):<1> Option_vt(Buf)
 (* The requests own the path (it comes back with the answer). *)
-fun search_source_need(path: Buf): Need(nk_srcfile)
-fun search_source_stamp_need(path: Buf): Need(nk_source)
+fun search_source_need(path: Buf):<1> Need(nk_srcfile)
+fun search_source_stamp_need(path: Buf):<1> Need(nk_source)
 (* The read for a cache miss: the file the stamp named. *)
-fun search_source_read_need(path: Buf, stamp: SourceStamp): Need(nk_srcfile)
+fun search_source_read_need(path: Buf, stamp: SourceStamp):<1> Need(nk_srcfile)
 fun search_append_read(
     path: !Buf,
     pattern: !LiteralPattern,
@@ -52,16 +52,16 @@ fun search_append_read(
     jumps: &Buf >> _,
     rows: &int >> _,
     r: FileRead
-): SearchAppendResult
+):<1> SearchAppendResult
 (* Rows currently shown (headers and the matches of expanded groups). *)
-fun search_visible_count(metadata: !Buf, collapsed: !Buf): Sz
+fun search_visible_count(metadata: !Buf, collapsed: !Buf):<1> Sz
 (* The metadata row shown at position visible; ~1 when there is none. *)
-fun search_source_row(
+fn search_source_row(
     metadata: !Buf,
     collapsed: !Buf,
     visible: int
-): [r:int | ~1 <= r; r <= SZ_MAX] int(r)
-fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: int): bool
-fun search_row_is_header(metadata: !Buf, row: int): bool
+):<1> [r:int | ~1 <= r; r <= SZ_MAX] int(r)
+fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: int):<1> bool
+fun search_row_is_header(metadata: !Buf, row: int):<1> bool
 (* The next (direction >= 0) or previous match row, skipping headers; ~1 when there is none. *)
-fun search_next_result(metadata: !Buf, current: int, direction: int): [r:int | r >= ~1] int(r)
+fn search_next_result(metadata: !Buf, current: int, direction: int):<1> [r:int | r >= ~1] int(r)

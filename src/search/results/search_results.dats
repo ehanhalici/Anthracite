@@ -33,19 +33,19 @@ typedef ResultCursorOf(m:int) = [o,ln,ls:nat | ls <= o; ln <= o; o <= m] @{
 }
 
 (* The row index is a rejected row: it is logged and nothing is written. *)
-fun row_rejected(row: int): void =
+fn row_rejected(row: int):<1> void =
     println!("event=search_results status=rejected reason=negative_row value=", row)
 
 (* Result words are written into buffers grown to hold them (bufn_reserve proves
    the capacity in the type): the row is data, the word offsets follow from it,
    and no write carries a run-time index check. *)
-fun append_jump{r:nat | r <= RESULT_ROWS}(
+fn append_jump{r:nat | r <= RESULT_ROWS}(
     jumps: &Buf >> _,
     row: int(r),
     file: int,
     line: int,
     column: int
-): void = let
+):<1> void = let
     val () = buf_index_var(jumps)
     val () = bufn_reserve(jumps, WORD32_BYTES * (SEARCH_JUMP_WORDS * (row + 1)))
     val () = bufn_set32(jumps, SEARCH_JUMP_WORDS * row + SEARCH_JUMP_FILE, file)
@@ -57,7 +57,7 @@ in
 end
 
 (* The row's words, then the bytes [start, stop) of source behind the text. *)
-fun append_row{c,s,f,r:nat | f <= c; r <= RESULT_ROWS}(
+fn append_row{c,s,f,r:nat | f <= c; r <= RESULT_ROWS}(
     source: !BufN(c),
     start: int(s),
     stop: int(f),
@@ -66,7 +66,7 @@ fun append_row{c,s,f,r:nat | f <= c; r <= RESULT_ROWS}(
     text: &Buf >> _,
     metadata: &Buf >> _,
     row: int(r)
-): void = let
+):<1> void = let
     val offset = buf_len(text)
     val () = buf_index_var(metadata)
     val () = bufn_reserve(metadata, WORD32_BYTES * (SEARCH_RESULT_WORDS * (row + 1)))
@@ -83,7 +83,11 @@ in
         ()
 end
 
-fun set_header_count{r:nat | r <= RESULT_ROWS}(metadata: &Buf >> _, row: int(r), n: int): void = let
+fn set_header_count{r:nat | r <= RESULT_ROWS}(
+    metadata: &Buf >> _,
+    row: int(r),
+    n: int
+):<1> void = let
     val () = buf_index_var(metadata)
     val () = bufn_reserve(metadata, WORD32_BYTES * (SEARCH_RESULT_WORDS * (row + 1)))
     val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_MATCH_LENGTH, n)
@@ -98,7 +102,7 @@ fun cursor{c,m:nat | m <= c; c <= SZ_MAX}{o,k,ln,ls:nat | o + k <= m; ls <= o; l
     o: int(o),
     line: int(ln),
     line_start: int(ls)
-): ResultCursorOf(m) =
+):<> ResultCursorOf(m) =
     if left = 0 then
         @{offset = o, line = line, lineStart = line_start}
     else if bufn_get(source, o) = CHAR_LF then
@@ -108,12 +112,12 @@ fun cursor{c,m:nat | m <= c; c <= SZ_MAX}{o,k,ln,ls:nat | o + k <= m; ls <= o; l
 
 (* The cursor moved forward to the stored offset at; an offset before the cursor or past the
    source (not one a collected range holds) leaves it where it is. *)
-fun cursor_to{c,m:nat | m <= c; c <= SZ_MAX}(
+fn cursor_to{c,m:nat | m <= c; c <= SZ_MAX}(
     source: !BufN(c),
     limit: int(m),
     state: ResultCursorOf(m),
     at: I32
-): ResultCursorOf(m) =
+):<> ResultCursorOf(m) =
     if at < state.offset then
         state
     else if at > limit then
@@ -128,7 +132,7 @@ fun aligned_run{c,at,limit,k:nat | limit <= c; c <= SZ_MAX} .<k>. (
     source: !BufN(c),
     at: int(at),
     limit: int(limit)
-): [r:nat | at <= r; r <= limit || r == at] int(r) =
+):<> [r:nat | at <= r; r <= limit || r == at] int(r) =
     if left = 0 then
         at
     else if at >= limit then
@@ -142,10 +146,11 @@ fun aligned_run{c,at,limit,k:nat | limit <= c; c <= SZ_MAX} .<k>. (
             at
     end
 
-fun min_nat{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= a; c <= b] int(c) = if a < b then a else b
+fn min_nat{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= a; c <= b] int(c) =
+    if a < b then a else b
 
 (* clamp: the snippet window starts at byte 0 when the match is nearer the start than the lead-in *)
-fun lead_in{o:nat}(o: int(o)): [s:nat | s <= o] int(s) =
+fn lead_in{o:nat}(o: int(o)):<> [s:nat | s <= o] int(s) =
     if o >= SEARCH_SNIPPET_BEFORE_BYTES then
         o - SEARCH_SNIPPET_BEFORE_BYTES
     else
@@ -153,7 +158,7 @@ fun lead_in{o:nat}(o: int(o)): [s:nat | s <= o] int(s) =
 
 (* The snippet window around a match that ends at finish: it starts at most 80 bytes before the
    match and ends at most 240 bytes after it, both moved off the middle of a UTF-8 sequence. *)
-fun snippet{c,m,f,r:nat | m <= c; c <= SZ_MAX; f <= m; r <= RESULT_ROWS}(
+fn snippet{c,m,f,r:nat | m <= c; c <= SZ_MAX; f <= m; r <= RESULT_ROWS}(
     indexed: !BufN(c),
     length: int(m),
     state: ResultCursorOf(m),
@@ -161,7 +166,7 @@ fun snippet{c,m,f,r:nat | m <= c; c <= SZ_MAX; f <= m; r <= RESULT_ROWS}(
     text: &Buf >> _,
     metadata: &Buf >> _,
     row: int(r)
-): void = let
+):<1> void = let
     val start = aligned_run(UTF8_MAX_SEQUENCE_BYTES, indexed, lead_in(state.offset), state.offset)
     val raw_en = min_nat(length, finish + SEARCH_SNIPPET_AFTER_BYTES)
     val stop = aligned_run(
@@ -202,7 +207,7 @@ fun emit_ranges
     jumps: &Buf >> _,
     rows: int(rw),
     emitted: int(e)
-): [x:nat | e <= x; rw + x - e <= RESULT_ROWS] int(x) =
+):<1> [x:nat | e <= x; rw + x - e <= RESULT_ROWS] int(x) =
     if i >= n then
         emitted
     else if rows >= SEARCH_RESULT_LIMIT then
@@ -241,7 +246,7 @@ fun emit_ranges
 
 (* The ranges buffer holds at least count ranges (the collector reserved them);
    the emitted prefix is bounded by both. *)
-fun emit_checked{c,m,rc,k,rw:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; rw <= RESULT_ROWS}(
+fn emit_checked{c,m,rc,k,rw:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; rw <= RESULT_ROWS}(
     indexed: !BufN(c),
     length: int(m),
     ranges: !BufN(rc),
@@ -251,7 +256,7 @@ fun emit_checked{c,m,rc,k,rw:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; rw <= RESU
     metadata: &Buf >> _,
     jumps: &Buf >> _,
     rows: int(rw)
-): [x:nat | rw + x <= RESULT_ROWS] int(x) =
+):<1> [x:nat | rw + x <= RESULT_ROWS] int(x) =
     emit_ranges(
         indexed,
         length,
@@ -269,7 +274,7 @@ fun emit_checked{c,m,rc,k,rw:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; rw <= RESU
 
 (* The file header row at r, then the rows of its matches: rows r + 1 .. r + 1 + n, and the
    header carries the count n. *)
-fun append_collected
+fn append_collected
     {c,m,pc,rc,k,r:nat | m <= c; c <= SZ_MAX; pc <= SZ_MAX; rc <= SZ_MAX; r < RESULT_ROWS - 1}
 (
     indexed: !BufN(c),
@@ -283,7 +288,7 @@ fun append_collected
     jumps: &Buf >> _,
     row: int(r),
     rows: &int >> _
-): SearchAppendResult = let
+):<1> SearchAppendResult = let
     val () = append_row(path, 0, bufn_len(path), HEADER_MATCH, 0, text, metadata, row)
     val () = append_jump(jumps, row, file, 0, 0)
     val n = emit_checked(indexed, length, ranges, count, file, text, metadata, jumps, row + 1)
@@ -297,7 +302,7 @@ end
    the matches start at comes from the caller's counter: it is read once here (the one gate of
    the result rows), a negative counter is rejected and a counter near the limit is a
    truncated result. *)
-fun append_rows{k:int | k >= 1}(
+fn append_rows{k:int | k >= 1}(
     source: !Buf,
     path: !Buf,
     count: int(k),
@@ -307,7 +312,7 @@ fun append_rows{k:int | k >= 1}(
     metadata: &Buf >> _,
     jumps: &Buf >> _,
     rows: &int >> _
-): SearchAppendResult = let
+):<1> SearchAppendResult = let
     val [r:int] row = airlock_int(rows)
 in
     if row >= SEARCH_RESULT_LIMIT - 1 then
@@ -341,7 +346,7 @@ in
     end
 end
 
-fun append_counted{k:int}(
+fn append_counted{k:int}(
     source: !Buf,
     path: !Buf,
     count: int(k),
@@ -351,7 +356,7 @@ fun append_counted{k:int}(
     metadata: &Buf >> _,
     jumps: &Buf >> _,
     rows: &int >> _
-): SearchAppendResult =
+):<1> SearchAppendResult =
     if count <= 0 then
         @{matches = 0, truncated = count < 0}
     else

@@ -25,7 +25,7 @@ fun next_state{q,m,f,s,b:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX} .<s
     m: int(m),
     state: int(s),
     byte: int(b)
-): [r:nat | r <= s + 1; r <= m] int(r) =
+):<> [r:nat | r <= s + 1; r <= m] int(r) =
     if state >= m then
         0
     else if bufn_get(query, state) = byte then
@@ -49,7 +49,7 @@ fun build_failure{q,m,f,i,s:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; 
     m: int(m),
     i: int(i),
     state: int(s)
-): void =
+):<!wrt> void =
     if i >= m then
         ()
     else let
@@ -59,11 +59,11 @@ fun build_failure{q,m,f,i,s:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; 
         build_failure(query, failure, m, i + 1, next)
     end
 
-fun pattern_built{q,m:nat | m <= q; q <= SZ_MAX; m <= LITERAL_FOLDED_QUERY_LIMIT}(
+fn pattern_built{q,m:nat | m <= q; q <= SZ_MAX; m <= LITERAL_FOLDED_QUERY_LIMIT}(
     table: LiteralTable,
     query: BufN(q),
     m: int(m)
-): LiteralPattern = let
+):<1> LiteralPattern = let
     val failure = bufn_make(4 * m + 4)
     val () = (
         if m >= 1 then
@@ -77,10 +77,10 @@ end
 
 (* The folded query is the one length gate of the pattern: past the limit no pattern is built
    (the table and the query are released). *)
-fun pattern_open{q:nat | q <= SZ_MAX}(
+fn pattern_open{q:nat | q <= SZ_MAX}(
     table: LiteralTable,
     query: BufN(q)
-): Option_vt(LiteralPattern) = let
+):<1> Option_vt(LiteralPattern) = let
     val m = bufn_len(query)
 in
     if m <= LITERAL_FOLDED_QUERY_LIMIT_BYTES then
@@ -94,19 +94,19 @@ in
     end
 end
 
-fun fold_query(
+fn fold_query(
     table: !LiteralTable,
     source: !Buf,
     query: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _
-): void = let
+):<1> void = let
     val+ LiteralTable(tb, e) = table
 in
     literal_fold(tb, e, source, query, starts, ends)
 end
 
-fun pattern(table: LiteralTable, source: !Buf): Option_vt(LiteralPattern) = let
+fn pattern(table: LiteralTable, source: !Buf):<1> Option_vt(LiteralPattern) = let
     var query = buf_make(0)
     var starts = buf_make(0)
     var ends = buf_make(0)
@@ -151,11 +151,11 @@ implement literal_pattern_release(p) =
    match at i the state is at most i + 1, so the match start i + 1 - m is a
    valid index. The state after a match is the border of the whole query; one
    outside [0, i + 1] cannot come from build_failure and restarts at 0. *)
-fun after_match{f,m,i:nat | 4 * m <= f; i <= SZ_MAX; 1 <= m}(
+fn after_match{f,m,i:nat | 4 * m <= f; i <= SZ_MAX; 1 <= m}(
     failure: !BufN(f),
     m: int(m),
     i: int(i)
-): [r:nat | r <= i + 1] int(r) = let
+):<> [r:nat | r <= i + 1] int(r) = let
     val w = bufn_get32(failure, m - 1)
 in
     if w < 0 then 0 else if w <= i + 1 then w else 0
@@ -192,7 +192,7 @@ fun scan
     i: int(i),
     state: int(st),
     cnt: int(cnt)
-): [r:nat | r <= l] int(r) =
+):<!wrt> [r:nat | r <= l] int(r) =
     if i >= n then
         cnt
     else if cnt >= l then
@@ -224,9 +224,10 @@ fun scan
 
 (* The scanned prefix is the part covered by the text and by both position
    tables (4 bytes per text byte); the three always agree. *)
-fun min_nat{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= a; c <= b] int(c) = if a < b then a else b
+fn min_nat{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= a; c <= b] int(c) =
+    if a < b then a else b
 
-fun collect_run
+fn collect_run
     {q,m,f,tc,sc,ec,rc,l:nat |
         m <= q;
         4 * m <= f;
@@ -246,7 +247,7 @@ fun collect_run
     ends: !BufN(ec),
     ranges: !BufN(rc),
     l: int(l)
-): [r:nat | r <= l] int(r) = let
+):<!wrt> [r:nat | r <= l] int(r) = let
     val n = min_nat(
         min_nat(bufn_len(text), bufn_len(starts) / WORD32_BYTES),
         bufn_len(ends) / WORD32_BYTES
@@ -257,7 +258,7 @@ end
 
 (* The ranges buffer was reserved for l ranges (8*l bytes), and count <= l ranges were
    written, so the length 8*count lies inside the reserved capacity. *)
-fun collect_open{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096; 1 <= m}(
+fn collect_open{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096; 1 <= m}(
     query: !BufN(q),
     failure: !BufN(f),
     m: int(m),
@@ -266,7 +267,7 @@ fun collect_open{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <
     ends: &Buf >> _,
     ranges: &Buf >> _,
     l: int(l)
-): [r:nat | r <= l] int(r) = let
+):<1> [r:nat | r <= l] int(r) = let
     val () = buf_index_var(text)
     val () = buf_index_var(starts)
     val () = buf_index_var(ends)
@@ -282,7 +283,7 @@ in
     count
 end
 
-fun collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096}(
+fn collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096}(
     query: !BufN(q),
     failure: !BufN(f),
     m: int(m),
@@ -291,18 +292,18 @@ fun collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <=
     ends: &Buf >> _,
     ranges: &Buf >> _,
     l: int(l)
-): [r:nat | r <= l] int(r) =
+):<1> [r:nat | r <= l] int(r) =
     if m = 0 then
         0
     else
         collect_open(query, failure, m, text, starts, ends, ranges, l)
 
-fun collect_folded{l:nat | l <= 4096}(
+fn collect_folded{l:nat | l <= 4096}(
     p: !LiteralPattern,
     source: !Buf,
     ranges: &Buf >> _,
     limit: int(l)
-): [r:int | r >= ~1; r <= 4096] int(r) = let
+):<1> [r:int | r >= ~1; r <= 4096] int(r) = let
     val+ LiteralPattern(table, query, m, failure) = p
     var text = buf_make(0)
     var starts = buf_make(0)

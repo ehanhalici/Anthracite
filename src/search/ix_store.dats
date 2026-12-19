@@ -60,7 +60,7 @@ end
 
 (* The table grows through bufn_reserve, whose result capacity is a static
    index, so the eight stores of the new record are proven. *)
-fun file_put{c,n:nat | 32 * n + 32 <= c; c <= SZ_MAX}(
+fn file_put{c,n:nat | 32 * n + 32 <= c; c <= SZ_MAX}(
     b: !BufN(c),
     n: int(n),
     poff: int,
@@ -71,7 +71,7 @@ fun file_put{c,n:nat | 32 * n + 32 <= c; c <= SZ_MAX}(
     dver: int,
     sfirst: int,
     scnt: int
-): void = let
+):<!wrt> void = let
     val () = bufn_set32(b, 8 * n, poff)
     val () = bufn_set32(b, 8 * n + 1, plen)
     val () = bufn_set32(b, 8 * n + 2, sz)

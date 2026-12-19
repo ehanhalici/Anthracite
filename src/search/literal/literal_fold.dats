@@ -19,14 +19,14 @@ macdef UTF8_THREE_CONTINUATION_DIVISOR = 262144
 
 #include "search/private/ix_words/ix_push32.hats"
 
-fun append_byte(
+fn append_byte(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _,
     byte: int,
     start: int,
     finish: int
-): void = let
+):<1> void = let
     val () = buf_push(text, byte)
     val () = ix_push32(starts, start)
 in
@@ -35,25 +35,25 @@ end
 
 (* The continuation bytes of a scalar: 0x80 plus six bits, from the low group up (the place
    values are 1, 64 and 4096). *)
-fun continuation_low{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+fn continuation_low{c:nat}(cp: int(c)):<> [b:int | 128 <= b; b <= 191] int(b) =
     UTF8_CONTINUATION_BASE + cp % UTF8_CONTINUATION_RADIX
 
-fun continuation_mid{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+fn continuation_mid{c:nat}(cp: int(c)):<> [b:int | 128 <= b; b <= 191] int(b) =
     UTF8_CONTINUATION_BASE + (cp / UTF8_CONTINUATION_RADIX) % UTF8_CONTINUATION_RADIX
 
-fun continuation_high{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+fn continuation_high{c:nat}(cp: int(c)):<> [b:int | 128 <= b; b <= 191] int(b) =
     UTF8_CONTINUATION_BASE + (cp / UTF8_TWO_CONTINUATION_DIVISOR) % UTF8_CONTINUATION_RADIX
 
 (* The UTF-8 bytes of a scalar, each carrying the source span [start, finish). The lead byte is
    the class base plus the high part of the scalar; one to three continuation bytes follow. *)
-fun append_scalar{c:nat | c <= I32_MAX}(
+fn append_scalar{c:nat | c <= I32_MAX}(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _,
     cp: int(c),
     start: int,
     finish: int
-): void =
+):<1> void =
     if cp < ASCII_LIMIT then
         append_byte(text, starts, ends, cp, start, finish)
     else if cp < UTF8_TWO_BYTE_SCALAR_LIMIT then let
@@ -87,7 +87,7 @@ fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; p <= l} .<l-p>. (
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _
-): void =
+):<1> void =
     if p >= length then
         ()
     else let

@@ -36,8 +36,8 @@ datavtype FileBuckets(int) =
 datavtype FileCache =
     FileCache of (FileBuckets(128), Sz)
 
-fun search_file_cache_make(): FileCache
-fun search_file_cache_free(cache: FileCache): void
+fun search_file_cache_make():<> FileCache
+fun search_file_cache_free(cache: FileCache):<1> void
 
 (* A lookup under the source's current stamp: a copy of the kept bytes, nothing to read (no
    source, or one larger than limit), or a miss (a stale entry is dropped): the source is to
@@ -52,10 +52,10 @@ fun search_file_cache_lookup(
     path: string,
     stamp: SourceStamp,
     limit: int
-): CacheLookup
+):<1> CacheLookup
 fun search_file_cache_keep(
     cache: &FileCache >> _,
     path: string,
     stamp: SourceStamp,
     data: !Buf
-): void
+):<1> void
