@@ -767,8 +767,8 @@ implement visual_wrap_line_input(d, rows, line, cur) = let
         else
             en0
     ): [s:nat] int(s)
-    val @(ok_a, a0) = visual_rows_offset(rows, st)
-    val @(ok_b, b0) = visual_rows_offset(rows, en)
+    val @{found = ok_a, at = a0} = visual_rows_offset(rows, st)
+    val @{found = ok_b, at = b0} = visual_rows_offset(rows, en)
     (* A source position outside the projection map is reported as mapped=false; a, b are then 0. *)
     val mapped = ok_a andalso ok_b
     val a = (if mapped then a0 else 0): Sz
@@ -1027,8 +1027,8 @@ fn old_line{j:int}(old: !VisualRows, j: int(j)):<1> OldLine =
     else if j >= visual_rows_lines(old) then
         no_old_line()
     else let
-        val @(ok_first, first) = visual_rows_first(old, j)
-        val @(ok_next, next) = visual_rows_first(old, j + 1)
+        val @{found = ok_first, at = first} = visual_rows_first(old, j)
+        val @{found = ok_next, at = next} = visual_rows_first(old, j + 1)
     in
         if ok_first andalso ok_next then
             old_span(old, first, next)
@@ -1051,7 +1051,7 @@ fn same_input{k:bool}{f,c:int}(
     o: OldLineOf(k, f, c),
     input: VisualLineInput
 ):<1> [e:bool | ~e || k] bool(e) = let
-    val @(stored, target) = visual_rows_target(old, j)
+    val @{found = stored, value = target} = visual_rows_target(old, j)
     val length = input.b - input.a
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows

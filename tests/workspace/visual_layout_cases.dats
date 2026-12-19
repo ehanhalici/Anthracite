@@ -791,8 +791,8 @@ fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, 
 
 (* Line `line` wraps (two rows or more) and its rows hang by `hang`. *)
 fun line_hangs(rows: !VisualRows, line: int, hang: int): Nat = let
-    val @(ok_first, first) = visual_rows_first(rows, line)
-    val @(ok_count, count) = visual_rows_count(rows, line)
+    val @{found = ok_first, at = first} = visual_rows_first(rows, line)
+    val @{found = ok_count, at = count} = visual_rows_count(rows, line)
     val n = airlock_int(count)
 in
     if n < 2 then let
@@ -810,7 +810,7 @@ end
 
 (* The hang of a line: the indent of its second row (0 when it has none). *)
 fun second_row(rows: !VisualRows, line: int): VisualRow = let
-    val @(ok_first, first) = visual_rows_first(rows, line)
+    val @{found = ok_first, at = first} = visual_rows_first(rows, line)
     val @(ok, row) = visual_rows_at(rows, first + 1)
 in
     row

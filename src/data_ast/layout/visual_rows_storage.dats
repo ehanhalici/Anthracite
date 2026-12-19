@@ -221,14 +221,10 @@ in
         NO_INDEX
 end
 
-(* Word w of a table: @(true, v), or @(false, 0) when w is not a word of the table. A word outside
-   [0, m) is no value of the table either (the writers store sizes and row counts): the same
-   miss. *)
-fn word_at{c:nat | c <= SZ_MAX}{m:pos}(
-    b: !BufN(c),
-    w: int,
-    m: int(m)
-):<> @(bool, [v:nat | v < m] int(v)) = let
+(* Word w of a table: found with its value v, or not found when w is not a word of the table. A
+   word outside [0, m) is no value of the table either (the writers store sizes and row counts):
+   the same miss. *)
+fn word_at{c:nat | c <= SZ_MAX}{m:pos}(b: !BufN(c), w: int, m: int(m)):<> WordBelow(m) = let
     val k = word_slot(b, w)
     val v = (
         if k >= 0 then
@@ -237,20 +233,26 @@ fn word_at{c:nat | c <= SZ_MAX}{m:pos}(
             NO_INDEX
     ): [v:int | ~1 <= v; v < m] int(v)
 in
-    if v >= 0 then @(true, v) else @(false, 0)
+    if v >= 0 then
+        @{found = true, at = v}
+    else
+        @{found = false, at = 0}
 end
 
 (* The pair (line, line + 1): the number of rows of a line. *)
-fn word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int):<> @(bool, RowGap) = let
+fn word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int):<> RowGapRead = let
     val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
 in
     if k >= 0 then let
-        val @(ok0, lo) = word_at(b, k, VISUAL_ROW_INDEX_BOUND)
-        val @(ok1, hi) = word_at(b, k + 1, VISUAL_ROW_INDEX_BOUND)
+        val @{found = ok0, at = lo} = word_at(b, k, VISUAL_ROW_INDEX_BOUND)
+        val @{found = ok1, at = hi} = word_at(b, k + 1, VISUAL_ROW_INDEX_BOUND)
     in
-        @(ok0 andalso ok1, hi - lo)
+        if ok0 andalso ok1 then
+            @{found = true, at = hi - lo}
+        else
+            @{found = false, at = 0}
     end else
-        @(false, 0)
+        @{found = false, at = 0}
 end
 
 (* The pending-line count is the last whole word of the line index: the length is a
@@ -331,13 +333,15 @@ in
         println!("event=visual_rows_set_target status=rejected reason=line_outside line=", line)
 end
 
-fn target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int):<1> @(bool, int) = let
+fn target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int):<1> WordRead = let
     val k = target_word(lines, line)
 in
-    if k >= 0 then
-        @(true, bufn_get32(lines, k))
-    else
-        @(false, 0)
+    if k >= 0 then let
+        val [v:int] v = bufn_get32(lines, k)
+    in
+        @{found = true, value = v}
+    end else
+        @{found = false, value = 0}
 end
 
 implement visual_rows_lines(rows) = let
@@ -466,18 +470,18 @@ fun search{lo,hi:nat | lo <= hi; hi < VISUAL_ROW_INDEX_BOUND_S} .<hi-lo>. (
     x: int,
     lo: int(lo),
     hi: int(hi)
-):<1> @(bool, RowCount) =
+):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S) =
     if lo >= hi then let
         (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
         val at = (if lo > 0 then lo - 1 else 0): RowCount
     in
-        @(true, at)
+        @{found = true, at = at}
     end else let
         val mid = lo + (hi - lo) / 2
         val @(ok, row) = visual_rows_at(rows, mid)
     in
         if not(ok) then
-            @(false, 0)
+            @{found = false, at = 0}
         else if ile(row.start, x) then
             search(rows, x, mid + 1, hi)
         else
@@ -489,7 +493,7 @@ implement visual_rows_find(rows, offset) = let
     val+ VisualRows(t, m, l, d, n, k, plans) = rows
 in
     if n = 0 then
-        @(false, 0)
+        @{found = false, at = 0}
     else
         search(rows, offset, 0, n)
 end
@@ -507,8 +511,8 @@ in
     if at < 0 then
         LineOutsideTable()
     else let
-        val @(ok0, first) = word_at(l, at, VISUAL_ROW_INDEX_BOUND)
-        val @(ok1, next) = word_at(l, at + 1, VISUAL_ROW_INDEX_BOUND)
+        val @{found = ok0, at = first} = word_at(l, at, VISUAL_ROW_INDEX_BOUND)
+        val @{found = ok1, at = next} = word_at(l, at + 1, VISUAL_ROW_INDEX_BOUND)
     in
         if not(ok0 andalso ok1) then
             LineOutsideTable()

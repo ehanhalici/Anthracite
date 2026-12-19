@@ -32,7 +32,7 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
         bound_before(lo)
     else let
         val mid = lo + (hi - lo) / 2
-        val @(ok, at) = visual_rows_offset(rows, mid)
+        val @{found = ok, at = at} = visual_rows_offset(rows, mid)
     in
         if not(ok) then
             bound_before(lo)
@@ -55,8 +55,8 @@ fn caret{nD1,tD1:nat}(
     scroll: DocYD,
     scratch: &Buf >> _
 ):<1> VisualPoint = let
-    val @(ok_at, at) = visual_rows_offset(rows, offset)
-    val @(ok_i, i) = visual_rows_find(rows, at)
+    val @{found = ok_at, at = at} = visual_rows_offset(rows, offset)
+    val @{found = ok_i, at = i} = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
 in
     if not(ok_at andalso ok_i andalso ok_row) then
@@ -98,8 +98,8 @@ in
 end
 
 fn caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows):<1> VisualRowSpan = let
-    val @(ok_at, at) = visual_rows_offset(rows, doc_caret(d))
-    val @(ok_i, i) = visual_rows_find(rows, at)
+    val @{found = ok_at, at = at} = visual_rows_offset(rows, doc_caret(d))
+    val @{found = ok_i, at = i} = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
 in
     if not(ok_at andalso ok_i andalso ok_row) then
@@ -186,10 +186,10 @@ fn click{nD1,tD1:nat}(
 ):<1> [r:nat] int(r) = let
     val yy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val li = line(d, yy, 0, doc_nlines(d))
-    val @(ok_first, base_i) = visual_rows_first(rows, li)
+    val @{found = ok_first, at = base_i} = visual_rows_first(rows, li)
     val @(ok_row0, row0) = visual_rows_at(rows, base_i)
     val rel_y = yy - doc_line_top(d, li) - llint_of_int(row0.top)
-    val @(ok_count, line_rows) = visual_rows_count(rows, li)
+    val @{found = ok_count, at = line_rows} = visual_rows_count(rows, li)
     val index = base_i + row_under(rel_y, max(1, row0.height), line_rows)
     val @(ok_row, row) = visual_rows_at(rows, index)
 in

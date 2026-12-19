@@ -166,9 +166,9 @@ fun line_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int): void =
     end
 
 fun line_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): void = let
-    val @(has_first, first) = visual_rows_first(rows, line)
-    val @(has_count, count) = visual_rows_count(rows, line)
-    val @(has_target, target) = visual_rows_target(rows, line)
+    val @{found = has_first, at = first} = visual_rows_first(rows, line)
+    val @{found = has_count, at = count} = visual_rows_count(rows, line)
+    val @{found = has_target, value = target} = visual_rows_target(rows, line)
     val () = println!(
         "line ",
         line,

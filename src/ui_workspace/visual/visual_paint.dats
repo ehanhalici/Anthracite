@@ -234,10 +234,10 @@ fn paint_rule{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r) = let
-    val @(ok_a, off_a) = visual_rows_offset(rows, a)
-    val @(ok_b, off_b) = visual_rows_offset(rows, b)
+    val @{found = ok_a, at = off_a} = visual_rows_offset(rows, a)
+    val @{found = ok_b, at = off_b} = visual_rows_offset(rows, b)
     val range: RowRange = @{start = off_a, finish = off_b}
-    val @(ok_i, i) = visual_rows_find(rows, range.start)
+    val @{found = ok_i, at = i} = visual_rows_find(rows, range.start)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
 in
     if not(ok_a andalso ok_b andalso ok_i) then

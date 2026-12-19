@@ -143,7 +143,7 @@ fun visual_count{b:bool}(
             if ieq(k.version, version) then (
                 case+ visual_rows_line_pending(rows, line) of
                 | LineSettled() => let
-                        val @(ok, count) = visual_rows_count(rows, line)
+                        val @{found = ok, at = count} = visual_rows_count(rows, line)
                     in
                         if ok then
                             stored_nat("visual_row_count", count)

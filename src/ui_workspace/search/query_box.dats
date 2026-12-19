@@ -40,7 +40,7 @@ implement query_rows(f, query, panel_w) = visual_text_rows(f, query, text_width(
 
 (* The row of a caret; 0 when the query is empty. *)
 fn caret_row(rows: !VisualRows, caret: int):<1> RowCount = let
-    val @(_, at) = visual_rows_find(rows, caret)
+    val @{found = _, at = at} = visual_rows_find(rows, caret)
 in
     at
 end
@@ -283,7 +283,7 @@ in
         val hit = visual_plan_query(f, rows, index, 0, QueryClick(x), scratch)
         val n = buf_len(query)
         val at = min(n, row.start + hit.value)
-        val @(found, seen) = visual_rows_find(rows, at)
+        val @{found = found, at = seen} = visual_rows_find(rows, at)
     in
         if found andalso seen > index then
             Some_vt(utf8_back(query, at))

@@ -33,6 +33,19 @@ typedef WordRead = [b:bool][v:int | b || v == 0] @{
     value = int(v)
 }
 
+(* Flat table reads (no box; these run per row and per line): a word read as a value below m
+   (found => the value; not found => 0) and the rows of a line (found => the gap of its two line
+   words; not found => 0). *)
+typedef WordBelow(m:int) = [b:bool][v:nat | v < m; b || v == 0] @{
+    found = bool(b),
+    at = int(v)
+}
+
+typedef RowGapRead = [b:bool][v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MAX_S; b || v == 0] @{
+    found = bool(b),
+    at = int(v)
+}
+
 (* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
 macdef VISUAL_LINE_COUNT_BOUND = 268435456
 (* Row plans kept per document (row index mod entries, tagged by row): large,
@@ -183,17 +196,17 @@ fun visual_rows_dispose(rows: VisualRows):<1> void
 fun visual_rows_matches(rows: !VisualRows, key: VisualKey):<1> bool
 fun visual_key_context_matches(a: VisualKey, b: VisualKey):<1> bool
 (* Table reads parse the caller's index once against the table's own size:
-   @(true, v), or @(false, _) when the index is not in the table (no row, line or
+   found with the value v, or not found when the index is not in the table (no row, line or
    source position of these rows); the caller handles the miss. A stored word that is not a value
    of its type (no writer stores one) is a miss as well. *)
-fun visual_rows_count(rows: !VisualRows, line: int):<1> @(bool, RowGap)
+fun visual_rows_count(rows: !VisualRows, line: int):<1> RowGapRead
 fun visual_rows_at(rows: !VisualRows, index: int):<1> @(bool, VisualRow)
-fun visual_rows_offset(rows: !VisualRows, source: int):<1> @(bool, Sz)
+fun visual_rows_offset(rows: !VisualRows, source: int):<1> WordBelow(SZ_MAX + 1)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
-fun visual_rows_first(rows: !VisualRows, line: int):<1> @(bool, RowCount)
+fun visual_rows_first(rows: !VisualRows, line: int):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 fun visual_rows_close_line(rows: !VisualRows, line: int):<1> void
 (* false: the table has no rows. *)
-fun visual_rows_find(rows: !VisualRows, offset: int):<1> @(bool, RowCount)
+fun visual_rows_find(rows: !VisualRows, offset: int):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
 fun visual_rows_append(rows: &VisualRows >> VisualRows, row: VisualRow):<1> bool
 
@@ -221,8 +234,8 @@ macdef VISUAL_LINE_TARGET_NONE = arith_neg(1)
 
 (* The lines of the table (0 for a table without target words). *)
 fun visual_rows_lines(rows: !VisualRows):<!wrt> Sz
-(* @(false, _) for a line outside the table. *)
-fun visual_rows_target(rows: !VisualRows, line: int):<1> @(bool, int)
+(* Not found for a line outside the table. *)
+fun visual_rows_target(rows: !VisualRows, line: int):<1> WordRead
 (* A line outside the table is rejected visibly and nothing is stored. *)
 fun visual_rows_set_target(rows: !VisualRows, line: int, target: int):<1> void
 (* visual_key_context_matches without the raw (caret) lines and the view range: rows built

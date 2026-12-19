@@ -548,8 +548,8 @@ fn copy_projected{nD1,tD1:nat}(
     else let
         val rows = visual_projection_make(child, info.view)
         val+ VisualRows(text, map, lines, data, n, key, plans) = rows
-        val @(ok_a, a) = visual_rows_offset(rows, min(info.anchor, info.caret))
-        val @(ok_b, b) = visual_rows_offset(rows, max(info.anchor, info.caret))
+        val @{found = ok_a, at = a} = visual_rows_offset(rows, min(info.anchor, info.caret))
+        val @{found = ok_b, at = b} = visual_rows_offset(rows, max(info.anchor, info.caret))
         val () = buffer_clear(destination)
         val copied = (
             if ok_a andalso ok_b andalso a < b then (

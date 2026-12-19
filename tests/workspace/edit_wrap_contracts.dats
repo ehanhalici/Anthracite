@@ -764,10 +764,10 @@ fun line_rows_check(
     a: !Buf,
     b: !Buf
 ): Nat = let
-    val @(ok0, first) = visual_rows_first(rows, line)
-    val @(ok1, next) = visual_rows_first(rows, line + 1)
-    val @(ok2, rfirst) = visual_rows_first(ref, line)
-    val @(ok3, rnext) = visual_rows_first(ref, line + 1)
+    val @{found = ok0, at = first} = visual_rows_first(rows, line)
+    val @{found = ok1, at = next} = visual_rows_first(rows, line + 1)
+    val @{found = ok2, at = rfirst} = visual_rows_first(ref, line)
+    val @{found = ok3, at = rnext} = visual_rows_first(ref, line + 1)
     val count = airlock_int(next - first)
 in
     if not(ok0 andalso ok1 andalso ok2 andalso ok3) orelse ine(count, rnext - rfirst) then
