@@ -48,7 +48,11 @@ fun boundary{n:nat}(a: !NativeTextAnalysisOf(n), index: int): bool =
         found andalso flag
     end
 
-fun member{n:nat}(a: !NativeTextAnalysisOf(n), item: NativeTextItem, index: int): bool = let
+fun member{n:nat}{i:int}(
+    a: !NativeTextAnalysisOf(n),
+    item: NativeTextItem,
+    index: int(i)
+): bool = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val script = probe_analysis_script(a, index)
     val @(known, flag) = native_text_analysis_grapheme_opt(a, index)
@@ -67,11 +71,11 @@ in
         andalso ile(last, item.sourceEnd)
 end
 
-fun members{c,n:nat} .<n>. (
+fun members{c,n:nat}{i:int} .<n>. (
     left: int(n),
     a: !NativeTextAnalysisOf(c),
     item: NativeTextItem,
-    index: int
+    index: int(i)
 ): bool =
     if left = 0 then
         true
@@ -88,14 +92,7 @@ in
         andalso ieq(item.level, probe_analysis_level(a, item.start))
         andalso ieq(item.script.code, script.code)
         andalso ilt(item.sourceStart, item.sourceEnd)
-        andalso (let
-            val len = airlock_int(item.finish - item.start)
-        in
-            if len >= 0 then
-                members(len, a, item, item.start)
-            else
-                false
-        end)
+        andalso members(item.finish - item.start, a, item, item.start)
 end
 
 fun coverage{c,n,fuel:nat} .<fuel>. (

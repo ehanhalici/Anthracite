@@ -14,12 +14,12 @@ fun window_order{n,t,u:nat} .<n>. (
         ieq(probe_order(whole, index), first + probe_order(window, index))
             andalso window_order(left - 1, whole, window, first, index + 1)
 
-fun window_levels{n,p,w:nat} .<n>. (
+fun window_levels{n,p,w:nat}{f,i:int} .<n>. (
     left: int(n),
     parent: !NativeTextAnalysisOf(p),
     window: !NativeTextAnalysisOf(w),
-    first: int,
-    index: int
+    first: int(f),
+    index: int(i)
 ): bool =
     if left = 0 then
         true
@@ -35,11 +35,11 @@ fun window_levels{n,p,w:nat} .<n>. (
             andalso window_levels(left - 1, parent, window, first, index + 1)
     end
 
-fun window_levels_checked{p,w:nat}(
+fun window_levels_checked{p,w:nat}{f:int}(
     count: int,
     parent: !NativeTextAnalysisOf(p),
     window: !NativeTextAnalysisOf(w),
-    first: int
+    first: int(f)
 ): bool = let
     val n = airlock_int(count)
 in
@@ -100,11 +100,11 @@ fun window_orders{a,b:nat}(
             ok
         end
 
-fun window_examined(
+fun window_examined{f:int}(
     assets: !NativeTextAssets,
     parent: !NativeTextAnalysis,
     window: NativeTextAnalysis,
-    first: int,
+    first: int(f),
     base: int,
     length: int
 ): int = let
@@ -125,12 +125,12 @@ in
     if correct then 0 else 1
 end
 
-fun window_accept(
+fun window_accept{f:int}(
     assets: !NativeTextAssets,
     text: string,
     start: int,
     finish: int,
-    first: int,
+    first: int(f),
     base: int
 ): int = let
     val source = bytes(text)

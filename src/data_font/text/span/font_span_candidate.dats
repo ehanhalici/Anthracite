@@ -148,13 +148,15 @@ fn symbol_policy(
     else
         common(f, assets, a, item)
 
-implement font_span_candidate(f, assets, a, item) = let
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val cp = scalar_value_read(text, item.start)
-in
-    if cp < 0 then
-        SpanMissingCandidate() (* the item does not start at a scalar of the analysis: no face covers it *)
-    else if ieq(cp, 9) then
+(* cp is the first scalar of the item. *)
+fn scalar_candidate(
+    f: !Font,
+    assets: !NativeTextAssets,
+    a: !NativeTextAnalysis,
+    item: NativeTextItem,
+    cp: Nat
+):<1> FontSpanCandidate =
+    if ieq(cp, 9) then
         SpanTabCandidate()
     else if hard_end(cp) then
         SpanLineEndCandidate()
@@ -162,4 +164,12 @@ in
         arabic(f, assets, a, item)
     else
         symbol_policy(f, assets, a, item)
+
+implement font_span_candidate(f, assets, a, item) = let
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+in
+    if item.start < scalar_count(text) then
+        scalar_candidate(f, assets, a, item, scalar_value_at(text, item.start))
+    else
+        SpanMissingCandidate() (* the item does not start at a scalar of the analysis: no face covers it *)
 end
