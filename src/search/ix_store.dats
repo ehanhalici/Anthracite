@@ -67,6 +67,10 @@ in
     bufn_set32(b, 8 * fid + field, v)
 end
 
+(* The word a record holds for a file whose size is not known (the catalog lives in memory
+   only, no stored form outside this process); ix_file_size reads it back as SizeUnknown. *)
+macdef IX_SIZE_UNKNOWN_WORD = ~1
+
 (* A size as the word a record holds. *)
 fn size_word(sz: !FileSize):<> int =
     case+ sz of

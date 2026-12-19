@@ -10,9 +10,6 @@ macdef IX_FILE_BYTES = 32
 macdef IX_F_PATHOFF = 0
 macdef IX_F_PATHLEN = 1
 macdef IX_F_SIZE = 2
-(* The word a record holds for a file whose size is not known (the catalog lives in memory
-   only, no stored form outside this process); ix_file_size reads it back as SizeUnknown. *)
-macdef IX_SIZE_UNKNOWN_WORD = ~1
 (* Word 3 is unused: the modification time is the 64-bit column beside the words. *)
 macdef IX_F_STATE = 4
 macdef IX_F_DOCVER = 5
