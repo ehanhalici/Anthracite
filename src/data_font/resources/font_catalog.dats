@@ -24,8 +24,16 @@ staload "data_text/source/text_source.sats"
 (* Embedded face listing and default selection. *)
 staload "data_font/resources/private/font_catalog.sats"
 
+(* The byte length of an embedded table string, compared with SZ_MAX as a size first (the table's
+   strings are short constants); a longer one, which the table never holds, lists as empty. *)
+fn embedded_length{n:nat}(s: string(n)):<> Sz = let
+    val len = string1_length(s)
+in
+    if len <= i2sz(SZ_MAX_VALUE) then sz2i(len) else 0
+end
+
 fn buf_append_str{n:nat}(b: &Buf >> _, s: string(n)):<1> void =
-    buf_append(b, c_str_ptr(s), sz2i(string1_length(s)))
+    buf_append(b, c_str_ptr(s), embedded_length(s))
 
 (* Record i occupies words 4i .. 4i+3 of meta: 16*i+16 <= c proves all four offsets. *)
 fn meta_words{c,i:nat | 16 * i + 16 <= c; c <= SZ_MAX}(
@@ -73,7 +81,7 @@ fn list_one{i:nat | i < EMBEDDED_FONTS_MAX}(
     val () = buf_append_str(paths, face_ref)
     val () = buf_append_str(names, name)
 in
-    meta_put(meta, index, poff, sz2i(string1_length(face_ref)), noff, sz2i(string1_length(name)))
+    meta_put(meta, index, poff, embedded_length(face_ref), noff, embedded_length(name))
 end
 
 (* The records of the n faces from index on. *)

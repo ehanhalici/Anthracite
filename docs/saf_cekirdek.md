@@ -964,6 +964,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (`glyph_substitution_engine_actions`) konumu 0..65535 sözcükten veriyordu, testler sabit ya da
   0'dan artan dizin veriyordu. Ulaşılabilir her girdide davranış aynı.
 
+- **Gömülü yazı tipi listesinde dize uzunluğu (A9, 2026-12-19):** `font_catalog.dats`'ın üç
+  `sz2i(string1_length(..))` yeri `embedded_length` ile değişti: uzunluk önce `size_t` olarak
+  `SZ_MAX` ile karşılaştırılıyor, sonra daraltılıyor (§9 (c) listesinin (1)'i, `font_catalog`
+  kısmı kapandı). Tablo dizeleri kısa sabitler; `SZ_MAX`'ı aşan bir dize (ulaşılamaz) boş
+  listelenir (eskiden negatif int'e kesilirdi). Ulaşılabilir girdide davranış aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
