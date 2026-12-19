@@ -499,22 +499,18 @@ end
 (* ---- main side: planning ---- *)
 (* A catalog size is a byte count; a negative one (the stat failed) is logged and
    counts as no bytes for the plan. *)
-fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> int = let
-    val size = ix_file_get(files, i, IX_F_SIZE)
-in
-    if size >= 0 then
-        size
-    else let
-        val () = println!(
-            "event=search_parallel status=rejected reason=negative_file_size file=",
-            i,
-            " value=",
-            size
-        )
-    in
-        0
-    end
-end
+fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> int =
+    case+ ix_file_size(files, i) of
+    | ~SizeKnown(bytes) => bytes
+    | ~SizeUnknown() => let
+            val () = println!(
+                "event=search_parallel status=rejected reason=negative_file_size file=",
+                i,
+                " value=-1"
+            )
+        in
+            0
+        end
 
 (* left files remain from i on, i + left <= n: every id is a catalog record. *)
 fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (

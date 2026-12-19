@@ -67,6 +67,27 @@ in
     bufn_set32(b, 8 * fid + field, v)
 end
 
+(* A size as the word a record holds. *)
+fn size_word(sz: !FileSize):<> int =
+    case+ sz of
+    | SizeKnown(bytes) => bytes
+    | SizeUnknown() => IX_SIZE_UNKNOWN_WORD
+
+implement ix_file_size_free(sz) =
+    case+ sz of
+    | ~SizeKnown(_) => ()
+    | ~SizeUnknown() => ()
+
+implement ix_file_size(ixf, fid) = let
+    val w = ix_file_get(ixf, fid, IX_F_SIZE)
+in
+    if w >= 0 then SizeKnown(w) else SizeUnknown()
+end
+
+implement ix_file_set_size(ixf, fid, sz) = ix_file_set(ixf, fid, IX_F_SIZE, size_word(sz))
+
+implement ix_file_size_is(ixf, fid, sz) = (ix_file_get(ixf, fid, IX_F_SIZE) = size_word(sz))
+
 (* Record i < n <= m: a slot of the time array. *)
 implement ix_file_mtime(ixf, fid) = let
     val+ IxFiles(b, n, times, m) = ixf
@@ -127,7 +148,9 @@ implement ix_file_add(ixf, poff, plen, sz, mt, st, dver, sfirst, scnt) = let
     val+ ~IxFiles(b0, n, times0, m0) = ixf
     var b = b0
     val () = bufn_reserve(b, 32 * n + 32)
-    val () = file_put(b, n, poff, plen, sz, st, dver, sfirst, scnt)
+    val w = size_word(sz)
+    val () = ix_file_size_free(sz)
+    val () = file_put(b, n, poff, plen, w, st, dver, sfirst, scnt)
     val () = bufn_set_len(b, 32 * n + 32)
     val @(times, m) = mtimes_room(times0, n, m0)
     val () = arrayptr_set_at_gint<llint>(times, n, mt)

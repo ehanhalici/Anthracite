@@ -10,6 +10,9 @@ macdef IX_FILE_BYTES = 32
 macdef IX_F_PATHOFF = 0
 macdef IX_F_PATHLEN = 1
 macdef IX_F_SIZE = 2
+(* The word a record holds for a file whose size is not known (the catalog lives in memory
+   only, no stored form outside this process); ix_file_size reads it back as SizeUnknown. *)
+macdef IX_SIZE_UNKNOWN_WORD = ~1
 (* Word 3 is unused: the modification time is the 64-bit column beside the words. *)
 macdef IX_F_STATE = 4
 macdef IX_F_DOCVER = 5
@@ -36,6 +39,13 @@ datavtype IxFilesOf(n:int) =
 
 vtypedef IxFiles = [n:nat] IxFilesOf(n)
 
+(* A file's size as the walk registers it: its bytes (the stat length, up to 2 GiB - 1), or
+   unknown (the file is gone, or larger than that). Borrowed by the readers
+   and writers below; ix_file_size_free and ix_file_add consume it. *)
+datavtype FileSize =
+    | SizeKnown of int
+    | SizeUnknown of ()
+
 fun ix_files_make():<1> IxFilesOf(0)
 fun ix_files_free(files: IxFiles):<1> void
 (* Forgets every record (the storage is kept). *)
@@ -59,6 +69,20 @@ fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(
     field: int(f),
     v: int
 ):<!wrt> void
+fun ix_file_size_free(sz: FileSize):<> void
+(* The size of record fid as it was written: a negative word reads as unknown. *)
+fun ix_file_size{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<!wrt> FileSize
+fun ix_file_set_size{n:nat}{i:nat | i < n}(
+    ixf: !IxFilesOf(n),
+    fid: int(i),
+    sz: !FileSize
+):<!wrt> void
+(* Whether record fid holds exactly this size. *)
+fun ix_file_size_is{n:nat}{i:nat | i < n}(
+    ixf: !IxFilesOf(n),
+    fid: int(i),
+    sz: !FileSize
+):<!wrt> bool
 (* The modification time of record fid as it was written. *)
 fun ix_file_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<> llint
 fun ix_file_set_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i), mt: llint):<!wrt> void
@@ -67,7 +91,7 @@ fn ix_file_add(
     ixf: &IxFiles >> _,
     poff: int,
     plen: int,
-    sz: int,
+    sz: FileSize,
     mt: llint,
     st: int,
     dver: int,

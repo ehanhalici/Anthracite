@@ -274,18 +274,18 @@ fn table_reserve{n:nat}(table: &Buf >> _, ixf: !IxFilesOf(n), ixp: &Buf >> _):<1
 fn refresh_known{n:nat}{i:nat | i < n}(
     ixf: !IxFilesOf(n),
     i: int(i),
-    sz: int,
+    sz: !FileSize,
     mt: llint
 ):<1> void = let
-    val prev_sz = ix_file_get(ixf, i, IX_F_SIZE)
+    val same_sz = ix_file_size_is(ixf, i, sz)
     val prev_mt = ix_file_mtime(ixf, i)
-    val changed = ine(prev_sz, sz) orelse prev_mt != mt
+    val changed = not(same_sz) orelse prev_mt != mt
     val () =
         if changed then
             ix_file_set(ixf, i, IX_F_STATE, 1)
         else
             ()
-    val () = ix_file_set(ixf, i, IX_F_SIZE, sz)
+    val () = ix_file_set_size(ixf, i, sz)
 in
     ix_file_set_mtime(ixf, i, mt)
 end
@@ -296,7 +296,7 @@ fn refresh_if_known{n:nat}(
     ixp: &Buf >> _,
     table: &Buf >> _,
     path: &Buf >> _,
-    sz: int,
+    sz: !FileSize,
     mt: llint
 ):<1> bool = let
     val existing = table_find_open(table, ixf, ixp, path)
@@ -312,11 +312,11 @@ fn register_file(
     ixp: &Buf >> _,
     table: &Buf >> _,
     path: &Buf >> _,
-    sz: int,
+    sz: FileSize,
     mt: llint
 ):<1> void =
     if refresh_if_known(ixf, ixp, table, path, sz, mt) then
-        ()
+        ix_file_size_free(sz)
     else let
         val poff = buf_len(ixp)
         val plen = buf_len(path)
@@ -327,16 +327,16 @@ fn register_file(
         table_put_path(table, path, fid)
     end
 
-(* A note's size and mtime as the walk registers them: -1 and -1 for a
-   file that is gone, size -1 above 2 GiB. The mtime is the stat seconds whole (64 bits). *)
-fn stamp_size(st: !Option_vt(FileStamp)):<> int =
+(* A note's size and mtime as the walk registers them: size unknown and mtime -1 for a
+   file that is gone, size unknown above 2 GiB. The mtime is the stat seconds whole (64 bits). *)
+fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
     case+ st of
     | Some_vt(x) =>
         if x.length > 2147483647L then
-            ~1
+            SizeUnknown()
         else
-            g0int2int_lint_int(x.length)
-    | None_vt() => ~1
+            SizeKnown(g0int2int_lint_int(x.length))
+    | None_vt() => SizeUnknown()
 
 fn stamp_mtime(st: !Option_vt(FileStamp)):<> llint =
     case+ st of
