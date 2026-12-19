@@ -6,12 +6,12 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "foundation/arith_strict.hats"
-(* + - * / % on llint below prove that the result fits 64 bits (arith64_strict); only the phase
-   timer's elapsed time and total stay on the prelude's checked lint operators: the mark they start
-   from is the plain lint PerfMark of core_runtime/performance.sats. *)
+(* + - * / % on llint below prove that the result fits 64 bits (arith64_strict), the phase timer's
+   elapsed time and total included: its mark is an Instant (PerfMark, core_runtime/performance.sats). *)
 #include "foundation/arith64_strict.hats"
 #include "foundation/saturating.hats"
 staload "airlock.sats"
+staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/kernel/arena.sats"
@@ -64,24 +64,17 @@ extern fun k_main_claim(): bool = "mac#anth_k_main_claim"
 extern fun k_perf_enabled(): int = "mac#anth_k_perf_enabled"
 extern fun k_perf_set_enabled(v: int): void = "mac#anth_k_perf_set_enabled"
 extern fun k_sample_tag_set(v: int): void = "mac#anth_k_sample_tag_set"
+(* The phase table: total nanoseconds, calls and longest nanoseconds of each phase, every word
+   written only as a Count64 (below) and read back as one (tools/lint/tcb.toml,
+   c_cells_hold_their_writes). *)
 extern fun k_phase_load{t,p:nat | t < 3; p < PHASE_SLOTS}(
     t: int t,
     p: int p
-): lint = "mac#anth_k_phase_load"
-(* The call counts of the phase table: a cell written only as a Count64 (below). *)
-extern fun k_phase_calls{p:nat | p < PHASE_SLOTS}(
-    t: int PHASE_CALLS,
-    p: int p
 ): Count64 = "mac#anth_k_phase_load"
-extern fun k_phase_set_calls{p:nat | p < PHASE_SLOTS}(
-    t: int PHASE_CALLS,
-    p: int p,
-    v: Count64
-): void = "mac#anth_k_phase_store"
 extern fun k_phase_store{t,p:nat | t < 3; p < PHASE_SLOTS}(
     t: int t,
     p: int p,
-    v: lint
+    v: Count64
 ): void = "mac#anth_k_phase_store"
 (* Thread-local cells written only here: the row + 1 (0: none yet) and the main-thread answer (0
    unknown, 1 main, 2 other). A read gives back the type of the writes (tools/lint/tcb.toml,
@@ -90,7 +83,7 @@ extern fun k_tls_stats_slot(): natLte(STATS_SLOTS) = "mac#anth_k_tls_stats_slot"
 extern fun k_tls_stats_set_slot(v: natLte(STATS_SLOTS)): void = "mac#anth_k_tls_stats_set_slot"
 extern fun k_tls_is_main(): natLte(2) = "mac#anth_k_tls_is_main"
 extern fun k_tls_set_is_main(v: natLte(2)): void = "mac#anth_k_tls_set_is_main"
-extern fun k_clock_ns(): lint = "mac#anth_k_clock_ns"
+extern fun k_clock_ns(): I64 = "mac#anth_k_clock_ns"
 
 fun to_ull(x: llint): ullint =
     if x > 0LL then
@@ -113,6 +106,19 @@ fun uint_step(amount: uint): StatStep = let
     val low = llint_of_any_int(g0uint2int_uint_int(g0uint_land_uint(amount, 65535u)))
 in
     high * 65536LL + low
+end
+
+(* The monotonic clock as an Instant (clamp: below 0 is 0 and past INSTANT_MAX, 146 years of
+   uptime, INSTANT_MAX; the clock reaches neither). *)
+implement kernel_clock_now() = let
+    val t = k_clock_ns()
+in
+    if t < 0LL then
+        0LL
+    else if t > 4611686018427387904LL then
+        4611686018427387904LL
+    else
+        t
 end
 
 (* ---- rows ---- *)
@@ -281,9 +287,9 @@ end
 (* ---- phases (main thread only; other threads' calls are ignored) ---- *)
 fun clear_phases{p:nat | p <= PHASE_SLOTS} .<PHASE_SLOTS-p>. (p: int p): void =
     if p < PHASE_SLOTS then let
-        val () = k_phase_store(PHASE_TOTAL, p, 0L)
-        val () = k_phase_set_calls(PHASE_CALLS, p, 0LL)
-        val () = k_phase_store(PHASE_MAX, p, 0L)
+        val () = k_phase_store(PHASE_TOTAL, p, 0LL)
+        val () = k_phase_store(PHASE_CALLS, p, 0LL)
+        val () = k_phase_store(PHASE_MAX, p, 0LL)
     in
         clear_phases(p + 1)
     end else
@@ -295,11 +301,15 @@ in
     clear_phases(0)
 end
 
-fun phase_record{p:nat | p < PHASE_SLOTS}(p: int p, t0: lint, now: lint): void = let
-    val elapsed = if now > t0 then now - t0 else 0L
-    val () = k_phase_store(PHASE_TOTAL, p, k_phase_load(PHASE_TOTAL, p) + elapsed)
-    val calls = k_phase_calls(PHASE_CALLS, p)
-    val () = k_phase_set_calls(PHASE_CALLS, p, count64_add(calls, 1LL))
+(* A phase's time from mark t0 to now, held at COUNT64_MAX (clamp: 208 days of one phase, which no
+   session reaches), as its total and longest time are (count64_add). *)
+fun phase_elapsed(t0: PerfMark, now: Instant): Count64 =
+    if now > t0 then count64_of(now - t0) else 0LL
+
+fun phase_record{p:nat | p < PHASE_SLOTS}(p: int p, t0: PerfMark, now: Instant): void = let
+    val elapsed = phase_elapsed(t0, now)
+    val () = k_phase_store(PHASE_TOTAL, p, count64_add(k_phase_load(PHASE_TOTAL, p), elapsed))
+    val () = k_phase_store(PHASE_CALLS, p, count64_add(k_phase_load(PHASE_CALLS, p), 1LL))
 in
     if elapsed > k_phase_load(PHASE_MAX, p) then
         k_phase_store(PHASE_MAX, p, elapsed)
@@ -309,11 +319,11 @@ end
 
 implement performance_mark() =
     if not(perf_on()) then
-        0L
+        0LL
     else if thread_is_main() then
-        k_clock_ns()
+        kernel_clock_now()
     else
-        0L
+        0LL
 
 (* The phase a number names; ~1 for a number that names none. *)
 fun phase_ix(phase: int): [p:int | ~1 <= p; p < PHASE_SLOTS] int(p) = let
@@ -330,7 +340,7 @@ end
 implement performance_mark_end(phase, t0) =
     if not(perf_on()) then
         ()
-    else if t0 <= 0L then
+    else if t0 <= 0LL then
         ()
     else let
         val p = phase_ix(phase)
@@ -338,7 +348,7 @@ implement performance_mark_end(phase, t0) =
         if p < 0 then
             ()
         else if thread_is_main() then
-            phase_record(p, t0, k_clock_ns())
+            phase_record(p, t0, kernel_clock_now())
         else
             ()
     end
@@ -349,7 +359,7 @@ in
     if p < 0 then
         to_ull(0LL)
     else
-        to_ull(g0int2int_lint_llint(k_phase_load(t, p)))
+        to_ull(k_phase_load(t, p))
 end
 
 implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase)

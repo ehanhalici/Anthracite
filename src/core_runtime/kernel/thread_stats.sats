@@ -7,6 +7,8 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
+staload "foundation/instant.sats"
+
 #define STATS_SLOTS 128
 #define STATS_WORDS 40
 #define PHASE_SLOTS 64
@@ -32,3 +34,7 @@ fun thread_stats_freed(n: int): void = "ext#anth_mem_freed"
 fun thread_stats_release(n: int): void
 fun thread_stats_live(): int = "ext#anth_mem_live"
 fun thread_stats_live_total(): llint = "ext#anth_stats_live_bytes"
+(* The monotonic clock as an Instant, for the kernel's own telemetry and pacing (the phase timers
+   here, the worker pool's busy time, load window and jitter seed); the core reads time only
+   through src/ingress. *)
+fun kernel_clock_now(): Instant

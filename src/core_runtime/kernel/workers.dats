@@ -366,7 +366,6 @@ extern fun k_die(msg: string): void = "mac#anth_k_die"
 (* The box's own WorkerJob(k) tag selects the work (worker_jobs.dats). *)
 extern fun k_run_job(context: ptr, job: ptr): ptr = "mac#anth_k_run_job"
 extern fun k_context_open(): ptr = "mac#anth_k_context_open"
-extern fun k_clock_ns(): I64 = "mac#anth_k_clock_ns"
 
 (* ---- what the kernel reports (main thread) ---- *)
 (* The capability to read what the kernel reports about the machine: the sysfs and procfs files
@@ -424,19 +423,6 @@ in
     fun kernel_ticks_per_second(pf: !KernelIo | (*none*) ): I64 = k_clk_tck()
 
     fun kernel_l2_bytes(pf: !KernelIo | (*none*) ): I64 = k_l2_bytes()
-end
-
-(* The monotonic clock as an Instant (clamp: below 0 is 0 and past INSTANT_MAX, 146 years of
-   uptime, INSTANT_MAX; the clock reaches neither). *)
-fun clock_now(): Instant = let
-    val t = k_clock_ns()
-in
-    if t < 0LL then
-        0LL
-    else if t > 4611686018427387904LL then
-        4611686018427387904LL
-    else
-        t
 end
 
 (* ---- small helpers ---- *)
@@ -706,7 +692,7 @@ fun jitter(w: wid): void =
     if not(reg_flag(REG_JITTER)) then
         ()
     else let
-        val x = (clock_now() % 1000003LL) + llint_of(w * 7919)
+        val x = (kernel_clock_now() % 1000003LL) + llint_of(w * 7919)
         val y = ((x * 1103515245LL + 12345LL) % 2147483647LL)
         val pick = (y % 3LL)
     in
@@ -730,13 +716,13 @@ fun push_result{r:nat | r < RINGS}(w: wid, r: int r, kind: int, result: ptr): vo
 
 fun run_one(w: wid, kind: int, payload: ptr, from: ClaimedFrom): void = let
     val () = jitter(w)
-    val t0 = clock_now()
+    val t0 = kernel_clock_now()
     val () = hw_each(w, 0, CountersOn())
     val result = k_run_job(k_context(w), payload)
     val () = hw_each(w, 0, CountersOff())
     val () = hw_publish(w, 0)
     val () = push_result(w, result_ring(kind), kind, result)
-    val () = wstat_add(w, STAT_BUSY_NS, count64_of(clock_now() - t0))
+    val () = wstat_add(w, STAT_BUSY_NS, count64_of(kernel_clock_now() - t0))
     val () = wstat_add(w, STAT_JOBS, 1LL)
 in
     case+ from of
@@ -1810,7 +1796,7 @@ fun judge_workers{i:nat | i <= POOL_MAX}{a:nat | a <= i} .<POOL_MAX-i>. (
         active
 
 fun refresh_load(): void = let
-    val now = clock_now()
+    val now = kernel_clock_now()
     val sampled = k_reg_sampled(REG_LOAD_SAMPLED_AT)
 in
     if sampled <> 0LL andalso now - sampled < LOAD_SAMPLE_NS then

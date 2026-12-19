@@ -859,6 +859,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kancaları (ör. `bsearch_rows$order`) başka modülde gerçeklenebilir; kapanışsız ortak şablon
   parametresini böyle alır, yüz atlatma değildir. İstisna yalnız bu; tablo satırı eklenmedi.
 
+- A9 `core_runtime/kernel` (evre zamanlayıcısı): `PerfMark` artık `Instant` aralıklı `llint`
+  (`[t:nat | t <= INSTANT_MAX] llint(t)`); çekirdeğin saati tek yerde (`kernel_clock_now`,
+  thread_stats; işçi havuzu da onu kullanıyor, yerel kopyası kalktı). Evre tablosunun üç sözcüğü
+  (toplam, çağrı, en uzun) tipli hücre (`Count64`, `c_cells_hold_their_writes`); evre süresi ve
+  toplamı kanıtlı 64 bit, ikisi de 2^54 ns'de (208 gün) durur (`(* clamp: *)`; eskiden toplam
+  2^63'te denetimli işlemle dururdu). thread_stats'ta denetimli işlem kalmadı (C-ARITH 2 → 0).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

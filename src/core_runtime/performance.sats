@@ -4,6 +4,8 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
+staload "foundation/instant.sats"
+
 (* Optional telemetry, implemented in ATS2 by core_runtime/kernel/thread_stats.dats.
    No ownership or algorithmic decisions depend on it. *)
 fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
@@ -18,8 +20,10 @@ fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"
 
 (* A phase start and end. The perf layer reads the monotonic clock itself (main thread
    only, profiling on); the caller passes only the phase and the mark, so core code that
-   times a phase reads no clock and decides nothing on it. Off: no clock read, mark 0. *)
-typedef PerfMark = lint
+   times a phase reads no clock and decides nothing on it. Off: no clock read, mark 0. A mark
+   is the monotonic clock as an Instant (foundation/instant.sats), so the phase timer's
+   elapsed time is proven 64-bit arithmetic. *)
+typedef PerfMark = [t:nat | t <= INSTANT_MAX] llint(t)
 
 fun performance_mark(): PerfMark
 fun performance_mark_end(phase: int, t0: PerfMark): void
