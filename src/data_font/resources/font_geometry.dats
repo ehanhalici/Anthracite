@@ -15,6 +15,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
 #include "foundation/saturating.hats"
+#include "foundation/arith_strict.hats"
 
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 
@@ -24,8 +25,8 @@ staload "data_font/private/font_math.sats"
 staload "data_font/private/font_geometry.sats"
 
 (* Quadratic subdivision halves the curve depth times: depth is the measure. The midpoints are
-   sums of two coordinates, whose range the types do not state (iround is untyped), so they stay
-   checked operations. *)
+   halves of sums of two coordinates, whose range the types do not state (iround is untyped), so
+   they are the exact 64-bit halves of foundation/saturating.hats. *)
 fun quad_subdiv{d:nat} .<d>. (
     f: !Font,
     x0: int,
@@ -39,12 +40,12 @@ fun quad_subdiv{d:nat} .<d>. (
     if depth = 0 then
         edge_push(f, x0, y0, x2, y2)
     else let
-        val mx01 = (x0 + x1) / 2
-        val my01 = (y0 + y1) / 2
-        val mx12 = (x1 + x2) / 2
-        val my12 = (y1 + y2) / 2
-        val mx = (mx01 + mx12) / 2
-        val my = (my01 + my12) / 2
+        val mx01 = half_sum_toward_zero(x0, x1)
+        val my01 = half_sum_toward_zero(y0, y1)
+        val mx12 = half_sum_toward_zero(x1, x2)
+        val my12 = half_sum_toward_zero(y1, y2)
+        val mx = half_sum_toward_zero(mx01, mx12)
+        val my = half_sum_toward_zero(my01, my12)
         val () = quad_subdiv(f, x0, y0, mx01, my01, mx, my, arith_sub(depth, 1))
     in
         quad_subdiv(f, mx, my, mx12, my12, x2, y2, arith_sub(depth, 1))
@@ -67,9 +68,11 @@ fn push_out{n:nat | n <= 1500}(f: !Font, n: int(n), x: int, y: int, on: int):<!w
 
 (* The distance of a coordinate from the glyph box edge, taken in doubles: a coordinate is exact
    in a double, and so is a whole-coordinate edge, whose difference is then the int one. *)
-fn pix_x(x: int, minx: double, sc: double):<1> int = iround((n_i2d(x) - minx) * sc) + 8
+fn pix_x(x: int, minx: double, sc: double):<1> int =
+    saturating_sum(iround((n_i2d(x) - minx) * sc), 8)
 
-fn pix_y(y: int, maxy: double, sc: double):<1> int = iround((maxy - n_i2d(y)) * sc) + 8
+fn pix_y(y: int, maxy: double, sc: double):<1> int =
+    saturating_sum(iround((maxy - n_i2d(y)) * sc), 8)
 
 fn emit_xy(
     f: !Font,
