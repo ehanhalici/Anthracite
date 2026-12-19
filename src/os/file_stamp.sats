@@ -8,4 +8,4 @@ typedef FileStamp = @{
     inode = ullint
 }
 
-fun file_stamp(path: string): Option_vt(FileStamp)
+fun file_stamp(path: string):<1> Option_vt(FileStamp)

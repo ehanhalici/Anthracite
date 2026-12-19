@@ -12,7 +12,7 @@ staload "data_text/source/text_source.sats"
 
 (* A status word of a C call (0 or 1): the 32-bit int it is typed here, once; a word outside 0 .. 1
    is logged under the call's name and read as the near end, never silently. *)
-fn external_flag(site: string, x: int): [r:nat | r <= 1] int(r) = let
+fn external_flag(site: string, x: int):<1> [r:nat | r <= 1] int(r) = let
     val word = int_of_llint(llint_of_any_int(x))
 in
     if word < 0 then let
@@ -40,7 +40,7 @@ implement fs_write_buf(path, b, n) =
     external_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
 
 (* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)
-fun note_metadata_call(): void = performance_note(PERF_FS_METADATA, 1)
+fn note_metadata_call():<!ntm,!ref,!wrt> void = performance_note(PERF_FS_METADATA, 1)
 
 (* An atomic write is one write and one fsync of its temporary file, then a rename. *)
 implement fs_atomic_write(path, buf, n) = let
@@ -130,7 +130,7 @@ implement c_fc_arabic_font_buf(dst, n) =
     external_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
 
 (* The buffer with its length set to n (n bytes of it are the contents). *)
-fun with_length{k:nat}(b: Buf, n: int(k)): Buf = let
+fn with_length{k:nat}(b: Buf, n: int(k)):<1> Buf = let
     var c: Buf = b
     val () = buf_extend(c, n)
 in
@@ -139,11 +139,12 @@ end
 
 (* Room for n bytes and a C terminator. n = I32_MAX is past SZ_MAX, so buf_make refuses that
    capacity whether or not the terminator is counted. *)
-fun with_terminator{n:nat}(n: int(n)): [c:int | c >= n] int(c) = if n < 2147483647 then n + 1 else n
+fn with_terminator{n:nat}(n: int(n)):<> [c:int | c >= n] int(c) =
+    if n < 2147483647 then n + 1 else n
 
 (* The whole file in one owner of size + 1 bytes (room for a C terminator), its
    length the size. A short read is an error: no caller sees half a file. *)
-fun read_owned{s:nat}(fd: int, size: int(s)): TextFileResult = let
+fn read_owned{s:nat}(fd: int, size: int(s)):<1> TextFileResult = let
     val b = buf_make(with_terminator(size))
     val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): [r:int | r >= ~1] int(r)
     val () = fs_close(fd)

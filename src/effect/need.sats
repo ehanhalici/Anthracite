@@ -49,7 +49,7 @@ datavtype FileRead =
     | FileMissing of ()
     | FileRejected of IngressError
 
-fun file_read_free(r: FileRead):<1> void
+fun file_read_free(r: FileRead):<!ntm,!ref,!wrt> void
 
 (* A note: its bytes enter a document only as a NoteText, valid UTF-8 checked at the door
    (doc_note_admit). Invalid UTF-8 is IngressBadUtf8: the note is not opened and its file
@@ -59,7 +59,7 @@ datavtype NoteRead =
     | NoteMissing of ()
     | NoteRejected of IngressError
 
-fun note_read_free(r: NoteRead):<1> void
+fun note_read_free(r: NoteRead):<!ntm,!ref,!wrt> void
 
 (* Notes above this size are not opened. *)
 #define INGRESS_NOTE_MAX_BYTES 50000000
@@ -81,7 +81,7 @@ fun stat_exists(r: !StatRead):<> bool
 fun stat_is_dir(r: !StatRead):<> bool
 (* The size of a file; 0 for a directory or nothing. *)
 fun stat_size(r: !StatRead):<> [n:nat] int(n)
-fun stat_read_free(r: StatRead):<1> void
+fun stat_read_free(r: StatRead):<> void
 
 (* One entry of a directory being read entry by entry (ingress_dir_next). *)
 datatype DirEntry =
@@ -100,8 +100,8 @@ datavtype DirRead =
     | {n:nat} DirListed of (DirList(n))
     | DirMissing of ()
 
-fun dir_list_free{n:nat}(xs: DirList(n)):<1> void
-fun dir_read_free(r: DirRead):<1> void
+fun dir_list_free{n:nat}(xs: DirList(n)):<!ntm,!ref,!wrt> void
+fun dir_read_free(r: DirRead):<!ntm,!ref,!wrt> void
 
 (* A directory listing whose entries carry a time (seconds, nanoseconds), for a reader that
    orders them: none (both 0), the last modification, or the creation time (the one a note's
@@ -120,7 +120,7 @@ datavtype StampedRead =
     | {n:nat} StampedListed of (StampedList(n))
     | StampedMissing of ()
 
-fun stamped_list_free{n:nat}(xs: StampedList(n)):<1> void
+fun stamped_list_free{n:nat}(xs: StampedList(n)):<!ntm,!ref,!wrt> void
 
 (* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
    unchanged file. The same record as the raw face's, by structure. *)
@@ -260,29 +260,29 @@ datavtype Answer(int) =
     | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
 
 (* The payload of an answer of each kind. *)
-fun answer_note(a: Answer(nk_note)):<1> NoteRead
-fun answer_file(a: Answer(nk_file)):<1> FileRead
-fun answer_head(a: Answer(nk_head)):<1> FileRead
-fun answer_stat(a: Answer(nk_stat)):<1> StatRead
-fun answer_stamp(a: Answer(nk_stamp)):<1> Option_vt(FileStamp)
-fun answer_source_stamp(a: Answer(nk_source)):<1> SourceStamp
-fun answer_note_state(a: Answer(nk_state)):<1> NoteState
-fun answer_dir(a: Answer(nk_dir)):<1> DirRead
-fun answer_stamped_dir(a: Answer(nk_stamped)):<1> StampedRead
-fun answer_note_base(a: Answer(nk_base)):<1> FileRead
-fun answer_written(a: Answer(nk_write)):<1> bool
-fun answer_done(a: Answer(nk_op)):<1> bool
-fun answer_paused(a: Answer(nk_pause)):<1> void
-fun answer_resolved(a: Answer(nk_resolve)):<1> Buf
-fun answer_media(a: Answer(nk_media)):<1> Option_vt(Buf)
+fun answer_note(a: Answer(nk_note)):<> NoteRead
+fun answer_file(a: Answer(nk_file)):<> FileRead
+fun answer_head(a: Answer(nk_head)):<> FileRead
+fun answer_stat(a: Answer(nk_stat)):<> StatRead
+fun answer_stamp(a: Answer(nk_stamp)):<!ntm,!ref,!wrt> Option_vt(FileStamp)
+fun answer_source_stamp(a: Answer(nk_source)):<!ntm,!ref,!wrt> SourceStamp
+fun answer_note_state(a: Answer(nk_state)):<> NoteState
+fun answer_dir(a: Answer(nk_dir)):<!ntm,!ref,!wrt> DirRead
+fun answer_stamped_dir(a: Answer(nk_stamped)):<> StampedRead
+fun answer_note_base(a: Answer(nk_base)):<> FileRead
+fun answer_written(a: Answer(nk_write)):<> bool
+fun answer_done(a: Answer(nk_op)):<> bool
+fun answer_paused(a: Answer(nk_pause)):<> void
+fun answer_resolved(a: Answer(nk_resolve)):<> Buf
+fun answer_media(a: Answer(nk_media)):<> Option_vt(Buf)
 (* Answers that hand the request's path back. *)
-fun answer_stamp_at(a: Answer(nk_stamp)):<1> @(Option_vt(FileStamp), Buf)
-fun answer_source_stamp_at(a: Answer(nk_source)):<1> @(SourceStamp, Buf)
-fun answer_dir_at(a: Answer(nk_dir)):<1> @(DirRead, Buf)
-fun answer_source_file_at(a: Answer(nk_srcfile)):<1> @(FileRead, Buf)
+fun answer_stamp_at(a: Answer(nk_stamp)):<> @(Option_vt(FileStamp), Buf)
+fun answer_source_stamp_at(a: Answer(nk_source)):<> @(SourceStamp, Buf)
+fun answer_dir_at(a: Answer(nk_dir)):<> @(DirRead, Buf)
+fun answer_source_file_at(a: Answer(nk_srcfile)):<> @(FileRead, Buf)
 
-fun need_free{k:nat}(n: Need(k)):<1> void
-fun answer_free{k:nat}(a: Answer(k)):<1> void
+fun need_free{k:nat}(n: Need(k)):<!ntm,!ref,!wrt> void
+fun answer_free{k:nat}(a: Answer(k)):<!ntm,!ref,!wrt> void
 
 (* A terminated owned copy of a path, for a request. *)
 fun need_path(s: string):<1> Buf
@@ -299,7 +299,7 @@ datavtype Answers(int,int) =
     | {k:nat} AnswersNil(k, 0) of ()
     | {k:nat}{n:nat} AnswersCons(k, n + 1) of (Answer(k), Answers(k, n))
 
-fun needs_free{k:nat}{n:nat}(xs: Needs(k, n)):<1> void
-fun answers_free{k:nat}{n:nat}(xs: Answers(k, n)):<1> void
-fun needs_reverse{k:nat}{n:nat}(xs: Needs(k, n)):<1> Needs(k, n)
-fun answers_reverse{k:nat}{n:nat}(xs: Answers(k, n)):<1> Answers(k, n)
+fun needs_free{k:nat}{n:nat}(xs: Needs(k, n)):<!ntm,!ref,!wrt> void
+fun answers_free{k:nat}{n:nat}(xs: Answers(k, n)):<!ntm,!ref,!wrt> void
+fun needs_reverse{k:nat}{n:nat}(xs: Needs(k, n)):<> Needs(k, n)
+fun answers_reverse{k:nat}{n:nat}(xs: Answers(k, n)):<> Answers(k, n)

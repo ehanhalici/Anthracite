@@ -18,7 +18,7 @@ typedef EntryLength = natLte(NAME_BYTES)
 (* The subdirectories remembered while one directory is read: at most the fan-out. *)
 typedef Remembered = natLte(VAULT_SEARCH_FANOUT)
 
-fun cstring(b: &Buf >> _): string = let
+fn cstring(b: &Buf >> _):<!wrt> string = let
     val () = buf_terminate(b)
 in
     buf_cstr(b)
@@ -26,7 +26,7 @@ end
 
 (* The bytes [start, stop) of src when the window is non-empty and inside its length (the
    proven copy of buf_append_range); an empty window appends nothing. *)
-fun append_window{m:nat}(dst: &Buf >> _, src: !BufN(m), start: Sz, stop: Sz): void = let
+fn append_window{m:nat}(dst: &Buf >> _, src: !BufN(m), start: Sz, stop: Sz):<1> void = let
     val n = bufn_len(src)
 in
     if start < stop then (
@@ -38,7 +38,7 @@ in
         ()
 end
 
-fun append_between(dst: &Buf >> _, src: !Buf, start: Sz, stop: Sz): void = let
+fn append_between(dst: &Buf >> _, src: !Buf, start: Sz, stop: Sz):<1> void = let
     val () = buf_index_borrow(src)
     val () = append_window(dst, src, start, stop)
 in
@@ -46,25 +46,25 @@ in
 end
 
 (* The bytes of src from start to its end; a start at or past the end appends nothing. *)
-fun append_from(dst: &Buf >> _, src: !Buf, start: Sz): void =
+fn append_from(dst: &Buf >> _, src: !Buf, start: Sz):<1> void =
     append_between(dst, src, start, buf_len(src))
 
-fun append_text(dst: &Buf >> _, s: string): void = buf_push_cstr(dst, s)
+fn append_text(dst: &Buf >> _, s: string):<1> void = buf_push_cstr(dst, s)
 
-fun lead_slash(b: !Buf): [r:nat | r <= 1] int(r) = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
+fn lead_slash(b: !Buf):<> [r:nat | r <= 1] int(r) = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
 
 (* Byte after the last '/'; the scan's typed range is ~1 (no slash) or an index, and no slash starts at 0. *)
-fun last_slash(b: !Buf): Sz = let
+fn last_slash(b: !Buf):<> Sz = let
     val n = buf_len(b)
     val r = buf_rfind_byte(b, 0, n, CHAR_SLASH)
 in
     if r < 0 then 0 else r + 1
 end
 
-fun exists(path: &Buf >> _): bool = ieq(fs_exists(cstring(path)), 1)
+fn exists(path: &Buf >> _):<1> bool = ieq(fs_exists(cstring(path)), 1)
 
 (* ---- joins ---- *)
-fun join(dst: &Buf >> _, dir: !Buf, rel: !Buf): void = let
+fn join(dst: &Buf >> _, dir: !Buf, rel: !Buf):<1> void = let
     val () = buf_clear(dst)
     val () =
         if igt(buf_len(dir), 0) then
@@ -81,7 +81,7 @@ end
 fun entry_length{i:nat | i <= NAME_BYTES} .<NAME_BYTES-i>. (
     name: !BufN(NAME_BYTES),
     i: int(i)
-): EntryLength =
+):<1> EntryLength =
     if i < NAME_BYTES then (
         if ieq(bufn_get(name, i), 0) then
             i
@@ -95,7 +95,7 @@ fun append_entry{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
     name: !BufN(NAME_BYTES),
     i: int(i),
     k: int(k)
-): void =
+):<1> void =
     if i < k then let
         val () = buf_push(dst, bufn_get(name, i))
     in
@@ -103,7 +103,7 @@ fun append_entry{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
     end else
         ()
 
-fun join_name(dst: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength): void = let
+fn join_name(dst: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength):<1> void = let
     val () = buf_clear(dst)
     val () = append_from(dst, dir, 0)
     val () = buf_push(dst, CHAR_SLASH)
@@ -114,7 +114,7 @@ end
 (* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
 typedef Peeked = [v:int | ~1 <= v; v < 256] int(v)
 
-fun lower(c: Peeked): Peeked =
+fn lower(c: Peeked):<> Peeked =
     if c < 65 then
         c
     else if c <= 90 then
@@ -127,7 +127,7 @@ fun same_prefix{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
     target: !Buf,
     i: int(i),
     k: int(k)
-): bool =
+):<1> bool =
     if i < k then
         ieq(lower(bufn_get(name, i)), lower(buf_peek(target, i)))
             andalso same_prefix(name, target, i + 1, k)
@@ -135,12 +135,12 @@ fun same_prefix{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
         true
 
 (* name[t, t+3) = ".md": the length check t + 3 = length <= NAME_BYTES proves the reads. *)
-fun md_suffix{t:nat | t + 3 <= NAME_BYTES}(name: !BufN(NAME_BYTES), t: int(t)): bool =
+fn md_suffix{t:nat | t + 3 <= NAME_BYTES}(name: !BufN(NAME_BYTES), t: int(t)):<1> bool =
     ieq(bufn_get(name, t), CHAR_DOT)
         andalso ieq(lower(bufn_get(name, t + 1)), 109)
         andalso ieq(lower(bufn_get(name, t + 2)), 100)
 
-fun name_matches(name: !BufN(NAME_BYTES), length: EntryLength, target: !Buf): bool = let
+fn name_matches(name: !BufN(NAME_BYTES), length: EntryLength, target: !Buf):<1> bool = let
     val t = buf_len(target)
 in
     if t = length then
@@ -152,7 +152,7 @@ in
 end
 
 (* ---- one directory: entries, then remembered subdirectories ---- *)
-fun remember(subs: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength): void = let
+fn remember(subs: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength):<1> void = let
     val () = append_from(subs, dir, 0)
     val () = buf_push(subs, CHAR_SLASH)
     val () = append_entry(subs, name, 0, length)
@@ -161,14 +161,14 @@ in
 end
 
 (* The remembered count after one more entry: a subdirectory is kept while the fan-out has room. *)
-fun keep_subdir(
+fn keep_subdir(
     isdir: int,
     count: Remembered,
     subs: &Buf >> _,
     dir: !Buf,
     name: !BufN(NAME_BYTES),
     length: EntryLength
-): Remembered =
+):<1> Remembered =
     if ieq(isdir, 1) then (
         if count < VAULT_SEARCH_FANOUT then let
             val () = remember(subs, dir, name, length)
@@ -179,7 +179,7 @@ fun keep_subdir(
     ) else
         count
 
-fun hidden(name: !BufN(NAME_BYTES)): bool = ieq(bufn_get(name, 0), CHAR_DOT)
+fn hidden(name: !BufN(NAME_BYTES)):<1> bool = ieq(bufn_get(name, 0), CHAR_DOT)
 
 (* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
    counter, not a fuel budget); a larger directory is not searched past that. *)
@@ -199,7 +199,7 @@ fun scan_entries{f:nat} .<f>. (
     subs: &Buf >> _,
     count: Remembered,
     found: &Buf >> _
-): Scanned =
+):<1> Scanned =
     if left = 0 then
         Unmatched(count)
     else let
@@ -225,7 +225,7 @@ fun scan_entries{f:nat} .<f>. (
         end
     end
 
-fun scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, found: &Buf >> _): Scanned = let
+fn scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, found: &Buf >> _):<1> Scanned = let
     val dp = dir_open(cstring(dir))
 in
     if ptr_is_null(dp) then
@@ -243,7 +243,7 @@ end
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
 (* The next remembered path (the bytes from at up to the NUL that ends it) into dst, and where
    the one after it starts. A start at or past the end of the bytes takes nothing. *)
-fun take_path(subs: !Buf, at: Sz, dst: &Buf >> _): Sz = let
+fn take_path(subs: !Buf, at: Sz, dst: &Buf >> _):<1> Sz = let
     val () = buf_clear(dst)
     val n = buf_len(subs)
     val r = buf_find_byte(subs, at, n, 0)
@@ -259,7 +259,12 @@ in
     end
 end
 
-fun search_dir{d:nat} .<d,1>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
+fun search_dir{d:nat} .<d,1>. (
+    depth: int d,
+    dir: &Buf >> _,
+    target: !Buf,
+    found: &Buf >> _
+):<1> bool =
     if depth = 0 then
         false
     else let
@@ -277,7 +282,7 @@ and search_after{d:pos} .<d,0>. (
     subs: !Buf,
     target: !Buf,
     found: &Buf >> _
-): bool =
+):<1> bool =
     case+ scanned of
     | ~Matched() => true
     | ~Unmatched(pending) => search_subs(depth - 1, pending, subs, 0, target, found)
@@ -288,7 +293,7 @@ and search_subs{d,k:nat} .<d,k+2>. (
     at: Sz,
     target: !Buf,
     found: &Buf >> _
-): bool =
+):<1> bool =
     if left = 0 then
         false
     else let
@@ -304,13 +309,13 @@ and search_subs{d,k:nat} .<d,k+2>. (
     end
 
 (* ---- public ---- *)
-fun base_name(rel: !Buf, dst: &Buf >> _): void = let
+fn base_name(rel: !Buf, dst: &Buf >> _):<1> void = let
     val () = buf_clear(dst)
 in
     append_from(dst, rel, last_slash(rel))
 end
 
-fun try_md(dst: &Buf >> _): bool = let
+fn try_md(dst: &Buf >> _):<1> bool = let
     val n = buf_len(dst)
     val () = append_text(dst, ".md")
 in
@@ -323,20 +328,20 @@ in
     end
 end
 
-fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
+fn in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _):<1> bool = let
     val () = join(dst, vault, rel)
 in
     if exists(dst) then true else try_md(dst)
 end
 
 (* An empty target name is never searched for. *)
-fun search_named(root: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
+fn search_named(root: &Buf >> _, target: !Buf, found: &Buf >> _):<1> bool =
     if buf_len(target) = 0 then
         false
     else
         search_dir(VAULT_SEARCH_DEPTH + 1, root, target, found)
 
-fun search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
+fn search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _):<1> bool = let
     var target = buf_make(NAME_BYTES)
     val () = base_name(rel, target)
     var root = buf_make(NAME_BYTES)
@@ -348,7 +353,7 @@ in
     hit
 end
 
-fun copy_rel(rel: !Buf, dst: &Buf >> _): bool = let
+fn copy_rel(rel: !Buf, dst: &Buf >> _):<1> bool = let
     val () = buf_clear(dst)
     val () = append_from(dst, rel, 0)
 in
@@ -359,12 +364,12 @@ end
 (* How deep below the vault the path is after the component [start, stop) of rel, from
    depth before it (a depth never passes the component's start); ~1 when that component
    leaves the vault or is a hidden name. *)
-fun component_depth{d,s,e:nat | d <= s; s <= e; e <= SZ_MAX}(
+fn component_depth{d,s,e:nat | d <= s; s <= e; e <= SZ_MAX}(
     rel: !Buf,
     start: int(s),
     stop: int(e),
     depth: int(d)
-): [r:int | ~1 <= r; r <= e] int(r) = let
+):<> [r:int | ~1 <= r; r <= e] int(r) = let
     val length = stop - start
 in
     if length = 0 then
@@ -388,7 +393,7 @@ fun stays_inside{n,i,s,d:nat | d <= s; s <= i; i <= n; n <= SZ_MAX} .<n-i>. (
     i: int(i),
     start: int(s),
     depth: int(d)
-): bool =
+):<> bool =
     if i = n then
         component_depth(rel, start, i, depth) >= 0
     else if buf_byte_is(rel, i, CHAR_SLASH) then let
@@ -401,7 +406,7 @@ fun stays_inside{n,i,s,d:nat | d <= s; s <= i; i <= n; n <= SZ_MAX} .<n-i>. (
     end else
         stays_inside(rel, n, i + 1, start, depth)
 
-fun link_allowed(rel: !Buf): bool = let
+fn link_allowed(rel: !Buf):<> bool = let
     val n = buf_len(rel)
 in
     stays_inside(rel, n, 0, 0, 0)
@@ -413,7 +418,7 @@ fun same_start{k,i:nat | i + k <= SZ_MAX} .<k>. (
     rel: !Buf,
     vault: !Buf,
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if ieq(buf_peek(rel, i), buf_peek(vault, i)) then
@@ -422,7 +427,7 @@ fun same_start{k,i:nat | i + k <= SZ_MAX} .<k>. (
         false
 
 (* The vault's path without a trailing '/'. *)
-fun root_length(vault: !Buf): Sz = let
+fn root_length(vault: !Buf):<> Sz = let
     val n = buf_len(vault)
 in
     if n > 1 then (
@@ -435,7 +440,7 @@ in
 end
 
 (* rel from the vault's root: a full path below the vault loses the vault's own part. *)
-fun link_from_root(vault: !Buf, rel: !Buf): Buf = let
+fn link_from_root(vault: !Buf, rel: !Buf):<1> Buf = let
     val root = root_length(vault)
     val length = buf_len(rel)
     val start = (
@@ -453,7 +458,7 @@ in
     link
 end
 
-fun resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _): void =
+fn resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _):<1> void =
     if in_vault(vault, link, dst) then
         ()
     else if search_vault(vault, link, dst) then

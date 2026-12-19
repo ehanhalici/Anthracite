@@ -14,7 +14,7 @@ staload "mem.sats"
    search below the vault for rel's last component (or that component + ".md"), skipping
    hidden entries. Without a match dst becomes vault/rel, the path a new file would get.
    With an empty vault there is no root to stay under: rel as given, else "./rel". *)
-fun vault_resolve(vault: !Buf, rel: !Buf, dst: &Buf >> _): void
+fun vault_resolve(vault: !Buf, rel: !Buf, dst: &Buf >> _):<1> void
 (* vault/sub + rel without its leading '/', when that file exists and rel is a link that
    may be used. *)
-fun vault_media_file(vault: !Buf, sub: string, rel: !Buf, dst: &Buf >> _): bool
+fun vault_media_file(vault: !Buf, sub: string, rel: !Buf, dst: &Buf >> _):<1> bool
