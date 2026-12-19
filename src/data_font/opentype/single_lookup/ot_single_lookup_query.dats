@@ -18,7 +18,7 @@ fun query{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     t: !OtSingleTables(m, n, n),
     glyph: natLte(65535),
     i: int(i)
-): GsubSingleResult =
+):<1> GsubSingleResult =
     if i < ot_single_tables_count(t) then let
         val result = gsub_single_query_bound{nb,m}(b, ot_single_tables_get(t, i), glyph)
     in

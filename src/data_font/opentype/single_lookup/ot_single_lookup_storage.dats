@@ -12,7 +12,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun empty{m:nat}(): GsubSingleInfoOf(m) =
+fn empty{m:nat}():<> GsubSingleInfoOf(m) =
     @{
         span = @{offset = 0, length = 0},
         head = 0,

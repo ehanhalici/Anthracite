@@ -13,7 +13,7 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 
-fun extended{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): GsubSingleBoundRead(nb) =
+fn extended{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int):<1> GsubSingleBoundRead(nb) =
     case+ ot_extension_parse(b, s, OtSubstitution()) of
     | ~ExtensionRejected(e) => SingleBoundRejected(e)
     | ~ExtensionAccepted(v) =>

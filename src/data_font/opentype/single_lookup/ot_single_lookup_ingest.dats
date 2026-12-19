@@ -13,12 +13,12 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 
-fun payload{nb:nat}(
+fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: int,
     i: int
-): GsubSingleBoundRead(nb) = let
+):<1> GsubSingleBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, h.floor, i)
 in
     case+ child.kind of
@@ -32,7 +32,7 @@ fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (
     h: OtSingleHeader,
     glyphs: int,
     t: OtSingleTables(nb, n, i)
-): OtSingleTablesRead(nb) = let
+):<1> OtSingleTablesRead(nb) = let
     val+ OtSingleTables(rows, count, filled) = t
 in
     if filled = count then

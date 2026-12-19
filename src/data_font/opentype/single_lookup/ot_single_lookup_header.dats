@@ -13,7 +13,7 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 
-fun accepted(h: OtLookupInfo(1), envelope: OtSingleEnvelope): OtSingleHeaderRead =
+fn accepted(h: OtLookupInfo(1), envelope: OtSingleEnvelope):<> OtSingleHeaderRead =
     SingleHeaderAccepted(@{
         span = h.span,
         envelope = envelope,
@@ -23,7 +23,7 @@ fun accepted(h: OtLookupInfo(1), envelope: OtSingleEnvelope): OtSingleHeaderRead
         markSet = h.markSet
     })
 
-fun action(h: OtLookupInfo(1)): OtSingleHeaderRead =
+fun action(h: OtLookupInfo(1)):<!ntm> OtSingleHeaderRead =
     case+ h.action of
     | SubSingle() => accepted(h, SingleDirect())
     | SubExtension() => accepted(h, SingleExtended())

@@ -14,21 +14,21 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 
-fun cache{nb:nat}{g:nat | g <= 65535}(
+fn cache{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: int(g)
-): OtSingleLookupBoundRead(nb) =
+):<1> OtSingleLookupBoundRead(nb) =
     case+ ot_single_tables_read(b, h, glyphs) of
     | ~SingleTablesRejected(e) => SingleLookupBoundRejected(e)
     | ~SingleTablesAccepted(tables) =>
         SingleLookupBoundAccepted(OtSingleLookupAt(h, glyphs, tables))
 
-fun checked{nb:nat}{g:nat | g <= 65535}(
+fn checked{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: int(g)
-): OtSingleLookupBoundRead(nb) =
+):<1> OtSingleLookupBoundRead(nb) =
     case+ h.envelope of
     | SingleDirect() => cache(b, h, glyphs)
     | SingleExtended() =>
