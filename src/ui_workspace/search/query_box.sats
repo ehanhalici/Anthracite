@@ -14,10 +14,10 @@ staload "ui_workspace/visual/visual_navigation.sats"
    the box. *)
 
 (* The query's rows in a panel of this width; the caller disposes them. An empty query has none. *)
-fun query_rows(f: !Font, query: !Buf, panel_w: PxPos): VisualRows
+fun query_rows(f: !Font, query: !Buf, panel_w: PxPos):<1> VisualRows
 
 (* How many rows the query wraps to (0 for an empty one). *)
-fun query_row_count(rows: !VisualRows): RowCount
+fun query_row_count(rows: !VisualRows):<> RowCount
 
 (* The colors of the box's text, selection, caret and placeholder. *)
 typedef QueryInk = @{
@@ -42,7 +42,7 @@ fun query_box_draw(
     is_focused: Toggle,
     placeholder: string,
     scratch: &Buf >> _
-): void
+):<1> void
 
 (* The caret one row up or down at the same x, as in the note; in the first (last) row it stays. *)
 fun query_vertical(
@@ -52,4 +52,4 @@ fun query_vertical(
     panel_w: PxPos,
     edit: VerticalEdit,
     scratch: &Buf >> _
-): void
+):<1> void

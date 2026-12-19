@@ -33,13 +33,13 @@ macdef QUERY_TEXT_TOP = 4
 macdef QUERY_CARET_WIDTH = 2
 
 (* clamp: a panel narrower than the box's paddings still gets a one-pixel column *)
-fun text_width(panel_w: PxPos): PxPos =
+fn text_width(panel_w: PxPos):<> PxPos =
     max(1, panel_w - QUERY_BOX_MARGINS - QUERY_TEXT_LEFT - QUERY_TEXT_RIGHT)
 
 implement query_rows(f, query, panel_w) = visual_text_rows(f, query, text_width(panel_w))
 
 (* The row of a caret; 0 when the query is empty. *)
-fun caret_row(rows: !VisualRows, caret: int): RowCount = let
+fn caret_row(rows: !VisualRows, caret: int):<1> RowCount = let
     val @(_, at) = visual_rows_find(rows, caret)
 in
     at
@@ -52,7 +52,7 @@ in
 end
 
 (* The x of a caret in the row: a caret before the row reads as its start. *)
-fun caret_x(
+fn caret_x(
     f: !Font,
     rows: !VisualRows,
     index: RowCount,
@@ -60,7 +60,7 @@ fun caret_x(
     left: PxNat,
     caret: Nat,
     scratch: &Buf >> _
-): [x:int | x >= COLX_MIN] int(x) = let
+):<1> [x:int | x >= COLX_MIN] int(x) = let
     val at = max(0, caret - row.start)
     val hit = visual_plan_query(f, rows, index, left, QueryCaret(at), scratch)
 in
@@ -80,14 +80,14 @@ typedef Column = @{
     ink = QueryInk
 }
 
-fun draw_caret(r: !Rend, col: Column, x: Int, y: RowY): void = let
+fn draw_caret(r: !Rend, col: Column, x: Int, y: RowY):<1> void = let
     (* clamp: after blanks that hang past the column the caret stays at its edge *)
     val at = min(x, col.left + col.width - QUERY_CARET_WIDTH)
 in
     rend_rect(r, at, y + 1, QUERY_CARET_WIDTH, max(2, col.line - 2), col.ink.caret)
 end
 
-fun draw_row(
+fn draw_row(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
@@ -97,7 +97,7 @@ fun draw_row(
     col: Column,
     y: RowY,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val span = text_span(sel.caret, sel.mark)
     val from = max(0, span.start - row.start)
     val to = min(row.finish, span.finish) - row.start
@@ -151,7 +151,7 @@ fun draw_rows
     room: int(m),
     y: int(y),
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val line = col.line
 in
     if index >= count then
@@ -181,18 +181,18 @@ in
 end
 
 (* The first row shown: the caret's row is the last one while it is past the box. *)
-fun first_shown(
+fn first_shown(
     rows: !VisualRows,
     caret: Nat,
     shown: QueryRowsShown,
     is_focused: Toggle
-): RowCount =
+):<1> RowCount =
     if is_on(is_focused) then
         max(0, caret_row(rows, caret) - (shown - 1))
     else
         0
 
-fun draw_text(
+fn draw_text(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
@@ -203,7 +203,7 @@ fun draw_text(
     is_focused: Toggle,
     placeholder: string,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val count = query_row_count(rows)
     val first = first_shown(rows, sel.caret, g.queryRows, is_focused)
     val caret_at = (
@@ -269,14 +269,14 @@ end
 
 (* The offset under x in a row. The end of a wrapped row is the start of the next one, where the
    caret would be drawn: there it goes before the row's last character instead. *)
-fun offset_under(
+fn offset_under(
     f: !Font,
     query: !Buf,
     rows: !VisualRows,
     index: RowCount,
     x: int,
     scratch: &Buf >> _
-): Option_vt(Nat) = let
+):<1> Option_vt(Nat) = let
     val @(ok, row) = visual_rows_at(rows, index)
 in
     if ok then let
@@ -294,7 +294,7 @@ in
 end
 
 (* The row above or below index; None at the first and the last row. *)
-fun row_beside(edit: VerticalEdit, index: RowCount, count: RowCount): Option_vt(RowCount) = let
+fn row_beside(edit: VerticalEdit, index: RowCount, count: RowCount):<> Option_vt(RowCount) = let
     val above = (if index > 0 then index - 1 else count): RowCount
     val below = min(index + 1, count)
     val beside = (
@@ -312,14 +312,14 @@ in
 end
 
 (* Where the caret goes from its row. *)
-fun caret_beside(
+fn caret_beside(
     f: !Font,
     query: !Buf,
     rows: !VisualRows,
     caret: Nat,
     edit: VerticalEdit,
     scratch: &Buf >> _
-): Nat = let
+):<1> Nat = let
     val index = caret_row(rows, caret)
     val @(ok, row) = visual_rows_at(rows, index)
 in

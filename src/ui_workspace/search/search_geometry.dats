@@ -22,7 +22,7 @@ fun more_rows{n,k:nat | n + k <= 4}{r,h:nat | r + h <= PX_MAX}{l:pos | l <= PX_S
     line: int(l),
     rows: int(k),
     height: int(h)
-): @(natLte(4), PxNat) =
+):<> @(natLte(4), PxNat) =
     if left = 0 then
         @(rows, height)
     else if room < line then
@@ -37,7 +37,7 @@ fun more_rows{n,k:nat | n + k <= 4}{r,h:nat | r + h <= PX_MAX}{l:pos | l <= PX_S
         )
 
 (* The rows asked for beyond the first one. *)
-fun rows_asked(rows: Nat): natLte(4) = arith_sub(max(1, min(rows, QUERY_ROWS_MAX)), 1)
+fn rows_asked(rows: Nat):<> natLte(4) = arith_sub(max(1, min(rows, QUERY_ROWS_MAX)), 1)
 
 implement search_geometry_ex(lh0, topbar_h, width, height, query_rows) = let
     val lh = max(1, lh0)
@@ -113,7 +113,7 @@ in
 end
 
 (* The whole milliseconds that cover n nanoseconds, n at most a second. *)
-fun ms_covering{n:nat | n <= 1000000000}(n: llint(n)): [m:nat | m <= 1000] int(m) = let
+fn ms_covering{n:nat | n <= 1000000000}(n: llint(n)):<> [m:nat | m <= 1000] int(m) = let
     prval [q:int,r:int] pdm = divmod_istot{n + 999999,1000000}()
     prval () = divmod_mul_elim(pdm)
 in

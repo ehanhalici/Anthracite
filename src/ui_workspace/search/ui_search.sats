@@ -48,7 +48,7 @@ typedef SearchGeometry = @{
     rows = PxNat
 }
 
-fun search_geometry(line_height: PxSumNat, width: PxPos, height: PxNat): SearchGeometry
+fun search_geometry(line_height: PxSumNat, width: PxPos, height: PxNat):<1> SearchGeometry
 (* query_rows: the rows the query wraps to. The box is as many rows tall, at least one and at most
    QUERY_ROWS_MAX, and no taller than leaves one result row in the panel; everything below it
    moves down with it. search_geometry is the panel of a one-row query. *)
@@ -58,21 +58,21 @@ fun search_geometry_ex(
     width: PxPos,
     height: PxNat,
     query_rows: Nat
-): SearchGeometry
+):<1> SearchGeometry
 (* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
-fun search_scope_hit(geometry: SearchGeometry, x: int, y: int): [r:int | r >= ~1; r <= 1] int(r)
+fun search_scope_hit(geometry: SearchGeometry, x: int, y: int):<> [r:int | r >= ~1; r <= 1] int(r)
 (* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows. *)
-fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: Sz): [r:int | r >= ~1] int(r)
+fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: Sz):<1> [r:int | r >= ~1] int(r)
 (* The top of the result row's place under y, at or above y; the results top when y is above it. *)
 fun search_row_top{y:int | y <= I32_MAX}(
     geometry: SearchGeometry,
     y: int(y)
-): [t:nat | t <= y || t <= SEARCH_PX_MAX] int(t)
+):<1> [t:nat | t <= y || t <= SEARCH_PX_MAX] int(t)
 (* Milliseconds until the flash ends (rounded up), 0 once it has ended, or ~1 when no flash is set. *)
-fun search_flash_wait(now: Instant, deadline: Deadline): [r:int | r >= ~1; r <= 1000] int(r)
+fun search_flash_wait(now: Instant, deadline: Deadline):<> [r:int | r >= ~1; r <= 1000] int(r)
 
 (* True when the row's file header was found: its path is then in dst (empty otherwise). *)
-fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: Int, dst: &Buf >> _): bool
+fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: Int, dst: &Buf >> _):<1> bool
 (* Path of the generated case map literal patterns are compiled with, in the text data
    directory generated (core_runtime text_engine_startup workspace_text_location). *)
-fun search_case_map_path(generated: string, dst: &Buf >> _): void
+fun search_case_map_path(generated: string, dst: &Buf >> _):<1> void

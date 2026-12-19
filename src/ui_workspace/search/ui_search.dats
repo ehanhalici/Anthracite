@@ -35,7 +35,7 @@ end
 fun hit_head_run{c,k:nat | 16 * (k + 1) <= c; c <= SZ_MAX} .<k>. (
     hmeta: !BufN(c),
     r: int(k)
-): [h:int | h >= ~1; h <= k] int(h) =
+):<> [h:int | h >= ~1; h <= k] int(h) =
     if bufn_get32(hmeta, 4 * r) < 0 then
         r
     else if r = 0 then
@@ -43,15 +43,15 @@ fun hit_head_run{c,k:nat | 16 * (k + 1) <= c; c <= SZ_MAX} .<k>. (
     else
         hit_head_run(hmeta, r - 1)
 
-fun hit_rows{c:nat | c <= SZ_MAX}(hmeta: !BufN(c)): [n:nat | 16 * n <= c] int(n) =
+fn hit_rows{c:nat | c <= SZ_MAX}(hmeta: !BufN(c)):<> [n:nat | 16 * n <= c] int(n) =
     bufn_len(hmeta) / 16
 
-fun hit_copy_file{c:nat | c <= SZ_MAX}(
+fn hit_copy_file{c:nat | c <= SZ_MAX}(
     hmeta: !BufN(c),
     hits: !Buf,
     row: Int,
     dst: &Buf >> _
-): bool = let
+):<1> bool = let
     val n = hit_rows(hmeta)
 in
     if row < 0 then
