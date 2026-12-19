@@ -9,7 +9,7 @@ fun scan_alpha_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if is_ascii_alpha(doc_byte_at(d, p)) then
@@ -25,13 +25,17 @@ fun html_word3{nD1,tD1,s,q:nat | s + 3 <= q}(
     a: int,
     b: int,
     c: int
-): bool =
+):<1> bool =
     is_byte_in(d, s, q, a)
         andalso is_byte_in(d, pos_add(s, q, 1), q, b)
         andalso is_byte_in(d, pos_add(s, q, 2), q, c)
 
 (* 1 u, 2 kbd, 3 sub, 4 sup, 5 mark, 6 span, 7 details, 8 summary; 0 otherwise. *)
-fun html_name_code{nD1,tD1,s,q:nat | s <= q}(d: !DocOf(nD1, tD1), s: int(s), q: int(q)): int = let
+fun html_name_code{nD1,tD1,s,q:nat | s <= q}(
+    d: !DocOf(nD1, tD1),
+    s: int(s),
+    q: int(q)
+):<1> int = let
     val len = q - s
 in
     if len = 1 then
@@ -70,7 +74,7 @@ in
         0
 end
 
-fun html_flags(code: int): int =
+fun html_flags(code: int):<1> int =
     if ieq(code, 1) then
         FL_UNDERLINE
     else if ieq(code, 2) then
@@ -88,7 +92,7 @@ fun find_html_close{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     code: int
-): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     case+ find_pair_at(d, p, e, CHAR_LT, CHAR_SLASH) of
     | ~Some_vt(q) => let
             val name_st = pos_add(q, e, 2)
@@ -111,7 +115,7 @@ fun add_child{t:nat}(
     parent: int,
     last_sib: &NodeRef >> _,
     flags: int
-): void = let
+):<1> void = let
     val child = doc_node_add(d, kind, st, en, parent, last_sib, 0, flags)
 in
     if ige(child, 0) then last_sib := child else ()
@@ -129,7 +133,7 @@ fun find_summary{n,t,s,q:nat | s <= q; q <= t}(
     d: !DocOf(n, t),
     s: int(s),
     q: int(q)
-): Option_vt(summary_tags(s, q)) =
+):<1> Option_vt(summary_tags(s, q)) =
     if s >= q then
         None_vt()
     else if not(ieq(doc_byte_at(d, s), CHAR_LT)) then
@@ -162,7 +166,7 @@ fun details_summary{t,s,q,dp:nat | s <= q; q <= t; dp < INLINE_DEPTH_MAX}(
     q: int(q),
     depth: int(dp),
     ch_sib: &NodeRef >> _
-): void =
+):<1> void =
     if s >= q then
         ()
     else
@@ -190,7 +194,7 @@ fun html_attach
     en: int(en),
     depth: int(dp),
     code: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val d_end = pos_add(g, en, 1)
     val k = (if ieq(code, 5) then KHigh else KHtmlInline)
     val node = doc_node_add(d, k, p, d_end, parent, last_sib, 0, html_flags(code))
@@ -226,7 +230,7 @@ fun html_pair{t,p,gt,en,dp:nat | p < gt; gt < en; en <= t; dp < INLINE_DEPTH_MAX
     txt_st: int,
     depth: int(dp),
     code: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ find_html_close(d, pos_add(gt, en, 1), en, code) of
     | ~Some_vt(q) => (
             case+ find_char_at(d, pos_add(q, en, 2), en, CHAR_GT) of
@@ -248,7 +252,7 @@ fun try_html{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val name_st = pos_add(p, en, 1)
     val ne = scan_alpha_end_at(d, name_st, en)
     val code = html_name_code(d, name_st, ne)
@@ -271,7 +275,7 @@ fun try_autolink{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val p1 = pos_add(p, en, 1)
 in
     case+ check_url_prefix(d, p1, en) of
@@ -314,7 +318,7 @@ fun dispatch_lt{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ try_autolink(d, parent, last_sib, p, en, txt_st) of
     | ~Some_vt(q) => Some_vt(q)
     | ~None_vt() => try_html(d, parent, last_sib, p, en, txt_st, depth)
@@ -327,7 +331,7 @@ fun try_comment{t,p,en:nat | p + 2 <= en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if is_byte_in(d, pos_add(p, en, 1), en, CHAR_PERCENT) then let
         val p2 = pos_add(p, en, 2)
     in
@@ -366,7 +370,7 @@ fun try_fnref{t,p,en:nat | p + 2 <= en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val p2 = pos_add(p, en, 2)
 in
     case+ find_char_at(d, p2, en, CHAR_RBRACKET) of
@@ -405,7 +409,7 @@ fun try_inline_fn{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val p2 = pos_add(p, en, 2)
 in
     case+ find_char_at(d, p2, en, CHAR_RBRACKET) of
@@ -442,7 +446,7 @@ fun dispatch_caret{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
     else if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET) then

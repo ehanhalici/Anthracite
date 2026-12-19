@@ -5,7 +5,7 @@ fun try_math{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         try_math_single(d, parent, last_sib, p, en, txt_st)
     else if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_DOLLAR) then
@@ -13,7 +13,7 @@ fun try_math{t,p,en:nat | p < en; en <= t}(
     else
         try_math_single(d, parent, last_sib, p, en, txt_st)
 
-fun is_tag_char(b: int): bool =
+fun is_tag_char(b: int):<1> bool =
     is_ascii_alpha(b)
         orelse is_ascii_digit(b)
         orelse ieq(b, CHAR_UNDERSCORE)
@@ -21,7 +21,7 @@ fun is_tag_char(b: int): bool =
         orelse ieq(b, CHAR_SLASH)
 
 (* A tag starts with a letter, a digit or an underscore. *)
-fun is_tag_start(b: int): bool =
+fun is_tag_start(b: int):<1> bool =
     is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_UNDERSCORE)
 
 (* The end of the run of tag characters from p: p <= q <= e. *)
@@ -29,7 +29,7 @@ fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if is_tag_char(doc_byte_at(d, p)) then
@@ -42,7 +42,7 @@ fun has_nondigit_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool =
+):<1> bool =
     if p < e then (
         if is_ascii_digit(doc_byte_at(d, p)) then
             has_nondigit_at(d, pos_add(p, e, 1), e)
@@ -59,7 +59,7 @@ fun try_tag{t,p,en:nat | p < en; en <= t}(
     en: int(en),
     txt_st: int,
     orig_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
     else let
@@ -93,7 +93,7 @@ fun try_bare_url{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ check_url_prefix(d, p, en) of
     | ~Some_vt(pre) => let
             val u_end = scan_url_end_at(d, pos_add(p, en, pre), en)
@@ -114,7 +114,7 @@ fun dispatch_escape{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
     else if is_ascii_punct(doc_byte_at(d, pos_add(p, en, 1))) then let
@@ -136,7 +136,7 @@ fun dispatch_bang{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
     else if not(ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET)) then
@@ -157,7 +157,7 @@ fun dispatch_lbracket{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     en: int(en),
     txt_st: int,
     depth: int(dp)
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p > 1 then let
         val next = doc_byte_at(d, pos_add(p, en, 1))
     in
@@ -185,7 +185,7 @@ fun parse_delim3{t,p,en,dp:nat | p + 3 <= en; en <= t; dp < INLINE_DEPTH_MAX}(
     depth: int(dp),
     ch: int,
     flags: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 3)
 in
     if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
@@ -239,7 +239,7 @@ fun delim_triple_or_pair{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH
     ch: int,
     k2: NodeKind,
     flags: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p > 2 then (
         if ieq(doc_byte_at(d, pos_add(p, en, 2)), ch) then (
             case+ parse_delim3(d, parent, last_sib, p, en, txt_st, depth, ch, flags) of
@@ -263,7 +263,7 @@ fun dispatch_delim_single{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX
     k1: NodeKind,
     flags: int,
     run: DelimRun
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ run of
     | DelimPairOrSingle() => parse_delim1(d, parent, last_sib, p, en, txt_st, depth, ch, k1, flags)
     | DelimPairOnly() => None_vt()
@@ -282,7 +282,7 @@ fun dispatch_delim{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     k1: NodeKind,
     flags: int,
     run: DelimRun
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if en - p > 1 then (
         if ieq(doc_byte_at(d, pos_add(p, en, 1)), ch) then (
             case+ run of
@@ -308,7 +308,7 @@ fun dispatch_syntax{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     txt_st: int,
     orig_st: int,
     b: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     if ieq(b, CHAR_BACKSLASH) then
         dispatch_escape(d, parent, last_sib, p, en, txt_st)
     else if ieq(b, CHAR_BACKTICK) then
@@ -406,7 +406,7 @@ fun scan_inlines_at{t,p,en,dp:nat | p <= en; en <= t; dp < INLINE_DEPTH_MAX} .<e
     depth: int(dp),
     txt_st: int,
     orig_st: int
-): void =
+):<1> void =
     if p < en then let
         val b = doc_byte_at(d, p)
     in
@@ -424,7 +424,7 @@ fun inl_scan_depth{t,s,e,dp:nat | s <= e; e <= t; dp <= INLINE_DEPTH_MAX}(
     en: int(e),
     depth: int(dp),
     last_sib: &NodeRef >> _
-): void =
+):<1> void =
     if st >= en then
         ()
     else if depth >= MAX_INLINE_DEPTH then
@@ -440,7 +440,7 @@ fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
     d: !DocOf(n, t),
     s: int(s),
     e: int(e)
-): [r:nat | s <= r; r <= e] int(r) =
+):<1> [r:nat | s <= r; r <= e] int(r) =
     if e <= s then
         e
     else if is_text_blank(doc_byte_at(d, e - 1)) then
@@ -452,7 +452,7 @@ fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
     d: !DocOf(n, t),
     s: int(s),
     e: int(e)
-): [r:nat | s <= r; r <= e] int(r) =
+):<1> [r:nat | s <= r; r <= e] int(r) =
     if e <= s then
         e
     else if is_block_id_byte(doc_byte_at(d, e - 1)) then
@@ -468,7 +468,7 @@ fun inl_parse_marked{t,s,c,w,e:nat | s < c; c < w; w <= e; e <= t}(
     we: int(w),
     en: int(e),
     last_sib: &NodeRef >> _
-): void = let
+):<1> void = let
     val () = inl_scan_depth(d, parent, st, caret, 0, last_sib)
     val m = doc_node_add(d, KMark, caret, we, parent, last_sib, 0, 0)
     val () = if ige(m, 0) then last_sib := m else ()
@@ -483,7 +483,7 @@ fun blockid_caret{n,t,s,l,w:nat | s <= l; l <= w; w <= t}(
     st: int(s),
     ls: int(l),
     we: int(w)
-): [c:int | c == ~1 || (s < c && c < w)] int(c) =
+):<1> [c:int | c == ~1 || (s < c && c < w)] int(c) =
     if ls >= we then
         ~1
     else if ls - st < 2 then

@@ -15,7 +15,7 @@ fun inl_parse_depth{t,s,e:nat | s <= e; e <= t}(
     en: int(e),
     depth: int(0),
     last_sib: &NodeRef >> _
-): void
+):<1> void
 
 (* The content of a construct at depth 1 .. INLINE_DEPTH_MAX: the same scan, no block id. *)
 fun inl_parse_nested{t,s,e,dp:nat | s <= e; e <= t; 1 <= dp; dp <= INLINE_DEPTH_MAX}(
@@ -25,4 +25,4 @@ fun inl_parse_nested{t,s,e,dp:nat | s <= e; e <= t; 1 <= dp; dp <= INLINE_DEPTH_
     en: int(e),
     depth: int(dp),
     last_sib: &NodeRef >> _
-): void
+):<1> void

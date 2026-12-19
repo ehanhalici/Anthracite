@@ -1,4 +1,4 @@
-fun is_ascii_punct(b: int): bool =
+fun is_ascii_punct(b: int):<1> bool =
     (ige(b, CHAR_EXCL) andalso ile(b, CHAR_SLASH))
         orelse (ige(b, CHAR_COLON) andalso ile(b, CHAR_AT))
         orelse (ige(b, CHAR_LBRACKET) andalso ile(b, CHAR_BACKTICK))
@@ -15,7 +15,7 @@ datatype WikiOpen(m:int) =
     | WikiOpenLink(2)
     | WikiOpenEmbed(3)
 
-fun wiki_open_len{m:int}(open: WikiOpen(m)): int(m) =
+fn wiki_open_len{m:int}(open: WikiOpen(m)):<> int(m) =
     case+ open of
     | WikiOpenLink() => 2
     | WikiOpenEmbed() => 3
@@ -26,12 +26,12 @@ datatype LinkOpen(l:int) =
     | LinkOpenText(1)
     | LinkOpenImage(2)
 
-fun link_open_len{l:int}(open: LinkOpen(l)): int(l) =
+fn link_open_len{l:int}(open: LinkOpen(l)):<> int(l) =
     case+ open of
     | LinkOpenText() => 1
     | LinkOpenImage() => 2
 
-fun link_open_kind{l:int}(open: LinkOpen(l)): NodeKind =
+fn link_open_kind{l:int}(open: LinkOpen(l)):<> NodeKind =
     case+ open of
     | LinkOpenText() => KLink
     | LinkOpenImage() => KImage
@@ -48,7 +48,7 @@ fun emit_text{tD1:nat}(
     last_sib: &NodeRef >> _,
     st: int,
     en: int
-): void =
+):<1> void =
     if ile(en, st) then
         ()
     else let
@@ -71,7 +71,7 @@ fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): Option_vt([q:int | p <= q; q < e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q < e] int(q)) =
     if p < e then (
         if ieq(doc_byte_at(d, p), ch) then
             Some_vt(p)
@@ -87,7 +87,7 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e),
     b1: int,
     b2: int
-): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if e - p > 1 then let
         val p1 = pos_add(p, e, 1)
     in
@@ -100,10 +100,10 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A byte inside a word: ASCII letters and digits, and every byte of a non-ASCII
    UTF-8 letter (>= 128). CommonMark: '_' neither opens nor closes inside one. *)
-fun word_byte(b: int): bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
+fun word_byte(b: int):<1> bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
 
 (* The byte before p is a word byte (an underscore there cannot open). *)
-fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)): bool =
+fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)):<1> bool =
     if p >= 1 then
         word_byte(doc_byte_at(d, p - 1))
     else
@@ -115,7 +115,7 @@ fun run_may_close{n,t,p,e:nat | p <= e; e <= t}(
     p: int(p),
     e: int(e),
     ch: int
-): bool =
+):<1> bool =
     if not(ieq(ch, CHAR_UNDERSCORE)) then
         true
     else if p >= e then
@@ -129,7 +129,7 @@ fun find_closer_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): Option_vt([q:int | p <= q; q < e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q < e] int(q)) =
     if p >= e then
         None_vt()
     else let
@@ -146,7 +146,7 @@ fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if e - p < 2 then
         None_vt()
     else let
@@ -166,7 +166,7 @@ fun find_closer_triple_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): Option_vt([q:int | p <= q; q + 3 <= e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q + 3 <= e] int(q)) =
     if e - p < 3 then
         None_vt()
     else let
@@ -188,7 +188,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if ieq(doc_byte_at(d, p), ch) then
@@ -204,7 +204,7 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     len: int(len)
-): Option_vt([c:int | p <= c; c + len <= e] int(c)) =
+):<1> Option_vt([c:int | p <= c; c + len <= e] int(c)) =
     if p < e then (
         if ieq(doc_byte_at(d, p), CHAR_BACKTICK) then let
             val q = run_end_at(d, p, e, CHAR_BACKTICK)
@@ -228,7 +228,7 @@ fun codespan_unclosed{t,p,en,n:nat | p < en; p + n <= en; en <= t}(
     en: int(en),
     txt_st: int,
     n: int(n)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val cs = doc_node_add(d, KCodeSpan, p, en, parent, last_sib, 0, FL_ERROR)
 in
@@ -257,7 +257,7 @@ fun try_codespan{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val q = run_end_at(d, pos_add(p, en, 1), en, CHAR_BACKTICK)
     val n = q - p
 in
@@ -300,7 +300,7 @@ fun wiki_add_anchor{tD1,h,e:nat | h < e}(
     hash: int(h),
     en: int(e),
     hide_flag: int
-): int = let
+):<1> int = let
     val is_block = is_byte_in(d, pos_add(hash, en, 1), en, CHAR_CARET)
     val ak = (if is_block then KWikiBlock else KWikiHeading)
 in
@@ -315,7 +315,7 @@ fun wiki_add_target{t,s,e:nat | s <= e; e <= t}(
     st: int(s),
     en: int(e),
     hide_flag: int
-): int =
+):<1> int =
     case+ find_char_at(d, st, en, 35) of
     | ~Some_vt(hash) => let
             val t = (
@@ -337,7 +337,7 @@ fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t}(
     st: int(s),
     pipe: int(q),
     en: int(e)
-): int = let
+):<1> int = let
     val t = wiki_add_target(d, wiki_node, m1, st, pipe, FL_READ_HIDDEN)
     val after = pos_add(pipe, en, 1)
     val m_mid = doc_node_add(d, KMark, pipe, after, wiki_node, t, 0, 0)
@@ -346,10 +346,10 @@ in
 end
 
 (* An ASCII capital lower-cased; any other byte stays. *)
-fun doc_to_lower(c: [v:nat | v < 256] int(v)): int = if c >= 65 andalso c <= 90 then c + 32 else c
+fn doc_to_lower(c: [v:nat | v < 256] int(v)):<> int = if c >= 65 andalso c <= 90 then c + 32 else c
 
 (* Is the byte at i, inside the range [0, e), the byte c after lower-casing? *)
-fun lower_is_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, c: int): bool =
+fun lower_is_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, c: int):<1> bool =
     case+ doc_byte_in(d, i, e) of
     | @{found = true, at = b} => ieq(doc_to_lower(b), c)
     | @{found = false, at = _} => false
@@ -361,7 +361,7 @@ fun doc_ends_ext4{nD1,tD1,e:nat | 4 <= e}(
     c2: int,
     c3: int,
     c4: int
-): bool =
+):<1> bool =
     lower_is_in(d, en - 4, en, c1)
         andalso lower_is_in(d, en - 3, en, c2)
         andalso lower_is_in(d, en - 2, en, c3)
@@ -371,7 +371,7 @@ fun doc_is_image_target{nD1,tD1,s,e:nat | s <= e}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): bool =
+):<1> bool =
     if en - st >= 4 then (
         if doc_ends_ext4(d, en, 46, 112, 110, 103)
             orelse doc_ends_ext4(d, en, 46, 106, 112, 103)
@@ -394,7 +394,7 @@ fun wiki_attach_end{tD1:nat}(
     inner_st: int,
     c_pos: int,
     w_end: int
-): void = let
+):<1> void = let
     (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
     val () = doc_node_close(d, w_node, w_end, inner_st, c_pos)
@@ -409,7 +409,7 @@ fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t}(
     pipe: int(q),
     c_pos: int(c),
     w_end: int
-): void = let
+):<1> void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_pipe_parts(d, w_node, m1, inner_st, pipe, c_pos)
 in
@@ -423,7 +423,7 @@ fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t}(
     inner_st: int(s),
     c_pos: int(c),
     w_end: int
-): void = let
+):<1> void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_target(d, w_node, m1, inner_st, c_pos, 0)
 in
@@ -435,7 +435,7 @@ fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): NodeKind =
+):<1> NodeKind =
     case+ open of
     | WikiOpenEmbed() =>
         if doc_is_image_target(d, st, en) then
@@ -452,7 +452,7 @@ fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t}(
     en: int(en),
     txt_st: int,
     open: WikiOpen(m)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val k = (
         case+ open of
@@ -478,7 +478,7 @@ in
         None_vt()
 end
 
-fun is_url_char(b: int): bool =
+fun is_url_char(b: int):<1> bool =
     not(is_space_tab(b))
         andalso ine(b, CHAR_LF)
         andalso ine(b, CHAR_CR)
@@ -490,7 +490,7 @@ fun scan_url_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if is_url_char(doc_byte_at(d, p)) then
@@ -504,7 +504,7 @@ fun check_url_prefix{n,t,p,e:nat | p <= e; e <= t}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): Option_vt([k:nat | 7 <= k; k <= 8; p + k <= e] int(k)) =
+):<1> Option_vt([k:nat | 7 <= k; k <= 8; p + k <= e] int(k)) =
     if e - p <= 7 then
         None_vt()
     else if is_byte_in(d, p, e, 104)

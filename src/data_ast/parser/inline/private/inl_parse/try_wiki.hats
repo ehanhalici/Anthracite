@@ -18,7 +18,7 @@ fun wiki_closed_pipe{t,p,s,q,c,en,m:nat | p <= s; s <= q; q < c; c + 2 <= en; en
     inner_st: int(s),
     pipe: int(q),
     c_pos: int(c)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val w_end = pos_add(c_pos, en, 2)
     val k = wiki_node_kind(open, d, inner_st, pipe)
     val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
@@ -41,7 +41,7 @@ fun wiki_closed_plain{t,p,s,c,en,m:nat | p <= s; s <= c; c + 2 <= en; en <= t}(
     open: WikiOpen(m),
     inner_st: int(s),
     c_pos: int(c)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val w_end = pos_add(c_pos, en, 2)
     val k = wiki_node_kind(open, d, inner_st, c_pos)
     val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
@@ -63,7 +63,7 @@ fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t}(
     en: int(en),
     txt_st: int,
     open: WikiOpen(m)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, wiki_open_len(open))
 in
     case+ find_pair_at(d, inner_st, en, 93, 93) of
@@ -93,7 +93,7 @@ fun parse_delim2{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX}(
     ch: int,
     kind: NodeKind,
     flags: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 2)
 in
     if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
@@ -135,7 +135,7 @@ fun parse_delim1{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     ch: int,
     kind: NodeKind,
     flags: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 1)
 in
     if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
@@ -179,7 +179,7 @@ fun link_add_children
     r_p: int(rp),
     en: int(en),
     depth: int(dp)
-): void = let
+):<1> void = let
     val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, 0)
     var ch_sib: NodeRef = m1
     val () = inl_parse_nested(d, lnk, l_st, r_b, depth + 1, ch_sib)
@@ -206,7 +206,7 @@ fun link_unclosed
     r_b: int(rb),
     depth: int(dp),
     open: LinkOpen(o)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val lnk = doc_node_add(d, link_open_kind(open), p, en, parent, last_sib, 0, FL_ERROR)
 in
@@ -238,7 +238,7 @@ fun img_unclosed{t,p,en:nat | p + 2 <= en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val lnk = doc_node_add(d, KImage, p, en, parent, last_sib, 0, FL_ERROR)
 in
@@ -270,7 +270,7 @@ fun link_declined{t,p,l,ls,en:nat | ls == p + l; 1 <= l; ls <= en; en <= t}(
     txt_st: int,
     l_st: int(ls),
     open: LinkOpen(l)
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ open of
     | LinkOpenImage() =>
         if en > l_st then
@@ -302,7 +302,7 @@ fun link_closed
     r_b: int(rb),
     r_e: int(re),
     en: int(en)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val r_end = pos_add(r_e, en, 1)
     val lnk = doc_node_add(d, link_open_kind(open), p, r_end, parent, last_sib, 0, 0)
@@ -328,7 +328,7 @@ fun link_url_ref{t,p,l,rb,en,dp:nat | p < l; l <= rb; rb + 1 < en; en <= t; dp <
     depth: int(dp),
     l_st: int(l),
     r_b: int(rb)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val ref_st = pos_add(r_b, en, 2)
 in
     case+ check_url_prefix(d, ref_st, en) of
@@ -382,7 +382,7 @@ fun link_after_label
     open: LinkOpen(o),
     l_st: int(l),
     r_b: int(rb)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val next = doc_byte_at(d, pos_add(r_b, en, 1))
 in
     if ieq(next, CHAR_LPAREN) then (
@@ -414,7 +414,7 @@ fun try_link_or_image
     txt_st: int,
     depth: int(dp),
     open: LinkOpen(l)
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val l_st = pos_add(p, en, link_open_len(open))
 in
     case+ find_char_at(d, l_st, en, 93) of
@@ -433,7 +433,7 @@ fun mathb_unclosed{t,p,en:nat | p + 2 <= en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) = let
+):<1> Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val m_node = doc_node_add(d, KMathb, p, en, parent, last_sib, 0, FL_ERROR)
 in
@@ -460,7 +460,7 @@ fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t}(
     p: int(p),
     c_pos: int(c),
     m_end: int
-): void = let
+):<1> void = let
     val inner = pos_add(p, c_pos, 2)
     val m1 = doc_node_add(d, KMark, p, inner, m_node, ~1, 0, 0)
     val raw = (
@@ -482,7 +482,7 @@ fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ find_pair_at(d, pos_add(p, en, 2), en, 36, 36) of
     | ~Some_vt(c_pos) => let
             val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -512,7 +512,7 @@ fun math_attach{t,p,c:nat | p + 1 <= c; c <= t}(
     p: int(p),
     c_pos: int(c),
     m_end: int
-): void = let
+):<1> void = let
     val inner = pos_add(p, c_pos, 1)
     val m1 = doc_node_add(d, KMark, p, inner, m_node, ~1, 0, 0)
     val raw = (
@@ -534,7 +534,7 @@ fun try_math_single{t,p,en:nat | p < en; en <= t}(
     p: int(p),
     en: int(en),
     txt_st: int
-): Option_vt(inl_end(p, en)) =
+):<1> Option_vt(inl_end(p, en)) =
     case+ find_char_at(d, pos_add(p, en, 1), en, 36) of
     | ~Some_vt(c_pos) => let
             val () = emit_text(d, parent, last_sib, txt_st, p)
