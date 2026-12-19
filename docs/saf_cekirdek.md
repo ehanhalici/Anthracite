@@ -177,8 +177,9 @@ değer şu komutlarla alınır:
 | ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
 | C-ARITH | `checked_calls` | Üretilmiş C'de sınamalı aritmetik çağrısı |
 
-`src` kökündeki C-ARITH'in tamamı `src/common.hats`'teki `iadd/isub/imul/idiv/imod/iabs` gövdelerinden
-gelir. Bu gövdeler onları içe alan her birime yeniden yayılır; A9'da tanımlar silinince sayı sıfırlanır.
+`iadd/isub/imul/idiv/imod/imin/imax` A9'da silindi (2026-12-19); `src` kökündeki C-ARITH 3630'dan 605'e indi.
+Kalan 605 çağrı `iabs` gövdesi ve kökte kanıtsız kalan `int` işlemleri; `checked_int.cats` C-ARITH her yerde 0
+olunca silinir.
 
 ## 6. Test hedefleri
 
