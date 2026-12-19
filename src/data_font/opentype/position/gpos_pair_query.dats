@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-#include "foundation/saturating.hats"
+#include "foundation/mul_wide.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -51,15 +51,11 @@ fun class_index{nb,m:nat | m <= nb}(
     first: int,
     second: int
 ): I32 = let
-    val [a:int] a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
+    val a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
     and c = ot_classdef_value_bound{nb,m}(b, info.secondClass, second)
-    val [k:int] k = info.secondCount
-    prval pf = mul_make{a,k}()
-    prval () = arith_mul_nat_bound{65535,65535}(pf)
-    val cells =
-        llint_add(llint_mul(g1int2int_int_llint(a), g1int2int_int_llint(k)), g1int2int_int_llint(c))
+    val cells = saturating_sum(mul_wide_clamped(a, info.secondCount), c)
 in
-    i32_clamped(llint_add(cells, cells))
+    saturating_sum(cells, cells)
 end
 
 (* The row of a class pair is (c1*secondCount+c2)*2, a product of the font's class values; the

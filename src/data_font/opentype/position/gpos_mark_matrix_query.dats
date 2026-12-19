@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-#include "foundation/saturating.hats"
+#include "foundation/mul_wide.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -49,13 +49,7 @@ fn target_row{c:nat | c <= 65535}{v:nat | v <= 65535}(
     target: int,
     classes: int(c),
     class: int(v)
-):<> I32 = let
-    val [t:int] t = llint_of_any_int(target)
-    prval pf = mul_make{t,c}()
-    prval () = arith_mul_bound_lemma{2147483648,65535}(pf)
-in
-    i32_clamped(llint_add(llint_mul(t, g1int2int_int_llint(classes)), g1int2int_int_llint(class)))
-end
+):<> I32 = saturating_sum(mul_wide_clamped_signed(target, classes), class)
 
 (* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
    of the image the table was bound to: a proven read of any image of at least m bytes. *)

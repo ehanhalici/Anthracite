@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
+#include "foundation/mul_wide.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -130,12 +131,11 @@ implement gpos_mark_arrays{n,m,o,l,a,g}(b, image, s, marks, targets, classes, gl
         | ~Some_vt(tb) => bound(b, image, s, mb, tb, classes, glyphs)
 
 implement gpos_mark_rows{g,c,l}(g, c, l) = let
-    prval pf = mul_make{g,c}()
-    prval () = arith_mul_nat_bound{65535,65535}(pf)
-    val rows = llint_mul(g1int2int_int_llint(g), g1int2int_int_llint(c))
+    val rows = mul_wide_clamped(g, c)
+    val wide = g1int2int_int_llint(rows)
 in
-    if llint_add(llint_add(rows, rows), 2LL) <= g1int2int_int_llint(l) then
-        int_of_llint(rows)
+    if llint_add(llint_add(wide, wide), 2LL) <= g1int2int_int_llint(l) then
+        rows
     else
         ~1
 end
