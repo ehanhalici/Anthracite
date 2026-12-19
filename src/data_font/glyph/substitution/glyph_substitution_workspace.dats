@@ -13,7 +13,7 @@ fn make(
     and nodes = bufn_make(4 * slots)
     and weights = bufn_make(4 * slots)
 in
-    GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, c.rows)
+    GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, slots, c.rows)
 end
 
 implement glyph_substitution_workspace_make(limits, capacity) =
@@ -39,6 +39,7 @@ implement glyph_substitution_workspace_dispose(w) = let
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     val () = glyph_window_dispose(window)
@@ -62,6 +63,7 @@ implement glyph_substitution_workspace_reset(w) = let
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     val () = glyph_context_arena_reset(arena)

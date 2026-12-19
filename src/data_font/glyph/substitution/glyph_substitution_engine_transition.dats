@@ -27,6 +27,7 @@ implement glyph_substitution_frame_at(w, depth) = let
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     val read = glyph_substitution_stack_get(stack, depth)

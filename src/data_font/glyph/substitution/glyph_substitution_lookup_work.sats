@@ -43,7 +43,12 @@ fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
-fun glyph_substitution_ligature{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_ligature
+    {nb,im:nat | im <= nb}
+    {c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -53,6 +58,7 @@ fun glyph_substitution_ligature{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
 fun glyph_substitution_reverse{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
@@ -85,7 +91,12 @@ fun glyph_substitution_context_closed{nb,im,n:nat | im <= nb}(
     lookup: int,
     current: GlyphView
 ):<1> bool
-fun glyph_substitution_step{nb,im,n:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_step
+    {nb,im,n:nat | im <= nb}
+    {c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
     m: !GlyphMetadataOf(gm),
@@ -99,6 +110,7 @@ fun glyph_substitution_step{nb,im,n:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep

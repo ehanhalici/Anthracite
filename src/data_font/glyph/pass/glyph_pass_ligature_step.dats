@@ -101,14 +101,15 @@ fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     | GlyphOrder() => rejected{n}(next, GlyphPassReference())
     | GlyphAssociationError() => rejected{n}(next, GlyphPassReference())
 
-(* The matched component count comes from the font: it is parsed once against both tables
-   (1 <= count, 4*count <= capacity); a count outside them is a rejected node set, as before. *)
-fn merge{n,c,d:nat}{gm:nat}(
+(* The matched component count comes from the font: it is parsed once against the q slots of both
+   tables (1 <= count <= q); a count outside them is a rejected node set, as before. *)
+fn merge{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     count: int,
     glyph: natLte(65535),
     next: GlyphLink(n)
@@ -118,15 +119,18 @@ fn merge{n,c,d:nat}{gm:nat}(
 in
     if k < 1 then
         failed
-    else if k > bufn_capacity(nodes) / 4 then
+    else if k > slots then
         failed
-    else if k <= bufn_capacity(weights) / 4 then
-        merged(m, s, meta, nodes, weights, k, glyph, next)
     else
-        failed
+        merged(m, s, meta, nodes, weights, k, glyph, next)
 end
 
-fn queried{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
+fn queried
+    {nb:nat}
+    {n,k,c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm,tm:nat | gm <= nb; tm <= nb}
+(
     b: !BufN(nb),
     t: !OtLigationTables(tm, k, k),
     m: !GlyphMetadataOf(gm),
@@ -136,6 +140,7 @@ fn queried{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     next: GlyphLink(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n) =
@@ -146,14 +151,28 @@ fn queried{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
             case+ query.status of
             | LigatureMiss() => rejected{n}(next, GlyphPassApplied())
             | LigatureBudget() => rejected{n}(next, GlyphPassCapacity())
-            | LigatureHit() =>
-                merge(m, s, meta, nodes, weights, query.result.components, query.result.glyph, next)
+            | LigatureHit() => merge(
+                    m,
+                    s,
+                    meta,
+                    nodes,
+                    weights,
+                    slots,
+                    query.result.components,
+                    query.result.glyph,
+                    next
+                )
         end
     | GlyphPassDomain() => rejected{n}(next, GlyphPassDomain())
     | GlyphPassReference() => rejected{n}(next, GlyphPassReference())
     | GlyphPassCapacity() => rejected{n}(next, GlyphPassCapacity())
 
-fn prepared{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
+fn prepared
+    {nb:nat}
+    {n,k,c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm,tm:nat | gm <= nb; tm <= nb}
+(
     b: !BufN(nb),
     t: !OtLigationTables(tm, k, k),
     m: !GlyphMetadataOf(gm),
@@ -167,6 +186,7 @@ fn prepared{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n) = let
     val links = glyph_storage_links(s, node)
@@ -186,14 +206,15 @@ in
             maximum,
             glyphs,
             nodes,
+            slots,
             remaining
         )
     in
-        queried(b, t, m, s, meta, input, glyphs, nodes, weights, links.next, remaining)
+        queried(b, t, m, s, meta, input, glyphs, nodes, weights, slots, links.next, remaining)
     end
 end
 
-implement glyph_ligature_step{nb}{n,k,c,d}(
+implement glyph_ligature_step{nb}{n,k,c,d}{q}(
     b,
     t,
     m,
@@ -206,6 +227,7 @@ implement glyph_ligature_step{nb}{n,k,c,d}(
     glyphs,
     nodes,
     weights,
+    slots,
     remaining
 ) = let
     val core = glyph_storage_core(s, node)
@@ -226,6 +248,7 @@ in
             glyphs,
             nodes,
             weights,
+            slots,
             remaining
         )
     | LigationInputBudget() => let

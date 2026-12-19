@@ -84,6 +84,7 @@ fn stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     var before: GlyphRunMeta = glyph_run_meta(run)
@@ -102,6 +103,7 @@ fn stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
         glyphs,
         nodes,
         weights,
+        slots,
         maximum,
         remaining
     )
@@ -154,8 +156,17 @@ fn checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent = let
-    val+ GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, maximum) =
-        w
+    val+ GlyphSubstitutionWorkspace(
+        window,
+        stack,
+        arena,
+        output,
+        glyphs,
+        nodes,
+        weights,
+        slots,
+        maximum
+    ) = w
     val status = glyph_substitution_stack_cycle(
         stack,
         depth,

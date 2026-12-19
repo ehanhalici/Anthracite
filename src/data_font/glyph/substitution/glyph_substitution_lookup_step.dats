@@ -6,7 +6,12 @@ fn present(kind: GlyphViewKind):<> bool =
     | GlyphPresent() => true
     | GlyphMissing() => false
 
-fn dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fn dispatch
+    {nb,im:nat | im <= nb}
+    {c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -19,6 +24,7 @@ fn dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
@@ -29,13 +35,18 @@ fn dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     | SubstitutionGraphMultiple(h, t) =>
         glyph_substitution_multiple(b, e, run, node, output, maximum, remaining)
     | SubstitutionGraphLigature(h, t) =>
-        glyph_substitution_ligature(b, e, m, run, o, node, glyphs, nodes, weights, remaining)
+        glyph_substitution_ligature(b, e, m, run, o, node, glyphs, nodes, weights, slots, remaining)
     | SubstitutionGraphReverse(h, t) =>
         glyph_substitution_reverse(b, e, m, run, o, node, w, remaining)
     | SubstitutionGraphContext(h, t) =>
         glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
 
-fn selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fn selected
+    {nb,im:nat | im <= nb}
+    {c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -48,6 +59,7 @@ fn selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep = let
@@ -90,6 +102,7 @@ in
                 glyphs,
                 nodes,
                 weights,
+                slots,
                 maximum,
                 remaining
             )
@@ -97,7 +110,7 @@ in
     end
 end
 
-implement glyph_substitution_step{nb,im,n}{c,d}{gm}(
+implement glyph_substitution_step{nb,im,n}{c,d}{q}{gm}(
     b,
     entries,
     m,
@@ -111,6 +124,7 @@ implement glyph_substitution_step{nb,im,n}{c,d}{gm}(
     glyphs,
     nodes,
     weights,
+    slots,
     maximum,
     remaining
 ) = let
@@ -140,6 +154,7 @@ in
             glyphs,
             nodes,
             weights,
+            slots,
             maximum,
             remaining
         )

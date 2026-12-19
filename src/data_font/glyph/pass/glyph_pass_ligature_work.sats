@@ -33,9 +33,9 @@ typedef GlyphLigatureStep(n:int) = @{
     status = GlyphPassStatus
 }
 
-(* nodes and weights are BufN tables of c / d bytes; the node count is parsed once per match
-   (1 <= k, 4*k <= c, 4*k <= d) and every walk over them is then proven. *)
-fun glyph_ligature_input{nb:nat}{n,c:nat}{gm:nat | gm <= nb}(
+(* nodes and weights are BufN tables of c / d bytes holding q words each (4*q <= c, 4*q <= d); the
+   node count is parsed once per match against q (1 <= k <= q) and every walk over them is then proven. *)
+fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -47,6 +47,7 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{gm:nat | gm <= nb}(
     maximum: int,
     glyphs: !BufN(c),
     nodes: !BufN(c),
+    slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureInput
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
@@ -89,7 +90,12 @@ fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     glyph: natLte(65535),
     kind: GlyphLigatureKind
 ):<1> GlyphLigatureMerge
-fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
+fun glyph_ligature_step
+    {nb:nat}
+    {n,k,c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm,tm:nat | gm <= nb; tm <= nb}
+(
     b: !BufN(nb),
     t: !OtLigationTables(tm, k, k),
     m: !GlyphMetadataOf(gm),
@@ -102,5 +108,6 @@ fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n)

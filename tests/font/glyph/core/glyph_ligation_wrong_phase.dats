@@ -7,7 +7,12 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_work.sats"
 
-fun illegal{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fun illegal
+    {nb,im:nat | im <= nb}
+    {c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -16,6 +21,19 @@ fun illegal{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
+    slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
-    glyph_substitution_ligature(b, entry, m, run, options, 0, glyphs, nodes, weights, remaining)
+    glyph_substitution_ligature(
+        b,
+        entry,
+        m,
+        run,
+        options,
+        0,
+        glyphs,
+        nodes,
+        weights,
+        slots,
+        remaining
+    )

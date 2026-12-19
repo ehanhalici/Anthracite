@@ -131,6 +131,7 @@ implement glyph_substitution_actions(b, run, w, depth, generation, remaining) = 
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     val frame = glyph_substitution_stack_get(stack, depth)

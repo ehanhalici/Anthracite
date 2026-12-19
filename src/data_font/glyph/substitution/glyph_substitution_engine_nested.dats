@@ -57,6 +57,7 @@ fn prepare(
         glyphs,
         nodes,
         weights,
+        slots,
         maximum
     ) = w
     val () = glyph_context_arena_reset(arena)

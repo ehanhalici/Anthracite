@@ -34,7 +34,8 @@ in
         LigatureIncompatible()
 end
 
-fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
+(* count words are filled, count <= q: the next one fits while count < q (4*q <= c, q <= 65535). *)
+fun walk{nb:nat}{n,k,c,j:nat}{q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | gm <= nb} .<k>. (
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -48,7 +49,8 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
     maximum: int,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    count: int(q),
+    slots: int(q),
+    count: int(j),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureInput =
     if node < 0 then
@@ -82,6 +84,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
                     maximum,
                     glyphs,
                     nodes,
+                    slots,
                     count,
                     remaining
                 )
@@ -90,7 +93,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
                 | LigatureIncompatible() => @{count = count, status = GlyphPassApplied()}
                 | LigatureAffinityCapacity() => @{count = count, status = GlyphPassCapacity()}
                 | LigatureCompatible() =>
-                    if count < bufn_capacity(nodes) / 4 then let
+                    if count < slots then let
                         val () = bufn_set32(glyphs, count, core.glyph)
                         and () = bufn_set32(nodes, count, node)
                     in
@@ -108,6 +111,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
                             maximum,
                             glyphs,
                             nodes,
+                            slots,
                             count + 1,
                             remaining
                         )
@@ -128,33 +132,31 @@ implement glyph_ligature_input(
     maximum,
     glyphs,
     nodes,
+    slots,
     remaining
 ) = let
     val core = glyph_storage_core(s, node)
     and links = glyph_storage_links(s, node)
+    val () = bufn_set32(glyphs, 0, core.glyph)
+    and () = bufn_set32(nodes, 0, node)
+    val live = meta.live
 in
-    if 4 <= bufn_capacity(nodes) then let
-        val () = bufn_set32(glyphs, 0, core.glyph)
-        and () = bufn_set32(nodes, 0, node)
-        val live = meta.live
-    in
-        walk(
-            live,
-            b,
-            m,
-            s,
-            meta,
-            f,
-            set,
-            selection,
-            node,
-            links.next,
-            maximum,
-            glyphs,
-            nodes,
-            1,
-            remaining
-        )
-    end else
-        @{count = 0, status = GlyphPassCapacity()}
+    walk(
+        live,
+        b,
+        m,
+        s,
+        meta,
+        f,
+        set,
+        selection,
+        node,
+        links.next,
+        maximum,
+        glyphs,
+        nodes,
+        slots,
+        1,
+        remaining
+    )
 end
