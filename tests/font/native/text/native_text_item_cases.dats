@@ -199,6 +199,24 @@ in
     test_miss(ok)
 end
 
+(* The gate of a plain start (no caller in src: every walk starts at 0 and advances): a start below 0 does not
+   advance (logged as rejected); at or past the end the finish is the end. *)
+fn native_text_item_finish{n:nat}{s:int}(
+    a: !NativeTextAnalysisOf(n),
+    start: int(s)
+): [r:int | r >= ~1; r <= n] int(r) = let
+    val limit = native_text_analysis_count(a)
+in
+    if start < 0 then let
+        val () = println!("event=native_text_item_finish status=rejected reason=negative_start")
+    in
+        ~1
+    end else if start >= limit then
+        limit
+    else
+        native_text_item_finish_at(a, start)
+end
+
 (* A negative start is rejected as ~1 (logged), never mapped to a boundary. *)
 fun rejected_start(a: !NativeTextAnalysis): Nat = test_miss(ieq(native_text_item_finish(a, ~3), ~1))
 

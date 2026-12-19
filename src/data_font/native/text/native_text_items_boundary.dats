@@ -58,20 +58,3 @@ implement native_text_item_finish_at(a, start) = let
 in
     finish(limit - (start + 1), a, limit, paragraph, level, script)
 end
-
-(* The gate of the plain start: a start below 0 does not advance (the caller reports it); at or past the end the
-   finish is the end. *)
-implement native_text_item_finish(a, start) = let
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val limit = scalar_count(text)
-    val s = airlock_int(start)
-in
-    if s < 0 then let
-        val () = println!("event=native_text_item_finish status=rejected reason=negative_start")
-    in
-        ~1
-    end else if s >= limit then
-        limit
-    else
-        native_text_item_finish_at(a, s)
-end

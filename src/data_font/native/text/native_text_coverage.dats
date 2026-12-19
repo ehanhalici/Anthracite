@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -65,21 +64,13 @@ in
     r
 end
 
-(* A range that is inverted or does not lie inside the scalars names no scalars of the text: it is covered by no
-   face (an item always ends past its start). *)
-implement native_text_range_covered_in(dir, b, info, ignorable, source, start, finish) = let
-    val s = airlock_int(start)
-    val f = airlock_int(finish)
-in
-    if s < 0 then
-        false
-    else if f < s then
-        false
-    else if f > scalar_count(source) then
+(* The range is ordered by its type (an item's start and finish); one that does not lie inside the scalars names
+   no scalars of the text: it is covered by no face. *)
+implement native_text_range_covered_in(dir, b, info, ignorable, source, start, finish) =
+    if finish > scalar_count(source) then
         false
     else
-        covered_bound(f - s, dir, b, info, ignorable, source, f)
-end
+        covered_bound(finish - start, dir, b, info, ignorable, source, finish)
 
 implement native_text_cluster_face(
     preferred,
@@ -91,14 +82,10 @@ implement native_text_cluster_face(
     start,
     finish
 ) = let
-    val s = airlock_int(start)
-    val f = airlock_int(finish)
+    val s = start
+    val f = finish
 in
-    if s < 0 then
-        ClusterMissing()
-    else if f < s then
-        ClusterMissing()
-    else if f > scalar_count(source) then
+    if f > scalar_count(source) then
         ClusterMissing()
     else if covered_in(f - s, preferred, pinfo, ignorable, source, f) then
         ClusterPreferred()

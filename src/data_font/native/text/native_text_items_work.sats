@@ -2,21 +2,17 @@ staload "foundation/arith.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 
-(* The end of the item that starts at start: past start, at most the scalar count. ~1 (logged as rejected) only for a negative start, which no caller produces: every walk starts at 0 and advances. *)
-fun native_text_item_finish{n:nat}(
-    a: !NativeTextAnalysisOf(n),
-    start: int
-):<1> [r:int | r >= ~1; r <= n] int(r)
-(* The same for a start below the scalar count: the end lies strictly past it. *)
+(* The end of the item that starts at start, a start below the scalar count: the end lies strictly past it, at most
+   the scalar count. *)
 fun native_text_item_finish_at{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     start: int(i)
 ):<1> [r:int | i < r; r <= n] int(r)
 (* @(false, _) when start is not a scalar of the analysis or the range [start, finish) does not lie inside it. *)
-fun native_text_item_read(
+fun native_text_item_read{s,f:nat | s <= f}(
     a: !NativeTextAnalysis,
-    start: int,
-    finish: int
+    start: int(s),
+    finish: int(f)
 ):<1> @(bool, NativeTextItem)
 (* The item of a range proven inside the analysis: it starts at a scalar and ends past it. *)
 fun native_text_item_read_at{n,s,f:nat | s < n; s <= f; f <= n}(

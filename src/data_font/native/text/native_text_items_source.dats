@@ -58,12 +58,12 @@ in
     item_of(a, text, start, finish)
 end
 
-(* The gate of the plain range: it must start at a scalar and end inside the text; @(false, _) otherwise (the item
+(* The gate of the ordered range: it must start at a scalar and end inside the text; @(false, _) otherwise (the item
    is not read). *)
 implement native_text_item_read(a, start, finish) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val s = airlock_int(start)
-    val f = airlock_int(finish)
+    val s = start
+    val f = finish
     val count = scalar_count(text)
     val none: NativeTextItem = @{
         start = 0,
@@ -74,11 +74,7 @@ implement native_text_item_read(a, start, finish) = let
         script = @{code = SCRIPT_UNKNOWN}
     }
 in
-    if s < 0 then
-        @(false, none)
-    else if s >= count then
-        @(false, none)
-    else if f < s then
+    if s >= count then
         @(false, none)
     else if f > count then
         @(false, none)
