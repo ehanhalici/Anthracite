@@ -1,7 +1,7 @@
 fun selftest_word_select_at():<1> int = let
     var dw: Doc = doc_open()
     val txt = "hello   world\n\nİLK iğne\n"
-    val () = doc_insert(dw, c_str_ptr(txt), c_strlen(txt))
+    val () = doc_insert(dw, c_str_ptr(txt), strlen_sz(txt))
     val ok1 = doc_select_word_at(dw, 2)
     val r1 = ok1 andalso ieq(doc_anchor(dw), 0) andalso ieq(doc_caret(dw), 5)
     val ok2 = doc_select_word_at(dw, 5)

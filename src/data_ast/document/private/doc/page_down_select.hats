@@ -220,10 +220,8 @@ fun is_markdown_sized(path: string, plen: Sz):<1> bool =
     else
         false
 
-fun is_markdown_path(path: string):<1> bool =
-    case+ text_ix(SZ_BOUND, c_strlen(path)) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = plen} => is_markdown_sized(path, plen)
+(* A path too long to be a size (os/cstr.sats) reads as empty: no Markdown suffix. *)
+fun is_markdown_path(path: string):<1> bool = is_markdown_sized(path, strlen_sz(path))
 
 implement doc_note_admit(b) = let
     val [l:int] l = buf_len(b)

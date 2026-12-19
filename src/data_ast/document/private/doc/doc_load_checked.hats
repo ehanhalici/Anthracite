@@ -264,7 +264,7 @@ in
         0
 end
 
-fun put_str(d: &Doc >> Doc, s: string):<1> void = doc_insert(d, c_str_ptr(s), c_strlen(s))
+fun put_str(d: &Doc >> Doc, s: string):<1> void = doc_insert(d, c_str_ptr(s), strlen_sz(s))
 
 (* k paragraphs: the paragraphs left are the measure. *)
 fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)):<1> void =
