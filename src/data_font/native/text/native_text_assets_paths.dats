@@ -1,4 +1,5 @@
 #include "data_font/private/native_text_assets_internal.hats"
+#include "foundation/arith_strict.hats"
 
 datatype AssetRoot =
       GeneratedAssetRoot
@@ -27,7 +28,7 @@ fn file(kind: NativeAssetKind):<> AssetPath =
     | AssetLines() => @{root = GeneratedAssetRoot(), name = "unicode18-line.bin"}
     | AssetEastAsian() => @{root = GeneratedAssetRoot(), name = "unicode18-east-asian.bin"}
 
-fun copy{n,o,i,c:nat | o + i + n <= c} .<n>. (
+fun copy{n,o,i,c:nat | o + i + n <= c; c <= I32_MAX} .<n>. (
     left: int(n),
     text: string,
     b: !BufN(c),
@@ -43,7 +44,12 @@ fun copy{n,o,i,c:nat | o + i + n <= c} .<n>. (
     end
 
 (* The path is root + '/' + name: the separator sits at root_size, the name starts at offset, the table is offset+size+1 long. *)
-fn joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s)):<1> Buf =
+fn joined{r,s:nat | r <= SZ_MAX; s <= 64}(
+    root: string,
+    name: string,
+    root_size: int(r),
+    size: int(s)
+):<1> Buf =
     if root_size > 0 then let
         val b = bufn_make(root_size + 1 + size + 1)
         val () = copy(root_size, root, b, 0, 0)
