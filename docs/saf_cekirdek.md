@@ -907,6 +907,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `glyph_run_reserve` negatif kapasite (test `~1` ile sınar) ve `glyph_context_arena_node` negatif
   dizin (çağıranın değeri `OtContextAction.position`, opentype yüzünde düz `int`; testler de düz `int`
   verir). Ulaşılabilir her girdide değerler, günlük satırları ve sıraları aynı.
+- A9 atlas yüklemesi boşaltmıyor (`rend_tex_sub_r8`): yeni glif, son sıfırlamadan beri paketlenen tüm
+  kutuların sağında (iki piksel boşlukla) ya da en uzunlarının iki piksel altındaki yeni satırda boş bir
+  kutuya yazılır; kuyruktaki bir dörtgen yalnız kendi kutusunu ve doğrusal süzmeyle en çok bir texel
+  ötesini okur, yani yazılan texel'leri hiçbir bekleyen çizim okumaz. Kutuları yeniden kullanan atlas
+  sıfırlaması (`reset_atlas`) önce boşaltır, yeni doku `rend_tex_r8` içinde boşaltılır. Kuyruk aynı
+  sırayla ve aynı dokuyla sonra çizilir: pikseller bit bit aynı. Bütçe: ilk karede `gl_flush_calls`
+  sınırı 120 → 6 (bugün 2; 119 idi), `warm_scroll_wheel` `heap_allocs` p95 sınırı 800 → 750 (bugün 290).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

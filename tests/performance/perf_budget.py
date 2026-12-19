@@ -35,7 +35,7 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.wrap_lines", "max", 16),          # 13 today (was all 1296 lines)
     ("first", "counter.shape_calls", "max", 48),         # 40 today (was 824)
     ("first", "counter.alloc_calls", "max", 3_700),      # 3,373 today, typed arrays counted (1,780 Buf only; 85,049 before in-place layout buffer writes; was 173,073)
-    ("first", "counter.gl_flush_calls", "max", 120),     # 119 today: the three embedded style faces' glyphs (SemiBold, Light Italic, Light) add 34 atlas uploads, each flushing in rend_tex_sub_r8 (85 before; 70 earlier, solid quads joining text batches; was 91)
+    ("first", "counter.gl_flush_calls", "max", 6),       # 2 today: an atlas upload writes a box no queued quad reads, so it no longer flushes (119 when each upload flushed in rend_tex_sub_r8; 85 before the style faces; was 91)
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
     ("first", "counter.heap_allocs", "max", 15_700),           # 14,238 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
@@ -58,7 +58,7 @@ DOCUMENT_BUDGETS = [
     # characters (user request); wider rows shape more glyphs per scrolled frame. At 80 columns the
     # counters are unchanged (229 / 615); at 100: 262 / 678.
     ("warm_scroll_wheel", "counter.alloc_calls", "p95", 290),    # 262 today at 100 columns (229 at 80; was 465 before the shape-plan cache)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 800),     # 789 today at 100 columns: the three embedded style faces' new glyphs are uploaded to the atlas while scrolling, each flushing in rend_tex_sub_r8 (678 before; 615 at 80; 730 before the per-face workspace; was 51,108)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 750),     # 290 today at 100 columns (789 while the style faces' atlas uploads flushed; 678 before them; 615 at 80; 730 before the per-face workspace; was 51,108)
 ]
 # links.md: an inline link on many single letters between embeds, so underlines alternate
 # with text all down the page. Solid quads must stay in the text batch.

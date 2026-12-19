@@ -257,8 +257,14 @@ in
     tex
 end
 
+(* No flush: the quads still in the batch keep sampling what they sampled. The one caller, the
+   font atlas (data_font/atlas/font_atlas.dats), writes a glyph only into a box no queued quad
+   reads: a box packed after every box drawn since the last reset (to their right with a two-pixel
+   margin, or in a new row two pixels below the tallest of them), and a quad reads its own box
+   and, filtered linearly, at most one texel beyond it. The atlas reset that reuses boxes flushes
+   first (reset_atlas), and a new texture is flushed for in rend_tex_r8. The batch is drawn later
+   with the texture it names and the same order of quads, so every pixel is the same. *)
 implement rend_tex_sub_r8(r, tex, x, y, w, h, pixels) = let
-    val () = rend_flush(r)
     val () = glBindTexture(GL_TEXTURE_2D, tex)
     val () = glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RED, GL_UNSIGNED_BYTE, pixels)
 in

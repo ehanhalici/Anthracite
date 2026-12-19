@@ -19,6 +19,8 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_atlas.sats"
 
+(* The reset reuses the boxes from the origin: the quads queued so far read the old glyphs there,
+   so they are drawn first. A box packed without a reset is new (rend_tex_sub_r8 needs no flush). *)
 fn reset_atlas(f: !Font, r: !Rend):<1> void = let
     val () = rend_flush(r)
     val () = clear_atlas(f)

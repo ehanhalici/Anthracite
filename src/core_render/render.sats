@@ -75,6 +75,8 @@ fun rend_clip_pop(r: !Rend): void
 fun rend_capture(r: !Rend): void
 fun rend_blur_rect(r: !Rend, x: int, y: int, w: int, h: int, radius: int): void
 fun rend_tex_r8(r: !Rend, tex: uint, w: int, h: int): uint
+(* Writes a rectangle of an R8 texture without flushing the batch: the caller writes only texels
+   no queued quad samples, or flushes first. *)
 fun rend_tex_sub_r8(r: !Rend, tex: uint, x: int, y: int, w: int, h: int, pixels: ptr): void
 (* Uploads the w x h rectangle at byte off of an indexed pixel owner; off < n is proven. *)
 fun rend_tex_sub_bufn{n:nat}{o:nat | o < n}(
