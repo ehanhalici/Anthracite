@@ -5,6 +5,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/line_break/line_types.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "foundation/arith.sats"
+#include "foundation/arith_strict.hats"
 
 fn break_code(b: LineBreak):<> int =
     case+ b of
@@ -12,7 +13,7 @@ fn break_code(b: LineBreak):<> int =
     | BreakOptional() => 3
     | BreakMandatory() => 5
 
-fn fallback_flags{L:nat}(n: int(L)):<1> BufN(L + 1) = let
+fn fallback_flags{L:nat | L <= SZ_MAX}(n: int(L)):<1> BufN(L + 1) = let
     val flags = bufn_make(n + 1)
     val () = bufn_set(flags, n, 5)
 in
@@ -57,7 +58,7 @@ fun fill{n,m,c:nat | m <= n} .<m>. (
             false
     end
 
-fn analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)):<1> BufN(L + 1) =
+fn analyzed{L:nat | L <= SZ_MAX}(assets: !NativeTextAssets, b: !Buf, n: int(L)):<1> BufN(L + 1) =
     case+ native_text_analyze(assets, b, n, AutoLtr()) of
     | ~NativeAnalysisRejected(e) => fallback_flags(n)
     | ~NativeAnalysisAccepted(a) => let
@@ -76,7 +77,7 @@ fn analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)):<1> BufN(L + 1
             end
         end
 
-fn active_tables{b:bool}{L:nat}(
+fn active_tables{b:bool}{L:nat | L <= SZ_MAX}(
     state: !option_vt(FontTextSession, b),
     source: !Buf,
     n: int(L)
@@ -89,17 +90,24 @@ fn active_tables{b:bool}{L:nat}(
             analyzed(assets, source, n)
         end
 
-(* A negative length is rejected visibly and answers the no-break table of an empty text, never a clamped length. *)
+(* A rejected length answers the no-break table of an empty text, never a clamped length. *)
+fn rejected(reason: string):<1> Buf = let
+    val () = println!("event=font_text_boundaries status=rejected reason=", reason)
+in
+    buf_index_close(fallback_flags(0))
+end
+
+(* A negative length is rejected visibly. A length past SZ_MAX is no length of a Buf (at most SZ_MAX
+   bytes) and is rejected the same way. *)
 fn active{b:bool}(state: !option_vt(FontTextSession, b), source: !Buf, n: int):<1> Buf = let
     val length = airlock_int(n)
 in
-    if length >= 0 then
+    if length < 0 then
+        rejected("negative_length")
+    else if length > SZ_MAX_VALUE then
+        rejected("length_past_size")
+    else
         buf_index_close(active_tables(state, source, length))
-    else let
-        val () = println!("event=font_text_boundaries status=rejected reason=negative_length")
-    in
-        buf_index_close(fallback_flags(0))
-    end
 end
 
 implement font_text_boundaries(f, b, n) = let
@@ -195,7 +203,8 @@ fun merge
     else let
         val at = arith_add(base, i)
         val () = bufn_set(flags, at, bufn_get(local_flags, i))
-        val sum = g0int2int_int_llint(total) + g0int2int_int_llint(bufn_get32(local_advances, i))
+        val sum =
+            llint_add(llint_of_any_int(total), llint_of_any_int(bufn_get32(local_advances, i)))
         val () = bufn_set32(advances, at, airlock_i32(sum))
     in
         merge(

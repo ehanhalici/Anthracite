@@ -4,16 +4,31 @@ staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_font/private/font_math.sats"
 staload "data_font/text/font_text_draw.sats"
 
+(* px * num / den, held to 1 .. 96. The product of two ints is exact in 64 bits. A product below 1
+   is below 1 after any division by a positive divisor, and a divisor below 1 is one the callers
+   never pass (num and den are positive: scaled_buffer clamps them to 1, scaled_width types them). *)
 fn ppem(px: int, num: int, den: int):<1> int = let
-    val product = g0int2int_int_llint(px) * g0int2int_int_llint(num)
-    val value = product / g0int2int_int_llint(den)
+    val [p:int] pixels = llint_of_any_int(px)
+    val [n:int] numerator = llint_of_any_int(num)
+    prval pf = mul_make{p,n}()
+    prval () = arith_mul_bound_lemma{2147483648,2147483648}(pf)
+    val product = llint_mul(pixels, numerator)
+    val divisor = llint_of_any_int(den)
 in
-    if value < 1LL then
+    if product < 1LL then
         1
-    else if value > 96LL then
-        96
-    else
-        airlock_i32(value)
+    else if divisor < 1LL then
+        1
+    else let
+        val value = llint_ndiv(product, divisor)
+    in
+        if value < 1LL then
+            1
+        else if value > 96LL then
+            96
+        else
+            int_of_llint(value)
+    end
 end
 
 implement font_text_scaled_buffer(f, r, x, y, b, n, color, num, den) = let
