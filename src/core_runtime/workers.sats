@@ -81,7 +81,9 @@ fun workers_is_active(worker: int):<1> bool = "ext#anth_workers_is_active"
 (* Half of the smallest L2 share of a started worker, at most half of the default L2 (1 MiB). *)
 fun workers_chunk_bytes():<!ref> [c:int | 1 <= c; c <= 524288] int(c) = "ext#anth_workers_chunk_bytes"
 fun workers_has_room(worker: int):<!ref,!wrt> bool = "ext#anth_workers_has_room"
-fun workers_queued(worker: int):<!ref> int = "ext#anth_workers_queued"
+(* The jobs waiting in the worker's ring: at most its 256 slots (kernel/workers.dats, RING_SLOTS),
+   0 for a worker that is not started. *)
+fun workers_queued(worker: int):<!ref> [q:nat | q <= 256] int(q) = "ext#anth_workers_queued"
 
 (* A job kind: WORKER_JOB_WRAP or WORKER_JOB_SEARCH. *)
 typedef WorkerKind = natLt(2)

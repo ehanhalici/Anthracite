@@ -1950,10 +1950,14 @@ in
     if w < 0 then
         0
     else
-        g0uint2int_uint_int(g0uint_sub_uint(
-            k_tail_relaxed(w, RING_JOBS),
-            k_head_acquire(w, RING_JOBS)
-        ))
+        (* clamp: the producer pushes only with room, so tail - head is at most RING_SLOTS *)
+        below(
+            g0uint2int_uint_int(g0uint_sub_uint(
+                k_tail_relaxed(w, RING_JOBS),
+                k_head_acquire(w, RING_JOBS)
+            )),
+            RING_SLOTS + 1
+        )
 end
 
 implement workers_submit(worker, kind, job) = let
