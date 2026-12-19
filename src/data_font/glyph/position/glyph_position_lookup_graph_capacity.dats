@@ -11,13 +11,10 @@ fn limits_valid(limits: OtContextLimits):<1> bool =
         andalso ige(limits.look, 0)
         andalso ile(limits.look, WORD16_MAX_VALUE)
 
-(* A byte budget over a type's size: the plain (checked) quotient, as the size is not known
-   positive to the solver. *)
-fn per_size(budget: llint, size: llint):<> llint = budget / size
-
 (* The byte arithmetic is proven in 64 bits: at most 65535 lookups by 2^28 nodes of a size of
-   an int, so every term lies far inside 64 bits. Only the quotient by the frame size stays the
-   plain division: the solver does not know that a size is positive. *)
+   an int, so every term lies far inside 64 bits. The quotient is by the constant frame size
+   (GLYPH_POSITION_LOOKUP_FRAME_BYTES, tested against the layout), which the solver knows to be
+   positive. *)
 fn budget{l,u:nat | l <= 65535; u <= 268435456}(
     lookups: llint(l),
     used: int(u),
@@ -42,14 +39,13 @@ fn budget{l,u:nat | l <= 65535; u <= 268435456}(
         ),
         llint_mul(window, 8LL)
     )
-    val frameBytes =
-        llint_mul(llint_of_any_int(g0uint2int_size_int(sizeof<GlyphPositionLookupGraphFrame>)), 2LL)
+    val frameBytes = llint_mul(g1int2int_int_llint(GLYPH_POSITION_LOOKUP_FRAME_BYTES), 2LL)
     val available = llint_sub(g1int2int_int_llint(GLYPH_ALLOCATION_BYTES_LIMIT), cost)
 in
     if available < frameBytes then
         @{status = PositionCapacity(), cells = 0, frames = 0}
     else let
-        val capacity = per_size(available, frameBytes)
+        val capacity = llint_ndiv(available, frameBytes)
         val more = llint_add(cells, 1LL)
         val frames: llint = if capacity < more then capacity else more
     in

@@ -37,6 +37,12 @@ typedef GlyphPositionLookupGraphFrame = @{
     context = OtContextMatch(2)
 }
 
+(* The bytes of one frame (the layout of GlyphPositionLookupGraphFrame above, which
+   glyph_position_lookup_cases tests against sizeof): the capacity divides a byte budget by two of
+   them, a quotient by a positive constant the solver can use. A layout change breaks that test and
+   this value is updated by hand. *)
+macdef GLYPH_POSITION_LOOKUP_FRAME_BYTES = 64
+
 datavtype GlyphPositionLookupGraphStack =
     {n:nat}{l:addr} GlyphPositionLookupGraphStack of (
         arrayptr(GlyphPositionLookupGraphFrame, l, n),
