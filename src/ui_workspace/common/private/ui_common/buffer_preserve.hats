@@ -20,14 +20,14 @@ implement buffer_append_string_if(b, go, s) =
     else
         buffer_preserve(b)
 
-fun append_refused(): void =
+fn append_refused():<1> void =
     log_error("buffer_append_range", "range outside the source capacity; nothing appended", "")
 
 (* The len bytes at off of src, whose capacity is m: a positive length inside the capacity is
    the proven copy of buf_append_range (dst grows as needed); an empty one appends nothing, any
    other is refused. What is left of the capacity after a non-negative off is a size minus a
    natural number: it cannot overflow, and is negative past the end. *)
-fun sized_in{m:nat}{o,l:int}(dst: &Buf >> Buf, src: !BufN(m), off: int(o), len: int(l)): void =
+fn sized_in{m:nat}{o,l:int}(dst: &Buf >> Buf, src: !BufN(m), off: int(o), len: int(l)):<1> void =
     if len <= 0 then
         buffer_preserve(dst)
     else if off < 0 then
@@ -38,7 +38,7 @@ fun sized_in{m:nat}{o,l:int}(dst: &Buf >> Buf, src: !BufN(m), off: int(o), len: 
         append_refused()
 
 (* The range [i, n) of src is the n - i bytes at i; the difference of a natural i below n fits. *)
-fun append_in{m:nat}{i,n:int}(dst: &Buf >> Buf, src: !BufN(m), i: int(i), n: int(n)): void =
+fn append_in{m:nat}{i,n:int}(dst: &Buf >> Buf, src: !BufN(m), i: int(i), n: int(n)):<1> void =
     if i >= n then
         buffer_preserve(dst)
     else if i >= 0 then
@@ -68,7 +68,7 @@ in
 end
 
 (* The digits of v, least significant first. *)
-fun digits_low{v:nat} .<v>. (b: &Buf >> Buf, v: int(v)): void =
+fun digits_low{v:nat} .<v>. (b: &Buf >> Buf, v: int(v)):<1> void =
     if v >= 10 then let
         val () = buffer_push_byte(b, CHAR_ZERO + v % 10)
     in
@@ -81,7 +81,7 @@ fun bytes_reverse{n:nat | n <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; j < n} .<j-
     b: !BufN(n),
     i: int(i),
     j: int(j)
-): void =
+):<!wrt> void =
     if i < j then let
         val x = bufn_get(b, i)
         val y = bufn_get(b, j)
@@ -94,7 +94,7 @@ fun bytes_reverse{n:nat | n <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; j < n} .<j-
 
 (* The digits of m + 1, least significant first, with no sum that could pass the int range (m may
    be INT_MAX: the magnitude of INT_MIN is m + 1). *)
-fun digits_succ_low{m:nat} .<m>. (b: &Buf >> Buf, m: int(m)): void =
+fun digits_succ_low{m:nat} .<m>. (b: &Buf >> Buf, m: int(m)):<1> void =
     if m < 9 then
         buffer_push_byte(b, CHAR_ZERO + m + 1)
     else if m < 10 then let
@@ -119,7 +119,7 @@ fun digits_succ_low{m:nat} .<m>. (b: &Buf >> Buf, m: int(m)): void =
 
 (* The bytes from start to the end of b, written least significant digit first, turned most
    significant first. *)
-fun digits_turn(b: &Buf >> Buf, start: Sz): void = let
+fn digits_turn(b: &Buf >> Buf, start: Sz):<!wrt> void = let
     val () = buf_index_var(b)
     val last = bufn_len(b) - 1
 in
@@ -132,7 +132,7 @@ in
 end
 
 (* The digits of v, most significant first; 0 is "0". *)
-fun digits_of{v:nat}(b: &Buf >> Buf, v: int(v)): void = let
+fn digits_of{v:nat}(b: &Buf >> Buf, v: int(v)):<1> void = let
     val start = buf_len(b)
     val () = digits_low(b, v)
 in

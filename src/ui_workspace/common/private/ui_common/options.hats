@@ -430,7 +430,7 @@ in
 end
 
 (* v brought into the range of o: the one bound check of a stored choice. *)
-fun opt_clamp{i:int}(o: Opt, x: int(i)): OptValue = let
+fn opt_clamp{i:int}(o: Opt, x: int(i)):<> OptValue = let
     val lo = opt_min(o)
     val hi = opt_max(o)
 in
@@ -438,7 +438,7 @@ in
 end
 
 (* The text column's choice in its own range (the one of opt_min and opt_max, in the type). *)
-fun text_columns_clamp{i:int}(x: int(i)): TextColumns =
+fn text_columns_clamp{i:int}(x: int(i)):<> TextColumns =
     if x < TEXT_COLUMNS_MIN_VALUE then
         TEXT_COLUMNS_MIN_VALUE
     else if x > TEXT_COLUMNS_MAX_VALUE then
@@ -447,7 +447,7 @@ fun text_columns_clamp{i:int}(x: int(i)): TextColumns =
         x
 
 (* The preview's rows in their own range (the one of opt_min and opt_max, in the type). *)
-fun peek_lines_clamp{i:int}(x: int(i)): PeekLines =
+fn peek_lines_clamp{i:int}(x: int(i)):<> PeekLines =
     if x < PEEK_LINES_MIN_VALUE then
         PEEK_LINES_MIN_VALUE
     else if x > PEEK_LINES_MAX_VALUE then
@@ -456,7 +456,7 @@ fun peek_lines_clamp{i:int}(x: int(i)): PeekLines =
         x
 
 (* The preview's width in its own range (the one of opt_min and opt_max, in the type). *)
-fun peek_columns_clamp{i:int}(x: int(i)): PeekColumns =
+fn peek_columns_clamp{i:int}(x: int(i)):<> PeekColumns =
     if x < PEEK_COLUMNS_MIN_VALUE then
         PEEK_COLUMNS_MIN_VALUE
     else if x > PEEK_COLUMNS_MAX_VALUE then
@@ -465,11 +465,11 @@ fun peek_columns_clamp{i:int}(x: int(i)): PeekColumns =
         x
 
 (* The indent's choice in its own range (the one of opt_min and opt_max, in the type). *)
-fun indent_spaces_clamp{i:int}(x: int(i)): IndentSpaces =
+fn indent_spaces_clamp{i:int}(x: int(i)):<> IndentSpaces =
     if x < 1 then 1 else if x > 8 then 8 else x
 
 (* The record with the field of o replaced by x brought into its range. *)
-fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
+fn opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)):<!wrt> RunPrefs = let
     var r: RunPrefs = run
     val () = (
         case+ o of
@@ -509,7 +509,7 @@ implement opt_set(run, o, v) = opt_store(run, o, v)
 implement opt_on(run, o) = opt_get(run, o) <> 0
 
 (* 0 is the bar, 1 the block (the range of OptCursorShape). *)
-fun caret_shape_of(v: OptValue): CaretShape = if v > 0 then CaretBlock() else CaretBar()
+fn caret_shape_of(v: OptValue):<> CaretShape = if v > 0 then CaretBlock() else CaretBar()
 
 implement editor_look(run) =
     @{columns = run.wrap_columns, caret = caret_shape_of(run.cursor_shape), indent = run.indent}

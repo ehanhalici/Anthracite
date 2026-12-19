@@ -6,56 +6,56 @@ staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 
-fun buffer_preserve(b: &Buf >> Buf): void
-fun buffer_clear(b: &Buf >> Buf): void
-fun buffer_push_byte(b: &Buf >> Buf, v: int): void
-fun push_if(b: &Buf >> Buf, go: Toggle, v: int): void
-fun buffer_append_string(b: &Buf >> Buf, s: string): void
-fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string): void
+fun buffer_preserve(b: &Buf >> Buf):<> void
+fun buffer_clear(b: &Buf >> Buf):<1> void
+fun buffer_push_byte(b: &Buf >> Buf, v: int):<1> void
+fun push_if(b: &Buf >> Buf, go: Toggle, v: int):<1> void
+fun buffer_append_string(b: &Buf >> Buf, s: string):<1> void
+fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string):<1> void
 (* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range
    appends nothing, a range outside the source capacity appends nothing and is logged. *)
-fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)): void
+fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)):<1> void
 (* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
-fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32): void
-fun buffer_append_all(dst: &Buf >> Buf, src: !Buf): void
-fun buffer_append_integer(b: &Buf >> Buf, n: int): void
-fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)): bool
-fun buffer_clone(src: !Buf): Buf
-fun buffer_c_string(b: !Buf): string
+fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32):<1> void
+fun buffer_append_all(dst: &Buf >> Buf, src: !Buf):<1> void
+fun buffer_append_integer(b: &Buf >> Buf, n: int):<1> void
+fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)):<1> bool
+fun buffer_clone(src: !Buf):<1> Buf
+fun buffer_c_string(b: !Buf):<1> string
 (* Whether the bytes of b end with s (ends_ci: ASCII case ignored); a suffix longer than b does
    not end it. *)
-fun ends{m:nat}(b: !Buf, s: string(m)): bool
-fun ends_ci{m:nat}(b: !Buf, s: string(m)): bool
-fun strip_md_ext(b: &Buf >> Buf): void
-fun is_image_path(path: !Buf): bool
+fun ends{m:nat}(b: !Buf, s: string(m)):<1> bool
+fun ends_ci{m:nat}(b: !Buf, s: string(m)):<1> bool
+fun strip_md_ext(b: &Buf >> Buf):<1> void
+fun is_image_path(path: !Buf):<1> bool
 (* An image by its extension, or (not a .md file) by its first bytes: a PNG, JPEG or BMP
    signature. The core reads no bytes: image_by_name decides by the name (Some(true) for an
    image extension, Some(false) for a .md file or an empty path); when it cannot (None) the
    shell answers NeedNoteState(path, true) and image_by_state decides by the signature. *)
-fun image_by_name(path: !Buf): Option_vt(bool)
-fun image_by_state(path: !Buf, s: NoteState): bool
-fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint): void
-fun join2(a: !Buf, b: !Buf): Buf
+fun image_by_name(path: !Buf):<1> Option_vt(bool)
+fun image_by_state(path: !Buf, s: NoteState):<1> bool
+fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint):<1> void
+fun join2(a: !Buf, b: !Buf):<1> Buf
 (* A buffer for a bytes, b bytes and spare more: the sum of two sizes fits an int; past SZ_MAX
    buf_make ends the process whether the spare is added or not, so it is added below it only. *)
-fun buffer_make_for(a: Sz, b: Sz, spare: [k:nat | k <= 8] int(k)): Buf
+fun buffer_make_for(a: Sz, b: Sz, spare: [k:nat | k <= 8] int(k)):<1> Buf
 (* A buffer for n bytes and spare more, at least least bytes: what buf_make(max(least, n + spare))
    asked for when the sum fits; past SZ_MAX buf_make ends the process for n alone. *)
 fun buffer_make_spare{v:int}{k,m:nat | k <= m; m <= 16}(
     n: int(v),
     spare: int(k),
     least: int(m)
-): Buf
+):<1> Buf
 (* The offset just after the last "/", or 0 when the path holds no slash. *)
-fun last_slash(path: !Buf): [r:nat] int(r)
-fun base_name(path: !Buf, dst: &Buf >> Buf): void
-fun base_name_no_md(path: !Buf, dst: &Buf >> Buf): void
-fun dirname_of(path: !Buf, dst: &Buf >> Buf): void
-fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
-fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
-fun has_dot_char_at{i:int}(b: !Buf, i: int(i)): bool
-fun texture_is_valid(t: uint): bool
-fun scan_skip(name: !Buf): bool
+fun last_slash(path: !Buf):<1> [r:nat] int(r)
+fun base_name(path: !Buf, dst: &Buf >> Buf):<1> void
+fun base_name_no_md(path: !Buf, dst: &Buf >> Buf):<1> void
+fun dirname_of(path: !Buf, dst: &Buf >> Buf):<1> void
+fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
+fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf):<1> void
+fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<1> bool
+fun texture_is_valid(t: uint):<1> bool
+fun scan_skip(name: !Buf):<1> bool
 
 (* How deep a row sits in the tree: the scan lists at most this many directory levels. *)
 stadef TREE_DEPTH_MAX = 6
@@ -87,16 +87,16 @@ typedef MetaWords = [b:bool] @{
     w3 = I32
 }
 
-fun meta_words(meta: &Buf >> _, row: int): MetaWords
+fun meta_words(meta: &Buf >> _, row: int):<> MetaWords
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
-fun meta_quad(meta: &Buf >> _, row: int): Option_vt(@(int, int, int, int))
-fun meta_triple(meta: &Buf >> _, row: int): Option_vt(@(int, int, int))
-fun tree_meta_row(meta: &Buf >> _, row: int): Option_vt(TreeRow)
-fun path_meta_row(meta: &Buf >> _, row: int): Option_vt(PathRow)
+fun meta_quad(meta: &Buf >> _, row: int):<> Option_vt(@(int, int, int, int))
+fun meta_triple(meta: &Buf >> _, row: int):<> Option_vt(@(int, int, int))
+fun tree_meta_row(meta: &Buf >> _, row: int):<1> Option_vt(TreeRow)
+fun path_meta_row(meta: &Buf >> _, row: int):<> Option_vt(PathRow)
 (* DirAsk (kind unknown) for a row the table does not hold. *)
-fun meta_dir(meta: &Buf >> _, row: int): DirMark
-fun meta_depth(meta: &Buf >> _, row: int): Option_vt(int)
+fun meta_dir(meta: &Buf >> _, row: int):<1> DirMark
+fun meta_depth(meta: &Buf >> _, row: int):<> Option_vt(int)
 
 (* Rows of the file tree. Directories are listed above files, so a cap that is too small
    would cut the files of the root first. *)
@@ -254,19 +254,19 @@ typedef RunPrefs = @{
 #define OPT_COUNT 26
 macdef THREAD_SETTING_MAX = 32
 
-fun run_prefs_default(): RunPrefs
+fun run_prefs_default():<> RunPrefs
 (* The i-th choice, 0 <= i < OPT_COUNT (the order of config.json). *)
-fun opt_at(i: int): Opt
-fun opt_get(run: RunPrefs, o: Opt): OptValue
+fun opt_at(i: int):<> Opt
+fun opt_get(run: RunPrefs, o: Opt):<> OptValue
 (* v brought into the range of o. *)
-fun opt_set(run: RunPrefs, o: Opt, v: Int): RunPrefs
-fun opt_on(run: RunPrefs, o: Opt): bool
+fun opt_set(run: RunPrefs, o: Opt, v: Int):<!wrt> RunPrefs
+fun opt_on(run: RunPrefs, o: Opt):<> bool
 (* The name in config.json, quoted; and the name a rejected value is logged under. *)
-fun opt_key(o: Opt): string
-fun opt_kind(o: Opt): string
-fun opt_default(o: Opt): OptValue
-fun opt_min(o: Opt): OptValue
-fun opt_max(o: Opt): OptValue
+fun opt_key(o: Opt):<> string
+fun opt_kind(o: Opt):<> string
+fun opt_default(o: Opt):<> OptValue
+fun opt_min(o: Opt):<> OptValue
+fun opt_max(o: Opt):<> OptValue
 
 (* How a choice is shown: a switch (0 or 1), a number, or the caret's shape by name. *)
 datatype OptShow =
@@ -302,10 +302,10 @@ typedef OptSpec = @{
     limit = OptLimit
 }
 
-fun opt_spec(o: Opt): OptSpec
+fun opt_spec(o: Opt):<> OptSpec
 (* The renderer's share of the choices; editor_look_default is that of run_prefs_default. *)
-fun editor_look(run: RunPrefs): EditorLook
-fun editor_look_default(): EditorLook
+fun editor_look(run: RunPrefs):<> EditorLook
+fun editor_look_default():<> EditorLook
 
 (* What one key did to a line editor (ui_menu.sats edit_line). EditCopied and EditCut put the
    selected text on the clipboard buffer (the shell then owns the selection; a cut also changed
@@ -342,48 +342,48 @@ datatype DragKind =
     | DragSearchScroll
     | DragSettingsScroll
 
-fun is_side_none(x: Sidebar): bool
-fun is_side_files(x: Sidebar): bool
-fun is_side_search(x: Sidebar): bool
-fun is_menu_none(x: MenuKind): bool
-fun is_prompt_none(x: PromptKind): bool
-fun is_prompt_newfile(x: PromptKind): bool
-fun is_prompt_newfolder(x: PromptKind): bool
-fun is_prompt_rename(x: PromptKind): bool
-fun is_view_edit(x: ViewMode): bool
-fun is_view_read(x: ViewMode): bool
-fun is_edit_none(x: EditResult): bool
+fun is_side_none(x: Sidebar):<> bool
+fun is_side_files(x: Sidebar):<> bool
+fun is_side_search(x: Sidebar):<> bool
+fun is_menu_none(x: MenuKind):<> bool
+fun is_prompt_none(x: PromptKind):<> bool
+fun is_prompt_newfile(x: PromptKind):<> bool
+fun is_prompt_newfolder(x: PromptKind):<> bool
+fun is_prompt_rename(x: PromptKind):<> bool
+fun is_view_edit(x: ViewMode):<> bool
+fun is_view_read(x: ViewMode):<> bool
+fun is_edit_none(x: EditResult):<> bool
 (* The text changed: typed, deleted or cut (a paste changes it when it arrives). *)
-fun is_edit_changed(x: EditResult): bool
-fun is_edit_submit(x: EditResult): bool
-fun is_edit_cancel(x: EditResult): bool
+fun is_edit_changed(x: EditResult):<> bool
+fun is_edit_submit(x: EditResult):<> bool
+fun is_edit_cancel(x: EditResult):<> bool
 (* The clipboard buffer was filled from the selection (copy or cut). *)
-fun is_edit_clip_filled(x: EditResult): bool
-fun is_edit_paste(x: EditResult): bool
-fun is_drag_none(x: DragKind): bool
-fun is_drag_tab(x: DragKind): bool
-fun is_drag_file(x: DragKind): bool
-fun is_drag_split(x: DragKind): bool
-fun is_drag_doc_scroll(x: DragKind): bool
-fun is_drag_tree_scroll(x: DragKind): bool
-fun is_drag_search_scroll(x: DragKind): bool
-fun is_drag_settings_scroll(x: DragKind): bool
-fun is_drag_editor_font_slider(x: DragKind): bool
-fun is_drag_doc_font_slider(x: DragKind): bool
+fun is_edit_clip_filled(x: EditResult):<> bool
+fun is_edit_paste(x: EditResult):<> bool
+fun is_drag_none(x: DragKind):<1> bool
+fun is_drag_tab(x: DragKind):<1> bool
+fun is_drag_file(x: DragKind):<1> bool
+fun is_drag_split(x: DragKind):<1> bool
+fun is_drag_doc_scroll(x: DragKind):<1> bool
+fun is_drag_tree_scroll(x: DragKind):<1> bool
+fun is_drag_search_scroll(x: DragKind):<1> bool
+fun is_drag_settings_scroll(x: DragKind):<1> bool
+fun is_drag_editor_font_slider(x: DragKind):<1> bool
+fun is_drag_doc_font_slider(x: DragKind):<1> bool
 (* 0 = edit, 1 = read: the session file code. *)
-fun view_mode_code(v: ViewMode): [c:nat | c <= 1] int(c)
+fun view_mode_code(v: ViewMode):<> [c:nat | c <= 1] int(c)
 (* The sort menu row and the preferences file code, 0..5 in the order of the datatype. *)
-fun tree_sort_code(s: TreeSort): [c:nat | c <= 5] int(c)
+fun tree_sort_code(s: TreeSort):<> [c:nat | c <= 5] int(c)
 (* A code outside 0..5 is the first order. *)
-fun tree_sort_of_code(n: int): TreeSort
+fun tree_sort_of_code(n: int):<> TreeSort
 
 (* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT; line_h is the font's line height (font_line_h), a
    screen coordinate, so the bars are too. *)
 typedef ChromeTopH = [h:int | h >= 40; h <= PX_MAX + 14] int(h)
 typedef ChromeHdrH = [h:int | h >= 32; h <= PX_MAX + 8] int(h)
 
-fun chrome_topbar_h(line_h: PxNat): ChromeTopH
-fun chrome_hdr_h(line_h: PxNat): ChromeHdrH
+fun chrome_topbar_h(line_h: PxNat):<> ChromeTopH
+fun chrome_hdr_h(line_h: PxNat):<> ChromeHdrH
 
 macdef UI_SIDEBAR_WIDTH = 280
 macdef UI_SIDEBAR_MIN_WIDTH = 160
