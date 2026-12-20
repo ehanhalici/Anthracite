@@ -234,6 +234,14 @@ class Rules(unittest.TestCase):
         arm = "val n = case+ r of | ~ParseRejected(e) => 0 | ~ParseOk(v) => v\n"
         self.assertEqual(mods(arm, "ATS036"), ["src/zz"])
         self.assertEqual(mods(arm.replace("ParseRejected", "ParseMissing"), "ATS036"), [])
+        # A release function (*_free) answers () for an error constructor: nothing to release, not counted.
+        free = "implement read_free(r) =\n    case+ r of\n    | ~ReadOk(b) => buf_free(b)\n    | ~ReadRejected(e) => ()\n"
+        self.assertEqual(mods(free, "ATS036"), [])
+        # Only the () arm of a release function: a value it answers still counts, and so does () outside one.
+        self.assertEqual(mods(free.replace("=> ()", "=> false"), "ATS036"), ["src/zz"])
+        self.assertEqual(mods(free.replace("read_free", "read_drop"), "ATS036"), ["src/zz"])
+        self.assertEqual(mods(free + "fn other(r: R): void =\n    case+ r of\n    | ParseRejected(e) => ()\n",
+                              "ATS036"), ["src/zz"])
         self.assertEqual(mods("val _ = parse(b)\n", "ATS036", path="tests/zz/a.dats"), [])
         self.assertEqual(mods("val n = nat_ix(x)\n", "ATS036", path="src/airlock.sats"), [])
 

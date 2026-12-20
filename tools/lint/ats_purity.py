@@ -845,8 +845,33 @@ CONSTANT_ARM = re.compile(r"\b([A-Z]\w*)\s*(?:\([^()]*\))?\s*=>\s*(?:~?\d+[uUlL]
 ERROR_NAME = re.compile(r"Rejected|Overflow|Error|Failed|Invalid|Exhausted")
 
 
+# A release function (its name ends in _free: text_file_free, file_read_free ...) consumes a value and
+# gives its memory back; an error constructor it meets has nothing to release, so its arm answers ().
+# That arm drops no signal: the destructor does not handle the error, the place that produced the
+# error did. Only that arm is exempt: an error arm of a release function that answers a value (false,
+# 0, ~1) still counts. The body is the text from the `implement` / `fun` / `fn` of the name to the next
+# declaration at column 0 (user decision 2026-12-20).
+RELEASE_HEAD = re.compile(r"(?m)^(?:implement|fun|fn|fnx)\s+(?:\{[^{}]*\}\s*)*[A-Za-z_]\w*_free\b")
+DECLARATION_START = re.compile(r"(?m)^(?:implement|primplement|fun|fn|fnx|prfun|prfn|and|val|var|extern|typedef|"
+                               r"vtypedef|datatype|datavtype|dataprop|dataview|staload|macdef|local|absvtype|"
+                               r"abstype|stadef|overload|#)\b")
+
+
+def release_bodies(code: str) -> list:
+    """The (start, end) offsets of the bodies of the release functions of code."""
+    spans = []
+    for m in RELEASE_HEAD.finditer(code):
+        nxt = DECLARATION_START.search(code, m.end())
+        spans.append((m.start(), nxt.start() if nxt else len(code)))
+    return spans
+
+
 def error_to_constant(src: Source) -> list:
-    return [m for m in CONSTANT_ARM.finditer(src.code) if ERROR_NAME.search(m.group(1))]
+    arms = [m for m in CONSTANT_ARM.finditer(src.code) if ERROR_NAME.search(m.group(1))]
+    bodies = release_bodies(src.code)
+    return [m for m in arms
+            if not (m.group(0).split("=>", 1)[1].strip() == "()"
+                    and any(start <= m.start() < end for start, end in bodies))]
 
 
 @dataclasses.dataclass(frozen=True)
