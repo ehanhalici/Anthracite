@@ -293,7 +293,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
 "src/data_font/resources" = 1
-"src/ui_workspace/application" = 1
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
@@ -343,7 +342,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text/span" = 1
 "src/effect" = 6
 "src/ingress" = 1
-"src/ui_workspace/application" = 3
+"src/ui_workspace/application" = 2
 
 # ATS038: fun/fn declarations of the pure core without an effect annotation (:<> when pure, else the
 # effects named, :<!wrt> ...). ATS2 checks a declared effect set, so the annotation is the proof.

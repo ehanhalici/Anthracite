@@ -528,7 +528,7 @@ fun handle_down_tab_bar_selection{n:nat}(
     tab_x0: int,
     bx: int,
     w: PxPos,
-    ti: &int >> _,
+    ti: &intGte(~1) >> _,
     close: &bool >> _
 ): void = let
     val onbar = is_zone_topbar(hit.zone)

@@ -336,7 +336,7 @@ fun tab_hit_run(
     x: Px,
     filter: int,
     tab_pane: !Buf,
-    out_ti: &int >> _,
+    out_ti: &intGte(~1) >> _,
     out_close: &bool >> _
 ):<1> void
 (* The tab index under x, or the one value below zero when no tab is there. *)

@@ -455,26 +455,13 @@ in
     app_motion_rest(pf | a, f, r, m, w, rest)
 end
 
-fun is_press(ev: !Event): bool =
-    case+ ev of
-    | EvKey(_) => true
-    | EvText(_, _) => true
-    | EvButton(press, _) => (
-            case+ press of
-            | Pressed() => true
-            | Released() => false
-        )
-    | EvNone() => false
-    | EvClose() => false
-    | EvExpose() => false
-    | EvResize(_, _) => false
-    | EvMotion(_) => false
-    | EvWheel(_) => false
-    | EvSelRequest(_) => false
-    | EvPaste(_) => false
-    | EvSelLost() => false
-    | EvSignalExit() => false
-    | EvRejected(_) => false
+(* A key (with or without text) or a pressed button: ingress names the event's kind once
+   (ingress_event_kind), as the loop's repaint does. *)
+fun is_press(ev: !Event): bool = let
+    val k = ingress_event_kind(ev)
+in
+    is_kind_ev(k, KindKey) orelse is_kind_ev(k, KindDown)
+end
 
 (* The event's time: what it starts (a flash, a double click) is timed from here. *)
 fun app_event_now(pf: !Ingress | a: !App): void =

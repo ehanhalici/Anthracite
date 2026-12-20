@@ -87,7 +87,8 @@ fun on_down_tabs(
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     val idx = pane_of(s.focus, s.active, s.righti)
-    var ti: int = ~1
+    (* the tab under the press, ~1 when there is none (tab_hit_run) *)
+    var ti: intGte(~1) = ~1
     var close: bool = false
     val tx0 = topbar_tabs_x0(s)
     val mode_bx = topbar_mode_btn_x(w, s.modew)
