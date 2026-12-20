@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef DECODE_BMP_BUFFER_INITIAL_BYTES = 4
@@ -22,29 +23,27 @@ macdef BMP_SIDE_MAX_VALUE = 8192
 
 (* A 24-bit row of BMP_SIDE_MAX pixels padded to 4 bytes is at most 3 * BMP_SIDE_MAX + 3 bytes. *)
 stadef BMP_STRIDE_MAX = 24579
-(* The first byte of any row: the pixel offset (a size, within the file) plus the last row's start. *)
-stadef BMP_ROW_START_MAX = SZ_MAX + BMP_SIDE_MAX * BMP_STRIDE_MAX
+(* The bytes of all rows: BMP_SIDE_MAX rows of BMP_STRIDE_MAX bytes (a size). *)
+stadef BMP_AREA_MAX = BMP_SIDE_MAX * BMP_STRIDE_MAX
 
-(* The decoder works on an owned copy of the input whose capacity is at least
-   BMP_HEADER_PAD_BYTES; the bytes the copy adds are 0, which is what the
-   original out-of-capacity reads returned. Header words are therefore proven. *)
+(* The header is read from a copy of the file's first BMP_HEADER_PAD_BYTES bytes; a byte at or past
+   the file's capacity is 0, which is what the original out-of-capacity reads returned. Header
+   words are therefore proven. *)
 stadef BMP_HEADER_PAD_BYTES = 64
 
 macdef BMP_HEADER_PAD_VALUE = 64
 
-(* A copy of the borrowed file: capacity max(capacity, BMP_HEADER_PAD_BYTES), the same length and
-   bytes, the rest zero. The capacity is a static fact of the result. *)
-fn bmp_pad_copy{m:nat}(src: !BufN(m)):<1> [n:nat | n >= BMP_HEADER_PAD_BYTES] BufN(n) = let
+(* The first BMP_HEADER_PAD_BYTES bytes of the borrowed file, the bytes past its capacity zero. *)
+fn bmp_header_copy{m:nat}(src: !BufN(m)):<1> BufN(BMP_HEADER_PAD_BYTES) = let
     val cap = bufn_capacity(src)
-    val room = (
+    val k = (
         if cap >= BMP_HEADER_PAD_VALUE then
-            cap
-        else
             BMP_HEADER_PAD_VALUE
-    ): [r:int | r >= BMP_HEADER_PAD_BYTES; r >= m; r <= SZ_MAX] int(r)
-    val d = bufn_make(room)
-    val () = bufn_copy(d, 0, src, 0, cap)
-    val () = bufn_set_len(d, bufn_len(src))
+        else
+            cap
+    ): [k:nat | k <= BMP_HEADER_PAD_BYTES; k <= m] int(k)
+    val d = bufn_make(BMP_HEADER_PAD_VALUE)
+    val () = bufn_copy(d, 0, src, 0, k)
 in
     d
 end
@@ -65,37 +64,15 @@ in
         + 16777216 * signed_top
 end
 
-(* The row of w 24-bit pixels padded to a multiple of 4 bytes: 4 * ceil(3w / 4). *)
-fn bmp_stride{w:nat | w <= BMP_SIDE_MAX}(w: int(w)):<> [s:nat | s <= BMP_STRIDE_MAX] int(s) =
-    4 * ((3 * w + 3) / 4)
+(* The row of w 24-bit pixels padded to a multiple of 4 bytes: 4 * ceil(3w / 4), so it holds the
+   3w pixel bytes. *)
+fn bmp_stride{w:pos | w <= BMP_SIDE_MAX}(
+    w: int(w)
+):<> [s:pos | 3 * w <= s; s <= BMP_STRIDE_MAX] int(s) = 4 * ((3 * w + 3) / 4)
 
-#include "data_image/byte_or_zero.hats"
-
-(* Pixel x of the row at p0: p0 + 3x + 2 stays below p0 + 3w, which fits an int. *)
-fun bmp_row_slow
+fun bmp_row
     {n:nat}
-    {p0,w:nat | w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}
-    {x:nat | x <= w}
-    .<w-x>.
-(src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)):<1> void =
-    if x >= w then
-        ()
-    else let
-        val p = p0 + 3 * x
-        val () = append_rgba_pixel(
-            dst,
-            byte_or_zero(src, p + 2),
-            byte_or_zero(src, p + 1),
-            byte_or_zero(src, p),
-            255
-        )
-    in
-        bmp_row_slow(src, dst, p0, w, x + 1)
-    end
-
-fun bmp_row_fast
-    {n:nat}
-    {p0,w:nat | p0 + 3 * w <= n; w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}
+    {p0,w:nat | p0 + 3 * w <= n; w <= BMP_SIDE_MAX; p0 <= BMP_AREA_MAX}
     {x:nat | x <= w}
     .<w-x>.
 (src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)):<1> void =
@@ -110,20 +87,8 @@ fun bmp_row_fast
             255
         )
     in
-        bmp_row_fast(src, dst, p0, w, x + 1)
+        bmp_row(src, dst, p0, w, x + 1)
     end
-
-(* One span check per row: the 3 * w bytes at p0. *)
-fn bmp_row{n:nat}{p0,w:nat | w <= BMP_SIDE_MAX; p0 <= BMP_ROW_START_MAX}(
-    src: !BufN(n),
-    dst: &Buf >> _,
-    p0: int(p0),
-    w: int(w)
-):<1> void =
-    if p0 + 3 * w <= bufn_capacity(src) then
-        bmp_row_fast(src, dst, p0, w, 0)
-    else
-        bmp_row_slow(src, dst, p0, w, 0)
 
 (* The order the rows are stored in: a positive height is a bottom-up file. *)
 datatype BmpRowOrder =
@@ -140,21 +105,38 @@ fn bmp_source_row{h:pos}{y:nat | y < h}(
     | BottomUp() => h - 1 - y
     | TopDown() => y
 
-(* Row y of h; its first byte is off + srcy * stride, a variable-by-variable
-   product bounded by BMP_SIDE_MAX * BMP_STRIDE_MAX through arith_mul_bounded. *)
+(* x of w pixels of a row that lies wholly past the file's capacity: every byte is 0, which is what
+   the original out-of-capacity reads returned, so each pixel is black and opaque. *)
+fun bmp_row_zero{w:nat | w <= BMP_SIDE_MAX}{x:nat | x <= w} .<w-x>. (
+    dst: &Buf >> _,
+    w: int(w),
+    x: int(x)
+):<1> void =
+    if x >= w then
+        ()
+    else let
+        val () = append_rgba_pixel(dst, 0, 0, 0, 255)
+    in
+        bmp_row_zero(dst, w, x + 1)
+    end
+
+(* Row y of h. The first r file rows are in the rows' bytes: a row's first byte is srcy * stride,
+   a variable-by-variable product bounded by BMP_AREA_MAX through arith_mul_bounded, and it ends
+   within r * stride (row_fit), so every pixel read is proven. A file row at or past r starts at
+   or past the bytes the file holds, so it is a row of zero bytes. *)
 fun bmp_rows
     {n:nat}
-    {w,h:nat | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}
-    {s:nat | s <= BMP_STRIDE_MAX}
-    {o:nat | o <= SZ_MAX}
+    {w,h,r:nat | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX; r <= h}
+    {s:nat | 3 * w <= s; s <= BMP_STRIDE_MAX}
+    {a:nat | a <= n}
     {y:nat | y <= h}
     .<h-y>.
 (
-    src: !BufN(n),
+    pfa: MUL(r, s, a) | rows: !BufN(n),
     dst: &Buf >> _,
     w: int(w),
     h: int(h),
-    off: int(o),
+    r: int(r),
     stride: int(s),
     order: BmpRowOrder,
     y: int(y)
@@ -163,11 +145,18 @@ fun bmp_rows
         ()
     else let
         val srcy = bmp_source_row(order, h, y)
-        val (pf | row) = arith_mul_bounded{BMP_SIDE_MAX,BMP_STRIDE_MAX}(srcy, stride)
-        prval () = mul_nat_nat_nat(pf)
-        val () = bmp_row(src, dst, off + row, w)
+        val () = (
+            if srcy < r then let
+                val (pf | row) = arith_mul_bounded{BMP_SIDE_MAX,BMP_STRIDE_MAX}(srcy, stride)
+                prval () = mul_nat_nat_nat(pf)
+                prval () = row_fit(pfa, pf)
+            in
+                bmp_row(rows, dst, row, w, 0)
+            end else
+                bmp_row_zero(dst, w, 0)
+        )
     in
-        bmp_rows(src, dst, w, h, off, stride, order, y + 1)
+        bmp_rows(pfa | rows, dst, w, h, r, stride, order, y + 1)
     end
 
 (* w * h pixels of 4 bytes: the product is bounded by BMP_SIDE_MAX^2, and positive. *)
@@ -185,28 +174,72 @@ end
 fn bmp_rejected():<1> Decoded =
     DecodedRejectedFor(LineBmpHeader(), buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES))
 
-(* An accepted header: every bound the row arithmetic needs is a static fact. *)
-fn bmp_decode_fit{n:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat | o <= SZ_MAX}(
-    src: !BufN(n),
+(* The k bytes the rows can take from the file at off: what lies below its capacity, at most a.
+   A row byte at or past the capacity stays 0, which is what the original out-of-capacity reads
+   returned. *)
+fn bmp_rows_available{m:nat}{o:nat | o <= m}{a:nat}(
+    src: !BufN(m),
+    off: int(o),
+    a: int(a)
+):<> [k:nat | k <= a; o + k <= m] int(k) = let
+    val tail = bufn_capacity(src) - off
+in
+    (* clamp: the file holds tail bytes past off; the rows take at most a of them. *)
+    if tail >= a then a else tail
+end
+
+(* The file rows that hold any of the k available bytes: ceil(k / stride), at most h. *)
+fn bmp_rows_held{h,s:pos | h <= BMP_SIDE_MAX; s <= BMP_STRIDE_MAX}{k:nat | k <= BMP_AREA_MAX}(
+    h: int(h),
+    stride: int(s),
+    k: int(k)
+):<> [r:nat | r <= h] int(r) = let
+    val q = quotient(k + stride - 1, stride)
+in
+    (* clamp: k <= h * stride, so q <= h; the bound is kept as a fact by the comparison. *)
+    if q >= h then h else q
+end
+
+(* An accepted header: every bound the row arithmetic needs is a static fact. The r file rows that
+   hold any byte of the file are copied once into a buffer of r * stride bytes (zero past the
+   file's capacity), so no row needs a check of its own and the buffer is never larger than the
+   file plus one row; the rows past r are zero rows. *)
+fn bmp_decode_fit{m:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat | o <= m}(
+    src: !BufN(m),
     w: int(w),
     h: int(h),
     off: int(o),
     order: BmpRowOrder
 ):<1> Decoded = let
+    val stride = bmp_stride(w)
+    val (pfh | area) = arith_mul_bounded{BMP_SIDE_MAX,BMP_STRIDE_MAX}(h, stride)
+    prval () = mul_pos_pos_pos(pfh)
+    val [k:int] k = bmp_rows_available(src, off, area)
+    val r = bmp_rows_held(h, stride, k)
+    val [a:int] (pfa | held) = arith_mul_bounded{BMP_SIDE_MAX,BMP_STRIDE_MAX}(r, stride)
+    prval () = mul_nat_nat_nat(pfa)
+    val rows = bufn_make(held + 1)
+    (* clamp: k <= r * stride whenever r = ceil(k / stride); the copy takes no more than held. *)
+    val take = (if k >= held then held else k): [t:nat | t <= k; t <= a] int(t)
+    val () = bufn_copy(rows, 0, src, off, take)
     var dst = buf_make(bmp_pixel_bytes(w, h))
-    val () = bmp_rows(src, dst, w, h, off, bmp_stride(w), order, 0)
+    val () = bmp_rows(pfa | rows, dst, w, h, r, stride, order, 0)
+    val () = bufn_free(rows)
 in
     DecodedPixels(w, h, dst)
 end
 
 (* Gate, last step: the pixel offset lies within the file (so it is a size), the bit depth is 24
    and the compression is none. *)
-fn bmp_gate_offset
-    {n:nat | n >= BMP_HEADER_PAD_BYTES}
-    {w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}
-(src: !BufN(n), w: int(w), h: int(h), order: BmpRowOrder):<1> Decoded = let
-    val off = hdr_le32(src, 10)
-    val read_bits = hdr_byte(src, 28) + 256 * hdr_byte(src, 29)
+fn bmp_gate_offset{m:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}(
+    hdr: !BufN(BMP_HEADER_PAD_BYTES),
+    src: !BufN(m),
+    w: int(w),
+    h: int(h),
+    order: BmpRowOrder
+):<1> Decoded = let
+    val off = hdr_le32(hdr, 10)
+    val read_bits = hdr_byte(hdr, 28) + 256 * hdr_byte(hdr, 29)
 in
     if off < 0 then
         bmp_rejected()
@@ -214,7 +247,7 @@ in
         bmp_rejected()
     else if read_bits <> 24 then
         bmp_rejected()
-    else if hdr_le32(src, 30) <> 0 then
+    else if hdr_le32(hdr, 30) <> 0 then
         bmp_rejected()
     else
         bmp_decode_fit(src, w, h, off, order)
@@ -222,44 +255,45 @@ end
 
 (* Gate, second step: the height is a nonzero size within the bound; its sign is the row order.
    The magnitude of a negative height is taken after its bound is known (INT_MIN is rejected). *)
-fn bmp_gate_height{n:nat | n >= BMP_HEADER_PAD_BYTES}{w:pos | w <= BMP_SIDE_MAX}(
-    src: !BufN(n),
+fn bmp_gate_height{m:nat}{w:pos | w <= BMP_SIDE_MAX}(
+    hdr: !BufN(BMP_HEADER_PAD_BYTES),
+    src: !BufN(m),
     w: int(w)
 ):<1> Decoded = let
-    val h0 = hdr_le32(src, 22)
+    val h0 = hdr_le32(hdr, 22)
 in
     if h0 > 0 then (
         if h0 > BMP_SIDE_MAX_VALUE then
             bmp_rejected()
         else
-            bmp_gate_offset(src, w, h0, BottomUp())
+            bmp_gate_offset(hdr, src, w, h0, BottomUp())
     ) else if h0 < 0 then (
         if h0 < ~8192 then
             bmp_rejected()
         else
-            bmp_gate_offset(src, w, ~h0, TopDown())
+            bmp_gate_offset(hdr, src, w, ~h0, TopDown())
     ) else
         bmp_rejected()
 end
 
 (* Gate, first step: the width is a nonzero size within the bound. *)
-fn decode_bmp_bn{n:nat | n >= BMP_HEADER_PAD_BYTES}(src: !BufN(n)):<1> Decoded = let
-    val w = hdr_le32(src, 18)
+fn decode_bmp_bn{m:nat}(hdr: !BufN(BMP_HEADER_PAD_BYTES), src: !BufN(m)):<1> Decoded = let
+    val w = hdr_le32(hdr, 18)
 in
     if w <= 0 then
         bmp_rejected()
     else if w > BMP_SIDE_MAX_VALUE then
         bmp_rejected()
     else
-        bmp_gate_height(src, w)
+        bmp_gate_height(hdr, src, w)
 end
 
 implement decode_bmp_sized(src) = let
     val () = buf_index_borrow(src)
-    val cp = bmp_pad_copy(src)
+    val hdr = bmp_header_copy(src)
+    val res = decode_bmp_bn(hdr, src)
+    val () = bufn_free(hdr)
     val () = buf_unindex_borrow(src)
-    val res = decode_bmp_bn(cp)
-    val () = bufn_free(cp)
 in
     res
 end

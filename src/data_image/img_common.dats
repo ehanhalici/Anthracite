@@ -8,6 +8,15 @@ staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
 staload "data_image/img_common.sats"
 
+primplement row_fit{h,w,a,y,rb}(pf, pfy) = let
+    prval pf1 = mul_add_const{1}(pfy)
+    prval pfv = mul_make{h - (y + 1),w}()
+    prval () = mul_nat_nat_nat(pfv)
+    prval pfs = mul_distribute2(pf1, pfv)
+    prval () = mul_isfun(pf, pfs)
+in
+end
+
 implement append_rgba_pixel(b, r, g, bl, a) = let
     val () = buf_push(b, r)
     val () = buf_push(b, g)

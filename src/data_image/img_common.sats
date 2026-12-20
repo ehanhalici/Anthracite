@@ -5,6 +5,13 @@ staload "foundation/arith.sats"
    most this (the BMP, PNG and JPEG gates admit no more), so width * height * 4 fits a size. *)
 stadef IMAGE_SIDE_MAX = 8192
 
+(* A row of the product h * w that starts at rb = y * w, with y < h, ends within it (the resize
+   rows and the BMP pixel rows). *)
+prfun row_fit{h,w,a,y,rb:int | 0 <= y; y < h; 0 <= w}(
+    pf: MUL(h, w, a),
+    pfy: MUL(y, w, rb)
+): [rb + w <= a] void
+
 (* The reason a rejection is logged with (decode_reject_line): a BMP header field or a PNG stream.
    A JPEG and an unknown format are rejected without a line. *)
 datatype RejectLine =

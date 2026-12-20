@@ -309,7 +309,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/layout" = 2
 "src/data_font/glyph/run" = 2
 "src/data_font/text" = 3
-"src/data_image" = 2
+"src/data_image" = 1
 "src/data_text/grapheme" = 1
 "src/ui_workspace/common" = 1
 

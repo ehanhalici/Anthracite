@@ -233,21 +233,6 @@ in
     q
 end
 
-(* A row of the product h * w that starts at rb = y * w, with y < h, ends within it. *)
-extern prfun row_fit{h,w,a,y,rb:int | 0 <= y; y < h; 0 <= w}(
-    pf: MUL(h, w, a),
-    pfy: MUL(y, w, rb)
-): [rb + w <= a] void
-
-primplement row_fit{h,w,a,y,rb}(pf, pfy) = let
-    prval pf1 = mul_add_const{1}(pfy)
-    prval pfv = mul_make{h - (y + 1),w}()
-    prval () = mul_nat_nat_nat(pfv)
-    prval pfs = mul_distribute2(pf1, pfv)
-    prval () = mul_isfun(pf, pfs)
-in
-end
-
 (* The pixels x.. of one target row: the bytes at 4 * (dr + x) are the source bytes at
    4 * (sr + x * sw / tw). *)
 fun resize_row
