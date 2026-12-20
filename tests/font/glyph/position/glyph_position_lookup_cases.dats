@@ -2,10 +2,13 @@
 #include "support/test_errors.hats"
 staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 
-(* The capacity divides its byte budget by GLYPH_POSITION_LOOKUP_FRAME_BYTES, a constant: it is the
-   size of the frame, so a change of the layout breaks this and the constant is updated. *)
+(* The capacity divides its byte budget by GLYPH_POSITION_LOOKUP_FRAME_BYTES and charges each node
+   GLYPH_POSITION_BYTES, constants: they are the sizes of the frame and of a glyph position, so a
+   change of a layout breaks this and the constant is updated. *)
 fun frame_layout(): Nat =
-    if sizeof<GlyphPositionLookupGraphFrame> = i2sz(GLYPH_POSITION_LOOKUP_FRAME_BYTES) then
+    if sizeof<GlyphPositionLookupGraphFrame> = i2sz(GLYPH_POSITION_LOOKUP_FRAME_BYTES)
+        andalso sizeof<GlyphPosition> = i2sz(GLYPH_POSITION_BYTES)
+    then
         0
     else
         1

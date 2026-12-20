@@ -7,14 +7,38 @@ staload "mem.sats"
 fn atleast{n,w:nat}(wanted: int(w), old: int(n)):<> [m:nat | m >= n] int(m) =
     if wanted >= old then wanted else old
 
-fn grow(
-    stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
-    needed: int
-):<1> void = let
-    val+ ~GlyphPositionLookupGraphStack(rows, n, maximum) = stack
+(* min(x, max(needed, 2n)) for n < needed <= x: at least needed, so positive. *)
+fn wanted{n,x,d:nat | n < d; d <= x}(
+    count: int(n),
+    maximum: int(x),
+    needed: int(d)
+):<> [w:pos] int(w) = let
     (* clamp: a stack of more than SZ_MAX rows cannot exist, so doubling stops there *)
-    val twice: [t:nat] int(t) = if n <= SZ_MAX_VALUE then n + n else n
-    val size = atleast(airlock_pos(min(maximum, max(needed, twice))), n)
+    val twice = (
+        if count <= SZ_MAX_VALUE then
+            count + count
+        else
+            count
+    ): Nat
+in
+    if needed >= twice then
+        needed
+    else if twice <= maximum then
+        twice
+    else
+        maximum
+end
+
+(* reserve read the stack's n rows and maximum x and found n < needed <= x: the new length
+   wanted is the new length. *)
+fn grow{n,x,d:nat | n < d; d <= x}(
+    stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
+    count: int(n),
+    maximum: int(x),
+    needed: int(d)
+):<1> void = let
+    val+ ~GlyphPositionLookupGraphStack(rows, n, limit) = stack
+    val size = atleast(wanted(count, maximum, needed), n)
     val target = mem_array_grow<GlyphPositionLookupGraphFrame>(
         rows,
         i2sz(n),
@@ -22,18 +46,20 @@ fn grow(
         glyph_position_lookup_graph_empty()
     )
 in
-    stack := GlyphPositionLookupGraphStack(target, size, maximum)
+    stack := GlyphPositionLookupGraphStack(target, size, limit)
 end
 
 implement glyph_position_lookup_graph_stack_reserve(stack, needed) = let
     val+ GlyphPositionLookupGraphStack(rows, n, maximum) = stack
 in
-    if ilt(needed, 0) orelse igt(needed, maximum) then
+    if needed < 0 then
         PositionCapacity()
-    else if ile(needed, n) then
+    else if needed > maximum then
+        PositionCapacity()
+    else if needed <= n then
         PositionReady()
     else let
-        val () = grow(stack, needed)
+        val () = grow(stack, n, maximum, needed)
     in
         PositionReady()
     end

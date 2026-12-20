@@ -11,10 +11,14 @@ fn limits_valid(limits: OtContextLimits):<1> bool =
         andalso ige(limits.look, 0)
         andalso ile(limits.look, WORD16_MAX_VALUE)
 
+(* The smaller of two naturals: at most the second. *)
+fn smaller{a,b:nat}(a: llint(a), b: llint(b)):<> [f:nat | f <= b] llint(f) = if a < b then a else b
+
 (* The byte arithmetic is proven in 64 bits: at most 65535 lookups by 2^28 nodes of a size of
-   an int, so every term lies far inside 64 bits. The quotient is by the constant frame size
-   (GLYPH_POSITION_LOOKUP_FRAME_BYTES, tested against the layout), which the solver knows to be
-   positive. *)
+   an int, so every term lies far inside 64 bits. The node row is the constant GLYPH_POSITION_BYTES
+   and the quotient is by the constant frame size (GLYPH_POSITION_LOOKUP_FRAME_BYTES), both tested
+   against the layout, so the solver knows every term. A budget with room for a frame bounds the
+   cells (12 bytes each) and so the frames by the allocation limit: both are ints. *)
 fn budget{l,u:nat | l <= 65535; u <= 268435456}(
     lookups: llint(l),
     used: int(u),
@@ -28,10 +32,7 @@ fn budget{l,u:nat | l <= 65535; u <= 268435456}(
         llint_add(g1int2int_int_llint(limits.back), g1int2int_int_llint(limits.input)),
         g1int2int_int_llint(limits.look)
     )
-    val [z:int] size = llint_of_any_int(g0uint2int_size_int(sizeof<GlyphPosition>))
-    val row = llint_add(size, 4LL)
-    prval pr = mul_make{u,z + 4}()
-    prval () = arith_mul_bound_lemma{268435456,2147483652}(pr)
+    val row = llint_add(g1int2int_int_llint(GLYPH_POSITION_BYTES), 4LL)
     val cost = llint_add(
         llint_add(
             llint_add(llint_mul(cells, 12LL), llint_mul(lookups, 4LL)),
@@ -47,9 +48,9 @@ in
     else let
         val capacity = llint_ndiv(available, frameBytes)
         val more = llint_add(cells, 1LL)
-        val frames: llint = if capacity < more then capacity else more
+        val frames = smaller(capacity, more)
     in
-        @{status = PositionReady(), cells = airlock_i32(cells), frames = airlock_i32(frames)}
+        @{status = PositionReady(), cells = int_of_llint(cells), frames = int_of_llint(frames)}
     end
 end
 

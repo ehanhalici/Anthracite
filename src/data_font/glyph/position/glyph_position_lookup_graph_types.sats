@@ -44,10 +44,10 @@ typedef GlyphPositionLookupGraphFrame = @{
 macdef GLYPH_POSITION_LOOKUP_FRAME_BYTES = 64
 
 datavtype GlyphPositionLookupGraphStack =
-    {n:nat}{l:addr} GlyphPositionLookupGraphStack of (
+    {n:nat}{x:int}{l:addr} GlyphPositionLookupGraphStack of (
         arrayptr(GlyphPositionLookupGraphFrame, l, n),
         int(n),
-        int
+        int(x)
     )
 
 (* The lookup-by-node tables of one pass: l lookups of width w (the used nodes) in row-major cells, c = l*w proven
@@ -76,10 +76,10 @@ prfun glyph_position_lookup_graph_row_fits{r,l,w,o,c:int | 0 <= r; r < l; 0 <= w
     b: MUL(l, w, c)
 ): [o + w <= c] void
 
-typedef GlyphPositionLookupGraphCapacity = @{
+typedef GlyphPositionLookupGraphCapacity = [c,f:nat] @{
     status = GlyphPositionStatus,
-    cells = int,
-    frames = int
+    cells = int(c),
+    frames = int(f)
 }
 
 datatype GlyphPositionLookupGraphEventKind =

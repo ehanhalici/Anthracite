@@ -88,6 +88,9 @@ typedef GlyphPosition = @{
     anchorY = int
 }
 
+(* sizeof<GlyphPosition>: a byte budget divides by it as a constant (the layout test compares them). *)
+macdef GLYPH_POSITION_BYTES = 40
+
 (* head and tail are node ids of the live list, or -1 while the run is empty; nothing below -1 exists. *)
 typedef GlyphRunMeta = @{
     used = Sz,

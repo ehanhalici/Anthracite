@@ -60,10 +60,10 @@ typedef GlyphSubstitutionCounts = @{
 
 (* input is the longest input sequence of the graph, 1 .. 65535, the size of the ligature scratch tables; it is 1
    when the limits are not valid (status is then a reference fault and nothing is allocated). *)
-typedef GlyphSubstitutionCapacity = [k:pos | k <= 65535] @{
+typedef GlyphSubstitutionCapacity = [k:pos | k <= 65535][r,f,t:nat] @{
     status = GlyphPassStatus,
-    rows = int,
-    frames = int,
-    slots = int,
+    rows = int(r),
+    frames = int(f),
+    slots = int(t),
     input = int(k)
 }

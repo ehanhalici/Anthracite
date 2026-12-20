@@ -10,7 +10,7 @@ typedef LimitsRead = [b:bool][k:pos | k <= 65535] @{
 }
 
 fn limits_read(limits: OtContextLimits):<1> LimitsRead = let
-    val input = airlock_int(limits.input)
+    val input = limits.input
 in
     if input < 1 then
         @{valid = false, input = 1}
@@ -32,7 +32,8 @@ end
    them lies far inside 64 bits. A negative rest gives no frame (its quotient by the frame size is
    at most 0), so it is the capacity fault at once. The two quotients by a type's size are by the
    constants GLYPH_SUBSTITUTION_COLUMN_BYTES and GLYPH_SUBSTITUTION_FRAME_BYTES (tested against the
-   layouts), which the solver knows to be positive. *)
+   layouts), which the solver knows to be positive. The rest is at most the allocation limit, so the
+   rows, frames and slots it is divided into are ints. *)
 fn budget{n:nat}(
     needed: int(n),
     limits: OtContextLimits,
@@ -79,9 +80,9 @@ in
         else
             @{
                 status = GlyphPassApplied(),
-                rows = airlock_i32(rows),
-                frames = airlock_i32(frames),
-                slots = airlock_i32(slots),
+                rows = int_of_llint(rows),
+                frames = int_of_llint(frames),
+                slots = int_of_llint(slots),
                 input = input
             }
     end

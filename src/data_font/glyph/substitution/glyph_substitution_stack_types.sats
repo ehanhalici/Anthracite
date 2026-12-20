@@ -29,4 +29,8 @@ typedef GlyphSubstitutionFrame = @{
 macdef GLYPH_SUBSTITUTION_FRAME_BYTES = 80
 
 datavtype GlyphSubstitutionStack =
-    {n:nat}{l:addr} GlyphSubstitutionStack of (arrayptr(GlyphSubstitutionFrame, l, n), int(n), int)
+    {n:nat}{x:int}{l:addr} GlyphSubstitutionStack of (
+        arrayptr(GlyphSubstitutionFrame, l, n),
+        int(n),
+        int(x)
+    )
