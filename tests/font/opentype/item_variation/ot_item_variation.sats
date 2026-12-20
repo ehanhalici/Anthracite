@@ -2,7 +2,7 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
 
 (* The deltas below are signed sums of 16-bit table deltas weighted by region scalars, rounded: an I32 whose
    range follows the font file (a sum of up to 65535 columns of 16-bit deltas, each weighted by a 16.16

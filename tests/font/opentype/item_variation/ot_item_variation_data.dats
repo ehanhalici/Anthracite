@@ -13,8 +13,8 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
-staload "data_font/opentype/tables/ot_item_variation.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation.sats"
 
 fn row_missing():<1> I32 = let
     val () = println!("event=item_var_delta status=rejected reason=row_outside_data")

@@ -11,8 +11,8 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
-staload "data_font/opentype/tables/ot_item_variation.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation.sats"
 
 typedef S16 = [i:int | ~32768 <= i; i <= 32767] int(i)
 

@@ -9,8 +9,8 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
-staload "data_font/opentype/tables/ot_item_variation.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation.sats"
 
 (* The subtable offsets lie inside the span (8 + 4*count <= length): each is a proven read. *)
 fun validate_subtables

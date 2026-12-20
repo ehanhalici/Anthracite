@@ -341,12 +341,12 @@ end
 staload "foundation/int_kinds.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
-staload "data_font/opentype/tables/ot_item_variation.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation.sats"
 staload "foundation/int_kinds.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
-staload "data_font/opentype/tables/ot_item_variation_types.sats"
+staload "font/opentype/item_variation/ot_item_variation_types.sats"
 
 (* The tests hold plain buffers: each face indexes them for the call. *)
 fun ot_features_validate_t(b: !Buf, info: OtLayoutInfo): Option_vt(OtError) = let
