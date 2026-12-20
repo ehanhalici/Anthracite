@@ -44,6 +44,22 @@ fn report_print(x: WorkReport):<1> void =
             " value=",
             v
         )
+    | ~ReportSpanBaseDirection() =>
+        println!("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
+    | ~ReportSpanShaping(code, detail, start, finish, script) => println!(
+            "event=native_span_shaping reason_code=",
+            code,
+            " detail=",
+            detail,
+            " source_start=",
+            start,
+            " source_end=",
+            finish,
+            " script=",
+            script
+        )
+    | ~ReportSpanCoverage(scalar) => println!("event=native_span_coverage first_scalar=", scalar)
+    | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

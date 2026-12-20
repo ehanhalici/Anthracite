@@ -63,6 +63,8 @@ fun shape_line(
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
     val count = if complete then row_total(out) else ~1
     val () = visual_shaped_add(f, shaped, input.line, input.a, out, 0, count, paragraph)
+    (* The shaping reports (native_span lines) are logged where the line was shaped. *)
+    val () = font_work_publish(f)
 in
     buf_free(out)
 end
@@ -112,6 +114,7 @@ fun built_rows{nD1,tD1:nat}(
     val previous = visual_projection_make(d, key, notes2)
     val () = work_reports_print(notes2)
     val () = visual_wrap_carry(f, d, rows, previous)
+    val () = font_work_publish(f)
     val () = visual_rows_dispose(previous)
     var shaped = visual_shaped_make(doc_nlines(d))
     var cur: int = 0
@@ -119,6 +122,7 @@ fun built_rows{nD1,tD1:nat}(
     val () = shape_pending(doc_nlines(d), f, d, rows, 0, cur, scratch, shaped)
     val () = buf_free(scratch)
     val wrapped = visual_wrap_apply(f, d, rows, shaped)
+    val () = font_work_publish(f)
     val () = visual_shaped_dispose(shaped)
     val () = println!("wrapped lines=", wrapped.count, " pending=", visual_rows_pending(rows))
 in
