@@ -434,10 +434,10 @@ end
 (* The C live count is never negative; a negative read is a broken producer, logged as
    event=int_range and read as 0. *)
 implement mem_live() = let
-    val v = llint_of_any_int(thread_stats_live())
+    val v = thread_stats_live()
 in
-    if v >= 0LL then
-        int_of_llint(v)
+    if v >= 0 then
+        v
     else let
         val () = println!("event=int_range status=rejected op=mem_live value=", v)
     in

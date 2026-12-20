@@ -32,7 +32,9 @@ fun thread_stats_freed(n: int):<!ntm,!ref,!wrt> void = "ext#anth_mem_freed"
    Buf allocation counters (allocs, frees, PERF_ALLOC_CALLS and PERF_ALLOC_BYTES), so the
    performance budgets keep measuring Buf allocations. *)
 fun thread_stats_release(n: int):<!ntm,!ref,!wrt> void
-fun thread_stats_live():<!ntm,!ref,!wrt> int = "ext#anth_mem_live"
+(* The calling thread's live bytes, held to the int range: typed where the row words are read, so a
+   reader handles a negative count (a broken producer) on its own branch, with no range gate. *)
+fun thread_stats_live():<!ntm,!ref,!wrt> [v:int | ~2147483648 <= v; v <= 2147483647] int(v) = "ext#anth_mem_live"
 fun thread_stats_live_total():<!ref> llint = "ext#anth_stats_live_bytes"
 (* The monotonic clock as an Instant, for the kernel's own telemetry and pacing (the phase timers
    here, the worker pool's busy time, load window and jitter seed); the core reads time only
