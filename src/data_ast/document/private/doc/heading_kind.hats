@@ -35,7 +35,7 @@ implement task_mark_byte(m) =
 
 implement is_kind(k, expect) = ieq(kind_code(k), kind_code(expect))
 
-fun style_bit(k: NodeKind):<1> int =
+fun style_bit(k: NodeKind):<1> StyleBits =
     if is_kind(k, KBold) then
         STYLE_BOLD
     else if is_kind(k, KItalic) then
@@ -66,35 +66,70 @@ fn land_not_int(a: int, b: int):<> int =
 
 fun iand(a: int, n: int):<1> int = anth_iand(a, n)
 
+(* The or of two style sets, or the error that it fell outside a set (bits 0 then). *)
+typedef StyleOr = [b:bool][v:nat | v < STYLE_BITS_LIMIT; b || v == 0] @{
+    fits = bool(b),
+    bits = int(v)
+}
+
+(* The or of two style sets: the g0 or of their bits, indexed once as the 32-bit int it is
+   (llint_of_any_int) and checked against the set's range. The solver does not see that an or of
+   two sets below STYLE_BITS_LIMIT (a power of two) stays below it, so the check returns the
+   outside case as an error the caller handles. *)
+fn bits_or(a: StyleBits, b: StyleBits):<> StyleOr = let
+    val r = int_of_llint(llint_of_any_int(lor_int(a, b)))
+in
+    if r >= 0 then
+        if r < 8192 then
+            @{fits = true, bits = r}
+        else
+            @{fits = false, bits = 0}
+    else
+        @{fits = false, bits = 0}
+end
+
+(* The union of two style sets; an or outside a set (bits_or's error) adds nothing to a. *)
+fn style_join(a: StyleBits, b: StyleBits):<> StyleBits =
+    case+ bits_or(a, b) of
+    | @{fits = true, bits = s} => s
+    | @{fits = false, bits = _} => a
+
 (* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
    footnote marker (a superscript). *)
-fun flag_style_bit(fl: int, flag: int, bit: int):<1> int = if iand(fl, flag) != 0 then bit else 0
+fun flag_style_bit(fl: int, flag: int, bit: StyleBits):<1> StyleBits =
+    if iand(fl, flag) != 0 then bit else 0
 
-fun flag_style(fl: int):<1> int =
-    lor_int(
-        lor_int(
+fun flag_style(fl: int):<1> StyleBits =
+    style_join(
+        style_join(
             flag_style_bit(fl, FL_UNDERLINE, STYLE_UNDER),
             flag_style_bit(fl, FL_KBD, STYLE_CODE)
         ),
-        lor_int(flag_style_bit(fl, FL_SUB, STYLE_SUB), flag_style_bit(fl, FL_SUP, STYLE_SUP))
+        style_join(flag_style_bit(fl, FL_SUB, STYLE_SUB), flag_style_bit(fl, FL_SUP, STYLE_SUP))
     )
 
-(* The style bits of node c and its ancestors, or'ed into acc: doc_node_add links a node only to an
+(* The error bit of a node's flags. *)
+fun flag_error_style(fl: int):<1> StyleBits = if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0
+
+(* The style bits of node c and its ancestors, joined into acc: doc_node_add links a node only to an
    earlier parent, so the parent index falls each step and c is the measure; a link that does not
    move back ends the climb. *)
-fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (d: !DocOf(n, t), c: int(c), acc: int):<1> int = let
+fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (
+    d: !DocOf(n, t),
+    c: int(c),
+    acc: StyleBits
+):<1> StyleBits = let
     val k = doc_node_kind_at(d, c)
     val fl = doc_node_flags_at(d, c)
-    val bit = lor_int(style_bit(k), flag_style(fl))
-    val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
-    val header_bit = (
+    val bit = style_join(style_bit(k), flag_style(fl))
+    val header_bit: StyleBits = (
         if is_kind(k, KTableRow) andalso iand(fl, FL_HEADER_ROW) != 0 then
             STYLE_BOLD
         else
             0
     )
     val p = doc_node_parent_at(d, c)
-    val n_acc = lor_int(acc, lor_int(bit, lor_int(err_bit, header_bit)))
+    val n_acc = style_join(acc, style_join(bit, style_join(flag_error_style(fl), header_bit)))
 in
     if p < 0 then
         n_acc
@@ -112,14 +147,10 @@ in
     | @{found = false, at = _} => 0
     | @{found = true, at = k} => let
             val self_fl = doc_node_flags_at(d, k)
-            val init_err = (
-                if iand(self_fl, FL_ERROR) != 0 then
-                    STYLE_ERROR
-                else
-                    0
+            val init = style_join(
+                flag_error_style(self_fl),
+                style_join(flag_style(self_fl), style_bit(doc_node_kind_at(d, k)))
             )
-            val init =
-                lor_int(init_err, lor_int(flag_style(self_fl), style_bit(doc_node_kind_at(d, k))))
             val p = doc_node_parent_at(d, k)
         in
             if p < 0 then

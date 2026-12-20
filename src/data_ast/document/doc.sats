@@ -144,9 +144,15 @@ fun is_kind(k: NodeKind, expect: NodeKind):<1> bool
 fun is_delimited_block(k: NodeKind):<1> bool
 fun is_heading(k: NodeKind):<> bool
 fun is_inline(k: NodeKind):<> bool
-(* The style bits of node i (a bit set, 0 for an index outside the table): StoredWord, the bits mean what
-   the STYLE_ masks of the caller say. *)
-fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> StoredWord
+
+(* A set of style bits: the thirteen STYLE_ masks of data_ast/syntax/ast.sats, STYLE_BOLD (1) to
+   STYLE_SUP (4096), so every set lies below 8192. *)
+stadef STYLE_BITS_LIMIT = 8192
+typedef StyleBits = [s:nat | s < STYLE_BITS_LIMIT] int(s)
+
+(* The style bits of node i (0 for an index outside the table); the bits mean what the STYLE_ masks
+   of the caller say. *)
+fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> StyleBits
 
 macdef NF_KIND = 0
 macdef NF_START = 1
