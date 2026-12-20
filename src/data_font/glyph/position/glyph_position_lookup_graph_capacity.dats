@@ -11,8 +11,8 @@ fn limits_valid(limits: OtContextLimits):<1> bool =
         andalso ige(limits.look, 0)
         andalso ile(limits.look, WORD16_MAX_VALUE)
 
-(* The smaller of two naturals: at most the second. *)
-fn smaller{a,b:nat}(a: llint(a), b: llint(b)):<> [f:nat | f <= b] llint(f) = if a < b then a else b
+(* The smaller of two positive counts: positive, at most the second. *)
+fn smaller{a,b:pos}(a: llint(a), b: llint(b)):<> [f:pos | f <= b] llint(f) = if a < b then a else b
 
 (* The byte arithmetic is proven in 64 bits: at most 65535 lookups by 2^28 nodes of a size of
    an int, so every term lies far inside 64 bits. The node row is the constant GLYPH_POSITION_BYTES
@@ -44,7 +44,7 @@ fn budget{l,u:nat | l <= 65535; u <= 268435456}(
     val available = llint_sub(g1int2int_int_llint(GLYPH_ALLOCATION_BYTES_LIMIT), cost)
 in
     if available < frameBytes then
-        @{status = PositionCapacity(), cells = 0, frames = 0}
+        @{status = PositionCapacity(), cells = 0, frames = 1}
     else let
         val capacity = llint_ndiv(available, frameBytes)
         val more = llint_add(cells, 1LL)
@@ -59,13 +59,13 @@ implement glyph_position_lookup_graph_capacity(lookups, meta, limits) = let
     val used = meta.used
 in
     if count < 0LL then
-        @{status = PositionReference(), cells = 0, frames = 0}
+        @{status = PositionReference(), cells = 0, frames = 1}
     else if count > 65535LL then
-        @{status = PositionReference(), cells = 0, frames = 0}
+        @{status = PositionReference(), cells = 0, frames = 1}
     else if used > GLYPH_ALLOCATION_BYTES_LIMIT then
-        @{status = PositionReference(), cells = 0, frames = 0}
+        @{status = PositionReference(), cells = 0, frames = 1}
     else if not(limits_valid(limits)) then
-        @{status = PositionReference(), cells = 0, frames = 0}
+        @{status = PositionReference(), cells = 0, frames = 1}
     else
         budget(count, used, limits)
 end

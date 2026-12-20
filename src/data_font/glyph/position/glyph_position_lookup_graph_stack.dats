@@ -4,7 +4,7 @@ staload "mem.sats"
 #include "foundation/arith_strict.hats"
 
 implement glyph_position_lookup_graph_stack_make(maximum) = let
-    val n = airlock_pos(min(maximum, 64))
+    val n = min(maximum, 64)
 in
     GlyphPositionLookupGraphStack(
         mem_array_make_elt<GlyphPositionLookupGraphFrame>(

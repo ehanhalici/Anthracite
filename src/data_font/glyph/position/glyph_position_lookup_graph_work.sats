@@ -35,7 +35,8 @@ fun glyph_position_lookup_graph_action{i:nat | i < 65535}(
 (* The one gate of a plain index (a lookup id, a sequence, a depth) below a proven bound n: the index, or ~1
    when it is negative or not below n. *)
 fun glyph_position_index_below{n:nat}(n: int(n), index: int):<> [k:int | ~1 <= k; k < n] int(k)
-fun glyph_position_lookup_graph_stack_make(maximum: Int):<1> GlyphPositionLookupGraphStack
+(* The stack starts with min(maximum, 64) frames. *)
+fun glyph_position_lookup_graph_stack_make{m:pos}(maximum: int(m)):<1> GlyphPositionLookupGraphStack
 
 (* A depth outside the stack is reported: get answers the GraphMissing frame (a flat record, no box; read on every
    nested lookup step) and set false; nothing is read or written then. *)

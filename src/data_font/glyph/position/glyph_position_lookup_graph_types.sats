@@ -76,7 +76,9 @@ prfun glyph_position_lookup_graph_row_fits{r,l,w,o,c:int | 0 <= r; r < l; 0 <= w
     b: MUL(l, w, c)
 ): [o + w <= c] void
 
-typedef GlyphPositionLookupGraphCapacity = [c,f:nat] @{
+(* frames is the stack's frame budget, at least one: a refused capacity (status not PositionReady) carries one
+   frame, never allocated. *)
+typedef GlyphPositionLookupGraphCapacity = [c:nat][f:pos] @{
     status = GlyphPositionStatus,
     cells = int(c),
     frames = int(f)
