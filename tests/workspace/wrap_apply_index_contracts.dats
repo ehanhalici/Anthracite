@@ -37,6 +37,8 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "support/test_os_airlock.sats"
 
 #define FONT_PIXELS 16
@@ -264,8 +266,12 @@ end
 
 fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = let
     val key = visual_layout_key(f, d, WIDTH_PIXELS, mode)
-    var rows = visual_projection_make(d, key)
-    val previous = visual_projection_make(d, key)
+    var notes1: WorkReports
+    var rows = visual_projection_make(d, key, notes1)
+    val () = work_reports_print(notes1)
+    var notes2: WorkReports
+    val previous = visual_projection_make(d, key, notes2)
+    val () = work_reports_print(notes2)
     val () = visual_wrap_carry(f, d, rows, previous)
     val () = visual_rows_dispose(previous)
     var first = first_half(f, d, rows)

@@ -72,6 +72,9 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportRowsFull() => ()
     | ~ReportBrokenRow(v) => ()
     | ~ReportShapedRefused(reason, line) => ()
+    | ~ReportLineOutsideTable(line) => ()
+    | ~ReportWrapStartNegative(v) => ()
+    | ~ReportNegativePosition(what, v) => ()
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =
     case+ xs of

@@ -2,6 +2,7 @@ staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
@@ -129,7 +130,13 @@ fun visual_layout_key{nD1,tD1:nat}(
     width: PxNat,
     mode: ViewMode
 ):<1> VisualKey
-fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey):<1> VisualRows
+(* The rows of d projected under key; notes holds what the projection rejected, in the order met
+   (the caller hands it to its Font with font_report, or logs it, core_runtime/work_publish.sats). *)
+fun visual_projection_make{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    key: VisualKey,
+    notes: &WorkReports? >> WorkReports
+):<1> VisualRows
 fun visual_wrap_fill{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,

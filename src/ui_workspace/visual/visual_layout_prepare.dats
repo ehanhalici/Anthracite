@@ -7,6 +7,7 @@
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
 staload "foundation/pixel.sats"
+staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -154,6 +155,16 @@ in
         doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
 end
 
+(* The reports, in their order, handed to f (each one after those already on it). *)
+fun reports_to_font{n:nat} .<n>. (f: !Font, xs: WorkReportList(n)):<1> void =
+    case+ xs of
+    | ~WorkReportsNil() => ()
+    | ~WorkReportsCons(x, rest) => let
+            val () = font_report(f, x)
+        in
+            reports_to_font(f, rest)
+        end
+
 fn fresh{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -163,7 +174,9 @@ fn fresh{nD1,tD1:nat}(
     fill: RowsFill
 ):<1> void = let
     val build = next_build()
-    var rows = visual_projection_make(d, built_key(f, d, width, mode, build))
+    var notes: WorkReports
+    var rows = visual_projection_make(d, built_key(f, d, width, mode, build), notes)
+    val () = reports_to_font(f, notes)
     val carried = rebuilt(f, r, d, rows, doc_visual_take(d), fill)
     val+ ~VisualRows(t, m, l, data, n, old, plans) = rows
     val () = doc_visual_put(

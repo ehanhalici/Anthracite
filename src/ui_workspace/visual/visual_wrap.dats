@@ -1451,6 +1451,7 @@ fn within_budget(budget: WrapBudget, wrapped: int):<1> bool =
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
 fn old_line_pending{s,o:nat | 40 * o <= s; s <= SZ_MAX}(
+    f: !Font,
     old_lines: &Buf >> _,
     old_data: !BufN(s),
     old_n: int(o),
@@ -1460,8 +1461,7 @@ fn old_line_pending{s,o:nat | 40 * o <= s; s <= SZ_MAX}(
     | LinePending() => true
     | LineSettled() => false
     | LineOutsideTable() => let
-            val () =
-                println!("event=visual_pending status=failed reason=line_outside_table line=", line)
+            val () = font_report(f, ReportLineOutsideTable(line))
         in
             false
         end
@@ -1520,7 +1520,7 @@ fun splice
             not(full)
                 andalso ige(line, range.first)
                 andalso ile(line, range.last)
-                andalso old_line_pending(old_lines, old_data, old_n, line)
+                andalso old_line_pending(f, old_lines, old_data, old_n, line)
                 andalso within_budget(budget, count)
         val stored: bool =
             if chosen then
@@ -1576,6 +1576,7 @@ fun splice
 
 (* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
 fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
+    f: !Font,
     left: int(n),
     rows: !VisualRows,
     line: int(l)
@@ -1585,12 +1586,9 @@ fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     else
         case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
-        | LineSettled() => has_pending_in(left - 1, rows, line + 1)
+        | LineSettled() => has_pending_in(f, left - 1, rows, line + 1)
         | LineOutsideTable() => let
-                val () = println!(
-                    "event=visual_pending status=failed reason=line_outside_table line=",
-                    line
-                )
+                val () = font_report(f, ReportLineOutsideTable(line))
             in
                 false
             end
@@ -1613,7 +1611,7 @@ in
         nothing
     else if first > last then
         nothing
-    else if not(has_pending_in(last - first + 1, rows, first)) then
+    else if not(has_pending_in(f, last - first + 1, rows, first)) then
         nothing
     else let
         val before = visual_rows_pending(rows)
@@ -2142,7 +2140,7 @@ fun apply_lines
     end else let
         val line = nlines - left
         val chosen =
-            old_line_pending(old_lines, old_data, old_n, line) andalso shaped_has(shaped, line)
+            old_line_pending(f, old_lines, old_data, old_n, line) andalso shaped_has(shaped, line)
     in
         if chosen then let
             val stored = take_shaped(rows, shaped, line)

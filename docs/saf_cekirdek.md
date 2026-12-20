@@ -1183,6 +1183,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   değişmedi: boşta `heap_allocs` 0, kaydırma p95 290, ilk kare 7.984, yazma 3.097, arama 2.819.
   Ulaşılabilir her girdide davranış ve günlük bit bit aynı.
 
+- **`ui_workspace/visual`'ın kalan günlükleri iş raporu listesinde (A10, 2026-12-20; kullanıcı onayı
+  "Evet, taşı", `9b8b85f3` kararının devamı):** `visual_wrap`'ın iki ve `visual_wrap_parallel`'in bir
+  `line_outside_table` satırı (`ReportLineOutsideTable`), `wrap_start ... negative` satırı
+  (`ReportWrapStartNegative`) ve `visual_projection`'ın `negative_position` satırları
+  (`ReportNegativePosition`) `WorkReport` olur; metni `core_runtime/work_publish` aynen basar.
+  - Günlükteki yerleri değişti: oluştukları anda değil, `font_work_publish` aktarma noktasında görünürler.
+    Projeksiyonun `Font`'u yok: `visual_projection_make` notlarını sırayla döner, `fresh` onları
+    `font_report` ile Font'a yazar. Gömülü seçimi kopyalama (`copy_projected`, Font'suz) ve testler
+    notları hemen `work_reports_print` ile basar (orada yer değişmedi).
+  - Tipte ulaşılamaz olduğu için silinen satırlar: düğüm konumları `DocPos` (doğal) olduğundan
+    `what=mask_start|mask_end|pad_set|cell_start|shown_cps|pad_delim` ve ayraç satırı olan tablodaki
+    `plain_first`/`delim_align`. Kalan tek ulaşılabilir durum ayraç satırı olmayan tablo (`delim = ~1`):
+    `what=plain_first value=-1` ve `what=delim_align value=-1`.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

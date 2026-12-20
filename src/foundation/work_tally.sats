@@ -37,6 +37,12 @@ datavtype WorkReport =
     | ReportRowsFull of ()
     | ReportBrokenRow of (int)
     | ReportShapedRefused of (string, int)
+    (* a line the row tables do not hold, met while looking for a pending line *)
+    | ReportLineOutsideTable of (int)
+    (* the stored start line of parallel wrapping, rejected as negative (its value) *)
+    | ReportWrapStartNegative of (int)
+    (* a position the projection read as negative: which read, and the value *)
+    | ReportNegativePosition of (string, int)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

@@ -34,6 +34,16 @@ fn report_print(x: WorkReport):<1> void =
         println!("event=visual_shaped status=rejected reason=broken_row value=", v)
     | ~ReportShapedRefused(reason, line) =>
         println!("event=visual_shaped status=rejected reason=", reason, " line=", line)
+    | ~ReportLineOutsideTable(line) =>
+        println!("event=visual_pending status=failed reason=line_outside_table line=", line)
+    | ~ReportWrapStartNegative(v) =>
+        println!("event=wrap_start status=rejected reason=negative value=", v, " start=0")
+    | ~ReportNegativePosition(what, v) => println!(
+            "event=visual_projection status=rejected reason=negative_position what=",
+            what,
+            " value=",
+            v
+        )
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

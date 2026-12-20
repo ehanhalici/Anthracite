@@ -12,20 +12,22 @@ staload "mem.sats"
 macdef VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES = 256
 
 staload "airlock.sats"
+staload "foundation/work_tally.sats"
 staload "flag.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 
-(* A position outside the natural numbers is rejected visibly: the caller skips its work. *)
-fn reject_position(what: string, x: int):<1> void =
-    println!(
-        "event=visual_projection status=rejected reason=negative_position what=",
-        what,
-        " value=",
-        x
-    )
+(* The reads of a table's missing delimiter row (~1): its first non-blank and its alignment, both
+   rejected as negative positions and noted (newest first) for the shell to log. *)
+fn delim_missing(notes: &WorkReports >> WorkReports):<!wrt> void = let
+    val held = notes
+    val () = notes := WorkReportsCons(ReportNegativePosition("plain_first", ~1), held)
+    val held = notes
+in
+    notes := WorkReportsCons(ReportNegativePosition("delim_align", ~1), held)
+end
 
 (* A stored position (a node start or end, a plain int of the node table) parsed once against
    the text of t bytes: found => 0 <= at <= t (an end may be the end of the text). The scans below
@@ -79,15 +81,6 @@ in
     buf_unindex_var(mask)
 end
 
-fn mask_fill{a,b:int}(mask: &Buf >> _, a: int(a), b: int(b), v: int):<1> void =
-    if a >= 0 then (
-        if b >= 0 then
-            mask_fill_at(mask, a, b, v)
-        else
-            reject_position("mask_end", b)
-    ) else
-        reject_position("mask_start", a)
-
 (* Mask values beyond hide (0) and keep (1): a bullet (2), the first letter of a
    callout type as a capital (3), two spaces of nesting indent (4), a table's
    vertical rule (5). *)
@@ -136,12 +129,6 @@ fn pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int):<1> void =
         val () = buf_unindex_var(pad)
     in
     end
-
-fn pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int):<1> void =
-    if k >= 0 then
-        pad_set_any(pad, k, v)
-    else
-        reject_position("pad_set", k)
 
 (* A column's width: the shown codepoints of a cell, at most the text length. *)
 typedef CellWidth = [w:nat | w <= SZ_MAX] int(w)
@@ -247,37 +234,15 @@ in
     shown_cps(d, mask, a, b, 0)
 end
 
-(* A cell range [cs, ce) that is not 0 <= cs <= ce <= t has no content (both ends of its content
-   are ce): a negative start is reported, then a negative end as the width read of [ce, ce). *)
-fn cell_rejected(cs: int, ce: int):<1> void = let
-    val () =
-        if cs < 0 then
-            reject_position("cell_start", cs)
-        else
-            ()
-in
-    if ce < 0 then
-        reject_position("shown_cps", ce)
-    else
-        ()
-end
-
-fn cell_width{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, cs: int, ce: int):<1> CellWidth =
+(* A cell range [cs, ce) (node positions, natural) that is not cs <= ce <= t has no content. *)
+fn cell_width{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, cs: DocPos, ce: DocPos):<1> CellWidth =
     case+ text_pos(d, ce) of
     | @{found = true, at = e} => (
             case+ start_pos(d, e, cs) of
             | @{found = true, at = s} => cell_width_at(d, mask, s, e)
-            | @{found = false, at = _} => let
-                    val () = cell_rejected(cs, ce)
-                in
-                    0
-                end
+            | @{found = false, at = _} => 0
         )
-    | @{found = false, at = _} => let
-            val () = cell_rejected(cs, ce)
-        in
-            0
-        end
+    | @{found = false, at = _} => 0
 
 (* The end of the segment from p: the next pipe, or e. *)
 fun seg_end{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -369,33 +334,16 @@ in
         a
 end
 
-(* A delimiter row [s, e) that is not 0 <= s <= e <= t reads no segment: a negative start is
-   reported as the reads of its first non-blank and of its body were. *)
-fn delim_rejected(s: int):<1> void =
-    if s < 0 then let
-        val () = reject_position("plain_first", s)
-    in
-        reject_position("delim_align", s)
-    end else
-        ()
-
-fn delim_align{n,t:nat}(d: !DocOf(n, t), s: int, e: int, col: int):<1> int =
+(* A delimiter row [s, e) (node positions, natural) that is not s <= e <= t reads no segment. *)
+fn delim_align{n,t:nat}(d: !DocOf(n, t), s: DocPos, e: DocPos, col: int):<1> int =
     case+ text_pos(d, e) of
     | @{found = true, at = q} => (
             case+ start_pos(d, q, s) of
             | @{found = true, at = p} =>
                 delim_align_at(d, delim_body(d, plain_first(d, p, q), q), q, 0, col)
-            | @{found = false, at = _} => let
-                    val () = delim_rejected(s)
-                in
-                    0
-                end
+            | @{found = false, at = _} => 0
         )
-    | @{found = false, at = _} => let
-            val () = delim_rejected(s)
-        in
-            0
-        end
+    | @{found = false, at = _} => 0
 
 fn cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: int):<1> bool = let
     val line = doc_line_of(d, st)
@@ -567,27 +515,30 @@ fn cap_pad_k{x:int}(
     if x < PAD_MAX then x else PAD_MAX
 
 (* The alignment of column col from the delimiter row node, or for a table without one (~1)
-   what reading the row [~1, ~1) gave: both of its ends rejected visibly, left alignment. *)
-fn column_align{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r), col: int):<1> int =
+   what reading the row [~1, ~1) gave: both of its reads noted as rejected, left alignment. *)
+fn column_align{n,t:nat}{r:int | ~1 <= r; r < n}(
+    notes: &WorkReports >> WorkReports,
+    d: !DocOf(n, t),
+    delim: int(r),
+    col: int
+):<1> int =
     if delim >= 0 then
         delim_align(d, doc_node_start_at(d, delim), doc_node_end_at(d, delim), col)
     else let
-        val () = delim_rejected(~1)
+        val () = delim_missing(notes)
     in
         0
     end
 
-(* What column_align reports for the delimiter row, without the alignment. *)
-fn column_reports{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r)):<1> void =
-    if delim >= 0 then
-        delim_rejected(doc_node_start_at(d, delim))
-    else
-        delim_rejected(~1)
+(* What column_align notes for the delimiter row, without the alignment. *)
+fn column_reports{r:int | ~1 <= r}(notes: &WorkReports >> WorkReports, delim: int(r)):<!wrt> void =
+    if delim >= 0 then () else delim_missing(notes)
 
 (* A cell [s, e) of the text in a column of width cw: its content gets its gap and alignment pad,
    the blanks and hidden markup around it are hidden. The pad of an empty content is the whole
    column, cw + 2 (left + right + w with w = 0: cell_gaps gives left + right = cw - w + 2). *)
 fn pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
@@ -601,7 +552,7 @@ fn pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
     val a = cell_first(d, mask, s, e)
     val b = cell_last(d, mask, a, e)
     val w = shown_cps(d, mask, a, b, 0)
-    val align = column_align(d, delim, col)
+    val align = column_align(notes, d, delim, col)
     var left: int = 1
     var right: int = 1
     val () = cell_gaps(cw - w, align, left, right)
@@ -615,47 +566,48 @@ in
         pad_set_k(pad, e, cap_pad_k(cw + 2))
 end
 
-(* A cell range [cs, ce) outside the text: its content is empty at ce (cell_rejected), the
-   markup before it is hidden, and the whole column pads at ce. *)
-fn pad_cell_rejected{n,t:nat}{r:int | ~1 <= r; r < n}(
-    d: !DocOf(n, t),
+(* A cell range [cs, ce) outside the text: its content is empty at ce, the markup before it is
+   hidden, and the whole column pads at ce. *)
+fn pad_cell_rejected{r:int | ~1 <= r}(
+    notes: &WorkReports >> WorkReports,
     mask: &Buf >> _,
     pad: &Buf >> _,
     delim: int(r),
     cw: CellWidth,
-    cs: I32,
-    ce: I32
+    cs: DocPos,
+    ce: DocPos
 ):<1> void = let
-    val () = cell_rejected(cs, ce)
-    val () = column_reports(d, delim)
+    val () = column_reports(notes, delim)
     val () =
-        if ilt(cs, ce) then
-            mask_fill(mask, cs, ce, 0)
+        if cs < ce then
+            mask_fill_at(mask, cs, ce, 0)
         else
             ()
 in
-    pad_set(pad, ce, cap_pad_k(cw + 2))
+    pad_set_any(pad, ce, cap_pad_k(cw + 2))
 end
 
 fn pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
     delim: int(r),
     col: int,
     cw: CellWidth,
-    cs: I32,
-    ce: I32
+    cs: DocPos,
+    ce: DocPos
 ):<1> void =
     case+ text_pos(d, ce) of
     | @{found = true, at = e} => (
             case+ start_pos(d, e, cs) of
-            | @{found = true, at = s} => pad_cell_at(d, mask, pad, delim, col, cw, s, e)
-            | @{found = false, at = _} => pad_cell_rejected(d, mask, pad, delim, cw, cs, ce)
+            | @{found = true, at = s} => pad_cell_at(notes, d, mask, pad, delim, col, cw, s, e)
+            | @{found = false, at = _} => pad_cell_rejected(notes, mask, pad, delim, cw, cs, ce)
         )
-    | @{found = false, at = _} => pad_cell_rejected(d, mask, pad, delim, cw, cs, ce)
+    | @{found = false, at = _} => pad_cell_rejected(notes, mask, pad, delim, cw, cs, ce)
 
 fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n-c>. (
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     n: int(n),
     mask: &Buf >> _,
@@ -674,6 +626,7 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<
         in
             if cw > 0 then
                 pad_cell(
+                    notes,
                     d,
                     mask,
                     pad,
@@ -690,13 +643,14 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<
     val next = sibling_after(d, n, ci)
 in
     if next >= 0 then
-        pad_cells(d, n, mask, pad, nc, widths, delim, next)
+        pad_cells(notes, d, n, mask, pad, nc, widths, delim, next)
     else
         ()
 end
 
 (* A row: each cell's content gets its gap and alignment pad. *)
 fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n-c>. (
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
@@ -716,7 +670,7 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n
             val first = node_in(n, doc_node_first_child_at(d, ri))
         in
             if first >= 0 then
-                pad_cells(d, n, mask, pad, nc, widths, delim, first)
+                pad_cells(notes, d, n, mask, pad, nc, widths, delim, first)
             else
                 ()
         end
@@ -724,7 +678,7 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{nc:nat}{l:addr} .<n
     val next = sibling_after(d, n, ri)
 in
     if next >= 0 then
-        pad_rows(d, n, key, mask, pad, nc, widths, delim, next)
+        pad_rows(notes, d, n, key, mask, pad, nc, widths, delim, next)
     else
         ()
 end
@@ -758,19 +712,7 @@ in
         ()
 end
 
-(* A delimiter row [s, e) outside the text: a negative start is reported as its two reads of the
-   first non-blank and its body start were. *)
-fn pad_delim_rejected(s: int):<1> void =
-    if s < 0 then let
-        val () = reject_position("plain_first", s)
-        val () = reject_position("plain_first", s)
-    in
-        reject_position("pad_delim", s)
-    end else
-        ()
-
-(* A delimiter row [s, e) outside the text draws nothing: a negative start is reported as its
-   two reads of the first non-blank and its body start were. *)
+(* A delimiter row [s, e) (node positions, natural) outside the text draws nothing. *)
 fn pad_delim{n,t:nat}{nc:nat}{l:addr}(
     d: !DocOf(n, t),
     key: &VisualKey,
@@ -778,8 +720,8 @@ fn pad_delim{n,t:nat}{nc:nat}{l:addr}(
     pad: &Buf >> _,
     nc: int(nc),
     widths: !arrayptr(CellWidth, l, nc),
-    s: int,
-    e: int
+    s: DocPos,
+    e: DocPos
 ):<1> void =
     if cell_in_raw(d, key, s) then
         ()
@@ -798,9 +740,9 @@ fn pad_delim{n,t:nat}{nc:nat}{l:addr}(
                     in
                         delim_segments(d, mask, pad, nc, widths, b, q, 0)
                     end
-                | @{found = false, at = _} => pad_delim_rejected(s)
+                | @{found = false, at = _} => ()
             )
-        | @{found = false, at = _} => pad_delim_rejected(s)
+        | @{found = false, at = _} => ()
 
 (* The delimiter row among the children of a table, from child c on; ~1 when there is none. *)
 fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
@@ -817,6 +759,7 @@ fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
     end
 
 fn pad_table{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i < n}(
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
@@ -833,7 +776,7 @@ in
         val [lw:addr] widths = mem_array_make_elt<CellWidth>(i2sz(nc), 0)
         val delim = find_delim(d, n, first)
         val () = table_widths(d, n, key, mask, nc, widths, first)
-        val () = pad_rows(d, n, key, mask, pad, nc, widths, delim, first)
+        val () = pad_rows(notes, d, n, key, mask, pad, nc, widths, delim, first)
         val () =
             if delim >= 0 then
                 pad_delim(
@@ -854,6 +797,7 @@ in
 end
 
 fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    notes: &WorkReports >> WorkReports,
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
@@ -867,11 +811,11 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
         prval () = doc_bounds(d)
         val () =
             if is_kind(doc_node_kind_at(d, i), KTable) then
-                pad_table(d, n, key, mask, pad, i)
+                pad_table(notes, d, n, key, mask, pad, i)
             else
                 ()
     in
-        table_pads(d, n, key, mask, pad, i + 1)
+        table_pads(notes, d, n, key, mask, pad, i + 1)
     end
 
 (* The node under a parent link read from node i: None when there is no parent
@@ -1000,27 +944,27 @@ fn callout_prefix_past{n,t:nat}(
     else let
         val ls = doc_line_start(d, line)
     in
-        if igt(st, ls) then
-            mask_fill(mask, ls, st, 0)
+        if st > ls then
+            mask_fill_at(mask, ls, st, 0)
         else
             ()
     end
 
 (* Digits inside sub / sup text (and a footnote marker) are drawn as the subscript /
    superscript digit glyphs: MASK_SUP / MASK_SUB. *)
-fn mask_fill_script{n,t:nat}{i:nat | i < n}(
+fn mask_fill_script{n,t:nat}{i:nat | i < n}{s,e:nat}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
-    st: I32,
-    en: I32
+    st: int(s),
+    en: int(e)
 ):<1> void = let
     val sty = ast_style(d, i)
 in
     if ine(anth_iand(sty, STYLE_SUP), 0) then
-        mask_fill(mask, st, en, MASK_SUP)
+        mask_fill_at(mask, st, en, MASK_SUP)
     else if ine(anth_iand(sty, STYLE_SUB), 0) then
-        mask_fill(mask, st, en, MASK_SUB)
+        mask_fill_at(mask, st, en, MASK_SUB)
     else
         ()
 end
@@ -1094,12 +1038,12 @@ fn preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
     k: NodeKind,
     p_k: NodeKind,
     s: int(s),
-    en: I32
+    en: DocPos
 ):<1> void = let
     prval () = doc_bounds(d)
 in
-    if hidden_markup(d, i, k, p_k) andalso ilt(s, en) then
-        mask_fill(mask, s, en, 0)
+    if hidden_markup(d, i, k, p_k) andalso s < en then
+        mask_fill_at(mask, s, en, 0)
     else if is_kind(k, KMark) andalso is_bullet_mark(d, i) andalso ilt(s, en) then
         mask_fill_at(mask, s, s + 1, MASK_BULLET)
     else if is_kind(k, KTask) andalso ilt(s + 3, en) then let
@@ -1117,15 +1061,15 @@ in
         mask_fill_at(mask, s, s + 1, MASK_RULE)
     else if is_kind(k, KInfo) andalso is_kind(p_k, KCalloutHead) andalso ilt(s, en) then
         mask_fill_at(mask, s, s + 1, MASK_CAPITAL)
-    else if (is_kind(k, KText) orelse is_kind(k, KRaw)) andalso ilt(s, en) then
+    else if (is_kind(k, KText) orelse is_kind(k, KRaw)) andalso s < en then
         mask_fill_script(d, mask, i, s, en)
     else if not(is_kind(k, KQuote)) then
         ()
     else let
         val cs = doc_node_cstart_at(d, i)
         val () =
-            if igt(cs, s) then
-                mask_fill(mask, s, cs, 0)
+            if cs > s then
+                mask_fill_at(mask, s, cs, 0)
             else
                 ()
         val nested = is_kind(p_k, KQuote) orelse is_kind(p_k, KCallout)
@@ -1144,8 +1088,8 @@ fn apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
-    st: I32,
-    en: I32,
+    st: DocPos,
+    en: DocPos,
     line: int
 ):<1> void = let
     val k = doc_node_kind_at(d, i)
@@ -1174,8 +1118,8 @@ fn apply_node_mask{n,t:nat}{i:nat | i < n}(
     val is_raw = ige(line, key.rawStart) andalso ile(line, key.rawFinish)
 in
     if ieq(l_hid, 1) orelse is_on(doc_node_hidden_at(d, i)) then (
-        if ige(st, 0) andalso ilt(st, en) then
-            mask_fill(mask, st, en, 0)
+        if st < en then
+            mask_fill_at(mask, st, en, 0)
         else
             ()
     ) else if not(is_raw) then
@@ -1484,7 +1428,7 @@ end
 fn projected_bytes{t:nat}(t: int(t)):<> [k:nat | k <= PROJECTION_MAX] int(k) =
     if t > VISUAL_PROJECTION_MAX_BYTES then 0 else t
 
-implement visual_projection_make(d, key) = let
+implement visual_projection_make(d, key, notes) = let
     val n = projected_bytes(doc_text_len(d))
     var vkey: VisualKey = key
     var mask = buf_make(max(1, n))
@@ -1493,7 +1437,9 @@ implement visual_projection_make(d, key) = let
     val () = buf_zero(pad)
     val () = mask_fill_at(mask, 0, n, 1)
     val () = nodes(d, doc_node_count(d), vkey, mask, 0, 0)
-    val () = table_pads(d, doc_node_count(d), vkey, mask, pad, 0)
+    var held: WorkReports = WorkReportsNil()
+    val () = table_pads(held, d, doc_node_count(d), vkey, mask, pad, 0)
+    val () = notes := work_reports_in_order(held)
     var text = buf_make(max(1, n * 3))
     var map = buf_make((n + 1) * 4)
     val () = project_buffers(d, mask, pad, text, map, n)

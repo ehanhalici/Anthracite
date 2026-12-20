@@ -33,6 +33,8 @@ staload "data_ast/layout/visual_rows.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "support/test_os_airlock.sats"
 
 #define FONT_PIXELS 16
@@ -103,8 +105,12 @@ fun built_rows{nD1,tD1:nat}(
     mode: ViewMode
 ): VisualRows = let
     val key = visual_layout_key(f, d, width, mode)
-    var rows = visual_projection_make(d, key)
-    val previous = visual_projection_make(d, key)
+    var notes1: WorkReports
+    var rows = visual_projection_make(d, key, notes1)
+    val () = work_reports_print(notes1)
+    var notes2: WorkReports
+    val previous = visual_projection_make(d, key, notes2)
+    val () = work_reports_print(notes2)
     val () = visual_wrap_carry(f, d, rows, previous)
     val () = visual_rows_dispose(previous)
     var shaped = visual_shaped_make(doc_nlines(d))

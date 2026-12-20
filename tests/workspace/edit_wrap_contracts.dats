@@ -60,6 +60,8 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "font/resources/font_gl_airlock.sats"
@@ -840,7 +842,9 @@ fun settled_errors{nD1,tD1:nat}(
 ): Nat = let
     val current = test_miss(doc_visual_active(d))
     val key = visual_layout_key(f, d, width, mode_of(read))
-    var ref = visual_projection_make(d, key)
+    var notes1: WorkReports
+    var ref = visual_projection_make(d, key, notes1)
+    val () = work_reports_print(notes1)
     val () = visual_wrap_fill(f, r, d, ref)
     val state = doc_visual_take(d)
     val errors = stored_check(f, r, state, ref, doc_nlines(d), all, scratch, a, b)

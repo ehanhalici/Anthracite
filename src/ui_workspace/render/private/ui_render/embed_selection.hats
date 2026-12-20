@@ -546,7 +546,9 @@ fn copy_projected{nD1,tD1:nat}(
     then
         false
     else let
-        val rows = visual_projection_make(child, info.view)
+        var notes: WorkReports
+        val rows = visual_projection_make(child, info.view, notes)
+        val () = work_reports_print(notes)
         val+ VisualRows(text, map, lines, data, n, key, plans) = rows
         val @{found = ok_a, at = a} = visual_rows_offset(rows, min(info.anchor, info.caret))
         val @{found = ok_b, at = b} = visual_rows_offset(rows, max(info.anchor, info.caret))

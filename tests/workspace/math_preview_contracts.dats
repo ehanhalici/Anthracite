@@ -12,6 +12,8 @@ staload "data_text/utf8/utf8.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/common/ui_common.sats"
 #include "support/test_text_scan.hats"
@@ -78,7 +80,9 @@ fun check_projection(source: string, raw_line: int, expected: string): int = let
     val () = buffer_append_string(input, source)
     val n = buf_len(input)
     val () = doc_insert_buf(d, input, n)
-    val rows = visual_projection_make(d, proj_key(raw_line))
+    var notes1: WorkReports
+    val rows = visual_projection_make(d, proj_key(raw_line), notes1)
+    val () = work_reports_print(notes1)
     val+ VisualRows(text, _, _, _, _, _, _) = rows
     val ok = matches(text, expected)
     val () = visual_rows_dispose(rows)

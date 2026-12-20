@@ -8,6 +8,7 @@ staload "airlock.sats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
 staload "core_runtime/workers.sats"
 staload "ui_workspace/workers/worker_jobs.sats"
@@ -392,6 +393,7 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
     left: int(l),
     nlines: int(N),
     start: int(s),
+    f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     records: &Buf >> _,
@@ -418,14 +420,11 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
                     else
                         ()
             in
-                fill(left - 1, nlines, start, d, rows, records, text, cur, previous)
+                fill(left - 1, nlines, start, f, d, rows, records, text, cur, previous)
             end
-        | LineSettled() => fill(left - 1, nlines, start, d, rows, records, text, cur, previous)
+        | LineSettled() => fill(left - 1, nlines, start, f, d, rows, records, text, cur, previous)
         | LineOutsideTable() => let
-                val () = println!(
-                    "event=visual_pending status=failed reason=line_outside_table line=",
-                    line
-                )
+                val () = font_report(f, ReportLineOutsideTable(line))
             in
                 nlines - left
             end
@@ -475,11 +474,7 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     val first = tab_ix(first_line)
     val () =
         if first < 0 then
-            println!(
-                "event=wrap_start status=rejected reason=negative value=",
-                first_line,
-                " start=0"
-            )
+            font_report(f, ReportWrapStartNegative(first_line))
         else
             ()
     val start = start_line(first, nlines)
@@ -487,7 +482,7 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     var text = buf_make(WRAP_JOB_TEXT_BYTES)
     var cur: int = 0
     var previous: LineSeen(N) = ~1
-    val next = fill(nlines - cursor, nlines, start, d, rows, records, text, cur, previous)
+    val next = fill(nlines - cursor, nlines, start, f, d, rows, records, text, cur, previous)
     val () = buf_index_var(records)
     val () = send_job(f, stamp, worker, records, text)
 in

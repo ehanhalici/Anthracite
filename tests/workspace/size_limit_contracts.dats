@@ -17,6 +17,8 @@ staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/common/ui_common.sats"
 #include "support/test_text_scan.hats"
 
@@ -100,7 +102,9 @@ fun table_case(): int = let
     var input = table_source()
     val n = buf_len(input)
     val () = doc_insert_buf(d, input, n)
-    val rows = visual_projection_make(d, proj_key())
+    var notes1: WorkReports
+    val rows = visual_projection_make(d, proj_key(), notes1)
+    val () = work_reports_print(notes1)
     val+ VisualRows(text, _, _, _, _, _, _) = rows
     val expected = table_expected()
     val same = buffer_equal_from(text, expected, 0)
