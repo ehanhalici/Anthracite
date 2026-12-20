@@ -216,20 +216,6 @@ in
     | @{found = false, at = _} => vacant(4, t, nb, base, victim_of(nb, base, cursor))
 end
 
-fn zeroed{b:pos | 208 * b <= SZ_MAX}(t: &BufN(208 * b) >> BufN(208 * b), nb: int(b)):<1> void = let
-    var raw: Buf = buf_index_close(t)
-    val () = buf_zero(raw)
-    val [c:int] reopened = buf_index_open(raw)
-in
-    if bufn_capacity(reopened) = 208 * nb then
-        t := reopened
-    else let
-        val () = bufn_free(reopened)
-    in
-        t := bufn_make(208 * nb)
-    end
-end
-
 (* The write starts at the cursor while the key still fits what is left of the arena (n <= a - cursor), else at 0. *)
 fn start_of{a:pos | a <= SZ_MAX}{n:nat | n <= a}(
     cursor: natLte(a),
@@ -261,7 +247,7 @@ fn insert_at{n:int}(
 in
     if n >= 0 then (
         if n <= na then let
-            val () = if cursor > na - n then zeroed(table, nb) else ()
+            val () = if cursor > na - n then bufn_zero(table) else ()
             val start = start_of(cursor, n, na)
             val k = font_text_metric_key(f, b, n, px)
             val copied = copy(n, arena, b, start, 0)

@@ -164,6 +164,9 @@ fun buf_resize{k:int}(b: &Buf >> _, n: int(k)):<1> void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)):<1> void
 fun buf_push(b: &Buf >> _, v: int):<1> void
 fun buf_zero(b: !Buf):<!wrt> void
+(* Every byte of the capacity to 0 and the length to 0 (buf_zero on the indexed owner): the capacity is
+   the static n before and after. *)
+fun bufn_zero{n:nat}(b: !BufN(n)):<!wrt> void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
 fun byte_nat(b: byte):<> [v:nat | v < 256] int(v) = "mac#anth_byte_nat"

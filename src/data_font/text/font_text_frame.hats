@@ -30,14 +30,14 @@ fun{a,r,p:vt@ype} font_text_cached{b:bool}(
     | None_vt() => font_text_frame$failed<a>(SpanShaping())
     | Some_vt(cache) => font_text_frame$body<a,r,p>(f, cache, n, env, extra)
 
-fun{a,r,p:vt@ype} font_text_shaped(
+fun{a,r,p:vt@ype} font_text_shaped{k:int}(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
     primary: int,
     fallback: int,
     b: !Buf,
-    n: int,
+    n: int(k),
     env: !r,
     extra: !p
 ):<1> a = let
@@ -58,11 +58,11 @@ in
     result
 end
 
-fun{a,r,p:vt@ype} font_text_session{b:bool}(
+fun{a,r,p:vt@ype} font_text_session{b:bool}{k:int}(
     f: !Font,
     state: &option_vt(FontTextSession, b) >> option_vt(FontTextSession, b),
     source: !Buf,
-    n: int,
+    n: int(k),
     env: !r,
     extra: !p
 ):<1> a =
@@ -82,9 +82,11 @@ fun{a,r,p:vt@ype} font_text_session{b:bool}(
             result
         end
 
+(* The caller's plain length is read once, as a 32-bit int (as font_text_measure reads it). *)
 fun{a,r,p:vt@ype} font_text_frame(f: !Font, b: !Buf, n: int, env: !r, extra: !p):<1> a = let
     var state = font_text_take(f)
-    val result = font_text_session<a,r,p>(f, state, b, n, env, extra)
+    val k = int_of_llint(llint_of_any_int(n))
+    val result = font_text_session<a,r,p>(f, state, b, k, env, extra)
     val () = font_text_put(f, state)
 in
     result

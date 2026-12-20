@@ -6,12 +6,12 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "mem.sats"
 
 fun font_text_cache_release(slot: Option_vt(FontTextCache)):<1> void
-fun font_text_cache_prepare(
+fun font_text_cache_prepare{n:int}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     b: !Buf,
-    length: int,
+    length: int(n),
     options: FontSpanOptions
 ):<1> Option_vt(FontSpanFailure)
 fun font_text_cache_matches(cache: !FontTextCache, f: !Font, b: !Buf, length: int, px: int):<1> bool

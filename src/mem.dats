@@ -422,6 +422,15 @@ implement buf_zero(b) =
             fold@(b)
         end
 
+(* The same representation (assume BufN(n) = Buf_(n) above): the borrowed owner keeps its n. The match
+   states the capacity bound (the constructor's guard), as buf_index_close does. *)
+implement bufn_zero(b) = let
+    val+ @BUF(A, cap, len) = b
+    prval () = fold@(b)
+in
+    buf_zero(b)
+end
+
 (* The C live count is never negative; a negative read is a broken producer, logged as
    event=int_range and read as 0. *)
 implement mem_live() = let
