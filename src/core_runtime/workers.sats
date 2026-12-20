@@ -148,5 +148,6 @@ macdef WORKER_TOTAL_INSTRUCTIONS = 4
 macdef WORKER_TOTAL_CACHE_MISSES = 5
 
 fun workers_total(field: int):<!ref> llint = "ext#anth_workers_total"
-(* Worker thread entry (pthread start routine). *)
+(* Worker thread entry (pthread start routine). An index outside [0, POOL_MAX) ends the thread at
+   once: no lock, ring or counter is touched. *)
 fun worker_main(index: ptr):<1> ptr = "ext#anth_worker_main"

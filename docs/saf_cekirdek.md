@@ -1241,6 +1241,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   çok-küme olarak aynı (öbür kümeler değişmedi). İz araçları (`shape_diff`, `math_diff`) da çizimden ya
   da şekillendirmeden hemen sonra `font_work_publish` çağırıyor.
 
+- İşçi iş parçacığının başlangıç argümanı (kullanıcı kararı 2026-12-21, "Hemen bitsin"): `worker_main`
+  argümanı `maybe_below(_, POOL_MAX)` ile bir kez denetler; `[0, POOL_MAX)` dışındaysa iş parçacığı hiçbir
+  kilide, halkaya, sayaca dokunmadan hemen `the_null_ptr` döndürür. Eskiden `clamp_wid` geçersiz değeri 0'a
+  kırpıyor, iş parçacığı 0 numaralı işçi gibi çalışıyordu. Geçerli kolda davranış aynı; `clamp_wid` silindi.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

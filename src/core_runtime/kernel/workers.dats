@@ -474,15 +474,15 @@ fn uint_of(i: int):<> uint = g0int2uint_int_uint(i)
 (* An indexed int as an llint, the same value. *)
 fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
 
-(* x when 0 <= x < m, else 0: x a C int (c_int_is_32_bits) of a ring counter or a thread's
-   start argument. *)
+(* x when 0 <= x < m, else 0: x a C int (c_int_is_32_bits) of a ring counter. *)
 fn below{m:pos}(x: int, m: int m):<> natLt(m) = let
     val x = int_of_llint(llint_of_any_int(x))
 in
     if x < 0 then 0 else if x < m then x else 0
 end
 
-(* x when 0 <= x < m, else ~1: x an int a caller passed (a worker, a chunk). *)
+(* x when 0 <= x < m, else ~1: x an int a caller passed (a worker, a chunk, a thread's start
+   argument). *)
 fn maybe_below{m:nat}(x: int, m: int m):<> [i:int | i >= ~1; i < m] int(i) = let
     val x = int_of_llint(llint_of_any_int(x))
 in
@@ -493,8 +493,6 @@ fn ring_index(x: uint):<> natLt(RING_SLOTS) =
     below(g0uint2int_uint_int(g0uint_land_uint(x, uint_of(RING_SLOTS - 1))), RING_SLOTS)
 
 fn ring_room(tail: uint, head: uint):<> bool = g0uint_sub_uint(tail, head) < uint_of(RING_SLOTS)
-
-fn clamp_wid(i: int):<> wid = below(i, POOL_MAX)
 
 fn result_ring(kind: int):<> rid = if kind = WORKER_JOB_SEARCH then 2 else 1
 
@@ -822,8 +820,7 @@ in
     end
 end
 
-implement worker_main(arg) = let
-    val w = clamp_wid(k_worker_index(arg))
+fn worker_run(w: wid):<1> void = let
     val () = if k_core(w) >= 0 then k_pin_self(w) else ()
     val () = hw_open(
         w,
@@ -834,7 +831,15 @@ implement worker_main(arg) = let
             CountersOff()
     )
     val () = k_set_context(w, k_context_open())
-    val () = worker_loop(w)
+in
+    worker_loop(w)
+end
+
+(* The start argument is checked once: outside [0, POOL_MAX) the thread ends at once, touching no
+   lock, ring or counter. *)
+implement worker_main(arg) = let
+    val w: maybe_wid = maybe_below(k_worker_index(arg), POOL_MAX)
+    val () = if w >= 0 then worker_run(w) else ()
 in
     the_null_ptr
 end
