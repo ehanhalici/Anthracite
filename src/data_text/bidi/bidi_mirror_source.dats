@@ -8,6 +8,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 #include "data_text/private/buf_slot.hats"
 staload "data_text/unicode/unicode_sort.sats"
@@ -107,7 +108,7 @@ fun unique_rows{k,n,i:nat | 8 * (i + n) <= k; k <= SZ_MAX} .<n>. (
 fn rejected{c:nat}(output: BufN(c)):<1> MirrorLoad = let
     val () = bufn_free(output)
 in
-    MirrorsRejected(@{failure = MirrorData(), code = 0})
+    MirrorsRejected(@{failure = MirrorData(), cause = IngressMalformed()})
 end
 
 (* Sorted, unique rows become the indexed table: the rows were counted against the allocation. *)
@@ -147,12 +148,12 @@ in
     in
         parsed(len, source, output)
     end else
-        MirrorsRejected(@{failure = MirrorData(), code = 0})
+        MirrorsRejected(@{failure = MirrorData(), cause = IngressMalformed()})
 end
 
 implement bidi_mirrors_load(input) =
     case+ input of
-    | ~TextFileError(code) => MirrorsRejected(@{failure = MirrorIo(), code = code})
+    | ~TextFileError(e) => MirrorsRejected(@{failure = MirrorIo(), cause = e})
     | ~TextFile(source) => let
             val result = bidi_mirrors_parse(source)
             val () = buf_free(source)

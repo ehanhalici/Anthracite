@@ -210,7 +210,7 @@ end
 fn too_short{c:nat}(raw: BufN(c)):<1> NormalizationLoad = let
     val () = bufn_free(raw)
 in
-    NormalizationRejected(NormLength())
+    NormalizationRejected(NormTable(NormLength()))
 end
 
 (* The words of the header's counts must fit the length (the header validator checked that the
@@ -244,7 +244,7 @@ end
 fn header_rejected(bytes: Buf):<1> NormalizationLoad = let
     val () = buf_free(bytes)
 in
-    NormalizationRejected(NormHeader())
+    NormalizationRejected(NormTable(NormHeader()))
 end
 
 implement normalization_data_open(bytes, header) = let

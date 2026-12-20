@@ -7,10 +7,13 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_errors.sats"
+staload "effect/need.sats"
 
 (* Error values are flat: repeated failed loads allocate no unowned datatype
-   payloads under ATS_MEMALLOC_LIBC. The I/O detail is the original ABI status. *)
-implement NormIo(code) = @{reason = NormIoReason(), detail = code}
+   payloads under ATS_MEMALLOC_LIBC. *)
+implement NormIo(cause) = @{reason = NormIoReason(), cause = cause}
+
+implement NormTable(error) = @{reason = error.reason, cause = IngressMalformed()}
 
 implement NormHeader() = @{reason = NormHeaderReason(), detail = 0}
 

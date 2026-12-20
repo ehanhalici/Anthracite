@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "effect/need.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
 staload "data_text/script/script.sats"

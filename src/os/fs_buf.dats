@@ -9,6 +9,7 @@ staload "os/fs.sats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 #include "foundation/checked_ix.hats"
 
 (* A status word of a C call (0 or 1): the 32-bit int it is typed here, once; a word outside 0 .. 1
@@ -144,25 +145,19 @@ fn with_terminator{n:nat}(n: int(n)):<> [c:int | c >= n] int(c) =
     if n < 2147483647 then n + 1 else n
 
 (* The whole file in one owner of size + 1 bytes (room for a C terminator), its
-   length the size. A short read is an error: no caller sees half a file. *)
+   length the size. A short or failed read is an error: no caller sees half a file. *)
 fn read_owned{s:nat}(fd: int, size: int(s)):<1> TextFileResult = let
     val b = buf_make(with_terminator(size))
     val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): [r:int | r >= ~1] int(r)
     val () = fs_close(fd)
 in
     (* size is not negative (the caller refused it), so a count equal to it is a natural *)
-    if count >= 0 then (
-        if count = size then
-            TextFile(with_length(b, count))
-        else let
-            val () = buf_free(b)
-        in
-            TextFileError(count)
-        end
-    ) else let
+    if count = size then
+        TextFile(with_length(b, count))
+    else let
         val () = buf_free(b)
     in
-        TextFileError(count)
+        TextFileError(IngressIoFailed())
     end
 end
 
@@ -171,14 +166,14 @@ implement text_file_read_max(path, limit) = let
     val size = int_of_llint(llint_of_any_int(fs_size(path)))
 in
     if size < 0 then
-        TextFileError(~1)
+        TextFileError(IngressMissing())
     else if size > limit then
-        TextFileError(~2)
+        TextFileError(IngressTooLarge())
     else let
         val fd = fs_open_read(path)
     in
         if fd < 0 then
-            TextFileError(~1)
+            TextFileError(IngressMissing())
         else
             read_owned(fd, size)
     end
@@ -190,7 +185,7 @@ implement text_file_read_head(path, count) = let
     val fd = fs_open_read(path)
 in
     if fd < 0 then
-        TextFileError(~1)
+        TextFileError(IngressMissing())
     else if count <= 0 then let
         val () = fs_close(fd)
     in
@@ -205,7 +200,7 @@ in
         else let
             val () = buf_free(b)
         in
-            TextFileError(n)
+            TextFileError(IngressIoFailed())
         end
     end
 end

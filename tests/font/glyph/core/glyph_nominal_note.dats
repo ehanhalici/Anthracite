@@ -95,8 +95,8 @@ end
 
 implement nominal_test_file(face, db, path) =
     case+ text_file_read(path) of
-    | ~TextFileError(code) => let
-            val () = println!("event=glyph_nominal_note io_status=", code)
+    | ~TextFileError(e) => let
+            val () = println!("event=glyph_nominal_note io_status=failed")
         in
             1
         end

@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "effect/need.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
 
@@ -197,7 +198,16 @@ fun missing_source(): Nat =
         end
     | ~RejectedSfnt(error) => (
             case+ error.kind of
-            | SfntReadError() => if ine(error.code, 0) then 0 else 1
+            (* the empty path is not there: the reader's reason is IngressMissing *)
+            | SfntReadError() => (
+                    case+ error.cause of
+                    | IngressMissing() => 0
+                    | IngressIoFailed() => 1
+                    | IngressTooLarge() => 1
+                    | IngressBadUtf8() => 1
+                    | IngressOutOfRange() => 1
+                    | IngressMalformed() => 1
+                )
             | SfntDirectoryError() => 1
             | SfntContainerError() => 1
             | SfntOutlineError() => 1

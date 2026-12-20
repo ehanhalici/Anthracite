@@ -1,5 +1,6 @@
 staload "data_text/script/script_types.sats"
 staload "data_text/unicode/unicode_property.sats"
+staload "effect/need.sats"
 
 datatype ScriptDataStatus =
       ScriptDataReady
@@ -14,7 +15,9 @@ datatype ScriptFailure =
 
 typedef ScriptError = @{
     reason = ScriptFailure,
-    detail = int
+    (* the door's reason: the reader's for a read error, IngressMalformed for a bad table,
+       IngressTooLarge for one past the validation budget *)
+    cause = IngressError
 }
 
 (* Work budget of the script-data validation (scalar checks, charged per row): exceeding it

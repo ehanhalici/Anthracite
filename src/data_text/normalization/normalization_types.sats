@@ -3,6 +3,7 @@ staload "foundation/arith.sats"
 #include "foundation/units.hats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_bounds.sats"
+staload "effect/need.sats"
 
 datatype NormalizationForm =
       NFC
@@ -94,9 +95,16 @@ datavtype NormalizationData =
         NormRows(lr, r)
     )
 
+(* Why a table was not loaded: the step that refused it and the door's reason (the reader's
+   for a read error, NormIoReason; IngressMalformed for a table that fails a check). *)
+typedef NormalizationLoadError = @{
+    reason = NormalizationErrorReason,
+    cause = IngressError
+}
+
 datavtype NormalizationLoad =
       NormalizationLoaded of NormalizationData
-    | NormalizationRejected of NormalizationError
+    | NormalizationRejected of NormalizationLoadError
 
 (* The order/composition call order is checked statically, without new assumes. *)
 (* The three parallel scalar columns (value, source start, source end) of an

@@ -47,13 +47,19 @@ end
 fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
     case+ text_file_read_max(path, limit) of
     | ~TextFile(b) => FileBytes(b)
-    | ~TextFileError(code) =>
+    | ~TextFileError(e) =>
         if ine(fs_exists(path), 1) then
             FileMissing()
-        else if ieq(code, ~2) then
-            FileRejected(IngressTooLarge())
         else
-            FileRejected(IngressIoFailed())
+            FileRejected(
+                case+ e of
+                | IngressTooLarge() => IngressTooLarge()
+                | IngressMissing() => IngressIoFailed()
+                | IngressIoFailed() => IngressIoFailed()
+                | IngressBadUtf8() => IngressIoFailed()
+                | IngressOutOfRange() => IngressIoFailed()
+                | IngressMalformed() => IngressIoFailed()
+            )
 
 implement ingress_read_file(pf | path, limit) = read_checked(path, limit)
 

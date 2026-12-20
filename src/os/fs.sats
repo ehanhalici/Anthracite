@@ -9,8 +9,9 @@ staload "foundation/doc_pixel.sats"
 (* The one whole-file reader of the program (stat, open, one read, close).
    src/ingress wraps it with the Ingress capability; a caller without the
    capability that still reads (listed in tools/lint/ingress.toml) uses it
-   directly. TextFileError carries ~1 when the file is missing or its size is
-   unknown, ~2 when it is larger than limit, else the short read count. *)
+   directly. TextFileError carries IngressMissing when the file cannot be stated or
+   opened (missing, or a size above 2 GiB), IngressTooLarge when it is larger than
+   limit, IngressIoFailed when the read fails or is short. *)
 fun text_file_read(path: string):<1> TextFileResult
 fun text_file_read_max{l:int}(path: string, limit: int(l)):<1> TextFileResult
 (* The first bytes of a file, at most count (fewer when the file is shorter): a signature sniff. *)

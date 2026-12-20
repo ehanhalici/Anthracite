@@ -8,6 +8,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_embedded.sats"
 staload "data_font/resources/font_embedded_c.sats"
@@ -64,7 +65,7 @@ in
     end else let
         val () = println!("event=embedded_font_read status=rejected reason=negative_size")
     in
-        TextFileError(size)
+        TextFileError(IngressOutOfRange())
     end
 end
 
@@ -72,7 +73,7 @@ implement embedded_font_read(face_ref) = let
     val index = embedded_font_find(face_ref)
 in
     if ilt(index, 0) then
-        TextFileError(index)
+        TextFileError(IngressMissing())
     else
         copy_face(index)
 end

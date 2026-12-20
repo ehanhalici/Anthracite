@@ -138,8 +138,8 @@ end
 fn image_input(file: FileRead):<> TextFileResult =
     case+ file of
     | ~FileBytes(b) => TextFile(b)
-    | ~FileMissing() => TextFileError(~1)
-    | ~FileRejected(e) => TextFileError(~1)
+    | ~FileMissing() => TextFileError(IngressMissing())
+    | ~FileRejected(e) => TextFileError(e)
 
 fn load_tex(
     c: &Cache >> _,

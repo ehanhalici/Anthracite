@@ -1,4 +1,5 @@
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -13,7 +14,8 @@ datatype MirrorFailure =
 
 typedef MirrorError = @{
     failure = MirrorFailure,
-    code = int
+    (* the door's reason: the reader's for a read error, IngressMalformed for bad data *)
+    cause = IngressError
 }
 
 datavtype MirrorLoad =

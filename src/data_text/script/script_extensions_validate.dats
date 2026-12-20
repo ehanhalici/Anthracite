@@ -105,7 +105,7 @@ fun rows_read
     end
 
 fn rejected():<> ScriptExtensionsRead =
-    ScriptExtensionsRejected(@{failure = PropertyRanges(), code = 0})
+    ScriptExtensionsRejected(@{failure = PropertyRanges(), cause = IngressMalformed()})
 
 (* The table without tags: rows would need a tag each, so only the empty table is one. *)
 fn untagged{n:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}(count: int(n)):<1> ScriptExtensionsRead =

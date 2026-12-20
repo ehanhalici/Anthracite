@@ -125,7 +125,7 @@ fun files_take{n,a:nat} .<n>. (
     code: int
 ):<1> @(TextFileResult, AssetFiles) =
     case+ xs of
-    | ~AssetFilesNil() => @(TextFileError(~1), files_rebuild(acc, AssetFilesNil()))
+    | ~AssetFilesNil() => @(TextFileError(IngressMissing()), files_rebuild(acc, AssetFilesNil()))
     | ~AssetFilesCons(k, v, rest) =>
         if ieq(kind_code(k), code) then
             @(v, files_rebuild(acc, rest))

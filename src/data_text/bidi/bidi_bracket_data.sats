@@ -1,4 +1,5 @@
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 
@@ -23,7 +24,8 @@ datatype BracketFailure =
 
 typedef BracketError = @{
     failure = BracketFailure,
-    code = int
+    (* the door's reason: the reader's for a read error, IngressMalformed for bad data *)
+    cause = IngressError
 }
 
 datavtype BracketLoad =

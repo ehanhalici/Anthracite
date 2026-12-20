@@ -9,6 +9,7 @@ staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/sorted_search.hats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "data_text/unicode/unicode_property.sats"
 
 implement property_domain_code(domain) =
@@ -80,7 +81,7 @@ fn value_at{l:addr}{n,i:nat | i < n}(a: !Values(l, n), i: int(i)):<> PropertySto
     arrayptr_get_at<PropertyStored>(a, g1int2uint_int_size(i))
 
 fn reject_map{kind:int}(failure: PropertyFailure):<> PropertyLoad(kind) =
-    PropertyRejected(@{failure = failure, code = 0})
+    PropertyRejected(@{failure = failure, cause = IngressMalformed()})
 
 (* ---- loading: the file's words are read once, validated, and stored in typed columns ---- *)
 
@@ -246,7 +247,7 @@ end
 
 implement property_load(input, domain) =
     case+ input of
-    | ~TextFileError(code) => PropertyRejected(@{failure = PropertyIo(), code = code})
+    | ~TextFileError(e) => PropertyRejected(@{failure = PropertyIo(), cause = e})
     | ~TextFile(b) => property_parse(b, domain)
 
 (* ---- lookup ---- *)

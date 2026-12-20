@@ -1,6 +1,7 @@
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 
 (* Static TrueType faces; a variable face (fvar) is read at its default instance, its
    variation tables ignored. Parsing owns no GPU resources and never rewrites
@@ -90,20 +91,51 @@ datatype SfntBind =
       SfntBindAccepted
     | SfntBindImageLengthMismatch
 
+(* Why a face was refused: the step that refused it, the door's reason (IngressError,
+   effect/need.sats: a read error carries the reader's; bytes that fail a check are
+   IngressMalformed) and what the parse noticed. *)
 typedef SfntError = @{
     kind = SfntErrorKind,
-    code = int,
+    cause = IngressError,
     note = SfntNote
 }
 
-macdef SfntIo(code) = @{kind = SfntReadError(), code = ,(code), note = SfntNoteNone()}
-macdef SfntDirectory() = @{kind = SfntDirectoryError(), code = 0, note = SfntNoteNone()}
-macdef SfntDirectoryNoted(note) = @{kind = SfntDirectoryError(), code = 0, note = ,(note)}
-macdef SfntContainer() = @{kind = SfntContainerError(), code = 0, note = SfntNoteNone()}
-macdef SfntOutline() = @{kind = SfntOutlineError(), code = 0, note = SfntNoteNone()}
-macdef SfntMetrics() = @{kind = SfntMetricsError(), code = 0, note = SfntNoteNone()}
-macdef SfntCharacterMap() = @{kind = SfntCharacterMapError(), code = 0, note = SfntNoteNone()}
-macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0, note = SfntNoteNone()}
+macdef SfntIo(cause) = @{kind = SfntReadError(), cause = ,(cause), note = SfntNoteNone()}
+macdef SfntDirectory() = @{
+    kind = SfntDirectoryError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
+macdef SfntDirectoryNoted(note) = @{
+    kind = SfntDirectoryError(),
+    cause = IngressMalformed(),
+    note = ,(note)
+}
+macdef SfntContainer() = @{
+    kind = SfntContainerError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
+macdef SfntOutline() = @{
+    kind = SfntOutlineError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
+macdef SfntMetrics() = @{
+    kind = SfntMetricsError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
+macdef SfntCharacterMap() = @{
+    kind = SfntCharacterMapError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
+macdef SfntLocations() = @{
+    kind = SfntLocationsError(),
+    cause = IngressMalformed(),
+    note = SfntNoteNone()
+}
 
 (* A face's units per em: the head table's value is read as 16 .. 16384 (anything else rejects the face), so a
    parsed face carries 16 <= u (SfntFaceUnits); the empty face (sfnt_info_empty) states 16, and the font's

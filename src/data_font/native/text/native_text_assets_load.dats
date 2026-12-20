@@ -42,21 +42,12 @@ fun needs_from{k:nat | k <= NATIVE_ASSET_FILES} .<NATIVE_ASSET_FILES-k>. (
 
 implement native_text_assets_needs(location) = needs_from(location, 0, NeedsNil())
 
-(* A file the door could not give: missing (~1, as the reader reported it), too large (~2),
-   otherwise a failed read (0; the reader reported the short count). *)
+(* A file the door could not give carries the door's reason (a missing file is IngressMissing). *)
 fn text_result(r: FileRead):<> TextFileResult =
     case+ r of
     | ~FileBytes(b) => TextFile(b)
-    | ~FileMissing() => TextFileError(~1)
-    | ~FileRejected(e) => TextFileError(
-            case+ e of
-              IngressTooLarge() => ~2
-            | IngressMissing() => ~1
-            | IngressIoFailed() => 0
-            | IngressBadUtf8() => 0
-            | IngressOutOfRange() => ~1
-            | IngressMalformed() => 0
-        )
+    | ~FileMissing() => TextFileError(IngressMissing())
+    | ~FileRejected(e) => TextFileError(e)
 
 (* i answers are taken and n remain, i + n = NATIVE_ASSET_FILES: the answer in hand belongs to the kind at position i. *)
 fun files_from{n,a,i:nat | i + n == NATIVE_ASSET_FILES} .<n>. (

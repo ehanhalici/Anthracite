@@ -68,23 +68,12 @@ implement font_face_need_fallback(path) = face_need(path, FACE_READ_LIMIT_BYTES)
 
 fn file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     case+ file of
-    | ~None_vt() => RejectedSfnt(SfntIo(~1))
+    | ~None_vt() => RejectedSfnt(SfntIo(IngressMissing()))
     | ~Some_vt(a) =>
         case+ answer_file(a) of
         | ~FileBytes(b) => sfnt_open_read_noted(TextFile(b), note)
-        | ~FileMissing() => sfnt_open_read_noted(TextFileError(~1), note)
-        | ~FileRejected(e) => sfnt_open_read_noted(
-                TextFileError(
-                    case+ e of
-                      IngressTooLarge() => ~2
-                    | IngressIoFailed() => 0
-                    | IngressMissing() => ~1
-                    | IngressBadUtf8() => 0
-                    | IngressOutOfRange() => ~1
-                    | IngressMalformed() => 0
-                ),
-                note
-            )
+        | ~FileMissing() => sfnt_open_read_noted(TextFileError(IngressMissing()), note)
+        | ~FileRejected(e) => sfnt_open_read_noted(TextFileError(e), note)
 
 fn open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     if embedded_font_is_ref(path) then let
@@ -94,14 +83,13 @@ fn open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote):<1
             | ~Some_vt(a) => answer_free(a)
         )
     in
-        case+ embedded_font_read(path) of
-        | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
-        | ~TextFile(image) => sfnt_open_buffer_noted(image, note)
+        sfnt_open_read_noted(embedded_font_read(path), note)
     end else
         file_face(file, note)
 
 (* A primary face file holds more than FACE_FILE_MIN_BYTES and at most FACE_FILE_MAX_BYTES
-   (the read refuses a larger one). *)
+   (the read refuses a larger one). The answer to a query: a file that was not read (missing or
+   rejected) has no size, so it is not acceptable; the rejection itself is the face's to report. *)
 fn face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))):<1> bool =
     if embedded_font_is_ref(path) then
         true

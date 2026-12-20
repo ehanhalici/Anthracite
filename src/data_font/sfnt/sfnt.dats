@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/arith.sats"
 
@@ -1263,7 +1264,7 @@ end
 
 implement sfnt_open_read_noted(input, note) =
     case+ input of
-    | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
+    | ~TextFileError(e) => RejectedSfnt(SfntIo(e))
     | ~TextFile(b) => sfnt_open_buffer_noted(b, note)
 
 implement sfnt_open_read(input) = let

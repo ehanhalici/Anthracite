@@ -14,13 +14,19 @@ fun test_asset_read(n: Need(nk_file)): Answer(nk_file) =
             val r = (
                 case+ text_file_read_max(buf_cstr(p), airlock_int(limit)) of
                 | ~TextFile(b) => FileBytes(b)
-                | ~TextFileError(code) =>
+                | ~TextFileError(e) =>
                     if fs_exists(buf_cstr(p)) != 1 then
                         FileMissing()
-                    else if code = ~2 then
-                        FileRejected(IngressTooLarge())
                     else
-                        FileRejected(IngressIoFailed())
+                        FileRejected(
+                            case+ e of
+                            | IngressTooLarge() => IngressTooLarge()
+                            | IngressMissing() => IngressIoFailed()
+                            | IngressIoFailed() => IngressIoFailed()
+                            | IngressBadUtf8() => IngressIoFailed()
+                            | IngressOutOfRange() => IngressIoFailed()
+                            | IngressMalformed() => IngressIoFailed()
+                        )
             ): FileRead
             val () = buf_free(p)
         in

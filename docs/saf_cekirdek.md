@@ -1203,6 +1203,24 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   Kalanlar ulaşılabilir (düz `int` yüzleri, paylaşılan `Buf` sözcükleri) ve taşınmaları `data_ast/document`,
   `ui_workspace/visual` ve 30'dan çok çağrı yeri ister; `performance_note` iş sayaçları (`layout_builds`,
   `layout_updates`) yerleşimin `Font`'u olmadığı ve testler sayaçları doğrudan okuduğu için çekirdekte kalır.
+- A10 `TextFileError` bir `IngressError` taşıyor (`data_text/source`): okuyucu (`os/fs_buf`) nedeni
+  kendisi veriyor (boyut okunamadı/açılamadı → `IngressMissing`, sınır aşıldı → `IngressTooLarge`,
+  kısa ya da başarısız okuma → `IngressIoFailed`; gömülü yüzde negatif boyut → `IngressOutOfRange`).
+  `font_faces` ve `native_text_assets_load` içindeki IngressError → sayı eşlemesi kalktı. Okuyucunun
+  int kodunu taşıyan hata kayıtları artık `cause = IngressError` taşıyor: `SfntError`, `MirrorError`,
+  `BracketError`, `PropertyError`, `ScriptError`; okunamayan dosyada okuyucunun nedeni, denetimden
+  geçmeyen veride `IngressMalformed` (betik doğrulama bütçesi aşımında `IngressTooLarge`).
+  Normalleştirme tablosunun yükleme reddi ayrı bir kayıt: `NormalizationLoadError = @{reason, cause}`
+  (`NormIo(cause)`, `NormTable(error)`); metin işleme hataları (`NormalizationError`) değişmedi. Kayıtlar
+  düz kaldı (ayırma yok). Bu kodlar günlüğe yazılmıyordu; günlük metni ve sırası, test beklentileri
+  aynı (sfnt_conformance artık `code != 0` yerine okuma hatasının `IngressMissing` olduğuna bakıyor).
+  `ingress_read_file` dosya varken yalnız `IngressTooLarge`'ı aynen, gerisini `IngressIoFailed` olarak
+  bildiriyor (eskiden `~2` → TooLarge). `face_size_acceptable` içindeki `FileRejected(e) => false`
+  bir sorgunun dürüst yanıtı olarak kaldı. `[ignored_signals]`: `src/data_font/resources` 2 → 1,
+  `src/data_font/native/text` 1 → 0 (satır silindi); yeni satır açılmadı. `text_file_free` içindeki
+  `~TextFileError(e) => ()` kolu sayılmıyor: kullanıcı onaylı (2026-12-20) kural değişikliğiyle
+  `ignored_signals`, adı `_free` ile biten yıkıcıların hata kolundaki `()` dönüşünü saymıyor (yıkıcı
+  hatayı işlemez, yalnız belleği bırakır; `false`/`0`/`~1` dönen kollar sayılmaya devam ediyor).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

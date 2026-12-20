@@ -15,13 +15,13 @@ staload "data_text/normalization/normalization_data.sats"
 fn reject{c:nat}(bytes: BufN(c), error: NormalizationError):<1> NormalizationLoad = let
     val () = bufn_free(bytes)
 in
-    NormalizationRejected(error)
+    NormalizationRejected(NormTable(error))
 end
 
 fn rejected(data: NormalizationData, error: NormalizationError):<1> NormalizationLoad = let
     val () = normalization_dispose(data)
 in
-    NormalizationRejected(error)
+    NormalizationRejected(NormTable(error))
 end
 
 (* The opened table: its rows and mapping words (NormRanges), then its graph and pairs (NormGraph). *)
@@ -52,5 +52,5 @@ end
 
 implement normalization_load(input) =
     case+ input of
-    | ~TextFileError(code) => NormalizationRejected(NormIo(code))
+    | ~TextFileError(e) => NormalizationRejected(NormIo(e))
     | ~TextFile(bytes) => normalization_parse(bytes)

@@ -8,11 +8,11 @@ staload "mem.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 
-(* A failed read holds no buffer; its code is all that is left and nothing here uses it *)
+(* A failed read holds no buffer. *)
 implement text_file_free(r) =
     case+ r of
     | ~TextFile(b) => buf_free(b)
-    | ~TextFileError(code) => seen_int(code) (* why: the code is not used; no buffer to free *)
+    | ~TextFileError(e) => ()
 
 (* The scans below walk p up to the end e = p + n of their range; the next position p + 1 is
    written as e - (n - 1), a difference of naturals, so it fits an int with no upper bound on e. *)

@@ -1,4 +1,5 @@
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 
@@ -22,7 +23,8 @@ datatype PropertyFailure =
 
 typedef PropertyError = @{
     failure = PropertyFailure,
-    code = int
+    (* the door's reason: the reader's for a read error, IngressMalformed for a bad table *)
+    cause = IngressError
 }
 
 #include "foundation/units.hats"

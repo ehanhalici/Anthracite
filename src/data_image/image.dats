@@ -12,6 +12,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "core_render/render.sats"
 staload "data_image/image.sats"
 staload "data_image/img_common.sats"
@@ -526,7 +527,7 @@ fn selftest_png_ok(
     val pb2 = pix(im, 2)
     val () = img_free(im)
     val missing = img_open()
-    val () = missing_load := img_load(missing, TextFileError(~1))
+    val () = missing_load := img_load(missing, TextFileError(IngressMissing()))
     val bad = img_present(missing)
     val () = img_free(missing)
 in

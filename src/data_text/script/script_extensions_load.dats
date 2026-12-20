@@ -1,8 +1,9 @@
 #include "data_text/script/script_internal.hats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 
 fn rejected(failure: PropertyFailure):<> ScriptExtensionsRead =
-    ScriptExtensionsRejected(@{failure = failure, code = 0})
+    ScriptExtensionsRejected(@{failure = failure, cause = IngressMalformed()})
 
 (* The most rows and tags a table of at most SZ_MAX bytes holds (SCRIPT_EXTENSIONS_ROWS_MAX and
    SCRIPT_EXTENSIONS_TAGS_MAX): a header word above them names a table longer than any buffer. *)
@@ -57,7 +58,7 @@ end
 
 implement script_extensions_load(input) =
     case+ input of
-    | ~TextFileError(code) => ScriptExtensionsRejected(@{failure = PropertyIo(), code = code})
+    | ~TextFileError(e) => ScriptExtensionsRejected(@{failure = PropertyIo(), cause = e})
     | ~TextFile(b) => script_extensions_parse(b)
 
 implement script_extensions_dispose(extensions) = let

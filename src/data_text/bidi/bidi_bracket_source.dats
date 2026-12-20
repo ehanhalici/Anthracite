@@ -8,6 +8,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 #include "data_text/private/buf_slot.hats"
 
@@ -161,7 +162,7 @@ fun pairs_valid{n,i:nat | i + n <= SZ_MAX} .<n>. (
 fn rejected{c:nat}(output: BufN(c)):<1> BracketLoad = let
     val () = bufn_free(output)
 in
-    BracketsRejected(@{failure = BracketData(), code = 0})
+    BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
 end
 
 (* The rows were counted against the allocation, so the table is indexed without a re-check. *)
@@ -174,7 +175,7 @@ in
     else let
         val () = bidi_brackets_dispose(data)
     in
-        BracketsRejected(@{failure = BracketData(), code = 0})
+        BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
     end
 end
 
@@ -202,12 +203,12 @@ in
     in
         parsed(len, source, output)
     end else
-        BracketsRejected(@{failure = BracketData(), code = 0})
+        BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
 end
 
 implement bidi_brackets_load(input) =
     case+ input of
-    | ~TextFileError(code) => BracketsRejected(@{failure = BracketIo(), code = code})
+    | ~TextFileError(e) => BracketsRejected(@{failure = BracketIo(), cause = e})
     | ~TextFile(source) => let
             val result = bidi_brackets_parse(source)
             val () = buf_free(source)

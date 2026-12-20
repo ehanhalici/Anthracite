@@ -2,22 +2,22 @@
 
 fn error_of(e: PropertyError):<> ScriptError =
     case+ e.failure of
-    | PropertyIo() => @{reason = ScriptIo(), detail = e.code}
-    | PropertyHeader() => @{reason = ScriptHeader(), detail = 0}
-    | PropertyRanges() => @{reason = ScriptRanges(), detail = 0}
+    | PropertyIo() => @{reason = ScriptIo(), cause = e.cause}
+    | PropertyHeader() => @{reason = ScriptHeader(), cause = e.cause}
+    | PropertyRanges() => @{reason = ScriptRanges(), cause = e.cause}
 
-fn reject(s: PropertyMap(7), e: ScriptExtensions, reason: ScriptFailure):<1> ScriptDataRead = let
+fn reject(s: PropertyMap(7), e: ScriptExtensions, error: ScriptError):<1> ScriptDataRead = let
     val () = property_dispose(s)
     and () = script_extensions_dispose(e)
 in
-    ScriptDataRejected(@{reason = reason, detail = 0})
+    ScriptDataRejected(error)
 end
 
 implement script_data_make(s, e) =
     case+ script_data_check(s, e) of
     | ScriptDataReady() => ScriptDataAccepted(ScriptData(s, e))
-    | ScriptDataInvalid() => reject(s, e, ScriptRanges())
-    | ScriptDataCapacity() => reject(s, e, ScriptCapacity())
+    | ScriptDataInvalid() => reject(s, e, @{reason = ScriptRanges(), cause = IngressMalformed()})
+    | ScriptDataCapacity() => reject(s, e, @{reason = ScriptCapacity(), cause = IngressTooLarge()})
 
 fn extensions(s: PropertyMap(7), input: TextFileResult):<1> ScriptDataRead =
     case+ script_extensions_load(input) of

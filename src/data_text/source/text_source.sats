@@ -1,11 +1,12 @@
 staload "mem.sats"
+staload "effect/need.sats"
 
 (* The bytes of a file as the reader in src/os (and src/ingress) delivers them,
-   or the reader's error code. The parsers of this module and its users take
-   this value: they never open a file themselves. *)
+   or why they are not there (IngressError, effect/need.sats). The parsers of this
+   module and its users take this value: they never open a file themselves. *)
 datavtype TextFileResult =
       TextFile of Buf
-    | TextFileError of int
+    | TextFileError of IngressError
 
 fun text_file_free(r: TextFileResult):<1> void
 
