@@ -1246,6 +1246,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kilide, halkaya, sayaca dokunmadan hemen `the_null_ptr` döndürür. Eskiden `clamp_wid` geçersiz değeri 0'a
   kırpıyor, iş parçacığı 0 numaralı işçi gibi çalışıyordu. Geçerli kolda davranış aynı; `clamp_wid` silindi.
 
+- Satır yazı boyutu (`RowStyle.px`, `VisualRow.px`): yazı tipinin eski boyutunu geri yükleyen dört çağrı
+  (`visual_query` iki, `visual_paint`, `visual_wrap`) artık `font_get_px`'in tipli değerini
+  `font_set_px_of` ile veriyor. Satırın kendi boyutu düz `int` kalıyor: satır kayıtları
+  (`visual_rows_storage.dats` `row_read_at`, 5. kelime) ve işçi iş kayıtları (`visual_wrap_parallel.dats`
+  `record_segment`, `WRAP_JOB_PX`) 32 bitlik tamponlardan okunuyor; sınırı tipte taşımak tamponlar yerine
+  tipli dizi ister, bu da satır tablosunun blok kopyalarını (`visual_wrap.dats` `bufn_copy`/
+  `buf_append_range`) ve iş parçacıkları arası kayıtları değiştirir. Okumaya kapı koymak aklama olacağından
+  `font_set_px_val` ve iki ret günlüğü yerinde kaldı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

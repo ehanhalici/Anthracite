@@ -81,7 +81,7 @@ fn fixed_caret{nD1,tD1:nat}(
 ):<1> VisualPoint = let
     val old = font_get_px(f)
     val point = caret(f, d, rows, offset, colx, oy, scroll, scratch)
-    val () = font_set_px_val(f, old)
+    val () = font_set_px_of(f, old)
 in
     point
 end
@@ -216,7 +216,7 @@ fn fixed_click{nD1,tD1:nat}(
 ):<1> [r:nat] int(r) = let
     val old = font_get_px(f)
     val result = click(f, d, rows, x, y, colx, oy, scroll, scratch)
-    val () = font_set_px_val(f, old)
+    val () = font_set_px_of(f, old)
 in
     result
 end

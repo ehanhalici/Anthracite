@@ -737,7 +737,7 @@ fn wrap_projected_line{a,b:nat | a <= b; b <= SZ_MAX}(
         | ~NativeAnalysisRejected(error) => append_known(rows, a, b, line, 0, 0, rs)
         | ~NativeAnalysisAccepted(analysis) =>
             wrap_analyzed(f, rows, analysis, scratch, line, a, b, target_w, rs)
-    val () = font_set_px_val(f, old_px)
+    val () = font_set_px_of(f, old_px)
 in
     stored
 end
