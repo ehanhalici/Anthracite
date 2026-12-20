@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -80,34 +79,22 @@ fn limited{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c
         | ContextCoverages() =>
             ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
 
-(* count and start are parsed once against the column: a window that does not fit it is a no-match.
-   The caller's counts are plain ints (the frozen faces of the glyph pass hold the window as
-   int(n) with 4*n <= c, which they do not pass on): lifted once here, then proven. The program
-   was bound to the first m bytes of the image the caller reads (m <= nb). *)
-fn matched_at{kind:int}{nb,c,m:nat | m <= nb}{n:pos}(
+(* The window is typed by the caller (4 * count <= c); a start at or past the count is a no-match. The
+   program was bound to the first m bytes of the image the caller reads (m <= nb). *)
+fn matched_at{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s <= k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     domain: OtLayoutDomain(kind),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
-    count: int,
-    start: int,
+    count: int(k),
+    start: int(s),
     inputLimit: int
-):<1> OtContextMatch(kind) = let
-    val k = airlock_int(count)
-    and s = airlock_int(start)
-in
-    if k < 0 then
+):<1> OtContextMatch(kind) =
+    if start >= count then
         ot_context_missing(domain)
-    else if s < 0 then
-        ot_context_missing(domain)
-    else if s >= k then
-        ot_context_missing(domain)
-    else if k <= bufn_capacity(input) / 4 then
-        limited(b, info, domain, cache, input, k, s, inputLimit)
     else
-        ot_context_missing(domain)
-end
+        limited(b, info, domain, cache, input, count, start, inputLimit)
 
 fn covered{nb,m:nat | m <= nb}{n,s:nat | s < n}(
     b: !BufN(nb),
@@ -144,7 +131,7 @@ in
             true
 end
 
-implement ot_context_match_bounded_at{kind}{n,m,c}(
+implement ot_context_match_bounded_at{kind}{n,m,c}{k,s}(
     b,
     program,
     input,

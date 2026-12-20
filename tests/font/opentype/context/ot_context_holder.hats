@@ -5,6 +5,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "font/opentype/context/ot_context_holder.sats"
+#include "font/opentype/ot_query_window.hats"
 
 fun ot_context_parse{kind:int}{nb:nat}(
     b: !BufN(nb),
@@ -30,9 +31,15 @@ fun ot_context_match_bounded_n{kind:int}{n,c:nat}(
 ): OtContextMatch(kind) = let
     val+ OtContextProgram(m, inner) = program
 in
-    if m <= bufn_capacity(b) then
-        ot_context_match_bounded_at(b, inner, input, count, start, inputLimit)
-    else let
+    if m <= bufn_capacity(b) then (
+        case+ ot_query_window(input, count, start) of
+        | ~OtQueryWindowFits(k, s) => ot_context_match_bounded_at(b, inner, input, k, s, inputLimit)
+        | ~OtQueryWindowOutside() => let
+                val+ OtContextProgramAt(info, domain, cache) = inner
+            in
+                ot_context_missing(domain)
+            end
+    ) else let
         val+ OtContextProgramAt(info, domain, cache) = inner
     in
         ot_context_missing(domain)

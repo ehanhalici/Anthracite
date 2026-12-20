@@ -18,12 +18,16 @@ fun ot_context_parse_bound{kind:int}{nb:nat}(
    the caller's fact, so no comparison is made. inputLimit is the selected input prefix; backtrack/lookahead
    still see their real glyphs. A blocked long rule must allow a later shorter rule, without encoding
    unselected nodes as fabricated/invalid glyph IDs. *)
-fun ot_context_match_bounded_at{kind:int}{n,m,c:nat | m <= n}(
+fun ot_context_match_bounded_at
+    {kind:int}
+    {n,m,c:nat | m <= n; c <= SZ_MAX}
+    {k,s:nat | s <= k; 4 * k <= c}
+(
     b: !BufN(n),
     program: !OtContextProgramOf(kind, m),
     input: !BufN(c),
-    count: int,
-    start: int,
+    count: int(k),
+    start: int(s),
     inputLimit: int
 ):<1> OtContextMatch(kind)
 (* Whether a window whose first input glyph is `glyph` can match. False only when the glyph is outside
