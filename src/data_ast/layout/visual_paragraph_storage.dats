@@ -37,33 +37,7 @@ fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         initialize(done, tail | ptr_add<VisualParagraphSlot>(p, 1), i + 1, n)
     end
 
-(* A negative slot count is rejected visibly: the table is made with no slots. A table has a
-   slot per line, so a count past the line bound is no line count either (rejected the same). *)
-fn slot_count(count: int):<1> [n:nat | n <= SZ_MAX] int(n) = let
-    val c = index_below(VISUAL_LINE_COUNT_BOUND, count)
-in
-    if c >= 0 then
-        c
-    else let
-        val reason = (
-            if ilt(count, 0) then
-                "negative_count"
-            else
-                "beyond_lines"
-        ): string
-        val () = println!(
-            "event=visual_paragraphs_make status=rejected reason=",
-            reason,
-            " value=",
-            count
-        )
-    in
-        0
-    end
-end
-
-implement visual_paragraphs_make(count) = let
-    val n = slot_count(count)
+implement visual_paragraphs_make(n) = let
     val (pf, gc | p) = mem_array_ptr_alloc<VisualParagraphSlot>(i2sz(n))
     val (ready | ()) = initialize(array_v_nil(), pf | p, 0, n)
 in

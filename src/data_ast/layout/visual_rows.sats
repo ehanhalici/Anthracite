@@ -48,6 +48,9 @@ typedef RowGapRead = [b:bool][v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MA
 
 (* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
 macdef VISUAL_LINE_COUNT_BOUND = 268435456
+
+stadef VISUAL_LINE_COUNT_BOUND_S = 268435456
+
 (* Row plans kept per document (row index mod entries, tagged by row): large,
    since RAM is cheap and a kept plan saves reshaping the row on every revisit;
    bounded by VISUAL_ROW_PLAN_BUDGET_BYTES of plan memory. *)
@@ -166,8 +169,12 @@ datavtype VisualRows =
         VisualPlans
     )
 
-(* A negative count is rejected visibly and makes the table with no slots. *)
-fun visual_plans_make(count: int, lines: int):<1> VisualPlans
+(* A negative count is rejected visibly and makes the table with no slots; lines is a line count
+   of a document, so its paragraph table is made with a slot per line. *)
+fun visual_plans_make{l:nat | l < VISUAL_LINE_COUNT_BOUND_S}(
+    count: int,
+    lines: int(l)
+):<1> VisualPlans
 fun visual_plans_take(plans: !VisualPlans, row: int):<1> Option_vt(FontSpanLayout)
 fun visual_plans_put(plans: !VisualPlans, row: int, layout: FontSpanLayout):<1> void
 (* Hit path without boxes: lend moves the row's VisualPlanOwned box out of its slot
@@ -179,9 +186,10 @@ fun visual_plans_return(plans: !VisualPlans, slot: VisualPlanSlot):<1> void
 fun visual_plan_slot_release(slot: VisualPlanSlot):<1> void
 fun visual_plans_dispose(plans: VisualPlans):<1> void
 fun visual_plans_bytes(plans: !VisualPlans):<1> MemBytes
-fun visual_paragraphs_make(
-    count: int
-):<1> VisualParagraphs (* a negative count: rejected visibly, no slots *)
+(* A slot per line of a document: count is a line count (below VISUAL_LINE_COUNT_BOUND). *)
+fun visual_paragraphs_make{n:nat | n < VISUAL_LINE_COUNT_BOUND_S}(
+    count: int(n)
+):<1> VisualParagraphs
 fun visual_paragraphs_dispose(paragraphs: VisualParagraphs):<1> void
 fun visual_paragraphs_take(paragraphs: !VisualParagraphs, line: int):<1> Option_vt(VisualParagraph)
 fun visual_paragraphs_put(

@@ -243,7 +243,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
 [pure_effect_calls]
 "src/data_ast/document" = 29
-"src/data_ast/layout" = 19
+"src/data_ast/layout" = 18
 "src/data_ast/parser/block" = 8
 "src/data_font/atlas" = 2
 "src/data_font/glyph/context" = 3

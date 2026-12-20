@@ -1196,6 +1196,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `what=mask_start|mask_end|pad_set|cell_start|shown_cps|pad_delim` ve ayraç satırı olan tablodaki
     `plain_first`/`delim_align`. Kalan tek ulaşılabilir durum ayraç satırı olmayan tablo (`delim = ~1`):
     `what=plain_first value=-1` ve `what=delim_align value=-1`.
+- A10 `data_ast/layout` etkileri: `visual_paragraphs_make` ve `visual_plans_make`'in satır sayısı
+  parametresi tipli (`{n:nat | n < VISUAL_LINE_COUNT_BOUND_S}`; çağıranlar `doc_nlines`, tipli
+  `visual_shaped_make` ve sabitler verir). Tipte ulaşılamaz olduğu için silinen satır:
+  `event=visual_paragraphs_make status=rejected reason=negative_count|beyond_lines value=…`.
+  Kalanlar ulaşılabilir (düz `int` yüzleri, paylaşılan `Buf` sözcükleri) ve taşınmaları `data_ast/document`,
+  `ui_workspace/visual` ve 30'dan çok çağrı yeri ister; `performance_note` iş sayaçları (`layout_builds`,
+  `layout_updates`) yerleşimin `Font`'u olmadığı ve testler sayaçları doğrudan okuduğu için çekirdekte kalır.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
