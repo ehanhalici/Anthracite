@@ -148,7 +148,7 @@ datavtype VisualParagraphs =
     )
 
 datavtype VisualPlans =
-    {n:nat | n <= SZ_MAX}{l:addr} VisualPlans of (
+    {n:nat | n <= VISUAL_ROW_PLAN_SLOTS}{l:addr} VisualPlans of (
         array_v(VisualPlanSlot, l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         VisualParagraphs,
@@ -169,10 +169,10 @@ datavtype VisualRows =
         VisualPlans
     )
 
-(* A negative count is rejected visibly and makes the table with no slots; lines is a line count
-   of a document, so its paragraph table is made with a slot per line. *)
-fun visual_plans_make{l:nat | l < VISUAL_LINE_COUNT_BOUND_S}(
-    count: int,
+(* count slots, at most VISUAL_ROW_PLAN_SLOTS; lines is a line count of a document, so its
+   paragraph table is made with a slot per line. *)
+fun visual_plans_make{c:nat | c <= VISUAL_ROW_PLAN_SLOTS}{l:nat | l < VISUAL_LINE_COUNT_BOUND_S}(
+    count: int(c),
     lines: int(l)
 ):<1> VisualPlans
 fun visual_plans_take(plans: !VisualPlans, row: int):<1> Option_vt(FontSpanLayout)

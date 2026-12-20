@@ -37,24 +37,8 @@ fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         initialize(done, tail | ptr_add<VisualPlanSlot>(p, 1), i + 1, n)
     end
 
-(* The cache holds at most VISUAL_ROW_PLAN_CACHE_ENTRIES slots; a negative count is
-   rejected visibly: the table is made with no slots. *)
-fn slot_count(count: int):<1> [n:nat | n <= VISUAL_ROW_PLAN_SLOTS] int(n) = let
-    val c = index_below(VISUAL_ROW_PLAN_CACHE_ENTRIES, count)
-in
-    if c >= 0 then
-        c
-    else if ilt(count, 0) then let
-        val () =
-            println!("event=visual_plans_make status=rejected reason=negative_count value=", count)
-    in
-        0
-    end else
-        VISUAL_ROW_PLAN_CACHE_ENTRIES
-end
-
 implement visual_plans_make(count, lines) = let
-    val n = slot_count(count)
+    val n = count
     val (pf, gc | p) = mem_array_ptr_alloc<VisualPlanSlot>(i2sz(n))
     val (ready | ()) = initialize(array_v_nil(), pf | p, 0, n)
 in

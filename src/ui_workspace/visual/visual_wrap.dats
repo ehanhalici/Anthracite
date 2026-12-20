@@ -1700,7 +1700,11 @@ end
 (* A row table of one line, holding a copy of the text and no rows yet; width is the column the
    rows will be placed in, slots how many row plans are kept. The text's length is at most its
    capacity, so the copy is proven. *)
-fn segment_rows(text: !Buf, width: PxNat, slots: int):<1> VisualRows = let
+fn segment_rows{s:nat | s <= VISUAL_ROW_PLAN_SLOTS}(
+    text: !Buf,
+    width: PxNat,
+    slots: int(s)
+):<1> VisualRows = let
     val () = buf_index_borrow(text)
     val length = bufn_len(text)
     var copy = buf_make(max(1, length))
