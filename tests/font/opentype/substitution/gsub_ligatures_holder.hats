@@ -7,6 +7,7 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "font/opentype/substitution/gsub_ligatures_holder.sats"
+#include "font/opentype/ot_query_window.hats"
 
 fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubLigaturesRead =
     case+ gsub_ligatures_parse_bound(b, span, glyphs) of
@@ -54,9 +55,12 @@ fun gsub_ligatures_queried{nb,c,m:nat}(
     start: int,
     remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch =
-    if info.image <= bufn_capacity(b) then
-        gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining)
-    else
+    if info.image <= bufn_capacity(b) then (
+        case+ ot_query_window(input, count, start) of
+        | ~OtQueryWindowFits(k, s) =>
+            gsub_ligature_info_query_in{nb,c,m}(b, info, input, k, s, remaining)
+        | ~OtQueryWindowOutside() => @{status = LigatureMiss(), result = gsub_ligatures_missing()}
+    ) else
         gsub_ligatures_image_log()
 
 fun gsub_ligatures_query{c:nat}(

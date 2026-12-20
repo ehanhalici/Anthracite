@@ -12,6 +12,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_ligation_lookup_holder.sats"
+#include "font/opentype/ot_query_window.hats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
 fun ot_ligation_lookup_parse{nb:nat}(
@@ -41,9 +42,15 @@ fun ot_ligation_lookup_query{nb,c:nat}(
 ): GsubLigatureMatch = let
     val+ OtLigationLookup(m, inner) = t
 in
-    if m <= bufn_capacity(b) then
-        ot_ligation_lookup_query_bound(b, inner, input, count, start, remaining)
-    else
+    if m <= bufn_capacity(b) then (
+        case+ ot_query_window(input, count, start) of
+        | ~OtQueryWindowFits(k, s) =>
+            ot_ligation_lookup_query_bound(b, inner, input, k, s, remaining)
+        | ~OtQueryWindowOutside() => @{
+                status = LigatureMiss(),
+                result = @{matched = false, glyph = 0, components = 0, rule = 0}
+            }
+    ) else
         @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0, rule = 0}}
 end
 

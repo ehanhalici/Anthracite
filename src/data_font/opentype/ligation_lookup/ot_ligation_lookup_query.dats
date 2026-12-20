@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -18,13 +19,13 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 
-fun query{m,n,i,c,nb:nat | i <= n; m <= nb} .<n-i>. (
+fun query{m,n,i,c,nb:nat | i <= n; m <= nb}{k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX} .<n-i>. (
     index: int(i),
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
     input: !BufN(c),
-    count: int,
-    start: int,
+    count: int(k),
+    start: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch = let
     val+ OtLigationTables(rows, n, filled) = t
@@ -38,7 +39,7 @@ in
         }
     else let
         val info = ot_ligation_tables_get(t, index)
-        val r = gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining)
+        val r = gsub_ligature_info_query_in{nb,c,m}{k,s}(b, info, input, count, start, remaining)
     in
         case+ r.status of
         | LigatureHit() => r
@@ -47,10 +48,10 @@ in
     end
 end
 
-implement ot_ligation_tables_query_n{m,n,c,nb}(b, t, input, count, start, remaining) =
+implement ot_ligation_tables_query_n{m,n,c,nb}{k,s}(b, t, input, count, start, remaining) =
     query(0, b, t, input, count, start, remaining)
 
-implement ot_ligation_lookup_query_bound{nb,c,m}(b, t, input, count, start, remaining) = let
+implement ot_ligation_lookup_query_bound{nb,c,m}{k,s}(b, t, input, count, start, remaining) = let
     val+ OtLigationLookupAt(h, glyphs, maximum, rows) = t
 in
     ot_ligation_tables_query_n(b, rows, input, count, start, remaining)

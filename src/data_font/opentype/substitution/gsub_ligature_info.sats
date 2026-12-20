@@ -1,15 +1,17 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 
 (* Validated immutable descriptor. Native lookup arrays use this query without
-   constructing a heap-allocated linear table wrapper per candidate glyph. *)
-fun gsub_ligature_info_query_in{nb,c,m:nat | m <= nb}(
+   constructing a heap-allocated linear table wrapper per candidate glyph. The window of count words
+   from start lies in the column (start < count, 4 * count <= c); the run engine holds both typed. *)
+fun gsub_ligature_info_query_in{nb,c,m:nat | m <= nb}{k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     input: !BufN(c),
-    count: int,
-    start: int,
+    count: int(k),
+    start: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch
 fun gsub_ligature_info_input_in{nb,m:nat | m <= nb}(

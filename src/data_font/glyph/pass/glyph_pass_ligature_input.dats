@@ -35,7 +35,7 @@ in
 end
 
 (* count words are filled, count <= q: the next one fits while count < q (4*q <= c, q <= 65535). *)
-fun walk{nb:nat}{n,k,c,j:nat}{q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | gm <= nb} .<k>. (
+fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | gm <= nb} .<k>. (
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -52,7 +52,7 @@ fun walk{nb:nat}{n,k,c,j:nat}{q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | g
     slots: int(q),
     count: int(j),
     remaining: &WorkLeft >> WorkLeft
-):<1> GlyphLigatureInput =
+):<1> GlyphLigatureInput(c) =
     if node < 0 then
         @{count = count, status = GlyphPassApplied()}
     else if ige(count, maximum) then

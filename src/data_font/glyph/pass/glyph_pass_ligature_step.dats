@@ -135,7 +135,7 @@ fn queried
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
-    input: GlyphLigatureInput,
+    input: GlyphLigatureInput(c),
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),

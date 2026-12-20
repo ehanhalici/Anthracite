@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
@@ -11,12 +12,15 @@ fun ot_ligation_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     span: OtSpan,
     glyphs: int(g)
 ):<1> OtLigationLookupBoundRead(nb)
-fun ot_ligation_lookup_query_bound{nb,c,m:nat | m <= nb}(
+fun ot_ligation_lookup_query_bound
+    {nb,c,m:nat | m <= nb}
+    {k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}
+(
     b: !BufN(nb),
     t: !OtLigationLookupOf(m),
     input: !BufN(c),
-    count: int,
-    start: int,
+    count: int(k),
+    start: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch
 fun ot_ligation_lookup_info_of{m:nat}(t: !OtLigationLookupOf(m)):<> OtLookupInfo(1)

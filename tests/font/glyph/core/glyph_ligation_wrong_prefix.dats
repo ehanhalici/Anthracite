@@ -6,7 +6,7 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 
-fun illegal{m,c,nb:nat | m <= nb}(
+fun illegal{m,c,nb:nat | m <= nb; 8 <= c}(
     b: !BufN(nb),
     t: !OtLigationTables(m, 2, 1),
     input: !BufN(c),

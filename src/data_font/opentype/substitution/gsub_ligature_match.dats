@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -32,7 +31,7 @@ fun components
         o + l <= SZ_MAX;
         4 + 2 * (i + n) <= l;
         4 * (s + i + n) <= c;
-        c <= SZ_MAX
+        4 * (s + i + n) <= SZ_MAX
     }
     .<n>.
 (
@@ -54,7 +53,7 @@ fun components
         components(n - 1, b, sp, input, start, i + 1, remaining)
 
 (* The rule's size is a uint16 read: it is checked against the column (s + size <= k, size >= 1) and the rule. *)
-fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
+fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
     input: !BufN(c),
@@ -84,7 +83,7 @@ fn rule_hit{nb,o,l,i:nat | o + l <= nb; o + l <= SZ_MAX}(
     else
         @{matched = true, glyph = ot_u16_at(b, rule, 0), components = size, rule = index}
 
-fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
+fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
     input: !BufN(c),
@@ -104,7 +103,7 @@ fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c
         | LigatureMiss() => @{status = LigatureMiss(), result = missing()}
     end
 
-fn rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
+fn rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
     b: !BufN(nb),
     child: OtChild,
     input: !BufN(c),
@@ -121,7 +120,7 @@ in
         @{status = rule_bad(), result = missing()}
 end
 
-fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX; i + n <= 65535} .<n>. (
+fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX; i + n <= 65535} .<n>. (
     n: int(n),
     b: !BufN(nb),
     set: OtSpan,
@@ -151,7 +150,7 @@ fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX; i + n <= 65535
     end
 
 (* The slot of the first glyph is a set: the coverage total is the set count. *)
-fn looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fn looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     input: !BufN(c),
@@ -171,29 +170,5 @@ in
     end
 end
 
-(* A column of k words fits the 4 * k bytes it is read from: k is at most the quarter of a size. *)
-fn gated{nb,c,m:nat | m <= nb}{k,s:int}(
-    b: !BufN(nb),
-    info: GsubLigatureInfoOf(m),
-    input: !BufN(c),
-    count: int(k),
-    start: int(s),
-    remaining: &WorkLeft >> WorkLeft
-):<1> GsubLigatureMatch =
-    if count < 0 then
-        @{status = LigatureMiss(), result = missing()}
-    else if start < 0 then
-        @{status = LigatureMiss(), result = missing()}
-    else if start >= count then
-        @{status = LigatureMiss(), result = missing()}
-    else if count > 268435455 then
-        @{status = LigatureMiss(), result = missing()}
-    else if 4 * count <= bufn_capacity(input) then
-        looked(b, info, input, count, start, remaining)
-    else
-        @{status = LigatureMiss(), result = missing()}
-
-(* count and start are lifted once, here, and parsed against the column: a window that does not fit
-   it is a miss. The run engine holds both as plain ints. *)
-implement gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining) =
-    gated(b, info, input, airlock_int(count), airlock_int(start), remaining)
+implement gsub_ligature_info_query_in{nb,c,m}{k,s}(b, info, input, count, start, remaining) =
+    looked(b, info, input, count, start, remaining)

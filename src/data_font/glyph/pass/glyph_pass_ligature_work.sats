@@ -17,8 +17,9 @@ datatype GlyphLigatureAffinity =
     | LigatureIncompatible
     | LigatureAffinityCapacity
 
-typedef GlyphLigatureInput = @{
-    count = int,
+(* The matched words of a column of c bytes: at least the first glyph, at most the q <= 65535 slots. *)
+typedef GlyphLigatureInput(c:int) = [k:pos | 4 * k <= c; k <= 65535] @{
+    count = int(k),
     status = GlyphPassStatus
 }
 
@@ -49,7 +50,7 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat
     nodes: !BufN(c),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
-):<1> GlyphLigatureInput
+):<1> GlyphLigatureInput(c)
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
