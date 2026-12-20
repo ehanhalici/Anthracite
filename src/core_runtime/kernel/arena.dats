@@ -849,30 +849,36 @@ in
         c
 end
 
-(* The class of a small block at arena offset off, after checking that its segment is a small one. *)
-fn small_class(off: Off):<!ref,!wrt> cls = let
-    val s = seg_at(off)
+(* The class of a small block at arena offset off (~1 outside the reservation), after checking that
+   it lies in the arena and that its segment is a small one. *)
+fn small_class{v:int | v >= ~1; v < ARENA_SPAN}(off: llint(v)):<!ref,!wrt> cls = let
+    val small = (
+        if off >= 0LL then (
+            if k_seg_kind(seg_at(off)) = SEG_SMALL then
+                true
+            else
+                false
+        ) else
+            false
+    ): [b:bool | ~b || v >= 0] bool(b)
 in
-    if k_seg_kind(s) <> SEG_SMALL then let
-        val () = arena_fault_die(FaultSmallKind)
+    if small then
+        page_class(seg_at(off), off)
+    else let
+        val () = arena_fault_die(
+            if off < 0LL then
+                FaultSmallOutside
+            else
+                FaultSmallKind
+        )
     in
         0
-    end else
-        page_class(s, off)
+    end
 end
 
 (* The same for a block a remote free list links to: the link lies in block memory, so it is checked
    against the reservation first. *)
-fn validate_small(p: ptr):<!ref,!wrt> cls = let
-    val off = ptr_off(p)
-in
-    if off < 0LL then let
-        val () = arena_fault_die(FaultSmallOutside)
-    in
-        0
-    end else
-        small_class(off)
-end
+fn validate_small(p: ptr):<!ref,!wrt> cls = small_class(ptr_off(p))
 
 fn push_free(h: hid, c: cls, p: ptr):<!ref,!wrt> void = let
     val () = k_block_set_next(p, k_heap_free(h, c))
@@ -1186,19 +1192,21 @@ fn release(p: ptr):<!ref,!wrt> void =
             k_libc_free(p)
         end else let
             val s = seg_at(off)
+            val headed = k_seg_magic(s) = SEG_MAGIC
+            (* Read next to the magic, in the same header; used only when the magic holds. *)
+            val owner = maybe_hid_of(k_seg_owner(s))
         in
-            if k_seg_magic(s) <> SEG_MAGIC then
-                arena_fault_die(FaultFreeNoHeader)
-            else let
-                val owner = maybe_hid_of(k_seg_owner(s))
-            in
-                if k_seg_kind(s) = SEG_LARGE then
-                    release_large(s, owner)
-                else if k_seg_kind(s) <> SEG_SMALL then
-                    arena_fault_die(FaultFreeKind)
-                else
-                    release_small(s, off, p, owner)
-            end
+            if headed andalso k_seg_kind(s) = SEG_LARGE then
+                release_large(s, owner)
+            else if headed andalso k_seg_kind(s) = SEG_SMALL then
+                release_small(s, off, p, owner)
+            else
+                arena_fault_die(
+                    if headed then
+                        FaultFreeKind
+                    else
+                        FaultFreeNoHeader
+                )
         end
     end
 
