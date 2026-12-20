@@ -6,7 +6,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
-staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -28,22 +27,18 @@ implement gdef_mark_contains_n{nb,m}(b, sets, index, gid) =
     case+ sets of
     | GdefNoMarks(len) => false
     | GdefEmptyMarks(len) => outside_table(index)
-    | GdefMarkSets(descriptors, count, len) => let
-            (* The one place the caller's plain set index becomes an index: it is compared with 0 and
-               with the count before the read. *)
-            val i = airlock_int(index)
+    | GdefMarkSets(descriptors, count, len) =>
+        (* The caller's set index is compared with 0 and with the count before the read. *)
+        if index < 0 then
+            outside_table(index)
+        else if index >= count then
+            outside_table(index)
+        else let
+            val coverage =
+                arrayptr_get_at<OtCoverageBound(m)>(descriptors, g1int2uint_int_size(index))
+            val result = ot_coverage_index_bound_at{nb,m}(b, coverage, gid)
         in
-            if i < 0 then
-                outside_table(index)
-            else if i >= count then
-                outside_table(index)
-            else let
-                val coverage =
-                    arrayptr_get_at<OtCoverageBound(m)>(descriptors, g1int2uint_int_size(i))
-                val result = ot_coverage_index_bound{nb,m}(b, coverage, gid)
-            in
-                result.found
-            end
+            result.found
         end
 
 implement gdef_mark_image(sets) =

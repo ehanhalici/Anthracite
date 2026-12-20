@@ -28,7 +28,7 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     f: OtLookupFlags,
-    set: int,
+    set: Int,
     node: GlyphLink(n),
     owner: int,
     remaining: &WorkLeft >> WorkLeft

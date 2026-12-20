@@ -30,7 +30,7 @@ fun contains_bound{nb:nat}(b: !BufN(nb), sets: !GdefMarkSets, index: int, gid: i
     val len = bufn_len(b)
 in
     if gdef_mark_image(sets) = len then
-        gdef_mark_contains_n(b, sets, index, gid)
+        gdef_mark_contains_n(b, sets, airlock_int(index), airlock_int(gid))
     else
         false
 end

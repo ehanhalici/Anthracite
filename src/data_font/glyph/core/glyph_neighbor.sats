@@ -13,7 +13,7 @@ fun glyph_neighbor{nb:nat}{phase:int}{gm:nat | gm <= nb}(
     metadata: !GlyphMetadataOf(gm),
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
-    set: int,
+    set: Int,
     node: int,
     travel: GlyphTravel
 ):<1> GlyphNeighbor

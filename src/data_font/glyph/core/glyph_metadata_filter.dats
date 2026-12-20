@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -16,8 +15,8 @@ fn member{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     marks: !GdefMarkSetsOf(m),
     f: OtLookupFlags,
-    set: int,
-    glyph: int,
+    set: Int,
+    glyph: Int,
     k: GdefGlyphKind
 ):<1> bool =
     case+ k of
@@ -35,8 +34,8 @@ fn allows{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(m),
     f: OtLookupFlags,
-    set: int,
-    glyph: int,
+    set: Int,
+    glyph: Int,
     property: GlyphPropertyView
 ):<1> bool = let
     val+ GlyphMetadata(info, rows, marks) = metadata

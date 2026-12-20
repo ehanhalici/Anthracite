@@ -36,7 +36,7 @@ fun search{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     f: OtLookupFlags,
-    set: int,
+    set: Int,
     node: GlyphLink(n),
     travel: GlyphTravel
 ):<1> GlyphNeighbor =

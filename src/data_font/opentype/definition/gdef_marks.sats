@@ -20,8 +20,8 @@ fun gdef_marks_parse_bound{n:nat}(
 fun gdef_mark_contains_n{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     sets: !GdefMarkSetsOf(m),
-    index: int,
-    glyph: int
+    index: Int,
+    glyph: Int
 ):<1> bool
 (* The length of the image the sets were bound to. *)
 fun gdef_mark_image{m:nat}(sets: !GdefMarkSetsOf(m)):<> int(m)

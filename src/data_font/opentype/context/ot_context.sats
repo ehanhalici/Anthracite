@@ -36,7 +36,7 @@ fun ot_context_match_bounded_at
 fun ot_context_may_start_at{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),
     program: !OtContextProgramOf(kind, m),
-    glyph: int
+    glyph: Int
 ):<1> bool
 (* Query once at ingestion to size a reusable context window. *)
 fun ot_context_limits_at{kind:int}{n,m:nat | m <= n}(

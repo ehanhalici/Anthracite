@@ -171,7 +171,7 @@ implement glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
     | SubstitutionGraphLigature(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphReverse(h, t) => glyph_substitution_fault(GlyphPassReference())
 
-fn opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtContextSlotOf(1, im), glyph: int):<1> bool =
+fn opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtContextSlotOf(1, im), glyph: Int):<1> bool =
     case+ p of
     | ContextSlotVacant() => true
     | ContextSlot(program, limits) => ot_context_may_start_at(b, program, glyph)
@@ -180,7 +180,7 @@ fun closed{nb,im:nat | im <= nb}{n,l:nat | l <= n} .<l>. (
     left: int(l),
     b: !BufN(nb),
     t: !OtContextSlots(1, im, n, n),
-    glyph: int
+    glyph: Int
 ):<1> bool = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
@@ -204,7 +204,7 @@ end
 fn entry_closed{nb,im:nat | im <= nb}(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
-    glyph: int
+    glyph: Int
 ):<1> bool =
     case+ e of
     | SubstitutionGraphContext(h, t) => let
@@ -223,7 +223,7 @@ fn lookup_closed{nb,im,n:nat | im <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
     lookup: int,
-    glyph: int
+    glyph: Int
 ):<1> bool = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
     val l = glyph_substitution_index_below(count, lookup)

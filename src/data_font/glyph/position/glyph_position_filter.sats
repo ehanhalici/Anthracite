@@ -10,13 +10,13 @@ fun glyph_position_filter_check{gm:nat}(
     meta: &GlyphRunMeta,
     glyphs: int,
     flags: OtLookupFlags,
-    set: int
+    set: Int
 ):<1> GlyphPositionStatus
 fun glyph_position_eligible{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(gm),
     flags: OtLookupFlags,
-    set: int,
+    set: Int,
     selection: GlyphSelection,
     core: &GlyphCore
 ):<1> bool

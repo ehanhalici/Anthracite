@@ -100,9 +100,9 @@ fn covered{nb,m:nat | m <= nb}{n,s:nat | s < n}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
-    glyph: int
+    glyph: Int
 ):<1> bool = let
-    val result = ot_coverage_index_bound{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
+    val result = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
 in
     result.found
 end
@@ -113,7 +113,7 @@ fn opens{nb,m:nat | m <= nb}{n:pos}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     cache: !OtCoverageCache(m, n, n),
-    glyph: int
+    glyph: Int
 ):<1> bool = let
     val p = info.pattern
     val slot = p.backCount

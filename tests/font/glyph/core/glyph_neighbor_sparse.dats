@@ -31,10 +31,10 @@ fun glyph_neighbor_t_bound{phase:int}{nb:nat}(
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then
-        glyph_neighbor(b, inner_, run, flags, set, node, travel)
+        glyph_neighbor(b, inner_, run, flags, airlock_int(set), node, travel)
     else let
         val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_neighbor(b, h_, run, flags, set, node, travel)
+        val r_ = glyph_neighbor(b, h_, run, flags, airlock_int(set), node, travel)
         val () = glyph_metadata_dispose_of(h_)
     in
         r_
