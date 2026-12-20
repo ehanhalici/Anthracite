@@ -250,72 +250,82 @@ fn language_inside{o,l,io,il:nat}(sp: OtSpanAt(o, l), ip: OtSpanAt(io, il)):<> b
             sp.length <= ip.length - skipped
     end
 
-fn validate_language{nb,m:nat | m <= nb}{io,il:nat | io + il <= m}(
+(* A present language system lies inside the table and passes the language system validation. *)
+fn present_language{nb,m:nat | m <= nb}{io,il,o,l:nat | io + il <= m; o + l <= m}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     ip: OtSpanAt(io, il),
-    language: OtChildOf(m)
+    sp: OtSpanAt(o, l)
 ):<1> Option_vt(OtError) =
+    if not(language_inside(sp, ip)) then
+        Some_vt(ot_error(OtBounds(), sp))
+    else let
+        var remaining: WorkLeft = OT_WORK_BUDGET
+        val head = fr
+    in
+        ot_language_work_n(b, sp, head.count, remaining)
+    end
+
+(* Which features a stage plan selects: all requested ones and the required feature, or only the
+   requested ones (later script stages). Nullary constructors: no allocation. *)
+datatype OtPlanAim =
+      AimAll
+    | AimRequested
+
+fn aimed{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
+    b: !BufN(nb),
+    fr: OtRecordHeadOf(im),
+    span: OtSpan,
+    count: int(l),
+    language: OtPlanLanguageOf(im),
+    set: !OtFeatureSet,
+    aim: OtPlanAim
+):<1> OtPlanRead(kind) =
+    case+ aim of
+    | AimAll() =>
+        picked{nb,im}{kind}(b, fr, span, count, ot_plan_selection{nb,im}(b, fr, language, set))
+    | AimRequested() => picked{nb,im}{kind}(
+            b,
+            fr,
+            span,
+            count,
+            ot_plan_selection_requested{nb,im}(b, fr, language, set)
+        )
+
+(* A missing language system selects with the default features; an invalid one, or a present one
+   outside the table or failing its validation, rejects the plan. *)
+fn staged{kind:int}{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    table: !OtLayoutTableOf(kind, m),
+    language: OtChildOf(m),
+    set: !OtFeatureSet,
+    aim: OtPlanAim
+):<1> OtPlanRead(kind) = let
+    val info = ot_layout_table_info(table)
+    val fr = info.features
+    val ip = info.span
+    val count = info.lookupCount
+    val sp = language.span
+in
     case+ language.kind of
-    | ChildMissing() => None_vt()
-    | ChildInvalid() => Some_vt(ot_error(OtBounds(), language.span))
-    | ChildPresent() => let
-            val sp = language.span
+    | ChildMissing() => let
+            val chosen: OtPlanLanguageOf(m) = @{kind = PlanLanguageDefault(), span = sp}
         in
-            if not(language_inside(sp, ip)) then
-                Some_vt(ot_error(OtBounds(), language.span))
-            else let
-                var remaining: WorkLeft = OT_WORK_BUDGET
-                val head = fr
-            in
-                ot_language_work_n(b, sp, head.count, remaining)
-            end
+            aimed{nb,m}{kind}(b, fr, ip, count, chosen, set, aim)
         end
-
-fn selected_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(im),
-    span: OtSpan,
-    count: int(l),
-    language: OtChildOf(im),
-    set: !OtFeatureSet
-):<1> OtPlanRead(kind) =
-    picked{nb,im}{kind}(b, fr, span, count, ot_plan_selection{nb,im}(b, fr, language, set))
-
-fn requested_plan{nb,im:nat | im <= nb}{kind:int}{l:nat | l <= 65535}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(im),
-    span: OtSpan,
-    count: int(l),
-    language: OtChildOf(im),
-    set: !OtFeatureSet
-):<1> OtPlanRead(kind) =
-    picked{nb,im}{kind}(
-        b,
-        fr,
-        span,
-        count,
-        ot_plan_selection_requested{nb,im}(b, fr, language, set)
-    )
-
-implement ot_stage_plan_of{kind}{nb,m}(b, table, language, set) = let
-    val info = ot_layout_table_info(table)
-    val fr = info.features
-    val ip = info.span
-    val count = info.lookupCount
-in
-    case+ validate_language{nb,m}(b, fr, ip, language) of
-    | ~Some_vt(e) => PlanRejected(e)
-    | ~None_vt() => selected_plan{nb,m}{kind}(b, fr, ip, count, language, set)
+    | ChildInvalid() => PlanRejected(ot_error(OtBounds(), sp))
+    | ChildPresent() =>
+        case+ present_language{nb,m}(b, fr, ip, sp) of
+        | ~Some_vt(e) => PlanRejected(e)
+        | ~None_vt() => let
+                val present: OtPlanLanguageOf(m) = @{kind = PlanLanguagePresent(), span = sp}
+            in
+                aimed{nb,m}{kind}(b, fr, ip, count, present, set, aim)
+            end
 end
 
-implement ot_stage_plan_requested_of{kind}{nb,m}(b, table, language, set) = let
-    val info = ot_layout_table_info(table)
-    val fr = info.features
-    val ip = info.span
-    val count = info.lookupCount
-in
-    case+ validate_language{nb,m}(b, fr, ip, language) of
-    | ~Some_vt(e) => PlanRejected(e)
-    | ~None_vt() => requested_plan{nb,m}{kind}(b, fr, ip, count, language, set)
-end
+implement ot_stage_plan_of{kind}{nb,m}(b, table, language, set) =
+    staged{kind}{nb,m}(b, table, language, set, AimAll())
+
+implement ot_stage_plan_requested_of{kind}{nb,m}(b, table, language, set) =
+    staged{kind}{nb,m}(b, table, language, set, AimRequested())

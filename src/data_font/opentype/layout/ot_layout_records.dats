@@ -172,22 +172,26 @@ in
     )
 end
 
+(* A record out of order, with an invalid tag or without its child is an order error of the list. *)
+fn order_error{o,l,h,c:nat}(r: OtRecordsAt(o, l, h, c)):<> Option_vt(OtError) =
+    Some_vt(ot_error(OtOrder(), r.span))
+
 fun ordered_n
     {n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; i <= c}
     .<c-i>.
-(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: int):<1> bool =
+(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: int):<1> Option_vt(OtError) =
     if i >= r.count then
-        true
+        None_vt()
     else let
         val code = ot_record_code_n(b, r, i)
         val child = ot_record_child_n(b, r, i)
     in
         if not(ot_tag_valid(code)) orelse code < previous then
-            false
+            order_error(r)
         else
             case+ child.kind of
-            | ChildMissing() => false
-            | ChildInvalid() => false
+            | ChildMissing() => order_error(r)
+            | ChildInvalid() => order_error(r)
             | ChildPresent() => ordered_n(b, r, i + 1, code)
     end
 
@@ -215,5 +219,11 @@ end
 implement ot_records_unique_n(b, r) = let
     val cap = bufn_capacity(b)
 in
-    ordered_n(b, r, 0, ~1) andalso distinct_n(b, r, 0, ~1)
+    case+ ordered_n(b, r, 0, ~1) of
+    | ~Some_vt(e) => Some_vt(e)
+    | ~None_vt() =>
+        if distinct_n(b, r, 0, ~1) then
+            None_vt()
+        else
+            order_error(r)
 end

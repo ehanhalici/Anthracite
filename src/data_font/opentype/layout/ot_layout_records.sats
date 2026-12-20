@@ -28,15 +28,16 @@ fun ot_record_child_n{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * 
     records: OtRecordsAt(o, l, h, c),
     index: int(i)
 ):<1> OtChildOf(n)
-(* Tags valid and ascending (repeated allowed), every child present / and pairwise distinct. *)
+(* Tags valid and ascending (repeated allowed), every child present / and pairwise distinct; a
+   violation is an order error at the list's span. *)
 fun ot_records_repeated_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l}(
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c)
-):<1> bool
+):<1> Option_vt(OtError)
 fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l}(
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c)
-):<1> bool
+):<1> Option_vt(OtError)
 (* The list of a span inside the first m bytes of the image, read with an image of nb >= m bytes: a header
    past the span (a font whose table is shorter than its list head) is a list of no rows, logged. *)
 fun ot_record_list_at{nb,m:nat}{o,l,h:nat | o + l <= m; m <= nb; 2 <= h; h <= 4}(

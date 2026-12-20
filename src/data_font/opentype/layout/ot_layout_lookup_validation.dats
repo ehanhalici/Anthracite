@@ -14,21 +14,26 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
-(* The subtable offsets lie below floor <= length, so each is a proven read. *)
+(* The subtable offsets lie below floor <= length, so each is a proven read. A subtable that is
+   missing, outside the lookup or shorter than its two-byte format is a bounds error of the lookup. *)
 fun subtables
     {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i <= c}
     {f:int}
     .<c-i>.
-(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), floor: int(f)):<1> bool =
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), floor: int(f)):<1> Option_vt(OtError) =
     if i >= count then
-        true
+        None_vt()
     else let
         val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6 + 2 * i), floor)
     in
         case+ child.kind of
-        | ChildMissing() => false
-        | ChildInvalid() => false
-        | ChildPresent() => child.span.length >= 2 andalso subtables(b, s, count, i + 1, floor)
+        | ChildMissing() => Some_vt(ot_error(OtBounds(), s))
+        | ChildInvalid() => Some_vt(ot_error(OtBounds(), s))
+        | ChildPresent() =>
+            if child.span.length < 2 then
+                Some_vt(ot_error(OtBounds(), s))
+            else
+                subtables(b, s, count, i + 1, floor)
     end
 
 fun checked
@@ -50,10 +55,10 @@ fun checked
         Some_vt(ot_error(OtCapacity(), s))
     else if not(ot_lookup_dependencies(f, set, caps)) then
         Some_vt(ot_error(OtReference(), s))
-    else if not(subtables(b, s, count, 0, floor)) then
-        Some_vt(ot_error(OtBounds(), s))
     else
-        ot_lookup_extension_validate_n(b, s, action, count, floor)
+        case+ subtables(b, s, count, 0, floor) of
+        | ~Some_vt(e) => Some_vt(e)
+        | ~None_vt() => ot_lookup_extension_validate_n(b, s, action, count, floor)
 
 fn flagged{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),

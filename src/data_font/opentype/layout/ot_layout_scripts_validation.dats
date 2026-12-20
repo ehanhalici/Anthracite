@@ -73,12 +73,13 @@ fn script{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
             Some_vt(ot_error(OtCapacity(), s))
         else if not(ot_records_fit(r)) then
             Some_vt(ot_error(OtOrder(), s))
-        else if not(ot_records_unique_n(b, r)) then
-            Some_vt(ot_error(OtOrder(), s))
         else
-            case+ default_language(b, r, tag, features, remaining) of
+            case+ ot_records_unique_n(b, r) of
             | ~Some_vt(e) => Some_vt(e)
-            | ~None_vt() => languages(b, r, 0, features, remaining)
+            | ~None_vt() =>
+                case+ default_language(b, r, tag, features, remaining) of
+                | ~Some_vt(e) => Some_vt(e)
+                | ~None_vt() => languages(b, r, 0, features, remaining)
     end
 
 fun scripts
@@ -114,10 +115,10 @@ in
         Some_vt(ot_error(OtCapacity(), r.span))
     else if not(ot_records_fit(r)) then
         Some_vt(ot_error(OtOrder(), r.span))
-    else if not(ot_records_unique_n(b, r)) then
-        Some_vt(ot_error(OtOrder(), r.span))
     else
-        scripts(b, r, 0, fr.count, remaining)
+        case+ ot_records_unique_n(b, r) of
+        | ~Some_vt(e) => Some_vt(e)
+        | ~None_vt() => scripts(b, r, 0, fr.count, remaining)
 end
 
 (* The stored descriptor is bound to the image once (spans and counts). *)

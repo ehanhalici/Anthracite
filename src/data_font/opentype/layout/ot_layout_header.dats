@@ -16,33 +16,29 @@ staload "data_font/opentype/layout/ot_layout_records.sats"
 fn missing_child{n:nat}():<> OtChildOf(n) =
     @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
-fn present(kind: OtChildKind):<> bool =
-    case+ kind of
-    | ChildPresent() => true
-    | ChildMissing() => false
-    | ChildInvalid() => false
+fn rejected{n:nat}{o,l:nat}(s: OtSpanAt(o, l)):<> OtLayoutHeaderReadOf(n) =
+    HeaderRejectedOf(ot_error(OtBounds(), s))
 
-fn offsets{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}{f:int}(
+(* The three lists of a present header, each a present child with its two-byte count inside its
+   own span. *)
+fn lists{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    floor: int(f),
+    scripts: OtChildSzOf(n),
+    features: OtChildSzOf(n),
+    lookups: OtChildSzOf(n),
     variations: OtChildOf(n)
 ):<1> OtLayoutHeaderReadOf(n) = let
-    val scripts = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 4), floor)
-    val features = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6), floor)
-    val lookups = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 8), floor)
     val ss = scripts.span
     and fs = features.span
     and ls = lookups.span
 in
-    if not(present(scripts.kind) andalso present(features.kind) andalso present(lookups.kind)) then
-        HeaderRejectedOf(ot_error(OtBounds(), s))
-    else if ss.length < 2 then
-        HeaderRejectedOf(ot_error(OtBounds(), s))
+    if ss.length < 2 then
+        rejected(s)
     else if fs.length < 2 then
-        HeaderRejectedOf(ot_error(OtBounds(), s))
+        rejected(s)
     else if ls.length < 2 then
-        HeaderRejectedOf(ot_error(OtBounds(), s))
+        rejected(s)
     else let
         val sr: OtRecordHeadOf(n) = ot_record_head_n(b, ss, 2)
         val fr: OtRecordHeadOf(n) = ot_record_head_n(b, fs, 2)
@@ -58,6 +54,30 @@ in
     in
         HeaderAcceptedOf(info)
     end
+end
+
+fn offsets{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}{f:int}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    floor: int(f),
+    variations: OtChildOf(n)
+):<1> OtLayoutHeaderReadOf(n) = let
+    val scripts = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 4), floor)
+    val features = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6), floor)
+    val lookups = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 8), floor)
+in
+    case+ scripts.kind of
+    | ChildMissing() => rejected(s)
+    | ChildInvalid() => rejected(s)
+    | ChildPresent() =>
+        case+ features.kind of
+        | ChildMissing() => rejected(s)
+        | ChildInvalid() => rejected(s)
+        | ChildPresent() =>
+            case+ lookups.kind of
+            | ChildMissing() => rejected(s)
+            | ChildInvalid() => rejected(s)
+            | ChildPresent() => lists(b, s, scripts, features, lookups, variations)
 end
 
 fn version_one{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(

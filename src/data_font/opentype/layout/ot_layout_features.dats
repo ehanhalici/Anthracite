@@ -126,12 +126,13 @@ in
         Some_vt(ot_error(OtCapacity(), r.span))
     else if not(ot_records_fit(r)) then
         Some_vt(ot_error(OtOrder(), r.span))
-    else if not(ot_records_repeated_n(b, r)) then
-        Some_vt(ot_error(OtOrder(), r.span))
     else
-        case+ validate(b, r, 0, info.lookupCount, remaining) of
+        case+ ot_records_repeated_n(b, r) of
         | ~Some_vt(e) => Some_vt(e)
-        | ~None_vt() => ot_feature_variations_validate_n(b, info, remaining)
+        | ~None_vt() =>
+            case+ validate(b, r, 0, info.lookupCount, remaining) of
+            | ~Some_vt(e) => Some_vt(e)
+            | ~None_vt() => ot_feature_variations_validate_n(b, info, remaining)
 end
 
 implement ot_features_work{n}(b, info, remaining) =

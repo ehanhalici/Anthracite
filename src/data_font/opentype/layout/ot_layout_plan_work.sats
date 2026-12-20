@@ -11,18 +11,30 @@ datavtype OtFeatureSelectionRead =
       SelectionAccepted of OtFeatureSelection
     | SelectionRejected
 
+(* The language system a plan selects with: none (the default features only) or a present child
+   inside the plan's table. An invalid child rejects the plan before any selection, so it has no
+   case here. Nullary constructors: no allocation. *)
+datatype OtPlanLanguageKind =
+      PlanLanguageDefault
+    | PlanLanguagePresent
+
+typedef OtPlanLanguageOf(m:int) = [o,l:nat | o + l <= m] @{
+    kind = OtPlanLanguageKind,
+    span = OtSpanAt(o, l)
+}
+
 (* The tables of the plan are the first m bytes of the image the table was parsed from, read with an image
    of nb >= m bytes: every span the feature list and the language system name is inside it. *)
 fun ot_plan_selection{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     features: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet
 ):<1> OtFeatureSelectionRead
 fun ot_plan_selection_requested{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     features: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet
 ):<1> OtFeatureSelectionRead
 fun ot_plan_selection_dispose(selected: OtFeatureSelection):<1> void

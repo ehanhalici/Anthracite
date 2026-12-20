@@ -97,7 +97,7 @@ fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
 fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet,
     flags: !BufN(c),
     f: int(f)
@@ -105,9 +105,8 @@ fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     val cap = bufn_capacity(b)
 in
     case+ language.kind of
-    | ChildMissing() => true
-    | ChildInvalid() => true
-    | ChildPresent() => let
+    | PlanLanguageDefault() => true
+    | PlanLanguagePresent() => let
             val l = ot_language_info_in{nb,m}(b, language.span)
             val ls = l.span
         in
@@ -118,7 +117,7 @@ end
 fn selected_flags{nb,m:nat}{f:nat | m <= nb; f <= 65535}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet,
     f: int(f)
 ):<1> OtFeatureSelectionRead = let
@@ -137,7 +136,7 @@ end
 fn requested_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet
 ):<1> OtFeatureSelectionRead = let
     val head = fr
@@ -150,14 +149,13 @@ implement ot_plan_selection_requested{nb,m}(b, features, language, set) =
 
 fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     flags: !BufN(c),
     f: int(f)
 ):<1> bool =
     case+ language.kind of
-    | ChildMissing() => true
-    | ChildInvalid() => true
-    | ChildPresent() => let
+    | PlanLanguageDefault() => true
+    | PlanLanguagePresent() => let
             val l = ot_language_info_in{nb,m}(b, language.span)
             val required = l.required
         in
@@ -175,7 +173,7 @@ fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
 fn selection_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
-    language: OtChildOf(m),
+    language: OtPlanLanguageOf(m),
     set: !OtFeatureSet
 ):<1> OtFeatureSelectionRead =
     case+ requested_bound{nb,m}(b, fr, language, set) of
