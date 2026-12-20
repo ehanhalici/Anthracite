@@ -285,8 +285,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/normalization" = 1
 "src/data_text/unicode" = 2
 "src/data_text/utf8" = 1
-"src/ui_workspace/common" = 2
-"src/ui_workspace/tabs" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]

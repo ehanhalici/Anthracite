@@ -27,9 +27,10 @@ staload "foundation/arith.sats"
 #include "foundation/doc_pixel_ops.hats"
 
 (* The parse of a tab number or byte offset a caller holds: the one place a plain int becomes
-   a proven one; a negative int names nothing (~1). *)
+   a proven one, indexed as the 32-bit int it is (llint_of_any_int); a negative int names
+   nothing (~1). *)
 implement tab_ix(x) = let
-    val k = airlock_int(x)
+    val k = int_of_llint(llint_of_any_int(x))
 in
     if k >= 0 then k else ~1
 end
