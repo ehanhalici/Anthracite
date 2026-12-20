@@ -107,28 +107,33 @@ fun ingress_ensure_dir(pf: !Ingress | path: string): bool
 datavtype SelRequest =
     SelRequestOf of (event)
 
-datavtype Event =
-    | EvNone of ()
-    | EvClose of ()
-    | EvExpose of ()
+datavtype EventOf(bool) =
+    | EvNone(true) of ()
+    | EvClose(true) of ()
+    | EvExpose(true) of ()
     (* The window size, parsed once by the resize gate: 1..PX_MAX on each side. *)
-    | EvResize of (PxPos, PxPos)
+    | EvResize(true) of (PxPos, PxPos)
     (* A key press that typed no text (or only its own control code). *)
-    | EvKey of (KeyPress)
+    | EvKey(true) of (KeyPress)
     (* A key press that typed text: its bytes after the text filter, at least one. *)
-    | {n:nat} EvText of (KeyPress, BufN(n))
-    | EvButton of (Press, Pointer)
-    | EvMotion of (Spot)
-    | EvWheel of (Pointer)
-    | EvSelRequest of (SelRequest)
+    | {n:nat} EvText(true) of (KeyPress, BufN(n))
+    | EvButton(true) of (Press, Pointer)
+    | EvMotion(true) of (Spot)
+    | EvWheel(true) of (Pointer)
+    | EvSelRequest(true) of (SelRequest)
     (* The bytes of the requested selection (empty when the owner refused it). *)
-    | {n:nat} EvPaste of (BufN(n))
-    | EvSelLost of ()
-    | EvSignalExit of ()
-    | EvRejected of (IngressError)
+    | {n:nat} EvPaste(true) of (BufN(n))
+    | EvSelLost(true) of ()
+    | EvSignalExit(true) of ()
+    | EvRejected(false) of (IngressError)
+
+(* Any event ingress read, and one the loop delivers to the application: every kind but
+   EvRejected (the loop drops a rejected event; the index says which it is). *)
+vtypedef Event = [d:bool] EventOf(d)
+vtypedef DeliveredEvent = EventOf(true)
 
 fun ingress_next_event(pf: !Ingress | p: !Plat): Event
-fun ingress_event_kind(ev: !Event): EvKind
+fun ingress_event_kind{d:bool}(ev: !EventOf(d)): EvKind
 fun ingress_event_free(ev: Event): void
 (* Answers a selection request with the first n bytes of data. *)
 fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf, n: int): void

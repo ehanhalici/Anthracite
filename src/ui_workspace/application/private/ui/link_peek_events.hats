@@ -257,7 +257,7 @@ fun link_peek_button(
         end else
             PeekPassed
 
-fun link_peek_event(pf: !Ingress | s: &App_record >> _, f: !Font, ev: !Event): PeekTake =
+fun link_peek_event(pf: !Ingress | s: &App_record >> _, f: !Font, ev: !DeliveredEvent): PeekTake =
     case+ ev of
     | EvButton(press, b) => link_peek_button(pf | s, f, press, b)
     | EvMotion(m) =>
@@ -278,10 +278,9 @@ fun link_peek_event(pf: !Ingress | s: &App_record >> _, f: !Font, ev: !Event): P
     | EvPaste(_) => PeekPassed
     | EvSelLost() => PeekPassed
     | EvSignalExit() => PeekPassed
-    | EvRejected(_) => PeekPassed
 
 (* The box's part of an event (app_event), before the event goes anywhere else. *)
-fun app_link_peek_take(pf: !Ingress | a: !App, f: !Font, ev: !Event): PeekTake =
+fun app_link_peek_take(pf: !Ingress | a: !App, f: !Font, ev: !DeliveredEvent): PeekTake =
     case+ a of
     | @APP(s) => let
             val take = link_peek_event(pf | s, f, ev)

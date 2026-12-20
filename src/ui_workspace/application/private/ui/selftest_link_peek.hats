@@ -496,7 +496,7 @@ fun peek_take_is(t: PeekTake, want: PeekTake): bool =
         | PeekTaken() => false
 
 (* The event as app_event hands it to the box first; it is freed as a taken event is. *)
-fun selftest_peek_event(pf: !Ingress | a: !App, f: !Font, ev: Event): PeekTake = let
+fun selftest_peek_event(pf: !Ingress | a: !App, f: !Font, ev: DeliveredEvent): PeekTake = let
     val take = app_link_peek_take(pf | a, f, ev)
     val () = ingress_event_free(ev)
 in

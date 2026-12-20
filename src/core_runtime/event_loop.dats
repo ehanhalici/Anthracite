@@ -21,7 +21,7 @@ staload "core_runtime/event_repaint.sats"
 staload "core_runtime/frame_trace.sats"
 staload "core_runtime/performance.sats"
 
-fn damage(a: !App, ev: !Event):<1> Repaint = let
+fn damage(a: !App, ev: !DeliveredEvent):<1> Repaint = let
     val k = ingress_event_kind(ev)
 in
     if is_kind_ev(k, KindMotion) then
@@ -33,15 +33,16 @@ in
         event_repaint(k)
 end
 
-(* Where an event goes after its window effect: on to the application, or nowhere. *)
-datatype EventRoute =
-    | RouteDelivered
-    | RouteDropped
+(* Where an event goes after its window effect: on to the application, or nowhere; the
+   index is the event's (EventOf): only a delivered event reaches the application. *)
+datatype EventRoute(bool) =
+    | RouteDelivered(true)
+    | RouteDropped(false)
 
 (* The window effects of an event: the input method on a key, the stop on a close
    or a termination signal, the new size on a resize (ingress proved it positive). A
    rejected event was logged by ingress when it was read; the loop drops it. *)
-fn plat_route(p: !Plat, ev: !Event):<!wrt> EventRoute =
+fn plat_route{d:bool}(p: !Plat, ev: !EventOf(d)):<!wrt> EventRoute(d) =
     case+ ev of
     | EvKey(_) => let
             val () = plat_ensure_im(p)
@@ -78,19 +79,26 @@ fn plat_route(p: !Plat, ev: !Event):<!wrt> EventRoute =
     | EvSelLost() => RouteDelivered()
     | EvRejected(_) => RouteDropped()
 
-fn dispatch(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, ev: Event):<1> Repaint = let
+(* A dropped event changes nothing on the screen (event_repaint of KindNone, its kind). *)
+fn dispatch{d:bool}(
+    pf: !Ingress | p: !Plat,
+    a: !App,
+    f: !Font,
+    r: !Rend,
+    ev: EventOf(d)
+):<1> Repaint = let
     var w: int = 0
     var h: int = 0
     val () = platform_dimensions(p, w, h)
-    val changed = damage(a, ev)
 in
     case+ plat_route(p, ev) of
     | RouteDropped() => let
             val () = ingress_event_free(ev)
         in
-            changed
+            RepaintClean()
         end
     | RouteDelivered() => let
+            val changed = damage(a, ev)
             val () = app_event(pf | a, p, f, r, ev, w, h)
         in
             changed

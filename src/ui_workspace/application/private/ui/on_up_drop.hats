@@ -457,7 +457,7 @@ end
 
 (* A key (with or without text) or a pressed button: ingress names the event's kind once
    (ingress_event_kind), as the loop's repaint does. *)
-fun is_press(ev: !Event): bool = let
+fun is_press(ev: !DeliveredEvent): bool = let
     val k = ingress_event_kind(ev)
 in
     is_kind_ev(k, KindKey) orelse is_kind_ev(k, KindDown)
@@ -487,7 +487,7 @@ fun app_event_route(
     p: !Plat,
     f: !Font,
     r: !Rend,
-    ev: Event,
+    ev: DeliveredEvent,
     w: PxPos,
     h: PxPos
 ): void = let
@@ -515,7 +515,6 @@ in
     | ~EvResize(_, _) => ()
     | ~EvSelLost() => ()
     | ~EvSignalExit() => ()
-    | ~EvRejected(_) => ()
 end
 
 implement app_event(pf | a, p, f, r, ev, w, h) = let

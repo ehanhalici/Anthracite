@@ -373,7 +373,6 @@ implement app_motion_changes(a, ev) =
     | EvPaste(_) => false
     | EvSelLost() => false
     | EvSignalExit() => false
-    | EvRejected(_) => false
 
 fun on_up_move_to_right(pf: !Ingress | s: &App_record >> _, ti: int): void = let
     val n = tabs_len(s.tabs)

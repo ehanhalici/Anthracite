@@ -18,13 +18,13 @@ fun app_draw(pf: !Ingress | a: !App, f: !Font, r: !Rend, w: PxPos, h: PxPos): vo
 fun app_work_pending(pf: !Ingress | a: !App): bool
 (* Milliseconds the loop may sleep: 0 when a repaint is due, ~1 when no deadline is armed (wait for input). *)
 fun app_idle_wait(pf: !Ingress | a: !App): [r:int | r >= ~1] int(r)
-(* One typed event from ingress_next_event (consumed); w and h are the window size before it. *)
+(* One delivered event from ingress_next_event (consumed; the loop dropped a rejected one); w and h are the window size before it. *)
 fun app_event(
     pf: !Ingress | a: !App,
     p: !Plat,
     f: !Font,
     r: !Rend,
-    ev: Event,
+    ev: DeliveredEvent,
     w: PxPos,
     h: PxPos
 ): void
@@ -140,7 +140,7 @@ typedef AppView = @{
 
 fun app_view(a: !App): AppView
 (* A motion that changes what is drawn (hover zones, drags); false for any other event. *)
-fun app_motion_changes(a: !App, ev: !Event): bool
+fun app_motion_changes(a: !App, ev: !DeliveredEvent): bool
 (* 1 when every application selftest passed, 0 otherwise. *)
 (* The changes other programs made since the last call (watched with inotify): the tree is
    listed again, clean tabs are read again and conflicting ones ask for the merge. true
