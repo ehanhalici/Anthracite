@@ -2,7 +2,6 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
-staload "foundation/work_tally.sats"
 
 fn ot_reason_code(reason: OtErrorReason):<> int =
     case+ reason of
@@ -86,32 +85,43 @@ in
     Some_vt(reason)
 end
 
-fn failure_logged(f: !Font, item: NativeTextItem, code: int, detail: int):<!wrt> void =
-    font_report(
-        f,
-        ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)
+fn failure_logged(item: NativeTextItem, code: int, detail: int):<1> void =
+    println!(
+        "event=native_span_shaping reason_code=",
+        code,
+        " detail=",
+        detail,
+        " source_start=",
+        item.sourceStart,
+        " source_end=",
+        item.sourceEnd,
+        " script=",
+        item.script.code
     )
 
-(* A shaping failure is reported on f with its reason code and its detail (the OpenType reason,
-   or the text error's); the shell logs it. *)
-fn logged(f: !Font, item: NativeTextItem, result: !FontNativeRead):<!wrt> void =
+(* A shaping failure is logged with its reason code and its detail (the OpenType reason, or the text error's). *)
+fn logged{n,i:nat | i < n}(
+    layout: !FontSpanLayoutOf(n),
+    index: int(i),
+    item: NativeTextItem,
+    result: !FontNativeRead
+):<1> void =
     case+ result of
     | FontNativeShaped(run) => ()
-    | FontNativeNoFace() => failure_logged(f, item, 1, 0)
-    | FontNativeCacheError(error) => failure_logged(f, item, 2, ot_reason_code(error.reason))
-    | FontNativeUnsupported(script) => failure_logged(f, item, 3, 0)
-    | FontNativePlanError(error) => failure_logged(f, item, 4, ot_reason_code(error.reason))
-    | FontNativeTextError(error) => failure_logged(f, item, 5, error.detail)
-    | FontNativeRunError(error) => failure_logged(f, item, 6, 0)
+    | FontNativeNoFace() => failure_logged(item, 1, 0)
+    | FontNativeCacheError(error) => failure_logged(item, 2, ot_reason_code(error.reason))
+    | FontNativeUnsupported(script) => failure_logged(item, 3, 0)
+    | FontNativePlanError(error) => failure_logged(item, 4, ot_reason_code(error.reason))
+    | FontNativeTextError(error) => failure_logged(item, 5, error.detail)
+    | FontNativeRunError(error) => failure_logged(item, 6, 0)
 
 fn stored{n,i:nat | i < n}(
-    f: !Font,
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
 ):<1> Option_vt(FontSpanFailure) = let
-    val () = logged(f, item, result)
+    val () = logged(layout, index, item, result)
 in
     case+ result of
     | ~FontNativeShaped(run) => installed(layout, index, item, run)
@@ -124,13 +134,12 @@ in
 end
 
 fn notdef_stored{n,i:nat | i < n}(
-    f: !Font,
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
 ):<1> Option_vt(FontSpanFailure) = let
-    val () = logged(f, item, result)
+    val () = logged(layout, index, item, result)
 in
     case+ result of
     | ~FontNativeShaped(run) => installed(layout, index, item, run)
@@ -143,25 +152,23 @@ in
 end
 
 fn tab{n,i:nat | i < n}(
-    f: !Font,
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead,
     pen: FontSpanAdvance
 ):<1> Option_vt(FontSpanFailure) =
-    case+ stored(f, layout, index, item, result) of
+    case+ stored(layout, index, item, result) of
     | ~Some_vt(error) => Some_vt(error)
     | ~None_vt() => font_span_tab_place(layout, index, pen)
 
 fn line_end{n,i:nat | i < n}(
-    f: !Font,
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
 ):<1> Option_vt(FontSpanFailure) =
-    case+ stored(f, layout, index, item, result) of
+    case+ stored(layout, index, item, result) of
     | ~Some_vt(error) => Some_vt(error)
     | ~None_vt() => let
             val () = font_span_line_end_place(layout, index)
@@ -207,7 +214,7 @@ fn notdef{n,i:nat | i < n}(
         options.scale
     )
 in
-    notdef_stored(f, layout, index, item, read)
+    notdef_stored(layout, index, item, read)
 end
 
 fn placed{n,i:nat | i < n}(
@@ -223,43 +230,43 @@ fn placed{n,i:nat | i < n}(
     pen: FontSpanAdvance
 ):<1> Option_vt(FontSpanFailure) =
     case+ face of
-    | SpanTabCandidate() => let
-            val read = font_span_space_shape(f, assets, options)
-        in
-            tab(f, layout, index, item, read, pen)
-        end
-    | SpanLineEndCandidate() => let
-            val read = font_span_space_shape(f, assets, options)
-        in
-            line_end(f, layout, index, item, read)
-        end
-    | SpanPrimaryCandidate() => let
-            val read = font_span_shape_on(f, assets, a, c, item, options, GlyphPrimaryFace())
-        in
-            stored(f, layout, index, item, read)
-        end
-    | SpanFallbackCandidate() => let
-            val read = font_span_shape_on(f, assets, a, c, item, options, GlyphFallbackFace())
-        in
-            stored(f, layout, index, item, read)
-        end
-    | SpanSymbolCandidate() => let
-            val read = font_span_shape_on(f, assets, a, c, item, options, GlyphSymbolFace())
-        in
-            stored(f, layout, index, item, read)
-        end
-    | SpanEmojiCandidate() => let
-            val read = font_span_shape_on(f, assets, a, c, item, options, GlyphEmojiFace())
-        in
-            stored(f, layout, index, item, read)
-        end
+    | SpanTabCandidate() => tab(layout, index, item, font_span_space_shape(f, assets, options), pen)
+    | SpanLineEndCandidate() =>
+        line_end(layout, index, item, font_span_space_shape(f, assets, options))
+    | SpanPrimaryCandidate() => stored(
+            layout,
+            index,
+            item,
+            font_span_shape_on(f, assets, a, c, item, options, GlyphPrimaryFace())
+        )
+    | SpanFallbackCandidate() => stored(
+            layout,
+            index,
+            item,
+            font_span_shape_on(f, assets, a, c, item, options, GlyphFallbackFace())
+        )
+    | SpanSymbolCandidate() => stored(
+            layout,
+            index,
+            item,
+            font_span_shape_on(f, assets, a, c, item, options, GlyphSymbolFace())
+        )
+    | SpanEmojiCandidate() => stored(
+            layout,
+            index,
+            item,
+            font_span_shape_on(f, assets, a, c, item, options, GlyphEmojiFace())
+        )
     | SpanMissingCandidate() => let
             val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
             val () =
                 if item.start < scalar_count(text) then
-                    font_report(f, ReportSpanCoverage(scalar_value_at(text, item.start)))
+                    println!(
+                        "event=native_span_coverage first_scalar=",
+                        scalar_value_at(text, item.start)
+                    )
                 else
-                    font_report(f, ReportSpanCoverageNone())
+                    println!("event=native_span_coverage first_scalar=none")
         in
             notdef(f, assets, a, c, layout, options, index, item)
         end

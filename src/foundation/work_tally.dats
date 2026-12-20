@@ -75,10 +75,6 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportLineOutsideTable(line) => ()
     | ~ReportWrapStartNegative(v) => ()
     | ~ReportNegativePosition(what, v) => ()
-    | ~ReportSpanBaseDirection() => ()
-    | ~ReportSpanShaping(code, detail, start, finish, script) => ()
-    | ~ReportSpanCoverage(scalar) => ()
-    | ~ReportSpanCoverageNone() => ()
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =
     case+ xs of

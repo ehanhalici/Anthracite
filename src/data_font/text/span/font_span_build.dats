@@ -2,7 +2,6 @@
 staload "core_runtime/performance.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "mem.sats"
-staload "foundation/work_tally.sats"
 #include "mem_array.hats"
 staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
@@ -92,7 +91,7 @@ in
     else if base = 1 then
         laid_out(f, assets, a, contexts, items, faces, options, base)
     else let
-        val () = font_report(f, ReportSpanBaseDirection())
+        val () = println!("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
         val () = native_text_items_dispose(items)
         val () = mem_array_free(faces, i2sz(n))
         val () = native_text_analysis_dispose(a)

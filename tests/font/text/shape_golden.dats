@@ -24,7 +24,6 @@ staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
-staload "core_runtime/work_publish.sats"
 #include "support/test_font_files.hats"
 
 #define FONT_PIXELS 16
@@ -207,11 +206,8 @@ fun failure_name(e: FontSpanFailure): string =
 fun text_dump(f: !Font, label: string, s: string): void = let
     val b = bytes(s)
     val () = println!("== ", label, " bytes=", buf_len(b))
-    val plan = font_text_row_plan(f, b, buf_len(b))
-    (* The shaping reports (native_span lines) are logged before the dump. *)
-    val () = font_work_publish(f)
     val () = (
-        case+ plan of
+        case+ font_text_row_plan(f, b, buf_len(b)) of
         | ~FontSpanAccepted(layout) => let
                 val () = layout_dump(layout)
             in
