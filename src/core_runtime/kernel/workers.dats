@@ -1961,20 +1961,31 @@ in
 end
 
 implement workers_submit(worker, kind, job) = let
-    val w = started_worker(worker)
+    val [i:int] w = started_worker(worker)
+    val pushed = (
+        if w >= 0 then (
+            if ring_push(w, RING_JOBS, kind, job) then
+                true
+            else
+                false
+        ) else
+            false
+    ): [b:bool | ~b || i >= 0] bool(b)
 in
-    if w < 0 then
-        contract_halt_die("submit target")
-    else if not(ring_push(w, RING_JOBS, kind, job)) then
-        contract_halt_die("submit without room")
-    else let
+    if pushed then let
         val () = k_wake_bump(w)
     in
         if k_sleeping_load(w) <> uint_of(0) then
             k_futex_wake(w)
         else
             ()
-    end
+    end else
+        contract_halt_die(
+            if w < 0 then
+                "submit target"
+            else
+                "submit without room"
+        )
 end
 
 implement workers_has_result(worker, kind) = let
@@ -1997,23 +2008,33 @@ in
 end
 
 implement workers_take(worker, kind) = let
-    val w = started_worker(worker)
+    val [i:int] w = started_worker(worker)
+    val ready = (
+        if w >= 0 then (
+            if workers_has_result(w, kind) then
+                true
+            else
+                false
+        ) else
+            false
+    ): [b:bool | ~b || i >= 0] bool(b)
 in
-    if w < 0 then let
-        val () = contract_halt_die("take target")
-    in
-        the_null_ptr
-    end else if not(workers_has_result(w, kind)) then let
-        val () = contract_halt_die("take without result")
-    in
-        the_null_ptr
-    end else let
+    if ready then let
         val r = result_ring(kind)
         val head = k_head_relaxed(w, r)
         val payload = k_slot_payload(w, r, ring_index(head))
         val () = k_head_release(w, r, g0uint_add_uint(head, uint_of(1)))
     in
         payload
+    end else let
+        val () = contract_halt_die(
+            if w < 0 then
+                "take target"
+            else
+                "take without result"
+        )
+    in
+        the_null_ptr
     end
 end
 
@@ -2202,35 +2223,49 @@ in
 end
 
 implement search_park_raw(chunk, result) = let
-    val c = planned_chunk(chunk)
+    val [i:int] c = planned_chunk(chunk)
+    val free = (
+        if c >= 0 then
+            (if ptr_is_null(k_parked(c)) then true else false)
+        else
+            false
+    ): [b:bool | ~b || i >= 0] bool(b)
 in
-    if c < 0 then
-        contract_halt_die("search park slot")
-    else if ptr_isnot_null(k_parked(c)) then
-        contract_halt_die("search park slot taken")
-    else
+    if free then
         k_set_parked(c, result)
+    else
+        contract_halt_die(
+            if c < 0 then
+                "search park slot"
+            else
+                "search park slot taken"
+        )
 end
 
 implement search_unpark_raw(chunk) = let
-    val c = planned_chunk(chunk)
+    val [i:int] c = planned_chunk(chunk)
+    (* The parked result, read once; a slot that does not exist reads as empty. *)
+    val p = (if c >= 0 then k_parked(c) else the_null_ptr): ptr
+    val full = (
+        if c >= 0 then
+            (if ptr_isnot_null(p) then true else false)
+        else
+            false
+    ): [b:bool | ~b || i >= 0] bool(b)
 in
-    if c < 0 then let
-        val () = contract_halt_die("search unpark slot")
+    if full then let
+        val () = k_set_parked(c, the_null_ptr)
+    in
+        p
+    end else let
+        val () = contract_halt_die(
+            if c < 0 then
+                "search unpark slot"
+            else
+                "search unpark empty slot"
+        )
     in
         the_null_ptr
-    end else let
-        val p = k_parked(c)
-    in
-        if ptr_is_null(p) then let
-            val () = contract_halt_die("search unpark empty slot")
-        in
-            the_null_ptr
-        end else let
-            val () = k_set_parked(c, the_null_ptr)
-        in
-            p
-        end
     end
 end
 
