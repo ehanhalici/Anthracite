@@ -143,14 +143,7 @@ fun page_up_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1
     end else
         ()
 
-implement doc_page_up_move(d, nlines) = let
-    val lines = airlock_int(nlines)
-in
-    if lines >= 0 then
-        page_up_move_n(d, lines)
-    else
-        println!("event=page_up_move status=rejected reason=negative_lines lines=", nlines)
-end
+implement doc_page_up_move(d, nlines) = page_up_move_n(d, nlines)
 
 (* nlines caret motions: the motions left are the measure. *)
 fun page_up_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
@@ -161,14 +154,7 @@ fun page_up_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):
     end else
         ()
 
-implement doc_page_up_select(d, nlines) = let
-    val lines = airlock_int(nlines)
-in
-    if lines >= 0 then
-        page_up_select_n(d, lines)
-    else
-        println!("event=page_up_select status=rejected reason=negative_lines lines=", nlines)
-end
+implement doc_page_up_select(d, nlines) = page_up_select_n(d, nlines)
 
 (* nlines caret motions: the motions left are the measure. *)
 fun page_down_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
@@ -179,14 +165,7 @@ fun page_down_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):
     end else
         ()
 
-implement doc_page_down_move(d, nlines) = let
-    val lines = airlock_int(nlines)
-in
-    if lines >= 0 then
-        page_down_move_n(d, lines)
-    else
-        println!("event=page_down_move status=rejected reason=negative_lines lines=", nlines)
-end
+implement doc_page_down_move(d, nlines) = page_down_move_n(d, nlines)
 
 (* Paragraph motion. A blank line holds only bytes up to the space (CR and tab included) before
    its line feed; the walk over its bytes goes from the start toward the end of the line (the

@@ -354,10 +354,10 @@ fun doc_para_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_para_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_para_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_para_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
-fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
-fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
-fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
-fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int):<1> void
+fun doc_page_up_move{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
+fun doc_page_up_select{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
+fun doc_page_down_move{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
+fun doc_page_down_select{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
 (* The bytes copied (0 for an empty range or a capacity below one): at most the capacity. *)
 fun doc_slice_buf{nD1,tD1:nat}{c:int}(
     d: !DocOf(nD1, tD1),

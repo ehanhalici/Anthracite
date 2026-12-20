@@ -7,14 +7,7 @@ fun page_down_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)
     end else
         ()
 
-implement doc_page_down_select(d, nlines) = let
-    val lines = airlock_int(nlines)
-in
-    if lines >= 0 then
-        page_down_select_n(d, lines)
-    else
-        println!("event=page_down_select status=rejected reason=negative_lines lines=", nlines)
-end
+implement doc_page_down_select(d, nlines) = page_down_select_n(d, nlines)
 
 (* The text of d, whole, as the bytes of a write request. *)
 implement doc_save_need(d, path, target) = let

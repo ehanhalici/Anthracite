@@ -154,7 +154,7 @@ fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf):<1> TabsPu
 fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY):<1> TabsPut
 fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd):<1> Tabs
 (* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
-fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int):<1> Tabs
+fun tabs_page{k:nat}(ts: Tabs, idx: int, cmd: Cmd, lines: int(k)):<1> Tabs
 fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int):<1> Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int):<1> Tabs
 (* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)

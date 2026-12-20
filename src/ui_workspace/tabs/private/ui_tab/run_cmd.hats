@@ -17,7 +17,7 @@ in
     tabs_at<>(ts, idx)
 end
 
-fn run_page{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int):<1> void =
+fn run_page{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int(k)):<1> void =
     if is_cmd(cmd, CMD_PAGE_UP) then
         doc_page_up_move(d, lines)
     else if is_cmd(cmd, CMD_PAGE_DOWN) then
