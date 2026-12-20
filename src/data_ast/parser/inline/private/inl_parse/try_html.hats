@@ -112,7 +112,7 @@ fun add_child{t:nat}(
     kind: NodeKind,
     st: DocPos,
     en: DocPos,
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     flags: int
 ):<1> void = let
@@ -161,7 +161,7 @@ fun find_summary{n,t,s,q:nat | s <= q; q <= t}(
    hides the rest of the body; a body without a summary is shown as is. *)
 fun details_summary{t,s,q,dp:nat | s <= q; q <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    node: int,
+    node: NodeRef,
     s: int(s),
     q: int(q),
     depth: int(dp),
@@ -193,7 +193,7 @@ fun html_attach
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     gt: int(gt),
@@ -232,7 +232,7 @@ fun html_pair
     {t,p,gt,en,dp:nat | p < gt; gt < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     gt: int(gt),
@@ -256,7 +256,7 @@ fun html_pair
 (* "<name>" or "<name attributes>" of a pair tag at p. *)
 fun try_html{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -280,7 +280,7 @@ end
 (* "<http(s)://url>": the angle brackets are marks, the url is a link. *)
 fun try_autolink{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -322,7 +322,7 @@ end
 
 fun dispatch_lt{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -336,7 +336,7 @@ fun dispatch_lt{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC
 (* "%%comment%%": hidden in read view. *)
 fun try_comment{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -375,7 +375,7 @@ fun try_comment{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
 (* "[^id]": a footnote reference, drawn as a superscript id. The id has no space. *)
 fun try_fnref{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -413,7 +413,7 @@ end
 (* "^[text]": an inline footnote; the brackets are marks, the text is inline text. *)
 fun try_inline_fn{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -450,7 +450,7 @@ end
 (* "^": only "^[" starts a construct (a block id is cut off before the scan). *)
 fun dispatch_caret{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),

@@ -322,7 +322,7 @@ fun find_word_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
    last child so far. *)
 fun code_add_head{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     p: int(p),
     flen: int(fl),
     le: int(le)
@@ -340,7 +340,7 @@ end
 (* The raw text [raw_st, raw_en) of a code node, when it is not empty. *)
 fun code_add_raw{t:nat}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     last: NodeRef,
     raw_st: DocPos,
     raw_en: DocPos
@@ -364,7 +364,7 @@ fun code_add_closed
     }
 (
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     p: int(p),
     flen: int(fl),
     le: int(le),
@@ -384,7 +384,7 @@ end
 (* A fenced code node that no fence closes: its raw text runs to the end of the text. *)
 fun code_add_open{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     p: int(p),
     flen: int(fl),
     le: int(le),

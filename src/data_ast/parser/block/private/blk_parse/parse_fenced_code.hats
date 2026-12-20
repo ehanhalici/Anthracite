@@ -95,7 +95,13 @@ fun quote_nests{n,t,p,e,dp:nat | p < e; e <= t}(
 fun quote_fill
     {t,p,le,dp:nat | p < le; le <= t; t <= DOC_TEXT_MAX; dp <= BLOCK_DEPTH_MAX + 1}
     .<le-p>.
-(d: &DocText(t) >> DocText(t), q_node: int, p: int(p), le: int(le), depth: int(dp)):<1> void = let
+(
+    d: &DocText(t) >> DocText(t),
+    q_node: NodeRef,
+    p: int(p),
+    le: int(le),
+    depth: int(dp)
+):<1> void = let
     val content_st = skip_byte(d, p + 1, le, CHAR_SPACE)
 in
     if content_st < le then (
@@ -221,7 +227,7 @@ fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
 
 fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     p: DocPos,
     le: int(le),
     t_st: DocPos,
@@ -248,7 +254,7 @@ end
 
 fun callout_add_body{t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     previous: NodeRef,
     start: int(s),
     finish: int(f)
@@ -301,7 +307,7 @@ fun callout_fold_aux{n,t,p,e:nat | p + 4 <= e; e <= t; t <= DOC_TEXT_MAX}(
 (* Head node of the callout from the "[!" at p. *)
 fun callout_make_head{t,p,le:nat | p + 4 <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    c_node: int,
+    c_node: NodeRef,
     p: int(p),
     le: int(le)
 ):<1> NodeRef = let
@@ -362,7 +368,7 @@ fun callout_body_lines_at
 (
     d: &DocText(t) >> DocText(t),
     tl: int(t),
-    node: int,
+    node: NodeRef,
     line: int(line),
     previous: NodeRef,
     finish: &DocPos >> _,
@@ -495,7 +501,7 @@ fun task_box_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
 (* The list item's paragraph from content_st, then the item itself closes. *)
 fun list_item_para{t,c,le:nat | c <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    li: int,
+    li: NodeRef,
     last_s: NodeRef,
     content_st: int(c),
     le: int(le)
@@ -516,7 +522,7 @@ end
 (* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
 fun list_item_add_children{t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    li: int,
+    li: NodeRef,
     p: int(p),
     width: int(w),
     le: int(le)
@@ -612,7 +618,7 @@ end
 
 fun parse_table_delim{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
-    parent: int,
+    parent: NodeRef,
     prev: NodeRef,
     ls: DocPos,
     le: DocPos
@@ -636,7 +642,7 @@ fun cell_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
    p + 1 and the next step starts there, so le - p falls. *)
 fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p} .<le-p>. (
     d: &DocText(t) >> DocText(t),
-    row: int,
+    row: NodeRef,
     p: int(p),
     le: int(le),
     prev: NodeRef,
@@ -663,7 +669,7 @@ fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; c
 
 fun parse_table_cells{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p}(
     d: &DocText(t) >> DocText(t),
-    row: int,
+    row: NodeRef,
     p: int(p),
     le: int(le),
     prev: NodeRef,

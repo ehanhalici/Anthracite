@@ -44,7 +44,7 @@ datatype DelimRun =
 
 fun emit_text{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     st: DocPos,
     en: DocPos
@@ -222,7 +222,7 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
 
 fun codespan_unclosed{t,p,en,n:nat | p < en; p + n <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -252,7 +252,7 @@ end
 (* The backtick at p opens a run of n >= 1 (its end is found from p + 1). *)
 fun try_codespan{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -295,12 +295,12 @@ end
 (* The anchor of a wiki target: the "#" at hash, inside [.., en). *)
 fun wiki_add_anchor{tD1,h,e:nat | h < e; e <= DOC_TEXT_MAX}(
     d: &DocText(tD1) >> DocText(tD1),
-    wiki_node: int,
-    m_prev: int,
+    wiki_node: NodeRef,
+    m_prev: NodeRef,
     hash: int(h),
     en: int(e),
     hide_flag: int
-):<1> int = let
+):<1> NodeRef = let
     val is_block = is_byte_in(d, pos_add(hash, en, 1), en, CHAR_CARET)
     val ak = (if is_block then KWikiBlock else KWikiHeading)
 in
@@ -310,12 +310,12 @@ end
 (* The target [st, en) of a wiki link, split at its first "#" when it has one. *)
 fun wiki_add_target{t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    wiki_node: int,
-    m_prev: int,
+    wiki_node: NodeRef,
+    m_prev: NodeRef,
     st: int(s),
     en: int(e),
     hide_flag: int
-):<1> int =
+):<1> NodeRef =
     case+ find_char_at(d, st, en, 35) of
     | ~Some_vt(hash) => let
             val t = (
@@ -332,12 +332,12 @@ fun wiki_add_target{t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
 (* The target before the pipe at q, the pipe mark, the alias after it up to en. *)
 fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    wiki_node: int,
-    m1: int,
+    wiki_node: NodeRef,
+    m1: NodeRef,
     st: int(s),
     pipe: int(q),
     en: int(e)
-):<1> int = let
+):<1> NodeRef = let
     val t = wiki_add_target(d, wiki_node, m1, st, pipe, FL_READ_HIDDEN)
     val after = pos_add(pipe, en, 1)
     val m_mid = doc_node_add(d, KMark, pipe, after, wiki_node, t, 0, 0)
@@ -389,8 +389,8 @@ fun doc_is_image_target{nD1,tD1,s,e:nat | s <= e}(
 (* The closing mark after the last child, then the node's content range. *)
 fun wiki_attach_end{tD1:nat}(
     d: &DocText(tD1) >> DocText(tD1),
-    w_node: int,
-    last_ch: int,
+    w_node: NodeRef,
+    last_ch: NodeRef,
     inner_st: DocPos,
     c_pos: DocPos,
     w_end: DocPos
@@ -403,7 +403,7 @@ end
 
 fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    w_node: int,
+    w_node: NodeRef,
     p: DocPos,
     inner_st: int(s),
     pipe: int(q),
@@ -418,7 +418,7 @@ end
 
 fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    w_node: int,
+    w_node: NodeRef,
     p: DocPos,
     inner_st: int(s),
     c_pos: int(c),
@@ -446,7 +446,7 @@ fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e}(
 
 fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),

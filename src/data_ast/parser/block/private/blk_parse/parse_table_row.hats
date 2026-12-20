@@ -2,7 +2,7 @@
    limit stopped it. *)
 fun parse_row_flagged{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     prev: NodeRef,
     ls: int(ls),
     le: int(le),
@@ -21,14 +21,14 @@ end
 
 fun parse_header_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     ls: int(ls),
     le: int(le)
 ):<1> NodeRef = parse_row_flagged(d, parent, ~1, ls, le, FL_HEADER_ROW)
 
 fun parse_body_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     prev: NodeRef,
     ls: int(ls),
     le: int(le)
@@ -186,7 +186,7 @@ fun is_ul_bullet_byte(b: int):<1> bool =
    to a later line, so t - s falls. *)
 fun table_rows{t,s:nat | s <= t; t <= DOC_TEXT_MAX} .<t-s>. (
     d: &DocText(t) >> DocText(t),
-    t_node: int,
+    t_node: NodeRef,
     prev: NodeRef,
     st: int(s),
     len: int(t),
@@ -360,7 +360,7 @@ fun find_fndef_colon{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
 
 fun parse_footnote_body{t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     start: int(s),
     finish: int(f),
     previous: NodeRef
@@ -604,7 +604,7 @@ fun find_pair_line_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
    lines each start a node, which is how a read view collapses them. *)
 fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t; t <= DOC_TEXT_MAX} .<t-from>. (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     prev: NodeRef,
     from: int(from),
     cs: int(cs),

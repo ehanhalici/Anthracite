@@ -10,7 +10,7 @@ stadef INLINE_DEPTH_MAX = 6
 (* A line of block text: depth 0, where a trailing block id ends the line. *)
 fun inl_parse_depth{t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     st: int(s),
     en: int(e),
     depth: int(0),
@@ -22,7 +22,7 @@ fun inl_parse_nested
     {t,s,e,dp:nat | s <= e; e <= t; t <= DOC_TEXT_MAX; 1 <= dp; dp <= INLINE_DEPTH_MAX}
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     st: int(s),
     en: int(e),
     depth: int(dp),

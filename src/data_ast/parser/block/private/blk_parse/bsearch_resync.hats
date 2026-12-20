@@ -342,7 +342,7 @@ fun shifted_node_add{tD1:nat}(
     k: NodeKind,
     st: I32,
     en: I32,
-    par: int,
+    par: I32,
     aux: int,
     flg: int
 ):<1> [r:int | r >= ~1] int(r) =
@@ -353,7 +353,15 @@ fun shifted_node_add{tD1:nat}(
     else if en > SZ_MAX_VALUE then
         ~1
     else
-        doc_node_add(d, k, st, en, par, ~1, aux, flg)
+        doc_node_add(d, k, st, en, node_ref_of(par), ~1, aux, flg)
+
+(* A shifted parent word below ~1 names no node: the node was added as a root (no depth, no back
+   link) and keeps that word as its stored parent. *)
+fn keep_shifted_parent{n,t:nat}{k:nat | k < n}(d: !DocOf(n, t), k: int(k), par: I32):<1> void =
+    if par < ~1 then
+        doc_set_at(d, k, NF_PARENT, par)
+    else
+        ()
 
 fun copy_one_node{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}(
     d: &DocText(tD1) >> DocText(tD1),
@@ -380,6 +388,7 @@ in
         | @{found = false, at = _} => ()
         | @{found = true, at = k} =>
             (
+                keep_shifted_parent(d, k, par);
                 set_node_extra1(d, old_b, total, i, k, idxdelta);
                 set_node_extra2(d, old_b, total, i, k, delta, idxdelta)
             )

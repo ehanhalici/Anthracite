@@ -1,6 +1,6 @@
 fun try_math{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -53,7 +53,7 @@ fun has_nondigit_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 fun try_tag{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -88,7 +88,7 @@ fun try_tag{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
 
 fun try_bare_url{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -109,7 +109,7 @@ fun try_bare_url{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
 
 fun dispatch_escape{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -130,7 +130,7 @@ fun dispatch_escape{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
 (* "!": "![[" embeds, "![" is an image, anything else is plain text. *)
 fun dispatch_bang{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -151,7 +151,7 @@ fun dispatch_bang{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= D
 (* "[": "[[" is a wiki link, "[" a link. *)
 fun dispatch_lbracket{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -177,7 +177,7 @@ fun dispatch_lbracket{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t 
    such a closer the caller reads them as a pair and a rest. *)
 fun parse_delim3{t,p,en,dp:nat | p + 3 <= en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -232,7 +232,7 @@ fun delim_triple_or_pair
     {t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -257,7 +257,7 @@ fun dispatch_delim_single
     {t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -275,7 +275,7 @@ fun dispatch_delim_single
 (* A doubled delimiter (bold/strike/highlight) or, for * and _, a single one. *)
 fun dispatch_delim{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -304,7 +304,7 @@ fun dispatch_delim{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= 
    byte on. *)
 fun dispatch_syntax{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -406,7 +406,7 @@ fun scan_inlines_at
     .<en-p>.
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -426,7 +426,7 @@ fun scan_inlines_at
 
 fun inl_scan_depth{t,s,e,dp:nat | s <= e; e <= t; dp <= INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     st: int(s),
     en: int(e),
     depth: int(dp),
@@ -469,7 +469,7 @@ fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
 
 fun inl_parse_marked{t,s,c,w,e:nat | s < c; c < w; w <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     st: int(s),
     caret: int(c),
     we: int(w),

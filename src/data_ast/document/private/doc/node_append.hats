@@ -106,8 +106,6 @@ end
 implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) = let
     val n = doc_node_count(d)
     val len = doc_text_len(d)
-    val [pa:int] pa = airlock_int(parent)
-    val [ps:int] ps = airlock_int(prev_sib)
 in
     if st >= en then
         ~1
@@ -115,12 +113,12 @@ in
         ~1
     else if n >= MAX_NODES then
         (doc_parse_reject(d, PARSE_NODE_LIMIT); ~1)
-    else if pa >= n then
+    else if parent >= n then
         ~1
-    else if ps >= n then
+    else if prev_sib >= n then
         ~1
     else
-        node_add_accept(d, n, kind, st, en, pa, ps, aux, flags)
+        node_add_accept(d, n, kind, st, en, parent, prev_sib, aux, flags)
 end
 
 implement doc_node_close_at(d, i, en, cs, ce) = let

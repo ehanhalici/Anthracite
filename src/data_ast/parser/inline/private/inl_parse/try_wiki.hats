@@ -12,7 +12,7 @@ fun wiki_closed_pipe
     {t,p,s,q,c,en,m:nat | p <= s; s <= q; q < c; c + 2 <= en; en <= t; t <= DOC_TEXT_MAX}
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -36,7 +36,7 @@ end
 
 fun wiki_closed_plain{t,p,s,c,en,m:nat | p <= s; s <= c; c + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -59,7 +59,7 @@ end
 
 fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -86,7 +86,7 @@ end
 (* Two delimiter bytes at p, then the closing pair (the caller read p + 1 < en). *)
 fun parse_delim2{t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -128,7 +128,7 @@ end
 
 fun parse_delim1{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -182,7 +182,7 @@ fun link_add_children
     }
 (
     d: &DocText(t) >> DocText(t),
-    lnk: int,
+    lnk: NodeRef,
     p: int(p),
     l_st: int(l),
     r_b: int(rb),
@@ -214,7 +214,7 @@ fun link_unclosed
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -250,7 +250,7 @@ end
 (* The image opener "![" at p, with the rest of the range holding at least one more byte. *)
 fun img_unclosed{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -280,7 +280,7 @@ end
    starts at l_st = p + l, the length of the opener. *)
 fun link_declined{t,p,l,ls,en:nat | ls == p + l; 1 <= l; ls <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -310,7 +310,7 @@ fun link_closed
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     txt_st: DocPos,
@@ -347,7 +347,7 @@ fun link_url_ref
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -401,7 +401,7 @@ fun link_after_label
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -442,7 +442,7 @@ fun try_link_or_image
     }
 (
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -463,7 +463,7 @@ end
 
 fun mathb_unclosed{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -491,7 +491,7 @@ end
 
 fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    m_node: int,
+    m_node: NodeRef,
     p: int(p),
     c_pos: int(c),
     m_end: DocPos
@@ -512,7 +512,7 @@ end
 
 fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),
@@ -543,7 +543,7 @@ fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t; t <= DOC_TEXT_MAX}(
 
 fun math_attach{t,p,c:nat | p + 1 <= c; c <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    m_node: int,
+    m_node: NodeRef,
     p: int(p),
     c_pos: int(c),
     m_end: DocPos
@@ -564,7 +564,7 @@ end
 
 fun try_math_single{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
-    parent: int,
+    parent: NodeRef,
     last_sib: &NodeRef >> _,
     p: int(p),
     en: int(en),

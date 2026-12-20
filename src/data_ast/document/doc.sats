@@ -213,8 +213,8 @@ fun doc_node_add{n,t:nat}(
     kind: NodeKind,
     st: DocPos,
     en: DocPos,
-    parent: int,
-    prev_sib: int,
+    parent: NodeRef,
+    prev_sib: NodeRef,
     aux: int,
     flags: int
 ):<1> [r:int | r >= ~1; r <= n] int(r)
