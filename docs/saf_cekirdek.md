@@ -1221,6 +1221,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `~TextFileError(e) => ()` kolu sayılmıyor: kullanıcı onaylı (2026-12-20) kural değişikliğiyle
   `ignored_signals`, adı `_free` ile biten yıkıcıların hata kolundaki `()` dönüşünü saymıyor (yıkıcı
   hatayı işlemez, yalnız belleği bırakır; `false`/`0`/`~1` dönen kollar sayılmaya devam ediyor).
+- **Metin parçası şekillendirmenin günlükleri Font'un rapor listesinde (A10, 2026-12-20; `WorkReport`
+  kalıbı, kullanıcı onaylı):** `data_font/text/span`'in dört günlüğü
+  (`event=font_span_make status=rejected reason=base_direction_not_0_or_1`,
+  `event=native_span_shaping reason_code=… detail=… source_start=… source_end=… script=…`,
+  `event=native_span_coverage first_scalar=<değer>|none`) artık şekillendiren iş parçacığının `Font`'una
+  `ReportSpanBaseDirection`, `ReportSpanShaping`, `ReportSpanCoverage`, `ReportSpanCoverageNone` olarak
+  yazılır (`font_report`). Kabuk `font_work_publish`'te aynı metinle, oluştukları sırayla basar; günlükteki
+  yerleri satır kırma raporlarındaki gibi aktarma noktasıdır. Aktarma çağırmayan testlerin raporları
+  basılmaz, `font_free` siler. `shape_golden` her metni şekillendirdikten hemen sonra aktarır; altın çıktı
+  aynı. Taban yön reddi tipte ulaşılabilir kalır (`BidiLevel` 0..255), bu yüzden silinmedi.
+  Kalan sekiz çağrı `performance_note`/`performance_here`: şekillendirme sayısı, şekillendirilen bayt ve
+  çağrı içindeki yığın ayırma farkı. Fark yalnız çağrının içinden ölçülebilir; bayt toplamı `font_count`'un
+  tek artırımına sığmaz (miktarlı sayım `data_font/resources/font.sats`'ta yeni yüz ister), bu yüzden
+  kaldılar: `pure_effect_calls` span 12 → 8.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
