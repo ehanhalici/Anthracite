@@ -4,21 +4,8 @@
 vtypedef Rows(l:addr,n:int,m:int) = arrayptr(ScriptExtensionRow(m), l, n)
 vtypedef Tags(l:addr,m:int) = arrayptr(ScriptTag, l, m)
 
-(* Word readers of the file: row r field f (word 4+4r+f) and tag k (word 4+4n+k), both proven in
-   range by the capacity index. *)
-fn raw_row{c,n:nat | c <= SZ_MAX; 16 + 16 * n <= c}{r:nat | r < n}{f:nat | f < 4}(
-    b: !BufN(c),
-    count: int(n),
-    r: int(r),
-    f: int(f)
-):<> I32 = bufn_get32(b, 4 + 4 * r + f)
-
-fn raw_tag{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{k:nat | k < m}(
-    b: !BufN(c),
-    rows: int(n),
-    total: int(m),
-    k: int(k)
-):<> I32 = bufn_get32(b, 4 + 4 * rows + k)
+(* The file: row r is the words 4 + 4r .. 7 + 4r, tag k the word 4 + 4n + k, all proven in range by
+   the capacity index. *)
 
 (* Tags of one row: s words from tag offset o, strictly increasing valid codes, none implicit;
    each is stored at its own place. *)
@@ -40,13 +27,13 @@ fun tags_read
     if left = 0 then
         true
     else let
-        val code = raw_tag(b, rows, total, at)
+        val code = bufn_get32(b, 4 + 4 * rows + at)
     in
-        if not(script_code_valid(code)) then
+        if code <= previous then
+            false
+        else if not(script_code_valid(code)) then
             false
         else if script_code_implicit(@{code = code}) then
-            false
-        else if code <= previous then
             false
         else let
             val () = arrayptr_set_at<ScriptTag>(tags, g1int2uint_int_size(at), code)
@@ -77,10 +64,10 @@ fun rows_read
     if index >= count then
         offset = total
     else let
-        val first = raw_row(b, count, index, 0)
-        and last = raw_row(b, count, index, 1)
-        and start = raw_row(b, count, index, 2)
-        val size = raw_row(b, count, index, 3)
+        val first = bufn_get32(b, 4 + 4 * index)
+        and last = bufn_get32(b, 4 + 4 * index + 1)
+        and start = bufn_get32(b, 4 + 4 * index + 2)
+        val size = bufn_get32(b, 4 + 4 * index + 3)
     in
         if first <= previous then
             false

@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 
 (* The row column holds n rows of 9 words and the mapping column m words inside their
@@ -27,10 +28,12 @@ fn normalization_draft_mappings(draft: !NormalizationDraft):<> [m:nat | 4 * m <=
    no row or the stored words are no row (outside the range of a field). *)
 fun normalization_draft_row{k:int}(draft: !NormalizationDraft, i: int(k)):<!wrt> NormalizationRow
 (* Row index of scalar cp; ~1 when the draft has no row for it. *)
-fn normalization_draft_find(draft: !NormalizationDraft, cp: int):<1> [r:int | r >= ~1] int(r)
-(* The mapping word at i (a scalar value); an index outside the mappings, or a negative stored
-   word, reads 0 and sets the invalid flag. *)
-fun normalization_draft_mapping{k:int}(draft: !NormalizationDraft, i: int(k)):<!wrt> [v:nat] int(v)
+fn normalization_draft_find(
+    draft: !NormalizationDraft,
+    cp: UnicodeScalar
+):<1> [r:int | r >= ~1] int(r)
+(* The mapping word at i; an index outside the mappings, or a stored word that is no scalar, reads 0 and sets the invalid flag. *)
+fun normalization_draft_mapping{k:int}(draft: !NormalizationDraft, i: int(k)):<!wrt> UnicodeScalar
 fun normalization_draft_update{k:int}(
     draft: !NormalizationDraft,
     i: int(k),

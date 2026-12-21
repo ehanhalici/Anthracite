@@ -25,7 +25,7 @@ in
         norm_graph_add(graph, child, parent)
     else let
         val row = normalization_draft_row(draft, parent)
-        val value = normalization_leaf_info_of(cp)
+        val value = normalization_leaf_info_of{0}(cp)
     in
         normalization_draft_update(draft, parent, normalization_graph_accumulate(row, value))
     end

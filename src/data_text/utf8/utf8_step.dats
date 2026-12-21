@@ -36,7 +36,7 @@ in
     utf8_window_advance(window, limit, offset)
 end
 
-fn ended(offset: int):<> Utf8Step = @{kind = Utf8End(), value = 0, next = offset}
+fn ended{o:int}(offset: int(o)):<> Utf8Step(o) = @{kind = Utf8End(), value = 0, next = offset}
 
 implement utf8_step{l,o}(source, limit, offset) =
     if limit > buf_len(source) then

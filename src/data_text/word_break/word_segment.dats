@@ -21,7 +21,7 @@ fun next_index{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     if i >= n then
         n
     else let
-        val k = word_kind_of(property_value(map, scalar_value_at(text, i)))
+        val k = word_kind_of(property_value_of(map, scalar_value_at(text, i)))
     in
         if word_is_ignored(k) then
             next_index(map, text, i + 1, n)
@@ -40,7 +40,7 @@ in
     if index >= n then
         WMissing()
     else
-        word_kind_of(property_value(map, scalar_value_at(text, index)))
+        word_kind_of(property_value_of(map, scalar_value_at(text, index)))
 end
 
 (* The output holds n+1 flags (capacity c > n): every write is proven. *)
@@ -57,7 +57,7 @@ fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
         bufn_set(output, n, 1)
     else let
         val cp = scalar_value_at(text, i)
-        val k = word_kind_of(property_value(map, cp))
+        val k = word_kind_of(property_value_of(map, cp))
         val next =
             if word_needs_future(k) then
                 future(map, text, i + 1, n)

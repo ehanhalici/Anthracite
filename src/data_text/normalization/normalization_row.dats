@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "foundation/sorted_search.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -29,9 +30,20 @@ implement normalization_is_canonical(kind) =
     | CompatibilityMapping() => false
 
 implement normalization_scalar_valid(cp) =
-    ige(cp, 0)
-        andalso ilt(cp, 1114112)
-        andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
+    not(cp >= UNICODE_SURROGATE_START andalso cp < UNICODE_SURROGATE_LIMIT)
+
+implement normalization_scalar_word(words, w) = let
+    val cp = bufn_get32(words, w)
+in
+    if cp < 0 then
+        ~1
+    else if cp > UNICODE_MAX_SCALAR then
+        ~1
+    else if normalization_scalar_valid(cp) then
+        cp
+    else
+        ~1
+end
 
 (* The answer of the gate for a value outside a field's range. *)
 fn rejected_row():<!wrt> @(bool, NormalizationRow) = @(false, normalization_default_row(0))
@@ -49,20 +61,37 @@ implement normalization_default_row(cp) =
         excluded = false
     }
 
-implement normalization_row_fields(
-    cp,
-    ccc,
-    kind,
-    offset,
-    count,
-    depth,
-    canonical,
-    compatibility,
-    excluded
-) =
-    if ccc < 0 then
+(* The kind of a stored code already known to be 0..2. *)
+fn kind_of_code{c:nat | c <= 2}(code: int(c)):<> DecompositionKind =
+    if code = 0 then
+        NoMapping()
+    else if code = 1 then
+        CanonicalMapping()
+    else
+        CompatibilityMapping()
+
+implement normalization_row_read(rows, w) = let
+    val cp = bufn_get32(rows, w)
+    val ccc = bufn_get32(rows, w + 1)
+    val kind = bufn_get32(rows, w + 2)
+    val offset = bufn_get32(rows, w + 3)
+    val count = bufn_get32(rows, w + 4)
+    val depth = bufn_get32(rows, w + 5)
+    val canonical = bufn_get32(rows, w + 6)
+    val compatibility = bufn_get32(rows, w + 7)
+    val excluded = bufn_get32(rows, w + 8)
+in
+    if cp < 0 then
+        rejected_row()
+    else if cp > UNICODE_MAX_SCALAR then
+        rejected_row()
+    else if ccc < 0 then
         rejected_row()
     else if ccc > 255 then
+        rejected_row()
+    else if kind < 0 then
+        rejected_row()
+    else if kind > 2 then
         rejected_row()
     else if offset < 0 then
         rejected_row()
@@ -84,75 +113,26 @@ implement normalization_row_fields(
         rejected_row()
     else if compatibility > NORMALIZATION_EXPANDED_LIMIT then
         rejected_row()
+    else if excluded < 0 then
+        rejected_row()
+    else if excluded > 1 then
+        rejected_row()
     else
         @(
             true,
             @{
                 cp = cp,
                 ccc = ccc,
-                kind = kind,
+                kind = kind_of_code(kind),
                 offset = offset,
                 count = count,
                 depth = depth,
                 canonical = canonical,
                 compatibility = compatibility,
-                excluded = excluded
+                excluded = excluded > 0
             }
         )
-
-(* The kind of a stored code already known to be 0..2. *)
-fn kind_of_code{c:nat | c <= 2}(code: int(c)):<> DecompositionKind =
-    if code = 0 then
-        NoMapping()
-    else if code = 1 then
-        CanonicalMapping()
-    else
-        CompatibilityMapping()
-
-implement normalization_row_words(
-    cp,
-    ccc,
-    kind,
-    offset,
-    count,
-    depth,
-    canonical,
-    compatibility,
-    excluded
-) =
-    if kind < 0 then
-        rejected_row()
-    else if kind > 2 then
-        rejected_row()
-    else if excluded < 0 then
-        rejected_row()
-    else if excluded > 1 then
-        rejected_row()
-    else
-        normalization_row_fields(
-            cp,
-            ccc,
-            kind_of_code(kind),
-            offset,
-            count,
-            depth,
-            canonical,
-            compatibility,
-            excluded > 0
-        )
-
-implement normalization_row_read(rows, w) =
-    normalization_row_words(
-        bufn_get32(rows, w),
-        bufn_get32(rows, w + 1),
-        bufn_get32(rows, w + 2),
-        bufn_get32(rows, w + 3),
-        bufn_get32(rows, w + 4),
-        bufn_get32(rows, w + 5),
-        bufn_get32(rows, w + 6),
-        bufn_get32(rows, w + 7),
-        bufn_get32(rows, w + 8)
-    )
+end
 
 implement normalization_row_write(rows, w, row) = let
     val () = bufn_set32(rows, w, row.cp)

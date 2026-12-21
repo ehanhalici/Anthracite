@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 
@@ -18,7 +19,7 @@ datatype ArabicMarkPrefix =
     | MarkPrefixClosed
 
 typedef ArabicMarkState = @{
-    ccc = int,
+    ccc = NormCcc,
     gate = ArabicMarkPrefix
 }
 
@@ -28,9 +29,9 @@ typedef ArabicMarkStep = @{
 }
 
 typedef ArabicMarkUnit = @{
-    scalar = int,
-    start = int,
-    finish = int
+    scalar = UnicodeScalar,
+    start = SourceOffset,
+    finish = SourceOffset
 }
 
 datavtype ArabicMarkResult =

@@ -1,6 +1,7 @@
 #include "data_font/native/shape/native_shape_internal.hats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_data.sats"
 staload "data_text/arabic/marks/arabic_marks_types.sats"
@@ -9,12 +10,12 @@ staload "data_text/arabic/marks/arabic_marks_work.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
 
 (* The composite of the pair when the face maps it, ~1 when the pair does not compose. *)
-fn composition{l,r:int}(
+fn composition(
     dir: !SfntCharMap,
     data: !NormalizationData,
-    left: int(l),
-    right: int(r)
-):<1> [c:int | c >= ~1] int(c) = let
+    left: UnicodeScalar,
+    right: UnicodeScalar
+):<1> UnicodeScalarRead = let
     val a = normalization_info_of(data, left)
     and c = normalization_info_of(data, right)
 in
@@ -32,7 +33,7 @@ in
     end
 end
 
-fn united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: Nat):<> ArabicMarkUnit =
+fn united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: UnicodeScalar):<> ArabicMarkUnit =
     @{scalar = cp, start = min(a.start, b.start), finish = max(a.finish, b.finish)}
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
@@ -86,7 +87,6 @@ fun walk{n,i,o:nat | i <= n; o <= i; 4 * n <= SZ_MAX} .<n-i>. (
 
 implement native_shape_text_compose(dir, data, text) = let
     val count = walk(dir, data, text, scalar_count(text), 0, 0)
-    val+ ~ScalarText(values, starts, ends, old, errors) = text
 in
-    ArabicMarksReady(scalar_text_of(values, starts, ends, count, errors))
+    ArabicMarksReady(scalar_text_first(text, count))
 end

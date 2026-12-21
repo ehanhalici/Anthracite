@@ -77,12 +77,11 @@ in
         end
 end
 
-fun doubling_rows{c,m:nat | c <= SZ_MAX}{n,i:nat | 36 * (i + n) <= c; 8 * (i + n) <= m} .<n>. (
-    n: int(n),
-    rows: !BufN(c),
-    maps: !BufN(m),
-    i: int(i)
-): void =
+fun doubling_rows
+    {c,m:nat | c <= SZ_MAX}
+    {n,i:nat | i + n <= 31; 36 * (i + n) <= c; 8 * (i + n) <= m}
+    .<n>.
+(n: int(n), rows: !BufN(c), maps: !BufN(m), i: int(i)): void =
     if n = 0 then
         ()
     else let

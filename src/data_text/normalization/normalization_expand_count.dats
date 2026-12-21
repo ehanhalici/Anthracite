@@ -11,10 +11,14 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 staload "data_text/normalization/normalization_data.sats"
 
-fn expanded_size(entry: NormalizationEntry, scope: DecompositionScope):<> NormCount =
+fn expanded_size(
+    canonical: NormCount,
+    compatibility: NormCount,
+    scope: DecompositionScope
+):<> NormCount =
     case+ scope of
-    | CanonicalScope() => entry.canonical
-    | CompatibilityScope() => entry.compatibility
+    | CanonicalScope() => canonical
+    | CompatibilityScope() => compatibility
 
 fun count{k,i,f:nat | i <= f; f <= k} .<f-i>. (
     data: !NormalizationData,
@@ -28,7 +32,10 @@ fun count{k,i,f:nat | i <= f; f <= k} .<f-i>. (
         total
     else let
         val entry = normalization_entry_of(data, scalar_value_at(text, i))
-        val next = normalization_count_sum_of(total, expanded_size(entry, scope))
+        val next = normalization_count_sum_of(
+            total,
+            expanded_size(entry.canonical, entry.compatibility, scope)
+        )
     in
         count(data, text, scope, normalization_next_index(i, finish), finish, next)
     end

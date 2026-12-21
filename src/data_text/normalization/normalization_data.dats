@@ -7,313 +7,164 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
-staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_hangul.sats"
-staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
-#include "data_text/normalization/normalization_table_words.hats"
 #include "foundation/sorted_search.hats"
 
-fn dense_word
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {s:nat | s < UNICODE_DENSE_SCALARS}
-(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<> I32 =
-    table_word(a, 8 + 9 * r + m + 3 * p + s)
+vtypedef Rows(l:addr,m:int,r:int) = arrayptr(NormalizationRowOf(m), l, r)
+vtypedef Scalars(l:addr,m:int) = arrayptr(UnicodeScalar, l, m)
+vtypedef Pairs(l:addr,p:int) = arrayptr(NormalizationPair, l, p)
+vtypedef Dense(l:addr,r:int) = arrayptr(NormRowIx(r), l, UNICODE_DENSE_SCALARS)
 
-(* Rows are sorted by scalar (word 0 of row i is word 8 + 9 * i of the table): binary search. *)
-fn row_search{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}(
-    a: !NormWords(l, w),
+fn row_get{m,r:nat}{k:nat | k < r}{l:addr}(
+    rows: !Rows(l, m, r),
+    k: int(k)
+):<> NormalizationRowOf(m) = arrayptr_get_at<NormalizationRowOf(m)>(rows, g1int2uint_int_size(k))
+
+fn pair_get{l:addr}{p,k:nat | k < p}(pairs: !Pairs(l, p), k: int(k)):<> NormalizationPair =
+    arrayptr_get_at<NormalizationPair>(pairs, g1int2uint_int_size(k))
+
+(* Rows are sorted by scalar: binary search. *)
+fn row_search{m,r:nat | r <= SZ_MAX}{l:addr}(
+    rows: !Rows(l, m, r),
     r: int(r),
-    m: int(m),
-    p: int(p),
-    cp: int
-):<1> [k:int | k >= ~1; k < r] int(k) = let
-    stadef fit = lam (k: int) => ROWS_HELD(8 + 9 * k, w)
+    cp: UnicodeScalar
+):<1> NormRowIx(r) = let
+    stadef fit = lam (k: int) => ROWS_HELD(k, r)
 
-    implement bsearch_rows$order<NormWords(l,w),int(r)><fit> {n,i}(pf | a, held, i, x) = let
+    implement bsearch_rows$order<Rows(l,m,r),int(r)><fit> {n,i}(pf | rows, held, i, x) = let
         prval ROWS_HELD() = pf
+        val row = row_get{m,r}{i}(rows, i)
     in
-        sorted_order_key(x, table_word(a, 8 + 9 * i))
+        sorted_order_key(x, row.cp)
     end
 in
-    bsearch_rows<NormWords(l,w),int(r)><fit> {r}(ROWS_HELD() | a, r, cp, 0, r)
+    bsearch_rows<Rows(l,m,r),int(r)><fit> {r}(ROWS_HELD() | rows, r, cp, 0, r)
 end
 
-(* The dense row index is a cache of the binary search: an entry outside [0, r)
-   other than the cleared ~1 is not trusted and the search answers instead. *)
-fn dense_row
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {s:nat | s < UNICODE_DENSE_SCALARS}
-(
-    a: !NormWords(l, w),
+fn row_of{m,r:nat | r <= SZ_MAX}{l,ld:addr}(
+    rows: !Rows(l, m, r),
+    dense: !Dense(ld, r),
     r: int(r),
-    m: int(m),
-    p: int(p),
-    s: int(s)
-):<1> [k:int | k >= ~1; k < r] int(k) = let
-    val k = dense_word(a, r, m, p, s)
-in
-    if k < 0 then
-        ~1
-    else if k < r then
-        k
+    cp: UnicodeScalar
+):<1> NormRowIx(r) =
+    if cp < UNICODE_DENSE_SCALARS then
+        arrayptr_get_at<NormRowIx(r)>(dense, g1int2uint_int_size(cp))
     else
-        row_search(a, r, m, p, s)
-end
-
-fn row_of{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{v:int}(
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
-    p: int(p),
-    cp: int(v)
-):<1> [k:int | k >= ~1; k < r] int(k) =
-    if cp < 0 then
-        row_search(a, r, m, p, cp)
-    else if cp < UNICODE_DENSE_SCALARS then
-        dense_row(a, r, m, p, cp)
-    else
-        row_search(a, r, m, p, cp)
+        row_search{m,r}(rows, r, cp)
 
 (* Pairs are sorted by (left, right). *)
-fun pair_search
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {low,high:nat | low <= high; high <= p}
-    .<high-low>.
-(
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
-    p: int(p),
-    left: int,
-    right: int,
+fun pair_search{l:addr}{p:nat | p <= SZ_MAX}{low,high:nat | low <= high; high <= p} .<high-low>. (
+    pairs: !Pairs(l, p),
+    left: UnicodeScalar,
+    right: UnicodeScalar,
     low: int(low),
     high: int(high)
-):<> [c:int | c >= ~1] int(c) =
+):<> UnicodeScalarRead =
     if low >= high then
         ~1
     else let
         val mid = low + half(high - low)
-        val first = pair_word(a, r, m, p, mid, 0)
-        val second = pair_word(a, r, m, p, mid, 1)
+        val pair = pair_get(pairs, mid)
     in
-        if left < first then
-            pair_search(a, r, m, p, left, right, low, mid)
-        else if left > first then
-            pair_search(a, r, m, p, left, right, mid + 1, high)
-        else if right < second then
-            pair_search(a, r, m, p, left, right, low, mid)
-        else if right > second then
-            pair_search(a, r, m, p, left, right, mid + 1, high)
-        else let
-            val c = pair_word(a, r, m, p, mid, 2)
-        in
-            if c >= 0 then c else ~1
-        end
+        if left < pair.left then
+            pair_search(pairs, left, right, low, mid)
+        else if left > pair.left then
+            pair_search(pairs, left, right, mid + 1, high)
+        else if right < pair.right then
+            pair_search(pairs, left, right, low, mid)
+        else if right > pair.right then
+            pair_search(pairs, left, right, mid + 1, high)
+        else
+            pair.composite
     end
 
-(* ---- load: the validated words are copied once into the typed array, then the dense row
-   index after them is built ---- *)
-fun words_copy{c,b,i:nat | 4 * b <= c; c <= SZ_MAX; i <= b}{l:addr}{w:nat | b <= w} .<b-i>. (
-    raw: !BufN(c),
-    a: !NormWords(l, w),
-    b: int(b),
-    i: int(i)
-):<!wrt> void =
-    if i >= b then
-        ()
-    else let
-        val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(i), bufn_get32(raw, i))
-    in
-        words_copy(raw, a, b, i + 1)
-    end
-
-fun dense_clear
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {s:nat | s <= UNICODE_DENSE_SCALARS}
-    .<UNICODE_DENSE_SCALARS-s>.
-(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<!wrt> void =
-    if s < UNICODE_DENSE_SCALARS then let
-        val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(8 + 9 * r + m + 3 * p + s), ~1)
-    in
-        dense_clear(a, r, m, p, s + 1)
-    end else
-        ()
-
+(* ---- load: the dense row index and the composition guard of the parsed arrays ---- *)
 (* Rows ascend by scalar, so the dense ones come first. *)
-fun dense_rows{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i <= r} .<r-i>. (
-    a: !NormWords(l, w),
+fun dense_rows{m,r,i:nat | i <= r; r <= SZ_MAX}{l,ld:addr} .<r-i>. (
+    rows: !Rows(l, m, r),
+    dense: !Dense(ld, r),
     r: int(r),
-    m: int(m),
-    p: int(p),
     i: int(i)
 ):<!wrt> void =
     if i >= r then
         ()
     else let
-        val s = row_field(a, r, m, p, i, 0)
+        val row = row_get{m,r}{i}(rows, i)
+        val s = row.cp
     in
-        if s < 0 then
-            ()
-        else if s >= UNICODE_DENSE_SCALARS then
+        if s >= UNICODE_DENSE_SCALARS then
             ()
         else let
-            val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(8 + 9 * r + m + 3 * p + s), i)
+            val () = arrayptr_set_at<NormRowIx(r)>(dense, g1int2uint_int_size(s), i)
         in
-            dense_rows(a, r, m, p, i + 1)
+            dense_rows{m,r,i + 1}(rows, dense, r, i + 1)
         end
     end
 
 #define HANGUL_V_FIRST 4449
 (* The smallest second scalar over the k..p-1 pairs, starting from acc (the Hangul vowel base). *)
-fun second_min{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat | k <= p} .<p-k>. (
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
+fun second_min{l:addr}{p,k:nat | k <= p; p <= SZ_MAX} .<p-k>. (
+    pairs: !Pairs(l, p),
     p: int(p),
     k: int(k),
-    acc: int
-):<> int =
+    acc: UnicodeScalar
+):<> UnicodeScalar =
     if k >= p then
         acc
-    else
-        second_min(a, r, m, p, k + 1, min(acc, pair_word(a, r, m, p, k, 1)))
-
-(* The b = norm_body(r,m,p) words of a table whose length holds them, with the dense index and an
-   array of r default rows (the structure validator decodes the real ones into it). *)
-fn indexed{c,b,r,m,p:nat | 4 * b <= c; c <= SZ_MAX; b == norm_body(r,m,p)}(
-    raw: BufN(c),
-    header: NormalizationHeader,
-    b: int(b),
-    r: int(r),
-    m: int(m),
-    p: int(p)
-):<1> NormalizationLoad = let
-    val w = b + UNICODE_DENSE_SCALARS
-    val a = mem_array_make_elt<I32>(g1int2uint_int_size(w), 0)
-    val () = words_copy(raw, a, b, 0)
-    val () = bufn_free(raw)
-    val () = dense_clear(a, r, m, p, 0)
-    val () = dense_rows(a, r, m, p, 0)
-    val guard = second_min(a, r, m, p, 0, HANGUL_V_FIRST)
-    val rows =
-        mem_array_make_elt<NormalizationRow>(g1int2uint_int_size(r), normalization_default_row(0))
-in
-    NormalizationLoaded(NormalizationData(a, w, header, r, m, p, guard, rows))
-end
-
-fn too_short{c:nat}(raw: BufN(c)):<1> NormalizationLoad = let
-    val () = bufn_free(raw)
-in
-    NormalizationRejected(NormTable(NormLength()))
-end
-
-(* The words of the header's counts must fit the length (the header validator checked that the
-   counts tile it exactly; this is the bound the copy is proven against). *)
-fn sized{c:nat | c <= SZ_MAX}{r,m,p:nat}(
-    raw: BufN(c),
-    header: NormalizationHeader,
-    r: int(r),
-    m: int(m),
-    p: int(p)
-):<1> NormalizationLoad = let
-    val words = bufn_len(raw) / 4
-in
-    if words < 8 then
-        too_short(raw)
-    else if r > (words - 8) / 9 then
-        too_short(raw)
     else let
-        val rest = words - 8 - 9 * r
+        val pair = pair_get(pairs, k)
+        val right = pair.right
     in
-        if m > rest then
-            too_short(raw)
-        else if p > (rest - m) / 3 then
-            too_short(raw)
-        else
-            indexed(raw, header, 8 + 9 * r + m + 3 * p, r, m, p)
+        second_min(pairs, p, k + 1, if right < acc then right else acc)
     end
-end
 
-(* A negative header count is not a table: rejected, never clamped to 0. *)
-fn header_rejected(bytes: Buf):<1> NormalizationLoad = let
-    val () = buf_free(bytes)
+implement normalization_data_make{r,m,p}(rows, mappings, pairs, expansion, r, m, p) = let
+    val dense = mem_array_make_elt<NormRowIx(r)>(g1int2uint_int_size(UNICODE_DENSE_SCALARS), ~1)
+    val () = dense_rows{m,r,0}(rows, dense, r, 0)
+    val guard = second_min(pairs, p, 0, HANGUL_V_FIRST)
 in
-    NormalizationRejected(NormTable(NormHeader()))
-end
-
-implement normalization_data_open(bytes, header) = let
-    val r = header.rows
-    val m = header.mappings
-    val p = header.pairs
-in
-    if r < 0 then
-        header_rejected(bytes)
-    else if m < 0 then
-        header_rejected(bytes)
-    else if p < 0 then
-        header_rejected(bytes)
-    else
-        sized(buf_index_open(bytes), header, r, m, p)
+    NormalizationData(rows, mappings, pairs, dense, expansion, r, m, p, guard)
 end
 
 (* ---- lookups ---- *)
-implement normalization_header(data) = let
-    val+ NormalizationData(_, _, header, _, _, _, _, _) = data
+implement normalization_expansion_limit(data) = let
+    val+ NormalizationData(_, _, _, _, expansion, _, _, _, _) = data
 in
-    header
-end
-
-implement normalization_row_total(data) = let
-    val+ NormalizationData(_, _, _, r, _, _, _, _) = data
-in
-    r
-end
-
-implement normalization_pair_total(data) = let
-    val+ NormalizationData(_, _, _, _, _, p, _, _) = data
-in
-    p
+    expansion
 end
 
 fun dense_match
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {s:nat | s <= UNICODE_DENSE_SCALARS}
+    {m,r,s:nat | r <= SZ_MAX; s <= UNICODE_DENSE_SCALARS}
+    {l,ld:addr}
     .<UNICODE_DENSE_SCALARS-s>.
-(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<1> bool =
+(rows: !Rows(l, m, r), dense: !Dense(ld, r), r: int(r), s: int(s)):<1> bool =
     if s < UNICODE_DENSE_SCALARS then
-        dense_word(a, r, m, p, s) = row_search(a, r, m, p, s) andalso dense_match(a, r, m, p, s + 1)
+        arrayptr_get_at<NormRowIx(r)>(dense, g1int2uint_int_size(s)) = row_search{m,r}(rows, r, s)
+            andalso dense_match{m,r,s + 1}(rows, dense, r, s + 1)
     else
         true
 
 implement normalization_dense_match(data) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
+    val+ NormalizationData{m}{r,p}(rows, _, _, dense, _, r, _, _, _) = data
 in
-    dense_match(a, r, m, p, 0)
+    dense_match{m,r,0}(rows, dense, r, 0)
 end
 
-(* Row k of the decoded rows (stored by the structure validator). *)
-fn row_get{l:addr}{r:nat}{k:nat | k < r}(rows: !NormRows(l, r), k: int(k)):<> NormalizationRow =
-    arrayptr_get_at<NormalizationRow>(rows, g1int2uint_int_size(k))
-
-implement normalization_info_of(data, cp) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
-    val k = row_of(a, r, m, p, cp)
+implement normalization_info_of{m}(data, cp) = let
+    val+ NormalizationData{m}{r,p}(rows, _, _, dense, _, r, _, _, _) = data
+    val k = row_of{m,r}(rows, dense, r, cp)
 in
     if k < 0 then
-        normalization_leaf_info_of(cp)
+        normalization_leaf_info_of{m}(cp)
     else
-        row_get(rows, k)
+        row_get{m,r}(rows, k)
 end
 
 (* A scalar without a table row: a leaf, or a Hangul syllable of two or three jamo. *)
-fn leaf_entry{v:int}(cp: int(v)):<> NormalizationEntry = let
+fn leaf_entry{m:nat}(cp: UnicodeScalar):<> NormalizationEntryOf(m) = let
     val parts = normalization_hangul_parts_of(cp)
     val n = parts.count
     val size = if n = 0 then 1 else n
@@ -321,7 +172,7 @@ in
     @{ccc = 0, kind = NoMapping(), offset = 0, count = 0, canonical = size, compatibility = size}
 end
 
-fn entry_of_row(row: NormalizationRow):<> NormalizationEntry =
+fn entry_of_row{m:nat}(row: NormalizationRowOf(m)):<> NormalizationEntryOf(m) =
     @{
         ccc = row.ccc,
         kind = row.kind,
@@ -331,72 +182,30 @@ fn entry_of_row(row: NormalizationRow):<> NormalizationEntry =
         compatibility = row.compatibility
     }
 
-implement normalization_entry_of(data, cp) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
-    val k = row_of(a, r, m, p, cp)
+implement normalization_entry_of{m}(data, cp) = let
+    val+ NormalizationData{m}{r,p}(rows, _, _, dense, _, r, _, _, _) = data
+    val k = row_of{m,r}(rows, dense, r, cp)
 in
     if k < 0 then
-        leaf_entry(cp)
+        leaf_entry{m}(cp)
     else
-        entry_of_row(row_get(rows, k))
+        entry_of_row{m}(row_get{m,r}(rows, k))
 end
 
-implement normalization_row_at(data, i) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
+implement normalization_mapping_at(data, index) = let
+    val+ NormalizationData(_, mappings, _, _, _, _, _, _, _) = data
 in
-    if i < 0 then
-        @(false, normalization_default_row(0))
-    else if i < r then
-        @(true, row_get(rows, i))
-    else
-        @(false, normalization_default_row(0))
+    arrayptr_get_at<UnicodeScalar>(mappings, g1int2uint_int_size(index))
 end
 
-implement normalization_mapping_read(data, index) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
-in
-    if index < 0 then
-        ~1
-    else if index >= m then
-        ~1
-    else let
-        val v = mapping_word(a, r, m, p, index)
-    in
-        if v >= 0 then v else ~1
-    end
-end
-
-implement normalization_pair_at(data, i) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
-in
-    if i < 0 then
-        @(false, @{left = 0, right = 0, composite = 0})
-    else if i < p then
-        @(
-            true,
-            @{
-                left = pair_word(a, r, m, p, i, 0),
-                right = pair_word(a, r, m, p, i, 1),
-                composite = pair_word(a, r, m, p, i, 2)
-            }
-        )
-    else
-        @(false, @{left = 0, right = 0, composite = 0})
-end
-
-(* Words offset .. offset+n-1 of the mapping table, last first, to stack words q ..: the span is
-   checked once against the mapping count, the n copies are proven. *)
+(* Words offset .. offset+n-1 of the mapping table, last first, to stack entries q ... *)
 fun push_words
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {sc,sw,q,n,o,j:nat | 4 * sw <= sc; q + n <= sw; o + n <= m; j <= n}
+    {lm,ls:addr}
+    {m,sw,q,n,o,j:nat | q + n <= sw; o + n <= m; m <= SZ_MAX; j <= n}
     .<n-j>.
 (
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
-    p: int(p),
-    stack: !BufN(sc),
+    mappings: !Scalars(lm, m),
+    stack: !Scalars(ls, sw),
     sw: int(sw),
     q: int(q),
     n: int(n),
@@ -406,30 +215,24 @@ fun push_words
     if j >= n then
         ()
     else let
-        (* q + j, written below its bound sw (the capacity sc has no static upper bound). *)
+        (* q + j, written below its bound sw (the stack has no static upper bound). *)
         val at = sw - ((sw - q) - j)
-        val () = bufn_set32(stack, at, mapping_word(a, r, m, p, o + (n - 1 - j)))
+        val word = arrayptr_get_at<UnicodeScalar>(mappings, g1int2uint_int_size(o + (n - 1 - j)))
+        val () = arrayptr_set_at<UnicodeScalar>(stack, g1int2uint_int_size(at), word)
     in
-        push_words(a, r, m, p, stack, sw, q, n, o, j + 1)
+        push_words(mappings, stack, sw, q, n, o, j + 1)
     end
 
-implement normalization_push_mapping{c,sw,q,n}(data, stack, sw, q, n, offset) = let
-    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
+implement normalization_push_mapping(data, stack, sw, q, n, offset) = let
+    val+ NormalizationData(_, mappings, _, _, _, _, _, _, _) = data
 in
-    if offset > m then
-        false
-    else if n <= m - offset then let
-        val () = push_words(a, r, m, p, stack, sw, q, n, offset, 0)
-    in
-        true
-    end else
-        false
+    push_words(mappings, stack, sw, q, n, offset, 0)
 end
 
 implement normalization_compose_pair_of(data, left, right) = let
-    val+ NormalizationData(a, _, _, r, m, p, guard, _) = data
+    val+ NormalizationData(_, _, pairs, _, _, _, _, p, guard) = data
 in
-    if ilt(right, guard) then
+    if right < guard then
         ~1
     else let
         val hangul = normalization_hangul_compose_of(left, right)
@@ -437,13 +240,18 @@ in
         if hangul >= 0 then
             hangul
         else
-            pair_search(a, r, m, p, left, right, 0, p)
+            pair_search(pairs, left, right, 0, p)
     end
 end
 
+fn dense_free{r:nat}{ld:addr}(dense: Dense(ld, r)):<1> void =
+    mem_array_free<NormRowIx(r)>(dense, g1int2uint_int_size(UNICODE_DENSE_SCALARS))
+
 implement normalization_dispose(data) = let
-    val+ ~NormalizationData(a, w, _, r, _, _, _, rows) = data
-    val () = mem_array_free<NormalizationRow>(rows, g1int2uint_int_size(r))
+    val+ ~NormalizationData{m}{r,p}(rows, mappings, pairs, dense, _, r, m, p, _) = data
+    val () = mem_array_free<NormalizationRowOf(m)>(rows, g1int2uint_int_size(r))
+    val () = mem_array_free<UnicodeScalar>(mappings, g1int2uint_int_size(m))
+    val () = mem_array_free<NormalizationPair>(pairs, g1int2uint_int_size(p))
 in
-    mem_array_free<I32>(a, g1int2uint_int_size(w))
+    dense_free{r}(dense)
 end

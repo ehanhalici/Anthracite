@@ -10,26 +10,48 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
-#include "data_text/private/buf_slot.hats"
+#include "mem_array.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 
 (* The kind code of a row: 1 open, 2 close, ~1 for any other byte. *)
-fn kind_at{p:int}(source: !Buf, p: int(p)):<1> [k:int | ~1 <= k; k <= 2] int(k) =
+fn kind_at{p:int}(source: !Buf, p: int(p)):<1> [k:int | k == ~1 || k == 1 || k == 2] int(k) =
     case+ buf_peek(source, p) of
     | 111 => 1
     | 99 => 2
     | _ => ~1
 
-fn scalar_valid(cp: int):<1> bool =
-    cp >= 0 andalso cp < 1114112 andalso not(cp >= UNICODE_SURROGATE_START andalso cp <= 57343)
+(* A field that is a scalar (no surrogate), ~1 for any other number. *)
+fn scalar_of{v:int}(cp: int(v)):<> UnicodeScalarRead =
+    if cp < 0 then
+        ~1
+    else if cp > UNICODE_MAX_SCALAR then
+        ~1
+    else if cp >= UNICODE_SURROGATE_START andalso cp <= 57343 then
+        ~1
+    else
+        cp
 
+(* A line of the file: valid tells whether it is a row; the row of an invalid one means nothing. *)
 typedef ParsedRow = @{
-    cp = int,
-    paired = int,
-    kind = int,
-    valid = bool
+    valid = bool,
+    row = BracketRow
 }
 
-val invalid_row: ParsedRow = @{cp = 0, paired = 0, kind = 0, valid = false}
+fn invalid_row():<> ParsedRow = @{valid = false, row = @{cp = 0, paired = 0, kind = 1}}
+
+fn row_of(
+    cp: UnicodeScalarRead,
+    paired: UnicodeScalarRead,
+    kind: [k:int | k == ~1 || k == 1 || k == 2] int(k)
+):<> ParsedRow =
+    if cp < 0 then
+        invalid_row()
+    else if paired < 0 then
+        invalid_row()
+    else if kind < 0 then
+        invalid_row()
+    else
+        @{valid = true, row = @{cp = cp, paired = paired, kind = kind}}
 
 (* "cp ; paired ; o|c" with optional blanks: a separator at the line end is a malformed row (the
    fields after it are empty). *)
@@ -38,63 +60,71 @@ fn parse_row{p,f:nat | p <= f; f <= SZ_MAX}(source: !Buf, p: int(p), en: int(f))
     val sep1 = text_skip_span(source, first_end, en)
 in
     if sep1 >= en then
-        invalid_row
+        invalid_row()
     else let
         val paired_start = text_skip_span(source, sep1 + 1, en)
         val @(paired, paired_end) = text_hex_span(source, paired_start, en)
         val sep2 = text_skip_span(source, paired_end, en)
     in
         if sep2 >= en then
-            invalid_row
-        else let
-            val kind = kind_at(source, text_skip_span(source, sep2 + 1, en))
-            val valid =
-                buf_peek(source, sep1) = CHAR_SEMICOLON
-                    andalso buf_peek(source, sep2) = CHAR_SEMICOLON
-                    andalso first_end > p
-                    andalso paired_end > paired_start
-                    andalso scalar_valid(cp)
-                    andalso scalar_valid(paired)
-                    andalso kind > 0
-        in
-            @{cp = cp, paired = paired, kind = kind, valid = valid}
-        end
+            invalid_row()
+        else if buf_peek(source, sep1) != CHAR_SEMICOLON then
+            invalid_row()
+        else if buf_peek(source, sep2) != CHAR_SEMICOLON then
+            invalid_row()
+        else if first_end <= p then
+            invalid_row()
+        else if paired_end <= paired_start then
+            invalid_row()
+        else
+            row_of(
+                scalar_of(cp),
+                scalar_of(paired),
+                kind_at(source, text_skip_span(source, sep2 + 1, en))
+            )
     end
 end
 
-(* A row is stored at its count: the capacity covers 12 bytes for every line of
-   the source (a row needs a line, so count <= position <= len), hence the writes
-   are proven. A row that is malformed or out of order is rejected as -1. *)
-fn row{k,c:nat | 12 * (c + 1) <= k; k <= SZ_MAX}{p,f:nat | p <= f; f <= SZ_MAX}(
+vtypedef Rows(l:addr,c:int) = arrayptr(BracketRow, l, c)
+
+(* The scalar of the last row, ~1 before the first. *)
+fn last_scalar{l:addr}{k,c:nat | c <= k}(rows: !Rows(l, k), count: int(c)):<> UnicodeScalarRead =
+    if count = 0 then
+        ~1
+    else let
+        val row = arrayptr_get_at<BracketRow>(rows, g1int2uint_int_size(count - 1))
+    in
+        row.cp
+    end
+
+(* A row is stored at its count: the column has a place for every byte of the source (a row needs a
+   line, so count <= position <= len), hence the writes are proven. A row that is malformed or
+   out of order is rejected as ~1. *)
+fn row{l:addr}{k,c:nat | c + 1 <= k; k <= SZ_MAX}{p,f:nat | p <= f; f <= SZ_MAX}(
     source: !Buf,
-    rows: !BufN(k),
+    rows: !Rows(l, k),
     p: int(p),
     en: int(f),
     count: int(c)
 ):<1> [r:int | ~1 <= r; r <= c + 1] int(r) = let
     val parsed = parse_row(source, p, en)
-    val previous =
-        if count = 0 then
-            ~1
-        else
-            bufn_get32(rows, 3 * (count - 1))
+    val next = parsed.row
 in
-    if not(parsed.valid) orelse ile(parsed.cp, previous) then
+    if not(parsed.valid) then
+        ~1
+    else if next.cp <= last_scalar(rows, count) then
         ~1
     else let
-        val at = 3 * count
-        val () = bufn_set32(rows, at, parsed.cp)
-        val () = bufn_set32(rows, at + 1, parsed.paired)
-        val () = bufn_set32(rows, at + 2, parsed.kind)
+        val () = arrayptr_set_at<BracketRow>(rows, g1int2uint_int_size(count), next)
     in
         count + 1
     end
 end
 
-fn line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 12 * len <= k; k <= SZ_MAX}(
+fn line{l:addr}{k,len,p,f,c:nat | p <= f; f <= len; c <= p; len <= k; k <= SZ_MAX}(
     len: int(len),
     source: !Buf,
-    output: !BufN(k),
+    output: !Rows(l, k),
     p: int(p),
     finish: int(f),
     count: int(c)
@@ -109,10 +139,10 @@ in
         row(source, output, start, finish, count)
 end
 
-fun rows{k,len,p,c:nat | p <= len; c <= p; 12 * len <= k; k <= SZ_MAX} .<len-p>. (
+fun rows{l:addr}{k,len,p,c:nat | p <= len; c <= p; len <= k; k <= SZ_MAX} .<len-p>. (
     len: int(len),
     source: !Buf,
-    output: !BufN(k),
+    output: !Rows(l, k),
     p: int(p),
     count: int(c)
 ):<1> [r:int | ~1 <= r; r <= len] int(r) =
@@ -130,67 +160,61 @@ fun rows{k,len,p,c:nat | p <= len; c <= p; 12 * len <= k; k <= SZ_MAX} .<len-p>.
             next
     end
 
-fn pair_valid(data: !BidiBrackets, cp: int):<1> bool = let
-    val first = bidi_bracket_info(data, cp)
+fn pair_valid(data: !BidiBrackets, first: BracketRow):<1> bool = let
     val second = bidi_bracket_info(data, first.paired)
 in
-    second.paired = cp
-        andalso (bidi_bracket_is_open(first.kind) andalso bidi_bracket_is_close(second.kind)
-            orelse bidi_bracket_is_close(first.kind) andalso bidi_bracket_is_open(second.kind))
+    if second.paired != first.cp then
+        false
+    else if first.kind = 1 then
+        bidi_bracket_is_close(second.kind)
+    else
+        bidi_bracket_is_open(second.kind)
 end
 
-(* Row i + n - 1 is the last one checked: the rows i.. are below the count, so each read is proven. *)
-fun pairs_valid{n,i:nat | i + n <= SZ_MAX} .<n>. (
+fun pairs_valid{n,i:nat | i <= n; 12 * n <= SZ_MAX} .<n-i>. (
+    data: !BidiBracketsOf(n),
     n: int(n),
-    data: !BidiBrackets,
     i: int(i)
 ):<1> bool =
-    if n = 0 then
+    if i >= n then
         true
     else let
-        val+ BidiBrackets(output, count) = data
-        val cp = (
-            if i < count then
-                bufn_get32(output, 3 * i)
-            else
-                ~1
-        ): int
+        val first = bidi_bracket_at(data, i)
     in
-        pair_valid(data, cp) andalso pairs_valid(n - 1, data, i + 1)
+        pair_valid(data, first) andalso pairs_valid(data, n, i + 1)
     end
 
-fn rejected{c:nat}(output: BufN(c)):<1> BracketLoad = let
-    val () = bufn_free(output)
-in
+fn rejected():<> BracketLoad =
     BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
-end
 
-(* The rows were counted against the allocation, so the table is indexed without a re-check. *)
-fn indexed{k,n:nat | 12 * n <= k; k <= SZ_MAX}(rows: BufN(k), count: int(n)):<1> BracketLoad = let
-    val data = BidiBrackets(rows, count)
-    val valid = pairs_valid(count, data, 0)
+(* The rows were counted against the column, so the table is indexed without a re-check. *)
+fn indexed{l:addr}{k,n:int | 0 < n; n <= k; 12 * k <= SZ_MAX}(
+    rows: Rows(l, k),
+    room: int(k),
+    count: int(n)
+):<1> BracketLoad = let
+    val data = BidiBrackets(rows, room, count)
 in
-    if valid then
+    if pairs_valid(data, count, 0) then
         BracketsLoaded(data)
     else let
         val () = bidi_brackets_dispose(data)
     in
-        BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
+        rejected()
     end
 end
 
-fn parsed{k,len:nat | 12 * len <= k; len <= SZ_MAX}(
-    len: int(len),
-    source: !Buf,
-    output: BufN(k)
-):<1> BracketLoad = let
-    val capacity = bufn_capacity(output) (* its type states the capacity is a size *)
-    val [r:int] count = rows(len, source, output, 0, 0)
+fn parsed{len:nat | 12 * len <= SZ_MAX}(len: int(len), source: !Buf):<1> BracketLoad = let
+    val blank: BracketRow = @{cp = 0, paired = 0, kind = 1}
+    val output = mem_array_make_elt<BracketRow>(g1int2uint_int_size(len), blank)
+    val count = rows(len, source, output, 0, 0)
 in
-    if count < 1 then
-        rejected(output)
-    else
-        indexed(output, count)
+    if count < 1 then let
+        val () = mem_array_free<BracketRow>(output, g1int2uint_int_size(len))
+    in
+        rejected()
+    end else
+        indexed(output, len, count)
 end
 
 (* The one length gate of the table: 12 bytes per source byte must stay a size, so a source longer
@@ -198,12 +222,10 @@ end
 implement bidi_brackets_parse(source) = let
     val len = buf_len(source)
 in
-    if len <= SZ_MAX_VALUE / 12 then let
-        val [k:int] output = alloc(12 * len)
-    in
-        parsed(len, source, output)
-    end else
-        BracketsRejected(@{failure = BracketData(), cause = IngressMalformed()})
+    if len <= SZ_MAX_VALUE / 12 then
+        parsed(len, source)
+    else
+        rejected()
 end
 
 implement bidi_brackets_load(input) =

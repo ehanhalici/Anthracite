@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/line_break/line_types.sats"
 staload "data_text/line_break/line_tokens.sats"
 
@@ -20,13 +21,13 @@ implement line_missing() =
 (* Each column is allocated with room for cap tokens (the spare byte of
    bufn_make covers cap = 0), so the capacities are facts, not checks. *)
 implement line_tokens_make{cap}(capacity) = let
-    val bytes = 4 * capacity + 4
+    val size = g1int2uint_int_size(capacity)
 in
     LineTokensOf(
-        bufn_make(bytes),
-        bufn_make(bytes),
-        bufn_make(bytes),
-        mem_array_make_elt<natLte(cap)>(g1int2uint_int_size(capacity), 0),
+        mem_array_make_elt<LineClassCode>(size, 0),
+        mem_array_make_elt<UnicodeScalarRead>(size, 0),
+        bufn_make(4 * capacity + 4),
+        mem_array_make_elt<natLte(cap)>(size, 0),
         bufn_make(capacity + 1),
         capacity,
         0
@@ -35,9 +36,10 @@ end
 
 implement line_tokens_put{cap,i,s}(tokens, index, t, source) = let
     val+ LineTokensOf(kinds, points, facts, sources, joins, cap, n) = tokens
-    val () = bufn_set32(kinds, index, line_class_code(t.kind))
-    val () = bufn_set32(points, index, t.cp)
-    val () = arrayptr_set_at<natLte(cap)>(sources, g1int2uint_int_size(index), source)
+    val at = g1int2uint_int_size(index)
+    val () = arrayptr_set_at<LineClassCode>(kinds, at, line_class_code(t.kind))
+    val () = arrayptr_set_at<UnicodeScalarRead>(points, at, t.cp)
+    val () = arrayptr_set_at<natLte(cap)>(sources, at, source)
     val () = bufn_set(joins, index, bool2int0(t.zwj))
     val () = bufn_set(facts, 4 * index, bool2int0(t.facts.east))
     val () = bufn_set(facts, 4 * index + 1, bool2int0(t.facts.initial))
@@ -52,12 +54,18 @@ in
     bufn_set(joins, index, bool2int0(zwj))
 end
 
-fn token_at
-    {a,b,c,e,i:nat | 4 * i + 4 <= SZ_MAX; 4 * i + 4 <= a; 4 * i + 4 <= b; 4 * i + 4 <= c; i < e}
-(kinds: !BufN(a), points: !BufN(b), facts: !BufN(c), joins: !BufN(e), index: int(i)):<> LineToken =
+fn token_at{cap,c,e,i:nat | 4 * cap <= SZ_MAX; i < cap; 4 * cap <= c; cap <= e}{lk,lp:addr}(
+    kinds: !arrayptr(LineClassCode, lk, cap),
+    points: !arrayptr(UnicodeScalarRead, lp, cap),
+    facts: !BufN(c),
+    joins: !BufN(e),
+    index: int(i)
+):<> LineToken = let
+    val at = g1int2uint_int_size(index)
+in
     @{
-        kind = line_class_of(bufn_get32(kinds, index)),
-        cp = bufn_get32(points, index),
+        kind = line_class_of(arrayptr_get_at<LineClassCode>(kinds, at)),
+        cp = arrayptr_get_at<UnicodeScalarRead>(points, at),
         facts = @{
             east = bufn_get(facts, 4 * index) != 0,
             initial = bufn_get(facts, 4 * index + 1) != 0,
@@ -66,6 +74,7 @@ fn token_at
         },
         zwj = bufn_get(joins, index) != 0
     }
+end
 
 (* A position outside the written tokens is the LMissing context, by contract. *)
 implement line_tokens_get(tokens, index) =
@@ -107,8 +116,8 @@ fn sources_free{cap:nat}{l:addr}(sources: arrayptr(natLte(cap), l, cap), cap: in
 implement line_tokens_dispose(tokens) = let
     val+ ~LineTokensOf(a, b, c, d, e, cap, n) = tokens
 in
-    bufn_free(a);
-    bufn_free(b);
+    mem_array_free<LineClassCode>(a, g1int2uint_int_size(cap));
+    mem_array_free<UnicodeScalarRead>(b, g1int2uint_int_size(cap));
     bufn_free(c);
     sources_free(d, cap);
     bufn_free(e)

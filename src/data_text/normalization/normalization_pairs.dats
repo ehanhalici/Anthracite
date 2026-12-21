@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/unicode/unicode_sort.sats"
@@ -17,7 +18,7 @@ fn composable(row: NormalizationRow):<1> bool =
 
 (* The second mapping word of the row's span (offset + 1; the offset is below SZ_MAX); a word
    outside the mappings reads 0 and sets the draft's invalid flag. *)
-fn second_word(draft: !NormalizationDraft, row: NormalizationRow):<1> [v:nat] int(v) =
+fn second_word(draft: !NormalizationDraft, row: NormalizationRow):<1> UnicodeScalar =
     normalization_draft_mapping(draft, row.offset + 1)
 
 (* The output holds 12 bytes for every draft row, so the t-th composable row

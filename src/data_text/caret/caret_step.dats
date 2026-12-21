@@ -15,7 +15,7 @@ implement text_span(caret, mark) =
     else
         @{start = mark, finish = caret}
 
-fn class_code(c: CharClass):<> int =
+fn class_code(c: CharClass):<> natLt(3) =
     case+ c of
     | ClassBlank() => 0
     | ClassWord() => 1

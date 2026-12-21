@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 
 (* Offsets always refer to the original UTF-8 source, never to a normalized
    or visually reordered copy. Invalid sequences retain their source span. *)
@@ -10,19 +11,19 @@ datatype Utf8Outcome =
     | Utf8Scalar of ()
     | Utf8Malformed of ()
 
-typedef Utf8Step = @{
+(* The step at an offset o: next never lies before it (it is o itself at the end). *)
+typedef Utf8Step(o:int) = [k:int | o <= k] @{
     kind = Utf8Outcome,
-    value = int,
-    next = int
+    value = UnicodeScalar,
+    next = int(k)
 }
 
 (* A window byte: a byte of the source (0..255), or ~1 for a byte past the logical length of a
    Buf (buf_peek), which no UTF-8 rule accepts. *)
 typedef Utf8Byte = [v:int | ~1 <= v; v < 256] int(v)
 
-(* A decoded value is below 2^21 (at most 21 payload bits of a four-byte sequence). *)
-stadef UTF8_VALUE_LIMIT = 2097152
-typedef Utf8Value = [v:nat | v < UTF8_VALUE_LIMIT] int(v)
+(* A decoded value: a scalar, the well-formed sequences of Unicode name no other number. *)
+typedef Utf8Value = UnicodeScalar
 
 (* A borrowed source reader supplies at most four bytes, without buffer allocation. The readable
    byte count a is a static index; the bytes at and past a are never decoded. Buf and Doc share
@@ -84,30 +85,49 @@ fun utf8_retreat{a:int | 1 <= a; a <= 4}{o:int | a <= o}(
    offset 0 stays 0. *)
 fn utf8_back{o:nat}(source: !Buf, offset: int(o)):<1> [r:nat | r <= o; r == 0 || r < o] int(r)
 
-(* n scalars in three word columns (value, source start, source end): the capacity
-   of every column holds 4*n bytes, so scalar i < n is a proven offset, and 4*n is a size
-   (4 * n <= SZ_MAX), so a count derived from n needs no overflow test. scalar_text_of
-   establishes that once; ScalarText hides n for code that only passes it around. *)
+(* Length is a span of the logical length of at most UTF8_DECODE_MAX_BYTES (a
+   length cap, not recursion fuel). Decoding measures first, then allocates
+   exactly one entry of each column per emitted scalar. *)
+macdef UTF8_DECODE_MAX_BYTES = 268435456
+
+stadef UTF8_DECODE_LIMIT = 268435456
+
+(* The most scalars a text holds: each of its columns takes 4 bytes per scalar and is at most
+   SZ_MAX bytes long. *)
+macdef SCALAR_TEXT_MAX_COUNT = 268435455
+
+stadef SCALAR_TEXT_LIMIT = 268435455
+
+(* A byte offset of the decoded source, its end included. *)
+typedef SourceOffset = [o:nat | o <= UTF8_DECODE_LIMIT] int(o)
+
+(* n scalars in three typed columns (value, source start, source end) of c entries each, n <= c (a
+   composed text keeps the columns it was composed in): what is stored is a scalar or an offset by
+   its type, so a read needs no check. errors counts the malformed subparts met while decoding.
+   ScalarText hides n for code that only passes it around. *)
 datavtype ScalarTextOf(n:int) =
-    | {a,b,c:nat | 0 <= n; 4 * n <= a; 4 * n <= b; 4 * n <= c; 4 * n <= SZ_MAX} ScalarText of (
-          BufN(a),
-          BufN(b),
-          BufN(c),
+    | {c:nat | 0 <= n; n <= c; c <= SCALAR_TEXT_LIMIT}{lv,ls,le:addr} ScalarText of (
+          arrayptr(UnicodeScalar, lv, c),
+          arrayptr(SourceOffset, ls, c),
+          arrayptr(SourceOffset, le, c),
+          int(c),
           int(n),
           [e:nat] int(e)
       )
 
 vtypedef ScalarText = [n:nat] ScalarTextOf(n)
 
-(* The text of the columns: a column capacity is a size (mem.sats), so 4 * n <= SZ_MAX follows from
-   4 * n <= a; read once here, no test. *)
-fun scalar_text_of{n,a,b,c:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c}(
-    values: BufN(a),
-    starts: BufN(b),
-    ends: BufN(c),
+(* A text of count scalars, each U+0000 at offset 0, to be written with scalar_put_at. *)
+fun scalar_text_make{n:nat | n <= SCALAR_TEXT_LIMIT}(
     count: int(n),
     errors: [e:nat] int(e)
-):<> ScalarTextOf(n)
+):<1> ScalarTextOf(n)
+(* The first count scalars of the text, in the same columns. *)
+fun scalar_text_first{n,m:nat | m <= n}(text: ScalarTextOf(n), count: int(m)):<> ScalarTextOf(m)
+(* The entries each column of the text has room for. *)
+fun scalar_text_room{n:nat}(
+    text: !ScalarTextOf(n)
+):<> [c:nat | n <= c; c <= SCALAR_TEXT_LIMIT] int(c)
 
 datavtype DecodeResult =
     | DecodedText of ScalarText
@@ -115,51 +135,41 @@ datavtype DecodeResult =
 
 (* The step at offset when 0 <= offset < limit <= the logical length of the source; any other
    offset or limit is the end (Utf8End, next = offset). *)
-fun utf8_step{l,o:int}(source: !Buf, limit: int(l), offset: int(o)):<1> Utf8Step
+fun utf8_step{l,o:int}(source: !Buf, limit: int(l), offset: int(o)):<1> Utf8Step(o)
 (* The step at an offset below the limit; the limit is within the logical length of the source
    (a byte past the length reads as an invalid byte and ends the subpart as malformed). *)
 fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)):<1> Utf8Advance(o, l)
 
-(* Length is a span of the logical length of at most UTF8_DECODE_MAX_BYTES (a
-   length cap, not recursion fuel: 4 * count of the three columns stays below
-   2^31, the signed int range). Decoding measures first, then allocates
-   exactly three words per emitted scalar. *)
-macdef UTF8_DECODE_MAX_BYTES = 268435456
-
-stadef UTF8_DECODE_LIMIT = 268435456
-
 (* The length is a natural: it is compared here (the module's one length gate) against the logical
-   length and UTF8_DECODE_MAX_BYTES; any longer span is InvalidTextSpan. *)
+   length and UTF8_DECODE_MAX_BYTES; any longer span, and one of more than SCALAR_TEXT_MAX_COUNT
+   scalars, is InvalidTextSpan. *)
 fun text_decode{l:nat}(source: !Buf, length: int(l)):<1> DecodeResult
-fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> [4 * n <= SZ_MAX] int(n)
+fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> [n <= SCALAR_TEXT_LIMIT] int(n)
 (* The malformed subparts counted while decoding (kept through composition, which can leave fewer scalars). *)
 fun scalar_errors{n:nat}(text: !ScalarTextOf(n)):<> [e:nat] int(e)
-(* The three columns are stored words read back through one checked reader (the columns are word
-   buffers shared with normalization and the analysis window, so a stored word carries no range
-   in its type): a negative word is logged (event=int_range status=rejected) and read as 0, so
-   the value / source offsets are naturals. *)
-fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<1> [v:nat] int(v)
-fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<1> [o:nat] int(o)
-fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<1> [o:nat] int(o)
+fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<> UnicodeScalar
+fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<> SourceOffset
+fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)):<> SourceOffset
 (* Overwrite scalar i (value, source start, source end). *)
 fun scalar_put_at{n,i:nat | i < n}(
     text: !ScalarTextOf(n),
     index: int(i),
-    value: int,
-    start: int,
-    finish: int
+    value: UnicodeScalar,
+    start: SourceOffset,
+    finish: SourceOffset
 ):<!wrt> void
-
-(* A column read at an index that comes from outside the text: the value / source start / source
-   end of scalar index when 0 <= index < count, ~1 when the index names no scalar (the typed
-   sentinel replaces a found flag; a stored word is never negative, see the readers above). *)
-typedef ScalarRead = [v:int | ~1 <= v] int(v)
-
-fun scalar_value_read{n:nat}(text: !ScalarTextOf(n), index: int):<1> ScalarRead
-fun scalar_start_read{n:nat}(text: !ScalarTextOf(n), index: int):<1> ScalarRead
-fun scalar_end_read{n:nat}(text: !ScalarTextOf(n), index: int):<1> ScalarRead
-(* True iff index names a scalar of the text and that scalar's value / source start / source end is want. *)
-fun scalar_value_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int):<1> bool
-fun scalar_start_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int):<1> bool
-fun scalar_end_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int):<1> bool
+(* Scalar i of the text becomes scalar j of the parent, its source offsets counted from origin. The
+   offsets of a parent's scalars never precede the origin of a window that starts at a scalar
+   boundary, but no type says so: one that does is logged (event=int_range status=rejected) and
+   stored as 0. *)
+fun scalar_put_window{p,j:nat | j < p}{n,i:nat | i < n}(
+    text: !ScalarTextOf(n),
+    index: int(i),
+    parent: !ScalarTextOf(p),
+    source: int(j),
+    origin: SourceOffset
+):<1> void
+(* The value of scalar index of the text, ~1 when the index names none (a position a caller cannot
+   relate to this text). *)
+fun scalar_value_read{n:nat}{i:int}(text: !ScalarTextOf(n), index: int(i)):<> UnicodeScalarRead
 fun scalar_dispose(text: ScalarText):<1> void

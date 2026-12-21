@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 
@@ -29,7 +30,7 @@ typedef GraphemeStep = @{
 }
 
 fun grapheme_initial():<> GraphemeState
-fun grapheme_step(db: !UnicodeDb, state: GraphemeState, cp: int):<1> GraphemeStep
+fun grapheme_step(db: !UnicodeDb, state: GraphemeState, cp: UnicodeScalar):<1> GraphemeStep
 (* One byte per scalar boundary, including the start and end boundaries. *)
 fn grapheme_boundaries{n:nat}(
     db: !UnicodeDb,

@@ -1,7 +1,7 @@
 (* Allocation cap of an expanded text, in scalars: a sum above it is ~1 (rejected). *)
-macdef NORMALIZATION_EXPANDED_LIMIT = 268435456
+macdef NORMALIZATION_EXPANDED_LIMIT = 268435455
 
-stadef NORMALIZATION_EXPANDED_BOUND = 268435456
+stadef NORMALIZATION_EXPANDED_BOUND = 268435455
 
 typedef NormCount = [r:int | r >= ~1; r <= NORMALIZATION_EXPANDED_BOUND] int(r)
 

@@ -12,6 +12,7 @@ staload "data_text/line_break/line_types.sats"
 staload "data_text/line_break/line_engine.sats"
 staload "data_text/line_break/line_break_map.sats"
 staload "text/line_break/line_contracts.sats"
+#include "./../../support/test_scalar_text.hats"
 
 datatype Stress =
       StressMarks

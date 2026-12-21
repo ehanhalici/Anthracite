@@ -5,6 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 
@@ -46,7 +47,7 @@ implement normalization_hangul_parts_of(cp) =
         @{first = cp, second = 0, third = 0, count = 0}
 
 (* A leading jamo and a vowel jamo: the LV syllable. *)
-fn leading_vowel{l,r:int}(left: int(l), right: int(r)):<> [c:int | c >= ~1] int(c) =
+fn leading_vowel(left: UnicodeScalar, right: UnicodeScalar):<> UnicodeScalarRead =
     if left < HANGUL_LEADING_BASE then
         ~1
     else if left >= HANGUL_LEADING_LIMIT then
@@ -61,7 +62,7 @@ fn leading_vowel{l,r:int}(left: int(l), right: int(r)):<> [c:int | c >= ~1] int(
                 * HANGUL_TRAILING_COUNT
 
 (* An LV syllable and a trailing jamo: the LVT syllable. *)
-fn syllable_trailing{l,r:int}(left: int(l), right: int(r)):<> [c:int | c >= ~1] int(c) =
+fn syllable_trailing(left: UnicodeScalar, right: UnicodeScalar):<> UnicodeScalarRead =
     if left < HANGUL_SYLLABLE_BASE then
         ~1
     else if left >= HANGUL_SYLLABLE_LIMIT then

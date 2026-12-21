@@ -5,15 +5,16 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "airlock.sats"
 staload "data_text/unicode/property_writer.sats"
 
-fn emit{c:nat | c <= 1114112}(
+fn emit{c:nat | c <= 1114112}{v:int}(
     output: &Buf >> _,
-    first: int,
-    last: int,
-    value: int,
+    first: UnicodeScalar,
+    last: UnicodeScalar,
+    value: int(v),
     count: int(c)
 ):<1> void = let
     val () = buf_index_var(output)
@@ -27,12 +28,12 @@ in
 end
 
 (* Every range ends at a scalar, so the ranges stored before scalar p are at most p. *)
-fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
+fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d}{v:int} .<n>. (
     n: int(n),
     dense: !BufN(d),
     cp: int(p),
-    start: int,
-    previous: int,
+    start: UnicodeScalar,
+    previous: int(v),
     output: &Buf >> _,
     count: int(c)
 ):<1> [r:nat | r <= 1114112] int(r) =
@@ -43,7 +44,7 @@ fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
     end else let
         val value = bufn_get32(dense, cp)
     in
-        if ieq(value, previous) then
+        if value = previous then
             compress(n - 1, dense, cp + 1, start, previous, output, count)
         else let
             val () = emit(output, start, cp - 1, previous, count)
@@ -52,7 +53,11 @@ fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
         end
     end
 
-fn header{kind:int}(output: &Buf >> _, domain: PropertyDomain(kind), count: int):<1> void = let
+fn header{kind:int}{c:nat}(
+    output: &Buf >> _,
+    domain: PropertyDomain(kind),
+    count: int(c)
+):<1> void = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 16)
     val () = bufn_set32(output, 0, PROPERTY_MAGIC)

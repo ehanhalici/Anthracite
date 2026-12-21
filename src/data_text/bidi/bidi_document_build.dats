@@ -22,7 +22,7 @@ fun paragraph_end{c,i:nat | i < c; c <= SZ_MAX} .<c-i>. (
     i: int(i)
 ):<1> [j:int | i < j; j <= c] int(j) = let
     val cp = scalar_value_at(text, i)
-    val kind = bidi_class_of(property_value(map, cp))
+    val kind = bidi_class_of(property_value_of(map, cp))
     val following = i + 1
 in
     if bidi_is_paragraph_separator(kind) then (

@@ -127,37 +127,29 @@ in
     rejected(buf_index_close(bytes), WordProperty())
 end
 
-fun mirror_rows{n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Nat): Nat =
-    if n = 0 then
+fun mirror_rows{n,i:nat | i <= n} .<n-i>. (
+    data: !BidiMirrorsOf(n),
+    n: int(n),
+    i: int(i),
+    errors: Nat
+): Nat =
+    if i >= n then
         errors
     else let
-        val+ BidiMirrors(rows, count) = data
-        val r = airlock_int(i)
-        val inside = r >= 0 andalso r < count
-        val cp = (
-            if r < 0 then
-                0
-            else if r >= count then
-                0
-            else
-                bufn_get32(rows, 2 * r)
-        ): int
-        val expected = (
-            if r < 0 then
-                ~1
-            else if r >= count then
-                ~1
-            else
-                bufn_get32(rows, 2 * r + 1)
-        ): int
+        val+ BidiMirrors(rows, room, count) = data
+        val row = arrayptr_get_at<MirrorRow>(rows, i2sz(i))
         val valid =
-            inside
-                andalso ieq(bidi_mirror_codepoint(data, cp, 1), expected)
-                andalso ieq(bidi_mirror_codepoint(data, cp, 2), cp)
-                andalso ieq(bidi_mirror_codepoint(data, cp, 125), expected)
+            ieq(bidi_mirror_codepoint(data, row.cp, 1), row.mirror)
+                andalso ieq(bidi_mirror_codepoint(data, row.cp, 2), row.cp)
+                andalso ieq(bidi_mirror_codepoint(data, row.cp, 125), row.mirror)
     in
-        mirror_rows(n - 1, data, (i + 1), (errors + test_miss(valid)))
+        mirror_rows(data, n, i + 1, errors + test_miss(valid))
     end
+
+fun mirror_unchanged{n:nat}(data: !BidiMirrorsOf(n)): bool =
+    ieq(bidi_mirror_codepoint(data, 65, 1), 65)
+        andalso ieq(bidi_mirror_codepoint(data, 64830, 1), 64830)
+        andalso ieq(bidi_mirror_codepoint(data, 64831, 1), 64831)
 
 fun check_mirror(): Nat =
     case+ bidi_mirrors_load(text_file_read(c_argv(1))) of
@@ -167,17 +159,9 @@ fun check_mirror(): Nat =
             1
         end
     | ~MirrorsLoaded(data) => let
-            val+ BidiMirrors(rows, count) = data
-            val errors =
-                (let
-                    val n = airlock_int(count)
-                in
-                    if n >= 0 then mirror_rows(n, data, 0, 0) else 1
-                end): Nat
-            val unchanged =
-                ieq(bidi_mirror_codepoint(data, 65, 1), 65)
-                    andalso ieq(bidi_mirror_codepoint(data, 64830, 1), 64830)
-                    andalso ieq(bidi_mirror_codepoint(data, 64831, 1), 64831)
+            val count = bidi_mirror_count(data)
+            val errors = mirror_rows(data, count, 0, 0)
+            val unchanged = mirror_unchanged(data)
             val () = bidi_mirrors_dispose(data)
             val () = println!(
                 "event=mirror_contract count=",

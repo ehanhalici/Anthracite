@@ -29,10 +29,7 @@ fn isolate_direction{w:nat | w <= SZ_MAX}{i:nat | i < w}(
 ):<1> EmbeddingDirection = let
     val level = bidi_first_strong_level(work, i + 1, isolate_end(work, i))
 in
-    if ieq(level, 0) then
-        EmbedLeft()
-    else
-        EmbedRight()
+    if level = 0 then EmbedLeft() else EmbedRight()
 end
 
 fn apply_override{w:nat | w <= SZ_MAX}{i:nat | i < w}(
@@ -59,7 +56,7 @@ fn explicit_command{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i),
-    base: int
+    base: BidiBase
 ):<1> EmbeddingCountsOf(i + 1) =
     case+ bidi_event_of(bidi_original_at(work, i)) of
     | EmbedL() => bidi_push_embedding{i}(status, counts, EmbedLeft(), OverrideNone())

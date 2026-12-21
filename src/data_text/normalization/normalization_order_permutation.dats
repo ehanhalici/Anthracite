@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
+staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
 
@@ -17,30 +18,24 @@ fn slot_set{l:addr}{n,i:nat | i < n}(a: !NormSlots(l, n), i: int(i), v: NormSlot
     arrayptr_set_at<NormSlot>(a, g1int2uint_int_size(i), v)
 
 fn read_scalar{n,c,k:nat | n <= c; k < n}(
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     k: int(k)
-):<> NormalizationOrderScalar = let
-    val+ ScalarCols(values, starts, ends) = cols
-in
+):<> NormalizationOrderScalar =
     @{
-        cp = bufn_get32(values, k),
-        start = bufn_get32(starts, k),
-        finish = bufn_get32(ends, k),
+        cp = scalar_value_at(text, k),
+        start = scalar_start_at(text, k),
+        finish = scalar_end_at(text, k),
         ccc = bufn_get(classes, k)
     }
-end
 
 fn write_scalar{n,c,k:nat | n <= c; k < n}(
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     k: int(k),
     scalar: NormalizationOrderScalar
 ):<!wrt> void = let
-    val+ ScalarCols(values, starts, ends) = cols
-    val () = bufn_set32(values, k, scalar.cp)
-    val () = bufn_set32(starts, k, scalar.start)
-    val () = bufn_set32(ends, k, scalar.finish)
+    val () = scalar_put_at(text, k, scalar.cp, scalar.start, scalar.finish)
 in
     bufn_set(classes, k, scalar.ccc)
 end
@@ -50,17 +45,17 @@ end
    positions); otherwise the segment is rejected (false). *)
 fun rotate
     {b:nat}
-    {n,c,s,z,cur,pn:nat | n <= c; s + z <= n; z <= pn; cur < z; n <= NORMALIZATION_TEXT_BOUND}
+    {n,c,s,z,cur,pn:nat | n <= c; n <= SCALAR_TEXT_LIMIT; s + z <= n; z <= pn; cur < z}
     {lp:addr}
     .<b>.
 (
     budget: Budget(b),
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     permutation: !NormSlots(lp, pn),
     s: int(s),
     z: int(z),
-    first: int,
+    first: NormSlot,
     cur: int(cur),
     carried: NormalizationOrderScalar
 ):<!wrt> bool =
@@ -71,23 +66,23 @@ fun rotate
         val () = slot_set(permutation, cur, cur)
     in
         if source = first then let
-            val () = write_scalar(cols, classes, s + cur, carried)
+            val () = write_scalar(text, classes, s + cur, carried)
         in
             true
         end else if source < z then let
-            val next = read_scalar(cols, classes, s + source)
-            val () = write_scalar(cols, classes, s + cur, next)
+            val next = read_scalar(text, classes, s + source)
+            val () = write_scalar(text, classes, s + cur, next)
         in
-            rotate(budget_spend(budget), cols, classes, permutation, s, z, first, source, carried)
+            rotate(budget_spend(budget), text, classes, permutation, s, z, first, source, carried)
         end else
             false
     end
 
 fn permutation_step
-    {n,c,s,z,i,pn:nat | n <= c; s + z <= n; z <= pn; i < z; n <= NORMALIZATION_TEXT_BOUND}
+    {n,c,s,z,i,pn:nat | n <= c; n <= SCALAR_TEXT_LIMIT; s + z <= n; z <= pn; i < z}
     {lp:addr}
 (
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     permutation: !NormSlots(lp, pn),
     s: int(s),
@@ -97,17 +92,17 @@ fn permutation_step
     if slot_at(permutation, i) = i then
         true
     else let
-        val carried = read_scalar(cols, classes, s + i)
+        val carried = read_scalar(text, classes, s + i)
     in
-        rotate(budget_make(z + 1), cols, classes, permutation, s, z, i, i, carried)
+        rotate(budget_make(z + 1), text, classes, permutation, s, z, i, i, carried)
     end
 
 fun apply
-    {n,c,s,z,i,pn:nat | n <= c; s + z <= n; z <= pn; i <= z; n <= NORMALIZATION_TEXT_BOUND}
+    {n,c,s,z,i,pn:nat | n <= c; n <= SCALAR_TEXT_LIMIT; s + z <= n; z <= pn; i <= z}
     {lp:addr}
     .<z-i>.
 (
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     permutation: !NormSlots(lp, pn),
     s: int(s),
@@ -116,10 +111,10 @@ fun apply
 ):<!wrt> bool =
     if i >= z then
         true
-    else if permutation_step(cols, classes, permutation, s, z, i) then
-        apply(cols, classes, permutation, s, z, i + 1)
+    else if permutation_step(text, classes, permutation, s, z, i) then
+        apply(text, classes, permutation, s, z, i + 1)
     else
         false
 
-implement normalization_order_permute(cols, classes, permutation, s, z) =
-    apply(cols, classes, permutation, s, z, 0)
+implement normalization_order_permute(text, classes, permutation, s, z) =
+    apply(text, classes, permutation, s, z, 0)

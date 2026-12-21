@@ -12,6 +12,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_contracts.sats"
+#include "./../../support/test_scalar_text.hats"
 
 fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 

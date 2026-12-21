@@ -9,23 +9,29 @@ staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 
+(* The code space bound: static facts below name it (data_text/unicode/unicode_scalar.sats). *)
+staload "data_text/unicode/unicode_scalar.sats"
+
 fn continuation{v:int}(b: int(v)):<> bool(0x80 <= v && v <= 0xBF) =
     (b >= UTF8_CONTINUATION_BASE) * (b <= UTF8_CONTINUATION_LIMIT)
 
 (* The value bound before the last `left` continuation bytes: each one multiplies the value by
-   64 and adds at most 63, so a value below the bound for `left` stays below 2^21 at the end. *)
+   64 and adds at most 63, so a value below the bound for `left` is a scalar at the end (272 and
+   17408 are 0x110000 / 4096 and 0x110000 / 64). *)
 stadef TAIL_FITS(left:int,v:int) =
-    (left == 0 && v < UTF8_VALUE_LIMIT)
-        || (left == 1 && v < 32768)
-        || (left == 2 && v < 512)
-        || (left == 3 && v < 8)
+    (left == 0 && v < UNICODE_SCALARS) || (left == 1 && v < 17408) || (left == 2 && v < 272)
 
-(* A lead byte: the continuation bytes it announces (1..3) and the value of its payload bits,
+(* A lead byte v: the continuation bytes it announces (1..3) and the value of its payload bits,
    or 0 continuation bytes for a byte that leads no sequence (0x80..0xC1, 0xF5.., ~1; ASCII is
    decoded before). *)
-typedef Utf8Lead = [t,x:nat | t <= 3; TAIL_FITS(t,x)] @(int(t), int(x))
+stadef LEAD_FITS(v:int,t:int,x:int) =
+    (t == 0 && x == 0)
+        || (t == 1 && x < 32)
+        || (t == 2 && x < 16)
+        || (t == 3 && x <= 4 && x == v - 0xF0)
+typedef Utf8Lead(v:int) = [t,x:nat | LEAD_FITS(v,t,x)] @(int(t), int(x))
 
-fn lead_of{v:int | ~1 <= v; v < 256}(lead: int(v)):<> Utf8Lead =
+fn lead_of{v:int | ~1 <= v; v < 256}(lead: int(v)):<> Utf8Lead(v) =
     if lead < UTF8_TWO_BYTE_MIN_LEAD then
         @(0, 0)
     else if lead <= UTF8_TWO_BYTE_MAX_LEAD then
@@ -37,15 +43,19 @@ fn lead_of{v:int | ~1 <= v; v < 256}(lead: int(v)):<> Utf8Lead =
     else
         @(0, 0)
 
-fn second_valid{v:int}(lead: int, b: int(v)):<> bool =
+(* Whether b may follow the lead: a continuation byte, and after 0xF4 one that keeps the value
+   inside the code space. *)
+stadef SECOND_FITS(l:int,b:int) = 0x80 <= b && b <= 0xBF && (l != 0xF4 || b <= 0x8F)
+
+fn second_valid{l,v:int}(lead: int(l), b: int(v)):<> [ok:bool | ~ok || SECOND_FITS(l,v)] bool(ok) =
     if lead = UTF8_THREE_BYTE_BASE then
-        b >= UTF8_THREE_BYTE_MIN_SECOND andalso b <= UTF8_CONTINUATION_LIMIT
+        (b >= UTF8_THREE_BYTE_MIN_SECOND) * (b <= UTF8_CONTINUATION_LIMIT)
     else if lead = UTF8_SURROGATE_LEAD then
-        b >= UTF8_CONTINUATION_BASE andalso b <= UTF8_SURROGATE_MAX_SECOND
+        (b >= UTF8_CONTINUATION_BASE) * (b <= UTF8_SURROGATE_MAX_SECOND)
     else if lead = UTF8_FOUR_BYTE_BASE then
-        b >= UTF8_FOUR_BYTE_MIN_SECOND andalso b <= UTF8_CONTINUATION_LIMIT
+        (b >= UTF8_FOUR_BYTE_MIN_SECOND) * (b <= UTF8_CONTINUATION_LIMIT)
     else if lead = UTF8_FOUR_BYTE_MAX_LEAD then
-        b >= UTF8_CONTINUATION_BASE andalso b <= UTF8_FOUR_BYTE_MAX_SECOND
+        (b >= UTF8_CONTINUATION_BASE) * (b <= UTF8_FOUR_BYTE_MAX_SECOND)
     else
         continuation(b)
 
@@ -103,15 +113,21 @@ fn decode_multibyte{a:int | 1 <= a; a <= 4}{v:int | ~1 <= v; v < 256}(
     lead: int(v)
 ):<> Utf8Taken(1, a) = let
     val @(left, initial) = lead_of(lead)
+    val second = w.second
 in
     if left = 0 then
         malformed{1,a}(1)
     else if w.available <= 1 then
         malformed{1,a}(1)
-    else if not(second_valid(lead, w.second)) then
-        malformed{1,a}(1)
+    else if second_valid(lead, second) then
+        decode_tail(
+            left - 1,
+            w,
+            2,
+            initial * UTF8_CONTINUATION_RADIX + (second - UTF8_CONTINUATION_BASE)
+        )
     else
-        decode_tail(left, w, 1, initial)
+        malformed{1,a}(1)
 end
 
 fn decode{a:int | 1 <= a; a <= 4}(w: Utf8WindowOf(a)):<> Utf8Taken(1, a) = let

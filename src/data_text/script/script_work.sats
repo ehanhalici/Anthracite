@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/script/script_types.sats"
 
 (* The typed table of the n rows and m tags of a file whose header passed: every row and tag is
@@ -23,5 +24,5 @@ fun script_extensions_release{n,m:nat}{lr,lt:addr}(
 fun script_extensions_index{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}{l:addr}(
     rows: !arrayptr(ScriptExtensionRow(m), l, n),
     count: int(n),
-    cp: int
+    cp: UnicodeScalar
 ):<1> [i:int | ~1 <= i; i < n] int(i)

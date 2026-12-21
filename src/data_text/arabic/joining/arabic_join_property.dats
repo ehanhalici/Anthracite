@@ -14,8 +14,7 @@ implement arabic_joining_of(code) =
     | 2 => JoinLeft()
     | 3 => JoinDual()
     | 4 => JoinCausing()
-    | 5 => JoinTransparent()
-    | _ => JoinNone() (* loader rejects codes above property_domain_max; UCD default *)
+    | _ (* 5 *) => JoinTransparent()
 
 implement arabic_joining(map, scalar) = arabic_joining_of(property_value(map, scalar))
 

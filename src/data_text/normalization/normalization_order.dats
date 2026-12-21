@@ -13,28 +13,27 @@ staload "data_text/normalization/normalization_order.sats"
 staload "data_text/normalization/normalization_data.sats"
 staload "data_text/normalization/normalization_errors.sats"
 
-fun classes_fill{n,c,i:nat | n <= c; i <= n; n <= NORMALIZATION_TEXT_BOUND} .<n-i>. (
+fun classes_fill{n,c,i:nat | n <= c; i <= n; n <= SCALAR_TEXT_LIMIT} .<n-i>. (
     n: int(n),
     data: !NormalizationData,
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     i: int(i)
 ):<1> void =
     if i >= n then
         ()
     else let
-        val+ ScalarCols(values, starts, ends) = cols
-        val entry = normalization_entry_of(data, bufn_get32(values, i))
+        val entry = normalization_entry_of(data, scalar_value_at(text, i))
         val () = bufn_set(classes, i, entry.ccc)
     in
-        classes_fill(n, data, cols, classes, i + 1)
+        classes_fill(n, data, text, classes, i + 1)
     end
 
 (* Every out-of-order span [s, f) is sorted; the permutation covers all n scalars, so any span
    fits it. Any inconsistent segment rejects the whole text (false). *)
-fun order_all{n,c,s:nat | n <= c; s <= n; n <= NORMALIZATION_TEXT_BOUND}{lp,lc:addr} .<n-s>. (
+fun order_all{n,c,s:nat | n <= c; s <= n; n <= SCALAR_TEXT_LIMIT}{lp,lc:addr} .<n-s>. (
     n: int(n),
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c),
     permutation: !NormSlots(lp, n),
     counters: !NormSlots(lc, 256),
@@ -46,17 +45,17 @@ fun order_all{n,c,s:nat | n <= c; s <= n; n <= NORMALIZATION_TEXT_BOUND}{lp,lc:a
         val @(f, ordered) = normalization_order_span(classes, n, s)
     in
         if ordered then
-            order_all(n, cols, classes, permutation, counters, f)
-        else if normalization_order_segment(cols, classes, permutation, counters, s, f - s) then
-            order_all(n, cols, classes, permutation, counters, f)
+            order_all(n, text, classes, permutation, counters, f)
+        else if normalization_order_segment(text, classes, permutation, counters, s, f - s) then
+            order_all(n, text, classes, permutation, counters, f)
         else
             false
     end
 
 (* The permutation and counters are made only when some span is out of order. *)
-fn sort_needed{n,c:nat | n <= c; n <= NORMALIZATION_TEXT_BOUND}(
+fn sort_needed{n,c:nat | n <= c; n <= SCALAR_TEXT_LIMIT}(
     n: int(n),
-    cols: !ScalarCols(n),
+    text: !ScalarTextOf(n),
     classes: !BufN(c)
 ):<1> bool =
     if not(normalization_order_needed(classes, n)) then
@@ -65,32 +64,25 @@ fn sort_needed{n,c:nat | n <= c; n <= NORMALIZATION_TEXT_BOUND}(
         val size = g1int2uint_int_size(n)
         val permutation = mem_array_make_elt<NormSlot>(size, 0)
         val counters = mem_array_make_elt<NormSlot>(g1int2uint_int_size(256), 0)
-        val sorted = order_all(n, cols, classes, permutation, counters, 0)
+        val sorted = order_all(n, text, classes, permutation, counters, 0)
         val () = mem_array_free<NormSlot>(permutation, size)
         val () = mem_array_free<NormSlot>(counters, g1int2uint_int_size(256))
     in
         sorted
     end
 
-fn released{n:nat}(cols: ScalarCols(n)):<1> void = let
-    val+ ~ScalarCols(values, starts, ends) = cols
-    val () = bufn_free(values)
-    and () = bufn_free(starts)
-in
-    bufn_free(ends)
-end
-
 implement normalization_order(data, text) = let
-    val+ ~NormalText(cols, n, errors) = text
+    val+ ~NormalText(expanded) = text
+    val n = scalar_count(expanded)
     val classes = bufn_make(n + 1)
-    val () = classes_fill(n, data, cols, classes, 0)
-    val sorted = sort_needed(n, cols, classes)
+    val () = classes_fill(n, data, expanded, classes, 0)
+    val sorted = sort_needed(n, expanded, classes)
     val () = bufn_free(classes)
 in
     if sorted then
-        OrderedText(NormalText(cols, n, errors))
+        OrderedText(NormalText(expanded))
     else let
-        val () = released(cols)
+        val () = scalar_dispose(expanded)
     in
         OrderRejected(NormInternal(n))
     end

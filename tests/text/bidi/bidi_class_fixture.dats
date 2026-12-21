@@ -15,6 +15,7 @@ staload "text/bidi/bidi_fixture.sats"
 staload "text/bidi/bidi_class_fixture.sats"
 #include "data_text/private/buf_slot.hats"
 #include "support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 fun class_fixture_exhausted(): int = anth_die_int()
 
@@ -43,13 +44,13 @@ fun count_values{n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, cou
         count_values(n - 1, source, en, finish, count + 1)
     end
 
-fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
+fun class_values{a,n,i:nat | i + n <= a} .<n>. (
     n: int(n),
     source: !Buf,
     p: int,
     finish: int,
-    original: !BufN(a),
-    current: !BufN(b),
+    original: !arrayptr(BidiClassByte, a),
+    current: !arrayptr(BidiClassByte, a),
     count: int(i)
 ): void =
     if n = 0 then
@@ -58,15 +59,9 @@ fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
         val start = test_text_skip_space(source, p, finish)
         val en = test_text_find_byte(source, start, finish, 32)
         val code = bidi_class_at(source, start, en)
-        val () =
-            if ilt(code, 0) then let
-                val stop = class_fixture_exhausted()
-            in
-                ()
-            end else
-                ()
-        val () = bufn_set(original, count, code)
-        val () = bufn_set(current, count, code)
+        val kind = bidi_class_byte(bidi_class_of(test_below(code, 23)))
+        val () = arrayptr_set_at<BidiClassByte>(original, i2sz(count), kind)
+        val () = arrayptr_set_at<BidiClassByte>(current, i2sz(count), kind)
     in
         class_values(n - 1, source, en, finish, original, current, count + 1)
     end
@@ -79,10 +74,10 @@ in
         val [k:int] n = airlock_int(count_values(fuel, source, start, finish, 0))
     in
         if n >= 0 then let
-            val [a:int] original = alloc(n)
-            val original_capacity = bufn_capacity(original) (* its type states n <= SZ_MAX *)
-            val [b:int] current = alloc(n)
             val [c:int] levels = alloc(n)
+            val levels_capacity = bufn_capacity(levels) (* its type states n <= SZ_MAX *)
+            val original = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
+            val current = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
             val none: PosOf(k) = ~1
             val matching = mem_array_make_elt<PosOf(k)>(i2sz(n), none)
             val () = class_values(n, source, start, finish, original, current, 0)

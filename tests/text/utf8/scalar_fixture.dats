@@ -10,6 +10,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 staload "text/utf8/scalar_fixture.sats"
 #include "support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 fun scalar_fixture_exhausted(): int = anth_die_int()
 

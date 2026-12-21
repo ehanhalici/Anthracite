@@ -7,11 +7,6 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_graph.sats"
 
-(* A stored word of a graph array of k + 1 words (4k + 4 <= SZ_MAX bytes), read with its 32-bit
-   range in the type. *)
-fn graph_word{k,i:nat | i <= k; 4 * k <= SZ_MAX}(b: !BufN(4 * k + 4), k: int(k), i: int(i)):<> I32 =
-    bufn_get32(b, i)
-
 (* A stored handle or count is ~1 or more; any other word is not one (~1). *)
 fn handle_of{w:int}(w: int(w)):<> [h:int | h >= ~1] int(h) = if w >= ~1 then w else ~1
 
@@ -65,7 +60,7 @@ fn node_read{r,k:int | 4 * r <= SZ_MAX; 0 <= r}(
     if k < 0 then
         graph_invalid(meta)
     else if k < r then
-        handle_of(graph_word(words, r, k))
+        handle_of(bufn_get32(words, k))
     else
         graph_invalid(meta)
 
@@ -107,9 +102,9 @@ fn link{r,e,c,p,k:nat | c < r; p < r; k < e; 4 * r <= SZ_MAX; 4 * e <= SZ_MAX}(
     edge: int(k)
 ):<!wrt> void = let
     val () = bufn_set32(targets, edge, parent)
-    val () = bufn_set32(next, edge, graph_word(heads, r, child))
+    val () = bufn_set32(next, edge, bufn_get32(heads, child))
     val () = bufn_set32(heads, child, edge)
-    val count = graph_word(pending, r, parent)
+    val count = bufn_get32(pending, parent)
     val () = bufn_set32(meta, 0, edge + 1)
 in
     if count < 0 then
@@ -167,7 +162,7 @@ in
     else if head >= r then
         graph_invalid(meta)
     else let
-        val node = handle_of(graph_word(queue, r, head))
+        val node = handle_of(bufn_get32(queue, head))
         val () = bufn_set32(meta, 1, head + 1)
     in
         node
@@ -199,7 +194,7 @@ in
     in
         false
     end else let
-        val old = graph_word(pending, r, node)
+        val old = bufn_get32(pending, node)
     in
         if old > ~2147483648 then let
             val () = bufn_set32(pending, node, old - 1)

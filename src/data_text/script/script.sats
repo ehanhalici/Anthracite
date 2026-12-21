@@ -1,6 +1,7 @@
 staload "data_text/source/text_source.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
 
@@ -13,7 +14,11 @@ fun script_extensions_parse(bytes: Buf):<1> ScriptExtensionsRead
 fun script_extensions_load(input: TextFileResult):<1> ScriptExtensionsRead
 fun script_extensions_dispose(extensions: ScriptExtensions):<1> void
 (* Sparse Script_Extensions overrides; all missing entries inherit Script. *)
-fun script_set(extensions: !ScriptExtensions, scripts: !PropertyMap(7), cp: int):<1> ScriptSet
+fun script_set(
+    extensions: !ScriptExtensions,
+    scripts: !PropertyMap(7),
+    cp: UnicodeScalar
+):<1> ScriptSet
 (* Member index of the set: an index outside 0..count-1 (or a span outside the table) reads code 0. *)
 fun script_set_at{i:int}(extensions: !ScriptExtensions, set: ScriptSet, index: int(i)):<> ScriptCode
 fun script_set_contains(extensions: !ScriptExtensions, set: ScriptSet, code: ScriptCode):<> bool

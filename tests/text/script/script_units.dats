@@ -1,8 +1,9 @@
 #include "text/script/script_test.hats"
 #include "support/test_errors.hats"
+#include "./../../support/test_nat.hats"
 
 fun check(s: !PropertyMap(7), e: !ScriptExtensions, cp: int, code: int, count: int): Nat = let
-    val set = script_set(e, s, cp)
+    val set = script_set(e, s, test_below(cp, 1114112))
 in
     if ieq(set.script.code, code) andalso ieq(set.count, count) then
         0

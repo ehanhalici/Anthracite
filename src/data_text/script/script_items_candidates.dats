@@ -1,25 +1,33 @@
 #include "data_text/script/script_items_internal.hats"
 
-fun member{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
+vtypedef Codes(l:addr,k:int) = arrayptr(ScriptValue, l, k)
+
+fn code_get{l:addr}{k,i:nat | i < k}(b: !Codes(l, k), i: int(i)):<> ScriptValue =
+    arrayptr_get_at<ScriptValue>(b, g1int2uint_int_size(i))
+
+fn code_set{l:addr}{k,i:nat | i < k}(b: !Codes(l, k), i: int(i), code: ScriptValue):<!wrt> void =
+    arrayptr_set_at<ScriptValue>(b, g1int2uint_int_size(i), code)
+
+fun member{l:addr}{k,n,i:nat | k <= SZ_MAX; i + n <= k} .<n>. (
     left: int(n),
-    b: !BufN(c),
+    b: !Codes(l, k),
     index: int(i),
-    code: int
+    code: ScriptValue
 ):<> bool =
     if left = 0 then
         false
     else
-        bufn_get32(b, index) = code orelse member{c,n - 1,i + 1}(left - 1, b, index + 1, code)
+        code_get(b, index) = code orelse member(left - 1, b, index + 1, code)
 
-fn first{c,n:nat | c <= SZ_MAX; 1 <= n; 4 * n <= c}(
-    b: !BufN(c),
+fn first{l:addr}{k,n:nat | k <= SZ_MAX; 1 <= n; n <= k}(
+    b: !Codes(l, k),
     count: int(n),
     preferred: ScriptCode
 ):<> ScriptCode =
     if member(count, b, 0, preferred.code) then
         preferred
     else
-        @{code = bufn_get32(b, 0)}
+        @{code = code_get(b, 0)}
 
 implement script_items_choice(w, count, preferred) =
     case+ w of
@@ -34,10 +42,10 @@ implement script_items_choice(w, count, preferred) =
             r
         end
 
-fun copy{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
+fun copy{l:addr}{k,n,i:nat | k <= SZ_MAX; i + n <= k} .<n>. (
     left: int(n),
     data: !ScriptData,
-    b: !BufN(c),
+    b: !Codes(l, k),
     set: ScriptSet,
     index: int(i)
 ):<!wrt> void =
@@ -45,15 +53,15 @@ fun copy{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
         ()
     else let
         val code = script_data_at(data, set, index)
-        val () = bufn_set32(b, index, code.code)
+        val () = code_set(b, index, code.code)
     in
-        copy{c,n - 1,i + 1}(left - 1, data, b, set, index + 1)
+        copy(left - 1, data, b, set, index + 1)
     end
 
-fun filter{c,n,i,o:nat | c <= SZ_MAX; o <= i; 4 * (i + n) <= c} .<n>. (
+fun filter{l:addr}{k,n,i,o:nat | k <= SZ_MAX; o <= i; i + n <= k} .<n>. (
     left: int(n),
     data: !ScriptData,
-    b: !BufN(c),
+    b: !Codes(l, k),
     set: ScriptSet,
     index: int(i),
     out: int(o)
@@ -61,15 +69,15 @@ fun filter{c,n,i,o:nat | c <= SZ_MAX; o <= i; 4 * (i + n) <= c} .<n>. (
     if left = 0 then
         out
     else let
-        val code = @{code = bufn_get32(b, index)}
+        val code = @{code = code_get(b, index)}
         val keep = script_data_contains(data, set, code)
     in
         if keep then let
-            val () = bufn_set32(b, out, code.code)
+            val () = code_set(b, out, code.code)
         in
-            filter{c,n - 1,i + 1,o + 1}(left - 1, data, b, set, index + 1, out + 1)
+            filter(left - 1, data, b, set, index + 1, out + 1)
         end else
-            filter{c,n - 1,i + 1,o}(left - 1, data, b, set, index + 1, out)
+            filter(left - 1, data, b, set, index + 1, out)
     end
 
 fn rejected{k:nat}(set: ScriptSet):<> ScriptCandidate(k) =
@@ -107,8 +115,7 @@ fn sized{m,n,k,s:nat}(
     else
         copied(data, w, set, size)
 
-(* A fresh run copies the set: 2 steps per member. A negative count or one whose cost passes any
-   budget is rejected before the cost is formed. *)
+(* A fresh run copies the set: 2 steps per member. *)
 fn started{m,n,k:nat}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
@@ -118,11 +125,7 @@ fn started{m,n,k:nat}(
 ):<!wrt> ScriptCandidate(k) = let
     val size = set.count
 in
-    if size < 0 then
-        rejected{k}(set)
-    else if size > SZ_MAX_VALUE then
-        rejected{k}(set)
-    else if not(script_items_charge(remaining, 2 * size)) then
+    if not(script_items_charge(remaining, 2 * size)) then
         rejected{k}(set)
     else
         sized(data, w, k, set, size)
@@ -167,22 +170,14 @@ fn narrowed{m,n,k,c:nat | c <= k}(
     count: int(c),
     remaining: &Nat >> Nat
 ):<!wrt> ScriptCandidate(k) = let
-    val size = set.count
+    val left = script_charged(count, set.count + 2, remaining)
 in
-    if size < 0 then
-        over{k,c}(count, preferred)
-    else if size > SZ_MAX_VALUE then
+    if left < 0 then
         over{k,c}(count, preferred)
     else let
-        val left = script_charged(count, size + 2, remaining)
+        val () = remaining := left
     in
-        if left < 0 then
-            over{k,c}(count, preferred)
-        else let
-            val () = remaining := left
-        in
-            filtered(data, w, set, preferred, count)
-        end
+        filtered(data, w, set, preferred, count)
     end
 end
 

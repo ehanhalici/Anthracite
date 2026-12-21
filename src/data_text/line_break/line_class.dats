@@ -60,7 +60,7 @@ implement line_class_of(code) =
     | 46 => LZW()
     | 47 => LZWJ()
     | 48 => LGL()
-    | _ => LMissing()
+    | _ (* ~1 *) => LMissing()
 
 implement line_class_code(k) =
     case+ k of

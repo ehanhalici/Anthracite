@@ -16,9 +16,9 @@ fun limits{n,i:nat | i <= n} .<n-i>. (
     n: int(n),
     draft: !NormalizationDraft,
     i: int(i),
-    max_depth: int,
-    max_expansion: int
-):<!wrt> @(int, int) =
+    max_depth: NormCount,
+    max_expansion: NormCount
+):<!wrt> @(NormCount, NormCount) =
     if i >= n then
         @(max_depth, max_expansion)
     else let

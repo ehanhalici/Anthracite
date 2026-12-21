@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "data_text/script/script_types.sats"
 staload "data_font/native/shape/native_shape_script.sats"
+#include "./../../../support/test_nat.hats"
 
 fun profile(r: OtShapeProfile): int =
     case+ r of
@@ -9,7 +10,11 @@ fun profile(r: OtShapeProfile): int =
     | ShapeArabicHorizontal() => 1
 
 fun known(code: int, tag: int, expected: int): Nat =
-    case+ native_shape_script_request(@{code = code}, ShapeDefaultLanguage(), ShapeRTL()) of
+    case+ native_shape_script_request(
+        @{code = test_nat(code)},
+        ShapeDefaultLanguage(),
+        ShapeRTL()
+    ) of
     | ~NativeScriptRequestUnsupported(c) => 1
     | ~NativeScriptRequestAccepted(r) => let
             val rtl: bool =

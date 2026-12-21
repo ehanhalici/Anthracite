@@ -1,5 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "support/test_errors.hats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun rows{c,n,i:nat} .<n>. (
     left: int(n),

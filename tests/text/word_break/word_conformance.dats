@@ -13,6 +13,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
 #include "./../../support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 typedef test_summary = @{
     cases = int,

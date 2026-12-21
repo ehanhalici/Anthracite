@@ -3,6 +3,7 @@
 staload "foundation/arith.sats"
 staload "font/native/text/native_text_item_cases.sats"
 #include "support/test_asset_files.hats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i)): void =
     if left = 0 then

@@ -6,10 +6,10 @@
 fn failed{i,k:nat}(i: int(i)):<> @(bool, ScriptItemsState(i, k)) =
     @(false, script_items_initial{i,k}(i))
 
-fn updated{i,j,k:nat | i < j}(
+fn updated{m,i,j,k:nat | i < j}(
     state: ScriptItemsState(i, k),
     result: ScriptCandidate(k),
-    pair: ScriptPair(i),
+    pair: ScriptPair(m, i),
     j: int(j)
 ):<> @(bool, ScriptItemsState(j, k)) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
@@ -27,7 +27,7 @@ fn reselected{m,n,k,i,j,s:nat | s <= i; i < j; j <= m}(
     start: int(s),
     index: int(i),
     chosen: ScriptCode,
-    pair: ScriptPair(i),
+    pair: ScriptPair(m, i),
     j: int(j),
     remaining: &Nat >> Nat
 ):<!wrt> @(bool, ScriptItemsState(j, k)) = let
@@ -47,7 +47,7 @@ fn step{m,n,k,i,j:nat | i < j; j <= m}(
     k: int(k),
     set: ScriptSet,
     state: ScriptItemsState(i, k),
-    pair: ScriptPair(i),
+    pair: ScriptPair(m, i),
     index: int(i),
     j: int(j),
     remaining: &Nat >> Nat
@@ -61,9 +61,9 @@ in
     | ScriptCandidateOverBudget() => failed{j,k}(j)
     | ScriptCandidateKept() =>
         if rc > 0 then
-            updated{i,j,k}(state, result, pair, j)
+            updated{m,i,j,k}(state, result, pair, j)
         else if c = 0 then
-            updated{i,j,k}(state, result, pair, j)
+            updated{m,i,j,k}(state, result, pair, j)
         else
             reselected(data, w, k, set, s, index, chosen, pair, j, remaining)
 end
@@ -73,7 +73,7 @@ fn boundary{m,j:nat | 1 <= j; j <= m}(
     text: !ScalarTextOf(m),
     finish: int(j)
 ):<1> bool =
-    bidi_is_paragraph_separator(bidi_class_of(property_value(
+    bidi_is_paragraph_separator(bidi_class_of(property_value_of(
         bidi,
         scalar_value_at(text, finish - 1)
     )))
@@ -105,12 +105,11 @@ fn closing{m,n,k,j:nat | j <= m; 1 <= j}(
     else
         next
 
-fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
+fun walk{m,n,k,i:nat | m <= SZ_MAX; i <= m} .<m-i>. (
     data: !ScriptData,
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
-    rows: !BufN(c),
-    total: int(n),
+    brackets: !BidiBracketsOf(n),
     w: !ScriptItemsWorkspace(m, n, k),
     m: int(m),
     k: int(k),
@@ -119,7 +118,7 @@ fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
     remaining: &Nat >> Nat
 ):<1> ScriptItemsStatus =
     if index >= m then let
-        val done = completed{m,n,k,i,i}(w, total, index, state)
+        val done = completed{m,n,k,i,i}(w, bidi_bracket_count(brackets), index, state)
     in
         ScriptItemsReady()
     end else let
@@ -131,7 +130,7 @@ fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
             ScriptItemsCapacity()
         else let
             val @{start = s, count = c0, preferred = p0, depth = d} = state
-            val pair = script_items_pair(rows, total, w, m, scalar_value_at(text, index), index, d)
+            val pair = script_items_pair(brackets, w, scalar_value_at(text, index), index, d)
             val @{opening = po, depth = pd, status = pv} = pair
         in
             case+ pv of
@@ -147,18 +146,17 @@ fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
                             data,
                             bidi,
                             text,
-                            rows,
-                            total,
+                            brackets,
                             w,
                             m,
                             k,
                             finish,
-                            closing(bidi, text, w, total, finish, next),
+                            closing(bidi, text, w, bidi_bracket_count(brackets), finish, next),
                             remaining
                         )
                 end
         end
     end
 
-implement script_items_walk{m,n,k,c}(data, bidi, text, rows, total, w, m, k, remaining) =
-    walk(data, bidi, text, rows, total, w, m, k, 0, script_items_initial{0,k}(0), remaining)
+implement script_items_walk{m,n,k}(data, bidi, text, brackets, w, m, k, remaining) =
+    walk(data, bidi, text, brackets, w, m, k, 0, script_items_initial{0,k}(0), remaining)

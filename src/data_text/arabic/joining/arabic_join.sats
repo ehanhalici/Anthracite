@@ -1,7 +1,7 @@
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 
-fun arabic_joining_of(code: int):<> ArabicJoining
+fun arabic_joining_of(code: PropertyValue(3)):<> ArabicJoining
 fun arabic_joining(map: !PropertyMap(3), scalar: int):<1> ArabicJoining
 
 (* The boundary a scalar of this joining class leaves for its right-hand neighbour. A transparent

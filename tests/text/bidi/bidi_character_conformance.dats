@@ -17,6 +17,15 @@ staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 #include "support/test_text_scan.hats"
 
+(* The direction field of a line: None for a code outside 0..3, a broken line. *)
+fun fixture_direction(code: int): Option_vt(ParagraphDirection) =
+    case+ code of
+    | 0 => Some_vt(ForceLtr())
+    | 1 => Some_vt(ForceRtl())
+    | 2 => Some_vt(AutoLtr())
+    | 3 => Some_vt(AutoRtl())
+    | _ => None_vt()
+
 typedef Scores = @{
     cases = int,
     errors = int
@@ -33,7 +42,7 @@ fun check_case(
     val text = bidi_fixture_text(source, start, fields.direction - 1)
     val [wn:int] work = bidi_make(map, text)
     var position: int = fields.direction
-    val parsed = bidi_direction_of(bidi_fixture_decimal(source, position, finish))
+    val parsed = fixture_direction(bidi_fixture_decimal(source, position, finish))
     val direction_error: int =
         case+ parsed of
         | None_vt() => 1

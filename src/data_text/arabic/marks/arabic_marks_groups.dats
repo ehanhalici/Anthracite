@@ -1,5 +1,5 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
-#include "data_text/private/buf_slot.hats"
+#include "mem_array.hats"
 
 (* The end of the run of non-zero ccc that starts at index. *)
 fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
@@ -24,7 +24,16 @@ fn fresh{g:nat | g <= ARABIC_MARKS_LIMIT}(
     size: int(g)
 ):<1> [k:nat | g <= k] ArabicMarkScratchOf(k) =
     if size > 0 then
-        ArabicMarkScratch(size, alloc(13 * size))
+        ArabicMarkScratch(
+            size,
+            mem_array_make_elt<ArabicMarkSlot>(
+                g1int2uint_int_size(size),
+                @{
+                    unit = @{scalar = 0, start = 0, finish = 0},
+                    role = arabic_mark_role_code(MarkOther())
+                }
+            )
+        )
     else
         ArabicMarkNoScratch()
 
@@ -35,7 +44,7 @@ implement arabic_mark_reserve(scratch, size) =
         if size <= capacity then
             ArabicMarkScratch(capacity, room)
         else let
-            val () = bufn_free(room)
+            val () = mem_array_free<ArabicMarkSlot>(room, g1int2uint_int_size(capacity))
         in
             fresh(size)
         end
@@ -43,7 +52,8 @@ implement arabic_mark_reserve(scratch, size) =
 implement arabic_mark_scratch_free(scratch) =
     case+ scratch of
     | ~ArabicMarkNoScratch() => ()
-    | ~ArabicMarkScratch(capacity, room) => bufn_free(room)
+    | ~ArabicMarkScratch(capacity, room) =>
+        mem_array_free<ArabicMarkSlot>(room, g1int2uint_int_size(capacity))
 
 (* The scratch is created on the first group of two or more marks (a group of one is in order and
    needs none) and grows only for a longer group, so a text without such a group allocates nothing. *)

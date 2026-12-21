@@ -16,7 +16,7 @@ staload "data_text/source/text_fields.sats"
 fn test_scan_rejected(): void =
     println!("event=text_source status=rejected reason=negative_position")
 
-fn test_text_find_byte(b: !Buf, p: int, endpos: int, value: int): int = let
+fn test_text_find_byte(b: !Buf, p: int, endpos: int, value: natLt(256)): int = let
     val [e:int] len = airlock_int(endpos)
     val [s:int] p0 = airlock_int(p)
 in

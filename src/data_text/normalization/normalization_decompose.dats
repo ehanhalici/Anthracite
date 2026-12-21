@@ -5,6 +5,8 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+#include "mem_array.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
@@ -18,21 +20,15 @@ staload "data_text/normalization/normalization_data.sats"
    walk with ~1 (the text is rejected). *)
 fun decompose
     {k,i,f:nat | i <= f; f <= k}
-    {t,c,sw:nat |
-        4 * sw <= c;
-        sw <= NORMALIZATION_WORK_BOUND + 1;
-        1 <= sw;
-        t <= NORMALIZATION_EXPANDED_BOUND
-    }
-    {o:nat | o <= t}
+    {t,sw,o:nat | sw <= NORMALIZATION_WORK_BOUND + 1; 1 <= sw; o <= t}
+    {ls:addr}
     .<f-i>.
 (
     data: !NormalizationData,
     text: !ScalarTextOf(k),
     scope: DecompositionScope,
-    cols: !ScalarCols(t),
-    t: int(t),
-    stack: !BufN(c),
+    expanded: !ScalarTextOf(t),
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     i: int(i),
     finish: int(f),
@@ -41,9 +37,17 @@ fun decompose
     if i >= finish then
         output
     else let
-        val cp = scalar_value_at(text, i)
         val span = @{start = scalar_start_at(text, i), finish = scalar_end_at(text, i)}
-        val next = normalization_expand_scalar(data, scope, cp, span, cols, t, stack, sw, output)
+        val next = normalization_expand_scalar(
+            data,
+            scope,
+            scalar_value_at(text, i),
+            span,
+            expanded,
+            stack,
+            sw,
+            output
+        )
     in
         if next < 0 then
             ~1
@@ -52,8 +56,7 @@ fun decompose
                 data,
                 text,
                 scope,
-                cols,
-                t,
+                expanded,
                 stack,
                 sw,
                 normalization_next_index(i, finish),
@@ -62,41 +65,7 @@ fun decompose
             )
     end
 
-fn cols_make{n:nat | n <= NORMALIZATION_EXPANDED_BOUND}(n: int(n)):<1> ScalarCols(n) =
-    ScalarCols(bufn_make(4 * n + 4), bufn_make(4 * n + 4), bufn_make(4 * n + 4))
-
-fn expand_sized
-    {k,s,f:nat | s <= f; f <= k}
-    {t:nat | t <= NORMALIZATION_EXPANDED_BOUND}
-    {e:nat | e <= NORMALIZATION_WORK_BOUND}
-(
-    data: !NormalizationData,
-    text: !ScalarTextOf(k),
-    start: int(s),
-    finish: int(f),
-    scope: DecompositionScope,
-    t: int(t),
-    e: int(e)
-):<1> NormalizationExpansion = let
-    val cols = cols_make(t)
-    val stack = bufn_make(4 * e + 4)
-    val actual = decompose(data, text, scope, cols, t, stack, e + 1, start, finish, 0)
-    val () = bufn_free(stack)
-in
-    if actual = t then
-        ExpandedText(NormalText(cols, t, scalar_errors(text)))
-    else let
-        val+ ~ScalarCols(values, starts, ends) = cols
-        val () = bufn_free(values)
-        and () = bufn_free(starts)
-        and () = bufn_free(ends)
-    in
-        ExpansionRejected(NormLength())
-    end
-end
-
-(* The stack capacity is the table header's expansion bound (validated at load: 3 ..
-   NORMALIZATION_WORK_LIMIT / 2); a value outside that range is no table. *)
+(* The pending stack holds the table's longest expansion and one more scalar. *)
 fn expand_text{k,s,f:nat | s <= f; f <= k}{t:nat | t <= NORMALIZATION_EXPANDED_BOUND}(
     data: !NormalizationData,
     text: !ScalarTextOf(k),
@@ -105,15 +74,19 @@ fn expand_text{k,s,f:nat | s <= f; f <= k}{t:nat | t <= NORMALIZATION_EXPANDED_B
     scope: DecompositionScope,
     t: int(t)
 ):<1> NormalizationExpansion = let
-    val header = normalization_header(data)
-    val e = header.expansion
+    val expanded = scalar_text_make(t, scalar_errors(text))
+    val sw = normalization_expansion_limit(data) + 1
+    val stack = mem_array_make_elt<UnicodeScalar>(g1int2uint_int_size(sw), 0)
+    val actual = decompose(data, text, scope, expanded, stack, sw, start, finish, 0)
+    val () = mem_array_free<UnicodeScalar>(stack, g1int2uint_int_size(sw))
 in
-    if e < 0 then
-        ExpansionRejected(NormHeader())
-    else if e > NORMALIZATION_WORK_LIMIT then
-        ExpansionRejected(NormHeader())
-    else
-        expand_sized(data, text, start, finish, scope, t, e)
+    if actual = t then
+        ExpandedText(NormalText(expanded))
+    else let
+        val () = scalar_dispose(expanded)
+    in
+        ExpansionRejected(NormLength())
+    end
 end
 
 fn decompose_counted{k,s,f:nat | s <= f; f <= k}(

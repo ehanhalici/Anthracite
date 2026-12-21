@@ -3,6 +3,7 @@
 staload "os/fs.sats"
 staload "os/cstr.sats"
 #include "support/test_text_scan.hats"
+#include "./../../support/test_nat.hats"
 
 fun store_tag{c,i:nat}(tags: !BufN(c), i: int(i), code: int): void =
     if 4 * i + 4 <= bufn_capacity(tags) then
@@ -66,7 +67,7 @@ fun members{n:nat} .<n>. (
     if left = 0 then
         true
     else
-        script_set_contains(e, set, @{code = tag_at(tags, index)})
+        script_set_contains(e, set, @{code = test_nat(tag_at(tags, index))})
             andalso members(left - 1, e, set, tags, index + 1)
 
 fun members_checked(count: int, e: !ScriptExtensions, set: ScriptSet, tags: &Buf >> Buf): bool = let
@@ -90,7 +91,7 @@ fun points{n:nat} .<n>. (
     if left = 0 then
         errors
     else let
-        val set = script_set(e, s, cp)
+        val set = script_set(e, s, test_below(cp, 1114112))
         val ok = ieq(set.count, count) andalso members_checked(count, e, set, tags)
     in
         points(left - 1, s, e, tags, cp + 1, count, errors + test_miss(ok))

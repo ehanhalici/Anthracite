@@ -10,6 +10,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_row.sats"
+#include "./../../support/test_scalar_text.hats"
 
 typedef StableScores = @{
     scalars = int,

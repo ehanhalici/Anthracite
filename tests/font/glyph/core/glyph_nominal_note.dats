@@ -16,6 +16,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "data_text/source/text_source.sats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun rows{n:nat} .<n>. (
     left: int(n),

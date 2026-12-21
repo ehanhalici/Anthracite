@@ -5,15 +5,16 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
 
-fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= NORMALIZATION_TEXT_BOUND} .<t-i>. (
+fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= SCALAR_TEXT_LIMIT} .<t-i>. (
     classes: !BufN(c),
     t: int(t),
     s: int(s),
     i: int(i),
-    previous: int,
+    previous: NormCcc,
     ordered: bool
 ):<1> [f:nat | s < f; f <= t] @(int(f), bool) =
     if i >= t then
@@ -30,7 +31,7 @@ fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= NORMALIZATION_TEXT_BOUND}
 implement normalization_order_span(classes, t, s) =
     span_end(classes, t, s, s + 1, bufn_get(classes, s), true)
 
-fun needed{c,t,s:nat | t <= c; s <= t; t <= NORMALIZATION_TEXT_BOUND} .<t-s>. (
+fun needed{c,t,s:nat | t <= c; s <= t; t <= SCALAR_TEXT_LIMIT} .<t-s>. (
     classes: !BufN(c),
     t: int(t),
     s: int(s)

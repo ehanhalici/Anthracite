@@ -98,7 +98,7 @@ fun lines{n:nat} .<n>. (
         lines(n - 1, data, source, mask, finish + 1, next)
     end
 
-fun test_source(data: !NormalizationData, source: !Buf): int = let
+fun test_source{m:nat}(data: !NormalizationDataOf(m), source: !Buf): int = let
     val mask = bufn_make(1114112)
     val initial = @{part = SpecificPart(), scores = @{cases = 0, errors = 0}}
     val state =

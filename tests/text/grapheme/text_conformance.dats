@@ -12,6 +12,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/grapheme.sats"
 #include "./../../support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 fun sample(a: int, b: int, c: int, d: int): Buf = let
     val source = bufn_make(4)
@@ -171,7 +172,7 @@ fun check_sequence{fuel:nat} .<fuel>. (
             errors + test_miss(expected)
         else let
             val cp = test_text_hex(source, p, en)
-            val step = grapheme_step(db, state, cp)
+            val step = grapheme_step(db, state, test_scalar(cp))
             val mismatch = test_miss(step.boundary = expected)
         in
             check_sequence(fuel - 1, db, source, p, en, step.state, errors + mismatch)

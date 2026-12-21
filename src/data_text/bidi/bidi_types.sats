@@ -36,8 +36,8 @@ datatype ParagraphDirection =
 
 (* Codepoints remain in the borrowed ScalarText. The work buffer owns only
    original/working properties, levels and matched-isolate source indices. *)
-(* n scalars of a paragraph: the original and working property columns and the
-   levels hold n bytes, checked once when the work is made. The matched-isolate
+(* n scalars of a paragraph: the original and working property columns are typed columns of n class
+   bytes, and the levels hold n bytes, checked once when the work is made. The matched-isolate
    column is a typed column of n entries: each is ~1 (none) or a position below
    n, validated where it is written, so a read needs no check. *)
 typedef PosOf(n:int) = [k:int | ~1 <= k; k < n] int(k)
@@ -48,13 +48,17 @@ typedef BidiBase = [l:nat | l <= 1] int(l)
 (* The level of a directional status entry: at most the maximum explicit depth 125. *)
 typedef BidiDepth = [l:nat | l <= 125] int(l)
 
+(* A class code, and a class as the property columns store it: one byte whose code is in its type. *)
+typedef BidiClassCode = PropertyValue(2)
+typedef BidiClassByte = [c:nat | PROPERTY_VALUE(2,c)] char(c)
+
 (* The scalars are a size (n <= SZ_MAX, the bound of the byte columns), and the work's first
    scalar plus n is one too (the text's columns hold 4 bytes per scalar), so a position plus one
    and a source index fit an int. *)
 datavtype BidiWorkOf(n:int) =
-    {a,b,c:nat | n <= a; n <= b; n <= c; n <= SZ_MAX} BidiWork(n) of (
-        BufN(a),
-        BufN(b),
+    {c:nat | n <= c; n <= SZ_MAX} BidiWork(n) of (
+        arrayptr(BidiClassByte, n),
+        arrayptr(BidiClassByte, n),
         BufN(c),
         arrayptr(PosOf(n), n),
         int(n),
@@ -63,10 +67,9 @@ datavtype BidiWorkOf(n:int) =
 
 vtypedef BidiWork = [n:nat] BidiWorkOf(n)
 
-fun bidi_class_of(code: int):<> BidiClass
-fun bidi_class_code(kind: BidiClass):<> [c:nat | c <= 22] int(c)
-(* None for a code outside 0..3: the caller owns the rejection. *)
-fun bidi_direction_of(code: int):<> Option_vt(ParagraphDirection)
+fun bidi_class_of(code: BidiClassCode):<> BidiClass
+fun bidi_class_byte(kind: BidiClass):<> BidiClassByte
+fun bidi_class_code(kind: BidiClass):<> BidiClassCode
 fun bidi_class_is_strong(kind: BidiClass):<> bool
 fun bidi_class_is_ltr(kind: BidiClass):<> bool
 fun bidi_class_is_isolate(kind: BidiClass):<> bool
@@ -104,7 +107,17 @@ fun bidi_set_class_at{n:nat}{i:nat | i < n}(
     kind: BidiClass
 ):<!wrt> void
 fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)):<!wrt> BidiLevel
-fun bidi_set_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), level: int):<!wrt> void
+fun bidi_set_level_at{n:nat}{i:nat | i < n}(
+    work: !BidiWorkOf(n),
+    i: int(i),
+    level: BidiLevel
+):<!wrt> void
+(* I1 and I2: the level at i rises by 0, 1 or 2. *)
+fun bidi_raise_level_at{n:nat}{i:nat | i < n}(
+    work: !BidiWorkOf(n),
+    i: int(i),
+    by: [k:nat | k <= 2] int(k)
+):<!wrt> void
 fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)):<!wrt> PosOf(n)
 fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(
     work: !BidiWorkOf(n),

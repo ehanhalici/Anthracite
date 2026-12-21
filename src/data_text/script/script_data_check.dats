@@ -1,6 +1,6 @@
 #include "data_text/script/script_data_internal.hats"
 
-fn scalar(s: !PropertyMap(7), e: !ScriptExtensions, cp: int):<1> bool = let
+fn scalar(s: !PropertyMap(7), e: !ScriptExtensions, cp: UnicodeScalar):<1> bool = let
     val set = script_set(e, s, cp)
 in
     if set.script.code = SCRIPT_UNKNOWN then

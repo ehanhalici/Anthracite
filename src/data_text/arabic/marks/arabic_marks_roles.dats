@@ -1,23 +1,23 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
 
-fn mark_prefix(previous: ArabicMarkState, ccc: int):<1> ArabicMarkPrefix =
+fn mark_prefix(previous: ArabicMarkState, ccc: NormCcc):<1> ArabicMarkPrefix =
     if ine(previous.ccc, ccc) then
         MarkPrefixOpen()
     else
         previous.gate
 
-fn modifier_of(ccc: int):<1> ArabicMarkRole =
+fn modifier_of(ccc: NormCcc):<1> ArabicMarkRole =
     case+ ccc of
     | 220 => MarkModifierBelow()
     | 230 => MarkModifierAbove()
     | _ => MarkOther()
 
-fn open_role(ccc: int, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
+fn open_role(ccc: NormCcc, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
     case+ modifier of
     | MarkIsModifier() => modifier_of(ccc)
     | MarkNotModifier() => MarkOther()
 
-fn role(state: ArabicMarkPrefix, ccc: int, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
+fn role(state: ArabicMarkPrefix, ccc: NormCcc, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
     if ieq(ccc, 33) then
         MarkShadda()
     else
@@ -40,13 +40,13 @@ end
 
 implement arabic_mark_role_code(role) =
     case+ role of
-    | MarkModifierBelow() => 0
-    | MarkModifierAbove() => 1
-    | MarkShadda() => 2
-    | MarkOther() => 3
+    | MarkModifierBelow() => '\000'
+    | MarkModifierAbove() => '\001'
+    | MarkShadda() => '\002'
+    | MarkOther() => '\003'
 
 implement arabic_mark_modifier_of(mcm, cp) =
-    if ieq(property_value(mcm, cp), 1) then
+    if property_value_of(mcm, cp) = 1 then
         MarkIsModifier()
     else
         MarkNotModifier()

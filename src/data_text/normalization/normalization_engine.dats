@@ -9,33 +9,38 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 
-fn decomposed(
-    data: !NormalizationData,
-    text: !ScalarText,
-    scope: DecompositionScope
-):<1> NormalizationResult =
-    case+ normalization_decompose(data, text, scope) of
-    | ~ExpansionRejected(error) => CannotNormalize(error)
-    | ~ExpandedText(expanded) =>
-        case+ normalization_order(data, expanded) of
-        | ~OrderRejected(error) => CannotNormalize(error)
-        | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered))
+fn scope_of(form: NormalizationForm):<> DecompositionScope =
+    case+ form of
+    | NFC() => CanonicalScope()
+    | NFD() => CanonicalScope()
+    | NFKC() => CompatibilityScope()
+    | NFKD() => CompatibilityScope()
 
-fn composed(
+fn finished(
     data: !NormalizationData,
-    text: !ScalarText,
-    scope: DecompositionScope
+    ordered: NormalText(1),
+    form: NormalizationForm
+):<1> ScalarText =
+    case+ form of
+    | NFC() => normalization_compose(data, ordered)
+    | NFD() => normalization_finish(ordered)
+    | NFKC() => normalization_compose(data, ordered)
+    | NFKD() => normalization_finish(ordered)
+
+fn normalized(
+    data: !NormalizationData,
+    expansion: NormalizationExpansion,
+    form: NormalizationForm
 ):<1> NormalizationResult =
-    case+ normalization_decompose(data, text, scope) of
+    case+ expansion of
     | ~ExpansionRejected(error) => CannotNormalize(error)
     | ~ExpandedText(expanded) =>
         case+ normalization_order(data, expanded) of
         | ~OrderRejected(error) => CannotNormalize(error)
-        | ~OrderedText(ordered) => NormalizedText(normalization_compose(data, ordered))
+        | ~OrderedText(ordered) => NormalizedText(finished(data, ordered, form))
 
 implement normalization_apply(data, text, form) =
-    case+ form of
-    | NFC() => composed(data, text, CanonicalScope())
-    | NFD() => decomposed(data, text, CanonicalScope())
-    | NFKC() => composed(data, text, CompatibilityScope())
-    | NFKD() => decomposed(data, text, CompatibilityScope())
+    normalized(data, normalization_decompose(data, text, scope_of(form)), form)
+
+implement normalization_apply_range(data, text, start, finish, form) =
+    normalized(data, normalization_decompose_range(data, text, start, finish, scope_of(form)), form)

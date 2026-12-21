@@ -13,17 +13,17 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/utf8/utf8.sats"
 
 (* Raw property codes are decoded here, once, at the data boundary. *)
-fn east_of(code: int):<> bool =
+fn east_of(code: PropertyValue(5)):<> bool =
     case+ code of
     | 3 => true
     | 4 => true
     | 5 => true
     | _ => false
 
-fn facts_of(width: int, gc: int, ep: bool):<> LineFacts =
+fn facts_of(width: PropertyValue(5), gc: PropertyValue(6), ep: bool):<> LineFacts =
     @{east = east_of(width), initial = gc = 16, final = gc = 17, potential = gc = 0 andalso ep}
 
-fn resolved(k: LineClass, gc: int):<> LineClass =
+fn resolved(k: LineClass, gc: PropertyValue(6)):<> LineClass =
     case+ k of
     | LXX() => LAL()
     | LAI() => LAL()
@@ -77,9 +77,9 @@ fn resolved(k: LineClass, gc: int):<> LineClass =
     | LMissing() => k
 
 implement line_source_token(map, width, category, emoji, cp) = let
-    val kind = line_class_of(property_value(map, cp))
-    val gc = property_value(category, cp)
-    val facts = facts_of(property_value(width, cp), gc, unicode_pictographic(emoji, cp))
+    val kind = line_class_of(property_value_of(map, cp))
+    val gc = property_value_of(category, cp)
+    val facts = facts_of(property_value_of(width, cp), gc, unicode_pictographic(emoji, cp))
 in
     @{kind = resolved(kind, gc), cp = cp, facts = facts, zwj = line_is_zwj(kind)}
 end

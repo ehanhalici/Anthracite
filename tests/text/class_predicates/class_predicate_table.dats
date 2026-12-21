@@ -202,7 +202,7 @@ fun line_table{c:nat}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
         line_table(c - 1, line_row(50, k, acc + bad))
     end
 
-fun line_inverse{c:nat}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
+fun line_inverse{c:nat | c <= 49}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
     if c = 0 then
         acc
     else let
@@ -403,7 +403,7 @@ fun bidi_table{c:nat}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
         bidi_table(c - 1, bidi_row(17, k, acc + bad))
     end
 
-fun bidi_inverse{c:nat}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
+fun bidi_inverse{c:nat | c <= 23}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
     if c = 0 then
         acc
     else let

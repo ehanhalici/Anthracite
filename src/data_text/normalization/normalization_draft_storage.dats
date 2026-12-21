@@ -5,6 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -12,7 +13,7 @@ staload "data_text/normalization/normalization_row.sats"
 (* The capacities cover n rows and m mapping words by construction (the draft type),
    so a row or word whose index is below its count is read and written proven; an
    index outside the counts sets the invalid flag instead of touching memory. A row is read
-   through the row gate (normalization_row_fields): stored words outside the range of a field are
+   through the row gate (normalization_row_read): stored words outside the range of a field are
    no row, which sets the flag the same way (the writes below store only rows of that type). *)
 fn read_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     rows: !BufN(c),
@@ -41,22 +42,19 @@ fn write_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     end else
         false
 
-(* The mapping word at k (a scalar value, never negative in a draft the parser makes); ~1 when k
-   names no word or the stored word is negative. *)
+(* The mapping word at k (always a scalar in a draft the parser makes); ~1 when k names no word or
+   the stored word is no scalar. *)
 fn read_word{d,m:nat | 4 * m <= d; d <= SZ_MAX}{k:int}(
     maps: !BufN(d),
     m: int(m),
     k: int(k)
-):<> [v:int | v >= ~1] int(v) =
+):<> UnicodeScalarRead =
     if k < 0 then
         ~1
     else if k >= m then
         ~1
-    else let
-        val v = bufn_get32(maps, k)
-    in
-        if v >= 0 then v else ~1
-    end
+    else
+        normalization_scalar_word(maps, k)
 
 implement normalization_draft_valid(draft) = let
     val+ NormalizationDraft(rows, maps, n, m, bad) = draft

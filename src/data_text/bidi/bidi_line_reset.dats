@@ -21,7 +21,7 @@ datatype LineTail =
 fn reset_space{w:nat}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i),
-    base: int,
+    base: BidiBase,
     tail: LineTail
 ):<!wrt> void =
     case+ tail of
@@ -31,7 +31,7 @@ fn reset_space{w:nat}{i:nat | i < w}(
 fn reset_one{w:nat}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i),
-    base: int,
+    base: BidiBase,
     tail: LineTail
 ):<!wrt> LineTail = let
     val kind = bidi_original_at(work, i)
@@ -55,7 +55,7 @@ end
 fun reset{w:nat}{i:nat | i <= w} .<i>. (
     i: int(i),
     work: !BidiWorkOf(w),
-    base: int,
+    base: BidiBase,
     tail: LineTail
 ):<!wrt> void =
     if i = 0 then

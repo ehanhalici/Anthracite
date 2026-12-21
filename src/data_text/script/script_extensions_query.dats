@@ -5,7 +5,7 @@
 fn search{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}{l:addr}(
     rows: !ScriptExtensionRows(l, n, m),
     count: int(n),
-    cp: int
+    cp: UnicodeScalar
 ):<1> [i:int | ~1 <= i; i < n] int(i) = let
     stadef fit = lam (k: int) => ROWS_HELD(k, n)
 
@@ -34,7 +34,7 @@ end
 fn set_of{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX; m <= SCRIPT_EXTENSIONS_TAGS_MAX}{l:addr}(
     rows: !ScriptExtensionRows(l, n, m),
     count: int(n),
-    cp: int,
+    cp: UnicodeScalar,
     code: ScriptCode
 ):<1> ScriptSet = let
     val index = script_extensions_index{n,m}(rows, count, cp)
@@ -53,40 +53,35 @@ implement script_extensions_index{n,m}(rows, count, cp) = search{n,m}(rows, coun
 implement script_set(extensions, scripts, cp) = let
     val+ ScriptExtensions{n,m}(rows, tags, count, total) = extensions
 in
-    set_of{n,m}(rows, count, cp, @{code = property_value(scripts, cp)})
+    set_of{n,m}(rows, count, cp, @{code = property_value_of(scripts, cp)})
 end
 
-(* The set is a caller's record: its span is compared with the m tags once, then the member
-   index with the span, so the tag read is at a proven index. *)
-fn explicit_at{m:nat | m <= SCRIPT_EXTENSIONS_TAGS_MAX}{o,s,a:int}{l:addr}(
+(* The set does not name its table: its span is compared with the m tags once, so the tag of a
+   member is read at a proven index. *)
+fn explicit_at{m:nat | m <= SCRIPT_EXTENSIONS_TAGS_MAX}{o,s,a:nat | a < s}{l:addr}(
     tags: !ScriptTags(l, m),
     total: int(m),
     offset: int(o),
     size: int(s),
     at: int(a)
 ):<> ScriptCode =
-    if offset < 0 then
-        @{code = 0}
-    else if size > total - offset then
-        @{code = 0}
-    else if at < 0 then
-        @{code = 0}
-    else if at >= size then
+    if size > total - offset then
         @{code = 0}
     else
         @{code = ext_tag(tags, offset + at)}
 
 implement script_set_at(extensions, set, index) = let
     val+ ScriptExtensions(rows, tags, count, total) = extensions
+    val size = set.count
 in
     if index < 0 then
         @{code = 0}
-    else if index >= set.count then
+    else if index >= size then
         @{code = 0}
     else
         case+ set.kind of
         | ScriptSingleton() => set.script
-        | ScriptExplicitSet() => explicit_at(tags, total, set.offset, set.count, index)
+        | ScriptExplicitSet() => explicit_at(tags, total, set.offset, size, index)
 end
 
 (* Tags at..at+left-1 of the table: one of them is code. *)
@@ -94,7 +89,7 @@ fun span_contains{m,o,s:nat | o + s <= m; m <= SCRIPT_EXTENSIONS_TAGS_MAX}{l:add
     left: int(s),
     tags: !ScriptTags(l, m),
     at: int(o),
-    code: int
+    code: ScriptValue
 ):<> bool =
     if left = 0 then
         false
@@ -107,28 +102,22 @@ fun span_contains{m,o,s:nat | o + s <= m; m <= SCRIPT_EXTENSIONS_TAGS_MAX}{l:add
 (* Members 0..size-1 of an explicit set: a span outside the m tags reads code 0 for every
    member (as script_set_at does), so the span is compared with the table once. A singleton's
    members are all its script (script_set_contains below). *)
-fn explicit_contains{m:nat | m <= SCRIPT_EXTENSIONS_TAGS_MAX}{o:int}{s:pos}{l:addr}(
+fn explicit_contains{m:nat | m <= SCRIPT_EXTENSIONS_TAGS_MAX}{o:nat}{s:pos}{l:addr}(
     tags: !ScriptTags(l, m),
     total: int(m),
     offset: int(o),
     size: int(s),
-    code: int
+    code: ScriptValue
 ):<> bool =
-    if offset < 0 then
-        code = 0
-    else if size > total - offset then
+    if size > total - offset then
         code = 0
     else
         span_contains(size, tags, offset, code)
 
 implement script_set_contains(extensions, set, code) = let
     val+ ScriptExtensions(rows, tags, count, total) = extensions
-    val size = set.count
 in
-    if size <= 0 then
-        false
-    else
-        case+ set.kind of
-        | ScriptSingleton() => set.script.code = code.code
-        | ScriptExplicitSet() => explicit_contains(tags, total, set.offset, size, code.code)
+    case+ set.kind of
+    | ScriptSingleton() => set.script.code = code.code
+    | ScriptExplicitSet() => explicit_contains(tags, total, set.offset, set.count, code.code)
 end

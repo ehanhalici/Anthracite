@@ -119,15 +119,6 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
             true
     end
 
-(* A value outside 0..1114111 is no scalar, so it is not in the exclusion set. *)
-fn excluded_at{v:int}(mask: !BufN(1114112), cp: int(v)):<1> bool =
-    if cp < 0 then
-        false
-    else if cp < 1114112 then
-        igt(bufn_get(mask, cp), 0)
-    else
-        false
-
 fun apply{n,i:nat | i + n <= SZ_MAX} .<n>. (
     n: int(n),
     draft: !NormalizationDraft,
@@ -147,7 +138,7 @@ fun apply{n,i:nat | i + n <= SZ_MAX} .<n>. (
             depth = row.depth,
             canonical = row.canonical,
             compatibility = row.compatibility,
-            excluded = excluded_at(mask, row.cp)
+            excluded = bufn_get(mask, row.cp) > 0
         }
         val () = normalization_draft_update(draft, i, updated)
     in

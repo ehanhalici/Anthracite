@@ -13,6 +13,7 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun check{n,a:nat} .<n>. (
     n: int(n),

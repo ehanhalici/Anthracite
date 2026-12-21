@@ -15,6 +15,7 @@ staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
 staload "data_text/bidi/bidi_status.sats"
 #include "support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 fun fixture_exhausted(): int = anth_die_int()
 

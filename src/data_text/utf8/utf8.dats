@@ -7,31 +7,35 @@
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
-#include "data_text/private/buf_slot.hats"
 
-fn decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
+fn decode_counted{l,n:nat | l <= UTF8_DECODE_LIMIT; n <= SCALAR_TEXT_LIMIT}(
     source: !Buf,
     length: int(l),
-    m: Utf8MeasureOf(l)
+    count: int(n),
+    errors: [e:nat] int(e)
 ):<1> DecodeResult = let
-    val count = m.count
-    val [a:int] values = alloc(4 * count)
-    val [b:int] starts = alloc(4 * count)
-    val [c:int] ends = alloc(4 * count)
-    val stored = utf8_store(source, length, values, starts, ends, count)
+    val text = scalar_text_make(count, errors)
 in
-    if stored then
-        DecodedText(scalar_text_of(values, starts, ends, count, m.errors))
+    if utf8_store(source, length, text) then
+        DecodedText(text)
     else let
-        val () = bufn_free(values)
-        and () = bufn_free(starts)
-        and () = bufn_free(ends)
+        val () = scalar_dispose(text)
     in
         InvalidTextSpan()
     end
 end
 
-(* The module's one length gate: the two comparisons below are the whole check. *)
+fn decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
+    source: !Buf,
+    length: int(l),
+    m: Utf8MeasureOf(l)
+):<1> DecodeResult =
+    if m.count > SCALAR_TEXT_MAX_COUNT then
+        InvalidTextSpan()
+    else
+        decode_counted(source, length, m.count, m.errors)
+
+(* The module's one length gate: the two comparisons below and the count's are the whole check. *)
 implement text_decode(source, length) =
     if length > buf_len(source) then
         InvalidTextSpan()

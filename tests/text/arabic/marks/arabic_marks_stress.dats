@@ -1,5 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "support/test_errors.hats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun fill{a,b,c,n,i:nat | 4 * n + 4 * i <= a; 4 * n + 4 * i <= b; 4 * n + 4 * i <= c} .<n>. (
     left: int(n),

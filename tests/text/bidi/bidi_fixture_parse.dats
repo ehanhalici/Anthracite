@@ -11,6 +11,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 #include "support/test_text_scan.hats"
+#include "./../../support/test_scalar_text.hats"
 
 fun fixture_parse_exhausted(): int = anth_die_int()
 

@@ -1,3 +1,4 @@
+staload "data_text/unicode/unicode_scalar.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 
@@ -56,6 +57,10 @@ datatype LineClass =
     | LGL
     | LMissing
 
+(* The stored code of a class, the property table's code: 0..48, or ~1 for LMissing (context, never
+   a scalar). line_class_of and line_class_code are inverse on it. *)
+typedef LineClassCode = [c:int | ~1 <= c; c <= 48] int(c)
+
 datatype LineDecision =
       LinePending
     | LineForbidden
@@ -74,11 +79,12 @@ typedef LineFacts = @{
     potential = bool
 }
 
-(* The source scalar of a token is kept beside it in the token columns (line_tokens_source), where
+(* cp is the token's scalar, ~1 for the missing token (context, no scalar). The source scalar of a
+   token is kept beside it in the token columns (line_tokens_source), where
    its range is a type. *)
 typedef LineToken = @{
     kind = LineClass,
-    cp = int,
+    cp = UnicodeScalarRead,
     facts = LineFacts,
     zwj = bool
 }
@@ -106,20 +112,16 @@ typedef LineContext = @{
     state = LineState
 }
 
-(* cap tokens (a word column is a size, so 4*cap <= SZ_MAX): the three word columns hold 4*cap
-   bytes and the join flags cap bytes, checked once when the tokens are made; the sources are the
-   scalar positions of the tokens, at most cap by their element type; count (<= cap) is the number
+(* cap tokens (4*cap <= SZ_MAX): the class codes, the scalars and the sources (the scalar positions
+   of the tokens, at most cap) are typed columns, so a stored token reads back in its ranges with
+   no check; the fact flags hold 4*cap bytes and the join flags cap bytes; count (<= cap) is the number
    of tokens written. Every put and mark below cap is proven. *)
 datavtype LineTokensOf(cap:int) =
-    {a,b,c,e:nat |
-        4 * cap <= SZ_MAX;
-        4 * cap <= a;
-        4 * cap <= b;
-        4 * cap <= c;
-        cap <= e
-    }{l:addr}{n:nat | n <= cap} LineTokensOf(cap) of (
-        BufN(a),
-        BufN(b),
+    {c,e:nat | 4 * cap <= SZ_MAX; 4 * cap <= c; cap <= e}{lk,lp,l:addr}{n:nat |
+        n <= cap
+    } LineTokensOf(cap) of (
+        arrayptr(LineClassCode, lk, cap),
+        arrayptr(UnicodeScalarRead, lp, cap),
         BufN(c),
         arrayptr(natLte(cap), l, cap),
         BufN(e),
@@ -136,8 +138,7 @@ datavtype LineBreakMapOf(n:int) =
 
 vtypedef LineBreakMap = [n:nat] LineBreakMapOf(n)
 
-fun line_class_of(code: int):<> LineClass
-(* The stored code of a class: 0..48, or ~1 for LMissing (context, never a scalar). *)
-fun line_class_code(kind: LineClass):<> [c:int | c >= ~1; c <= 48] int(c)
+fun line_class_of(code: LineClassCode):<> LineClass
+fun line_class_code(kind: LineClass):<> LineClassCode
 fun line_break_code(boundary: LineBreak):<> [c:nat | c <= 2] int(c)
 fun line_finalize(decision: LineDecision):<> LineBreak

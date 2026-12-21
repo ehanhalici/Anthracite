@@ -26,7 +26,7 @@ fn text_find_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),
     endpos: int(len),
-    value: int
+    value: natLt(256)
 ):<1> [q:int | p <= q; q <= len] int(q)
 (* The first position at or after p that is not blank (space, tab, CR), else endpos. *)
 fn text_skip_span{len,p:nat | p <= len}(

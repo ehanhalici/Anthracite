@@ -1,3 +1,4 @@
+staload "data_text/unicode/unicode_scalar.sats"
 staload "foundation/arith.sats"
 staload "data_text/line_break/line_types.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -9,7 +10,7 @@ fun line_source_token(
     width: !PropertyMap(5),
     category: !PropertyMap(6),
     emoji: !UnicodeDb,
-    cp: int
+    cp: UnicodeScalar
 ):<1> LineToken
 fun line_unbound_mark(token: LineToken):<> LineToken
 (* The tokens of a text of k scalars; its value column is a size, so 4 * k <= SZ_MAX. *)

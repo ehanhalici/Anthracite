@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "effect/need.sats"
 
@@ -10,4 +11,5 @@ fun NormRanges():<> NormalizationError
 fun NormGraph():<> NormalizationError
 fun NormSource():<> NormalizationError
 fun NormLength():<> NormalizationError
-fun NormInternal(code: int):<> NormalizationError
+(* The scalar count of the text that could not be ordered. *)
+fun NormInternal(count: Nat):<> NormalizationError

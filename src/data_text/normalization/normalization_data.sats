@@ -1,67 +1,59 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 
-(* Takes a table whose header is valid, copies its words once into the typed word array, appends
-   the dense row index and indexes it, and makes the row array (r default rows, filled by
-   normalization_structure_valid); rejected (and freed) when a header count is negative
-   (NormHeader) or the counts do not fit the buffer (NormLength). *)
-fun normalization_data_open(bytes: Buf, header: NormalizationHeader):<1> NormalizationLoad
-fun normalization_header(data: !NormalizationData):<> NormalizationHeader
-(* The row and pair counts the table was opened with (the header's, proven natural). *)
-fn normalization_row_total(data: !NormalizationData):<> [r:nat | r <= SZ_MAX] int(r)
-fn normalization_pair_total(data: !NormalizationData):<> [p:nat | p <= SZ_MAX] int(p)
+(* The table of the parsed arrays, with its dense row index and composition guard. *)
+fun normalization_data_make{r,m,p:nat | r <= SZ_MAX; m <= SZ_MAX; p <= SZ_MAX}{lr,lm,lp:addr}(
+    rows: arrayptr(NormalizationRowOf(m), lr, r),
+    mappings: arrayptr(UnicodeScalar, lm, m),
+    pairs: arrayptr(NormalizationPair, lp, p),
+    expansion: NormExpansion,
+    r: int(r),
+    m: int(m),
+    p: int(p)
+):<1> NormalizationDataOf(m)
+fun normalization_expansion_limit(data: !NormalizationData):<> NormExpansion
 (* The row of scalar cp: the table's row, or the leaf row when the table has none. *)
-fun normalization_info_of{v:int}(data: !NormalizationData, cp: int(v)):<1> NormalizationRow
+fun normalization_info_of{m:nat}(
+    data: !NormalizationDataOf(m),
+    cp: UnicodeScalar
+):<1> NormalizationRowOf(m)
 
 (* The fields of scalar cp's row the engine reads, as the row has them. *)
-typedef NormalizationEntry = @{
+typedef NormalizationEntryOf(m:int) = [o,c:nat | o + c <= m] @{
     ccc = NormCcc,
     kind = DecompositionKind,
-    offset = Sz,
-    count = Sz,
+    offset = int(o),
+    count = int(c),
     canonical = NormCount,
     compatibility = NormCount
 }
 
-fun normalization_entry_of{v:int}(data: !NormalizationData, cp: int(v)):<1> NormalizationEntry
-(* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)
-fun normalization_row_at{k:int}(
-    data: !NormalizationData,
-    i: int(k)
-):<!wrt> @(bool, NormalizationRow)
-(* Mapping word index (a scalar, never negative in a valid table); ~1 when index is outside
-   [0, mappings) or the stored word is negative. *)
-fn normalization_mapping_read{k:int}(
-    data: !NormalizationData,
-    index: int(k)
-):<> [v:int | v >= ~1] int(v)
-
-typedef NormalizationPair = @{
-    left = I32,
-    right = I32,
-    composite = I32
-}
-
-(* Pair i (left, right, composite); @(false, _) when i is outside [0, pairs). *)
-fun normalization_pair_at{k:int}(data: !NormalizationData, i: int(k)):<> @(bool, NormalizationPair)
-(* Writes the n mapping words from word offset to stack words q..q+n-1, the last
-   word first; false (nothing written) when the span is outside the mapping table. *)
-fun normalization_push_mapping{c,sw,q,n:nat | 4 * sw <= c; q + n <= sw}(
-    data: !NormalizationData,
-    stack: !BufN(c),
+fun normalization_entry_of{m:nat}(
+    data: !NormalizationDataOf(m),
+    cp: UnicodeScalar
+):<1> NormalizationEntryOf(m)
+fun normalization_mapping_at{m,i:nat | i < m}(
+    data: !NormalizationDataOf(m),
+    index: int(i)
+):<> UnicodeScalar
+(* Writes the n mapping words from word offset to stack entries q..q+n-1, the last word first. *)
+fun normalization_push_mapping{m,o,n:nat | o + n <= m}{sw,q:nat | q + n <= sw}{ls:addr}(
+    data: !NormalizationDataOf(m),
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     q: int(q),
     n: int(n),
-    offset: Sz
-):<!wrt> bool
+    offset: int(o)
+):<!wrt> void
 (* The composite of the pair (Hangul or table); ~1 when the pair does not compose. *)
-fn normalization_compose_pair_of{l,r:int}(
+fn normalization_compose_pair_of(
     data: !NormalizationData,
-    left: int(l),
-    right: int(r)
-):<1> [c:int | c >= ~1] int(c)
+    left: UnicodeScalar,
+    right: UnicodeScalar
+):<1> UnicodeScalarRead
 fun normalization_dispose(data: NormalizationData):<1> void
 (* Contract check: the dense row index equals the binary search below UNICODE_DENSE_SCALARS. *)
 fun normalization_dense_match(data: !NormalizationData):<1> bool

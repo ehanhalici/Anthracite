@@ -5,6 +5,9 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "airlock.sats"
+staload "data_text/unicode/unicode_scalar.sats"
+staload "data_text/utf8/utf8.sats"
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
 staload "data_text/normalization/normalization_types.sats"
@@ -36,63 +39,55 @@ implement normalization_expansion_action(kind, scope, hangul_count) =
    exceeded). A flat pair: no allocation per step. *)
 typedef ExpandStep(sw:int,t:int) = [p,o:int | ~1 <= p; p <= sw; 0 <= o; o <= t] @(int(p), int(o))
 
-(* One output record: the output index is below t, so its three column words are proven. *)
-fn emit{t,o:nat | o < t; t <= NORMALIZATION_EXPANDED_BOUND}(
-    cp: int,
+(* The scalar is written at output when the text has room for it. *)
+fn emit_step{sw:nat}{t,p,o:nat | p <= sw; o <= t}(
+    cp: UnicodeScalar,
     span: SourceSpan,
-    cols: !ScalarCols(t),
-    output: int(o)
-):<!wrt> [r:nat | r <= t] int(r) = let
-    val+ ScalarCols(values, starts, ends) = cols
-    val () = bufn_set32(values, output, cp)
-    val () = bufn_set32(starts, output, span.start)
-    val () = bufn_set32(ends, output, span.finish)
-in
-    output + 1
-end
-
-fn emit_step{sw:nat}{t,p,o:nat | p <= sw; o <= t; t <= NORMALIZATION_EXPANDED_BOUND}(
-    cp: int,
-    span: SourceSpan,
-    cols: !ScalarCols(t),
-    t: int(t),
+    text: !ScalarTextOf(t),
     p: int(p),
     output: int(o)
 ):<!wrt> ExpandStep(sw, t) =
-    if output < t then let
-        val next = emit(cp, span, cols, output)
+    if output < scalar_count(text) then let
+        val () = scalar_put_at(text, output, cp, span.start, span.finish)
     in
-        @(p, next)
+        @(p, output + 1)
     end else
         @(~1, output)
 
 (* The entry's n mapping words go onto the stack above q (the last word first). *)
 fn push_span
     {t:nat}
-    {c,sw,q,o:nat | 4 * sw <= c; sw <= NORMALIZATION_WORK_BOUND + 1; q <= sw; o <= t}
+    {m:nat}
+    {sw,q,o:nat | sw <= NORMALIZATION_WORK_BOUND + 1; q <= sw; o <= t}
+    {ls:addr}
 (
-    data: !NormalizationData,
-    stack: !BufN(c),
+    data: !NormalizationDataOf(m),
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     q: int(q),
-    entry: NormalizationEntry,
+    entry: NormalizationEntryOf(m),
     output: int(o)
 ):<!wrt> ExpandStep(sw, t) = let
     val n = entry.count
+    val offset = entry.offset
 in
     if n > sw - q then
         @(~1, output)
-    else if normalization_push_mapping(data, stack, sw, q, n, entry.offset) then
+    else let
+        val () = normalization_push_mapping(data, stack, sw, q, n, offset)
+    in
         @(q + n, output)
-    else
-        @(~1, output)
+    end
 end
 
-fn push_hangul
-    {t:nat}
-    {c,sw,q,o:nat | 4 * sw <= c; sw <= NORMALIZATION_WORK_BOUND + 1; q <= sw; o <= t}
-(
-    stack: !BufN(c),
+fn stack_put{sw,q:nat | q < sw}{ls:addr}(
+    stack: !arrayptr(UnicodeScalar, ls, sw),
+    q: int(q),
+    cp: UnicodeScalar
+):<!wrt> void = arrayptr_set_at<UnicodeScalar>(stack, g1int2uint_int_size(q), cp)
+
+fn push_hangul{t:nat}{sw,q,o:nat | sw <= NORMALIZATION_WORK_BOUND + 1; q <= sw; o <= t}{ls:addr}(
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     q: int(q),
     parts: HangulParts,
@@ -100,9 +95,9 @@ fn push_hangul
 ):<!wrt> ExpandStep(sw, t) =
     if parts.count = 3 then (
         if q + 3 <= sw then let
-            val () = bufn_set32(stack, q, parts.third)
-            val () = bufn_set32(stack, q + 1, parts.second)
-            val () = bufn_set32(stack, q + 2, parts.first)
+            val () = stack_put(stack, q, parts.third)
+            val () = stack_put(stack, q + 1, parts.second)
+            val () = stack_put(stack, q + 2, parts.first)
         in
             @(q + 3, output)
         end else
@@ -110,63 +105,51 @@ fn push_hangul
     ) else if parts.count <> 2 then
         @(~1, output)
     else if q + 2 <= sw then let
-        val () = bufn_set32(stack, q, parts.second)
-        val () = bufn_set32(stack, q + 1, parts.first)
+        val () = stack_put(stack, q, parts.second)
+        val () = stack_put(stack, q + 1, parts.first)
     in
         @(q + 2, output)
     end else
         @(~1, output)
 
 fn expand_one
-    {t,c,sw,p,o:nat |
-        4 * sw <= c;
-        sw <= NORMALIZATION_WORK_BOUND + 1;
-        1 <= p;
-        p <= sw;
-        o <= t;
-        t <= NORMALIZATION_EXPANDED_BOUND
-    }
+    {m:nat}
+    {t,sw,p,o:nat | sw <= NORMALIZATION_WORK_BOUND + 1; 1 <= p; p <= sw; o <= t}
+    {ls:addr}
 (
-    data: !NormalizationData,
+    data: !NormalizationDataOf(m),
     scope: DecompositionScope,
     span: SourceSpan,
-    cols: !ScalarCols(t),
-    t: int(t),
-    stack: !BufN(c),
+    text: !ScalarTextOf(t),
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     p: int(p),
     output: int(o)
 ):<1> ExpandStep(sw, t) = let
-    val cp = bufn_get32(stack, p - 1)
+    val cp = arrayptr_get_at<UnicodeScalar>(stack, g1int2uint_int_size(p - 1))
     val parts = normalization_hangul_parts_of(cp)
-    val entry = normalization_entry_of(data, cp)
+    val entry = normalization_entry_of{m}(data, cp)
 in
     case+ normalization_expansion_action(entry.kind, scope, parts.count) of
-    | EmitScalar() => emit_step{sw}(cp, span, cols, t, p - 1, output)
+    | EmitScalar() => emit_step{sw}(cp, span, text, p - 1, output)
     | ExpandHangul() => push_hangul{t}(stack, sw, p - 1, parts, output)
-    | ExpandMapping() => push_span{t}(data, stack, sw, p - 1, entry, output)
+    | ExpandMapping() => push_span{t}{m}(data, stack, sw, p - 1, entry, output)
 end
 
 (* The walk descends on its work budget; an exhausted budget is the typed rejection ~1, never
    the output index reached so far. *)
 fun expand
     {b:nat}
-    {t,c,sw,p,o:nat |
-        4 * sw <= c;
-        sw <= NORMALIZATION_WORK_BOUND + 1;
-        p <= sw;
-        o <= t;
-        t <= NORMALIZATION_EXPANDED_BOUND
-    }
+    {m,t,sw,p,o:nat | sw <= NORMALIZATION_WORK_BOUND + 1; p <= sw; o <= t}
+    {ls:addr}
     .<b>.
 (
     budget: Budget(b),
-    data: !NormalizationData,
+    data: !NormalizationDataOf(m),
     scope: DecompositionScope,
     span: SourceSpan,
-    cols: !ScalarCols(t),
-    t: int(t),
-    stack: !BufN(c),
+    text: !ScalarTextOf(t),
+    stack: !arrayptr(UnicodeScalar, ls, sw),
     sw: int(sw),
     p: int(p),
     output: int(o)
@@ -177,27 +160,16 @@ fun expand
     else if budget_left(budget) = 0 then
         ~1
     else let
-        val @(q, next) = expand_one(data, scope, span, cols, t, stack, sw, p, output)
+        val @(q, next) = expand_one(data, scope, span, text, stack, sw, p, output)
     in
         if q < 0 then
             ~1
         else
-            expand(budget_spend(budget), data, scope, span, cols, t, stack, sw, q, next)
+            expand(budget_spend(budget), data, scope, span, text, stack, sw, q, next)
     end
 
-implement normalization_expand_scalar(data, scope, cp, span, cols, t, stack, sw, output) = let
-    val () = bufn_set32(stack, 0, cp)
+implement normalization_expand_scalar(data, scope, cp, span, text, stack, sw, output) = let
+    val () = stack_put(stack, 0, cp)
 in
-    expand(
-        budget_make(NORMALIZATION_EXPAND_BUDGET),
-        data,
-        scope,
-        span,
-        cols,
-        t,
-        stack,
-        sw,
-        1,
-        output
-    )
+    expand(budget_make(NORMALIZATION_EXPAND_BUDGET), data, scope, span, text, stack, sw, 1, output)
 end

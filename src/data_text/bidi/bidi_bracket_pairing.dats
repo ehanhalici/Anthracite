@@ -8,6 +8,7 @@ staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
@@ -20,7 +21,7 @@ staload "data_text/bidi/bidi_bracket_pairs.sats"
 stadef BRACKET_STACK = 63
 
 typedef StackSlot(s:int) = @{
-    closer = int,
+    closer = UnicodeScalar,
     at = Ix(s)
 }
 
@@ -49,7 +50,7 @@ fun clear_pairs{s,m,i:nat | i + m <= s; s <= SZ_MAX} .<m>. (
 fun find_close{s:nat}{m:nat | m <= BRACKET_STACK} .<m>. (
     m: int(m),
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
-    cp: int
+    cp: UnicodeScalar
 ):<> [at:int | ~1 <= at; at < m] int(at) =
     if m = 0 then
         ~1
@@ -76,7 +77,7 @@ fn push_open{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
 fn close_pair{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     pairs: !arrayptr(PosOf(s), s),
-    cp: int,
+    cp: UnicodeScalar,
     i: int(i),
     depth: int(d)
 ):<1> PairStep = let
@@ -97,7 +98,7 @@ fn step{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     pairs: !arrayptr(PosOf(s), s),
     info: BracketInfo,
-    cp: int,
+    cp: UnicodeScalar,
     i: int(i),
     depth: int(d)
 ):<1> PairStep =

@@ -1,5 +1,6 @@
 #include "font/native/text/native_pipeline_test.hats"
 #include "support/test_errors.hats"
+#include "./../../../support/test_scalar_text.hats"
 
 fun view_ok{k:nat}(view: !ScalarTextOf(k)): bool =
     ieq(scalar_count(view), 1)

@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/script/script_data_types.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
@@ -41,29 +42,26 @@ fun script_items_fill{m,n,k,s,f:nat | s <= f; f <= m}(
     finish: int(f),
     code: ScriptCode
 ):<!wrt> void
-fun script_items_pair{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
-    rows: !BufN(c),
-    total: int(n),
+fun script_items_pair{m,n,k,i,d:nat | i < m; d <= i}(
+    brackets: !BidiBracketsOf(n),
     w: !ScriptItemsWorkspace(m, n, k),
-    m: int(m),
-    cp: int,
+    cp: UnicodeScalar,
     index: int(i),
     depth: int(d)
-):<1> ScriptPair(i)
+):<1> ScriptPair(m, i)
 fun script_items_pair_set{m,n,k,i,s:nat | s <= i; i < m}(
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
-    pair: ScriptPair(i),
+    pair: ScriptPair(m, i),
     start: int(s),
     index: int(i)
 ):<> ScriptSet
 fun script_items_pair_reset{m,n,k:nat}(w: !ScriptItemsWorkspace(m, n, k), total: int(n)):<!wrt> void
-fun script_items_walk{m,n,k,c:nat | m <= SZ_MAX; 12 * n <= c}(
+fun script_items_walk{m,n,k:nat | m <= SZ_MAX}(
     data: !ScriptData,
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
-    rows: !BufN(c),
-    total: int(n),
+    brackets: !BidiBracketsOf(n),
     w: !ScriptItemsWorkspace(m, n, k),
     m: int(m),
     k: int(k),

@@ -87,7 +87,7 @@ fun span_end{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i <= total
     output: !arrayptr(Ix(f), f),
     i: int(i),
     total: int(total),
-    level: int
+    level: BidiLevel
 ):<!wrt> [j:int | i <= j; j <= total] int(j) =
     if i >= total then
         i
@@ -101,7 +101,7 @@ fn reverse_group{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i < to
     output: !arrayptr(Ix(f), f),
     i: int(i),
     total: int(total),
-    level: int
+    level: BidiLevel
 ):<!wrt> [j:int | i < j; j <= total] int(j) = let
     val finish = span_end(work, output, i + 1, total, level)
     val () = reverse((finish - i) / 2, output, i, finish - 1)
@@ -114,7 +114,7 @@ fun reorder_level{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i <= 
     output: !arrayptr(Ix(f), f),
     i: int(i),
     total: int(total),
-    level: int
+    level: BidiLevel
 ):<!wrt> void =
     if i >= total then
         ()

@@ -8,6 +8,7 @@ staload "mem.sats"
 staload "data_text/source/text_source.sats"
 staload "foundation/arith.sats"
 staload "data_text/source/text_fields.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
@@ -16,7 +17,7 @@ staload "data_text/normalization/normalization_row.sats"
 
 (* Append one mapping word: the column grows to hold word m (4 * m + 4 bytes; 4 * m is within the
    old capacity, so the request fits an int), and the store is proven. *)
-fn append_word(columns: !DraftColumns, cp: int):<1> void =
+fn append_word(columns: !DraftColumns, cp: UnicodeScalar):<1> void =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val () = bufn_reserve(maps, 4 * m + 4)
@@ -37,7 +38,7 @@ fn mapping_total(columns: !DraftColumns):<> [m:nat | m <= SZ_MAX] int(m) =
         end
 
 (* True iff cp follows the scalar of the last row (any cp follows no row). *)
-fn after_last(columns: !DraftColumns, cp: int):<> bool =
+fn after_last(columns: !DraftColumns, cp: UnicodeScalar):<> bool =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val ordered = (
@@ -75,7 +76,11 @@ fun mapping_values{len,p:nat | p <= len} .<len-p>. (
     else let
         val @(cp, next) = text_hex_span(source, p, len)
     in
-        if not(normalization_scalar_valid(cp)) then
+        if cp < 0 then
+            false
+        else if cp > UNICODE_MAX_SCALAR then
+            false
+        else if not(normalization_scalar_valid(cp)) then
             false
         else if next <= p then
             false
@@ -104,13 +109,11 @@ fn store_row(columns: !DraftColumns, row: NormalizationRow):<1> bool =
     end
 
 (* A mapped row has at least one scalar; the mapping words are appended before the row is
-   checked, as a rejected row ends the draft anyway. The row is built by the row gate
-   (normalization_row_fields): a value outside the range of its field rejects the row like any
-   other malformed one. *)
+   checked, as a rejected row ends the draft anyway. *)
 fn emit_mapping{p,e:nat | p <= e}(
     source: !Buf,
     columns: !DraftColumns,
-    cp: I32,
+    cp: UnicodeScalar,
     ccc: NormCcc,
     start: int(p),
     finish: int(e)
@@ -130,24 +133,26 @@ in
             else
                 1
         ): [u:nat | u <= 1] int(u)
-        val parsed = normalization_row_fields(
-            cp,
-            ccc,
-            header.kind,
-            offset,
-            size,
-            0,
-            unmapped,
-            unmapped,
-            false
-        )
     in
-        if normalization_has_mapping(header.kind) andalso size <= 0 then
+        if size < 0 then
             false
-        else if not(parsed.0) then
+        else if normalization_has_mapping(header.kind) andalso size = 0 then
             false
         else
-            store_row(columns, parsed.1)
+            store_row(
+                columns,
+                @{
+                    cp = cp,
+                    ccc = ccc,
+                    kind = header.kind,
+                    offset = offset,
+                    count = size,
+                    depth = 0,
+                    canonical = unmapped,
+                    compatibility = unmapped,
+                    excluded = false
+                }
+            )
     end
 end
 

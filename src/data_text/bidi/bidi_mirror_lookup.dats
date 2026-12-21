@@ -6,44 +6,56 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "data_text/private/text_nat.hats"
+#include "mem_array.hats"
+staload "data_text/unicode/unicode_scalar.sats"
 #include "foundation/sorted_search.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 
-(* The mirror of cp, cp itself when it has none: the rows (cp, mirror) are sorted by cp. *)
-fn search{c,n:nat | 8 * n <= c; c <= SZ_MAX}(rows: !BufN(c), count: int(n), cp: int):<1> int = let
-    stadef fit = lam (k: int) => ROWS_HELD(8 * k, c)
+vtypedef Rows(l:addr,c:int) = arrayptr(MirrorRow, l, c)
 
-    implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
+(* The mirror of cp, cp itself when it has none: the rows are sorted by scalar. *)
+fn search{l:addr}{c,n:nat | n <= c; c <= SZ_MAX}(
+    rows: !Rows(l, c),
+    count: int(n),
+    cp: UnicodeScalar
+):<1> UnicodeScalar = let
+    stadef fit = lam (k: int) => ROWS_HELD(k, c)
+
+    implement bsearch_rows$order<Rows(l,c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
         prval ROWS_HELD() = pf
+        val row = arrayptr_get_at<MirrorRow>(rows, g1int2uint_int_size(i))
     in
-        sorted_order_key(x, bufn_get32(rows, 2 * i))
+        sorted_order_key(x, row.cp)
     end
 
-    val row = bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, count, cp, 0, count)
+    val at = bsearch_rows<Rows(l,c),int(n)><fit> {n}(ROWS_HELD() | rows, count, cp, 0, count)
 in
-    if row >= 0 then
-        bufn_get32(rows, 2 * row + 1)
-    else
+    if at >= 0 then let
+        val row = arrayptr_get_at<MirrorRow>(rows, g1int2uint_int_size(at))
+    in
+        row.mirror
+    end else
         cp
 end
 
-(* cp is a plain int on the face (its callers read it untyped), so the result is read once. *)
-fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel):<1> int =
+implement bidi_mirror_codepoint(data, cp, level) =
     if level % 2 = 0 then
         cp
     else let
-        val+ BidiMirrors(rows, count) = data
+        val+ BidiMirrors(rows, room, count) = data
     in
         search(rows, count, cp)
     end
 
-implement bidi_mirror_codepoint(data, cp, level) =
-    text_nat_of("bidi_mirror_codepoint", mirrored(data, cp, level))
+implement bidi_mirror_count(data) = let
+    val+ BidiMirrors(rows, room, count) = data
+in
+    count
+end
 
 implement bidi_mirrors_dispose(data) = let
-    val+ ~BidiMirrors(rows, count) = data
+    val+ ~BidiMirrors(rows, room, count) = data
 in
-    bufn_free(rows)
+    mem_array_free<MirrorRow>(rows, g1int2uint_int_size(room))
 end

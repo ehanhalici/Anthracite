@@ -12,7 +12,11 @@ datavtype BidiOrderOf(t:int) =
 vtypedef BidiOrder = [t:nat] BidiOrderOf(t)
 
 (* L1 over the scalars 0 <= i < finish of the work. *)
-fun bidi_line_reset{w,f:nat | f <= w}(work: !BidiWorkOf(w), finish: int(f), base: int):<!wrt> void
+fun bidi_line_reset{w,f:nat | f <= w}(
+    work: !BidiWorkOf(w),
+    finish: int(f),
+    base: BidiBase
+):<!wrt> void
 (* L2 over the scalars 0 <= i < finish of the work. *)
 fun bidi_line_order{w,f:nat | f <= w}(work: !BidiWorkOf(w), finish: int(f)):<1> BidiOrder
 (* L2 over the scalars 0 <= i < finish of a work whose position 0 is the scalar start of the
@@ -23,7 +27,7 @@ fun bidi_line_order_from{w,f,s:nat | f <= w; s + f <= SZ_MAX}(
     start: int(s)
 ):<1> BidiOrder
 (* L1 then L2 over the whole work. *)
-fun bidi_line_whole{w:nat}(work: !BidiWorkOf(w), base: int):<1> BidiOrder
+fun bidi_line_whole{w:nat}(work: !BidiWorkOf(w), base: BidiBase):<1> BidiOrder
 fun bidi_order_count{t:nat}(order: !BidiOrderOf(t)):<> int(t)
 (* The document index of visual position i: the stored position plus the line offset. *)
 fun bidi_order_at{t:nat}{i:nat | i < t}(order: !BidiOrderOf(t), i: int(i)):<> [s:nat] int(s)

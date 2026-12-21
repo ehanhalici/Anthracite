@@ -10,6 +10,7 @@ staload "airlock.sats"
 #include "foundation/sorted_search.hats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_db.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 
 implement grapheme_class_of(code) =
     case+ code of
@@ -42,11 +43,11 @@ macdef UNICODE_DB_VERSION = 180000
 (* The most ranges a table of at most SZ_MAX bytes holds: (SZ_MAX - 12) / 12. *)
 macdef UNICODE_DB_MAX_RANGES = 89478484
 
-vtypedef Bounds(l:addr,n:int) = arrayptr(UnicodeBound, l, n)
+vtypedef Bounds(l:addr,n:int) = arrayptr(UnicodeScalar, l, n)
 vtypedef Packs(l:addr,n:int) = arrayptr(UnicodePacked, l, n)
 
-fn bound_at{l:addr}{n,i:nat | i < n}(a: !Bounds(l, n), i: int(i)):<> UnicodeBound =
-    arrayptr_get_at<UnicodeBound>(a, g1int2uint_int_size(i))
+fn bound_at{l:addr}{n,i:nat | i < n}(a: !Bounds(l, n), i: int(i)):<> UnicodeScalar =
+    arrayptr_get_at<UnicodeScalar>(a, g1int2uint_int_size(i))
 
 fn pack_at{l:addr}{n,i:nat | i < n}(a: !Packs(l, n), i: int(i)):<> UnicodePacked =
     arrayptr_get_at<UnicodePacked>(a, g1int2uint_int_size(i))
@@ -92,8 +93,8 @@ fun ranges_load
         else if packed % 16 > 13 then
             false
         else let
-            val () = arrayptr_set_at<UnicodeBound>(starts, g1int2uint_int_size(r), start)
-            val () = arrayptr_set_at<UnicodeBound>(finishes, g1int2uint_int_size(r), finish)
+            val () = arrayptr_set_at<UnicodeScalar>(starts, g1int2uint_int_size(r), start)
+            val () = arrayptr_set_at<UnicodeScalar>(finishes, g1int2uint_int_size(r), finish)
             val () = arrayptr_set_at<UnicodePacked>(packs, g1int2uint_int_size(r), packed)
         in
             ranges_load(raw, count, r + 1, finish + 1, starts, finishes, packs)
@@ -104,7 +105,7 @@ fun ranges_load
 fun dense_span{s:nat | s <= UNICODE_DENSE_SCALARS}{ld:addr} .<UNICODE_DENSE_SCALARS-s>. (
     dense: !Packs(ld, UNICODE_DENSE_SCALARS),
     s: int(s),
-    last: UnicodeBound,
+    last: UnicodeScalar,
     value: UnicodePacked
 ):<!wrt> void =
     if s >= UNICODE_DENSE_SCALARS then
@@ -146,8 +147,8 @@ fn columns_free{n:nat}{ls,lf,lp:addr}(
     packs: Packs(lp, n),
     count: int(n)
 ):<1> void = let
-    val () = mem_array_free<UnicodeBound>(starts, g1int2uint_int_size(count))
-    val () = mem_array_free<UnicodeBound>(finishes, g1int2uint_int_size(count))
+    val () = mem_array_free<UnicodeScalar>(starts, g1int2uint_int_size(count))
+    val () = mem_array_free<UnicodeScalar>(finishes, g1int2uint_int_size(count))
 in
     mem_array_free<UnicodePacked>(packs, g1int2uint_int_size(count))
 end
@@ -157,8 +158,8 @@ fn database{c,n:nat | c <= SZ_MAX; 12 + 12 * n <= c; 0 < n}(
     count: int(n)
 ):<1> UnicodeLoad = let
     val size = g1int2uint_int_size(count)
-    val starts = mem_array_make_elt<UnicodeBound>(size, 0)
-    val finishes = mem_array_make_elt<UnicodeBound>(size, 0)
+    val starts = mem_array_make_elt<UnicodeScalar>(size, 0)
+    val finishes = mem_array_make_elt<UnicodeScalar>(size, 0)
     val packs = mem_array_make_elt<UnicodePacked>(size, 0)
 in
     if ranges_load(raw, count, 0, 0, starts, finishes, packs) then let
@@ -215,7 +216,7 @@ fn lookup{n:nat | n <= SZ_MAX}{ls,lf,lp:addr}(
     starts: !Bounds(ls, n),
     finishes: !Bounds(lf, n),
     packs: !Packs(lp, n),
-    cp: int,
+    cp: UnicodeScalar,
     count: int(n)
 ):<1> UnicodePacked = let
     stadef fit = lam (k: int) => ROWS_HELD(k, n)
@@ -242,16 +243,11 @@ in
     if row >= 0 then pack_at(packs, row) else 0
 end
 
-(* The one lift of a scalar from outside the module (the callers hold plain ints): it only
-   selects the dense slot, every bound below is the comparison that follows it. *)
-fn properties(db: !UnicodeDb, cp: int):<1> UnicodePacked = let
+fn properties(db: !UnicodeDb, cp: UnicodeScalar):<1> UnicodePacked = let
     val+ UnicodeDb(starts, finishes, packs, dense, count) = db
-    val s = airlock_int(cp)
 in
-    if s < 0 then
-        lookup(starts, finishes, packs, cp, count)
-    else if s < UNICODE_DENSE_SCALARS then
-        pack_at(dense, s)
+    if cp < UNICODE_DENSE_SCALARS then
+        pack_at(dense, cp)
     else
         lookup(starts, finishes, packs, cp, count)
 end

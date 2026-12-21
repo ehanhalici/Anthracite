@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -44,14 +45,14 @@ typedef WordStep = @{
     state = WordState
 }
 
-fun word_kind_of(code: int):<> WordKind
+fun word_kind_of(code: PropertyValue(1)):<> WordKind
 fun word_kind_code(kind: WordKind):<> [c:int | c >= ~1; c <= 18] int(c)
 fun word_initial():<> WordState
 fun word_step(
     map: !PropertyMap(1),
     emoji: !UnicodeDb,
     state: WordState,
-    cp: int,
+    cp: UnicodeScalar,
     following: WordKind
 ):<1> WordStep
 fun word_boundaries(map: !PropertyMap(1), emoji: !UnicodeDb, text: !ScalarText):<1> Buf

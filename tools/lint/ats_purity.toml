@@ -265,8 +265,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/native/text" = 2
 "src/data_font/opentype/tables" = 4
 "src/data_text/normalization" = 1
-"src/data_text/unicode" = 2
-"src/data_text/utf8" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
@@ -356,19 +354,12 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text/run" = 5
 "src/data_font/text/span" = 3
 "src/data_image" = 88
-"src/data_text" = 1
-"src/data_text/arabic/joining" = 2
-"src/data_text/arabic/marks" = 13
-"src/data_text/bidi" = 35
-"src/data_text/caret" = 4
-"src/data_text/grapheme" = 3
-"src/data_text/line_break" = 7
-"src/data_text/normalization" = 89
-"src/data_text/script" = 20
-"src/data_text/source" = 3
-"src/data_text/unicode" = 19
-"src/data_text/utf8" = 20
-"src/data_text/word_break" = 3
+"src/data_text/arabic/joining" = 1
+"src/data_text/arabic/marks" = 2
+"src/data_text/caret" = 3
+"src/data_text/grapheme" = 2
+"src/data_text/normalization" = 5
+"src/data_text/unicode" = 1
 "src/foundation" = 63
 "src/ingress" = 22
 "src/os" = 8

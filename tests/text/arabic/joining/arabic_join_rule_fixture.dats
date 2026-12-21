@@ -12,6 +12,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "text/utf8/utf8_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
+#include "./../../../support/test_nat.hats"
 
 fun invalid_fixture(): int = anth_die_int()
 
@@ -26,14 +27,15 @@ fun scalar_of(code: int): int =
     | _ => invalid_fixture()
 
 implement arabic_test_rule_kind(index, i) =
-    arabic_joining_of(
+    arabic_joining_of(test_below(
         if ieq(i, 0) then
             (index / 36)
         else if ieq(i, 1) then
             ((index / 6) % 6)
         else
-            (index % 6)
-    )
+            (index % 6),
+        6
+    ))
 
 fun append_encoded{m,c:nat}(b: &Buf >> Buf, scratch: !BufN(m), count: int(c)): void =
     if count <= bufn_capacity(scratch) then

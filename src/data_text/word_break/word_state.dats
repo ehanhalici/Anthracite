@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
@@ -30,13 +31,18 @@ implement word_kind_of(code) =
     | 15 => WMidNum()
     | 16 => WNumeric()
     | 17 => WExtendNum()
-    | 18 => WSpace()
-    | _ => WOther() (* loader rejects codes above property_domain_max; UCD default *)
+    | _ (* 18 *) => WSpace()
 
 implement word_initial() =
     @{raw = WMissing(), previous = WMissing(), before = WMissing(), regional = WordRegionalEven()}
 
-fn boundary(db: !UnicodeDb, state: WordState, cp: int, k: WordKind, next: WordKind):<1> bool =
+fn boundary(
+    db: !UnicodeDb,
+    state: WordState,
+    cp: UnicodeScalar,
+    k: WordKind,
+    next: WordKind
+):<1> bool =
     if word_is_missing(state.raw) then
         true
     else if word_is_cr(state.raw) andalso word_is_lf(k) then
@@ -72,7 +78,7 @@ fn advance(state: WordState, k: WordKind):<> WordState =
     }
 
 implement word_step(map, db, state, cp, next) = let
-    val k = word_kind_of(property_value(map, cp))
+    val k = word_kind_of(property_value_of(map, cp))
     val stop = boundary(db, state, cp, k, next)
 in
     @{boundary = stop, state = advance(state, k)}

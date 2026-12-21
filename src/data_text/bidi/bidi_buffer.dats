@@ -12,12 +12,12 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "data_text/private/buf_slot.hats"
 
-fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k; k <= SZ_MAX}{n,i:nat | i + n <= t} .<n>. (
+fun fill{t,k,s:nat | s + t <= k; k <= SZ_MAX}{n,i:nat | i + n <= t} .<n>. (
     n: int(n),
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
-    original: !BufN(a),
-    current: !BufN(b),
+    original: !arrayptr(BidiClassByte, t),
+    current: !arrayptr(BidiClassByte, t),
     i: int(i),
     start: int(s),
     size: int(t)
@@ -25,19 +25,13 @@ fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k; k <= SZ_MAX}{n,i:nat | i + 
     if n = 0 then
         ()
     else let
-        val kind = property_value(map, scalar_value_at(text, start + i))
-        val () = bufn_set(original, i, kind)
-        val () = bufn_set(current, i, kind)
+        val code = property_value_of(map, scalar_value_at(text, start + i))
+        val kind = bidi_class_byte(bidi_class_of(code))
+        val () = arrayptr_set_at_gint<BidiClassByte>(original, i, kind)
+        val () = arrayptr_set_at_gint<BidiClassByte>(current, i, kind)
     in
         fill(n - 1, map, text, original, current, i + 1, start, size)
     end
-
-(* A text's scalar count is a size: its constructor states 4 * k <= SZ_MAX (utf8.sats). *)
-fn text_size{k:nat}(text: !ScalarTextOf(k)):<> [k <= SZ_MAX] void = let
-    val+ ScalarText(values, starts, ends, count, errors) = text
-in
-    ()
-end
 
 (* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
 fn make_work{k,s,n:nat | s + n <= k}(
@@ -46,9 +40,9 @@ fn make_work{k,s,n:nat | s + n <= k}(
     start: int(s),
     n: int(n)
 ):<1> BidiWorkOf(n) = let
-    val () = text_size(text)
-    val [a:int] original = alloc(n)
-    val [b:int] current = alloc(n)
+    val count = scalar_count(text) (* its type states the count is a size *)
+    val original = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
+    val current = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
     val [c:int] levels = alloc(n)
     val none: PosOf(n) = ~1
     val matching = mem_array_make_elt<PosOf(n)>(i2sz(n), none)
@@ -70,19 +64,19 @@ end
 implement bidi_original_at(work, i) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bidi_class_of(bufn_get(original, i))
+    bidi_class_of(char2int1(arrayptr_get_at_gint<BidiClassByte>(original, i)))
 end
 
 implement bidi_current_at(work, i) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bidi_class_of(bufn_get(current, i))
+    bidi_class_of(char2int1(arrayptr_get_at_gint<BidiClassByte>(current, i)))
 end
 
 implement bidi_set_class_at(work, i, kind) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bufn_set(current, i, bidi_class_code(kind))
+    arrayptr_set_at_gint<BidiClassByte>(current, i, bidi_class_byte(kind))
 end
 
 implement bidi_level_at(work, i) = let
@@ -95,6 +89,13 @@ implement bidi_set_level_at(work, i, level) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
     bufn_set(levels, i, level)
+end
+
+(* The explicit levels are at most 125 (BidiDepth), so a raised one is below 128: a byte. *)
+implement bidi_raise_level_at(work, i, by) = let
+    val+ BidiWork(original, current, levels, matching, n, start) = work
+in
+    bufn_set(levels, i, bufn_get(levels, i) + by)
 end
 
 implement bidi_match_at{n}{i}(work, i) = let
@@ -114,8 +115,8 @@ end
 
 implement bidi_dispose(work) = let
     val+ ~BidiWork(original, current, levels, matching, n, start) = work
-    val () = bufn_free(original)
-    val () = bufn_free(current)
+    val () = mem_array_free<BidiClassByte>(original, i2sz(n))
+    val () = mem_array_free<BidiClassByte>(current, i2sz(n))
     val () = bufn_free(levels)
 in
     mem_array_free(matching, i2sz(n))

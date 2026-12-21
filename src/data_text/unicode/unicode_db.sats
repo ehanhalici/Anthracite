@@ -1,6 +1,7 @@
 staload "data_text/source/text_source.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 
 datatype GraphemeClass =
     | GOther
@@ -31,13 +32,12 @@ datatype ConjunctClass =
    the conjunct class, bit 6 pictographic), and the packed value of every scalar below
    UNICODE_DENSE_SCALARS. The ranges are in the element types, so a lookup reads them back with
    no check. *)
-typedef UnicodeBound = [s:nat | s <= UNICODE_MAX_SCALAR] int(s)
 typedef UnicodePacked = [p:nat | p < 128] int(p)
 
 datavtype UnicodeDb =
     {n:pos | n <= SZ_MAX}{ls,lf,lp,ld:addr} UnicodeDb of (
-        arrayptr(UnicodeBound, ls, n),
-        arrayptr(UnicodeBound, lf, n),
+        arrayptr(UnicodeScalar, ls, n),
+        arrayptr(UnicodeScalar, lf, n),
         arrayptr(UnicodePacked, lp, n),
         arrayptr(UnicodePacked, ld, UNICODE_DENSE_SCALARS),
         int(n)
@@ -49,10 +49,11 @@ datavtype UnicodeLoad =
 
 fun unicode_load(input: TextFileResult):<1> UnicodeLoad
 fun unicode_dispose(db: UnicodeDb):<1> void
-fun unicode_grapheme(db: !UnicodeDb, cp: int):<1> GraphemeClass
-fun unicode_conjunct(db: !UnicodeDb, cp: int):<1> ConjunctClass
-fun unicode_pictographic(db: !UnicodeDb, cp: int):<1> bool
-fun grapheme_class_of(code: int):<> GraphemeClass
-fun conjunct_class_of(code: int):<> ConjunctClass
+fun unicode_grapheme(db: !UnicodeDb, cp: UnicodeScalar):<1> GraphemeClass
+fun unicode_conjunct(db: !UnicodeDb, cp: UnicodeScalar):<1> ConjunctClass
+fun unicode_pictographic(db: !UnicodeDb, cp: UnicodeScalar):<1> bool
+(* The class field of a packed value: 0..13, checked at load (0 is GOther). *)
+fun grapheme_class_of(code: natLt(16)):<> GraphemeClass
+fun conjunct_class_of(code: natLt(4)):<> ConjunctClass
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
 fun unicode_properties_dense_match(db: !UnicodeDb):<1> bool

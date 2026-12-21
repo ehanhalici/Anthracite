@@ -26,33 +26,26 @@ fn too_deep(accumulated: NormalizationRow, depth: NormCount):<> NormalizationRow
         excluded = accumulated.excluded
     }
 
-(* The accumulated row of the n children of the mapping words from i (the span of a row: both its
-   offset and its count are below SZ_MAX, so i + n fits an int); @(false, _) when a mapping word of
-   the span is outside the table (the row is then not valid). *)
-fun children{n,i:nat | i + n <= I32_MAX} .<n>. (
+(* The accumulated row of the n children of the mapping words from i: the span of a row, inside the
+   mapping words by the row's type. *)
+fun children{m:nat | m <= SZ_MAX}{n,i:nat | i + n <= m} .<n>. (
     n: int(n),
-    data: !NormalizationData,
+    data: !NormalizationDataOf(m),
     i: int(i),
     depth: NormCount,
     accumulated: NormalizationRow
-):<1> @(bool, NormalizationRow) =
+):<1> NormalizationRow =
     if n = 0 then
-        @(true, accumulated)
+        accumulated
     else let
-        val word = normalization_mapping_read(data, i)
+        val child = normalization_info_of{m}(data, normalization_mapping_at(data, i))
+        val next =
+            if child.depth < depth then
+                normalization_graph_accumulate(accumulated, child)
+            else
+                too_deep(accumulated, depth)
     in
-        if word < 0 then
-            @(false, accumulated)
-        else let
-            val child = normalization_info_of(data, word)
-            val next =
-                if ilt(child.depth, depth) then
-                    normalization_graph_accumulate(accumulated, child)
-                else
-                    too_deep(accumulated, depth)
-        in
-            children(n - 1, data, i + 1, depth, next)
-        end
+        children{m}(n - 1, data, i + 1, depth, next)
     end
 
 fn final_matches(row: NormalizationRow, value: NormalizationRow):<1> bool = let
@@ -63,27 +56,37 @@ in
         andalso ieq(row.compatibility, final.compatibility)
 end
 
-fn graph_row_valid(data: !NormalizationData, row: NormalizationRow):<1> bool =
-    if not(normalization_has_mapping(row.kind)) then
+fn graph_row_valid{m:nat | m <= SZ_MAX}(
+    data: !NormalizationDataOf(m),
+    row: NormalizationRowOf(m)
+):<1> bool =
+    if normalization_has_mapping(row.kind) then
+        final_matches(
+            row,
+            children{m}(row.count, data, row.offset, row.depth, normalization_graph_initial(row))
+        )
+    else
         true
-    else let
-        val value =
-            children(row.count, data, row.offset, row.depth, normalization_graph_initial(row))
-    in
-        value.0 andalso final_matches(row, value.1)
-    end
 
-fun rows{n,i:nat | i + n <= SZ_MAX} .<n>. (
-    n: int(n),
-    data: !NormalizationData,
+fun rows_valid{m:nat | m <= SZ_MAX}{r,i:nat | i <= r; r <= SZ_MAX}{lr:addr} .<r-i>. (
+    data: !NormalizationDataOf(m),
+    rows: !arrayptr(NormalizationRowOf(m), lr, r),
+    r: int(r),
     i: int(i)
 ):<1> bool =
-    if n = 0 then
+    if i >= r then
         true
     else let
-        val row = normalization_row_at(data, i)
+        val row = arrayptr_get_at<NormalizationRowOf(m)>(rows, g1int2uint_int_size(i))
     in
-        row.0 andalso graph_row_valid(data, row.1) andalso rows(n - 1, data, i + 1)
+        if graph_row_valid{m}(data, row) then
+            rows_valid{m}{r,i + 1}(data, rows, r, i + 1)
+        else
+            false
     end
 
-implement normalization_graph_valid(data) = rows(normalization_row_total(data), data, 0)
+implement normalization_graph_valid(data) = let
+    val+ NormalizationData{m}{r,p}(rows, _, _, _, _, r, _, _, _) = data
+in
+    rows_valid{m}{r,0}(data, rows, r, 0)
+end

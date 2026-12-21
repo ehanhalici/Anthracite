@@ -88,11 +88,11 @@ in
     @{expected = state.expected, scores = scores}
 end
 
-fun test_data(
+fun test_data{b:nat}(
     source: !Buf,
     start: int,
     finish: int,
-    brackets: !BidiBrackets,
+    brackets: !BidiBracketsOf(b),
     state: TestState
 ): TestState = let
     val semicolon = test_text_find_byte(source, start, finish, 59)

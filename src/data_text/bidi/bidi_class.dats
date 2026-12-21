@@ -30,42 +30,36 @@ implement bidi_class_of(code) =
     | 19 => BFSI()
     | 20 => BLRI()
     | 21 => BRLI()
-    | 22 => BPDI()
-    | _ => BL() (* loader rejects codes above property_domain_max; UCD default *)
+    | _ (* 22 *) => BPDI()
 
-implement bidi_class_code(kind) =
+(* The class code of every class, in one place, as the byte the columns store. *)
+implement bidi_class_byte(kind) =
     case+ kind of
-    | BL() => BIDI_CODE_L
-    | BR() => BIDI_CODE_R
-    | BAL() => BIDI_CODE_AL
-    | BEN() => BIDI_CODE_EN
-    | BES() => BIDI_CODE_ES
-    | BET() => BIDI_CODE_ET
-    | BAN() => BIDI_CODE_AN
-    | BCS() => BIDI_CODE_CS
-    | BB() => BIDI_CODE_B
-    | BS() => BIDI_CODE_S
-    | BWS() => BIDI_CODE_WS
-    | BON() => BIDI_CODE_ON
-    | BLRE() => BIDI_CODE_LRE
-    | BLRO() => BIDI_CODE_LRO
-    | BRLE() => BIDI_CODE_RLE
-    | BRLO() => BIDI_CODE_RLO
-    | BPDF() => BIDI_CODE_PDF
-    | BNSM() => BIDI_CODE_NSM
-    | BBN() => BIDI_CODE_BN
-    | BFSI() => BIDI_CODE_FSI
-    | BLRI() => BIDI_CODE_LRI
-    | BRLI() => BIDI_CODE_RLI
-    | BPDI() => BIDI_CODE_PDI
+    | BL() => '\000'
+    | BR() => '\001'
+    | BAL() => '\002'
+    | BEN() => '\003'
+    | BES() => '\004'
+    | BET() => '\005'
+    | BAN() => '\006'
+    | BCS() => '\007'
+    | BB() => '\010'
+    | BS() => '\011'
+    | BWS() => '\012'
+    | BON() => '\013'
+    | BLRE() => '\014'
+    | BLRO() => '\015'
+    | BRLE() => '\016'
+    | BRLO() => '\017'
+    | BPDF() => '\020'
+    | BNSM() => '\021'
+    | BBN() => '\022'
+    | BFSI() => '\023'
+    | BLRI() => '\024'
+    | BRLI() => '\025'
+    | BPDI() => '\026'
 
-implement bidi_direction_of(code) =
-    case+ code of
-    | 0 => Some_vt(ForceLtr())
-    | 1 => Some_vt(ForceRtl())
-    | 2 => Some_vt(AutoLtr())
-    | 3 => Some_vt(AutoRtl())
-    | _ => None_vt()
+implement bidi_class_code(kind) = char2int1(bidi_class_byte(kind))
 
 implement bidi_class_is_ltr(kind) = bidi_class_code(kind) = BIDI_CODE_L
 

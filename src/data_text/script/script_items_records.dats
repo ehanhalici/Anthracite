@@ -1,4 +1,5 @@
 #include "data_text/script/script_items_internal.hats"
+#include "mem_array.hats"
 
 implement script_items_charge(remaining, cost) = let
     val left = remaining
@@ -20,16 +21,16 @@ implement script_items_wild(set) =
 implement script_items_initial(start) =
     @{start = start, count = 0, preferred = @{code = SCRIPT_COMMON}, depth = 0}
 
-fun fill{o,n,i:nat | o <= SZ_MAX; 4 * (i + n) <= o} .<n>. (
+fun fill{l:addr}{m,n,i:nat | m <= SZ_MAX; i + n <= m} .<n>. (
     left: int(n),
-    output: !BufN(o),
+    output: !arrayptr(ScriptValue, l, m),
     index: int(i),
-    code: int
+    code: ScriptValue
 ):<!wrt> void =
     if left = 0 then
         ()
     else let
-        val () = bufn_set32(output, index, code)
+        val () = arrayptr_set_at<ScriptValue>(output, g1int2uint_int_size(index), code)
     in
         fill(left - 1, output, index + 1, code)
     end
@@ -48,27 +49,29 @@ in
     n
 end
 
-(* The public contract: an index outside the stored codes reads as zero; every index below n is a
-   stored word (4 * n <= c, the type of ScriptItems). *)
-fn code_in{c,n:nat | 4 * n <= c}{i:int}(b: !BufN(c), n: int(n), i: int(i)):<> ScriptCode =
-    if i < 0 then
+implement script_items_blank(count) =
+    ScriptItems(mem_array_make_elt<ScriptValue>(g1int2uint_int_size(count), 0), count)
+
+implement script_items_put_at(items, index, code) = let
+    val+ ScriptItems(b, n) = items
+in
+    arrayptr_set_at<ScriptValue>(b, g1int2uint_int_size(index), code.code)
+end
+
+(* The public contract: an index outside the stored codes reads as zero. *)
+implement script_items_code_at(items, index) = let
+    val+ ScriptItems(b, n) = items
+in
+    if index < 0 then
         @{code = 0}
-    else if i >= n then
+    else if index >= n then
         @{code = 0}
     else
-        @{code = bufn_get32(b, i)}
-
-implement script_items_code_at(items, index) =
-    case+ items of
-    | @ScriptItems(b, n) => let
-            val r = code_in(b, n, index)
-            prval () = fold@(items)
-        in
-            r
-        end
+        @{code = arrayptr_get_at<ScriptValue>(b, g1int2uint_int_size(index))}
+end
 
 implement script_items_dispose(items) = let
     val+ ~ScriptItems(b, n) = items
 in
-    bufn_free(b)
+    mem_array_free<ScriptValue>(b, g1int2uint_int_size(n))
 end

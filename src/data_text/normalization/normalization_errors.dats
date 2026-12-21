@@ -25,4 +25,4 @@ implement NormSource() = @{reason = NormSourceReason(), detail = 0}
 
 implement NormLength() = @{reason = NormLengthReason(), detail = 0}
 
-implement NormInternal(code) = @{reason = NormInternalReason(), detail = code}
+implement NormInternal(count) = @{reason = NormInternalReason(), detail = count}

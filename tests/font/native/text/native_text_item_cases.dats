@@ -3,6 +3,7 @@
 #include "support/test_errors.hats"
 staload "foundation/arith.sats"
 staload "font/native/text/native_text_item_cases.sats"
+#include "./../../../support/test_scalar_text.hats"
 
 datatype ItemCase =
       ItemEmpty

@@ -1,7 +1,7 @@
 #ifndef ANTHRACITE_BIDI_CLASS_CODES_HATS
 #define ANTHRACITE_BIDI_CLASS_CODES_HATS
 
-(* The class code of every BidiClass, in one place; bidi_class_code maps onto these and every bidi predicate compares against them. *)
+(* The class code of every BidiClass, as bidi_class_byte (bidi_class.dats) states it; every bidi predicate compares against them. *)
 #define BIDI_CODE_L 0
 #define BIDI_CODE_R 1
 #define BIDI_CODE_AL 2

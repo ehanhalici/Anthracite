@@ -22,13 +22,26 @@ staload "data_text/unicode/unicode_sort.sats"
 (* The divisor of a round: the key is the byte (word / divisor) % 256 (C truncation). *)
 typedef Divisor = [d:int | d == 1 || d == 256 || d == 65536 || d == 16777216] int(d)
 
-(* The round's key of a row's key word: the signed quotient and remainder of the stored word,
-   so a negative word gives a key the caller rejects. *)
+(* The round's key of a row's key word: a byte of it, ~1 for a negative word (the caller rejects
+   it). *)
 fn key_of{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(
     rows: !BufN(c),
     i: int(i),
     divisor: Divisor
-):<> I32 = arith_mod(arith_div(bufn_get32(rows, i), divisor), 256)
+):<> [k:int | ~1 <= k; k < 256] int(k) = let
+    val word = bufn_get32(rows, i)
+in
+    if word < 0 then
+        ~1
+    else if divisor = 1 then
+        word % 256
+    else if divisor = 256 then
+        word / 256 % 256
+    else if divisor = 65536 then
+        word / 65536 % 256
+    else
+        word / 16777216 % 256
+end
 
 (* 256 counters of one word: 1024 bytes, so every key below 256 is a proven slot. *)
 viewtypedef Counters = BufN(1024)
@@ -65,11 +78,11 @@ fun count_keys{n,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; c < w; o + r <= t} .<r
             false
     end
 
-fun prefixes{n:nat}{i:nat | i + n <= 256} .<n>. (
+fun prefixes{n:nat}{i:nat | i + n <= 256}{t:int} .<n>. (
     n: int(n),
     counters: !Counters,
     i: int(i),
-    total: int
+    total: int(t)
 ):<!wrt> void =
     if n = 0 then
         ()

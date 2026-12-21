@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
@@ -94,53 +95,29 @@ fun check_corruption(path: string, kind: Corruption): Nat =
             end
         end
 
-fun truncated{n:nat} .<n>. (
-    n: int(n),
-    bytes: Buf,
-    header: NormalizationHeader,
-    size: int,
-    errors: Nat
-): Nat =
-    if n = 0 then let
-        val () = buf_free(bytes)
-    in
+(* Every shorter length of the table is refused by the header. *)
+fun truncated{c,n:nat | n <= c; n <= SZ_MAX} .<n>. (n: int(n), bytes: !BufN(c), errors: Nat): Nat =
+    if n = 0 then
         errors
-    end else let
-        var b: Buf = bytes
-        val sized = buf_set_len_checked(b, airlock_int(size))
+    else let
         val accepted = (
-            if sized then let
-                val () = buf_index_var(b)
-                val ok = normalization_header_valid(b, header)
-                val () = buf_unindex_var(b)
-            in
-                ok
-            end else
-                false
+            case+ normalization_header_read(bytes, n - 1) of
+            | ~NormalizationHeaderInvalid() => false
+            | ~NormalizationHeaderValid(_, _, _, _, _) => true
         ): bool
-        val failed = test_miss(sized)
     in
-        truncated(n - 1, b, header, (size + 1), errors + failed + test_miss(not(accepted)))
+        truncated(n - 1, bytes, errors + test_miss(not(accepted)))
     end
 
 fun all_truncations(path: string): Nat =
     case+ text_file_read(path) of
     | ~TextFileError(code) => 1
     | ~TextFile(owned) => let
-            val size = buf_len(owned)
-            val [c:int] indexed = buf_index_open(owned)
-            val header = normalization_header_read(indexed)
-            val n = airlock_int(size)
+            val indexed = buf_index_open(owned)
+            val errors = truncated(bufn_len(indexed), indexed, 0)
+            val () = bufn_free(indexed)
         in
-            if n >= 0 then
-                truncated(n, buf_index_close(indexed), header, 0, 0)
-            else let
-                val b = buf_index_close(indexed)
-                val () = buf_free(b)
-                val () = println!("event=test_fixture status=rejected reason=negative_length")
-            in
-                1
-            end
+            errors
         end
 
 fun write_hangul{c:nat}(b: !BufN(c), row: NormalizationRow): void =

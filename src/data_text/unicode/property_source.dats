@@ -70,7 +70,7 @@ fun assign_range{n,p,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (
     n: int(n),
     dense: !BufN(d),
     cp: int(p),
-    value: int
+    value: Nat
 ):<!wrt> void =
     if n = 0 then
         ()
@@ -84,7 +84,7 @@ fn assign_checked{d:nat | 4 * 1114112 <= d}(
     dense: !BufN(d),
     first: SourceValue,
     last: SourceValue,
-    value: int
+    value: Nat
 ):<!wrt> bool =
     if first < 0 then
         false
@@ -105,13 +105,14 @@ fn apply_row{kind:int}{d:nat | 4 * 1114112 <= d}{p,e:nat | p <= e; e <= SZ_MAX}(
     dense: !BufN(d)
 ):<1> bool = let
     val row = source_range_of(domain, b, p, en)
+    val value = row.value
 in
-    if row.value < 0 then
+    if value < 0 then
         false
-    else if row.value > property_domain_max(domain) then
+    else if value > property_domain_max(domain) then
         false
     else
-        assign_checked(dense, row.first, row.last, row.value)
+        assign_checked(dense, row.first, row.last, value)
 end
 
 fn requested{kind:int}{p,e:nat | p <= e; e <= SZ_MAX}(

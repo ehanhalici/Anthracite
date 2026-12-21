@@ -21,7 +21,7 @@ fun find_byte{n,p:nat} .<n>. (
     b: !Buf,
     p: int(p),
     e: int(p + n),
-    ch: int
+    ch: natLt(256)
 ):<1> [q:int | p <= q; q <= p + n] int(q) =
     if n = 0 then
         p
@@ -92,7 +92,7 @@ fun hex_run{n,p,v:nat} .<n>. (
 
 implement text_hex_span(b, p, endpos) = hex_run(endpos - p, b, p, endpos, 0)
 
-fn token_delimiter(c: int):<1> bool =
+fn token_delimiter(c: [v:int | ~1 <= v; v < 256] int(v)):<1> bool =
     ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) orelse ieq(c, 35) orelse ieq(c, 59)
 
 (* The token byte k = q - start is read only while the bytes before it were not NUL, so the scan

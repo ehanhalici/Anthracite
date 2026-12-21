@@ -51,8 +51,7 @@ fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     else let
         val cp = bidi_sequence_index(seq, i)
         val level = bidi_level_at(work, cp)
-        val next = level + increment(bidi_current_at(work, cp), level)
-        val () = bidi_set_level_at(work, cp, next)
+        val () = bidi_raise_level_at(work, cp, increment(bidi_current_at(work, cp), level))
     in
         resolve(m - 1, work, seq, i + 1)
     end
