@@ -60,7 +60,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
     end
 
 fun print_glyph{g:nat}(f: !Font, cp: int, gid: int(g)): void = let
-    val () =
+    val _ =
         if font_outline_is_cff(f) then
             load_cff_outline(f, gid, g1int2int_int_llint(65536))
         else

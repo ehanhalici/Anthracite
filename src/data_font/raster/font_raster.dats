@@ -28,16 +28,16 @@ staload "data_font/raster/private/font_embolden.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/private/font_raster.sats"
 
-fn load_outline{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> void =
+fn load_outline{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> Advance26 =
     if font_outline_is_cff(f) then
         load_cff_outline(f, gid, scale)
     else
         load_ttf_outline(f, gid, scale)
 
-fn weigh_outline(f: !Font, draw: OutlineDraw):<1> void =
+fn weigh_outline(f: !Font, draw: OutlineDraw, advance: Advance26):<1> WeighedAdvance26 =
     case+ draw of
-    | OutlineAsIs() => ()
-    | OutlineEmboldened() => outline_embolden(f)
+    | OutlineAsIs() => advance
+    | OutlineEmboldened() => outline_embolden(f, advance)
 
 (* An atlas cell is at least 2 pixels on a side. *)
 fn atlas_side{v:pos | v <= GRAY_SIDE_MAX}(
@@ -70,10 +70,8 @@ fn raster_outline{g:nat}(
     gid: int(g),
     g: &gmet >> _
 ):<1> void = let
-    val () = load_outline(f, gid, font_scale26(f))
-    val metrics = hmtx_metrics(f, gid)
-    val ax = glyph_advance_px(f, metrics.advance)
-    val () = weigh_outline(f, draw)
+    val advance = load_outline(f, gid, font_scale26(f))
+    val ax = glyph_advance_px(weigh_outline(f, draw, advance))
 in
     glyph_bitmap(f, r, ax, font_outline_box(f), g)
 end

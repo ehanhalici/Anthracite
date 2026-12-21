@@ -7,7 +7,8 @@
      - grow as FreeType's FT_GlyphSlot_Embolden grows it: its centre of mass right of the regular
        one's by at most the stroke (an em over 24) horizontally, within half a pixel of the grid,
        and within a pixel vertically (the exact bytes are FreeType's: ft_parity_golden);
-     - keep the advance (the monospace cell and the layout do not change);
+     - advance as FreeType's emboldened glyph does: its 26.6 advance plus the stroke, rounded to
+       whole pixels; the stroke is below a pixel up to 24 px, so the regular advance or a pixel more;
      - have its own cache entry and atlas cell, while the regular glyph read again hits its entry;
    and the italic and light glyphs of that face are the regular one (its cache entry and cell).
    Arguments: face files, each loaded as the symbol face and checked at 12, 16 and 24 px.
@@ -238,7 +239,7 @@ fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
        the rest, so only a whole pixel is allowed there. *)
     val stroke = g0int2float_int_double(bold_strength26(ppem_of(ppem))) / 64.0
     val centred = cxb - cxa >= ~0.5 andalso cxb - cxa <= stroke + 0.5 andalso dabs(cyb - cya) <= 1.0
-    val advance = ieq(a.ax, b.ax)
+    val advance = b.ax >= a.ax andalso b.ax <= a.ax + 1
     val wider = b.bw >= a.bw andalso b.bh >= a.bh
     val cached =
         ieq(again.x0, a.x0)

@@ -55,12 +55,12 @@ def record(face, cp, bold):
     slot = face.glyph
     bitmap = slot.bitmap
     if bitmap.width == 0 or bitmap.rows == 0:
-        return f"gid={cp} left=0 top=0 box=0x0 px"
+        return f"gid={cp} adv={slot.advance.x} left=0 top=0 box=0x0 px"
     rows = []
     for y in range(bitmap.rows):
         row = bitmap.buffer[y * bitmap.pitch:y * bitmap.pitch + bitmap.width]
         rows.append(" |" + "".join(f" {v}" for v in row))
-    return (f"gid={cp} left={slot.bitmap_left} top={slot.bitmap_top} "
+    return (f"gid={cp} adv={slot.advance.x} left={slot.bitmap_left} top={slot.bitmap_top} "
             f"box={bitmap.width}x{bitmap.rows} px" + "".join(rows))
 
 

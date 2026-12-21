@@ -16,6 +16,7 @@ staload "data_text/source/text_source.sats"
 #include "foundation/saturating.hats"
 
 (* Type 2 CFF CharString VM and path point recording. *)
+staload "data_font/raster/font_fixed.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
@@ -1147,7 +1148,7 @@ fun scale_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
         scale_points(n - 1, f, i + 1, scale)
     end
 
-implement load_cff_outline(f, gid, scale) = let
+fn cff_points{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> void = let
     val () = font_set_point_count(f, 0)
     val () = font_set_contour_count(f, 0)
     val win = font_cff_glyph_window(f, gid)
@@ -1174,4 +1175,11 @@ in
         else
             reject_cff_outline(f)
     end
+end
+
+implement load_cff_outline(f, gid, scale) = let
+    val () = cff_points(f, gid, scale)
+    val advance = g1int2int_int_llint((hmtx_metrics(f, gid)).advance)
+in
+    advance26_of(ft_mulfix{65535,FT_SCALE_MAX,402655232}(advance, scale))
 end

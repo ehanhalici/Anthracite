@@ -30,10 +30,10 @@ datatype Weight =
       WeightRegular
     | WeightBold
 
-fn weigh(f: !Font, w: Weight): void =
+fn weigh(f: !Font, w: Weight, advance: Advance26): WeighedAdvance26 =
     case+ w of
-    | WeightRegular() => ()
-    | WeightBold() => outline_embolden(f)
+    | WeightRegular() => advance
+    | WeightBold() => outline_embolden(f, advance)
 
 fun print_row{x,w,y:nat | x <= w; w <= 254; y < 254} .<w-x>. (
     f: !Font,
@@ -86,9 +86,8 @@ in
     if gid = 0 then
         ()
     else let
-        val () = load_ttf_outline(f, gid, font_scale26(f))
-        val () = weigh(f, w)
-        val () = print!("gid=", cp)
+        val advance = weigh(f, w, load_ttf_outline(f, gid, font_scale26(f)))
+        val () = print!("gid=", cp, " adv=", advance)
         val () = print_bitmap(f, font_outline_box(f))
     in
         print_newline()

@@ -345,7 +345,12 @@ implement load_ttf_outline(f, gid, scale) = let
     val () = font_set_contour_count(f, 0)
     val pp = load_glyph(f, gid, scale, 0)
     val left = pp.left
-in
     (* ttgload.c 2582: the outline moved so that pp1 is the origin *)
-    if left = 0 then () else move_points(font_get_point_count(f), f, 0, ~left, 0)
+    val () =
+        if left = 0 then
+            ()
+        else
+            move_points(font_get_point_count(f), f, 0, ~left, 0)
+in
+    advance26_of(g1int2int_int_llint(pp.right) - g1int2int_int_llint(left))
 end

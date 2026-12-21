@@ -105,6 +105,19 @@ fun outline26_sum(a: OutlineShift, d: OutlineShift):<> Outline26
 (* A 64-bit coordinate, held like outline26_of. *)
 fun outline26_wide{v:int}(v: llint(v)):<> Outline26
 
+(* A glyph's advance in 26.6 pixels as FreeType leaves it in advance.x after an unhinted load:
+   pp2.x - pp1.x, each phantom point scaled on its own (ttgload.c, compute_glyph_metrics); at most
+   2^30 - 1024, a whole-pixel advance below GLYPH_ADVANCE_MAX. *)
+stadef ADVANCE26_MAX = 1073740800
+typedef Advance26 = [v:nat | v <= ADVANCE26_MAX] int(v)
+
+(* The advance with a synthetic bold's strength (at most 255) added. *)
+typedef WeighedAdvance26 = [v:nat | v <= ADVANCE26_MAX + 255] int(v)
+
+(* A 26.6 advance from a difference of scaled phantom points (or a scaled advance), held to
+   0 .. ADVANCE26_MAX. *)
+fun advance26_of{v:int}(v: llint(v)):<> Advance26
+
 fun gray_cells_make():<1> GrayCells
 fun gray_cells_free(cells: GrayCells):<1> void
 fun gray_arcs_make():<1> GrayArcs

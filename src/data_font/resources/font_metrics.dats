@@ -143,15 +143,13 @@ in
     end
 end
 
-(* The advance (<= 65535 font units) times the size (<= FONT_PX_MAX) is at most 6291360; twice that plus a
-   divisor of at most 16384 is 12599104, and the quotient is no larger: below 2^24. *)
-implement glyph_advance_px(f, adv) = let
-    val den = divisor(font_get_units(f))
-    val (pf | product) = arith_mul_bounded{65535,FONT_PX_MAX}(adv, font_get_px(f))
-    prval () = arith_mul_nat_bound{65535,FONT_PX_MAX}(pf)
+fn per64{w:nat | w <= ADVANCE26_MAX + 287}(w: int(w)):<> GlyphAdvance = let
+    prval () = quotient_mul_le{w}{64}()
 in
-    quotient(2 * product + den, 2 * den)
+    arith_ndiv(w, 64)
 end
+
+implement glyph_advance_px(adv) = per64(adv + 32)
 
 (* 64 px is at most 6144: (6144 * 2^16 + 16384 / 2) / units fits 32 bits, and FT_DivFix of two
    positive values is this quotient. *)

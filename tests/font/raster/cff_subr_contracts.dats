@@ -605,7 +605,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
     end
 
 fun print_glyph{g:nat}(f: !Font, name: string, gid: int(g)): void = let
-    val () = load_cff_outline(f, gid, g1int2int_int_llint(65536))
+    val _ = load_cff_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
     val () = print!("font=", name, " gid=", gid, " points=", np, " contours=", nc, " ends")
@@ -687,7 +687,7 @@ fun bench_glyphs{r,g:nat} .<r>. (left: int(r), f: !Font, scan: bool, gid: int(g)
     if left = 0 then
         acc
     else let
-        val () = load_cff_outline(f, gid, font_scale26(f))
+        val _ = load_cff_outline(f, gid, font_scale26(f))
         val npts = font_get_point_count(f)
         val () = if scan then raster_points(f) else ()
     in

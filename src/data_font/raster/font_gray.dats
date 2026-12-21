@@ -30,6 +30,16 @@ implement outline26_of(v) =
     (* clamp: see outline26_of in font_gray.sats *)
     if v > 32768 then 32768 else if v < ~32768 then ~32768 else v
 
+(* clamp: MulFix(l + a) - MulFix(l) for an advance a of 0 .. 65535 units is 0 .. MulFix(a) + 1, at
+   most 402655233 *)
+implement advance26_of(v) =
+    if v < 0LL then
+        0
+    else if v > 1073740800LL then
+        1073740800
+    else
+        int_of_llint(v)
+
 implement outline26_wide(v) =
     (* clamp: see outline26_of in font_gray.sats *)
     if v > 32768LL then

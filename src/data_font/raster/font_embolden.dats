@@ -734,10 +734,9 @@ fun embolden_contours
         end
     end
 
-implement outline_embolden(f) = let
+fn embolden_points(f: !Font, half: Half):<!wrt> void = let
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
-    val half = half_of(bold_strength26(font_get_px(f)))
 in
     if np <= 0 then
         ()
@@ -748,4 +747,14 @@ in
         | OrientNone() => ()
         | OrientTrueType() => embolden_contours(f, OrientTrueType(), half, half, 0, nc, 0, np)
         | OrientPostScript() => embolden_contours(f, OrientPostScript(), half, half, 0, nc, 0, np)
+end
+
+implement outline_embolden(f, advance) = let
+    val strength = bold_strength26(font_get_px(f))
+    val () = embolden_points(f, half_of(strength))
+in
+    if advance > 0 then
+        advance + strength
+    else
+        advance
 end

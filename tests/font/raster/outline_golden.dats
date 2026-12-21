@@ -38,7 +38,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
     end
 
 fun print_glyph{g:nat}(f: !Font, gid: int(g)): void = let
-    val () = load_ttf_outline(f, gid, g1int2int_int_llint(65536))
+    val _ = load_ttf_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
     val () = print!("gid=", gid, " points=", np, " contours=", nc, " ends")
