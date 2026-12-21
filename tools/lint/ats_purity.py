@@ -57,7 +57,7 @@ RULES = {
     "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
     "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
     "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats; ingress_worker_open anywhere but once in the worker thread entry",
-    "ATS024": "effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*) above the frozen per-module count",
+    "ATS024": "effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*) above the frozen per-module count (a phase timer inside #ifdef ANTHRACITE_PHASE_PROBE is not counted)",
     "ATS025": "airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time) above the frozen per-module count",
     "ATS026": "checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing) above the frozen per-module count",
     "ATS027": "~1 sentinel from a function typed plain int, or in a plain int var, above the frozen per-module count",
@@ -916,11 +916,32 @@ COUNTED_CALL = re.compile(r"\b(?<!fun )(?<!fn )(?<!implement )(?<!macdef )(?:"
                           + "|".join(f"(?P<{r}>{n})" for r, n in CALL_NAMES.items()) + r")\s*\(")
 
 
+# The one ATS024 exception: a phase timer of the debug probe (user decision 2026-12-21, docs/saf_cekirdek.md
+# §9). The pure core's phase times are taken by the shell; a build configured with
+# -DANTHRACITE_PHASE_PROBE=ON (patsopt -DATS ANTHRACITE_PHASE_PROBE, off by default and never in Release,
+# check-perf or verify.sh) also times the old sub-intervals inside the core. patsopt drops such a block
+# before type checking when the flag is off, so the release program holds no trace of it. Exempt are
+# only performance_mark / performance_mark_end, and only inside a block of exactly this flag with no
+# #else / #elif / nested condition (whose other branch would be compiled in the release program).
+PROBE_BLOCK = re.compile(r"(?ms)^[ \t]*#ifdef[ \t]+ANTHRACITE_PHASE_PROBE[ \t]*$(.*?)^[ \t]*#endif\b")
+PROBE_INNER_CONDITION = re.compile(r"(?m)^[ \t]*#(?:else|elif|if|ifdef|ifndef)\b")
+PROBE_TIMER = re.compile(r"performance_mark(?:_end)?\s*\(")
+
+
+def probe_spans(code: str) -> list:
+    """(start, end) of each debug-probe block that may hold exempt phase timers."""
+    return [m.span(1) for m in PROBE_BLOCK.finditer(code) if not PROBE_INNER_CONDITION.search(m.group(1))]
+
+
 def call_counts(src: Source) -> dict:
     cached = getattr(src, "_calls", None)
     if cached is None:
         cached = {}
+        spans = probe_spans(src.code)
         for m in COUNTED_CALL.finditer(src.code):
+            if (m.lastgroup == "ATS024" and PROBE_TIMER.match(src.code, m.start())
+                    and any(start <= m.start() < end for start, end in spans)):
+                continue
             cached[m.lastgroup] = cached.get(m.lastgroup, 0) + 1
         src._calls = cached
     return cached
