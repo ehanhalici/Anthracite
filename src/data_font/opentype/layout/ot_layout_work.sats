@@ -27,14 +27,16 @@ fun ot_lookups_work{kind:int}{n:nat}(
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError)
-(* The same over the image while the table is parsed (every read a proven index). *)
-fun ot_lookups_work_n{kind:int}{n:nat}(
+(* The same over the image while the table is parsed (every read a proven index): the lookup list of
+   the table and its count. *)
+fun ot_lookups_work_n{kind:int}{n,lo,ll,lc:nat | lo + ll <= n; lc <= 65535}(
     b: !BufN(n),
-    info: OtLayoutInfoOf(n),
+    lookups: OtSpanAt(lo, ll),
+    count: int(lc),
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError)
+):<1> OtLookupsWork(ll, lc)
 fun ot_features_work_n{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),

@@ -135,21 +135,32 @@ fun lookups
             | ~None_vt() => lookups(b, s, count, domain, caps, i + 1, remaining)
     end
 
-implement ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) = let
+implement ot_lookups_work_n{kind}{n,lo,ll,lc}(b, s, count, domain, caps, remaining) = let
     val cap = bufn_capacity(b)
-    val s = info.lookups
-    and count = info.lookupCount
 in
     if 2 + 2 * count > s.length then
-        Some_vt(ot_error(OtBounds(), s))
+        LookupsWorkRejected(ot_error(OtBounds(), s))
     else if not(ot_layout_charge(remaining, count)) then
-        Some_vt(ot_error(OtCapacity(), s))
+        LookupsWorkRejected(ot_error(OtCapacity(), s))
     else
-        lookups(b, s, count, domain, caps, 0, remaining)
+        case+ lookups(b, s, count, domain, caps, 0, remaining) of
+        | ~Some_vt(e) => LookupsWorkRejected(e)
+        | ~None_vt() => LookupsWorkDone()
 end
 
 (* The public face: the stored descriptor is bound to the image once (spans and counts). *)
 implement ot_lookups_work{kind}{n}(b, info, domain, caps, remaining) =
     case+ ot_layout_info_bind{n}(b, info) of
     | ~None_vt() => Some_vt(ot_error(OtBounds(), info.lookups))
-    | ~Some_vt(bound) => ot_lookups_work_n{kind}{n}(b, bound, domain, caps, remaining)
+    | ~Some_vt(bound) => (
+            case+ ot_lookups_work_n{kind}(
+                b,
+                bound.lookups,
+                bound.lookupCount,
+                domain,
+                caps,
+                remaining
+            ) of
+            | ~LookupsWorkRejected(e) => Some_vt(e)
+            | ~LookupsWorkDone() => None_vt()
+        )

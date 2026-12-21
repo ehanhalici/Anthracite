@@ -60,19 +60,10 @@ implement ot_lookup_kind_code(action) =
     | PosChained() => 8
     | PosExtension() => 9
 
-fn span_unbound{m:nat}():<1> OtChildOf(m) = let
-    val () = println!("event=ot_lookup status=rejected reason=lookup_list_outside_image")
-in
-    @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-end
-
-(* The lookup list is inside the image by its type and the index is a uint16 by its: the offset of the
-   index inside the list is the one comparison left, the list's length being a number of the font. *)
+(* The lookup list is inside the image and holds its count of offset words by its type, and the index
+   is below the count by its: the offset word of the index is a proven read. *)
 implement ot_lookup_span_of{nb,m}{lo,ll,lc,i}(b, lookups, count, index) = let
     val cap = bufn_capacity(b)
 in
-    if 2 + 2 * index + 2 > lookups.length then
-        span_unbound{m}()
-    else
-        ot_child_at{m,lo,ll}(lookups, ot_u16_at(b, lookups, 2 + 2 * index), 2 + 2 * count)
+    ot_child_at{m,lo,ll}(lookups, ot_u16_at(b, lookups, 2 + 2 * index), 2 + 2 * count)
 end

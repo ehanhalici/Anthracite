@@ -68,7 +68,7 @@ typedef OtRecordIndexOf = [f:bool][i:int | (f && 0 <= i && i <= 65535) || (~f &&
 typedef OtRecordHeadOf(n:int) =
     [o,l,h,c:nat | o + l <= n; h <= l; h <= 4; c <= 65535] OtRecordsAt(o, l, h, c)
 
-typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535] @{
+typedef OtLayoutInfoAt(n:int,so:int,sl:int,lo:int,ll:int,lc:int) = @{
     span = OtSpanAt(so, sl),
     scripts = OtRecordHeadOf(n),
     features = OtRecordHeadOf(n),
@@ -76,6 +76,34 @@ typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n
     lookupCount = int(lc),
     variations = OtChildOf(n)
 }
+
+typedef OtLayoutInfoOf(n:int) =
+    [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535] OtLayoutInfoAt(
+        n,
+        so,
+        sl,
+        lo,
+        ll,
+        lc
+    )
+
+(* The descriptors of a parsed table: its lookup list also holds its count of offset words, the first
+   fact the validation of the lookups checks (OtLookupsWork). *)
+typedef OtLayoutTableInfoOf(n:int) =
+    [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535; 2 + 2 * lc <= ll] OtLayoutInfoAt(
+        n,
+        so,
+        sl,
+        lo,
+        ll,
+        lc
+    )
+
+(* The validation of a lookup list of l bytes and c lookups: done only when the list holds its c offset
+   words. *)
+datavtype OtLookupsWork(l:int,c:int) =
+    | {2 + 2 * c <= l} LookupsWorkDone(l, c) of ()
+    | LookupsWorkRejected(l, c) of OtError
 
 (* A record list (a script list: header 2, a script table's language list: header 4) inside the first m bytes
    of the image. Its rows are inside its span only once a query compared them: the count is read from the
@@ -129,7 +157,7 @@ typedef OtLookupInfo(kind:int) = @{
 (* The table parsed over the image of m bytes: every span of it is inside the image and every count is a
    uint16 read from it, so a query of it over an image of at least m bytes reads with no run-time bind. *)
 datavtype OtLayoutTableOf(kind:int,m:int) =
-    {m:nat} OtLayoutStructureOf(kind, m) of OtLayoutInfoOf(m)
+    {m:nat} OtLayoutStructureOf(kind, m) of OtLayoutTableInfoOf(m)
 
 datavtype OtLayoutBoundRead(kind:int,n:int) =
       LayoutBoundAccepted(kind, n) of OtLayoutTableOf(kind, n)

@@ -240,7 +240,8 @@ in
         PlanRejected(ot_layout_refused())
 end
 
-(* The index of a lookup is a uint16: one outside the list is invalid, as one past its span. *)
+(* A lookup index outside 0 .. count - 1, or of a list that does not hold its count of offset words, is
+   invalid. *)
 fun ot_lookup_span{nb:nat}(b: !BufN(nb), info: OtLayoutInfo, index: int): OtChild = let
     var li: OtLayoutInfo = info
 in
@@ -251,9 +252,11 @@ in
             val ls = bound.lookups
             val lc = bound.lookupCount
         in
-            if i < 0 then
+            if 2 + 2 * lc > ls.length then
                 ot_layout_invalid_child()
-            else if i > 65535 then
+            else if i < 0 then
+                ot_layout_invalid_child()
+            else if i >= lc then
                 ot_layout_invalid_child()
             else let
                 val c = ot_lookup_span_of{nb,nb}(b, ls, lc, i)

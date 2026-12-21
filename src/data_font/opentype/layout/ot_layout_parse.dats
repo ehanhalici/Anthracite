@@ -19,7 +19,7 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
    validators read them by proven indices. The stored table keeps the unindexed descriptors. *)
 fn scripts{kind:int}{n:nat}(
     b: !BufN(n),
-    info: OtLayoutInfoOf(n),
+    info: OtLayoutTableInfoOf(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> OtLayoutBoundRead(kind, n) =
     case+ ot_scripts_work_n(b, info, remaining) of
@@ -28,7 +28,7 @@ fn scripts{kind:int}{n:nat}(
 
 fn features{kind:int}{n:nat}(
     b: !BufN(n),
-    info: OtLayoutInfoOf(n),
+    info: OtLayoutTableInfoOf(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> OtLayoutBoundRead(kind, n) =
     case+ ot_features_work_n(b, info, remaining) of
@@ -43,9 +43,9 @@ fn structure{kind:int}{n:nat}(
 ):<1> OtLayoutBoundRead(kind, n) = let
     var remaining: WorkLeft = OT_WORK_BUDGET
 in
-    case+ ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) of
-    | ~Some_vt(e) => LayoutBoundRejected(e)
-    | ~None_vt() => features{kind}{n}(b, info, remaining)
+    case+ ot_lookups_work_n{kind}(b, info.lookups, info.lookupCount, domain, caps, remaining) of
+    | ~LookupsWorkRejected(e) => LayoutBoundRejected(e)
+    | ~LookupsWorkDone() => features{kind}{n}(b, info, remaining)
 end
 
 implement ot_layout_parse_n{kind}{n,o,l}(b, s, domain, caps) =

@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fn entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
+fn entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; 2 + 2 * lc <= ll; i < lc}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     glyphs: OtGlyphCount,
@@ -32,7 +32,13 @@ end
    bound to the image it is parsed from: its length is the one m every entry holds. *)
 fun read
     {nb,m:nat}
-    {lo,ll,total,n,k:nat | lo + ll <= m; m <= nb; total <= 65535; n + k == total}
+    {lo,ll,total,n,k:nat |
+        lo + ll <= m;
+        m <= nb;
+        total <= 65535;
+        2 + 2 * total <= ll;
+        n + k == total
+    }
     .<n>.
 (
     left: int(n),
@@ -82,7 +88,7 @@ fun read
 
 (* The stored layout descriptor is bound to the first m bytes of the image by its type (spans inside it,
    the lookup count a uint16): the count is a natural number the type knows. *)
-fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
+fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535; 2 + 2 * lc <= ll}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     lc: int(lc),

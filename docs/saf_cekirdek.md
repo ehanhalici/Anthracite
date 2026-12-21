@@ -1281,6 +1281,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `visual_layout_cases` (`wrap_scale`, `owned_row_plans`) okumadan hemen önce yalnız sayıları aktarıyor
   (`work_publish(font_tally_take(f))`; raporlar eski yerinde basılıyor); beklenen değerler ve çıktı
   metni aynı (`pure_effect_calls` `src/data_font/text/span` 3 → 2).
+- **OpenType düzen günlükleri (2026-12-21):** test dışında çağrılmayan `ot_language_named_of` ve
+  tek kullanıcısı `ot_record_list_at` testlere (`ot_layout_holder.hats`) taşındı; kısa dil listesi
+  günlüğü testte aynı metinle basılıyor. Arama doğrulaması (`ot_lookups_work_n`) arama listesini ve
+  sayısını indeksli alıyor, sonucu `OtLookupsWork(l, c)` (`LookupsWorkDone` yalnız `2 + 2 * c <= l`
+  iken, `LookupsWorkRejected of OtError`); ayrıştırılmış tablo `OtLayoutTableInfoOf` taşıyor (aynı
+  alanlar, liste sayısı kadar ofset sözcüğü tutuyor). Denetim sırası ve hatalar aynı; ret yolunda
+  `Some_vt` yerine bir `LookupsWorkRejected` hücresi daha ayrılıyor (yalnız bozuk yazı tipinde, bir
+  kez). `ot_lookup_span_of` `i < lc` alıyor ve tipte ulaşılamaz
+  `event=ot_lookup status=rejected reason=lookup_list_outside_image` satırı kalktı. Kalan yedi
+  günlük (kayıt satırı, dil sistemi, özellik, varsayılan script, alt tablo ofseti, kayıt araması)
+  yükleme ve şekillendirme anında yeniden okunan, tipte taşınmayan çocuk aralıklarında; veri olarak
+  taşınmaları saf ara modüllerden (shape, *_lookup, *_graph, native/shape) Font'a kadar yeni bir
+  kanal ister (`pure_effect_calls` `src/data_font/opentype/layout` 9 → 7).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
