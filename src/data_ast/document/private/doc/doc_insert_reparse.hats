@@ -1,4 +1,9 @@
-fun doc_insert_reparse(d: &Doc >> Doc, at: Sz, n: Sz):<1> void = let
+fun doc_insert_reparse{t:nat}{a,k:nat | a + k <= t}(
+    d: &DocText(t) >> Doc,
+    at: int(a),
+    n: int(k)
+):<1> void = let
+    prval () = doc_bounds(d)
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)

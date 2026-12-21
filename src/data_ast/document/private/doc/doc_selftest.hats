@@ -75,7 +75,7 @@ fun line_node_foldable_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>.
         val st = doc_node_start_at(d, i)
         val l = doc_line_of(d, st)
     in
-        if ieq(l, line) andalso iand(doc_node_flags_at(d, i), FL_FOLDABLE) != 0 then
+        if ieq(l, line) andalso doc_is_foldable(d, i) then
             i
         else
             line_node_foldable_left(d, line, i + 1, nn)

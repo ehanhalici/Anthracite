@@ -1,45 +1,33 @@
-macdef GEOMETRY_NODE_WORDS = 1
-macdef GEOMETRY_NODE_AUX = 0
-
-fun capture_geometry_nodes{n,t:nat | n <= DOC_NODE_MAX}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
+fun aux_capture{n,t:nat | n <= DOC_NODE_MAX}{l:addr}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
-    snapshot: !BufN(c),
-    nn: int(n),
+    snapshot: !arrayptr(NodeAux, l, n),
+    n: int(n),
     i: int(i)
 ):<!ntm,!wrt> void =
-    if i < nn then let
-        val () = bufn_set32(snapshot, i, doc_node_aux_at(d, i))
+    if i < n then let
+        val () = arrayptr_set_at<NodeAux>(snapshot, i2sz(i), doc_node_aux_at(d, i))
     in
-        capture_geometry_nodes(d, snapshot, nn, i + 1)
+        aux_capture(d, snapshot, n, i + 1)
     end else
         ()
 
-fun restore_geometry_nodes{n,t:nat | n <= DOC_NODE_MAX}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
+fun aux_restore{n,t:nat | n <= DOC_NODE_MAX}{l:addr}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
-    snapshot: !BufN(c),
-    nn: int(n),
+    snapshot: !arrayptr(NodeAux, l, n),
+    n: int(n),
     i: int(i)
 ):<!ntm,!wrt> void =
-    if i < nn then let
-        val () = node_put_at(d, i, 10, bufn_get32(snapshot, i))
+    if i < n then let
+        val () = doc_node_set_aux_at(d, i, arrayptr_get_at<NodeAux>(snapshot, i2sz(i)))
     in
-        restore_geometry_nodes(d, snapshot, nn, i + 1)
+        aux_restore(d, snapshot, n, i + 1)
     end else
         ()
-
-fun geometry_snapshot{n,t:nat | n <= DOC_NODE_MAX}(
-    d: !DocOf(n, t),
-    nn: int(n)
-):<1> BufN(4 * n + 4) = let
-    val snapshot = bufn_make{4 * n + 4}(4 * nn + 4)
-    val () = capture_geometry_nodes(d, snapshot, nn, 0)
-in
-    snapshot
-end
 
 implement doc_geometry_take(d) = let
     val nn = doc_node_count(d)
-    val snapshot = geometry_snapshot(d, nn)
+    val snapshot = mem_array_make_elt<NodeAux>(i2sz(nn), 0)
+    val () = aux_capture(d, snapshot, nn, 0)
     val+ @DOC(s) = d
     val layout = s.lay
     val visual = s.visual
@@ -79,15 +67,15 @@ implement doc_geometry_put(d, geometry) = let
     val+ ~DocGeometry(layout, visual, snapshot, count, version) = geometry
 in
     if count = doc_node_count(d) then let
-        val () = restore_geometry_nodes(d, snapshot, count, 0)
-        val () = bufn_free(snapshot)
+        val () = aux_restore(d, snapshot, count, 0)
+        val () = mem_array_free(snapshot, i2sz(count))
         val () = geometry_install(d, layout, visual, version)
     in
         true
     end else let
         val () = layout_dispose(layout)
         val () = visual_release(visual)
-        val () = bufn_free(snapshot)
+        val () = mem_array_free(snapshot, i2sz(count))
     in
         false
     end
@@ -98,7 +86,7 @@ implement doc_geometry_dispose(geometry) = let
     val () = layout_dispose(layout)
     val () = visual_release(visual)
 in
-    bufn_free(snapshot)
+    mem_array_free(snapshot, i2sz(count))
 end
 
 implement doc_geometry_key(geometry) = let
@@ -135,10 +123,7 @@ implement doc_geometry_bytes(geometry) = let
     val+ DocGeometry(layout, visual, snapshot, count, version) = geometry
 in
     mem_bytes_add(
-        mem_bytes_add(
-            mem_bytes_of_size(buf_cap(layout)),
-            mem_bytes_of_size(bufn_capacity(snapshot))
-        ),
+        mem_bytes_add(mem_bytes_of_size(buf_cap(layout)), mem_bytes_of_size(arith_mul(count, 4))),
         visual_geometry_bytes(visual)
     )
 end

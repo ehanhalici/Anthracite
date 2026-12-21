@@ -173,7 +173,7 @@ in
     @{column_h = column_h, box = image_box_size(dw, column_h, fit)}
 end
 
-(* The height of an image, an embed or a formula: the layout's, and the copy in NF_AUX that the
+(* The height of an image, an embed or a formula: the layout's, and the copy in the node's aux that the
    geometry snapshot keeps. *)
 fn media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
     d: !DocOf(nD1, tD1),
@@ -182,7 +182,7 @@ fn media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
 ):<1> void = let
     val () = doc_layout_store_node_extent(d, i, llint_of_int(h))
 in
-    doc_set_at(d, i, NF_AUX, h)
+    doc_node_set_aux_at(d, i, h)
 end
 
 fn bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(

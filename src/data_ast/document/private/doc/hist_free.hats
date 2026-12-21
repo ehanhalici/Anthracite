@@ -129,8 +129,7 @@ datavtype Doc_(int,int) =
 
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
    addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). The line
-   table's logical length is four bytes per line start and the node table's is
-   NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
+   table's logical length is four bytes per line start, so the count nlines is that length and no
    second field can disagree with the table. *)
 fun lines_buf_make():<1> Buf = let
     var b = buf_make(64 * 4)
@@ -149,7 +148,7 @@ implement doc_open() =
     DOC(@{
         gap = gap_make(255),
         lines = lines_buf_make(),
-        nodes = nodes_make(),
+        nodes = nodes_make(NODES_ROOM_INITIAL),
         lay = layout_open(),
         visual = None_vt(),
         media = buf_make(0),
@@ -183,7 +182,7 @@ implement doc_open() =
         view_start = 0,
         view_finish = ~1,
         parse_generation = 0,
-        parse_status = 0,
+        parse_status = ParseOk,
         regions = buf_make(64 * 16),
         hidden = buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES),
         adopted = false,

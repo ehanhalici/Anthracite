@@ -21,12 +21,13 @@ end
    so the byte at p < t is physical p before the gap and p + hi - lo after it,
    both below m: doc_byte_at has no check.
 
-   NodesOf(n): the node table. n nodes of 64 bytes (16 words) lie inside the
-   capacity c, so word 16*i + f of node i < n has no check either.
+   NodesOf(n): the node table, a typed array with room for c >= n records of a table of n
+   nodes, so the record of node i < n is read with no check and its links are nodes of the table.
+   A record beyond n is a blank one.
 
-   Both capacities are sizes (m, c <= SZ_MAX: every BufN below comes from bufn_reserve or
-   bufn_capacity, whose results carry that bound), so the text length t <= m and the node
-   count n <= c / 64 are bounded by the storage itself: gap_bounds / nodes_bounds open the
+   The gap's capacity is a size (m <= SZ_MAX: it comes from bufn_reserve or bufn_capacity, whose
+   results carry that bound) and the table's is at most DOC_NODE_MAX, so the text length t <= m and
+   the node count n <= c are bounded by the storage itself: gap_bounds / nodes_bounds open the
    constructors and give doc_bounds (doc.sats) with no runtime step.
 
    Both are rebuilt only through constructors, so the facts are theorems of the
@@ -48,12 +49,15 @@ prfn gap_bounds{t,lo:nat}(g: !GapOf(t, lo)): [t <= DOC_TEXT_MAX] void =
     | GAP(_, _, _, _) => ()
 
 datavtype NodesOf(int) =
-    | {n,c:nat | 64 * n <= c; c <= SZ_MAX} NODES(n) of (BufN(c), int(n))
+    | {n,c:nat | n <= c; c <= DOC_NODE_MAX}{l:addr} NODES(n) of (
+          arrayptr(NodeRec(n), l, c),
+          int(c),
+          int(n)
+      )
 
-(* 64 bytes per node inside a capacity that is a size. *)
 prfn nodes_bounds{n:nat}(g: !NodesOf(n)): [n <= DOC_NODE_MAX] void =
     case+ g of
-    | NODES(_, _) => ()
+    | NODES(_, _, _) => ()
 
 (* An owned Buf is reopened with its capacity bounded below by k (the capacity
    itself is not preserved by the C-side copies, only this lower bound is
@@ -109,17 +113,6 @@ fun stored_size(what: string, v: I32):<1> Sz =
         v
 
 implement doc_stored_size(what, v) = stored_size(what, v)
-
-(* clamp: a node's start and end are written only from a DocPos (node_init through doc_node_add,
-   doc_node_close_at; doc_set_at excludes both fields, node_zero_at writes 0), so the stored word
-   is always a position and neither branch changes it: they state its range for the type. *)
-fn stored_pos(v: I32):<> DocPos =
-    if v < 0 then
-        0
-    else if v > SZ_MAX_VALUE then
-        SZ_MAX_VALUE
-    else
-        v
 
 fun stored_ref(what: string, v: int):<1> [r:int | r >= ~1] int(r) = let
     val k = airlock_int(v)
@@ -368,64 +361,90 @@ fun gap_range_out{t,lo:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
         end
 
 (* ---- the node table ---- *)
-fun nodes_make():<1> NodesOf(0) = let
-    val b = bufn_make(64 * 64)
-in
-    NODES(b, 0)
-end
+macdef NODES_ROOM_INITIAL = 64
+macdef NODES_ROOM_SPARE = 256
+macdef DOC_NODE_ROOM = 16777215 (* DOC_NODE_MAX as a value *)
+
+(* A record that links to nothing: one of any table. *)
+fn node_blank():<> NodeRec(0) =
+    @{
+        kind = 0,
+        start = 0,
+        finish = 0,
+        cstart = 0,
+        cend = 0,
+        depth = 0,
+        parent = ~1,
+        next_sib = ~1,
+        first_child = ~1,
+        subend = 0,
+        aux = 0,
+        flags = 0,
+        collapsed = 0,
+        hidden = 0,
+        foldable = 0
+    }
+
+(* An empty table with room for c nodes. *)
+fun nodes_make{c:nat | c <= DOC_NODE_MAX}(room: int(c)):<1> NodesOf(0) =
+    NODES(mem_array_make_elt<NodeRec(0)>(i2sz(room), node_blank()), room, 0)
 
 fun nodes_free{n:nat}(g: NodesOf(n)):<1> void = let
-    val+ ~NODES(b, _) = g
+    val+ ~NODES(recs, room, _) = g
 in
-    bufn_free(b)
+    mem_array_free(recs, i2sz(room))
 end
 
-fn nodes_count{n:nat}(g: !NodesOf(n)):<> int(n) =
-    case+ g of
-    | @NODES(_, n) => let
-            val v = n
-        in
-            fold@(g);
-            v
-        end
-
-(* One more node at index n (its words are not yet written). *)
-fun nodes_push{n:nat}(g: &NodesOf(n) >> NodesOf(n + 1)):<1> void = let
-    val g0 = g
-    val+ ~NODES(b0, cnt) = g0
-    var b = b0
-    val () = bufn_reserve(b, 64 * (cnt + 1))
-    val () = bufn_set_len(b, 64 * (cnt + 1))
+fn nodes_count{n:nat}(g: !NodesOf(n)):<> int(n) = let
+    val+ NODES(_, _, n) = g
 in
-    g := NODES(b, cnt + 1)
+    n
 end
 
-fun nodes_clear{n:nat}(g: &NodesOf(n) >> NodesOf(0)):<!ntm,!wrt> void = let
-    val g0 = g
-    val+ ~NODES(b, _) = g0
-    val () = bufn_set_len(b, 0)
+(* Room for one more node: a full table doubles. *)
+fun nodes_room{n:nat | n < DOC_NODE_MAX}(g: NodesOf(n)):<1> [c:nat |
+    n < c;
+    c <= DOC_NODE_MAX
+][l:addr] @(arrayptr(NodeRec(n), l, c), int(c), int(n)) = let
+    val+ ~NODES{n,c}(recs, room, cnt) = g
 in
-    g := NODES(b, 0)
+    if cnt < room then
+        @(recs, room, cnt)
+    else let
+        val wider = max(NODES_ROOM_INITIAL, min(room + room, DOC_NODE_ROOM))
+        val grown = mem_array_grow<NodeRec(n)>(recs, i2sz(room), i2sz(wider), node_blank())
+    in
+        @(grown, wider, cnt)
+    end
 end
 
-fn nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)):<> I32 =
-    case+ g of
-    | @NODES(b, _) => let
-            val v = bufn_get32(b, 16 * i + f)
-        in
-            fold@(g);
-            v
-        end
+(* The record of the new node n, which may already name itself. *)
+fun nodes_push{n:nat | n < DOC_NODE_MAX}(
+    g: &NodesOf(n) >> NodesOf(n + 1),
+    row: NodeRec(n + 1)
+):<1> void = let
+    val @(recs, room, cnt) = nodes_room(g)
+    val () = arrayptr_set_at_gint<NodeRec(n+1)>(recs, cnt, row)
+in
+    g := NODES(recs, room, cnt + 1)
+end
 
-fun nodes_put{n,i,f:nat | i < n; f < 16}(
-    g: !NodesOf(n),
-    i: int(i),
-    f: int(f),
-    v: int
-):<!ntm,!wrt> void =
-    case+ g of
-    | @NODES(b, _) => let
-            val () = bufn_set32(b, 16 * i + f, v)
-        in
-            fold@(g)
-        end
+(* The table emptied, its room kept. *)
+fun nodes_clear{n:nat}(g: &NodesOf(n) >> NodesOf(0)):<1> void = let
+    val+ ~NODES(recs, room, _) = g
+    val () = mem_array_free(recs, i2sz(room))
+in
+    g := nodes_make(room)
+end
+
+fn nodes_get{n,i:nat | i < n}(g: !NodesOf(n), i: int(i)):<!ntm> NodeRec(n) = let
+    val+ NODES(recs, _, _) = g
+in
+    arrayptr_get_at<NodeRec(n)>(recs, i2sz(i))
+end
+
+fn nodes_set{n,i:nat | i < n}(g: !NodesOf(n), i: int(i), row: NodeRec(n)):<!ntm,!wrt> void = let
+    val+ NODES(recs, _, _) = g
+in
+    arrayptr_set_at<NodeRec(n)>(recs, i2sz(i), row)
+end

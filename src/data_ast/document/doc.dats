@@ -13,6 +13,7 @@ macdef DOC_SAVE_BUFFER_INITIAL_BYTES = 16
 macdef REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES = 2
 
 staload "mem.sats"
+#include "mem_array.hats"
 staload "foundation/instant.sats"
 staload "foundation/arith.sats"
 staload "core_runtime/performance.sats"
@@ -42,8 +43,6 @@ staload _ = "foundation/mem_bytes.dats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"
-
-#define AST_NODE_WORDS 16
 
 #define DOC_OP_NONE 0
 #define DOC_OP_TYPING 1

@@ -202,49 +202,31 @@ in
         lines_apply_splice(d, keep, tail, old_n, added, delta, at, en)
 end
 
-(* The edited range [at, at + newlen) must lie in the text; otherwise the line
-   table is rebuilt from the text. *)
 implement lines_apply_edit(d, at, oldlen, newlen) = let
+    prval () = doc_bounds(d)
     val old_n = d_nlines(d)
 in
     if old_n <= 0 then
         rebuild_lines(d)
-    else let
-        val t1 = doc_text_len(d) + 1
-    in
-        case+ text_ix(t1, arith_add(at, newlen)) of
-        | @{found = false, at = _} => rebuild_lines(d)
-        | @{found = true, at = e} =>
-            case+ text_ix(t1, at) of
-            | @{found = false, at = _} => rebuild_lines(d)
-            | @{found = true, at = a} => lines_apply_range(d, old_n, a, oldlen, newlen, e)
-    end
+    else
+        lines_apply_range(d, old_n, at, oldlen, newlen, arith_add(at, newlen))
 end
 
-fun node_put_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
-    d: !DocOf(n, t),
-    i: int(i),
-    f: int(f),
-    v: int
-):<!ntm,!wrt> void =
+fn node_get{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeRec(n) =
     case+ d of
     | @DOC(s) => let
-            val () = nodes_put(s.nodes, i, f, v)
-        in
-            fold@(d)
-        end
-
-fn node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
-    d: !DocOf(n, t),
-    i: int(i),
-    f: int(f)
-):<> I32 =
-    case+ d of
-    | @DOC(s) => let
-            val v = nodes_word(s.nodes, i, f)
+            val row = nodes_get(s.nodes, i)
         in
             fold@(d);
-            v
+            row
+        end
+
+fn node_set{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), row: NodeRec(n)):<!ntm,!wrt> void =
+    case+ d of
+    | @DOC(s) => let
+            val () = nodes_set(s.nodes, i, row)
+        in
+            fold@(d)
         end
 
 implement kind_of(n) =

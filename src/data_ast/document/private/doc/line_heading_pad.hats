@@ -1,14 +1,12 @@
-fun reparse(d: &Doc >> Doc, at: Sz, oldlen: Sz):<1> void = let
-    val curlen = doc_text_len(d)
-    val delta = arith_sub(curlen, oldlen)
-    val del_bytes = (if delta < 0 then arith_sub(0, delta) else 0): Sz
-    val ins_bytes = (if delta > 0 then delta else 0): Sz
+(* The lines, the folds and the nodes after del bytes at `at` were removed. *)
+fun reparse_cut{t:nat}{a:nat | a <= t}(d: &DocText(t) >> Doc, at: int(a), del: Sz):<1> void = let
+    prval () = doc_bounds(d)
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)
-    val () = lines_apply_edit(d, at, del_bytes, ins_bytes)
-    val () = folds_apply_edit(d, at, del_bytes, ins_bytes)
-    val () = ast_reparse_v2(d, at, del_bytes, ins_bytes)
+    val () = lines_apply_edit(d, at, del, 0)
+    val () = folds_apply_edit(d, at, del, 0)
+    val () = ast_reparse_v2(d, at, del, 0)
     val () = fold_apply(d)
 in
     edit_note(d, lines0, nodes0, hidden0)
@@ -31,7 +29,7 @@ implement doc_selection(d) = text_span(d_caret(d), d_anchor(d))
 
 (* Drop the bytes [a, e) of a text of length tt; the caret and the anchor go to a. *)
 fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(
-    d: &DocOf(nn, tt) >> Doc,
+    d: &DocOf(nn, tt) >> DocOf(nn, tt - (e - a)),
     a: int(a),
     e: int(e)
 ):<1> void =
@@ -50,12 +48,11 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     b: int(b)
 ):<1> void = let
     prval () = doc_bounds(d)
-    val old = d_len(d)
     val () = cut_span(d, a, b)
     val () = d_bump_ver(d)
     val () = fold_shift(d, a, arith_sub(a, b))
 in
-    reparse(d, a, old)
+    reparse_cut(d, a, arith_sub(b, a))
 end
 
 (* The bytes [a0, b0) clipped to the text: a start past the end or an end before 0 leaves an

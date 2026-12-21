@@ -70,17 +70,12 @@ fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n
     case+ node_ix(nn, ni) of
     | @{found = false, at = _} => ()
     | @{found = true, at = k} => let
-            val fl = doc_node_flags_at(d, k)
-            val new_fl = (
-                if ieq(iand(fl, FL_FOLDABLE), 0) then
-                    lor_int(fl, FL_FOLDABLE)
-                else
-                    fl
-            )
-            val () = node_put_at(d, k, 15, new_fl)
-            val coll = (if fold_has(d, off) then 1 else 0): int
+            val folded = fold_has(d, off)
+            var row = node_get(d, k)
+            val () = row.foldable := 1
+            val () = row.collapsed := (if folded then 1 else 0)
         in
-            node_put_at(d, k, 4, coll)
+            node_set(d, k, row)
         end
 
 (* The region rows [nr - k, nr) are left: k, the rows left, is the measure, and the row index
@@ -170,7 +165,7 @@ implement doc_compute_foldability(d) = let
     val nn = doc_node_count(d)
     var cursor: int = 0
     var lcur: int = 0
-    val () = clear_flags_left(d, nn, 0)
+    val () = clear_folds_left(d, nn, 0)
     val () = stamp_regions(d, nreg, nreg, nn, cursor, lcur, ~1, ~1)
     val () = sync_nodes_hidden_left(d, 0, nn, 0)
 in

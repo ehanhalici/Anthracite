@@ -30,6 +30,7 @@ staload "data_ast/parser/inline/inl_parse.sats"
 (* Private implementation groups share this owner and its linear representation. *)
 #include "foundation/ascii_scan.hats"
 #include "data_ast/parser/ascii_scan.hats"
+#include "data_ast/parser/node_build.hats"
 #include "data_ast/parser/block/private/blk_parse/line_end.hats"
 #include "data_ast/parser/block/private/blk_parse/parse_fenced_code.hats"
 #include "data_ast/parser/block/private/blk_parse/parse_table_row.hats"

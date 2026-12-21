@@ -12,7 +12,7 @@ staload "data_ast/parser/block/blk_parse.sats"
 
 (* Every "#\n" line parses to two nodes (the heading and its marker), so a
    document of MAX_NODES / 2 + 1 such lines needs one node more than the table
-   may hold: the parse must stop with PARSE_NODE_LIMIT, keep the text intact
+   may hold: the parse must stop with ParseNodeLimit, keep the text intact
    and the nodes built so far, and log "event=parse status=failed
    reason=node_limit" (the cmake wrapper checks that line). *)
 macdef LINE_COUNT = MAX_NODES / 2 + 1
@@ -40,6 +40,12 @@ fun text_intact{nD1,tD1,k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int,
     ) else
         true
 
+fn is_node_limit(status: ParseStatus): bool =
+    case+ status of
+    | ParseNodeLimit() => true
+    | ParseTextRange() => false
+    | ParseOk() => false
+
 implement main0() = let
     val before = mem_live()
     val lines = LINE_COUNT
@@ -50,7 +56,7 @@ implement main0() = let
     val () = doc_insert_buf(d, src, total)
     val () = buf_free(src)
     val () = ast_parse_all(d)
-    val status_ok = ieq(doc_parse_status(d), PARSE_NODE_LIMIT)
+    val status_ok = is_node_limit(doc_parse_status(d))
     val len_ok = ieq(doc_text_len(d), total)
     val nodes_ok = ieq(doc_nnodes(d), MAX_NODES)
     val dl = doc_text_len(d)

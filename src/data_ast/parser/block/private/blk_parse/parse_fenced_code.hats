@@ -1,11 +1,11 @@
 (* The node flags of a fenced code block: the tilde fence bit and its state. *)
-fun fence_flags_closed(ch: int):<1> int =
+fun fence_flags_closed(ch: DocByte):<1> NodeFlags =
     if ieq(ch, CHAR_TILDE) then
         FL_TILDE + FL_CLOSED
     else
         FL_CLOSED
 
-fun fence_flags_error(ch: int):<1> int =
+fun fence_flags_error(ch: DocByte):<1> NodeFlags =
     if ieq(ch, CHAR_TILDE) then
         FL_TILDE + FL_ERROR
     else
@@ -15,64 +15,55 @@ fun fence_flags_error(ch: int):<1> int =
    parse goes on after that line; otherwise the block runs to the end of the text. Both are past
    ls (ls < nxt <= t). *)
 fun parse_fenced_code
-    {t,cur,nxt,p,fl,le:nat | cur < nxt; nxt <= t; p + fl <= le; le <= t; t <= DOC_TEXT_MAX}
+    {n0,t,cur,nxt,p,fl,le:nat | cur < nxt; nxt <= t; p + fl <= le; le <= t; t <= DOC_TEXT_MAX}
 (
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: int(cur),
     le: int(le),
     p: int(p),
-    ch: int,
+    ch: DocByte,
     flen: int(fl),
     ln_end: int(nxt),
     tl: int(t)
-):<1> blk_end(cur, t) =
+):<1> #[n1:nat | n0 <= n1] blk_end(cur, t) =
     case+ find_close_fence_at(d, ln_end, tl, ch, flen) of
     | ~Some_vt(@(cs, ce)) => let
-            val c_node = add_child_node(d, stk, KCode, ls, ce, flen, fence_flags_closed(ch))
+            val c_node = add_root_node(d, KCode, ls, ce, flen, fence_flags_closed(ch))
         in
-            if ige(c_node, 0) then (
+            if c_node >= 0 then (
                 code_add_closed(d, c_node, p, flen, le, ln_end, cs, ce);
                 line_next_lt(d, cs, tl)
             ) else
                 ln_end
         end
     | ~None_vt() => let
-            val c_node = add_child_node(d, stk, KCode, ls, tl, flen, fence_flags_error(ch))
+            val c_node = add_root_node(d, KCode, ls, tl, flen, fence_flags_error(ch))
         in
-            if ige(c_node, 0) then (
+            if c_node >= 0 then (
                 code_add_open(d, c_node, p, flen, le, ln_end, tl);
                 tl
             ) else
                 ln_end
         end
 
-fun parse_hr{tD1:nat}(
-    d: &DocText(tD1) >> DocText(tD1),
-    stk: &Buf >> _,
+fun parse_hr{n0,tD1:nat}(
+    d: &DocOf(n0, tD1) >> DocOf(n1, tD1),
     ls: DocPos,
     le: DocPos
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     (* A rule has no child to link; a refusal is recorded in doc_parse_status. *)
-    val _ = add_child_node(d, stk, KHr, ls, le, 0, 0)
+    val _ = add_root_node(d, KHr, ls, le, 0, 0)
 in
 end
 
-fun parse_para_line{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+fun parse_para_line{n0,t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: int(ls),
     le: int(le)
-):<1> void = let
-    val p_node = add_child_node(d, stk, KPara, ls, le, 0, 0)
+):<1> #[n1:nat | n0 <= n1] void = let
+    val p_node = add_root_node(d, KPara, ls, le, 0, 0)
 in
-    if ige(p_node, 0) then let
-        var sib: NodeRef = ~1
-        val () = inl_parse_depth(d, p_node, ls, le, 0, sib)
-        val () = doc_node_close(d, p_node, le, ls, le)
-    in
-    end else
-        ()
+    fill_inline(d, p_node, ls, le)
 end
 
 (* Does another quote marker open at p < e, with room for one more level (depth < BLOCK_DEPTH_MAX)? *)
@@ -89,59 +80,70 @@ fun quote_nests{n,t,p,e,dp:nat | p < e; e <= t}(
     else
         false
 
+(* The quote node and the quotes around it, levels of them, close at le over all the nodes added
+   since; each content starts where its child does (cs for the innermost). *)
+fun quotes_close{n,t,k:nat} .<k>. (
+    d: !DocOf(n, t),
+    q_node: NodeRefOf(n),
+    le: DocPos,
+    cs: DocPos,
+    levels: int(k)
+):<!ntm,!wrt> void =
+    if levels = 0 then
+        ()
+    else if q_node < 0 then
+        ()
+    else let
+        val () = doc_node_close(d, q_node, le, cs, le)
+        val outer = doc_node_parent_at(d, q_node)
+        val st = doc_node_start_at(d, q_node)
+    in
+        quotes_close(d, outer, le, st, levels - 1)
+    end
+
 (* One quote line at the marker p (a ">"): its content is a paragraph, or the next
    quote level when it starts with another marker (">> x" and "> > x" are a
-   quote inside a quote). The node closes with its content start. *)
+   quote inside a quote). levels counts the quotes of this line, which the innermost one closes. *)
 fun quote_fill
-    {t,p,le,dp:nat | p < le; le <= t; t <= DOC_TEXT_MAX; dp <= BLOCK_DEPTH_MAX + 1}
+    {n0,t,p,le,dp,k:nat | p < le; le <= t; t <= DOC_TEXT_MAX; dp <= BLOCK_DEPTH_MAX + 1; k <= dp}
     .<le-p>.
 (
-    d: &DocText(t) >> DocText(t),
-    q_node: NodeRef,
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    q_node: NodeRefOf(n0),
     p: int(p),
     le: int(le),
-    depth: int(dp)
-):<1> void = let
+    depth: int(dp),
+    levels: int(k)
+):<1> #[n1:nat | n0 <= n1] void = let
     val content_st = skip_byte(d, p + 1, le, CHAR_SPACE)
 in
-    if content_st < le then (
-        if quote_nests(d, content_st, le, depth) then let
-            val inner = doc_node_add(d, KQuote, content_st, le, q_node, ~1, 0, 0)
-            val () =
-                if ige(inner, 0) then
-                    quote_fill(d, inner, content_st, le, depth + 1)
-                else
-                    ()
-        in
-            doc_node_close(d, q_node, le, content_st, le)
-        end else let
-            val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
-            val () =
-                if ige(p_child, 0) then let
-                    var sib: NodeRef = ~1
-                    val () = inl_parse_depth(d, p_child, content_st, le, 0, sib)
-                    val () = doc_node_close(d, p_child, le, content_st, le)
-                in
-                end else
-                    ()
-        in
-            doc_node_close(d, q_node, le, content_st, le)
-        end
-    ) else
-        doc_node_close(d, q_node, le, content_st, le)
+    if content_st >= le then
+        quotes_close(d, q_node, le, content_st, levels)
+    else if quote_nests(d, content_st, le, depth) then let
+        val inner = doc_node_add(d, KQuote, content_st, le, q_node, ~1, 0, 0)
+    in
+        if inner >= 0 then
+            quote_fill(d, inner, content_st, le, depth + 1, levels + 1)
+        else
+            quotes_close(d, q_node, le, content_st, levels)
+    end else let
+        val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
+        val () = fill_inline(d, p_child, content_st, le)
+    in
+        quotes_close(d, q_node, le, content_st, levels)
+    end
 end
 
-fun parse_quote{t,p,le:nat | p < le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+fun parse_quote{n0,t,p,le:nat | p < le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: DocPos,
     le: int(le),
     p: int(p)
-):<1> void = let
-    val q_node = add_child_node(d, stk, KQuote, ls, le, 0, 0)
+):<1> #[n1:nat | n0 <= n1] void = let
+    val q_node = add_root_node(d, KQuote, ls, le, 0, 0)
 in
-    if ige(q_node, 0) then
-        quote_fill(d, q_node, p, le, 1)
+    if q_node >= 0 then
+        quote_fill(d, q_node, p, le, 1, 1)
     else
         ()
 end
@@ -225,54 +227,43 @@ fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
     end else
         type_en
 
-fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    c_node: NodeRef,
+fun callout_add_head{n0,t,m2,le:nat | m2 <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    c_node: NodeRefOf(n0),
     p: DocPos,
     le: int(le),
     t_st: DocPos,
     t_en: DocPos,
     m2_en: int(m2)
-):<1> NodeRef = let
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = let
     val head = doc_node_add(d, KCalloutHead, p, le, c_node, ~1, 0, 0)
     val m1 = doc_node_add(d, KMark, p, t_st, head, ~1, 0, 0)
     (* A title replaces the type name; without one the type is the title. *)
     val info =
         doc_node_add(d, KInfo, t_st, t_en, head, m1, 0, (if m2_en < le then FL_READ_HIDDEN else 0))
     val m2 = doc_node_add(d, KMark, t_en, m2_en, head, info, 0, 0)
-    val () =
-        if m2_en < le then let
-            var sib: NodeRef = m2
-            val () = inl_parse_depth(d, head, m2_en, le, 0, sib)
-        in
-        end else
-            ()
+    var sib: NodeRef
+    val () = sib := m2
+    val () = inl_parse_depth(d, head, m2_en, le, 0, sib)
     val () = doc_node_close(d, head, le, m2_en, le)
 in
     head
 end
 
-fun callout_add_body{t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    c_node: NodeRef,
-    previous: NodeRef,
+fun callout_add_body{n0,t,s,f:nat | s <= f; f <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    c_node: NodeRefOf(n0),
+    previous: NodeRefOf(n0),
     start: int(s),
     finish: int(f)
-):<1> NodeRef =
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) =
     if start >= finish then
         previous
     else let
         val body_p = doc_node_add(d, KPara, start, finish, c_node, previous, 0, 0)
-        val () =
-            if ige(body_p, 0) then let
-                var sib: NodeRef = ~1
-                val () = inl_parse_depth(d, body_p, start, finish, 0, sib)
-                val () = doc_node_close(d, body_p, finish, start, finish)
-            in
-            end else
-                ()
+        val () = fill_inline(d, body_p, start, finish)
     in
-        if ige(body_p, 0) then body_p else previous
+        if body_p >= 0 then body_p else previous
     end
 
 (* The start of the quote line's content after level markers ">" (each with its
@@ -286,7 +277,7 @@ fun quote_content_at{n,t,s,f,k:nat | s <= f; f <= t; t <= DOC_TEXT_MAX} .<k>. (
     if level = 0 then
         Some_vt(start)
     else let
-        var columns: int = 0
+        var columns: IndentCols = 0
         val position = indent_cols(d, start, finish, columns)
     in
         if position >= finish then
@@ -305,12 +296,12 @@ fun callout_fold_aux{n,t,p,e:nat | p + 4 <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> [c:nat | c <= 2] int(c) = callout_fold_code(d, le, parse_callout_name(d, p + 2, le))
 
 (* Head node of the callout from the "[!" at p. *)
-fun callout_make_head{t,p,le:nat | p + 4 <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    c_node: NodeRef,
+fun callout_make_head{n0,t,p,le:nat | p + 4 <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    c_node: NodeRefOf(n0),
     p: int(p),
     le: int(le)
-):<1> NodeRef = let
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = let
     val type_st = p + 2
     val type_en = parse_callout_name(d, type_st, le)
     val mark_end = callout_mark_end(d, le, type_en)
@@ -363,17 +354,17 @@ fun callout_head_in{n,t,p,e,k:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
    line with one more marker is a quote, or a callout when it opens with "[!",
    inside this one. It returns the line the body stopped at. *)
 fun callout_body_lines_at
-    {t,line,k:nat | line <= t; t <= DOC_TEXT_MAX; k <= BLOCK_DEPTH_MAX}
+    {n0,t,line,k:nat | line <= t; t <= DOC_TEXT_MAX; k <= BLOCK_DEPTH_MAX}
     .<t-line>.
 (
-    d: &DocText(t) >> DocText(t),
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     tl: int(t),
-    node: NodeRef,
+    node: NodeRefOf(n0),
     line: int(line),
-    previous: NodeRef,
+    previous: NodeRefOf(n0),
     finish: &DocPos >> _,
     level: int(k)
-):<1> [q:int | line <= q; q <= t] int(q) =
+):<1> #[n1:nat | n0 <= n1] [q:int | line <= q; q <= t] int(q) =
     if line < tl then let
         val line_finish = line_end_at(d, line, line, tl)
     in
@@ -381,7 +372,7 @@ fun callout_body_lines_at
         | ~None_vt() => line
         | ~Some_vt(content) => let
                 val line_after = line_next_lt(d, line, tl)
-                var columns: int = 0
+                var columns: IndentCols = 0
                 val gt = indent_cols(d, content, line_finish, columns)
             in
                 case+ marker_content(d, gt, line_finish) of
@@ -401,7 +392,7 @@ fun callout_body_lines_at
                                 )
                                 val () = finish := line_finish
                             in
-                                if ige(nested, 0) then let
+                                if nested >= 0 then let
                                     var nested_end: DocPos = line_finish
                                     val head = callout_make_head(d, nested, head_at, line_finish)
                                     val next_line = callout_body_lines_at(
@@ -434,12 +425,12 @@ fun callout_body_lines_at
                                     doc_node_add(d, KQuote, gt, line_finish, node, previous, 0, 0)
                                 val () = finish := line_finish
                                 val () =
-                                    if ige(q, 0) then
-                                        quote_fill(d, q, gt, line_finish, level + 1)
+                                    if q >= 0 then
+                                        quote_fill(d, q, gt, line_finish, level + 1, 1)
                                     else
                                         ()
                             in
-                                if ige(q, 0) then
+                                if q >= 0 then
                                     callout_body_lines_at(d, tl, node, line_after, q, finish, level)
                                 else
                                     line_after
@@ -457,21 +448,20 @@ fun callout_body_lines_at
 
 (* nxt is the line after the head line; the body lines follow it. *)
 fun parse_callout_block
-    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; p + 4 <= le; le <= t; t <= DOC_TEXT_MAX}
+    {n0,t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; p + 4 <= le; le <= t; t <= DOC_TEXT_MAX}
 (
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: int(cur),
     le: int(le),
     p: int(p),
     nxt: int(nxt),
     tl: int(t)
-):<1> blk_end(cur, t) = let
+):<1> #[n1:nat | n0 <= n1] blk_end(cur, t) = let
     val fold_aux = callout_fold_aux(d, p, le)
     var callout_end: DocPos = le
-    val c_node = add_child_node(d, stk, KCallout, ls, le, fold_aux, 0)
+    val c_node = add_root_node(d, KCallout, ls, le, fold_aux, 0)
 in
-    if ige(c_node, 0) then let
+    if c_node >= 0 then let
         val head = callout_make_head(d, c_node, p, le)
         val next_line = callout_body_lines_at(d, tl, c_node, nxt, head, callout_end, 1)
         val () = doc_node_close(d, c_node, callout_end, p, callout_end)
@@ -499,34 +489,27 @@ fun task_box_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
         None_vt()
 
 (* The list item's paragraph from content_st, then the item itself closes. *)
-fun list_item_para{t,c,le:nat | c <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    li: NodeRef,
-    last_s: NodeRef,
+fun list_item_para{n0,t,c,le:nat | c <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    li: NodeRefOf(n0),
+    last_s: NodeRefOf(n0),
     content_st: int(c),
     le: int(le)
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     val para = doc_node_add(d, KPara, content_st, le, li, last_s, 0, 0)
-    val () =
-        if ige(para, 0) then let
-            var sib: NodeRef = ~1
-            val () = inl_parse_depth(d, para, content_st, le, 0, sib)
-            val () = doc_node_close(d, para, le, content_st, le)
-        in
-        end else
-            ()
+    val () = fill_inline(d, para, content_st, le)
     val () = doc_node_close(d, li, le, content_st, le)
 in
 end
 
 (* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
-fun list_item_add_children{t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    li: NodeRef,
+fun list_item_add_children{n0,t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    li: NodeRefOf(n0),
     p: int(p),
     width: int(w),
     le: int(le)
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     val m1 = doc_node_add(d, KMark, p, p + width, li, ~1, 0, 0)
     val p_st = p + width
 in
@@ -540,18 +523,17 @@ in
 end
 
 (* One list line: KUl (bullet) or KOl (ordered) > KLi > Mark, Task?, Para. *)
-fun parse_list_line{t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+fun parse_list_line{n0,t,p,w,le:nat | p + w <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: DocPos,
     le: int(le),
     p: int(p),
     list: NodeKind,
     width: int(w)
-):<1> void = let
-    val ul = add_child_node(d, stk, list, ls, le, 0, 0)
+):<1> #[n1:nat | n0 <= n1] void = let
+    val ul = add_root_node(d, list, ls, le, 0, 0)
 in
-    if ige(ul, 0) then let
+    if ul >= 0 then let
         val li = doc_node_add(d, KLi, ls, le, ul, ~1, 0, 0)
         val () = list_item_add_children(d, li, p, width, le)
         val () = doc_node_close(d, ul, le, ls, le)
@@ -560,13 +542,12 @@ in
         ()
 end
 
-fun parse_list_item{t,p,le:nat | p + 2 <= le; le <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    stk: &Buf >> _,
+fun parse_list_item{n0,t,p,le:nat | p + 2 <= le; le <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
     ls: DocPos,
     le: int(le),
     p: int(p)
-):<1> void = parse_list_line(d, stk, ls, le, p, KUl, 2)
+):<1> #[n1:nat | n0 <= n1] void = parse_list_line(d, ls, le, p, KUl, 2)
 
 fun digits_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
@@ -616,13 +597,13 @@ in
         None_vt()
 end
 
-fun parse_table_delim{tD1:nat}(
-    d: &DocText(tD1) >> DocText(tD1),
-    parent: NodeRef,
-    prev: NodeRef,
+fun parse_table_delim{n0,tD1:nat}(
+    d: &DocOf(n0, tD1) >> DocOf(n1, tD1),
+    parent: NodeRefOf(n0),
+    prev: NodeRefOf(n0),
     ls: DocPos,
     le: DocPos
-):<1> NodeRef = doc_node_add(d, KTableDelim, ls, le, parent, prev, 0, 0)
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = doc_node_add(d, KTableDelim, ls, le, parent, prev, 0, 0)
 
 (* The end of the table cell starting at p: the next pipe, or e. *)
 fun cell_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
@@ -640,14 +621,17 @@ fun cell_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
 
 (* One cell per step: p is a pipe inside [p, le), the cell ends at or after
    p + 1 and the next step starts there, so le - p falls. *)
-fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p} .<le-p>. (
-    d: &DocText(t) >> DocText(t),
-    row: NodeRef,
+fun parse_table_cells_at
+    {n0,t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p}
+    .<le-p>.
+(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    row: NodeRefOf(n0),
     p: int(p),
     le: int(le),
-    prev: NodeRef,
+    prev: NodeRefOf(n0),
     col: int(col)
-):<1> void =
+):<1> #[n1:nat | n0 <= n1] void =
     if p >= le then
         ()
     else if ieq(doc_byte_at(d, p), CHAR_PIPE) then let
@@ -657,9 +641,7 @@ fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; c
     in
         if cell_en > cell_st then let
             val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
-            var sib: NodeRef = ~1
-            val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
-            val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
+            val () = fill_inline(d, cell, cell_st, cell_en)
         in
             parse_table_cells_at(d, row, cell_en, le, cell, col + 1)
         end else
@@ -667,11 +649,11 @@ fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; c
     end else
         ()
 
-fun parse_table_cells{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p}(
-    d: &DocText(t) >> DocText(t),
-    row: NodeRef,
+fun parse_table_cells{n0,t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    row: NodeRefOf(n0),
     p: int(p),
     le: int(le),
-    prev: NodeRef,
+    prev: NodeRefOf(n0),
     col: int(col)
-):<1> void = parse_table_cells_at(d, row, p, le, prev, col)
+):<1> #[n1:nat | n0 <= n1] void = parse_table_cells_at(d, row, p, le, prev, col)

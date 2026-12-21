@@ -1,7 +1,7 @@
 #define HEADING_SECTION_GAP_PIXELS 24
 
-implement heading_kind(hashes) =
-    case+ hashes of
+implement heading_kind(level) =
+    case+ level of
     | 1 => KH1
     | 2 => KH2
     | 3 => KH3
@@ -57,12 +57,8 @@ fun style_bit(k: NodeKind):<1> StyleBits =
     else
         0
 
-fn lor_int(a: int, b: int):<> int =
+fn lor_int(a: StyleBits, b: StyleBits):<> int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
-
-(* The bits of a that are not set in b. *)
-fn land_not_int(a: int, b: int):<> int =
-    g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0uint_lnot(g0int2uint_int_uint(b))))
 
 fun iand(a: int, n: int):<1> int = anth_iand(a, n)
 
@@ -96,10 +92,10 @@ fn style_join(a: StyleBits, b: StyleBits):<> StyleBits =
 
 (* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
    footnote marker (a superscript). *)
-fun flag_style_bit(fl: int, flag: int, bit: StyleBits):<1> StyleBits =
+fun flag_style_bit(fl: NodeFlags, flag: NodeFlags, bit: StyleBits):<1> StyleBits =
     if iand(fl, flag) != 0 then bit else 0
 
-fun flag_style(fl: int):<1> StyleBits =
+fun flag_style(fl: NodeFlags):<1> StyleBits =
     style_join(
         style_join(
             flag_style_bit(fl, FL_UNDERLINE, STYLE_UNDER),
@@ -109,7 +105,8 @@ fun flag_style(fl: int):<1> StyleBits =
     )
 
 (* The error bit of a node's flags. *)
-fun flag_error_style(fl: int):<1> StyleBits = if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0
+fun flag_error_style(fl: NodeFlags):<1> StyleBits =
+    if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0
 
 (* The style bits of node c and its ancestors, joined into acc: doc_node_add links a node only to an
    earlier parent, so the parent index falls each step and c is the measure; a link that does not
@@ -344,33 +341,47 @@ in
         @{found = false, at = 0}
 end
 
-implement doc_node_kind_at(d, i) = kind_of(node_get_at(d, i, 0))
+implement doc_node_kind_at(d, i) = kind_of((node_get(d, i)).kind)
 
-implement doc_node_start_at(d, i) = stored_pos(node_get_at(d, i, 1))
+implement doc_node_start_at(d, i) = (node_get(d, i)).start
 
-implement doc_node_end_at(d, i) = stored_pos(node_get_at(d, i, 2))
+implement doc_node_end_at(d, i) = (node_get(d, i)).finish
 
-implement doc_node_depth_at(d, i) = stored_nat("node_depth", node_get_at(d, i, 3))
+implement doc_node_depth_at(d, i) = (node_get(d, i)).depth
 
-implement doc_node_collapsed_at(d, i) = toggle_of(ieq(node_get_at(d, i, 4), 1))
+implement doc_node_collapsed_at(d, i) = toggle_of((node_get(d, i)).collapsed = 1)
 
-implement doc_node_parent_at(d, i) = stored_ref("node_parent", node_get_at(d, i, 6))
+implement doc_node_parent_at(d, i) = (node_get(d, i)).parent
 
-implement doc_node_next_sib_at(d, i) = stored_ref("node_next_sib", node_get_at(d, i, 7))
+implement doc_node_next_sib_at(d, i) = (node_get(d, i)).next_sib
 
-implement doc_node_first_child_at(d, i) = stored_ref("node_first_child", node_get_at(d, i, 8))
+implement doc_node_first_child_at(d, i) = (node_get(d, i)).first_child
 
-implement doc_node_hidden_at(d, i) = toggle_of(ieq(node_get_at(d, i, 9), 1))
+implement doc_node_hidden_at(d, i) = toggle_of((node_get(d, i)).hidden = 1)
 
-implement doc_node_aux_at(d, i) = node_get_at(d, i, 10)
+implement doc_node_aux_at(d, i) = (node_get(d, i)).aux
 
-implement doc_node_cstart_at(d, i) = node_get_at(d, i, 11)
+implement doc_node_cstart_at(d, i) = (node_get(d, i)).cstart
 
-implement doc_node_cend_at(d, i) = node_get_at(d, i, 12)
+implement doc_node_cend_at(d, i) = (node_get(d, i)).cend
 
-implement doc_node_subend_at(d, i) = node_get_at(d, i, 14)
+implement doc_node_subend_at(d, i) = (node_get(d, i)).subend
 
-implement doc_node_flags_at(d, i) = node_get_at(d, i, 15)
+implement doc_node_flags_at(d, i) = (node_get(d, i)).flags
+
+implement doc_node_set_aux_at(d, i, aux) = let
+    var row = node_get(d, i)
+    val () = row.aux := aux
+in
+    node_set(d, i, row)
+end
+
+implement doc_node_set_next_sib_at(d, i, sib) = let
+    var row = node_get(d, i)
+    val () = row.next_sib := sib
+in
+    node_set(d, i, row)
+end
 
 implement doc_node_extent_at(d, i) =
     case+ d of
@@ -390,10 +401,16 @@ implement doc_node_top_at(d, i) =
             y
         end
 
-fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), v: Toggle):<1> void =
-    node_put_at(d, i, 9, toggle_int(v))
-
-implement doc_set_at(d, i, f, v) = node_put_at(d, i, f, v)
+fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    v: Toggle
+):<1> void = let
+    var row = node_get(d, i)
+    val () = row.hidden := toggle_int(v)
+in
+    node_set(d, i, row)
+end
 
 implement doc_layout_store_node_extent(d, i, height) = let
     val line_count = d_nlines(d)

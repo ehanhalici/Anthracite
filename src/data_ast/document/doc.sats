@@ -37,13 +37,14 @@ typedef DocLine = [l:nat | l < DOC_LINE_MAX] int(l)
 (* A byte position of a node: a natural number within the text bound. *)
 typedef DocPos = [p:nat | p <= DOC_TEXT_MAX] int(p)
 
+(* A byte of the text. *)
+typedef DocByte = [v:nat | v < 256] int(v)
+
 (* The change of a length by an edit: bytes inserted minus bytes removed. *)
 typedef DocDelta = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
 
 (* A count that only grows by one step at a time: a version, a generation, a history length. *)
 typedef DocCounter = [c:nat | c <= SZ_MAX] int(c)
-
-macdef AST_NODE_WORDS = 16
 
 (* A node index below the count n / a byte position below the text length t:
    parsed once from a stored or external int by node_ix / text_ix (a plain
@@ -135,10 +136,17 @@ datatype NodeKind =
    added): the only negative value. *)
 typedef NodeRef = [r:int | r >= ~1] int(r)
 
-fun kind_of(n: int):<> NodeKind
+(* The same bound to its document: a node of a table of n nodes, or ~1. The table only grows while
+   it is parsed (doc_node_add), so a reference stays one of the grown table. *)
+typedef NodeRefOf(n:int) = [r:int | ~1 <= r; r < n] int(r)
+
 (* The stored code of a kind: 0..90. *)
-fun kind_code(k: NodeKind):<> [c:nat | c <= 90] int(c)
-fun heading_kind(hashes: int):<> NodeKind
+typedef KindCode = [c:nat | c <= 90] int(c)
+
+fun kind_of(c: KindCode):<> NodeKind
+fun kind_code(k: NodeKind):<> KindCode
+(* The heading of level 1 .. 6. *)
+fun heading_kind(level: [l:int | 1 <= l; l <= 6] int(l)):<> NodeKind
 fun is_kind(k: NodeKind, expect: NodeKind):<1> bool
 (* A block drawn inside its own frame: code, quote, callout, front matter. *)
 fun is_delimited_block(k: NodeKind):<1> bool
@@ -154,23 +162,6 @@ typedef StyleBits = [s:nat | s < STYLE_BITS_LIMIT] int(s)
    of the caller say. *)
 fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> StyleBits
 
-macdef NF_KIND = 0
-macdef NF_START = 1
-macdef NF_END = 2
-macdef NF_DEPTH = 3
-macdef NF_COLLAPSED = 4
-macdef NF_HEIGHT = 5
-macdef NF_PARENT = 6
-macdef NF_NEXT_SIB = 7
-macdef NF_FIRST_CHILD = 8
-macdef NF_HIDDEN = 9
-macdef NF_AUX = 10
-macdef NF_CSTART = 11
-macdef NF_CEND = 12
-macdef NF_Y = 13
-macdef NF_SUBEND = 14
-macdef NF_FLAGS = 15
-
 datatype TaskMark =
       TaskTodo
     | TaskDone
@@ -182,60 +173,97 @@ fun task_next_mark(m: TaskMark):<> TaskMark
 (* The byte written inside the brackets: a byte value. *)
 fun task_mark_byte(m: TaskMark):<> [b:nat | b < 256] int(b)
 
-(* Node field readers by a node index i < n (proven by the type). The start and end are
-   positions (DocPos): only doc_node_add and doc_node_close write them, both from a DocPos
-   (doc_set_at cannot), so the stored word is a position. The other positions (cstart, cend, subend, fold ends), aux and
-   flags are stored words (I32) that callers write through doc_set_at unconstrained, so no
-   narrower range is provable at the read. The height and y come from the layout table as
-   document coordinates.
-   The depth is a count, and parent / first child / next sibling are a node index or
-   ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
+(* The flags of a node: the FL_ bits of data_ast/syntax/ast.sats, FL_CLOSED (1) to FL_LINE_HIDDEN
+   (524288), so every set lies below 2^20. *)
+stadef NODE_FLAGS_LIMIT = 1048576
+typedef NodeFlags = [f:nat | f < NODE_FLAGS_LIMIT] int(f)
+
+(* What a node carries besides its range: a heading level, a fence length, a table column, a callout
+   fold code, or the height of a picture in pixels. Never negative. *)
+typedef NodeAux = [a:nat] int(a)
+
+(* The nesting depth of a node: below the node limit (MAX_NODES), a parent precedes its child. *)
+typedef NodeDepth = [c:nat | c <= 2000000] int(c)
+
+(* One yes / no word of a node. *)
+typedef NodeBit = [b:nat | b <= 1] int(b)
+
+(* A node of a table of n nodes. Its links name nodes of the same table (or none), subend is the
+   node after its last descendant, and its positions are positions of a text. A record of a table is
+   also one of any longer table, so the table grows without touching what it holds. *)
+typedef NodeRec(n:int) = @{
+    kind = KindCode,
+    start = DocPos,
+    finish = DocPos,
+    cstart = DocPos,
+    cend = DocPos,
+    depth = NodeDepth,
+    parent = NodeRefOf(n),
+    next_sib = NodeRefOf(n),
+    first_child = NodeRefOf(n),
+    subend = natLte(n),
+    aux = NodeAux,
+    flags = NodeFlags,
+    collapsed = NodeBit,
+    hidden = NodeBit,
+    foldable = NodeBit
+}
+
+(* Node field readers by a node index i < n: every range below is that of the stored record. The
+   height and y come from the layout table as document coordinates. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeKind
 fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
 fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
-fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> [c:nat] int(c)
+fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeDepth
 fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> Toggle
-fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
-fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
-fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
+fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeRefOf(n)
+fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeRefOf(n)
+fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeRefOf(n)
 fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> Toggle
-fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
-fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
-fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
+fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeAux
+fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
+fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> DocPos
 (* The node's y and height as document coordinates (foundation/doc_pixel.sats). *)
 fun doc_node_top_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPx
 fun doc_node_extent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPx
-fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
-fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
+fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> natLte(n)
+fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeFlags
+fun doc_node_set_aux_at{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    aux: NodeAux
+):<!ntm,!wrt> void
+fun doc_node_set_next_sib_at{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    sib: NodeRefOf(n)
+):<!ntm,!wrt> void
 
 (* No-op that forgets the indices: a branch that did not mutate calls it so both
    branches of an if end with the same (existential) owner type. *)
 fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc):<> void
 (* Add a node: its index (the old node count n), or ~1 when no node was added (an
-   empty or out-of-text range, an unknown parent or sibling, or the node limit,
-   which also records PARSE_NODE_LIMIT). *)
+   empty or out-of-text range, or the node limit, which also records ParseNodeLimit). The parent
+   and the previous sibling are nodes of the table, or none, by their type. *)
 fun doc_node_add{n,t:nat}(
-    d: &DocOf(n, t) >> DocText(t),
+    d: &DocOf(n, t) >> DocOf(m, t),
     kind: NodeKind,
     st: DocPos,
     en: DocPos,
-    parent: NodeRef,
-    prev_sib: NodeRef,
-    aux: int,
-    flags: int
-):<1> [r:int | r >= ~1; r <= n] int(r)
-(* Close node i < n: end, content start/end and the sub-end (the node count). *)
-fun doc_node_close_at{n,t:nat}{i:nat | i < n}(
+    parent: NodeRefOf(n),
+    prev_sib: NodeRefOf(n),
+    aux: NodeAux,
+    flags: NodeFlags
+):<1> #[m:nat | n <= m] NodeRefOf(m)
+(* Close node i: end, content start/end and the sub-end (the node count). The reference
+   doc_node_add returned: none (the add was refused, its reason already recorded) closes nothing. *)
+fun doc_node_close{n,t:nat}(
     d: !DocOf(n, t),
-    i: int(i),
+    i: NodeRefOf(n),
     en: DocPos,
-    cs: int,
-    ce: int
+    cs: DocPos,
+    ce: DocPos
 ):<!ntm,!wrt> void
-(* The same for the index doc_node_add returned: a negative index (the add was
-   refused, its reason already recorded) closes nothing; an index outside the
-   table records PARSE_NODE_INDEX. *)
-fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: DocPos, cs: int, ce: int):<1> void
 (* The first child of node i of the given kind, or ~1 when there is none (or i
    is not a node). *)
 fun doc_find_child{nD1,tD1:nat}(
@@ -246,6 +274,48 @@ fun doc_find_child{nD1,tD1:nat}(
 fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [v:nat] int(v)
 fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void
 fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)):<1> void
+
+(* The node table an incremental parse takes out of the document: n nodes in room for c, with the
+   layout record (y and height) each had. The parse puts back the nodes the edit left alone. *)
+typedef NodeGeometry = @{
+    top = DocPx,
+    extent = DocPx
+}
+
+datavtype OldNodes(int) =
+    | {n,c:nat | n <= c; c <= DOC_NODE_MAX}{l,g:addr} OldNodes(n) of (
+          arrayptr(NodeRec(n), l, c),
+          arrayptr(NodeGeometry, g, n),
+          int(c),
+          int(n)
+      )
+
+(* The table leaves the document, which is then as doc_clear_nodes leaves it. *)
+fun doc_nodes_take{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)):<1> OldNodes(n)
+(* A table of no nodes: what a whole parse meets again. *)
+fun old_nodes_none():<1> OldNodes(0)
+fun old_nodes_free{n:nat}(old: OldNodes(n)):<1> void
+fun old_node_at{n:nat}{i:nat | i < n}(old: !OldNodes(n), i: int(i)):<!ntm> NodeRec(n)
+(* A node of an old table added again as the next node, with its layout record: st .. ce are its
+   positions after the edit and parent its parent in this table. It has no sibling and no child yet
+   (doc_node_relink). Refused as doc_node_add refuses. *)
+fun doc_node_readd{n,t,o:nat}{i:nat | i < o}(
+    d: &DocOf(n, t) >> DocOf(m, t),
+    old: !OldNodes(o),
+    i: int(i),
+    st: DocPos,
+    en: DocPos,
+    cs: DocPos,
+    ce: DocPos,
+    parent: NodeRefOf(n)
+):<1> #[m:nat | n <= m] NodeRefOf(m)
+fun doc_node_relink{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    next_sib: NodeRefOf(n),
+    first_child: NodeRefOf(n),
+    subend: natLte(n)
+):<!ntm,!wrt> void
 
 fun doc_open():<1> Doc
 
@@ -456,32 +526,23 @@ fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_NODE_M
 fun doc_node_count{n,t:nat}(d: !DocOf(n, t)):<!ntm> [n <= DOC_NODE_MAX] int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)):<!ntm> [t <= DOC_TEXT_MAX] int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
-fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> [v:nat | v < 256] int(v)
+fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> DocByte
 (* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
 fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int):<1> DocByteRead
 
-(* The parse status of the node table: PARSE_OK, or the first reason a parse
-   could not complete (the node limit, a start position outside the text given
-   to blk_parse_until, a node index outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)
-macdef PARSE_OK = 0
-macdef PARSE_NODE_LIMIT = 1
-macdef PARSE_TEXT_RANGE = 2
-macdef PARSE_NODE_INDEX = 3
+(* The parse status of the node table: ParseOk, or the first reason a parse could not complete (the
+   node limit, a start position outside the text). doc_clear_nodes resets it; a parse that sees it
+   set stops. *)
+datatype ParseStatus =
+    | ParseOk
+    | ParseNodeLimit
+    | ParseTextRange
 
-typedef ParseStatus = [s:nat | s <= 3] int(s)
+fun is_parse_stopped(status: ParseStatus):<> bool
 
 fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> ParseStatus
-(* Record a PARSE_ reason (the first one wins). *)
+(* Record why the parse stopped (the first reason wins). *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: ParseStatus):<1> void
-(* Write field f < 16 (NF_ constants) of node i < n in the node table. NF_HEIGHT and NF_Y are the
-   layout table's, written by doc_layout_store_node_extent and doc_layout_store_node_top; NF_START
-   and NF_END are positions, written only by doc_node_add and doc_node_close. *)
-fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16; f != 1; f != 2; f != 5; f != 13}(
-    d: !DocOf(n, t),
-    i: int(i),
-    f: int(f),
-    v: int
-):<!ntm,!wrt> void
 fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
 (* The foldable node that starts on the line, or ~1 when there is none. *)
 fun doc_line_node_foldable{nD1,tD1:nat}(
@@ -535,7 +596,13 @@ fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz):<!ntm,!wrt> void
    offset; the parse covered [from, from + doc_span). *)
 fun doc_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> Sz
 fun doc_set_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz):<!wrt> void
-fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, oldlen: Sz, newlen: Sz):<1> void
+(* The line table after newlen bytes at `at`, all in the text, replaced oldlen bytes. *)
+fun lines_apply_edit{n,t:nat}{a,w:nat | a + w <= t}(
+    d: !DocOf(n, t),
+    at: int(a),
+    oldlen: Sz,
+    newlen: int(w)
+):<1> void
 (* A size word read back from a table the document or the parser wrote (a line start, a fold
    offset, a saved node position or index): a word outside 0 .. SZ_MAX is rejected visibly and
    read as 0, never passed on as a size. *)

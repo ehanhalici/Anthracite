@@ -1,145 +1,216 @@
-(* One more node, at index n; its words are written by node_init. *)
-fun node_push{n,t:nat}(d: &DocOf(n, t) >> DocOf(n + 1, t)):<1> void =
+(* One more node, at index n. *)
+fun node_push{n,t:nat | n < DOC_NODE_MAX}(
+    d: &DocOf(n, t) >> DocOf(n + 1, t),
+    row: NodeRec(n + 1)
+):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = nodes_push(s.nodes)
+            val () = nodes_push(s.nodes, row)
         in
             fold@(d)
         end
 
-fun node_zero_at{n,t:nat}{i:nat | i < n}{f:nat | f <= 16} .<16-f>. (
-    d: !DocOf(n, t),
-    i: int(i),
-    f: int(f)
-):<!ntm,!wrt> void =
-    if f < 16 then let
-        val () = node_put_at(d, i, f, 0)
-    in
-        node_zero_at(d, i, f + 1)
-    end else
-        ()
-
-fun node_init{n,t:nat}{i:nat | i < n}(
-    d: !DocOf(n, t),
-    i: int(i),
-    kind: NodeKind,
-    st: DocPos,
-    en: DocPos,
-    depth: int,
-    aux: int
-):<!ntm,!wrt> void = let
-    val () = node_zero_at(d, i, 0)
-    val () = node_put_at(d, i, 0, kind_code(kind))
-    val () = node_put_at(d, i, 1, st)
-    val () = node_put_at(d, i, 2, en)
-    val () = node_put_at(d, i, 3, depth)
-    val () = node_put_at(d, i, 6, ~1)
-    val () = node_put_at(d, i, 7, ~1)
-    val () = node_put_at(d, i, 8, ~1)
-in
-    node_put_at(d, i, 10, aux)
-end
-
-fun node_link{n,t:nat}{i:nat | i < n}(
-    d: !DocOf(n, t),
-    i: int(i),
-    st: DocPos,
-    en: DocPos,
-    parent: int,
-    flags: int
-):<!ntm,!wrt> void = let
-    prval () = doc_bounds(d)
-    val () = node_put_at(d, i, 11, st)
-    val () = node_put_at(d, i, 12, en)
-    val () = node_put_at(d, i, 6, parent)
-    val () = node_put_at(d, i, 14, i + 1)
-in
-    node_put_at(d, i, 15, flags)
-end
-
-(* The node that points at the new node n: the previous sibling's next link, or
+(* The node that points at the new node k: the previous sibling's next link, or
    else the parent's first child. *)
-fun node_link_back{n,t,k:nat}{pa,ps:int | pa < k; ps < k; k < n}(
+fun node_link_back{n,t,k:nat}{pa,ps:int | ~1 <= pa; pa < n; ~1 <= ps; ps < n; k < n}(
     d: !DocOf(n, t),
     k: int(k),
     pa: int(pa),
     ps: int(ps)
 ):<!ntm,!wrt> void =
     if ps >= 0 then
-        node_put_at(d, ps, 7, k)
-    else if pa >= 0 then
-        node_put_at(d, pa, 8, k)
-    else
+        doc_node_set_next_sib_at(d, ps, k)
+    else if pa >= 0 then let
+        var row = node_get(d, pa)
+        val () = row.first_child := k
+    in
+        node_set(d, pa, row)
+    end else
         ()
 
 (* clamp: a node's depth is its parent's plus one and a parent precedes its child, so a depth stays
    below the node count, which doc_node_add keeps under MAX_NODES; the cap is never reached. *)
-fn depth_below{c:nat}(c: int(c)):<> [r:nat] int(r) = if c < MAX_NODES then c + 1 else c
+fn depth_below(c: NodeDepth):<> NodeDepth = if c < MAX_NODES then c + 1 else c
 
-(* pa is an earlier node or none (-1), ps an earlier sibling or none: parent
-   links always fall in index, the measure of every upward walk. *)
-fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
-    d: &DocOf(n, t) >> DocText(t),
-    n: int(n),
-    kind: NodeKind,
-    st: DocPos,
-    en: DocPos,
-    pa: int(pa),
-    ps: int(ps),
-    aux: int,
-    flags: int
-):<1> [r:int | r >= ~1; r <= n] int(r) = let
-    val dp = (
-        if pa >= 0 then
-            depth_below(doc_node_depth_at(d, pa))
-        else
-            0
-    )
-    val () = node_push(d)
-    val () = node_init(d, n, kind, st, en, dp, aux)
-    val () = node_link(d, n, st, en, pa, flags)
-    val () = node_link_back(d, n, pa, ps)
-in
-    n
-end
-
-implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) = let
-    val n = doc_node_count(d)
-    val len = doc_text_len(d)
-in
-    if st >= en then
-        ~1
-    else if en > len then
-        ~1
-    else if n >= MAX_NODES then
-        (doc_parse_reject(d, PARSE_NODE_LIMIT); ~1)
-    else if parent >= n then
-        ~1
-    else if prev_sib >= n then
-        ~1
+fun node_depth_under{n,t:nat}(d: !DocOf(n, t), parent: NodeRefOf(n)):<!ntm> NodeDepth =
+    if parent >= 0 then
+        depth_below(doc_node_depth_at(d, parent))
     else
-        node_add_accept(d, n, kind, st, en, parent, prev_sib, aux, flags)
-end
+        0
 
-implement doc_node_close_at(d, i, en, cs, ce) = let
-    val n = doc_node_count(d)
-    val () = node_put_at(d, i, 2, en)
-    val () = node_put_at(d, i, 11, cs)
-    val () = node_put_at(d, i, 12, ce)
-in
-    node_put_at(d, i, 14, n)
-end
+(* The gate of every new node: a range of the text that is not empty, and room for the node. A full
+   table is recorded. *)
+fun node_admitted{n,t:nat}(
+    d: !DocOf(n, t),
+    st: DocPos,
+    en: DocPos
+):<1> [b:bool | ~b || n < 2000000] bool(b) =
+    if st >= en then
+        false
+    else if en > doc_text_len(d) then
+        false
+    else if doc_node_count(d) >= MAX_NODES then let
+        val () = doc_parse_reject(d, ParseNodeLimit)
+    in
+        false
+    end else
+        true
+
+implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) =
+    if node_admitted(d, st, en) then let
+        val n = doc_node_count(d)
+        val row = @{
+            kind = kind_code(kind),
+            start = st,
+            finish = en,
+            cstart = st,
+            cend = en,
+            depth = node_depth_under(d, parent),
+            parent = parent,
+            next_sib = ~1,
+            first_child = ~1,
+            subend = n + 1,
+            aux = aux,
+            flags = flags,
+            collapsed = 0,
+            hidden = 0,
+            foldable = 0
+        }
+        val () = node_push(d, row)
+        val () = node_link_back(d, n, parent, prev_sib)
+    in
+        n
+    end else
+        ~1
 
 implement doc_node_close(d, i, en, cs, ce) =
-    if i < 0 then
-        ()
-    else let
-        val n = doc_node_count(d)
+    if i >= 0 then let
+        var row = node_get(d, i)
+        val () = row.finish := en
+        val () = row.cstart := cs
+        val () = row.cend := ce
+        val () = row.subend := doc_node_count(d)
     in
-        case+ node_ix(n, i) of
-        | @{found = false, at = _} => doc_parse_reject(d, PARSE_NODE_INDEX)
-        | @{found = true, at = k} => doc_node_close_at(d, k, en, cs, ce)
-    end
+        node_set(d, i, row)
+    end else
+        ()
+
+(* What a parse leaves besides the nodes, back to its state before one. *)
+fun parse_state_clear{n,t:nat}(d: !DocOf(n, t)):<1> void =
+    case+ d of
+    | @DOC(s) => let
+            val () = buf_clear(s.anchors)
+            val () = s.parse_generation := counter_next(s.parse_generation)
+            val () = s.parse_status := ParseOk
+            val () = s.span_from := 0
+        in
+            fold@(d)
+        end
+
+(* ---- the table an incremental parse takes out ---- *)
+fn geometry_blank():<> NodeGeometry = @{top = 0LL, extent = 0LL}
+
+fun geometry_fill{n,t:nat | n <= DOC_NODE_MAX}{g:addr}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    saved: !arrayptr(NodeGeometry, g, n),
+    n: int(n),
+    i: int(i)
+):<1> void =
+    if i < n then let
+        val geo: NodeGeometry = @{top = doc_node_top_at(d, i), extent = doc_node_extent_at(d, i)}
+        val () = arrayptr_set_at_gint<NodeGeometry>(saved, i, geo)
+    in
+        geometry_fill(d, saved, n, i + 1)
+    end else
+        ()
+
+implement doc_nodes_take{n,t}(d) = let
+    val n = doc_node_count(d)
+    val saved = mem_array_make_elt<NodeGeometry>(i2sz(n), geometry_blank())
+    val () = geometry_fill(d, saved, n, 0)
+in
+    case+ d of
+    | @DOC(s) => let
+            val+ ~NODES(recs, room, _) = s.nodes
+            val () = s.nodes := nodes_make(min(n + NODES_ROOM_SPARE, DOC_NODE_ROOM))
+            val () = fold@(d)
+            val () = parse_state_clear(d)
+        in
+            OldNodes(recs, saved, room, n)
+        end
+end
+
+implement old_nodes_none() =
+    OldNodes(
+        mem_array_make_elt<NodeRec(0)>(i2sz(0), node_blank()),
+        mem_array_make_elt<NodeGeometry>(i2sz(0), geometry_blank()),
+        0,
+        0
+    )
+
+implement old_nodes_free(old) = let
+    val+ ~OldNodes(recs, saved, room, n) = old
+    val () = mem_array_free(recs, i2sz(room))
+in
+    mem_array_free(saved, i2sz(n))
+end
+
+implement old_node_at{n}{i}(old, i) = let
+    val+ OldNodes(recs, _, _, _) = old
+in
+    arrayptr_get_at<NodeRec(n)>(recs, i2sz(i))
+end
+
+fn old_geometry_at{n:nat}{i:nat | i < n}(old: !OldNodes(n), i: int(i)):<!ntm> NodeGeometry = let
+    val+ OldNodes(_, saved, _, _) = old
+in
+    arrayptr_get_at<NodeGeometry>(saved, i2sz(i))
+end
+
+implement doc_node_readd(d, old, i, st, en, cs, ce, parent) =
+    if node_admitted(d, st, en) then let
+        val n = doc_node_count(d)
+        val was = old_node_at(old, i)
+        val row = @{
+            kind = was.kind,
+            start = st,
+            finish = en,
+            cstart = cs,
+            cend = ce,
+            depth = node_depth_under(d, parent),
+            parent = parent,
+            next_sib = ~1,
+            first_child = ~1,
+            subend = n + 1,
+            aux = was.aux,
+            flags = was.flags,
+            collapsed = was.collapsed,
+            hidden = was.hidden,
+            foldable = was.foldable
+        }
+        val () = node_push(d, row)
+        val geo = old_geometry_at(old, i)
+        val () = doc_layout_store_node_extent(d, n, geo.extent)
+        val () = doc_layout_store_node_top(d, n, geo.top)
+    in
+        n
+    end else
+        ~1
+
+implement doc_node_relink(d, i, next_sib, first_child, subend) = let
+    var row = node_get(d, i)
+    val () = row.next_sib := next_sib
+    val () = row.first_child := first_child
+    val () = row.subend := subend
+in
+    node_set(d, i, row)
+end
+
+implement is_parse_stopped(status) =
+    case+ status of
+    | ParseOk() => false
+    | ParseNodeLimit() => true
+    | ParseTextRange() => true
 
 implement doc_parse_status(d) =
     case+ d of
@@ -155,10 +226,10 @@ implement doc_parse_reject(d, reason) =
     case+ d of
     | @DOC(s) => let
             val () =
-                if s.parse_status = PARSE_OK then
-                    s.parse_status := reason
-                else
+                if is_parse_stopped(s.parse_status) then
                     ()
+                else
+                    s.parse_status := reason
         in
             fold@(d)
         end
@@ -262,17 +333,16 @@ implement doc_layout_cached_wrap(d) =
             wrap
         end
 
-implement doc_clear_nodes(d) =
+implement doc_clear_nodes(d) = let
+    val () = parse_state_clear(d)
+in
     case+ d of
     | @DOC(s) => let
-            val () = buf_clear(s.anchors)
-            val () = s.parse_generation := counter_next(s.parse_generation)
-            val () = s.parse_status := PARSE_OK
-            val () = s.span_from := 0
             val () = nodes_clear(s.nodes)
         in
             fold@(d)
         end
+end
 
 implement is_delimited_block(k) =
     is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
@@ -352,10 +422,11 @@ implement doc_is_foldable(d, i) = let
 in
     case+ node_ix(n, i) of
     | @{found = false, at = _} => false
-    | @{found = true, at = k} => iand(doc_node_flags_at(d, k), FL_FOLDABLE) != 0
+    | @{found = true, at = k} => (node_get(d, k)).foldable = 1
 end
 
-fun clear_flags_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
+(* No node is foldable or collapsed until its region stamps it (stamp_regions). *)
+fun clear_folds_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)
@@ -363,17 +434,12 @@ fun clear_flags_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     if i >= nn then
         ()
     else let
-        val fl = doc_node_flags_at(d, i)
-        val new_fl = (
-            if ine(iand(fl, FL_FOLDABLE), 0) then
-                land_not_int(fl, FL_FOLDABLE)
-            else
-                fl
-        )
-        val () = node_put_at(d, i, 15, new_fl)
-        val () = node_put_at(d, i, 4, 0)
+        var row = node_get(d, i)
+        val () = row.foldable := 0
+        val () = row.collapsed := 0
+        val () = node_set(d, i, row)
     in
-        clear_flags_left(d, nn, i + 1)
+        clear_folds_left(d, nn, i + 1)
     end
 
 fun node_block_rank(k: NodeKind):<1> int =

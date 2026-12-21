@@ -1,4 +1,4 @@
-fun is_ascii_punct(b: int):<1> bool =
+fun is_ascii_punct(b: DocByte):<1> bool =
     (ige(b, CHAR_EXCL) andalso ile(b, CHAR_SLASH))
         orelse (ige(b, CHAR_COLON) andalso ile(b, CHAR_AT))
         orelse (ige(b, CHAR_LBRACKET) andalso ile(b, CHAR_BACKTICK))
@@ -42,19 +42,19 @@ datatype DelimRun =
     | DelimPairOnly
     | DelimPairOrSingle
 
-fun emit_text{tD1:nat}(
-    d: &DocText(tD1) >> DocText(tD1),
-    parent: NodeRef,
-    last_sib: &NodeRef >> _,
+fun emit_text{n0,tD1:nat}(
+    d: &DocOf(n0, tD1) >> DocOf(n1, tD1),
+    parent: NodeRefOf(n0),
+    last_sib: &NodeRefOf(n0) >> NodeRefOf(n1),
     st: DocPos,
     en: DocPos
-):<1> void =
+):<1> #[n1:nat | n0 <= n1] void =
     if ile(en, st) then
         ()
     else let
         val node = doc_node_add(d, KText, st, en, parent, last_sib, 0, 0)
     in
-        if ige(node, 0) then last_sib := node else ()
+        if node >= 0 then last_sib := node else ()
     end
 
 (* Every scan below runs over a text range [p, e) with p <= e <= t as static
@@ -70,7 +70,7 @@ fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> Option_vt([q:int | p <= q; q < e] int(q)) =
     if p < e then (
         if ieq(doc_byte_at(d, p), ch) then
@@ -85,8 +85,8 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    b1: int,
-    b2: int
+    b1: DocByte,
+    b2: DocByte
 ):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if e - p > 1 then let
         val p1 = pos_add(p, e, 1)
@@ -100,7 +100,7 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A byte inside a word: ASCII letters and digits, and every byte of a non-ASCII
    UTF-8 letter (>= 128). CommonMark: '_' neither opens nor closes inside one. *)
-fun word_byte(b: int):<1> bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
+fun word_byte(b: DocByte):<1> bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
 
 (* The byte before p is a word byte (an underscore there cannot open). *)
 fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)):<1> bool =
@@ -114,7 +114,7 @@ fun run_may_close{n,t,p,e:nat | p <= e; e <= t}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> bool =
     if not(ieq(ch, CHAR_UNDERSCORE)) then
         true
@@ -128,7 +128,7 @@ fun find_closer_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> Option_vt([q:int | p <= q; q < e] int(q)) =
     if p >= e then
         None_vt()
@@ -145,7 +145,7 @@ fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if e - p < 2 then
         None_vt()
@@ -165,7 +165,7 @@ fun find_closer_triple_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> Option_vt([q:int | p <= q; q + 3 <= e] int(q)) =
     if e - p < 3 then
         None_vt()
@@ -187,7 +187,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    ch: int
+    ch: DocByte
 ):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
@@ -220,27 +220,22 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
     ) else
         None_vt()
 
-fun codespan_unclosed{t,p,en,n:nat | p < en; p + n <= en; en <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    parent: NodeRef,
-    last_sib: &NodeRef >> _,
+fun codespan_unclosed{n0,t,p,en,n:nat | p < en; p + n <= en; en <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    parent: NodeRefOf(n0),
+    last_sib: &NodeRefOf(n0) >> NodeRefOf(n1),
     p: int(p),
     en: int(en),
     txt_st: DocPos,
     n: int(n)
-):<1> Option_vt(inl_end(p, en)) = let
+):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val cs = doc_node_add(d, KCodeSpan, p, en, parent, last_sib, 0, FL_ERROR)
 in
-    if ige(cs, 0) then let
+    if cs >= 0 then let
         val pn = pos_add(p, en, n)
         val m1 = doc_node_add(d, KMark, p, pn, cs, ~1, 0, FL_ERROR)
-        val raw = (
-            if igt(en, pn) then
-                doc_node_add(d, KRaw, pn, en, cs, m1, 0, FL_ERROR)
-            else
-                m1
-        )
+        val raw = add_unless_empty(d, KRaw, pn, en, cs, m1, FL_ERROR)
         val () = doc_node_close(d, cs, en, pn, en)
         val () = last_sib := cs
     in
@@ -250,14 +245,14 @@ in
 end
 
 (* The backtick at p opens a run of n >= 1 (its end is found from p + 1). *)
-fun try_codespan{t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    parent: NodeRef,
-    last_sib: &NodeRef >> _,
+fun try_codespan{n0,t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    parent: NodeRefOf(n0),
+    last_sib: &NodeRefOf(n0) >> NodeRefOf(n1),
     p: int(p),
     en: int(en),
     txt_st: DocPos
-):<1> Option_vt(inl_end(p, en)) = let
+):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val q = run_end_at(d, pos_add(p, en, 1), en, CHAR_BACKTICK)
     val n = q - p
 in
@@ -267,15 +262,10 @@ in
             val span_end = pos_add(c_pos, en, n)
             val cs = doc_node_add(d, KCodeSpan, p, span_end, parent, last_sib, 0, FL_CLOSED)
         in
-            if ige(cs, 0) then let
+            if cs >= 0 then let
                 val pn = pos_add(p, en, n)
                 val m1 = doc_node_add(d, KMark, p, pn, cs, ~1, 0, 0)
-                val raw = (
-                    if igt(c_pos, pn) then
-                        doc_node_add(d, KRaw, pn, c_pos, cs, m1, 0, 0)
-                    else
-                        m1
-                )
+                val raw = add_unless_empty(d, KRaw, pn, c_pos, cs, m1, 0)
                 (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                 val _ = doc_node_add(d, KMark, c_pos, span_end, cs, raw, 0, 0)
                 val () = doc_node_close(d, cs, span_end, pn, c_pos)
@@ -293,14 +283,14 @@ in
 end
 
 (* The anchor of a wiki target: the "#" at hash, inside [.., en). *)
-fun wiki_add_anchor{tD1,h,e:nat | h < e; e <= DOC_TEXT_MAX}(
-    d: &DocText(tD1) >> DocText(tD1),
-    wiki_node: NodeRef,
-    m_prev: NodeRef,
+fun wiki_add_anchor{n0,tD1,h,e:nat | h < e; e <= tD1; e <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, tD1) >> DocOf(n1, tD1),
+    wiki_node: NodeRefOf(n0),
+    m_prev: NodeRefOf(n0),
     hash: int(h),
     en: int(e),
-    hide_flag: int
-):<1> NodeRef = let
+    hide_flag: NodeFlags
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = let
     val is_block = is_byte_in(d, pos_add(hash, en, 1), en, CHAR_CARET)
     val ak = (if is_block then KWikiBlock else KWikiHeading)
 in
@@ -308,36 +298,31 @@ in
 end
 
 (* The target [st, en) of a wiki link, split at its first "#" when it has one. *)
-fun wiki_add_target{t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    wiki_node: NodeRef,
-    m_prev: NodeRef,
+fun wiki_add_target{n0,t,s,e:nat | s <= e; e <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    wiki_node: NodeRefOf(n0),
+    m_prev: NodeRefOf(n0),
     st: int(s),
     en: int(e),
-    hide_flag: int
-):<1> NodeRef =
+    hide_flag: NodeFlags
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) =
     case+ find_char_at(d, st, en, 35) of
     | ~Some_vt(hash) => let
-            val t = (
-                if hash > st then
-                    doc_node_add(d, KWikiTarget, st, hash, wiki_node, m_prev, 0, hide_flag)
-                else
-                    m_prev
-            )
+            val t = add_unless_empty(d, KWikiTarget, st, hash, wiki_node, m_prev, hide_flag)
         in
             wiki_add_anchor(d, wiki_node, t, hash, en, hide_flag)
         end
     | ~None_vt() => doc_node_add(d, KWikiTarget, st, en, wiki_node, m_prev, 0, hide_flag)
 
 (* The target before the pipe at q, the pipe mark, the alias after it up to en. *)
-fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    wiki_node: NodeRef,
-    m1: NodeRef,
+fun wiki_add_pipe_parts{n0,t,s,q,e:nat | s <= q; q < e; e <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    wiki_node: NodeRefOf(n0),
+    m1: NodeRefOf(n0),
     st: int(s),
     pipe: int(q),
     en: int(e)
-):<1> NodeRef = let
+):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = let
     val t = wiki_add_target(d, wiki_node, m1, st, pipe, FL_READ_HIDDEN)
     val after = pos_add(pipe, en, 1)
     val m_mid = doc_node_add(d, KMark, pipe, after, wiki_node, t, 0, 0)
@@ -346,28 +331,40 @@ in
 end
 
 (* An ASCII capital lower-cased; any other byte stays. *)
-fn doc_to_lower(c: [v:nat | v < 256] int(v)):<> int = if c >= 65 andalso c <= 90 then c + 32 else c
+fn doc_to_lower(c: DocByte):<> DocByte =
+    if c < CHAR_UPPER_A then
+        c
+    else if c <= CHAR_UPPER_Z then
+        c + 32
+    else
+        c
 
 (* Is the byte at i, inside the range [0, e), the byte c after lower-casing? *)
-fun lower_is_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, c: int):<1> bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => ieq(doc_to_lower(b), c)
-    | @{found = false, at = _} => false
+fun lower_is_in{n,t:nat}{i,e:nat | e <= t}(
+    d: !DocOf(n, t),
+    i: int(i),
+    e: int(e),
+    c: DocByte
+):<1> bool =
+    if i < e then
+        doc_to_lower(doc_byte_at(d, i)) = c
+    else
+        false
 
-fun doc_ends_ext4{nD1,tD1,e:nat | 4 <= e}(
+fun doc_ends_ext4{nD1,tD1,e:nat | 4 <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     en: int(e),
-    c1: int,
-    c2: int,
-    c3: int,
-    c4: int
+    c1: DocByte,
+    c2: DocByte,
+    c3: DocByte,
+    c4: DocByte
 ):<1> bool =
     lower_is_in(d, en - 4, en, c1)
         andalso lower_is_in(d, en - 3, en, c2)
         andalso lower_is_in(d, en - 2, en, c3)
         andalso lower_is_in(d, en - 1, en, c4)
 
-fun doc_is_image_target{nD1,tD1,s,e:nat | s <= e}(
+fun doc_is_image_target{nD1,tD1,s,e:nat | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
@@ -387,50 +384,50 @@ fun doc_is_image_target{nD1,tD1,s,e:nat | s <= e}(
         false
 
 (* The closing mark after the last child, then the node's content range. *)
-fun wiki_attach_end{tD1:nat}(
-    d: &DocText(tD1) >> DocText(tD1),
-    w_node: NodeRef,
-    last_ch: NodeRef,
+fun wiki_attach_end{n0,tD1:nat}(
+    d: &DocOf(n0, tD1) >> DocOf(n1, tD1),
+    w_node: NodeRefOf(n0),
+    last_ch: NodeRefOf(n0),
     inner_st: DocPos,
     c_pos: DocPos,
     w_end: DocPos
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
     val () = doc_node_close(d, w_node, w_end, inner_st, c_pos)
 in
 end
 
-fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    w_node: NodeRef,
+fun wiki_attach_pipe{n0,t,s,q,c:nat | s <= q; q < c; c <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    w_node: NodeRefOf(n0),
     p: DocPos,
     inner_st: int(s),
     pipe: int(q),
     c_pos: int(c),
     w_end: DocPos
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_pipe_parts(d, w_node, m1, inner_st, pipe, c_pos)
 in
     wiki_attach_end(d, w_node, last_ch, inner_st, c_pos, w_end)
 end
 
-fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    w_node: NodeRef,
+fun wiki_attach_plain{n0,t,s,c:nat | s <= c; c <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    w_node: NodeRefOf(n0),
     p: DocPos,
     inner_st: int(s),
     c_pos: int(c),
     w_end: DocPos
-):<1> void = let
+):<1> #[n1:nat | n0 <= n1] void = let
     val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
     val last_ch = wiki_add_target(d, w_node, m1, inner_st, c_pos, 0)
 in
     wiki_attach_end(d, w_node, last_ch, inner_st, c_pos, w_end)
 end
 
-fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e}(
+fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e; e <= tD1}(
     open: WikiOpen(m),
     d: !DocOf(nD1, tD1),
     st: int(s),
@@ -444,15 +441,15 @@ fun wiki_node_kind{nD1,tD1,m,s,e:nat | s <= e}(
             KEmbed
     | WikiOpenLink() => KWiki
 
-fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t; t <= DOC_TEXT_MAX}(
-    d: &DocText(t) >> DocText(t),
-    parent: NodeRef,
-    last_sib: &NodeRef >> _,
+fun wiki_unclosed{n0,t,p,en,m:nat | p + m <= en; p < en; en <= t; t <= DOC_TEXT_MAX}(
+    d: &DocOf(n0, t) >> DocOf(n1, t),
+    parent: NodeRefOf(n0),
+    last_sib: &NodeRefOf(n0) >> NodeRefOf(n1),
     p: int(p),
     en: int(en),
     txt_st: DocPos,
     open: WikiOpen(m)
-):<1> Option_vt(inl_end(p, en)) = let
+):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val k = (
         case+ open of
@@ -461,15 +458,10 @@ fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t; t <= DOC_TEXT_MAX
     )
     val w_node = doc_node_add(d, k, p, en, parent, last_sib, 0, FL_ERROR)
 in
-    if ige(w_node, 0) then let
+    if w_node >= 0 then let
         val inner = pos_add(p, en, wiki_open_len(open))
         val m1 = doc_node_add(d, KMark, p, inner, w_node, ~1, 0, FL_ERROR)
-        val raw = (
-            if igt(en, inner) then
-                doc_node_add(d, KRaw, inner, en, w_node, m1, 0, FL_ERROR)
-            else
-                m1
-        )
+        val raw = add_unless_empty(d, KRaw, inner, en, w_node, m1, FL_ERROR)
         val () = doc_node_close(d, w_node, en, inner, en)
         val () = last_sib := w_node
     in
@@ -478,7 +470,7 @@ in
         None_vt()
 end
 
-fun is_url_char(b: int):<1> bool =
+fun is_url_char(b: DocByte):<1> bool =
     not(is_space_tab(b))
         andalso ine(b, CHAR_LF)
         andalso ine(b, CHAR_CR)
