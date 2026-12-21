@@ -67,13 +67,13 @@ in
         end
 end
 
-fn base_level{n:nat}(text: !ScalarTextOf(n), bidi: !BidiDocumentOf(n)):<1> BidiLevel =
+fn base_level{n:nat}(text: !ScalarTextOf(n), bidi: !BidiDocumentOf(n)):<1> BidiBase =
     if scalar_count(text) = 0 then
         0
     else
         bidi_document_base_at(bidi, 0)
 
-(* The paragraph base direction is read once from the first scalar: 0 or 1 builds the layout, any other level rejects. *)
+(* The direction of the layout is the paragraph level of the first scalar. *)
 fn allocated{n:nat | 4 * n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
@@ -83,22 +83,9 @@ fn allocated{n:nat | 4 * n <= SZ_MAX}(
     faces: arrayptr(FontSpanCandidate, n),
     options: FontSpanOptions
 ):<1> FontSpanRead = let
-    val n = native_text_items_count(items)
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val base = base_level(text, bidi)
 in
-    if base = 0 then
-        laid_out(f, assets, a, contexts, items, faces, options, base)
-    else if base = 1 then
-        laid_out(f, assets, a, contexts, items, faces, options, base)
-    else let
-        val () = font_report(f, ReportSpanBaseDirection())
-        val () = native_text_items_dispose(items)
-        val () = mem_array_free(faces, i2sz(n))
-        val () = native_text_analysis_dispose(a)
-    in
-        FontSpanRejected(SpanParagraph())
-    end
+    laid_out(f, assets, a, contexts, items, faces, options, base_level(text, bidi))
 end
 
 fn itemized(

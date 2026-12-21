@@ -49,8 +49,6 @@ fn report_print(x: WorkReport):<1> void =
             " value=",
             v
         )
-    | ~ReportSpanBaseDirection() =>
-        println!("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
     | ~ReportSpanShaping(code, detail, start, finish, script) => println!(
             "event=native_span_shaping reason_code=",
             code,

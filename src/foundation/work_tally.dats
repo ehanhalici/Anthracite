@@ -76,7 +76,6 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportLineOutsideTable(line) => ()
     | ~ReportWrapStartNegative(v) => ()
     | ~ReportNegativePosition(what, v) => ()
-    | ~ReportSpanBaseDirection() => ()
     | ~ReportSpanShaping(code, detail, start, finish, script) => ()
     | ~ReportSpanCoverage(scalar) => ()
     | ~ReportSpanCoverageNone() => ()

@@ -1230,7 +1230,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   yazılır (`font_report`). Kabuk `font_work_publish`'te aynı metinle, oluştukları sırayla basar; günlükteki
   yerleri satır kırma raporlarındaki gibi aktarma noktasıdır. Aktarma çağırmayan testlerin raporları
   basılmaz, `font_free` siler. `shape_golden` her metni şekillendirdikten hemen sonra aktarır; altın çıktı
-  aynı. Taban yön reddi tipte ulaşılabilir kalır (`BidiLevel` 0..255), bu yüzden silinmedi.
+  aynı. Taban yön reddi tipte ulaşılabilirdi (`BidiLevel` 0..255); 2026-12-22'de taban
+  sütunu tiplenince (aşağıdaki madde) `ReportSpanBaseDirection` ile birlikte silindi.
   Kalan sekiz çağrı `performance_note`/`performance_here`: şekillendirme sayısı, şekillendirilen bayt ve
   çağrı içindeki yığın ayırma farkı. Fark yalnız çağrının içinden ölçülebilir; bayt toplamı `font_count`'un
   tek artırımına sığmaz (miktarlı sayım `data_font/resources/font.sats`'ta yeni yüz ister), bu yüzden
@@ -1364,6 +1365,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   glif). Kapsam dışı: CFF paritesi (CFF yolu aynı `MulFix`'i kullanıyor ama FreeType'ın CFF
   yükleyicisiyle karşılaştırılmadı), eksen dışı ölçekli bileşen ofsetinde `FT_Hypot` (CORDIC) ve
   OVERLAP_SIMPLE/COMPOUND bayrakları.
+
+- **Çift yönlü metin belgesinin sütunları tipli (kullanıcı kararı 2026-12-22: "tipler daha da sıkı
+  olsun").** `BidiDocumentOf(n)`'de taban yön sütunu `BidiBaseByte` dizisi (değeri tipte 0 ya da 1 olan
+  tek bayt, `char(l)`), paragraf sonu sütunu `ParagraphEnd(n)` dizisi (`e <= n`); seviye sütunu bayt
+  tamponu olarak kaldı, çünkü bir bayt tam olarak bir `BidiLevel`'dir. `bidi_document_store_at` seviyeyi
+  ve tabanı tipiyle, sonu `i < e <= n` kanıtıyla alıyor. Sonuç: `bidi_document_paragraph_end_at`'in
+  çalışma zamanı denetimi ve `event=int_range` günlüğü, `font_span_build`'in "0 ya da 1 değil" kolu ve
+  `ReportSpanBaseDirection` ulaşılamaz olup silindi. Sütun bellekleri aynı (n, n ve 4n bayt); boş metinde
+  taban ve son sütunları artık birer bayt değil 0 bayt sayılıyor.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

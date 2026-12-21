@@ -6,41 +6,47 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_line.sats"
 
-(* n scalars: the level and base columns hold n bytes, the paragraph-end column
-   4*n bytes, checked once where they are allocated; n is a size (n <= SZ_MAX). *)
+(* A paragraph level as the base column stores it: one byte whose value, 0 or 1, is in its type. *)
+typedef BidiBaseByte = [l:nat | l <= 1] char(l)
+(* The end of a paragraph of a text of n scalars. *)
+typedef ParagraphEnd(n:int) = [e:nat | e <= n] int(e)
+
+(* n scalars: the level column holds n bytes, checked once where it is allocated (a byte is exactly
+   a BidiLevel); the base and paragraph-end columns are typed columns of n entries, each in range
+   where it is written, so a read needs no check; n is a size (n <= SZ_MAX). *)
 datavtype BidiDocumentOf(n:int) =
-    {a,b,c:nat | n <= a; n <= b; 4 * n <= c; n <= SZ_MAX} BidiDocument(n) of (
+    {a:nat | n <= a; n <= SZ_MAX} BidiDocument(n) of (
         BufN(a),
-        BufN(b),
-        BufN(c),
+        arrayptr(BidiBaseByte, n),
+        arrayptr(ParagraphEnd(n), n),
         int(n)
     )
 
 vtypedef BidiDocument = [n:nat] BidiDocumentOf(n)
 
-(* Zeroed columns for n scalars, filled by bidi_document_store. *)
+(* Zeroed columns for n scalars, filled by bidi_document_store_at. *)
 fun bidi_document_blank{n:nat | 4 * n <= SZ_MAX}(count: int(n)):<1> BidiDocumentOf(n)
-fun bidi_document_store_at{n:nat}{i:nat | i < n}(
+(* Scalar i lies in a paragraph that ends after it, inside the text. *)
+fun bidi_document_store_at{n:nat}{i,e:nat | i < e; e <= n}(
     document: !BidiDocumentOf(n),
     i: int(i),
-    level: int,
-    base: int,
-    paragraph_end: int
+    level: BidiLevel,
+    base: BidiBase,
+    paragraph_end: int(e)
 ):<!wrt> void
 fun bidi_document_level_at{n:nat}{i:nat | i < n}(
     document: !BidiDocumentOf(n),
     i: int(i)
-):<!wrt> [l:nat | l < 256] int(l)
+):<!wrt> BidiLevel
 fun bidi_document_base_at{n:nat}{i:nat | i < n}(
     document: !BidiDocumentOf(n),
     i: int(i)
-):<!wrt> BidiLevel
-(* The end of the paragraph holding scalar i: a stored word, read through a checked reader so it is at most n
-   (a larger word is logged and read as n). *)
-fn bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(
+):<!wrt> BidiBase
+(* The end of the paragraph holding scalar i. *)
+fun bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(
     document: !BidiDocumentOf(n),
     i: int(i)
-):<1> [e:nat | e <= n] int(e)
+):<!wrt> ParagraphEnd(n)
 
 (* The document of a text of k scalars has k entries. *)
 datavtype BidiDocumentBuilt(k:int) =

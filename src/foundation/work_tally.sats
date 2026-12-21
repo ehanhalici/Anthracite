@@ -60,10 +60,9 @@ datavtype WorkReport =
     | ReportWrapStartNegative of (int)
     (* a position the projection read as negative: which read, and the value *)
     | ReportNegativePosition of (string, int)
-    (* Shaping a span: a paragraph base level other than 0 or 1; a part the face could not shape
+    (* Shaping a span: a part the face could not shape
        (reason code, detail, source start, source end, script code); the first scalar of a part no
        face covers, or none when the part starts past the text. *)
-    | ReportSpanBaseDirection of ()
     | ReportSpanShaping of (int, int, int, int, int)
     | ReportSpanCoverage of (int)
     | ReportSpanCoverageNone of ()

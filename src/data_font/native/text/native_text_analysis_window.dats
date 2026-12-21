@@ -256,6 +256,10 @@ end
 fn buffer_bytes_n{n:nat}(buffer: !BufN(n)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
+(* A typed column of count entries of element bytes each. *)
+fn column_bytes_n(count: Nat, element: size_t):<> MemBytes =
+    mem_bytes_add(mem_bytes_array(count, element), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
+
 implement native_text_analysis_memory_bytes(analysis) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = analysis
     val+ ScalarText(values, starts, ends, count, errors) = text
@@ -270,7 +274,10 @@ in
         ),
         mem_bytes_add(
             mem_bytes_add(
-                mem_bytes_add(buffer_bytes_n(bases), buffer_bytes_n(paragraphs)),
+                mem_bytes_add(
+                    column_bytes_n(n, sizeof<BidiBaseByte>),
+                    column_bytes_n(n, sizeof<int>)
+                ),
                 mem_bytes_add(buffer_bytes_n(items), buffer_bytes_n(flags))
             ),
             mem_bytes_add(buffer_bytes_n(graphemes), ANALYSIS_OBJECT_ALLOWANCE_BYTES)

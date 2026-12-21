@@ -39,15 +39,15 @@ in
 end
 
 (* The work covers the scalars start..start+w of a text of k scalars: its position i is the document
-   position start + i < k. *)
+   position start + i, before the paragraph's end start + w <= k. *)
 fun store_paragraph{k:nat | k <= SZ_MAX}{s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
     m: int(m),
     document: !BidiDocumentOf(k),
     work: !BidiWorkOf(w),
     start: int(s),
     i: int(i),
-    finish: int,
-    base: int
+    finish: int(s + w),
+    base: BidiBase
 ):<!wrt> void =
     if m = 0 then
         ()
