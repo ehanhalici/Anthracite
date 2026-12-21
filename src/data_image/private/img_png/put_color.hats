@@ -16,7 +16,7 @@ datatype PngFilt =
     | FiltAvg
     | FiltPaeth
 
-fn filt_of(n: int):<> PngFilt =
+fn filt_of(n: Sample):<> PngFilt =
     if n = 1 then
         FiltSub()
     else if n = 2 then
@@ -190,10 +190,10 @@ fun unfilter_rows{ci,nc:nat | ci <= SZ_MAX; nc <= SZ_MAX}{h,s,nr,bpp:nat | nr <=
 fun put_rgba{nd:nat | nd <= SZ_MAX}{o:nat | o + 4 <= nd}(
     dst: !BufN(nd),
     o: int(o),
-    r: int,
-    g: int,
-    b: int,
-    a: int
+    r: Sample,
+    g: Sample,
+    b: Sample,
+    a: Sample
 ):<!ntm,!wrt> void = let
     val () = bufn_set(dst, o, r)
     val () = bufn_set(dst, o + 1, g)
@@ -392,7 +392,7 @@ typedef PngHdr = [b:bool][w,h,x:nat |
 fn png_hdr_none():<> PngHdr = @{usable = false, w = 0, h = 0, bx = 0}
 
 (* Bytes per pixel less one of a colour type; 4 when the decoder takes none. *)
-fn png_color_bx(kind: int):<> [x:nat | x <= 4] int(x) =
+fn png_color_bx(kind: Sample):<> [x:nat | x <= 4] int(x) =
     if kind = 0 then
         0
     else if kind = 4 then
@@ -407,9 +407,9 @@ fn png_color_bx(kind: int):<> [x:nat | x <= 4] int(x) =
 fn png_hdr_of{w,h:pos | w <= PNG_SIDE; h <= PNG_SIDE}(
     w: int(w),
     h: int(h),
-    depth: int,
-    kind: int,
-    inter: int
+    depth: Sample,
+    kind: Sample,
+    inter: Sample
 ):<> PngHdr = let
     val (pf | px) = arith_mul_bounded{PNG_SIDE,PNG_SIDE}(w, h)
     val x = png_color_bx(kind)
@@ -454,10 +454,10 @@ datatype PngTag =
 fn four{c:nat | c <= SZ_MAX}{i:nat | i + 4 <= c}(
     src: !BufN(c),
     i: int(i),
-    a: int,
-    b: int,
-    c0: int,
-    d: int
+    a: Sample,
+    b: Sample,
+    c0: Sample,
+    d: Sample
 ):<> bool =
     bufn_get(src, i) = a
         andalso bufn_get(src, i + 1) = b
@@ -650,6 +650,3 @@ implement decode_png_sized(src) = let
 in
     dst
 end
-
-(* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_png(src, wout, hout) = decoded_sizes(decode_png_sized(src), wout, hout)

@@ -1193,7 +1193,7 @@ fun process_marker{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    m: int
+    m: JpgByte
 ):<1> bool =
     if ieq(m, JPG_MARK_DQT) then
         parse_dqt(src, nsrc, bst, dqt)
@@ -1230,9 +1230,9 @@ fun find_sof_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{p:nat | p <= n} .<
     val m = get_marker(src, nsrc, bst)
 in
     if ieq(m, JPG_MARK_SOF0) orelse ieq(m, JPG_MARK_SOF1) then
-        parse_sof(src, nsrc, bst, hdr, 0)
+        parse_sof(src, nsrc, bst, hdr, JpgSequential())
     else if ieq(m, JPG_MARK_SOF2) then
-        parse_sof(src, nsrc, bst, hdr, 1)
+        parse_sof(src, nsrc, bst, hdr, JpgProgressive())
     else if ieq(m, JPG_MARK_EOI) orelse ieq(m, JPG_MARK_NONE) then
         false
     else let
@@ -1277,7 +1277,7 @@ fun skip_jpeg_junk_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
     nsrc: int(n),
     pos: int(p),
     bst: &JpgBits(n) >> _
-):<1> int =
+):<1> JpgByte =
     if pos >= nsrc then let
         val () = bst.src_pos := pos
     in
@@ -1300,8 +1300,11 @@ fun skip_jpeg_junk_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
         end
     end
 
-fun skip_jpeg_junk{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _):<1> int =
-    skip_jpeg_junk_loop(src, nsrc, bst.src_pos, bst)
+fun skip_jpeg_junk{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+):<1> JpgByte = skip_jpeg_junk_loop(src, nsrc, bst.src_pos, bst)
 
 fun decode_prog_single_loop
     {pw,ph,po:int}
@@ -1414,7 +1417,7 @@ fun reset_entropy_for_scan{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
     bst: &JpgBits(n) >> _
 ):<!ntm,!wrt> void = let
     val () = bits_clear{n}(bst)
-    val () = bst.nomore := 0
+    val () = bst.data := JpgDataFlows()
     val () = bst.marker := JPG_MARK_NONE
 in
     jpg_preds_reset(hdr)
@@ -1509,7 +1512,7 @@ fun get_marker_after_scan{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-):<1> int = let
+):<1> JpgByte = let
     val m0 =
         if bst.marker <> JPG_MARK_NONE then
             bst.marker
@@ -1534,8 +1537,8 @@ fun prog_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{nk:nat | nk == 4 
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
-    m: int,
-    m_next: &int >> _
+    m: JpgByte,
+    m_next: &JpgByte >> _
 ):<1> bool =
     if ieq(m, JPG_MARK_SOS) then let
         val ok_sos = parse_sos(src, nsrc, bst, hdr)
@@ -1577,12 +1580,12 @@ fun prog_scans_loop
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
-    m: int
+    m: JpgByte
 ):<1> bool =
     if ieq(m, JPG_MARK_EOI) orelse ieq(m, JPG_MARK_NONE) then
         true
     else let
-        var m_next: int = JPG_MARK_NONE
+        var m_next: JpgByte = JPG_MARK_NONE
         val ok = prog_scan_step(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m, m_next)
         val np = bst.src_pos
     in
@@ -1605,7 +1608,7 @@ fun prog_scans{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{nk:nat | nk == 4 * gb
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
-    m: int
+    m: JpgByte
 ):<1> bool = prog_scans_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
 
 #include "data_image/private/img_jpg/jpeg_baseline.hats"
@@ -1667,27 +1670,30 @@ fun decode_image_pass{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np ==
     planes: !BufN(np),
     bst: &JpgBits(n) >> _
 ):<1> bool =
-    if hdr.progressive <> 0 then let
-        val nk = 4 * hdr.plane_bytes
-    in
-        if nk <= SZ_MAX_VALUE then let
-            val coeffs = bufn_make(nk)
-            val m = get_marker(src, nsrc, bst)
-            val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
-            val ok =
-                if ok0 then
-                    finish_prog_all(hdr, coeffs, planes, dqt, val_b, blk_data)
-                else
-                    false
-            val () = bufn_free(coeffs)
-        in
-            ok
-        end else
-            (* A coefficient buffer past SZ_MAX (a progressive four-component image near the side
-               limit) is not allocated: the image is rejected (it used to end the process). *)
-            false
-    end else
+    case+ hdr.coding of
+    | JpgSequential() =>
         decode_baseline_all(src, nsrc, hdr, hf, hs, hl, fac, dqt, planes, val_b, blk_data, bst)
+    | JpgProgressive() => let
+            val nk = 4 * hdr.plane_bytes
+        in
+            if nk <= SZ_MAX_VALUE then let
+                val coeffs = bufn_make(nk)
+                val m = get_marker(src, nsrc, bst)
+                val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
+                val ok =
+                    if ok0 then
+                        finish_prog_all(hdr, coeffs, planes, dqt, val_b, blk_data)
+                    else
+                        false
+                val () = bufn_free(coeffs)
+            in
+                ok
+            end else
+                (* A coefficient buffer past SZ_MAX (a progressive four-component image near the
+                   side limit) is not allocated: the image is rejected (it used to end the
+                   process). *)
+                false
+        end
 
 fun jpg_rejected():<1> Decoded = DecodedRejected(buf_make(4))
 

@@ -1,6 +1,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_decoded.hats"
 #include "support/test_errors.hats"
 
 staload "mem.sats"
@@ -8,7 +9,6 @@ staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
-staload "data_image/img_jpg.sats"
 
 macdef JPEG_TEST_RGBA_CHANNELS = 4
 

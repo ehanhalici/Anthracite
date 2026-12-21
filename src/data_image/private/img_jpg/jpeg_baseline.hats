@@ -224,8 +224,7 @@ in
         )
 end
 
-(* The components of a decoded baseline scan are marked in a bit set (bit c
-   for component c). *)
+(* The components of a decoded baseline scan are added to the header's set. *)
 fun mark_baseline_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i>. (
     hdr: &JpgHeader(gx, gy, gb),
     index: int(i),
@@ -234,8 +233,7 @@ fun mark_baseline_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i
     if index >= count then
         ()
     else let
-        val component_bit = shl_int(1, jpg_order(hdr, index))
-        val () = hdr.decoded := ior(hdr.decoded, component_bit)
+        val () = hdr.decoded := comp_set_add(hdr.decoded, jpg_order(hdr, index))
     in
         mark_baseline_loop(hdr, index + 1, count)
     end
@@ -253,8 +251,8 @@ fun baseline_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np =
     planes: !BufN(np),
     scratch: &JpgColBlock,
     block: &JpgDeqBlock,
-    marker: int,
-    next_marker: &int >> _
+    marker: JpgByte,
+    next_marker: &JpgByte >> _
 ):<1> bool =
     if ieq(marker, JPG_MARK_SOS) then let
         val header_ok = parse_sos(src, nsrc, bits, hdr)
@@ -315,14 +313,14 @@ fun baseline_scans_loop
     planes: !BufN(np),
     scratch: &JpgColBlock,
     block: &JpgDeqBlock,
-    marker: int
+    marker: JpgByte
 ):<1> bool =
     if ieq(marker, JPG_MARK_EOI) then
-        ieq(hdr.decoded, bmask(hdr.ncomp))
+        hdr.decoded = comp_set_full(hdr.ncomp)
     else if ieq(marker, JPG_MARK_NONE) then
         false
     else let
-        var next_marker: int = JPG_MARK_NONE
+        var next_marker: JpgByte = JPG_MARK_NONE
         val ok = baseline_scan_step(
             src,
             nsrc,

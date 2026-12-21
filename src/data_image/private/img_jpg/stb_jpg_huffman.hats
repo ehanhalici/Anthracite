@@ -31,7 +31,7 @@ typedef HuffSym = @{
 typedef HuffDelta = [d:int | ~8388608 <= d; d <= 256] int(d)
 
 typedef HuffLim = @{
-    maxcode = I32,
+    maxcode = Nat,
     delta = HuffDelta
 }
 
@@ -277,6 +277,16 @@ in
     (pfu, mul_distribute2(ph, pfb) | @{k = k + 8, g = u, l = l + bu})
 end
 
+(* Whether the entropy-coded data still flows, or has ended at a marker or at the end of the input. *)
+datatype JpgData =
+    | JpgDataFlows of ()
+    | JpgDataEnded of ()
+
+fn jpg_data_ended(data: JpgData):<> bool =
+    case+ data of
+    | JpgDataFlows() => false
+    | JpgDataEnded() => true
+
 (* The bit reader over an input of n bytes: the stream position never passes the
    end of the input. It reads the stream as stb's 32-bit buffer does (refilled
    past 24 bits when fewer bits are held than a read needs): the bits past the
@@ -286,17 +296,24 @@ typedef JpgBits(n:int) = @{
     win = JpgWin,
     pend = [p:int | p == 0 || p == 8] int(p),
     pend_byte = JpgByte,
-    marker = int,
-    nomore = int,
+    marker = JpgByte,
+    data = JpgData,
     src_pos = [p:nat | p <= n] int(p)
 }
 
 fn bitstream_init{n,p:nat | p <= n}(p0: int(p)):<> JpgBits(n) =
-    @{win = win_empty(), pend = 0, pend_byte = 0, marker = JPG_MARK_NONE, nomore = 0, src_pos = p0}
+    @{
+        win = win_empty(),
+        pend = 0,
+        pend_byte = 0,
+        marker = JPG_MARK_NONE,
+        data = JpgDataFlows(),
+        src_pos = p0
+    }
 
 typedef MarkerRead(lo:int,n:int) = @{
     pos = [p:nat | lo <= p; p <= n] int(p),
-    mark = int
+    mark = JpgByte
 }
 
 (* Scan forward over 0xFF fill bytes: the cursor strictly increases towards
@@ -327,10 +344,10 @@ fun stream_byte{n:jpg_len}{c:nat}(
 ):<!ntm,!wrt> [b:int | ~1 <= b; b < 256] int(b) = let
     val pos = bst.src_pos
 in
-    if bst.nomore <> 0 then
+    if jpg_data_ended(bst.data) then
         ~1
     else if pos >= nsrc then let
-        val () = bst.nomore := 1
+        val () = bst.data := JpgDataEnded()
     in
         ~1
     end else let
@@ -345,7 +362,7 @@ in
         in
             if res.mark <> 0 then let
                 val () = bst.marker := res.mark
-                and () = bst.nomore := 1
+                and () = bst.data := JpgDataEnded()
             in
                 ~1
             end else
@@ -538,7 +555,7 @@ typedef HuffRead = [s:int | ~1 <= s; s < 256] int(s)
 fun huff_slow_step{t:nat | t < 8}{k:int | 10 <= k; k <= 17} .<17-k>. (
     hl: &HuffLims,
     slot: int(t),
-    temp: int,
+    temp: Nat,
     k: int(k)
 ):<> [r:int | 10 <= r; r <= 17] int(r) =
     if k >= 17 then

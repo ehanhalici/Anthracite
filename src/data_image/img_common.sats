@@ -29,12 +29,13 @@ datavtype Decoded =
 
 (* The text of a rejection's line. *)
 fun decode_reject_line(r: RejectLine):<> string
-(* The size faces of a verdict: the pixels with their size, or 0 x 0 and the empty buffer for a
-   rejection (its line is the shell's, from decode_reject_line). The caller frees the buffer. *)
-fun decoded_sizes(dec: Decoded, wout: &int >> _, hout: &int >> _):<1> Buf
 
 (* A file written as hex digits, two per byte, in rows of at most 32 bytes: push_hex_row gathers the
    rows, hex_file releases them and gives the bytes in a buffer of the given capacity. *)
 fun push_hex_row(digits: &Buf >> _, row: string):<1> void
 fun hex_file{c:nat | c <= SZ_MAX}(digits: Buf, capacity: int(c)):<1> Buf
-fun append_rgba_pixel(b: &Buf >> _, r: int, g: int, bl: int, a: int):<1> void
+
+(* A sample of a pixel: one byte. *)
+typedef Sample = natLt(256)
+
+fun append_rgba_pixel(b: &Buf >> _, r: Sample, g: Sample, bl: Sample, a: Sample):<1> void

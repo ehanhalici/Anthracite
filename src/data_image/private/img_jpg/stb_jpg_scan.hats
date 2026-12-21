@@ -16,10 +16,13 @@ typedef ScanNext(k:int) = [r:int | r == ~1 || (k < r && r <= 79)] int(r)
    k, at most 64), or ~1 when it ran off the band. *)
 typedef RefineNext(k:int) = [r:int | r == ~1 || (k < r && r <= 64)] int(r)
 
+(* The coefficient a refinement scan places: plus or minus the scan's bit. *)
+typedef JpgRefine = [s:int | ~32768 <= s; s <= 32768] int(s)
+
 fn scan_state_init(ri: JpgWord16):<> ScanState =
     @{todo = (if ri > 0 then ri else 2147483647), eob_run = 0}
 
-fun is_restart_marker(m: int):<1> bool = ige(m, JPG_MARK_RST0) andalso ile(m, JPG_MARK_RST7)
+fun is_restart_marker(m: JpgByte):<1> bool = m >= JPG_MARK_RST0 andalso m <= JPG_MARK_RST7
 
 fun scan_reset{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
     hdr: &JpgHeader(gx, gy, gb),
@@ -29,7 +32,7 @@ fun scan_reset{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
     val ri = hdr.restart
     val () = jpg_preds_reset(hdr)
     val () = bits_clear{n}(bst)
-    val () = bst.nomore := 0
+    val () = bst.data := JpgDataFlows()
     val () = bst.marker := JPG_MARK_NONE
     val ri_val = if ri > 0 then ri else 2147483647
     val () = sst.todo := ri_val
@@ -44,11 +47,11 @@ datatype ScanRest =
     | ScanEnds
     | ScanGoesOn
 
-fn scan_has_more{x,y:nat | x <= JPG_SIDE_MAX; y <= JPG_SIDE_MAX}(
+fn scan_has_more{x,y:nat | x <= JPG_SIDE_MAX; y <= JPG_SIDE_MAX}{w,h:int}(
     x: int(x),
     y: int(y),
-    width: int,
-    height: int
+    width: int(w),
+    height: int(h)
 ):<> ScanRest =
     if x + 1 < width then
         ScanGoesOn()
@@ -612,7 +615,7 @@ in
         (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
        further (repeated refinement scans could otherwise walk it to INT_MAX);
        the end-of-image dequantization rejects it. bit <= 2^13. *)
-        if not(b = 1 andalso ieq(iand(p, bit), 0)) then
+        if not(b = 1 andalso anth_iand(p, bit) = 0) then
             ()
         else if coef_fits(p) then (
             if p > 0 then
@@ -682,7 +685,7 @@ fun refine_advance_loop
     data: !BufN(nd),
     dbase: int(db),
     bit: JpgSuccBit,
-    s: int,
+    s: JpgRefine,
     r: int(r),
     k: int(k),
     se: JpgByte
@@ -799,7 +802,7 @@ in
         ~1
     else let
         val b = get_bit(src, nsrc, bst)
-        val s = (if b = 1 then bit else ~bit): int
+        val s = (if b = 1 then bit else ~bit): JpgRefine
         val adv =
             refine_advance_loop{n}{c}{nd,db}{k,k}(src, nsrc, bst, data, dbase, bit, s, r0, k, se)
     in

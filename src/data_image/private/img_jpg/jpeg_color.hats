@@ -25,7 +25,7 @@ in
             JpegYCCK()
         else
             JpegYCbCr()
-    ) else if jpeg_has_rgb_ids(hdr) orelse (ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) andalso ieq(jfif, 0))
+    ) else if jpeg_has_rgb_ids(hdr) orelse (ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) andalso not(jfif))
     then
         JpegRGB()
     else
@@ -37,9 +37,9 @@ end
 fun jpeg_write_rgb{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
-    red: int,
-    green: int,
-    blue: int
+    red: JpgByte,
+    green: JpgByte,
+    blue: JpgByte
 ):<!ntm,!wrt> void = let
     val () = bufn_set(out, o, red)
     val () = bufn_set(out, o + 1, green)

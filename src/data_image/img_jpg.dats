@@ -38,6 +38,3 @@ implement decode_jpg_sized(src) = let
 in
     res
 end
-
-(* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_jpg(src, wout, hout) = decoded_sizes(decode_jpg_sized(src), wout, hout)

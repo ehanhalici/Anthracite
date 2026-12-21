@@ -1,10 +1,9 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_decoded.hats"
 
 staload "mem.sats"
-staload "data_image/img_bmp.sats"
-staload "data_image/img_png.sats"
 
 (* Corrupt headers are rejected at the decoder entry: both dimensions come back
    zero, no pixels are produced and nothing leaks. The ctest entry fails when

@@ -53,7 +53,7 @@ typedef JpgHeader(mx:int,my:int,pb:int) = @{
     width = JpgSide,
     height = JpgSide,
     ncomp = JpgCount,
-    progressive = int,
+    coding = JpgCoding,
     hmax = JpgFactor,
     vmax = JpgFactor,
     mcu_x = int(mx),
@@ -68,8 +68,8 @@ typedef JpgHeader(mx:int,my:int,pb:int) = @{
     r2 = JpgRaw,
     r3 = JpgRaw,
     restart = JpgWord16,
-    jfif = int,
-    app14 = int,
+    jfif = bool,
+    app14 = [t:int | ~1 <= t; t < 256] int(t),
     hd0 = JpgSel,
     hd1 = JpgSel,
     hd2 = JpgSel,
@@ -92,7 +92,7 @@ typedef JpgHeader(mx:int,my:int,pb:int) = @{
     order1 = JpgSel,
     order2 = JpgSel,
     order3 = JpgSel,
-    decoded = int
+    decoded = JpgCompSet
 }
 
 (* A header whose frame is not known statically: the decoder's variable. *)
@@ -132,7 +132,7 @@ fn jpg_header_init():<> JpgHeader(1, 1, 64) =
         width = 1,
         height = 1,
         ncomp = 1,
-        progressive = 0,
+        coding = JpgSequential(),
         hmax = 1,
         vmax = 1,
         mcu_x = 1,
@@ -147,7 +147,7 @@ fn jpg_header_init():<> JpgHeader(1, 1, 64) =
         r2 = jpg_raw_init(),
         r3 = jpg_raw_init(),
         restart = 0,
-        jfif = 0,
+        jfif = false,
         app14 = JPG_ADOBE_UNKNOWN,
         hd0 = 0,
         hd1 = 0,
@@ -339,7 +339,7 @@ fun parse_color_marker{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb),
-    marker: int
+    marker: JpgByte
 ):<1> bool = let
     val pos = bst.src_pos
     val length_bytes = be16_at(src, pos)
@@ -357,7 +357,7 @@ in
                 andalso payload_bytes >= JPG_JFIF_TAG_BYTES
                 andalso jpeg_is_jfif(src, payload)
             then
-                hdr.jfif := 1
+                hdr.jfif := true
             else
                 ()
         val () =
@@ -378,7 +378,7 @@ fun get_marker{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
-):<!ntm,!wrt> int = let
+):<!ntm,!wrt> JpgByte = let
     val pos = bst.src_pos
 in
     if bst.marker <> JPG_MARK_NONE then let
@@ -943,7 +943,7 @@ fun parse_sof{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
-    prog: int
+    coding: JpgCoding
 ):<1> #[gx2,gy2,gb2:int |
     1 <= gx2;
     gx2 <= JPG_MCU_MAX;
@@ -979,7 +979,7 @@ in
         val () = hdr.width := w
         val () = hdr.height := h
         val () = hdr.ncomp := c
-        val () = hdr.progressive := prog
+        val () = hdr.coding := coding
         val ok = parse_sof_comps(src, pos + 8, hdr, c, 0, 1, 1)
         val () = bst.src_pos := pos + len
     in
@@ -990,7 +990,7 @@ end
 fun find_comp_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i>. (
     hdr: &JpgHeader(gx, gy, gb),
     ncomp: int(k),
-    cid: int,
+    cid: JpgByte,
     i: int(i)
 ):<1> [r:int | ~1 <= r; r < k] int(r) =
     if i >= ncomp then
@@ -1084,7 +1084,7 @@ fun sos_init_scan
     val () = hdr.succ_bit := succ_bit_of(aa % 16)
     val () = bst.src_pos := seg_end
     val () = bits_clear{n}(bst)
-    val () = bst.nomore := 0
+    val () = bst.data := JpgDataFlows()
     val () = bst.marker := JPG_MARK_NONE
 in
 end
@@ -1095,9 +1095,9 @@ fun jpeg_scan_parameters_valid{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy,
     val high = hdr.succ_high
     val low = hdr.succ_low
 in
-    if ieq(hdr.progressive, 0) then
-        start = 0 andalso high = 0 andalso low = 0
-    else
+    case+ hdr.coding of
+    | JpgSequential() => start = 0 andalso high = 0 andalso low = 0
+    | JpgProgressive() =>
         start <= JPG_DCT_BLOCK_SIZE - 1
             andalso finish <= JPG_DCT_BLOCK_SIZE - 1
             andalso start <= finish

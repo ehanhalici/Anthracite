@@ -31,27 +31,6 @@ implement decode_reject_line(r) =
     | LineBmpHeader() => "event=bmp_decode status=rejected reason=invalid_header_field"
     | LinePngStream() => "event=png_decode status=rejected reason=invalid_stream"
 
-implement decoded_sizes(dec, wout, hout) =
-    case+ dec of
-    | ~DecodedPixels(w, h, px) => let
-            val () = wout := w
-            val () = hout := h
-        in
-            px
-        end
-    | ~DecodedRejected(px) => let
-            val () = wout := 0
-            val () = hout := 0
-        in
-            px
-        end
-    | ~DecodedRejectedFor(_, px) => let
-            val () = wout := 0
-            val () = hout := 0
-        in
-            px
-        end
-
 macdef HEX_ROW_DIGITS = 64
 
 (* The C side stops at the end of a shorter row. *)

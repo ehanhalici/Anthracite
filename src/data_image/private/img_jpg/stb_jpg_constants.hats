@@ -57,42 +57,6 @@ macdef JPG_JFIF_TAG_BYTES = 5
 macdef JPG_ADOBE_PAYLOAD_BYTES = 12
 macdef JPG_ADOBE_TRANSFORM_OFFSET = 11
 
-(* Bitwise integer helper functions *)
-fun iand(a: int, b: int):<1> int = anth_iand(a, b)
-
-fn ior(a: int, b: int):<> int =
-    g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
-
-(* Bit shifts of a signed value by a count proven below 32 (the C shift is
-   defined there): the left and logical right shifts act on its two's
-   complement bits. *)
-fn shl_int{k:nat | k < 32}(a: int, k: int(k)):<> int =
-    g0uint2int_uint_int(g0uint_lsl_uint(g0int2uint_int_uint(a), k))
-
-fn lsr_int{k:nat | k < 32}(a: int, k: int(k)):<> int =
-    g0uint2int_uint_int(g0uint_lsr_uint(g0int2uint_int_uint(a), k))
-
-fn bmask(n: int):<> int =
-    case+ n of
-    | 0 => 0
-    | 1 => 1
-    | 2 => 3
-    | 3 => 7
-    | 4 => 15
-    | 5 => 31
-    | 6 => 63
-    | 7 => 127
-    | 8 => 255
-    | 9 => 511
-    | 10 => 1023
-    | 11 => 2047
-    | 12 => 4095
-    | 13 => 8191
-    | 14 => 16383
-    | 15 => 32767
-    | 16 => 65535
-    | _ => 0
-
 (* Every read position of the input is a natural below this: a stream position
    (at most the input length, an Sz) plus a marker length or a fixed header
    offset (each at most 2^16). *)
@@ -179,6 +143,42 @@ typedef JpgPlaneOff = [v:nat | v <= JPG_PLANES_MAX] int(v)
 (* The first byte of a sample row inside the planes buffer. *)
 stadef JPG_ROW_OFF_MAX = JPG_PLANES_MAX + JPG_SIDE_MAX * JPG_PLANE_SIDE_MAX
 typedef JpgRowOff = [v:nat | v <= JPG_ROW_OFF_MAX] int(v)
+
+(* A set of the components of a frame, bit c for component c. *)
+typedef JpgCompSet = [s:nat | s < 16] int(s)
+
+(* Whether q is even: its last bit is not in the set. *)
+fn bit_clear{q:nat | q < 16}(q: int(q)):<> bool(2 * ndiv(q, 2) == q) = 2 * (q / 2) = q
+
+(* The set with component c in it. *)
+fn comp_set_add(set: JpgCompSet, c: JpgSel):<> JpgCompSet =
+    if c = 0 then
+        (if bit_clear(set) then set + 1 else set)
+    else if c = 1 then
+        (if bit_clear(set / 2) then set + 2 else set)
+    else if c = 2 then
+        (if bit_clear(set / 4) then set + 4 else set)
+    else if set < 8 then
+        set + 8
+    else
+        set
+
+(* The set of the first n components. *)
+fn comp_set_full(n: JpgCount):<> JpgCompSet =
+    if n = 1 then
+        1
+    else if n = 2 then
+        3
+    else if n = 3 then
+        7
+    else
+        15
+
+(* The coding of a frame: baseline and extended sequential scans hold whole blocks, progressive
+   ones refine the coefficients scan by scan. *)
+datatype JpgCoding =
+    | JpgSequential of ()
+    | JpgProgressive of ()
 
 (* The decoder reads an owned copy of the input. *)
 #include "data_image/byte_or_zero.hats"

@@ -1,9 +1,9 @@
 #ifndef ANTHRACITE_STB_JPG_TABLES_HATS
 #define ANTHRACITE_STB_JPG_TABLES_HATS
 
-(* The place in its 8x8 block, row by row, of entry k of the zigzag order; a k before the block is
-   its first place, one past it its last. *)
-fun dezigzag(k: int):<1> [z:nat | z < 64] int(z) =
+(* The place in its 8x8 block, row by row, of entry k of the zigzag order; a k past the
+   block (a run of a corrupt stream walks there) is its last place. *)
+fun dezigzag(k: JpgByte):<1> [z:nat | z < 64] int(z) =
     case+ k of
     | 0 => 0
     | 1 => 1

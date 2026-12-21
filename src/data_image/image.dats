@@ -503,7 +503,7 @@ fn near{v:int | ~1 <= v; v < 256}{t:nat | t < 256}(v: int(v), t: int(t)):<> bool
 fn selftest_png_ok(
     png_load: &ImageOutcome? >> ImageOutcome,
     missing_load: &ImageOutcome? >> ImageOutcome
-):<1> int = let
+):<1> SelftestCheck = let
     val im = img_open()
     val () = png_load := img_load(im, TextFile(make_png()))
     val pn = img_present(im)
@@ -529,7 +529,7 @@ in
     )
 end
 
-fn selftest_bmp_ok(bmp_load: &ImageOutcome? >> ImageOutcome):<1> int = let
+fn selftest_bmp_ok(bmp_load: &ImageOutcome? >> ImageOutcome):<1> SelftestCheck = let
     val im = img_open()
     val () = bmp_load := img_load(im, TextFile(make_bmp()))
     val bn = img_present(im)
@@ -556,8 +556,8 @@ end
 
 (* The JPEG checks and the resize after them, with the first pixel's samples. *)
 fn selftest_jpg(
-    pok: int,
-    bok: int,
+    pok: SelftestCheck,
+    bok: SelftestCheck,
     png_load: ImageOutcome,
     missing_load: ImageOutcome,
     bmp_load: ImageOutcome
@@ -579,7 +579,7 @@ fn selftest_jpg(
             1
         else
             0
-    ): int
+    ): SelftestCheck
     val rok = img_resize(im, 4, 4)
     val r_w = image_width(im)
     val r_h = image_height(im)
@@ -589,7 +589,7 @@ fn selftest_jpg(
             1
         else
             0
-    ): int
+    ): SelftestCheck
 in
     @{
         png = pok,

@@ -298,11 +298,8 @@ in
     res
 end
 
-(* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_bmp(src, wout, hout) = decoded_sizes(decode_bmp_sized(src), wout, hout)
-
 (* The fixture's fields are single bytes: a 32-bit little-endian word with the other bytes zero. *)
-fn push_le32_byte(b: &Buf >> _, v: int):<1> void = let
+fn push_le32_byte(b: &Buf >> _, v: Sample):<1> void = let
     val () = buf_push(b, v)
     val () = buf_push(b, 0)
     val () = buf_push(b, 0)

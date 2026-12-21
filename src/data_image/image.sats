@@ -36,14 +36,17 @@ fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)):<1> [r:n
    pixel (~1 when absent). The shell writes them on one line. The outcomes of its four loads, in
    the order they were made (selftest.png, nonexistent.png, selftest.bmp, selftest.jpg), are
    logged by the shell before that line. *)
+typedef SelftestCheck = natLte(1)
+typedef SelftestSample = [v:int | ~1 <= v; v < 256] int(v)
+
 typedef ImageSelftest = @{
-    png = int,
-    bmp = int,
-    jpg = int,
-    resize = int,
-    red = int,
-    green = int,
-    blue = int,
+    png = SelftestCheck,
+    bmp = SelftestCheck,
+    jpg = SelftestCheck,
+    resize = SelftestCheck,
+    red = SelftestSample,
+    green = SelftestSample,
+    blue = SelftestSample,
     png_load = ImageOutcome,
     missing_load = ImageOutcome,
     bmp_load = ImageOutcome,

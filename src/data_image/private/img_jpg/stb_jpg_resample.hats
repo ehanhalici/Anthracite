@@ -6,18 +6,18 @@ macdef YCBCR_G_CR = ~748800
 macdef YCBCR_G_CB = ~360960
 macdef YCBCR_B_CB = 1858048
 
-fn div4(x: int):<> int = lsr_int(x, 2)
+fn div4{x:nat | x < 1024}(x: int(x)):<> JpgByte = x / 4
 
-fn div16(x: int):<> int = lsr_int(x, 4)
+fn div16{x:nat | x < 4096}(x: int(x)):<> JpgByte = x / 16
 
 (* x and y are samples (0..255): their product is a natural below 65026, so t + t / 256 fits an
    int by type. *)
-fn blinn_8x8(x: JpgByte, y: JpgByte):<> int = let
+fn blinn_8x8(x: JpgByte, y: JpgByte):<> JpgByte = let
     val (pf | xy) = arith_mul_bounded{255,255}(x, y)
     prval () = arith_mul_nat_bound{255,255}(pf)
     val t = xy + 128
 in
-    lsr_int(t + t / 256, 8)
+    (t + t / 256) / 256
 end
 
 (* A tap sum of the 3:1 filters: 3 * near + far, at most 3 * 255 + 255. *)
@@ -227,8 +227,12 @@ fn resample_kind(hs: JpgFactor, vs: JpgFactor):<> ResampleKind =
         RsGen4()
 
 (* Source spans [no, no + w) and [fo, fo + w) and the destination span checked
-   once. 0: written; 1: a source span does not fit its plane (nothing written);
-   2: the destination is too short (reject). *)
+   once. *)
+datatype ResampleRun =
+    | RunWritten of () (* the row is written *)
+    | RunSourceShort of () (* a source span does not fit its plane (nothing written) *)
+    | RunTargetShort of () (* the destination is too short (reject) *)
+
 fun resample_run
     {nd,nn:nat}
     {no,fo:nat | no <= JPG_ROW_OFF_MAX; fo <= JPG_ROW_OFF_MAX}
@@ -240,69 +244,69 @@ fun resample_run
     fo: int(fo),
     w: int(w),
     kind: ResampleKind
-):<!ntm,!wrt> int = let
+):<!ntm,!wrt> ResampleRun = let
     val ns = bufn_capacity(srcn)
     val nd = bufn_capacity(dst)
 in
     if w = 0 then
-        0
+        RunWritten()
     else if no + w > ns then
-        1
+        RunSourceShort()
     else
         case+ kind of
         | RsRow1() =>
             if w <= nd then let
                 val () = rs_row1(dst, srcn, no, w, 0)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsGen2() =>
             if 2 * w <= nd then let
                 val () = rs_gen2(dst, srcn, no, w, 0)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsGen3() =>
             if 3 * w <= nd then let
                 val () = rs_gen3(dst, srcn, no, w, 0)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsGen4() =>
             if 4 * w <= nd then let
                 val () = rs_gen4(dst, srcn, no, w, 0)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsH2() =>
             if 2 * w <= nd then let
                 val () = rs_h2(dst, srcn, no, w)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsV2() =>
             if fo + w > ns then
-                1
+                RunSourceShort()
             else if w <= nd then let
                 val () = rs_v2(dst, srcn, no, fo, w, 0)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
         | RsHv2() =>
             if fo + w > ns then
-                1
+                RunSourceShort()
             else if 2 * w <= nd then let
                 val () = rs_hv2(dst, srcn, no, fo, w)
             in
-                0
+                RunWritten()
             end else
-                2
+                RunTargetShort()
 end
 
 (* Gather: the m bytes at off of src into the zeroed scratch row at tb; the
@@ -366,7 +370,10 @@ fun resample_gather
     val st = resample_run(dst, tmp, 0, ww, ww, kind)
     val () = bufn_free(tmp)
 in
-    st = 0
+    case+ st of
+    | RunWritten() => true
+    | RunSourceShort() => false
+    | RunTargetShort() => false
 end
 
 fun resample_row_bn{nd,ns:nat}(
@@ -379,14 +386,11 @@ fun resample_row_bn{nd,ns:nat}(
     vs: JpgFactor
 ):<1> bool = let
     val kind = resample_kind(hs, vs)
-    val st = resample_run(dst, src, noff, foff, w, kind)
 in
-    if st = 0 then
-        true
-    else if st = 1 then
-        resample_gather(dst, src, noff, foff, w, kind)
-    else
-        false
+    case+ resample_run(dst, src, noff, foff, w, kind) of
+    | RunWritten() => true
+    | RunSourceShort() => resample_gather(dst, src, noff, foff, w, kind)
+    | RunTargetShort() => false
 end
 
 typedef Rgb = @{
