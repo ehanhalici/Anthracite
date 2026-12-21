@@ -1267,6 +1267,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   ve testler (`visual_layout_cases`, `embed_scheduler_cases`) `PERF_DOCUMENT_LOADS`'u aktarma çağırmadan
   hemen okuyor; sayımı `WorkReport` ile kare sonuna ertelemek test beklentisini değiştirirdi
   (`pure_effect_calls` 25 → 23, `ignored_signals` 2 → 0).
+- **Şekillendirme sayıları Font üzerinde (2026-12-21):** `src/data_font/text/span`'da okunan bayt ve
+  yığın ayırma sayıları veri olarak birikiyor; `WorkTally`'ye `shaped_bytes` ve `shape_heap_allocs`
+  alanları, miktarlı `WorkAmount` (`AmountShapedBytes`, `AmountShapeHeapAllocs`), `work_tally_add` ve
+  `font_count_amount` eklendi (0 ya da eksi miktar, `performance_note` gibi, bir şey eklemiyor); kabuk `work_publish` ile
+  `PERF_SHAPED_BYTES` ve `PERF_SHAPE_HEAP_ALLOCS`'a aynı miktarlarla aktarıyor. İki giriş işlevinin ortak
+  başı `shape_begin` oldu. `PERF_SHAPE_CALLS` modülde kaldı: `visual_layout_cases` onu aktarmadan önce
+  okuyor; `performance_here(PERF_HEAP_ALLOCS)` okumaları da kaldı: ayırma farkı tam şekillendirmenin
+  başında ve sonunda iş parçacığının canlı sayacından okunmalı (`pure_effect_calls` 8 → 3).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

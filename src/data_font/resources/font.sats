@@ -56,6 +56,8 @@ fun font_free(f: Font):<1> void
 fun font_release(slot: Option_vt(Font)):<1> void
 (* One more of k in the work this Font's thread counted (foundation/work_tally.sats). *)
 fun font_count(f: !Font, k: WorkCount):<!wrt> void
+(* n more of k in that work; an n of 0 or less adds nothing. *)
+fun font_count_amount{n:int}(f: !Font, k: WorkAmount, n: int(n)):<!wrt> void
 (* The counted work, the Font's tally left empty: the shell publishes it
    (core_runtime/work_publish.sats). *)
 fun font_tally_take(f: !Font):<!wrt> WorkTally

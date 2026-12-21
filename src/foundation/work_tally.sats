@@ -20,13 +20,23 @@ typedef WorkTally = @{
     paint_rows = uint,
     embed_hits = uint,
     embed_misses = uint,
-    media_index_builds = uint
+    media_index_builds = uint,
+    shaped_bytes = uint,
+    shape_heap_allocs = uint
 }
 
 fun work_tally_zero():<> WorkTally
 
 (* The tally with one more of k. *)
 fun work_tally_count(t: WorkTally, k: WorkCount):<> WorkTally
+
+(* Work counted by amount: the source bytes a shaping call read, the heap allocations it made. *)
+datatype WorkAmount =
+    | AmountShapedBytes
+    | AmountShapeHeapAllocs
+
+(* The tally with n more of k; an n of 0 or less adds nothing, as performance_note adds nothing. *)
+fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
 
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with

@@ -15,6 +15,8 @@ implement work_publish(t) = let
     val () = performance_note_total(PERF_PAINT_ROWS, t.paint_rows)
     val () = performance_note_total(PERF_EMBED_HITS, t.embed_hits)
     val () = performance_note_total(PERF_EMBED_MISSES, t.embed_misses)
+    val () = performance_note_total(PERF_SHAPED_BYTES, t.shaped_bytes)
+    val () = performance_note_total(PERF_SHAPE_HEAP_ALLOCS, t.shape_heap_allocs)
 in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end

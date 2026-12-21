@@ -11,7 +11,9 @@ implement work_tally_zero() =
         paint_rows = 0u,
         embed_hits = 0u,
         embed_misses = 0u,
-        media_index_builds = 0u
+        media_index_builds = 0u,
+        shaped_bytes = 0u,
+        shape_heap_allocs = 0u
     }
 
 implement work_tally_count(t, k) =
@@ -22,7 +24,9 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows,
             embed_hits = t.embed_hits,
             embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
         }
     | CountWrapLines() => @{
             wrap_builds = t.wrap_builds,
@@ -30,7 +34,9 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows,
             embed_hits = t.embed_hits,
             embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
         }
     | CountPaintRows() => @{
             wrap_builds = t.wrap_builds,
@@ -38,7 +44,9 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows + 1u,
             embed_hits = t.embed_hits,
             embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
         }
     | CountEmbedHits() => @{
             wrap_builds = t.wrap_builds,
@@ -46,7 +54,9 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows,
             embed_hits = t.embed_hits + 1u,
             embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
         }
     | CountEmbedMisses() => @{
             wrap_builds = t.wrap_builds,
@@ -54,7 +64,9 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows,
             embed_hits = t.embed_hits,
             embed_misses = t.embed_misses + 1u,
-            media_index_builds = t.media_index_builds
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
         }
     | CountMediaIndexBuilds() => @{
             wrap_builds = t.wrap_builds,
@@ -62,7 +74,35 @@ implement work_tally_count(t, k) =
             paint_rows = t.paint_rows,
             embed_hits = t.embed_hits,
             embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds + 1u
+            media_index_builds = t.media_index_builds + 1u,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = t.shape_heap_allocs
+        }
+
+(* c with n more, n of 0 or less adding nothing. *)
+fn count_more{n:int}(c: uint, n: int(n)):<> uint = if n > 0 then c + g1int2uint_int_uint(n) else c
+
+implement work_tally_add{n}(t, k, n) =
+    case+ k of
+    | AmountShapedBytes() => @{
+            wrap_builds = t.wrap_builds,
+            wrap_lines = t.wrap_lines,
+            paint_rows = t.paint_rows,
+            embed_hits = t.embed_hits,
+            embed_misses = t.embed_misses,
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = count_more(t.shaped_bytes, n),
+            shape_heap_allocs = t.shape_heap_allocs
+        }
+    | AmountShapeHeapAllocs() => @{
+            wrap_builds = t.wrap_builds,
+            wrap_lines = t.wrap_lines,
+            paint_rows = t.paint_rows,
+            embed_hits = t.embed_hits,
+            embed_misses = t.embed_misses,
+            media_index_builds = t.media_index_builds,
+            shaped_bytes = t.shaped_bytes,
+            shape_heap_allocs = count_more(t.shape_heap_allocs, n)
         }
 
 fn report_free(x: WorkReport):<> void =

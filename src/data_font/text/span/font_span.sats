@@ -23,11 +23,11 @@ fun font_span_make{l:nat}(
     length: int(l),
     options: FontSpanOptions
 ):<1> FontSpanRead
-fun font_span_from_analysis(
+fun font_span_from_analysis{l:int}(
     f: !Font,
     assets: !NativeTextAssets,
     analysis: NativeTextAnalysis,
-    length: int,
+    length: int(l),
     options: FontSpanOptions
 ):<1> FontSpanRead
 (* Total advance in 26.6 units, a width (a layout wider than SPAN_WIDTH_MAX is rejected when built). *)

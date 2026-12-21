@@ -153,30 +153,40 @@ in
     end
 end
 
-(* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after. *)
-fn shape_allocs_since{s:nat}(start: int(s)):<1> void =
-    performance_note(PERF_SHAPE_HEAP_ALLOCS, arith_sub(performance_here(PERF_HEAP_ALLOCS), start))
+(* One shaping call of length source bytes begins: the call and its bytes counted, and the calling
+   thread's own heap_allocs returned for shape_allocs_since. *)
+fn shape_begin{l:int}(f: !Font, length: int(l)):<1> [s:nat] int(s) = let
+    val () = performance_note(PERF_SHAPE_CALLS, 1)
+    val () = font_count_amount(f, AmountShapedBytes(), length)
+in
+    performance_here(PERF_HEAP_ALLOCS)
+end
+
+(* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after,
+   counted on f. *)
+fn shape_allocs_since{s:nat}(f: !Font, start: int(s)):<1> void =
+    font_count_amount(
+        f,
+        AmountShapeHeapAllocs(),
+        arith_sub(performance_here(PERF_HEAP_ALLOCS), start)
+    )
 
 implement font_span_make(f, assets, source, length, options) = let
-    val () = performance_note(PERF_SHAPE_CALLS, 1)
-    val () = performance_note(PERF_SHAPED_BYTES, length)
-    val start = performance_here(PERF_HEAP_ALLOCS)
+    val start = shape_begin(f, length)
     val r = (
         case+ native_text_analyze(assets, source, length, AutoLtr()) of
         | ~NativeAnalysisRejected(e) => FontSpanRejected(SpanAnalysis())
         | ~NativeAnalysisAccepted(a) => paragraph(f, assets, a, options)
     ): FontSpanRead
-    val () = shape_allocs_since(start)
+    val () = shape_allocs_since(f, start)
 in
     r
 end
 
 implement font_span_from_analysis(f, assets, analysis, length, options) = let
-    val () = performance_note(PERF_SHAPE_CALLS, 1)
-    val () = performance_note(PERF_SHAPED_BYTES, length)
-    val start = performance_here(PERF_HEAP_ALLOCS)
+    val start = shape_begin(f, length)
     val r = paragraph(f, assets, analysis, options)
-    val () = shape_allocs_since(start)
+    val () = shape_allocs_since(f, start)
 in
     r
 end

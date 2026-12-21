@@ -145,6 +145,14 @@ implement font_count(f, k) =
             fold@(f)
         end
 
+implement font_count_amount{n}(f, k, n) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.tally := work_tally_add(s.tally, k, n)
+        in
+            fold@(f)
+        end
+
 implement font_tally_take(f) =
     case+ f of
     | @FONT(s) => let
