@@ -3,7 +3,7 @@
 fn cache{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtReverseLookupBoundRead(nb) = let
     var limits: OtContextLimits = @{back = 0, input = 1, look = 0}
 in
@@ -13,7 +13,11 @@ in
         ReverseLookupBoundAccepted(OtReverseLookupAt(h, glyphs, limits, t))
 end
 
-fn checked{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int):<1> OtReverseLookupBoundRead(nb) =
+fn checked{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+):<1> OtReverseLookupBoundRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => ReverseLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
@@ -21,7 +25,7 @@ fn checked{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int):<1> OtReverseL
 fn selected{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtReverseLookupBoundRead(nb) =
     case+ h.action of
     | SubReverse() => checked(b, h, glyphs)
@@ -34,9 +38,6 @@ fn selected{nb:nat}(
     | SubChained() => ReverseLookupBoundRejected(ot_error(OtUnsupported(), h.span))
 
 implement ot_reverse_lookup_parse_bound(b, s, glyphs) =
-    if not(ot_glyph_domain_valid(glyphs)) then
-        ReverseLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    else
-        case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
-        | ~LookupHeaderRejected(e) => ReverseLookupBoundRejected(e)
-        | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)
+    case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
+    | ~LookupHeaderRejected(e) => ReverseLookupBoundRejected(e)
+    | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)

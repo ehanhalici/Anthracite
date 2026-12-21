@@ -8,7 +8,7 @@ staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 fun gsub_reverse_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubReverseBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of n >= m bytes, and of
    the k input words of the window (4*k <= c) from start s <= k. *)

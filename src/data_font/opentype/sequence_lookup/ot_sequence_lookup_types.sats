@@ -17,9 +17,9 @@ datavtype OtSequenceTablesRead(m:int) =
     | SequenceTablesRejected(m) of OtError
 
 datavtype OtSequenceLookupOf(kind:int,m:int) =
-    {n,g:nat | n <= SZ_MAX} OtSequenceLookupAt(kind, m) of (
+    {n:nat | n <= SZ_MAX} OtSequenceLookupAt(kind, m) of (
         OtLookupInfo(1),
-        int(g),
+        OtGlyphCount,
         OtSequenceTables(m, n, n)
     )
 

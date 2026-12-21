@@ -25,7 +25,7 @@ fun delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     c: OtCoverageInfo,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb) = let
     val d = signed16_of(ot_u16_at(b, s, 4))
 in
@@ -50,7 +50,7 @@ fn array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     c: OtCoverageInfo,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c0)
 ):<1> GsubSingleBoundRead(nb) =
     if c.total != count then
@@ -74,7 +74,7 @@ fn covered_delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     child: OtChildOf(nb),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb) =
     case+ child.kind of
     | ChildMissing() => SingleBoundRejected(ot_error(OtBounds(), s))
@@ -88,7 +88,7 @@ fn covered_array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     child: OtChildOf(nb),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c0)
 ):<1> GsubSingleBoundRead(nb) =
     case+ child.kind of
@@ -102,7 +102,7 @@ fn covered_array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
 fn format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb) =
     case+ ot_u16_at(b, s, 0) of
     | 1 => covered_delta(b, s, ot_child_at{nb,o,l}(s, ot_u16_at(b, s, 2), 6), glyphs)
@@ -125,16 +125,18 @@ fn format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
 fn parse_at{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb) =
     if s.length < 6 then
         SingleBoundRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        SingleBoundRejected(ot_error(OtGlyphDomain(), s))
     else
         format_of(b, s, glyphs)
 
-fn parse_in{nb:nat}(b: !BufN(nb), s0: OtSpan, glyphs: int):<1> GsubSingleBoundRead(nb) = let
+fn parse_in{nb:nat}(
+    b: !BufN(nb),
+    s0: OtSpan,
+    glyphs: OtGlyphCount
+):<1> GsubSingleBoundRead(nb) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

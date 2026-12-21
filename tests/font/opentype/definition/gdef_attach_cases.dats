@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_attach_types.sats"
@@ -15,17 +16,43 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 #include "font/opentype/definition/gdef_attach_holder.hats"
 
+fun gdef_attach_counted{n:nat}(
+    b: !BufN(n),
+    header: GdefHeaderInfo,
+    glyphs: int
+): GdefAttachRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        gdef_attach_parse(b, header, g)
+    else
+        GdefAttachRejected(ot_error(OtGlyphDomain(), header.span))
+end
+
 fun gdef_attach_parse_t(b: !Buf, header: GdefHeaderInfo, glyphs: int): GdefAttachRead = let
     val () = buf_index_borrow(b)
-    val r = gdef_attach_parse(b, header, glyphs)
+    val r = gdef_attach_counted(b, header, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r
 end
 
+fun gdef_carets_counted{n:nat}(
+    b: !BufN(n),
+    header: GdefHeaderInfo,
+    glyphs: int
+): GdefLigCaretsRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        gdef_carets_parse(b, header, g)
+    else
+        GdefLigCaretsRejected(ot_error(OtGlyphDomain(), header.span))
+end
+
 fun gdef_carets_parse_t(b: !Buf, header: GdefHeaderInfo, glyphs: int): GdefLigCaretsRead = let
     val () = buf_index_borrow(b)
-    val r = gdef_carets_parse(b, header, glyphs)
+    val r = gdef_carets_counted(b, header, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r

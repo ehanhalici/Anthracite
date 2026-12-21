@@ -9,7 +9,6 @@ fun glyph_property_rows_append{n,i:nat | i < n}(
     rows: GlyphPropertyRows(n, i),
     property: GlyphProperty
 ):<!wrt> GlyphPropertyRows(n, i + 1)
-fun glyph_property_rows_count{n:nat}(rows: !GlyphPropertyRows(n, n)):<> int(n)
 fun glyph_property_rows_get{n,i:nat | i < n}(
     rows: !GlyphPropertyRows(n, n),
     index: int(i)
@@ -21,7 +20,7 @@ fun glyph_property_rows_read{n:nat}{g:nat | g <= SZ_MAX}(
     glyphs: int(g)
 ):<1> GlyphPropertyRows(g, g)
 fun glyph_metadata_empty_classes():<> GdefClassMetadata
-fun glyph_metadata_build{n,m:nat}{g:nat | g <= SZ_MAX}(
+fun glyph_metadata_build{n,m:nat}{g:nat | g <= 65535}(
     b: !BufN(n),
     classes: GdefClassMetadata,
     marks: GdefMarkSetsOf(m),

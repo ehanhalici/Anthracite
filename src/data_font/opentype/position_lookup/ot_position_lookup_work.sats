@@ -7,13 +7,13 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 fun ot_position_payload_parse{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     action: OtLookupKind(2)
 ):<1> OtPositionPayloadRead(nb)
 fun ot_position_payload_resolve{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     action: OtLookupKind(2)
 ):<1> OtPositionPayloadRead(nb)
 fun ot_position_payload_dispose{m:int}(payload: OtPositionPayloadOf(m)):<1> void
@@ -31,7 +31,7 @@ fun ot_position_payload_charge{m:nat}(
 fun ot_position_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtPositionTablesRead(nb)
 fun ot_position_tables_make{m,n:nat}(
     rows: list_vt(OtPositionPayloadOf(m), n),

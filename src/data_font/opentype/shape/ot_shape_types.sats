@@ -50,7 +50,7 @@ typedef OtShapeLookup = @{
 
 typedef OtShapeInfo = @{
     font = int,
-    glyphs = int,
+    glyphs = OtGlyphCount,
     count = int
 }
 

@@ -122,19 +122,16 @@ fn parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
 
 (* The one gate of a coverage: the span inside the image (and so the first SZ_MAX bytes), the
    glyph domain a uint16. *)
-implement ot_coverage_parse_n(b, s, glyphs0) = let
+implement ot_coverage_parse_n(b, s, glyphs) = let
     val cap = bufn_capacity(b)
-    val glyphs = ot_glyph_domain_of(glyphs0)
 in
     if s.length < 4 then
         CoverageRejected(ot_error(OtBounds(), s))
-    else if glyphs < 1 then
-        CoverageRejected(ot_error(OtGlyphDomain(), s))
     else
         parse_encoding(b, s, glyphs)
 end
 
-fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> OtCoverageRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: OtGlyphCount):<1> OtCoverageRead = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

@@ -6,5 +6,5 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 fun gsub_ligatures_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubLigatureBoundRead(nb)

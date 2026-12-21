@@ -56,7 +56,7 @@ fn parse_at{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposMarkLigatureBoundRead(m) = let
     val cap = bufn_capacity(b)
 in

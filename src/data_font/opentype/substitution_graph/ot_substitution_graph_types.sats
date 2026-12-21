@@ -8,9 +8,6 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 
-(* The glyph-domain size of a font, gated once where the graph is parsed. *)
-typedef OtGlyphCount = [g:pos | g <= 65535] int(g)
-
 (* An entry of a graph bound to the first m bytes of the image it was parsed from (the lookups it
    holds are bound to the same image). The vacant entry is the filler of an array exchange. *)
 datavtype OtSubstitutionGraphEntryOf(m:int) =
@@ -39,7 +36,7 @@ datavtype OtSubstitutionGraphEntries(int,int,int) =
 datavtype OtSubstitutionGraphOf(m:int) =
     {n:nat} OtSubstitutionGraphAt(m) of (
         int,
-        int,
+        OtGlyphCount,
         OtContextLimits,
         OtSubstitutionGraphEntries(m, n, n)
     )

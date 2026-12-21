@@ -28,7 +28,14 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 fun marks_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int): GdefMarksRead =
     case+ gdef_header_bind{n}(b, h) of
     | ~None_vt() => GdefMarksRejected(ot_error(OtBounds(), h.span))
-    | ~Some_vt(bound) => gdef_marks_parse_n(b, bound, glyphs)
+    | ~Some_vt(bound) => let
+            val g = ot_glyph_domain_of(glyphs)
+        in
+            if g > 0 then
+                gdef_marks_parse_n(b, bound, g)
+            else
+                GdefMarksRejected(ot_error(OtGlyphDomain(), h.span))
+        end
 
 fun gdef_marks_parse_t(b: !Buf, h: GdefHeaderInfo, glyphs: int): GdefMarksRead = let
     val () = buf_index_borrow(b)
@@ -188,9 +195,12 @@ fun marks(
         end
 
 fun classes(b: !Buf, info: SfntInfo, h: GdefHeaderInfo, font: LayoutTestFont): Nat =
-    case+ gdef_classes_parse(b, h, info.glyphs) of
-    | ~GdefClassRejected(e) => 1
-    | ~GdefClassAccepted(c) => marks(b, info, h, c, font)
+    if info.glyphs < 1 then
+        1
+    else
+        case+ gdef_classes_parse(b, h, info.glyphs) of
+        | ~GdefClassRejected(e) => 1
+        | ~GdefClassAccepted(c) => marks(b, info, h, c, font)
 
 fun gdef(b: !Buf, info: SfntInfo, font: LayoutTestFont): Nat =
     case+ sfnt_info_table(info, TableGdef()) of

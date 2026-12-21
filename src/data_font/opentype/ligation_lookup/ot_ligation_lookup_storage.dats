@@ -24,7 +24,7 @@ fn empty{m:nat}(image: int(m)):<> GsubLigatureInfoOf(m) =
         head = 0,
         coverage = ot_coverage_vacant{m}(),
         count = 0,
-        glyphs = 0,
+        glyphs = 1,
         maximum = 0
     }
 

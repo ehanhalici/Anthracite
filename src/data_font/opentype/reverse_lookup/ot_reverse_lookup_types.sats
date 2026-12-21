@@ -27,7 +27,12 @@ datavtype OtReverseSlotsRead(m:int) =
     | ReverseSlotsRejected(m) of OtError
 
 datavtype OtReverseLookupOf(m:int) =
-    {n:nat} OtReverseLookupAt(m) of (OtLookupInfo(1), int, OtContextLimits, OtReverseSlots(m, n))
+    {n:nat} OtReverseLookupAt(m) of (
+        OtLookupInfo(1),
+        OtGlyphCount,
+        OtContextLimits,
+        OtReverseSlots(m, n)
+    )
 
 datavtype OtReverseLookupBoundRead(m:int) =
       ReverseLookupBoundAccepted(m) of OtReverseLookupOf(m)

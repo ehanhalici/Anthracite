@@ -1,14 +1,21 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/substitution/gsub_single_holder.sats"
 
-fun gsub_single_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubSingleRead =
-    case+ gsub_single_parse_bound(b, span, glyphs) of
-    | ~SingleBoundRejected(e) => SingleRejected(e)
-    | ~SingleBoundAccepted(info) => SingleAccepted(GsubSingle(bufn_capacity(b), info))
+fun gsub_single_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubSingleRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ gsub_single_parse_bound(b, span, g) of
+        | ~SingleBoundRejected(e) => SingleRejected(e)
+        | ~SingleBoundAccepted(info) => SingleAccepted(GsubSingle(bufn_capacity(b), info))
+    ) else
+        SingleRejected(ot_error(OtGlyphDomain(), span))
+end
 
 fun gsub_single_image_log{g:int}(glyph: int(g)): GsubSingleResult = let
     val () = println!("event=gsub_single status=rejected reason=image_shorter_than_table")

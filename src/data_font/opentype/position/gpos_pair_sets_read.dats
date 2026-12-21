@@ -35,7 +35,7 @@ fun append
     s: OtSpanAt(o, l),
     set: OtSpanAt(so, sl),
     f: GposPairFormatOf(x, y),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     cache: GposPairSets(n, i),
     total: OtValueRows
 ):<1> GposPairSetRead(n) = let
@@ -79,7 +79,7 @@ and fill
     b: !BufN(bn),
     s: OtSpanAt(o, l),
     f: GposPairFormatOf(x, y),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     cache: GposPairSets(n, i),
     total: OtValueRows
 ):<1> GposPairSetRead(n) = let

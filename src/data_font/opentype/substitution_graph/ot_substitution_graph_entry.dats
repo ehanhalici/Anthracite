@@ -5,8 +5,8 @@
 fn context{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ ot_substitution_context_tables(b, h, glyphs, lookups, mode) of
@@ -17,7 +17,7 @@ fn action{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
-    lookups: int,
+    lookups: natLte(65535),
     a: OtLookupKind(1)
 ):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ a of
@@ -34,7 +34,7 @@ fn classify{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ h.action of
     | SubExtension() =>
@@ -57,7 +57,7 @@ fn checked{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => SubGraphEntryRejected(e)

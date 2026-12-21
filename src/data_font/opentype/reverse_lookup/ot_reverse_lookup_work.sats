@@ -22,7 +22,7 @@ fun ot_reverse_slots_exchange{m,n,i:nat | i < n}(
 fun ot_reverse_slot_parse_bound{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     index: Int
 ):<1> OtReverseSlotBoundRead(nb)
 fun ot_reverse_slot_of_limits{m:nat}(slot: !OtReverseSlotOf(m)):<> OtContextLimits
@@ -44,6 +44,6 @@ fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)):<> MemBytes
 fun ot_reverse_slots_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     limits: &OtContextLimits >> OtContextLimits
 ):<1> OtReverseSlotsRead(nb)

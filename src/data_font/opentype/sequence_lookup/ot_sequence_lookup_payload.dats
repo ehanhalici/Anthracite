@@ -16,7 +16,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 fn extended{nb:nat}{kind:int}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     d: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, nb) =

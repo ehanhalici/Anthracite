@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -10,10 +11,21 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_reverse_lookup_holder.sats"
 
-fun ot_reverse_lookup_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): OtReverseLookupRead =
-    case+ ot_reverse_lookup_parse_bound(b, span, glyphs) of
-    | ~ReverseLookupBoundRejected(e) => ReverseLookupRejected(e)
-    | ~ReverseLookupBoundAccepted(t) => ReverseLookupAccepted(OtReverseLookup(bufn_capacity(b), t))
+fun ot_reverse_lookup_parse{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int
+): OtReverseLookupRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ ot_reverse_lookup_parse_bound(b, span, g) of
+        | ~ReverseLookupBoundRejected(e) => ReverseLookupRejected(e)
+        | ~ReverseLookupBoundAccepted(t) =>
+            ReverseLookupAccepted(OtReverseLookup(bufn_capacity(b), t))
+    ) else
+        ReverseLookupRejected(ot_error(OtGlyphDomain(), span))
+end
 
 fun ot_reverse_lookup_dispose(t: OtReverseLookup): void = let
     val+ ~OtReverseLookup(m, inner) = t

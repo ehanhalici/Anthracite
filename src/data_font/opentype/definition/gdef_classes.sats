@@ -2,13 +2,13 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
-fun gdef_classes_parse(b: !Buf, header: GdefHeaderInfo, glyphs: int):<1> GdefClassRead
+fun gdef_classes_parse(b: !Buf, header: GdefHeaderInfo, glyphs: OtGlyphCount):<1> GdefClassRead
 fun gdef_glyph_kind_of(code: int):<> GdefGlyphKind
 (* Over the image: the header children proven inside it while GDEF is parsed. *)
 fun gdef_classes_parse_n{n:nat}(
     b: !BufN(n),
     header: GdefHeaderInfoOf(n),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GdefClassRead
 fun gdef_glyph_kind_n{n:nat}(
     b: !BufN(n),

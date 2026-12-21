@@ -9,10 +9,16 @@ staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "font/opentype/substitution/gsub_ligatures_holder.sats"
 #include "font/opentype/ot_query_window.hats"
 
-fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubLigaturesRead =
-    case+ gsub_ligatures_parse_bound(b, span, glyphs) of
-    | ~LigaturesBoundRejected(e) => LigaturesRejected(e)
-    | ~LigaturesBoundAccepted(info) => LigaturesAccepted(GsubLigatures(info))
+fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubLigaturesRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ gsub_ligatures_parse_bound(b, span, g) of
+        | ~LigaturesBoundRejected(e) => LigaturesRejected(e)
+        | ~LigaturesBoundAccepted(info) => LigaturesAccepted(GsubLigatures(info))
+    ) else
+        LigaturesRejected(ot_error(OtGlyphDomain(), span))
+end
 
 (* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
 fun gsub_ligatures_validated{n,m:nat}(

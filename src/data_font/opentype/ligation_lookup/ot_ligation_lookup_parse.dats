@@ -18,7 +18,7 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 
-fn finished{m,n,g:nat | n <= SZ_MAX}(
+fn finished{m,n,g:nat | n <= SZ_MAX; 0 < g; g <= 65535}(
     h: OtLookupInfo(1),
     glyphs: int(g),
     maximum: natLte(65535),
@@ -26,7 +26,7 @@ fn finished{m,n,g:nat | n <= SZ_MAX}(
 ):<> OtLigationLookupBoundRead(m) =
     LigationLookupBoundAccepted(OtLigationLookupAt(h, glyphs, maximum, t))
 
-fn cache{nb:nat}{g:nat | g <= 65535}(
+fn cache{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
@@ -38,7 +38,7 @@ in
     | ~LigationTablesAccepted(t) => finished(h, glyphs, maximum, t)
 end
 
-fn checked{nb:nat}{g:nat | g <= 65535}(
+fn checked{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
@@ -47,7 +47,7 @@ fn checked{nb:nat}{g:nat | g <= 65535}(
     | ~Some_vt(e) => LigationLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
 
-fn selected{nb:nat}{g:nat | g <= 65535}(
+fn selected{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)

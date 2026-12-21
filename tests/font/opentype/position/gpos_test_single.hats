@@ -2,6 +2,7 @@
    image it was parsed from; the test keeps that image length beside it and compares it once per query. *)
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
@@ -19,9 +20,19 @@ fun test_single_wrap{nb:nat}(b: !BufN(nb), r: GposSingleBoundRead(nb)): TestSing
     | ~PositionSingleBoundRejected(e) => TestSingleRejected(e)
     | ~PositionSingleBoundAccepted(t) => TestSingleAccepted(TestSingle(bufn_capacity(b), t))
 
+(* A count outside 1..65535 is a glyph-domain rejection: the subtable parse takes a proven count. *)
+fun test_single_read{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): TestSingleRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        test_single_wrap(b, gpos_single_parse_bound(b, span, g))
+    else
+        TestSingleRejected(ot_error(OtGlyphDomain(), span))
+end
+
 fun test_single_parse(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead = let
     val () = buf_index_borrow(b)
-    val r = test_single_wrap(b, gpos_single_parse_bound(b, span, glyphs))
+    val r = test_single_read(b, span, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r

@@ -21,7 +21,7 @@ fun rows
     b: !BufN(bn),
     s: OtSpanAt(o, l),
     stride: int(z),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     at: int(a),
     previous: int(p)
 ):<1> bool =

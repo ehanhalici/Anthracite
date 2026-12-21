@@ -20,7 +20,7 @@ fn empty{m:nat}():<> GsubSingleInfoOf(m) =
         encoding = GsubArray(),
         delta = 0,
         count = 0,
-        glyphs = 0
+        glyphs = 1
     }
 
 implement ot_single_tables_make{m}{n}(count) = let

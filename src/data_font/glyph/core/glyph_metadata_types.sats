@@ -21,21 +21,24 @@ datatype GlyphClassSource =
       GlyphClassesGdef
     | GlyphClassesUnicode
 
-typedef GlyphMetadataInfo = @{
+(* The glyph count is the row count n of the property table the info sits beside (0 for the hollow face). *)
+typedef GlyphMetadataInfoOf(n:int) = @{
     font = int,
-    glyphs = int,
+    glyphs = int(n),
     classes = bool,
     attachments = bool,
     source = GlyphClassSource
 }
+
+typedef GlyphMetadataInfo = [n:nat | n <= 65535] GlyphMetadataInfoOf(n)
 
 vtypedef GlyphPropertyRows(n:int,i:int) = OtFilledTable(GlyphProperty, n, i)
 
 (* The metadata of the font whose GDEF was bound to the first m bytes of its image (the mark sets carry
    that length): a query of it over an image of at least m bytes reads with no run-time bind. *)
 datavtype GlyphMetadataOf(int) =
-    {m:nat}{n:nat | n <= SZ_MAX} GlyphMetadata(m) of (
-        GlyphMetadataInfo,
+    {m:nat}{n:nat | n <= 65535} GlyphMetadata(m) of (
+        GlyphMetadataInfoOf(n),
         GlyphPropertyRows(n, n),
         GdefMarkSetsOf(m)
     )

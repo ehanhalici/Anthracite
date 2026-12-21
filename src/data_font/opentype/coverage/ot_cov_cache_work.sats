@@ -5,6 +5,6 @@ staload "data_font/opentype/tables/opentype_types.sats"
 fun ot_cov_cache_parse_child_in{n:nat}(
     b: !BufN(n),
     child: OtChild,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> OtCoverageRead

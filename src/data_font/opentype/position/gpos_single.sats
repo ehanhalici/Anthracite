@@ -7,7 +7,7 @@ staload "data_font/opentype/position/gpos_single_types.sats"
 fun gpos_single_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposSingleBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of nb >= m bytes. *)
 fun gpos_single_query_bound{nb,m:nat | m <= nb}(

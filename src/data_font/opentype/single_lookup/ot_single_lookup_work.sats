@@ -19,11 +19,11 @@ fun ot_single_tables_dispose{m,n,i:nat}(tables: OtSingleTables(m, n, i)):<1> voi
 fun ot_single_tables_read{nb:nat}(
     b: !BufN(nb),
     header: OtSingleHeader,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtSingleTablesRead(nb)
 fun ot_single_payload{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     envelope: OtSingleEnvelope,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb)

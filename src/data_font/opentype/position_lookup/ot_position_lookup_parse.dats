@@ -14,10 +14,10 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
 
-fn cache{nb:nat}{g:nat}(
+fn cache{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int(g)
+    glyphs: OtGlyphCount
 ):<1> OtPositionLookupBoundRead(nb) =
     case+ ot_position_tables_read(b, h, glyphs) of
     | ~PositionTablesRejected(e) => PositionLookupBoundRejected(e)
@@ -27,19 +27,19 @@ fn cache{nb:nat}{g:nat}(
             PositionLookupBoundAccepted(OtPositionLookupAt(h, action, glyphs, t))
         end
 
-fn extensions{nb:nat}{g:nat}(
+fn extensions{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int(g)
+    glyphs: OtGlyphCount
 ):<1> OtPositionLookupBoundRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => PositionLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
 
-fn checked{nb:nat}{g:nat}(
+fn checked{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int(g)
+    glyphs: OtGlyphCount
 ):<1> OtPositionLookupBoundRead(nb) =
     case+ h.action of
     | PosContext() => PositionLookupBoundRejected(ot_error(OtUnsupported(), h.span))
@@ -52,16 +52,10 @@ fn checked{nb:nat}{g:nat}(
     | PosMarkMark() => extensions(b, h, glyphs)
     | PosExtension() => extensions(b, h, glyphs)
 
-implement ot_position_lookup_parse_bound{nb}(b, s, glyphs) = let
-    val g = ot_glyph_domain_of(glyphs)
-in
-    if g < 1 then
-        PositionLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    else
-        case+ ot_lookup_header_parse(b, s, OtPositioning()) of
-        | ~LookupHeaderRejected(e) => PositionLookupBoundRejected(e)
-        | ~LookupHeaderAccepted(h) => checked(b, h, g)
-end
+implement ot_position_lookup_parse_bound{nb}(b, s, glyphs) =
+    case+ ot_lookup_header_parse(b, s, OtPositioning()) of
+    | ~LookupHeaderRejected(e) => PositionLookupBoundRejected(e)
+    | ~LookupHeaderAccepted(h) => checked(b, h, glyphs)
 
 (* The box carries the image length the lookup was bound to. *)
 implement ot_position_lookup_parse(b, s, glyphs) =

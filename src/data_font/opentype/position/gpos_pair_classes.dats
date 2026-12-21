@@ -51,7 +51,7 @@ fn class_at{n,o,l,fd,f:nat | o + l <= n; o + l <= SZ_MAX; fd + 2 <= l}(
     s: OtSpanAt(o, l),
     field: int(fd),
     floor: int(f),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtClassRead = let
     val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, field), floor)
 in
@@ -79,7 +79,7 @@ fun second
     s: OtSpanAt(o, l),
     c: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     floor: int(fl),
     cells: int(q),
     first: OtClassInfo
@@ -136,7 +136,7 @@ fun first
     s: OtSpanAt(o, l),
     c: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     floor: int(fl),
     cells: int(q)
 ):<1> GposPairBoundRead(m) =
@@ -161,7 +161,7 @@ fun covered
     image: int(m),
     s: OtSpanAt(o, l),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     floor: int(fl),
     cells: int(q)
 ):<1> GposPairBoundRead(m) =
@@ -193,7 +193,7 @@ fun rows
     image: int(m),
     s: OtSpanAt(o, l),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     class1: int(a),
     class2: int(c)
 ):<1> GposPairBoundRead(m) = let

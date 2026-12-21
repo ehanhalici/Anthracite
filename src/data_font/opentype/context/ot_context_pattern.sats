@@ -21,8 +21,8 @@ fun ot_context_rule_validate{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),
     pattern: OtContextPatternOf(m),
     encoding: OtContextEncoding,
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     domain: OtLayoutDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError)

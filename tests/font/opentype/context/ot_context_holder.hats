@@ -1,5 +1,7 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
@@ -14,10 +16,22 @@ fun ot_context_parse{kind:int}{nb:nat}(
     lookups: int,
     domain: OtLayoutDomain(kind),
     mode: OtContextMode
-): OtContextRead(kind) =
-    case+ ot_context_parse_bound(b, span, glyphs, lookups, domain, mode) of
-    | ~ContextBoundRejected(e) => ContextRejected(e)
-    | ~ContextBoundAccepted(p) => ContextAccepted(OtContextProgram(bufn_capacity(b), p))
+): OtContextRead(kind) = let
+    val g = ot_glyph_domain_of(glyphs)
+    val l = airlock_int(lookups)
+in
+    if g < 1 then
+        ContextRejected(ot_error(OtGlyphDomain(), span))
+    else if l < 0 then
+        ContextRejected(ot_error(OtReference(), span))
+    else if l > 65535 then
+        ContextRejected(ot_error(OtReference(), span))
+    else (
+        case+ ot_context_parse_bound(b, span, g, l, domain, mode) of
+        | ~ContextBoundRejected(e) => ContextRejected(e)
+        | ~ContextBoundAccepted(p) => ContextAccepted(OtContextProgram(bufn_capacity(b), p))
+    )
+end
 
 (* The program was bound to the first m bytes of its image: the one comparison of a query. A program
    read with fewer bytes answers a no-match. *)

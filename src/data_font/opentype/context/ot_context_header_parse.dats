@@ -13,8 +13,8 @@ staload "data_font/opentype/context/ot_context_header.sats"
 fn sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode,
     encoding: OtContextEncoding,
     header: int(h)
@@ -56,10 +56,6 @@ fn classes_header(mode: OtContextMode):<> [h:nat | h == 8 || h == 12] int(h) =
 implement ot_context_header_parse{n,o,l}(b, s, glyphs, lookups, mode) =
     if s.length < 2 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        ContextHeaderRejected(ot_error(OtGlyphDomain(), s))
-    else if ilt(lookups, 0) orelse igt(lookups, WORD16_MAX_VALUE) then
-        ContextHeaderRejected(ot_error(OtReference(), s))
     else
         case+ ot_u16_at(b, s, 0) of
         | 1 => sets(b, s, glyphs, lookups, mode, ContextGlyphs(), 6)

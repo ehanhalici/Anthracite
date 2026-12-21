@@ -26,14 +26,14 @@ fun ot_sequence_tables_dispose{m,n,i:nat}(tables: OtSequenceTables(m, n, i)):<1>
 fun ot_sequence_tables_read{kind:int}{nb:nat}(
     b: !BufN(nb),
     header: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind)
 ):<1> OtSequenceTablesRead(nb)
 fun ot_sequence_payload{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     action: OtLookupKind(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, nb)

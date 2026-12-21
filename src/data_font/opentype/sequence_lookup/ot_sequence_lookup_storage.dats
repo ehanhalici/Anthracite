@@ -20,7 +20,7 @@ fn empty{m:nat}(image: int(m)):<> GsubSequenceInfoOf(m) =
         head = 0,
         coverage = ot_coverage_vacant{m}(),
         count = 0,
-        glyphs = 0
+        glyphs = 1
     }
 
 implement ot_sequence_tables_make{m}{n}(image, count) = let

@@ -29,7 +29,7 @@ fun actions
     sp: OtSpanAt(o, l),
     actionsAt: int(aa),
     inputCount: int,
-    lookups: int,
+    lookups: natLte(65535),
     domain: OtLayoutDomain(kind),
     i: int(i)
 ):<1> bool =
@@ -53,7 +53,7 @@ fun actions
 fn atoms{n,m:nat | m <= n}(
     b: !BufN(n),
     p: OtContextPatternOf(m),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     encoding: OtContextEncoding
 ):<1> bool =
     case+ encoding of
@@ -68,8 +68,8 @@ fn checked{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),
     p: OtContextPatternOf(m),
     encoding: OtContextEncoding,
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     domain: OtLayoutDomain(kind)
 ):<1> Option_vt(OtError) =
     if not(atoms{n,m}(b, p, glyphs, encoding)) then

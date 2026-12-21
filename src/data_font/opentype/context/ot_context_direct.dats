@@ -15,8 +15,8 @@ fn accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     p: OtContextPatternOf(n),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<> OtContextHeaderRead(n) = let
     val floor = p.actionsAt + 4 * p.actionCount
@@ -39,8 +39,8 @@ end
 fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtContextHeaderRead(n) =
     if s.length < 6 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
@@ -97,8 +97,8 @@ fun actions
     inputCount: int(ic),
     lookAt: int(la),
     lookCount: int(lc),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtContextHeaderRead(n) = let
     val actionsAt = lookAt + 2 * lookCount + 2
 in
@@ -147,8 +147,8 @@ fun look
     back: int(bc),
     inputAt: int(ia),
     inputCount: int(ic),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtContextHeaderRead(n) = let
     val lookAt = inputAt + 2 * inputCount + 2
     val lookCount = ot_u16_at(b, s, lookAt - 2)
@@ -163,8 +163,8 @@ fn input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 6 + 2 * bc <= 
     b: !BufN(n),
     s: OtSpanAt(o, l),
     back: int(bc),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtContextHeaderRead(n) = let
     val at = 6 + 2 * back
     val count = ot_u16_at(b, s, at - 2)
@@ -180,8 +180,8 @@ end
 fn chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtContextHeaderRead(n) =
     if s.length < 4 then
         ContextHeaderRejected(ot_error(OtBounds(), s))

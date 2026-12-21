@@ -15,7 +15,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 
-fn marks{n,g:nat | g <= 65535}(
+fn marks{n,g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     c: GdefClassMetadata,
@@ -27,7 +27,7 @@ fn marks{n,g:nat | g <= 65535}(
     | ~GdefMarksBoundAccepted(sets) =>
         GlyphMetadataBoundAccepted(glyph_metadata_build(b, c, sets, font, glyphs))
 
-fn classes{n,g:nat | g <= 65535}(
+fn classes{n,g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     font: int,
@@ -37,7 +37,7 @@ fn classes{n,g:nat | g <= 65535}(
     | ~GdefClassRejected(e) => GlyphMetadataBoundRejected(e)
     | ~GdefClassAccepted(c) => marks(b, h, c, font, glyphs)
 
-fn header{n,o,l,g:nat | o + l <= n; g <= 65535}(
+fn header{n,o,l,g:nat | o + l <= n; 0 < g; g <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     font: int,
@@ -47,7 +47,7 @@ fn header{n,o,l,g:nat | o + l <= n; g <= 65535}(
     | ~GdefHeaderRejectedOf(e) => GlyphMetadataBoundRejected(e)
     | ~GdefHeaderAcceptedOf(h) => classes(b, h, font, glyphs)
 
-fn accepted{n,g:nat | g <= 65535}(
+fn accepted{n,g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),
     gdef: OtChildOf(n),
     font: int,

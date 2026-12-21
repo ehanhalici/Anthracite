@@ -2,7 +2,11 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fn direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int):<1> OtPositionGraphEntryRead(nb) =
+fn direct{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(2),
+    glyphs: OtGlyphCount
+):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_position_lookup_parse_bound(b, h.span, glyphs) of
     | ~PositionLookupBoundRejected(e) => GraphEntryRejected(e)
     | ~PositionLookupBoundAccepted(t) => GraphEntryAccepted(PositionGraphDirect(t))
@@ -10,8 +14,8 @@ fn direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int):<1> OtPositionG
 fn context{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_position_context_tables(b, h, glyphs, lookups, mode) of
@@ -21,8 +25,8 @@ fn context{nb:nat}(
 fn action{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     a: OtLookupKind(2)
 ):<1> OtPositionGraphEntryRead(nb) =
     case+ a of
@@ -39,8 +43,8 @@ fn action{nb:nat}(
 fn classify{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtPositionGraphEntryRead(nb) =
     case+ h.action of
     | PosExtension() =>
@@ -63,8 +67,8 @@ fn classify{nb:nat}(
 fn checked{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => GraphEntryRejected(e)

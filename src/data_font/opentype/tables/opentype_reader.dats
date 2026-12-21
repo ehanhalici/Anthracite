@@ -53,8 +53,6 @@ end
 (* ---- strict from here: every + - * / % below proves that its result fits ---- *)
 #include "foundation/arith_strict.hats"
 
-implement ot_glyph_domain_valid(glyphs) = igt(glyphs, 0) andalso ile(glyphs, WORD16_MAX_VALUE)
-
 implement ot_glyph_domain_of(glyphs) = let
     val g = airlock_int(glyphs)
 in

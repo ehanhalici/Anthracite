@@ -16,7 +16,14 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 fun marks_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int): GdefMarksRead =
     case+ gdef_header_bind{n}(b, h) of
     | ~None_vt() => GdefMarksRejected(ot_error(OtBounds(), h.span))
-    | ~Some_vt(bound) => gdef_marks_parse_n(b, bound, glyphs)
+    | ~Some_vt(bound) => let
+            val g = ot_glyph_domain_of(glyphs)
+        in
+            if g > 0 then
+                gdef_marks_parse_n(b, bound, g)
+            else
+                GdefMarksRejected(ot_error(OtGlyphDomain(), h.span))
+        end
 
 fun gdef_marks_parse_t(b: !Buf, h: GdefHeaderInfo, glyphs: int): GdefMarksRead = let
     val () = buf_index_borrow(b)

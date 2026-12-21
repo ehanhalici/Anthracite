@@ -15,7 +15,7 @@ staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
 fn present_in{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> OtCoverageRead =
     if s.length < 4 then

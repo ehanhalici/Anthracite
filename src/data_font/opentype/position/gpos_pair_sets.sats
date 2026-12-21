@@ -19,7 +19,7 @@ fun gpos_pair_sets_read
     s: OtSpanAt(o, l),
     count: int(n),
     formats: GposPairFormatOf(x, y),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposPairSetRead(n)
 fun gpos_pair_table_make{m,n,r:nat}(count: int(n)):<1> GposPairTable(m, n, r)
 fun gpos_pair_table_put{m,n,r,i:nat | i < n}(

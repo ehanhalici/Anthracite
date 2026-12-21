@@ -35,8 +35,8 @@ in
     read(b, cc, glyph_property_rows_make(glyphs))
 end
 
-implement glyph_metadata_build(b, c, marks, font, glyphs) = let
-    val info: GlyphMetadataInfo = @{
+implement glyph_metadata_build{n,m}{g}(b, c, marks, font, glyphs) = let
+    val info: GlyphMetadataInfoOf(g) = @{
         font = font,
         glyphs = glyphs,
         classes = c.defined,

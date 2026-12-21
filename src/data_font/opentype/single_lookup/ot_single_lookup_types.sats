@@ -34,7 +34,11 @@ datavtype OtSingleTablesRead(m:int) =
     | SingleTablesRejected(m) of OtError
 
 datavtype OtSingleLookupOf(m:int) =
-    {n,g:nat | n <= SZ_MAX} OtSingleLookupAt(m) of (OtSingleHeader, int(g), OtSingleTables(m, n, n))
+    {n:nat | n <= SZ_MAX} OtSingleLookupAt(m) of (
+        OtSingleHeader,
+        OtGlyphCount,
+        OtSingleTables(m, n, n)
+    )
 
 datavtype OtSingleLookupBoundRead(m:int) =
       SingleLookupBoundAccepted(m) of OtSingleLookupOf(m)

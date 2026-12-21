@@ -6,7 +6,11 @@ staload "data_font/opentype/definition/gdef_attach_types.sats"
 
 (* The descriptors and the coverage are bound to the image length once, here; an AttachList whose coverage
    lists more glyphs than the table has descriptors is rejected (OtCoverageIndex). *)
-fun gdef_attach_parse{n:nat}(b: !BufN(n), header: GdefHeaderInfo, glyphs: int):<1> GdefAttachRead
+fun gdef_attach_parse{n:nat}(
+    b: !BufN(n),
+    header: GdefHeaderInfo,
+    glyphs: OtGlyphCount
+):<1> GdefAttachRead
 (* Number of AttachList descriptors; never negative, no absent value. *)
 fun gdef_attach_count{m:nat}(attach: !GdefAttachListOf(m)):<> [n:nat] int(n)
 (* The length of the image the list was bound to. *)
@@ -21,7 +25,11 @@ fun gdef_attach_point_at{nb,m:nat | m <= nb}(
 fun gdef_attach_dispose{m:nat}(attach: GdefAttachListOf(m)):<1> void
 (* The same for the LigCaretList: descriptors and coverage bound once, a coverage with more glyphs than
    descriptors rejected. *)
-fun gdef_carets_parse{n:nat}(b: !BufN(n), header: GdefHeaderInfo, glyphs: int):<1> GdefLigCaretsRead
+fun gdef_carets_parse{n:nat}(
+    b: !BufN(n),
+    header: GdefHeaderInfo,
+    glyphs: OtGlyphCount
+):<1> GdefLigCaretsRead
 (* Number of LigCaret descriptors; never negative, no absent value. *)
 fun gdef_carets_count{m:nat}(carets: !GdefLigCaretsOf(m)):<> [n:nat] int(n)
 (* The length of the image the carets were bound to. *)

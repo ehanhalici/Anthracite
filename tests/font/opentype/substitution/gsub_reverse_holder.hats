@@ -1,15 +1,22 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse.sats"
 staload "font/opentype/substitution/gsub_reverse_holder.sats"
 
-fun gsub_reverse_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubReverseRead =
-    case+ gsub_reverse_parse_bound(b, span, glyphs) of
-    | ~ReverseBoundRejected(e) => ReverseRejected(e)
-    | ~ReverseBoundAccepted(t) => ReverseAccepted(GsubReverse(bufn_capacity(b), t))
+fun gsub_reverse_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubReverseRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ gsub_reverse_parse_bound(b, span, g) of
+        | ~ReverseBoundRejected(e) => ReverseRejected(e)
+        | ~ReverseBoundAccepted(t) => ReverseAccepted(GsubReverse(bufn_capacity(b), t))
+    ) else
+        ReverseRejected(ot_error(OtGlyphDomain(), span))
+end
 
 (* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
 fun gsub_reverse_image_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) =

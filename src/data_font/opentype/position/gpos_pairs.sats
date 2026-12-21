@@ -5,7 +5,11 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 
 (* The subtable bound to the image's n bytes: its span is checked against the image length once, here;
    its coverage, class definitions and sets are bound to the capacity. *)
-fun gpos_pair_parse_bound{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int):<1> GposPairBoundRead(nb)
+fun gpos_pair_parse_bound{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: OtGlyphCount
+):<1> GposPairBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of nb >= m bytes. A glyph
    outside the validated domain is a miss. Logical glyph order. Lookup filtering and the
    next-candidate scheduler are the caller's job; progress distinguishes absent from present-zero

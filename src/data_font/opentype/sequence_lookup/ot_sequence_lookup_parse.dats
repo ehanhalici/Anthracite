@@ -15,7 +15,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 
-fn cache{nb:nat}{kind:int}{g:nat | g <= 65535}(
+fn cache{nb:nat}{kind:int}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g),
@@ -25,7 +25,7 @@ fn cache{nb:nat}{kind:int}{g:nat | g <= 65535}(
     | ~SequenceTablesRejected(e) => SequenceLookupBoundRejected(e)
     | ~SequenceTablesAccepted(t) => SequenceLookupBoundAccepted(OtSequenceLookupAt(h, glyphs, t))
 
-fn checked{nb:nat}{kind:int}{g:nat | g <= 65535}(
+fn checked{nb:nat}{kind:int}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g),

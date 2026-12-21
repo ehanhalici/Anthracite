@@ -15,8 +15,8 @@ fun ot_context_info{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
     header: natLte(12),
     count: natLte(65535),
     floor: Sz,
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     pattern: OtContextPatternOf(m)
 ):<> OtContextInfoOf(m)
 fun ot_context_empty_pattern{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
@@ -25,8 +25,8 @@ fun ot_context_empty_pattern{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
 fun ot_context_header_parse{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtContextHeaderRead(n)
 (* sp is the info's span bound to the image; info is the descriptor being built. *)
@@ -38,7 +38,7 @@ fun ot_context_classes{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 fun ot_context_direct{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtContextHeaderRead(n)

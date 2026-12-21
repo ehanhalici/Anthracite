@@ -18,8 +18,6 @@ end
 
 implement glyph_property_rows_append(cache, v) = ot_filled_table_append<GlyphProperty>(cache, v)
 
-implement glyph_property_rows_count(cache) = ot_filled_table_count<GlyphProperty>(cache)
-
 implement glyph_property_rows_get(cache, index) = ot_filled_table_get<GlyphProperty>(cache, index)
 
 implement glyph_property_rows_dispose(cache) = ot_filled_table_dispose<GlyphProperty>(cache)

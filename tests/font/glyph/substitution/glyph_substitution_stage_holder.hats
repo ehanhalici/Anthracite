@@ -33,13 +33,16 @@ fun substitution_stage_parse{n,m:nat}{nb:nat}(
 ): Option_vt(SubstitutionTestStage) = let
     val info = glyph_metadata_info(metadata)
 in
-    case+ ot_substitution_graph_parse(b, table, info.font, info.glyphs) of
-    | ~SubstitutionGraphRejected(e) => None_vt()
-    | ~SubstitutionGraphAccepted(g) => let
-            val count = ot_plan_lookup_count(plan)
-            val s = ot_shape_schedule_make{1}(count, info.font, info.glyphs)
-            val () = stage_rows(count, plan, s, 0)
-        in
-            Some_vt(SubstitutionTestStage(g, s))
-        end
+    if info.glyphs < 1 then
+        None_vt()
+    else
+        case+ ot_substitution_graph_parse(b, table, info.font, info.glyphs) of
+        | ~SubstitutionGraphRejected(e) => None_vt()
+        | ~SubstitutionGraphAccepted(g) => let
+                val count = ot_plan_lookup_count(plan)
+                val s = ot_shape_schedule_make{1}(count, info.font, info.glyphs)
+                val () = stage_rows(count, plan, s, 0)
+            in
+                Some_vt(SubstitutionTestStage(g, s))
+            end
 end

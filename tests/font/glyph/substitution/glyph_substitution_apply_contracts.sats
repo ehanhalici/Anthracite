@@ -48,7 +48,7 @@ fun substitution_test_lookup_budget(
 fun substitution_test_entry{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entry: &OtSubstitutionGraphEntryOf(im) >> _,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     options: GlyphSubstitutionOptions,

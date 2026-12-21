@@ -30,7 +30,7 @@ fn bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageInfoOf(t),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
@@ -58,7 +58,7 @@ fn bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
 fn covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
@@ -77,14 +77,12 @@ end
 fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, n) =
     if s.length < 6 then
         SequencesBoundRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        SequencesBoundRejected(ot_error(OtGlyphDomain(), s))
     else if ot_u16_at(b, s, 0) != 1 then
         SequencesBoundRejected(ot_error(OtFormat(), s))
     else let
@@ -101,7 +99,7 @@ fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 fn parse_in{kind:int}{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, n) = let

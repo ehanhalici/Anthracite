@@ -33,7 +33,7 @@ end
    type, and one outside the font is reported as not found. *)
 implement glyph_metadata_property_of(metadata, glyph) = let
     val+ GlyphMetadata(info, rows, marks) = metadata
-    val n = glyph_property_rows_count(rows)
+    val n = info.glyphs
     val missing: GlyphPropertyView = @{
         found = false,
         property = @{kind = GlyphUnclassified(), attachment = 0}
@@ -54,7 +54,7 @@ in
 end
 
 implement glyph_metadata_hollow(image, font) = let
-    val info: GlyphMetadataInfo = @{
+    val info: GlyphMetadataInfoOf(0) = @{
         font = font,
         glyphs = 0,
         classes = false,
@@ -115,7 +115,7 @@ fun clone_rows{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
 
 implement glyph_metadata_retarget(image, metadata) = let
     val+ GlyphMetadata(info, rows, marks) = metadata
-    val count = glyph_property_rows_count(rows)
+    val count = info.glyphs
 in
     if gdef_mark_set_count(marks) > 0 then
         glyph_metadata_hollow(image, info.font)

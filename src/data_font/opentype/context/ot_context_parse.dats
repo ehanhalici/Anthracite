@@ -59,8 +59,8 @@ fn validated_bound{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     domain: OtLayoutDomain(kind),
     mode: OtContextMode
 ):<1> OtContextBoundRead(kind, n) =

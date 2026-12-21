@@ -18,7 +18,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 fn payload{nb:nat}{kind:int}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     d: GsubSequenceDomain(kind),
     i: Int,
     remaining: &WorkLeft >> WorkLeft
@@ -34,7 +34,7 @@ end
 fun read{nb:nat}{n,i:nat | i <= n}{kind:int} .<n-i>. (
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     d: GsubSequenceDomain(kind),
     t: OtSequenceTables(nb, n, i),
     remaining: &WorkLeft >> WorkLeft

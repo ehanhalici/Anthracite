@@ -24,7 +24,7 @@ fn anchors{n,o,l,t,c,f:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; f <= l}(
     c: OtCoverageBoundOf(n, t),
     count: int(c),
     floor: int(f),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposCursiveBoundRead(n) =
     if c.total = count then let
         var fields: Buf = gpos_cursive_fields(count)
@@ -49,7 +49,7 @@ fn coverage{n,o,l,c,f:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535; f <
     s: OtSpanAt(o, l),
     count: int(c),
     floor: int(f),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposCursiveBoundRead(n) = let
     val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), floor)
 in
@@ -70,7 +70,7 @@ fn rows{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposCursiveBoundRead(n) = let
     val floor = 6 + 4 * count
 in
@@ -83,22 +83,16 @@ end
 fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposCursiveBoundRead(n) = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
 in
     if s.length < 6 then
         CursiveBoundRejected(ot_error(OtBounds(), s))
-    else let
-        val g = ot_glyph_domain_of(glyphs)
-    in
-        if g < 1 then
-            CursiveBoundRejected(ot_error(OtGlyphDomain(), s))
-        else if ot_u16_at(b, s, 0) != 1 then
-            CursiveBoundRejected(ot_error(OtFormat(), s))
-        else
-            rows(b, s, ot_u16_at(b, s, 4), g)
-    end
+    else if ot_u16_at(b, s, 0) != 1 then
+        CursiveBoundRejected(ot_error(OtFormat(), s))
+    else
+        rows(b, s, ot_u16_at(b, s, 4), glyphs)
 end
 
 implement gpos_cursive_parse_bound{nb}(b, s0, glyphs) = let

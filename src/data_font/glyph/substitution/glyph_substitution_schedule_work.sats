@@ -10,7 +10,7 @@ staload "data_font/glyph/substitution/glyph_substitution_stage_types.sats"
 
 fun glyph_substitution_schedule_check{im,en,sq:nat}{gm:nat}(
     font: int,
-    glyphs: int,
+    glyphs: natLte(65535),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),

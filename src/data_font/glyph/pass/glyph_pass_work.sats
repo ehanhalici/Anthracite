@@ -7,7 +7,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 fun glyph_pass_domain_check{gm:nat}(
     meta: &GlyphRunMeta,
     metadata: !GlyphMetadataOf(gm),
-    glyphs: int,
+    glyphs: natLte(65535),
     flags: OtLookupFlags,
     markSet: Int,
     count: natLte(65535)

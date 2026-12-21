@@ -7,7 +7,7 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 fun gsub_sequences_parse_bound{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind)
 ):<1> GsubSequenceBoundRead(kind, nb)
 (* A glyph ID is 0..65535. The view is bound to the image once per read; a view outside it

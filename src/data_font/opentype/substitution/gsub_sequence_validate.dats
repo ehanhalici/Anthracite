@@ -31,7 +31,7 @@ fn count_valid{kind:int}{c:nat}(domain: GsubSequenceDomain(kind), count: int(c))
 fn sequence{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) =

@@ -43,7 +43,7 @@ fun glyph_substitution_next(
 fun glyph_substitution_ready(status: GlyphPassStatus):<> bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(
     font: int,
-    glyphs: int,
+    glyphs: natLte(65535),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1)

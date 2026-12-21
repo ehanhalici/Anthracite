@@ -7,7 +7,7 @@ fun read{nb:nat}{n,k:nat | k + n <= 65535}{r:nat | r <= OT_WORK_MAX} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     xs: list_vt(OtReverseSlotOf(nb), k),
     count: int(k),
     limits: &OtContextLimits >> OtContextLimits,

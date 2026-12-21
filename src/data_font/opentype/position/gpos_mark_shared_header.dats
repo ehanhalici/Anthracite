@@ -29,7 +29,7 @@ fn targets{n,m,o,l,a:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     classes: GposClasses,
     marks: OtCoverageInfoOf(a)
 ):<1> GposMarkHeaderRead(m) = let
@@ -46,7 +46,7 @@ fn classes_of{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m) = let
     val cap = bufn_capacity(b)
     val cap = bufn_capacity(b)
@@ -63,13 +63,7 @@ end
 implement gpos_mark_header{n,m,o,l}(b, image, s, glyphs) =
     if s.length < 12 then
         MarkHeaderRejected(ot_error(OtBounds(), s))
-    else let
-        val g = ot_glyph_domain_of(glyphs)
-    in
-        if g < 1 then
-            MarkHeaderRejected(ot_error(OtGlyphDomain(), s))
-        else if ot_u16_at(b, s, 0) != 1 then
-            MarkHeaderRejected(ot_error(OtFormat(), s))
-        else
-            classes_of(b, image, s, g)
-    end
+    else if ot_u16_at(b, s, 0) != 1 then
+        MarkHeaderRejected(ot_error(OtFormat(), s))
+    else
+        classes_of(b, image, s, glyphs)

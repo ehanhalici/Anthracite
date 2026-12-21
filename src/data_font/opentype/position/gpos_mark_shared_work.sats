@@ -7,7 +7,7 @@ fun gpos_mark_coverage{n,m,o,l,f:nat | m <= n; o + l <= m; m <= SZ_MAX; f + 2 <=
     b: !BufN(n),
     s: OtSpanAt(o, l),
     field: int(f),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtCoverageRead
 fun gpos_mark_arrays{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
@@ -16,7 +16,7 @@ fun gpos_mark_arrays{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}
     marks: OtCoverageInfoOf(a),
     targets: OtCoverageInfoOf(g),
     classes: GposClasses,
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m)
 (* Every mark record names a class below the class count: the rows are the array's own. *)
 fun gpos_mark_records{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * c <= l; c <= 65535}(

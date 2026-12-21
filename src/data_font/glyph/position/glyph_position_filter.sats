@@ -8,7 +8,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 fun glyph_position_filter_check{gm:nat}(
     metadata: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta,
-    glyphs: int,
+    glyphs: natLte(65535),
     flags: OtLookupFlags,
     set: Int
 ):<1> GlyphPositionStatus

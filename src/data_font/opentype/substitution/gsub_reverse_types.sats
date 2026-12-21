@@ -21,7 +21,7 @@ typedef GsubReverseInfoOf(m:int,b:int,l:int) = [o,ln,oc,c:nat |
     look = int(l),
     output = int(oc),
     count = int(c),
-    glyphs = int
+    glyphs = OtGlyphCount
 }
 
 datavtype GsubReverseOf(m:int) =

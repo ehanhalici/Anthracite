@@ -16,7 +16,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtSingleHeader,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     i: Int
 ):<1> GsubSingleBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, h.floor, i)
@@ -30,7 +30,7 @@ end
 fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (
     b: !BufN(nb),
     h: OtSingleHeader,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     t: OtSingleTables(nb, n, i)
 ):<1> OtSingleTablesRead(nb) = let
     val+ OtSingleTables(rows, count, filled) = t

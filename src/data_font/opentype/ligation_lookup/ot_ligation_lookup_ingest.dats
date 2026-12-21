@@ -19,7 +19,7 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     i: Int
 ):<1> GsubLigatureBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
@@ -48,7 +48,7 @@ end
 fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     t: OtLigationTables(nb, n, i),
     remaining: &WorkLeft >> WorkLeft,
     maximum: &natLte(65535) >> natLte(65535)

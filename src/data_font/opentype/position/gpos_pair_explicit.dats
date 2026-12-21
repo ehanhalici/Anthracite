@@ -33,7 +33,7 @@ fun sets
     s: OtSpanAt(o, l),
     cov: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     count: int(c)
 ):<1> GposPairBoundRead(m) =
     if cov.total = count then (

@@ -34,10 +34,10 @@ datavtype OtPositionTablesRead(m:int) =
     | PositionTablesRejected(m) of OtError
 
 datavtype OtPositionLookupOf(m:int) =
-    {n,g:nat} OtPositionLookupAt(m) of (
+    {n:nat} OtPositionLookupAt(m) of (
         OtLookupInfo(2),
         OtLookupKind(2),
-        int(g),
+        OtGlyphCount,
         OtPositionTables(m, n, n)
     )
 

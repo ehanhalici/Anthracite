@@ -16,7 +16,7 @@ fun ot_substitution_graph_entry{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: OtGlyphCount,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> OtSubstitutionGraphEntryRead(nb)
 fun ot_substitution_direct{nb:nat}(
     b: !BufN(nb),
@@ -27,8 +27,8 @@ fun ot_substitution_direct{nb:nat}(
 fun ot_substitution_context_tables{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtContextTablesRead(1, nb)
 fun ot_substitution_graph_entry_dispose{m:int}(entry: OtSubstitutionGraphEntryOf(m)):<1> void

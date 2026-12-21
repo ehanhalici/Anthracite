@@ -8,7 +8,7 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 fun gpos_mark_matrix_parse_bound{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GposMarkMatrixDomain(kind)
 ):<1> GposMarkMatrixBoundRead(kind, nb)
 (* The scheduler chooses the preceding base/mark and associates source clusters.

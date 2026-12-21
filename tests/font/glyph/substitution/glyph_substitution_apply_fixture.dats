@@ -228,7 +228,7 @@ end
 
 fun entry_lend{im:nat}(
     font: int,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     entry: &OtSubstitutionGraphEntryOf(im) >> _
 ): OtSubstitutionGraphOf(im) = let
     val limits = ot_substitution_graph_limits(

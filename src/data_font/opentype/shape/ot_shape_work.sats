@@ -63,7 +63,7 @@ fun ot_shape_fill{kind:int}{n:nat}{nb,m:nat | m <= nb}(
 fun ot_shape_schedule_make{kind:int}{n:nat}(
     count: int(n),
     font: int,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtShapeSchedule(kind, n)
 (* A slot outside the schedule is not written: false. *)
 fun ot_shape_schedule_set{kind:int}{n,i:nat}(

@@ -28,7 +28,7 @@ fun list
     head: int(h),
     count: int(c),
     delta: int(d),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     i: int(i)
 ):<1> bool =
     if r = 0 then
@@ -53,7 +53,7 @@ fun ranges
     head: int(h),
     count: int(c),
     delta: int(d),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     i: int(i)
 ):<1> bool =
     if r = 0 then

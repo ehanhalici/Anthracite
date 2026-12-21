@@ -10,12 +10,12 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 fun ot_position_lookup_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtPositionLookupBoundRead(nb)
 fun ot_position_lookup_parse{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtPositionLookupRead
 fun ot_position_lookup_dispose(lookup: OtPositionLookup):<1> void
 fun ot_position_lookup_dispose_of{m:int}(lookup: OtPositionLookupOf(m)):<1> void

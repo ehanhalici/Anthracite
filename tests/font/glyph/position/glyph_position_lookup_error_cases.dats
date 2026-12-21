@@ -5,6 +5,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
@@ -15,9 +16,22 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
+fun ot_position_lookup_counted{n:nat}(
+    b: !BufN(n),
+    span: OtSpan,
+    glyphs: int
+): OtPositionLookupRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        ot_position_lookup_parse(b, span, g)
+    else
+        PositionLookupRejected(ot_error(OtGlyphDomain(), span))
+end
+
 fun ot_position_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtPositionLookupRead = let
     val () = buf_index_borrow(b)
-    val r = ot_position_lookup_parse(b, span, glyphs)
+    val r = ot_position_lookup_counted(b, span, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r

@@ -28,7 +28,7 @@ typedef GsubSingleInfoOf(m:int) = [o,l,h,c,t:nat][e:bool][d:int |
     encoding = GsubSingleEncoding(e),
     delta = int(d),
     count = int(c),
-    glyphs = int
+    glyphs = OtGlyphCount
 }
 
 datavtype GsubSingleBoundRead(m:int) =

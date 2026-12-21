@@ -8,8 +8,8 @@ staload "data_font/opentype/context/ot_context_types.sats"
 fun ot_context_parse_bound{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     domain: OtLayoutDomain(kind),
     mode: OtContextMode
 ):<1> OtContextBoundRead(kind, nb)

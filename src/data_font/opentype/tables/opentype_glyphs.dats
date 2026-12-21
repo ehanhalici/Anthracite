@@ -15,7 +15,7 @@ fun valid{n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; i <= c}
     s: OtSpanAt(o, l),
     header: int(h),
     count: int(c),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     i: int(i)
 ):<1> bool =
     if i >= count then
@@ -39,7 +39,7 @@ fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2
     s: OtSpanAt(o, l),
     header: int(h),
     count: int(c),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> bool = valid(b, s, header, count, glyphs, 0)
 
 (* The header and count are a parse's numbers with no bound: each is compared once here. *)
@@ -65,7 +65,7 @@ fn valid_bound{n:nat}{h,c:int}(
     s0: OtSpan,
     header: int(h),
     count: int(c),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> bool = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)

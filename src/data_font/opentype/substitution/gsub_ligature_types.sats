@@ -17,7 +17,7 @@ typedef GsubLigatureInfoAt(m:int,c:int) = [o,l,h:nat |
     head = int(h),
     coverage = OtCoverageBoundOf(m, c),
     count = int(c),
-    glyphs = int,
+    glyphs = OtGlyphCount,
     maximum = natLte(65535)
 }
 

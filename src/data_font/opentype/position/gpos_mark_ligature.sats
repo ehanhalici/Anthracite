@@ -8,7 +8,7 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 fun gpos_mark_ligature_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposMarkLigatureBoundRead(nb)
 (* component is zero-based and in logical order, even for RTL text. Source-run
    GSUB associations select it; this reader never guesses a last component. The queries of a bound

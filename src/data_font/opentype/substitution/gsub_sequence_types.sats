@@ -26,7 +26,7 @@ typedef GsubSequenceInfoAt(m:int,c:int) = [o,l,h:nat |
     head = int(h),
     coverage = OtCoverageBoundOf(m, c),
     count = int(c),
-    glyphs = int
+    glyphs = OtGlyphCount
 }
 
 typedef GsubSequenceInfoOf(m:int) = [c:nat] GsubSequenceInfoAt(m, c)

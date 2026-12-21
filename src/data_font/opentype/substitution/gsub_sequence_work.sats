@@ -6,7 +6,7 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 fun gsub_sequences_parse_work{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, nb)

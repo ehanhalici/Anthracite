@@ -1,12 +1,12 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
-fun ot_coverage_parse(b: !Buf, span: OtSpan, glyphs: int):<1> OtCoverageRead
+fun ot_coverage_parse(b: !Buf, span: OtSpan, glyphs: OtGlyphCount):<1> OtCoverageRead
 (* The same over the indexed image: a span proven inside it is parsed with no read check. *)
 fun ot_coverage_parse_n{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtCoverageRead
 (* The descriptor bound to the first m bytes once, at ingestion: span and rows inside the image.
    None when it does not (the caller rejects with its own error). *)

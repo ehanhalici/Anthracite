@@ -63,7 +63,7 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l
     b: !BufN(n),
     span: OtSpanAt(o, l),
     count: int(c),
-    lookups: int,
+    lookups: natLte(65535),
     i: int(i)
 ):<1> bool =
     if i >= count then
@@ -80,7 +80,7 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l
 fn validate_alt_feature{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    lookups: int
+    lookups: natLte(65535)
 ):<1> bool =
     if s.length < 4 then
         false
@@ -106,7 +106,7 @@ fun validate_subst_records
     s: OtSpanAt(o, l),
     count: int(c),
     features: int,
-    lookups: int,
+    lookups: natLte(65535),
     floor: int(f),
     i: int(i)
 ):<1> OtFault =
@@ -134,7 +134,7 @@ fn validate_subst_table{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     features: int,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> OtFault =
     if s.length < 6 then
         Some_vt(OtBounds())
@@ -209,7 +209,7 @@ fn subst_valid{n:nat | n <= SZ_MAX}(
     b: !BufN(n),
     subst: OtChildOf(n),
     features: int,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> OtFault =
     case+ subst.kind of
     | ChildPresent() => validate_subst_table(b, subst.span, features, lookups)
@@ -224,7 +224,7 @@ fun validate_variation_records
     s: OtSpanAt(o, l),
     count: int(c),
     features: int,
-    lookups: int,
+    lookups: natLte(65535),
     i: int(i)
 ):<1> Option_vt(OtError) = let
     val cap = bufn_capacity(b)
@@ -250,7 +250,7 @@ fn validate_present{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     features: int,
-    lookups: int
+    lookups: natLte(65535)
 ):<1> Option_vt(OtError) =
     if s.length < 8 then
         Some_vt(ot_error(OtBounds(), s))

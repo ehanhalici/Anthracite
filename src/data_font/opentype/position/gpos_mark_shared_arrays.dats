@@ -42,7 +42,7 @@ fun accepted
     classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     target: OtSpanAt(to, tl),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m) = let
     val markCount = ot_u16_at(b, mark, 0)
     and targetCount = ot_u16_at(b, target, 0)
@@ -86,7 +86,7 @@ fun target
     targets: OtCoverageBoundOf(m, g),
     classes: GposClasses,
     mark: OtSpanAt(mo, ml),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m) = let
     val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 10), 12)
 in
@@ -109,7 +109,7 @@ fn bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 12 <= l}(
     marks: OtCoverageBoundOf(m, a),
     targets: OtCoverageBoundOf(m, g),
     classes: GposClasses,
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m) = let
     val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 8), 12)
 in

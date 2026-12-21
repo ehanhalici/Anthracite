@@ -152,15 +152,27 @@ in
         v
 end
 
-implement ot_fixture_reject_coverage(b, s, glyphs) =
-    case+ ot_coverage_parse(b, s, glyphs) of
-    | ~CoverageRejected(e) => 0
-    | ~CoverageAccepted(c) => 1
+implement ot_fixture_reject_coverage(b, s, glyphs) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ ot_coverage_parse(b, s, g) of
+        | ~CoverageRejected(e) => 0
+        | ~CoverageAccepted(c) => 1
+    ) else
+        0
+end
 
-implement ot_fixture_reject_class(b, s, glyphs) =
-    case+ ot_classdef_parse(b, s, glyphs) of
-    | ~ClassRejected(e) => 0
-    | ~ClassAccepted(c) => 1
+implement ot_fixture_reject_class(b, s, glyphs) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ ot_classdef_parse(b, s, g) of
+        | ~ClassRejected(e) => 0
+        | ~ClassAccepted(c) => 1
+    ) else
+        0
+end
 
 implement ot_fixture_reject_device(b, s) =
     case+ ot_device_parse(b, s) of

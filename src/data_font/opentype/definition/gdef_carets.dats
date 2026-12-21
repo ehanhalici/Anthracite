@@ -25,7 +25,7 @@ fn covered{n,m:nat | m <= n}(
     b: !BufN(n),
     s: OtSpan,
     child: OtChildOf(m),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtCoverageRead =
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
@@ -153,7 +153,7 @@ fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GdefLigCaretsRead =
     if s.length < 4 then
         GdefLigCaretsRejected(ot_error(OtBounds(), s))
@@ -170,7 +170,7 @@ fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
         end
     end
 
-fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> GdefLigCaretsRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: OtGlyphCount):<1> GdefLigCaretsRead = let
     val s = ot_span_lift(s0)
     val len = bufn_len(b)
 in
@@ -181,13 +181,10 @@ in
 end
 
 implement gdef_carets_parse{n}(b, h, glyphs) =
-    if not(ot_glyph_domain_valid(glyphs)) then
-        GdefLigCaretsRejected(ot_error(OtGlyphDomain(), h.span))
-    else
-        case+ h.carets.kind of
-        | ChildMissing() => GdefLigCaretsAccepted(GdefCaretsNone(bufn_len(b)))
-        | ChildInvalid() => GdefLigCaretsRejected(ot_error(OtBounds(), h.span))
-        | ChildPresent() => parse_bound(b, h.carets.span, glyphs)
+    case+ h.carets.kind of
+    | ChildMissing() => GdefLigCaretsAccepted(GdefCaretsNone(bufn_len(b)))
+    | ChildInvalid() => GdefLigCaretsRejected(ot_error(OtBounds(), h.span))
+    | ChildPresent() => parse_bound(b, h.carets.span, glyphs)
 
 implement gdef_carets_count(carets) =
     case+ carets of

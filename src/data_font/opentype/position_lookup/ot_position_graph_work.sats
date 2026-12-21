@@ -16,14 +16,14 @@ fun ot_position_graph_child{nb:nat}(
 fun ot_position_graph_entry{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
-    lookups: int
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535)
 ):<1> OtPositionGraphEntryRead(nb)
 fun ot_position_context_tables{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode
 ):<1> OtContextTablesRead(2, nb)
 fun ot_position_graph_entry_dispose{m:int}(entry: OtPositionGraphEntry(m)):<1> void

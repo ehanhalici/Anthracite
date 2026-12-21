@@ -12,7 +12,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 
 implement glyph_metadata_unicode_of(metadata) = let
     val+ @GlyphMetadata(info, rows, marks) = metadata
-    val next: GlyphMetadataInfo = @{
+    val next = @{
         font = info.font,
         glyphs = info.glyphs,
         classes = info.classes,

@@ -22,7 +22,7 @@ fn empty():<> OtClassInfo =
 fn with_attachment{n:nat}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     c: OtClassInfo,
     defined: bool
 ):<1> GdefClassRead =
@@ -48,7 +48,7 @@ fn with_attachment{n:nat}(
 fn with_classes{n:nat}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     c: OtClassInfo,
     defined: bool
 ):<1> GdefClassRead =
@@ -57,7 +57,11 @@ fn with_classes{n:nat}(
     else
         with_attachment(b, h, glyphs, c, defined)
 
-fn classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int):<1> GdefClassRead =
+fn classes_child{n:nat}(
+    b: !BufN(n),
+    h: GdefHeaderInfoOf(n),
+    glyphs: OtGlyphCount
+):<1> GdefClassRead =
     case+ h.classes.kind of
     | ChildMissing() => with_classes(b, h, glyphs, empty(), false)
     | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.classes.span))
@@ -66,19 +70,12 @@ fn classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int):<1> Gd
         | ~ClassRejected(e) => GdefClassRejected(e)
         | ~ClassAccepted(c) => with_classes(b, h, glyphs, c, true)
 
-implement gdef_classes_parse_n(b, h, glyphs) =
-    if not(ot_glyph_domain_valid(glyphs)) then
-        GdefClassRejected(ot_error(OtGlyphDomain(), h.span))
-    else
-        classes_child(b, h, glyphs)
+implement gdef_classes_parse_n(b, h, glyphs) = classes_child(b, h, glyphs)
 
-fn parse_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int):<1> GdefClassRead =
-    if not(ot_glyph_domain_valid(glyphs)) then
-        GdefClassRejected(ot_error(OtGlyphDomain(), h.span))
-    else
-        case+ gdef_header_bind{n}(b, h) of
-        | ~None_vt() => GdefClassRejected(ot_error(OtBounds(), h.span))
-        | ~Some_vt(bound) => gdef_classes_parse_n(b, bound, glyphs)
+fn parse_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: OtGlyphCount):<1> GdefClassRead =
+    case+ gdef_header_bind{n}(b, h) of
+    | ~None_vt() => GdefClassRejected(ot_error(OtBounds(), h.span))
+    | ~Some_vt(bound) => gdef_classes_parse_n(b, bound, glyphs)
 
 implement gdef_classes_parse(b, h, glyphs) = let
     val () = buf_index_borrow(b)

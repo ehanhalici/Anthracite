@@ -14,7 +14,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 
-fn cache{nb:nat}{g:nat | g <= 65535}(
+fn cache{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: int(g)
@@ -24,7 +24,7 @@ fn cache{nb:nat}{g:nat | g <= 65535}(
     | ~SingleTablesAccepted(tables) =>
         SingleLookupBoundAccepted(OtSingleLookupAt(h, glyphs, tables))
 
-fn checked{nb:nat}{g:nat | g <= 65535}(
+fn checked{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: int(g)

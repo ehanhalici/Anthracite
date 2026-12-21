@@ -12,14 +12,14 @@ fun gpos_pair_coverage{n,o,l,f:nat | o + l <= n; 4 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     floor: int(f),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtCoverageRead
 fun gpos_pair_info{m,t,x,y:nat | x <= 16; y <= 16}(
     image: int(m),
     s: OtSpan,
     c: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
-    glyphs: Nat
+    glyphs: OtGlyphCount
 ):<> GposPairInfoOf(m, t)
 fun gpos_pair_explicit
     {n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16; y <= 16}
@@ -27,14 +27,14 @@ fun gpos_pair_explicit
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     f: GposPairFormatOf(x, y)
 ):<1> GposPairBoundRead(m)
 fun gpos_pair_classes{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; x <= 16; y <= 16}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     f: GposPairFormatOf(x, y)
 ):<1> GposPairBoundRead(m)
 (* The class matrix of cells q = class1 * class2 records of the format, from byte 16 to the floor, all
@@ -63,7 +63,7 @@ fun gpos_pair_set_glyphs{bn,o,l,c,z:nat | o + l <= bn; o + l <= SZ_MAX; z <= 34}
     s: OtSpanAt(o, l),
     count: int(c),
     stride: int(z),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> bool
 fun gpos_pair_set_values{bn,n,i:nat | i <= n}(
     b: !BufN(bn),

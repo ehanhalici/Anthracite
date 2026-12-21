@@ -27,7 +27,12 @@ datavtype OtPositionGraphEntries(int,int,int) =
 (* The graph bound to the first m bytes of its image: a holder that reads with an image of at least m
    bytes needs no comparison below this type. *)
 datavtype OtPositionGraphOf(m:int) =
-    {n:nat} OtPositionGraphAt(m) of (int, int, OtContextLimits, OtPositionGraphEntries(m, n, n))
+    {n:nat} OtPositionGraphAt(m) of (
+        int,
+        OtGlyphCount,
+        OtContextLimits,
+        OtPositionGraphEntries(m, n, n)
+    )
 
 (* The graph of the box holds the image length m it was bound to: a holder that reads with another
    image compares it with that image once per graph application. *)

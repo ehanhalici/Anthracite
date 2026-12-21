@@ -1,6 +1,7 @@
 (* Test holder of a bound mark-to-ligature table (see gpos_test_single.hats). *)
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
@@ -24,9 +25,23 @@ fun test_mark_ligature_wrap{nb:nat}(
     | ~MarkLigatureBoundAccepted(t) =>
         TestMarkLigatureAccepted(TestMarkLigature(bufn_capacity(b), t))
 
+(* A count outside 1..65535 is a glyph-domain rejection: the subtable parse takes a proven count. *)
+fun test_mark_ligature_read{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int
+): TestMarkLigatureRead = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        test_mark_ligature_wrap(b, gpos_mark_ligature_parse_bound(b, span, g))
+    else
+        TestMarkLigatureRejected(ot_error(OtGlyphDomain(), span))
+end
+
 fun test_mark_ligature_parse(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead = let
     val () = buf_index_borrow(b)
-    val r = test_mark_ligature_wrap(b, gpos_mark_ligature_parse_bound(b, span, glyphs))
+    val r = test_mark_ligature_read(b, span, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r

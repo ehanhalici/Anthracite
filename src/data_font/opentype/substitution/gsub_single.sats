@@ -6,7 +6,7 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 fun gsub_single_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubSingleBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of n >= m bytes. No match leaves
    the input glyph unchanged, including out-of-domain queries. *)

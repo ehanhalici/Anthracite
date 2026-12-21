@@ -5,8 +5,8 @@
 fn slot{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode,
     index: Int
 ):<1> OtContextSlotRead(2, nb) =
@@ -26,8 +26,8 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    glyphs: int,
-    lookups: int,
+    glyphs: OtGlyphCount,
+    lookups: natLte(65535),
     mode: OtContextMode,
     xs: list_vt(OtContextSlotOf(2, nb), k),
     total: int(total)

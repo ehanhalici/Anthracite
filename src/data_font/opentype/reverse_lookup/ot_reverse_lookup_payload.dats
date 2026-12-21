@@ -1,6 +1,6 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
 
-fn parsed{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int):<1> OtReverseSlotBoundRead(nb) =
+fn parsed{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: OtGlyphCount):<1> OtReverseSlotBoundRead(nb) =
     case+ gsub_reverse_parse_bound(b, s, glyphs) of
     | ~ReverseBoundRejected(e) => ReverseSlotBoundRejected(e)
     | ~ReverseBoundAccepted(t) => ReverseSlotBoundAccepted(ReverseSlotAt(t))
@@ -8,7 +8,7 @@ fn parsed{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int):<1> OtReverseSlotBoundRe
 fn direct{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     a: OtLookupKind(1)
 ):<1> OtReverseSlotBoundRead(nb) =
     case+ a of
@@ -24,7 +24,7 @@ fn direct{nb:nat}(
 fn resolved{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     a: OtLookupKind(1)
 ):<1> OtReverseSlotBoundRead(nb) =
     case+ a of

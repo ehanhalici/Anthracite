@@ -40,7 +40,7 @@ in
         val tables = ot_ligation_tables_append(ot_ligation_tables_make(info.image, 1), info)
         var entry = SubstitutionGraphLigature(
             head,
-            OtLigationLookupAt(head, max(airlock_int(info.glyphs), 0), info.maximum, tables)
+            OtLigationLookupAt(head, info.glyphs, info.maximum, tables)
         )
         val result = substitution_test_entry(
             b,

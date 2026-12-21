@@ -47,35 +47,38 @@ fun glyphs(
     mark: int,
     expected: GdefGlyphKind
 ): Nat =
-    case+ gdef_classes_parse(b, h, info.glyphs) of
-    | ~GdefClassRejected(e) => 1
-    | ~GdefClassAccepted(m) => let
-            val bg = sfnt_map(b, info, base)
-            val mg = sfnt_map(b, info, mark)
-            val bk = gdef_glyph_kind_t(b, m, bg)
-            val mk = gdef_glyph_kind_t(b, m, mg)
-            val base_ok = ieq(class_code(bk), class_code(expected))
-            val mark_ok = is_mark(mk)
-            val () = println!(
-                "event=gdef_font base_gid=",
-                bg,
-                " mark_gid=",
-                mg,
-                " base_class=",
-                class_code(bk),
-                " mark_class=",
-                class_code(mk),
-                " base_class_ok=",
-                base_ok,
-                " mark_class_ok=",
-                mark_ok
-            )
-        in
-            if base_ok andalso mark_ok andalso igt(bg, 0) andalso igt(mg, 0) then
-                0
-            else
-                1
-        end
+    if info.glyphs < 1 then
+        1
+    else
+        case+ gdef_classes_parse(b, h, info.glyphs) of
+        | ~GdefClassRejected(e) => 1
+        | ~GdefClassAccepted(m) => let
+                val bg = sfnt_map(b, info, base)
+                val mg = sfnt_map(b, info, mark)
+                val bk = gdef_glyph_kind_t(b, m, bg)
+                val mk = gdef_glyph_kind_t(b, m, mg)
+                val base_ok = ieq(class_code(bk), class_code(expected))
+                val mark_ok = is_mark(mk)
+                val () = println!(
+                    "event=gdef_font base_gid=",
+                    bg,
+                    " mark_gid=",
+                    mg,
+                    " base_class=",
+                    class_code(bk),
+                    " mark_class=",
+                    class_code(mk),
+                    " base_class_ok=",
+                    base_ok,
+                    " mark_class_ok=",
+                    mark_ok
+                )
+            in
+                if base_ok andalso mark_ok andalso igt(bg, 0) andalso igt(mg, 0) then
+                    0
+                else
+                    1
+            end
 
 fun table(b: !Buf, info: SfntInfo, base: int, mark: int, expected: GdefGlyphKind): Nat =
     case+ sfnt_info_table(info, TableGdef()) of

@@ -23,7 +23,7 @@ fn coverage{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 4 * c <= l; i < c; 
     s: OtSpanAt(o, l),
     index: int(i),
     count: int(c),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtCoverageRead = let
     val child = ot_child_at{n,o,l}(s, ot_u32_at(b, s, 4 + 4 * index), 4 + 4 * count)
 in
@@ -40,7 +40,7 @@ fn bound_set{n,o,l,c,i,m:nat | o + l <= n; o + l <= SZ_MAX; 4 + 4 * c <= l; i < 
     s: OtSpanAt(o, l),
     index: int(i),
     count: int(c),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     len: int(m)
 ):<1> SetRead(m) =
     case+ coverage(b, s, index, count, glyphs) of
@@ -61,7 +61,7 @@ fun fill
     output: !arrayptr(OtCoverageBound(m), a, p),
     count: int(c),
     index: int(i),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     len: int(m)
 ):<1> Option_vt(OtError) =
     if index >= count then
@@ -82,7 +82,7 @@ fn compile_sets
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(k),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     len: int(m)
 ):<1> GdefMarksBoundRead(n) =
     case+ bound_set(b, s, 0, count, glyphs, len) of
@@ -102,7 +102,7 @@ fn compile_sets
 fn parse_present{n,o,l,m:nat | o + l <= n; o + l <= SZ_MAX; m <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     len: int(m)
 ):<1> GdefMarksBoundRead(n) =
     if s.length < 4 then
@@ -124,21 +124,15 @@ fn parse_present{n,o,l,m:nat | o + l <= n; o + l <= SZ_MAX; m <= n}(
 fn marks_to{n,m:nat | m <= n}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     len: int(m)
 ):<1> GdefMarksBoundRead(n) = let
     val cap = bufn_capacity(b)
 in
-    if not(ot_glyph_domain_valid(glyphs)) then
-        GdefMarksBoundRejected(ot_error(OtGlyphDomain(), h.span))
-    else let
-        val sets = h.markSets
-    in
-        case+ sets.kind of
-        | ChildMissing() => GdefMarksBoundAccepted(GdefNoMarks(len))
-        | ChildInvalid() => GdefMarksBoundRejected(ot_error(OtBounds(), h.span))
-        | ChildPresent() => parse_present(b, sets.span, glyphs, len)
-    end
+    case+ h.markSets.kind of
+    | ChildMissing() => GdefMarksBoundAccepted(GdefNoMarks(len))
+    | ChildInvalid() => GdefMarksBoundRejected(ot_error(OtBounds(), h.span))
+    | ChildPresent() => parse_present(b, h.markSets.span, glyphs, len)
 end
 
 implement gdef_marks_parse_bound(b, h, glyphs) = marks_to(b, h, glyphs, bufn_capacity(b))

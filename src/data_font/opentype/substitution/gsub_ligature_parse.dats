@@ -39,7 +39,7 @@ fn bind{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageInfoOf(t),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c)
 ):<1> GsubLigatureBoundRead(n) =
     case+ ot_coverage_bind(bufn_capacity(b), c) of
@@ -64,7 +64,7 @@ fn bind{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
 fn covered{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     count: int(c)
 ):<1> GsubLigatureBoundRead(n) = let
     val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), 6 + 2 * count)
@@ -81,12 +81,10 @@ end
 fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GsubLigatureBoundRead(n) =
     if s.length < 6 then
         LigaturesBoundRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        LigaturesBoundRejected(ot_error(OtGlyphDomain(), s))
     else if ot_u16_at(b, s, 0) != 1 then
         LigaturesBoundRejected(ot_error(OtFormat(), s))
     else let
@@ -98,7 +96,7 @@ fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
             covered(b, s, glyphs, count)
     end
 
-fn parse_in{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> GsubLigatureBoundRead(n) = let
+fn parse_in{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: OtGlyphCount):<1> GsubLigatureBoundRead(n) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

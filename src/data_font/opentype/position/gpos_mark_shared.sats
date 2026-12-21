@@ -10,7 +10,7 @@ fun gpos_mark_header{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     span: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposMarkHeaderRead(m)
 (* The anchor of every mark record: one row per record, each read through its record's offset. *)
 fun gpos_mark_anchors{n,m,a:nat | m <= n; a <= 65535}(

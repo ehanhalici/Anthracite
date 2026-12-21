@@ -7,6 +7,6 @@ staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 fun ot_reverse_lookup_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtReverseLookupBoundRead(nb)
 fun ot_reverse_lookup_dispose_of{m:nat}(lookup: OtReverseLookupOf(m)):<1> void

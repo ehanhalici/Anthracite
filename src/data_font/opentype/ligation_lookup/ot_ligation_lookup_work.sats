@@ -21,13 +21,13 @@ fun ot_ligation_tables_dispose{m,n,i:nat | i <= n}(t: OtLigationTables(m, n, i))
 fun ot_ligation_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     maximum: &natLte(65535) >> natLte(65535)
 ):<1> OtLigationTablesRead(nb)
 fun ot_ligation_payload{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     action: OtLookupKind(1)
 ):<1> GsubLigatureBoundRead(nb)
 fun ot_ligation_charge{nb,m:nat | m <= nb}(

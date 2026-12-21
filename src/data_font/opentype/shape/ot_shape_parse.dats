@@ -20,7 +20,7 @@ fn measured{kind:int}{nb,m:nat | m <= nb}(
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     font: int,
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> OtShapeRead(kind) = let
     var remaining: OtShapeBudget = OT_WORK_BUDGET
     val count = ot_shape_measure{kind}{nb,m}(b, t, c, remaining)
@@ -31,16 +31,23 @@ in
         filled(b, t, c, ot_shape_schedule_make(count.count, font, glyphs), remaining)
 end
 
-implement ot_shape_schedule_parse_of{kind}{nb,m}(b, t, domain, r, masks, font, glyphs) =
-    if ilt(font, 0)
-        orelse not(ot_glyph_domain_valid(glyphs))
-        orelse not(ot_shape_masks_valid(masks))
-    then let
-        val info = ot_layout_table_info(t)
-    in
-        ShapeRejected(ot_error(OtReference(), info.span))
-    end else let
+fn reference_rejected{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)):<1> OtShapeRead(kind) = let
+    val info = ot_layout_table_info(t)
+in
+    ShapeRejected(ot_error(OtReference(), info.span))
+end
+
+(* The one gate of the plain glyph count of a schedule: outside 1..65535 it is a reference rejection. *)
+implement ot_shape_schedule_parse_of{kind}{nb,m}(b, t, domain, r, masks, font, glyphs0) = let
+    val glyphs = ot_glyph_domain_of(glyphs0)
+in
+    if ilt(font, 0) orelse not(ot_shape_masks_valid(masks)) then
+        reference_rejected(t)
+    else if glyphs < 1 then
+        reference_rejected(t)
+    else let
         var c: OtShapeContext(kind, m) = ot_shape_context{kind}{nb,m}(b, t, domain, r, masks)
     in
         measured{kind}{nb,m}(b, t, c, font, glyphs)
     end
+end

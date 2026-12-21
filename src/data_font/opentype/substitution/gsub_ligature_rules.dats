@@ -17,7 +17,7 @@ staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 fn rule_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) =
     if s.length < 4 then
@@ -42,7 +42,7 @@ fn rule_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
 fn rule{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
     val s = ot_span_lift(child)
@@ -57,7 +57,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     n: int(n),
     b: !BufN(nb),
     s: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft,
     i: int(i)
 ):<1> Option_vt(OtError) =
@@ -78,7 +78,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
 fn set_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) =
     if s.length < 2 then
@@ -97,7 +97,7 @@ fn set_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
 fn set{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
     val s = ot_span_lift(child)

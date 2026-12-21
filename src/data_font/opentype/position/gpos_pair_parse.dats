@@ -18,7 +18,7 @@ fn format_of{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: Nat,
+    glyphs: OtGlyphCount,
     f: GposPairFormatOf(x, y)
 ):<1> GposPairBoundRead(m) =
     case+ ot_u16_at(b, s, 0) of
@@ -30,20 +30,14 @@ fn parse_at{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: OtGlyphCount
 ):<1> GposPairBoundRead(m) =
     if s.length < 10 then
         PairBoundRejected(ot_error(OtBounds(), s))
-    else let
-        val g = ot_glyph_domain_of(glyphs)
-    in
-        if g > 0 then
-            case+ gpos_pair_formats(b, s) of
-            | ~PairFormatRejected(e) => PairBoundRejected(e)
-            | ~PairFormatAccepted(f) => format_of(b, image, s, g, f)
-        else
-            PairBoundRejected(ot_error(OtGlyphDomain(), s))
-    end
+    else
+        case+ gpos_pair_formats(b, s) of
+        | ~PairFormatRejected(e) => PairBoundRejected(e)
+        | ~PairFormatAccepted(f) => format_of(b, image, s, glyphs, f)
 
 implement gpos_pair_parse_bound{nb}(b, s0, glyphs) = let
     val s = ot_span_lift(s0)

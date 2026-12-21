@@ -38,10 +38,16 @@ fun gsub_sequences_parse{kind:int}{nb:nat}(
     span: OtSpan,
     glyphs: int,
     domain: GsubSequenceDomain(kind)
-): GsubSequencesRead(kind) =
-    case+ gsub_sequences_parse_bound(b, span, glyphs, domain) of
-    | ~SequencesBoundRejected(e) => SequencesRejected(e)
-    | ~SequencesBoundAccepted(info) => SequencesAccepted(GsubSequences(info))
+): GsubSequencesRead(kind) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then (
+        case+ gsub_sequences_parse_bound(b, span, g, domain) of
+        | ~SequencesBoundRejected(e) => SequencesRejected(e)
+        | ~SequencesBoundAccepted(info) => SequencesAccepted(GsubSequences(info))
+    ) else
+        SequencesRejected(ot_error(OtGlyphDomain(), span))
+end
 
 fun gsub_sequences_image_log(): GsubSequenceView = let
     val () = println!("event=sequence_query status=rejected reason=image_shorter_than_table")
