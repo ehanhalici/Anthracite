@@ -19,7 +19,7 @@ implement gpos_single_query_bound{nb,m}(b, table, glyph) = let
 in
     case+ info.encoding of
     | PositionUniform() => let
-            val c = ot_coverage_index_bound{nb,m}(b, info.coverage, glyph)
+            val c = ot_coverage_index_bound_at{nb,m}(b, info.coverage, glyph)
         in
             if not(c.found) then
                 @{matched = false, value = ot_value_zero()}

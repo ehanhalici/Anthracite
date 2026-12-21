@@ -12,7 +12,7 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,q,f:nat | f <= q}{gm:nat | gm <= nb} .<f>.
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     d: GlyphPositionDirection,
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),

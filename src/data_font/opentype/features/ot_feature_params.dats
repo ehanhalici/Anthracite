@@ -78,9 +78,9 @@ fn scalar_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 3 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     off: int(r)
-):<1> int = ot_u16_at(b, s, off) * 256 + ot_u16_at(b, s, off + 1) % 256
+):<1> natLte(16777215) = ot_u16_at(b, s, off) * 256 + ot_u16_at(b, s, off + 1) % 256
 
-fn scalar_valid(cp: int):<1> bool =
+fn scalar_valid(cp: natLte(16777215)):<1> bool =
     ile(cp, UNICODE_MAX_SCALAR) andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
 
 fun chars_valid{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 14 + 3 * c <= l; i <= c} .<c-i>. (

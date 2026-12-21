@@ -35,7 +35,7 @@ fun bound_with{n,m:nat | m <= n}(
 ): OtIndexOf =
     case+ ot_coverage_bind(len, coverage) of
     | ~None_vt() => @{found = false, index = 0}
-    | ~Some_vt(bound) => ot_coverage_index_bound{n,m}(b, bound, glyph)
+    | ~Some_vt(bound) => ot_coverage_index_bound_at{n,m}(b, bound, airlock_int(glyph))
 
 fun ot_coverage_bound_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndexOf = let
     val () = buf_index_borrow(b)

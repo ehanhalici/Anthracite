@@ -69,11 +69,9 @@ in
     end
 end
 
-implement ot_device_pixels_n(b, d, ppem) = ot_device_pixels_at(b, d, airlock_int(ppem))
-
 implement ot_device_pixels(b, d, ppem) = let
     val () = buf_index_borrow(b)
-    val r = ot_device_pixels_n(b, d, ppem)
+    val r = ot_device_pixels_at(b, d, airlock_int(ppem))
     val () = buf_unindex_borrow(b)
 in
     r

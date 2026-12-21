@@ -15,8 +15,8 @@ staload "data_font/glyph/position/glyph_position_anchor.sats"
 
 fn field{nb:nat}(
     b: !BufN(nb),
-    units: int,
-    ppem: int,
+    units: GlyphUnits,
+    ppem: GlyphPpem,
     design: int,
     mark: OtAdjustment,
     target: OtAdjustment

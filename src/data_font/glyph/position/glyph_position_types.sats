@@ -9,10 +9,23 @@ datatype GlyphPositionStatus =
     | PositionOverflow
     | PositionVariation
 
+(* The scale of a run as its readers outside the pass take it: three plain numbers. *)
 typedef GlyphScale = @{
     units = int,
     xPpem = int,
     yPpem = int
+}
+
+(* The scale a positioning pass works with: units per em as the head table allows them (sfnt.sats) and
+   both sizes a uint16, not 0. glyph_position_initialize_bytes is where the sizes are checked, so a
+   coordinate is scaled with no test of its own. *)
+typedef GlyphUnits = [u:int | 16 <= u; u <= 16384] int(u)
+typedef GlyphPpem = [p:int | 1 <= p; p <= 65535] int(p)
+
+typedef GlyphScaleIn = @{
+    units = GlyphUnits,
+    xPpem = GlyphPpem,
+    yPpem = GlyphPpem
 }
 
 (* The sum of one 32-bit value per node a walk has passed (advances, offsets): a walk visits at most
@@ -43,8 +56,8 @@ datatype GlyphPositionDirection =
     | PositionRTL
 
 datavtype GlyphPositioned(phase:int) =
-    | PositionAccumulating(0) of (GlyphRun(2), GlyphScale)
-    | PositionFrozen(1) of (GlyphRun(3), GlyphScale, GlyphPositionDirection)
+    | PositionAccumulating(0) of (GlyphRun(2), GlyphScaleIn)
+    | PositionFrozen(1) of (GlyphRun(3), GlyphScaleIn, GlyphPositionDirection)
 
 datavtype GlyphPositionRead =
       PositionInitialized of GlyphPositioned(0)

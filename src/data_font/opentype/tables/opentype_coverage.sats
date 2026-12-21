@@ -17,13 +17,7 @@ fun ot_coverage_bind{m:nat}{t:nat}(
 (* The coverage that is not there: no rows, so a query of it is a miss. *)
 fun ot_coverage_vacant{m:nat}():<> OtCoverageBoundOf(m, 0)
 (* The slot of a bound coverage: typed [i | i < t] when found, as for the unbound slot. *)
-fun ot_coverage_slot_bound{n,m:nat | m <= n}{t:nat}(
-    b: !BufN(n),
-    coverage: OtCoverageBoundOf(m, t),
-    glyph: int
-):<1> OtSlotOf(t)
-(* The same for a glyph that carries its index (the face for typed callers). *)
-fun ot_coverage_slot_bound_at{n,m:nat | m <= n}{t:nat}{g:int}(
+fun ot_coverage_slot_bound{n,m:nat | m <= n}{t:nat}{g:int}(
     b: !BufN(n),
     coverage: OtCoverageBoundOf(m, t),
     glyph: int(g)
@@ -34,10 +28,4 @@ fun ot_coverage_index_bound_at{n,m:nat | m <= n}{g:int}(
     b: !BufN(n),
     coverage: OtCoverageBound(m),
     glyph: int(g)
-):<1> OtIndexOf
-(* The same for a glyph that carries no index: it is lifted at the entry. *)
-fun ot_coverage_index_bound{n,m:nat | m <= n}(
-    b: !BufN(n),
-    coverage: OtCoverageBound(m),
-    glyph: int
 ):<1> OtIndexOf

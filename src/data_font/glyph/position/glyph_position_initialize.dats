@@ -17,7 +17,7 @@ fn checked{nb:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     run: GlyphRun(2),
-    scale: GlyphScale
+    scale: GlyphScaleIn
 ):<1> GlyphPositionRead = let
     val+ @GlyphRun(phase, meta, s) = run
     var read: GlyphRunMeta = meta
@@ -37,6 +37,18 @@ in
         PositionRejected(run, status)
 end
 
+(* The one place a caller's plain size is read as a ppem: 1 .. 65535, or 0 for any other number. *)
+fn ppem_read(size: int):<> natLte(65535) = let
+    val p = llint_of_any_int(size)
+in
+    if p < 1LL then
+        0
+    else if p > 65535LL then
+        0
+    else
+        int_of_llint(p)
+end
+
 implement glyph_position_initialize(face, run, x, y) = let
     val+ SfntFace(b, info, _) = face
     val () = buf_index_borrow(b)
@@ -48,15 +60,15 @@ end
 
 implement glyph_position_initialize_bytes(b, info, run, x, y) = let
     val meta = glyph_run_meta(run)
-    val scale: GlyphScale = @{units = info.units, xPpem = x, yPpem = y}
+    val px = ppem_read(x)
+    and py = ppem_read(y)
 in
-    if ine(info.glyphs, meta.glyphs)
-        orelse ilt(x, 1)
-        orelse igt(x, WORD16_MAX_VALUE)
-        orelse ilt(y, 1)
-        orelse igt(y, WORD16_MAX_VALUE)
-    then
+    if ine(info.glyphs, meta.glyphs) then
+        PositionRejected(run, PositionDomain())
+    else if px < 1 then
+        PositionRejected(run, PositionDomain())
+    else if py < 1 then
         PositionRejected(run, PositionDomain())
     else
-        checked(b, info, run, scale)
+        checked(b, info, run, @{units = info.units, xPpem = px, yPpem = py})
 end

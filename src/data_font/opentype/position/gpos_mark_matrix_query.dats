@@ -62,7 +62,7 @@ in
         if not(s.found) then
             missing()
         else let
-            val t = ot_coverage_index_bound{nb,m}(b, info.targets, target)
+            val t = ot_coverage_index_bound_at{nb,m}(b, info.targets, target)
         in
             if t.found then let
                 val array = info.markArray
@@ -84,7 +84,7 @@ end
 
 implement gpos_mark_matrix_target_bound{kind}{nb,m}(b, table, glyph) = let
     val+ GposMarkMatrixAt(domain, info, marks, targets) = table
-    val index = ot_coverage_index_bound{nb,m}(b, info.targets, glyph)
+    val index = ot_coverage_index_bound_at{nb,m}(b, info.targets, glyph)
 in
     index.found
 end

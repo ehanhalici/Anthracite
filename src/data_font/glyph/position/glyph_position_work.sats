@@ -21,7 +21,7 @@ fun glyph_position_change(
 ):<> GlyphPositionChange
 fun glyph_position_value{nb:nat}(
     b: !BufN(nb),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     value: OtValueInfo,
     old: GlyphPosition
 ):<1> GlyphPositionChange
@@ -48,7 +48,7 @@ fun glyph_position_cache_commit{n:nat}(
 fun glyph_position_nominal_bytes{nb:nat}{n:nat}(
     b: !BufN(nb),
     info: SfntInfo,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     storage: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     cache: !GlyphPositionCache(n)

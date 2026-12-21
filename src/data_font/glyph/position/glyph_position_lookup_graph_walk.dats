@@ -21,7 +21,7 @@ fun walk
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,

@@ -18,7 +18,7 @@ fun gpos_mark_ligature_query_bound{nb,m:nat | m <= nb}(
     table: !GposMarkLigatureOf(m),
     mark: natLte(65535),
     target: natLte(65535),
-    component: int
+    component: [k:int | k >= ~1] int(k)
 ):<1> GposMarkLigatureView
 (* Component count of the target's ligature group; 0 when the target is not covered (never ~1). *)
 fun gpos_mark_ligature_components_bound{nb,m:nat | m <= nb}(

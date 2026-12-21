@@ -14,7 +14,7 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 
 fn change{nb:nat}{n:nat}(
     b: !BufN(nb),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     cache: !GlyphPositionCache(n),
     query: GposPairView,
     first: GlyphNode(n),

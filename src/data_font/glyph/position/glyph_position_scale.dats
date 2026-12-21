@@ -79,18 +79,5 @@ in
     glyph_position_checked(llint_add(rounded(numerator, units), device))
 end
 
-implement glyph_position_coordinate(units, ppem, design, pixels) = let
-    val u = llint_of_any_int(units)
-    and p = llint_of_any_int(ppem)
-in
-    if u < 16LL then
-        @{status = PositionDomain(), value = 0}
-    else if u > 16384LL then
-        @{status = PositionDomain(), value = 0}
-    else if p < 1LL then
-        @{status = PositionDomain(), value = 0}
-    else if p > 65535LL then
-        @{status = PositionDomain(), value = 0}
-    else
-        scaled(u, p, design, pixels)
-end
+implement glyph_position_coordinate(units, ppem, design, pixels) =
+    scaled(g1int2int_int_llint(units), g1int2int_int_llint(ppem), design, pixels)

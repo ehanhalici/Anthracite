@@ -24,7 +24,7 @@ fn mark{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     node: GlyphNode(n),
     p: GlyphMarkParent,

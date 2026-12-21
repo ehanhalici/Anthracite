@@ -26,7 +26,7 @@ implement ot_adjustment_sample_at(b, a, ppem) =
 implement ot_adjustment_sample_n(b, a, ppem) =
     case+ a.kind of
     | AdjustmentAbsent() => resolved(0)
-    | AdjustmentDevice() => resolved(ot_device_pixels_n(b, a.device, ppem))
+    | AdjustmentDevice() => resolved(ot_device_pixels_at(b, a.device, ppem))
     | AdjustmentVariation() => variation(a)
 
 implement ot_adjustment_sample{p}(b, a, ppem) = let

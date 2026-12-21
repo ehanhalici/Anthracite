@@ -19,13 +19,16 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
 fn header_sized{r:nat}(rest: int(r), count: natLte(65535)):<1> bool =
     ieq(rest % 2, 0) andalso ieq(rest / 2, count)
 
+(* A normalized axis coordinate, an F2Dot14 word. *)
+typedef AxisCoord = [v:int | ~32768 <= v; v <= 32767] int(v)
+
 (* The word of an axis at offset 8 when the buffer is exactly a header plus one word per axis,
    else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. *)
 fn axis_word{k,a:nat | a <= 65535}(
     coords: !BufN(k),
     axis: int(a),
     count: natLte(65535)
-):<1> int = let
+):<1> AxisCoord = let
     val len = bufn_len(coords)
     val at0 = 2 * axis
     val at8 = 8 + 2 * axis
@@ -43,7 +46,11 @@ in
         0
 end
 
-fn axis_coord{k,a:nat | a <= 65535}(coords: !BufN(k), axis: int(a), count: natLte(65535)):<1> int =
+fn axis_coord{k,a:nat | a <= 65535}(
+    coords: !BufN(k),
+    axis: int(a),
+    count: natLte(65535)
+):<1> AxisCoord =
     if ilt(axis, count) then
         axis_word(coords, axis, count)
     else

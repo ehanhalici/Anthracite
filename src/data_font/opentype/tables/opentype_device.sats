@@ -11,14 +11,8 @@ fun ot_device_pixels(
     device: OtDeviceInfo,
     ppem: int
 ):<1> [d:int | d >= ~128; d <= 127] int(d)
-(* The same over the indexed image: the stored descriptor is bound to it once per query. *)
-fun ot_device_pixels_n{n:nat}(
-    b: !BufN(n),
-    device: OtDeviceInfo,
-    ppem: int
-):<1> [d:int | d >= ~128; d <= 127] int(d)
-(* The same for a ppem that carries its index (the face for typed callers); the plain faces lift
-   theirs at the entry. *)
+(* The same over the indexed image, for a ppem that carries its index: the stored descriptor is
+   bound to the image once per query. The plain face above lifts its ppem at the entry. *)
 fun ot_device_pixels_at{n:nat}{p:int}(
     b: !BufN(n),
     device: OtDeviceInfo,

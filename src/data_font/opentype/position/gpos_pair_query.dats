@@ -82,7 +82,7 @@ fn query{nb,m:nat | m <= nb}(
     case+ table of
     | PairGlyphsAt(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)
     | PairClassesAt(info, cache) => let
-            val c = ot_coverage_index_bound{nb,m}(b, info.coverage, first)
+            val c = ot_coverage_index_bound_at{nb,m}(b, info.coverage, first)
         in
             if not(c.found) then
                 gpos_pair_missing()
@@ -90,7 +90,7 @@ fn query{nb,m:nat | m <= nb}(
                 classes(cache, class_index{nb,m}(b, info, first, second), info.formats.progress)
         end
     | PairNoOpClassesAt(info) => let
-            val c = ot_coverage_index_bound{nb,m}(b, info.coverage, first)
+            val c = ot_coverage_index_bound_at{nb,m}(b, info.coverage, first)
         in
             if not(c.found) then
                 gpos_pair_missing()

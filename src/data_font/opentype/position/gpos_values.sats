@@ -21,7 +21,11 @@ fun ot_adjustment_parse_n{n,o,l,r,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
 ):<1> OtAdjustmentRead
 fun ot_adjustment_sample{p:int}(b: !Buf, value: OtAdjustment, ppem: int(p)):<1> OtPixelSample
 (* The glyph positioning callers (outside this module) hold the ppem as a plain int. *)
-fun ot_adjustment_sample_n{nb:nat}(b: !BufN(nb), value: OtAdjustment, ppem: int):<1> OtPixelSample
+fun ot_adjustment_sample_n{nb:nat}(
+    b: !BufN(nb),
+    value: OtAdjustment,
+    ppem: natLte(65535)
+):<1> OtPixelSample
 (* The same for a ppem that carries its index (the face for typed callers). *)
 fun ot_adjustment_sample_at{nb:nat}{p:int}(
     b: !BufN(nb),

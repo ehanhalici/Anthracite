@@ -77,10 +77,6 @@ implement ot_coverage_index_bound_at{n,m}(b, c, gid) =
     | OtList() => list_index(b, c.span, c.head, c.list, gid, 0, c.list)
     | OtRanges() => range_index(b, c.span, c.head, c.ranges, gid, 0, c.ranges)
 
-(* The face for callers whose glyph carries no index: it is lifted at this entry. *)
-implement ot_coverage_index_bound{n,m}(b, c, glyph) =
-    ot_coverage_index_bound_at{n,m}(b, c, airlock_int(glyph))
-
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
    is the validated running total. A row of a range that a font states past the total is a miss,
    never an index of a table: the rows are bytes of the image, which the type cannot bound. *)
@@ -92,10 +88,7 @@ fn slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)):<> OtSlotOf(
     else
         OT_SLOT_MISS
 
-implement ot_coverage_slot_bound{n,m}{t}(b, c, gid) =
-    slot_of_bound{m,t}(ot_coverage_index_bound{n,m}(b, c, gid), c)
-
-implement ot_coverage_slot_bound_at{n,m}{t}{g}(b, c, gid) =
+implement ot_coverage_slot_bound{n,m}{t}{g}(b, c, gid) =
     slot_of_bound{m,t}(ot_coverage_index_bound_at{n,m}(b, c, gid), c)
 
 implement ot_coverage_vacant{m}() =

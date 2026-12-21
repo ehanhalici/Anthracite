@@ -24,7 +24,12 @@ fun glyph_position_direction(positioned: !GlyphPositioned(1)):<> GlyphPositionDi
 fun glyph_position_meta{phase:int}(positioned: !GlyphPositioned(phase)):<> GlyphRunMeta
 fun glyph_position_query{phase:int}(positioned: !GlyphPositioned(phase), node: int):<1> GlyphView
 fun glyph_position_dispose{phase:int}(positioned: GlyphPositioned(phase)):<1> void
-fun glyph_position_coordinate(units: int, ppem: int, design: int, pixels: int):<1> GlyphCoordinate
+fun glyph_position_coordinate(
+    units: GlyphUnits,
+    ppem: GlyphPpem,
+    design: int,
+    pixels: int
+):<1> GlyphCoordinate
 (* Horizontal logical order; direction controls advance reconciliation, not
    lookup flags. An invalid attachment graph/overflow returns the exact owner. *)
 fun glyph_position_finish(

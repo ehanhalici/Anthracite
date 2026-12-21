@@ -9,7 +9,7 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,

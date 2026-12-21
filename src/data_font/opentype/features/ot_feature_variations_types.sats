@@ -4,8 +4,8 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 
 typedef OtConditionFormat1 = @{
     axisIndex = natLte(65535),
-    filterMin = int,
-    filterMax = int
+    filterMin = [v:int | ~32768 <= v; v <= 32767] int(v),
+    filterMax = [v:int | ~32768 <= v; v <= 32767] int(v)
 }
 
 typedef OtConditionSetInfo = @{

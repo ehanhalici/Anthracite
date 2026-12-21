@@ -1,5 +1,6 @@
 (* Test holder of a bound mark-to-ligature table (see gpos_test_single.hats). *)
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -57,6 +58,8 @@ fun test_mark_ligature_query_bound{nb,m:nat}(
 ): GposMarkLigatureView = let
     val g0 = ot_glyph_domain_of(mark)
     val g1 = ot_glyph_domain_of(target)
+    val c = airlock_int(component)
+    val k = (if c < 0 then ~1 else c): [r:int | r >= ~1] int(r)
 in
     if not(ieq(g0, mark) andalso ieq(g1, target)) then
         @{
@@ -67,7 +70,7 @@ in
             components = 0
         }
     else if m <= bufn_capacity(b) then
-        gpos_mark_ligature_query_bound(b, t, g0, g1, component)
+        gpos_mark_ligature_query_bound(b, t, g0, g1, k)
     else
         @{
             matched = false,

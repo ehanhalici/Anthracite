@@ -53,7 +53,7 @@ fun glyph_position_mark_matrix_step{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n),
     parent: GlyphLinkId
@@ -63,7 +63,7 @@ fun glyph_position_mark_ligature_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     t: !GposMarkLigatureOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n),
     parent: GlyphLinkId

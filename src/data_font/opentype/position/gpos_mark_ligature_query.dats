@@ -80,12 +80,11 @@ in
     in
         if t.found then let
             val group = gpos_ligature_groups_get(groups, t.at)
-            val k = int_of_llint(llint_of_any_int(component))
             val components = group.components
         in
-            if k < 0 then
+            if component < 0 then
                 missing()
-            else if k >= components then
+            else if component >= components then
                 missing()
             else let
                 val array = info.markArray
@@ -97,7 +96,7 @@ in
                     s.at,
                     class,
                     components,
-                    anchor_row(group.start, k, info.classes, class)
+                    anchor_row(group.start, component, info.classes, class)
                 )
             end
         end else

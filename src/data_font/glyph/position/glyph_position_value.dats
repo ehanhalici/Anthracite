@@ -15,8 +15,8 @@ staload "data_font/opentype/position/gpos_values.sats"
 
 fn field{nb:nat}(
     b: !BufN(nb),
-    units: int,
-    ppem: int,
+    units: GlyphUnits,
+    ppem: GlyphPpem,
     design: int,
     device: OtAdjustment,
     old: int

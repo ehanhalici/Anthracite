@@ -24,7 +24,7 @@ fn count_edge{c1,c2,lk,k,t:nat | 4 * lk <= c1; 4 * lk <= c2; k < lk; t <= OT_WOR
     counts: !BufN(c1),
     seen: !BufN(c2),
     lookup: int(k),
-    stamp: int,
+    stamp: [s:pos | s <= 65536] int(s),
     total: int(t)
 ):<!wrt> EdgeTotal =
     if total >= OT_WORK_BUDGET then

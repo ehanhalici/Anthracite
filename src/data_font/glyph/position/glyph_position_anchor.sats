@@ -14,18 +14,18 @@ typedef GlyphAnchorOffset = @{
    A future hinted rasterizer must supply contour-point anchor resolution. *)
 fun glyph_position_anchor_delta{nb:nat}(
     b: !BufN(nb),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     mark: OtAnchorInfo,
     target: OtAnchorInfo
 ):<1> GlyphAnchorOffset
 fun glyph_position_anchor_sample{nb:nat}(
     b: !BufN(nb),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     anchor: OtAnchorInfo
 ):<1> GlyphAnchorOffset
 fun glyph_position_anchor_attach{nb:nat}{n:nat}(
     b: !BufN(nb),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     cache: !GlyphPositionCache(n),
     cross: GlyphCoordinate,
     node: GlyphNode(n),

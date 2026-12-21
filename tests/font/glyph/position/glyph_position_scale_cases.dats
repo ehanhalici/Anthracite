@@ -13,7 +13,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 
-fun sample(units: int, ppem: int, design: int, pixels: int, want: int): Nat = let
+fun sample(units: GlyphUnits, ppem: GlyphPpem, design: int, pixels: int, want: int): Nat = let
     val v = glyph_position_coordinate(units, ppem, design, pixels)
 in
     if glyph_position_ready(v.status) andalso ieq(v.value, want) then

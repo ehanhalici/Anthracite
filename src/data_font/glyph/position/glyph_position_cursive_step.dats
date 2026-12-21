@@ -21,7 +21,7 @@ fn apply{nb:nat}{n:nat}(
     b: !BufN(nb),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     f: OtLookupFlags,
     d: GlyphPositionDirection,

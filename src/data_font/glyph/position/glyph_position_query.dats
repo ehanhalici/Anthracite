@@ -13,8 +13,8 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 
 implement glyph_position_scale(p) =
     case+ p of
-    | PositionAccumulating(run, scale) => scale
-    | PositionFrozen(run, scale, d) => scale
+    | PositionAccumulating(run, s) => @{units = s.units, xPpem = s.xPpem, yPpem = s.yPpem}
+    | PositionFrozen(run, s, d) => @{units = s.units, xPpem = s.xPpem, yPpem = s.yPpem}
 
 implement glyph_position_meta(p) =
     case+ p of

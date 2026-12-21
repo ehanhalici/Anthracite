@@ -16,7 +16,7 @@ fun glyph_position_pair_apply{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposPairsOf(m),
     s: !GlyphStorage(n),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     cache: !GlyphPositionCache(n),
     first: GlyphNode(n),
     second: GlyphNode(n),

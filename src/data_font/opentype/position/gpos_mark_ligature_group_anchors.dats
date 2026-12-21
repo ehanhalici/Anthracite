@@ -6,7 +6,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/saturating.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -92,9 +91,8 @@ end
 (* Per group: no allocation. *)
 implement gpos_ligature_group_anchors{bn,n,i}(b, group, cache) = bound(b, group, cache)
 
-(* The running total is held to the int range (foundation/saturating.hats). *)
 implement gpos_ligature_group_row(span, components, anchors, total) =
     @{
         group = @{span = span, components = components, start = total, anchors = anchors},
-        next = saturating_sum(total, anchors)
+        next = total + anchors
     }

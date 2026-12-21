@@ -23,7 +23,7 @@ fn based{nb:nat}{m:nat | m <= nb}{n:nat}(
     t: !GposMarkLigatureOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     node: GlyphNode(n),
     parent: GlyphNode(n)

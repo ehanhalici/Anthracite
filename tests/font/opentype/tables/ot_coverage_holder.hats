@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
@@ -13,5 +14,5 @@ in
         in
             OT_INDEX_MISS
         end
-    | ~Some_vt(bound) => ot_coverage_index_bound{n,m}(b, bound, glyph)
+    | ~Some_vt(bound) => ot_coverage_index_bound_at{n,m}(b, bound, airlock_int(glyph))
 end

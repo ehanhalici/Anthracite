@@ -24,7 +24,7 @@ fun glyph_position_schedule_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{sq:nat}{gm:na
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     d: GlyphPositionDirection,
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),

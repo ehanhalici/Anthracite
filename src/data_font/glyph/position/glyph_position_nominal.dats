@@ -16,7 +16,7 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 fn nominal{nb:nat}{im:nat | im <= nb}(
     b: !BufN(nb),
     info: SfntInfoOf(im),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     core: &GlyphCore
 ):<1> GlyphPositionChange = let
     val metrics = sfnt_metrics_n(b, info, core.glyph)
@@ -34,7 +34,7 @@ fun walk{nb:nat}{im:nat | im <= nb}{n,k:nat} .<k>. (
     left: int(k),
     b: !BufN(nb),
     info: SfntInfoOf(im),
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     cache: !GlyphPositionCache(n),

@@ -48,7 +48,7 @@ fun glyph_position_cursive_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     t: !GposCursiveOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    scale: GlyphScale,
+    scale: GlyphScaleIn,
     c: !GlyphPositionCache(n),
     f: OtLookupFlags,
     d: GlyphPositionDirection,

@@ -21,7 +21,7 @@ datavtype OtFeatureParams =
           sample = natLte(65535),
           named = natLte(65535),
           first = natLte(65535),
-          charCount = int
+          charCount = natLte(65535)
       }
     | ParamsOpaque
     | ParamsAbsent
