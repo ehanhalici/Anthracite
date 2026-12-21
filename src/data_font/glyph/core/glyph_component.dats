@@ -7,16 +7,17 @@ staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fn has(flags: int, mask: int):<1> bool = anth_bit(flags, mask) = 1
+fn has(flags: natLte(65535), mask: natLte(65535)):<1> bool = anth_bit(flags, mask) = 1
 
 (* An F2Dot14 word as FreeType's 16.16 transform entry: the word times 4. *)
 fn f214{c,at:nat | at + 2 <= c}(b: !BufN(c), at: int(at)):<> Fixed1616 = 4 * sfnt_s16(b, at)
 
 (* The bytes after the glyph index and the flags: two arguments (words or bytes) and the
    optional scale words. *)
-fn arg_bytes(flags: int):<1> [a:int | 2 <= a; a <= 4] int(a) = if has(flags, 1) then 4 else 2
+fn arg_bytes(flags: natLte(65535)):<1> [a:int | 2 <= a; a <= 4] int(a) =
+    if has(flags, 1) then 4 else 2
 
-fn matrix_size(flags: int):<1> [m:int | 0 <= m; m <= 8] int(m) =
+fn matrix_size(flags: natLte(65535)):<1> [m:int | 0 <= m; m <= 8] int(m) =
     if has(flags, 8) then
         2
     else if has(flags, 64) then
@@ -27,7 +28,7 @@ fn matrix_size(flags: int):<1> [m:int | 0 <= m; m <= 8] int(m) =
         0
 
 (* At most one of the three scale flags (one scale, x and y scales, the 2x2 matrix) may be set. *)
-fn matrix_flags_valid(flags: int):<1> bool = let
+fn matrix_flags_valid(flags: natLte(65535)):<1> bool = let
     val uniform = has(flags, 8)
     and xy = has(flags, 64)
     and full = has(flags, 128)
@@ -51,7 +52,7 @@ fn matrix_read{c,q,m:nat | q + m <= c; q + m <= SZ_MAX; m <= 8}(
     else
         @{xx = 65536, xy = 0, yx = 0, yy = 65536}
 
-fn scale_of_size(m: int):<> ComponentScale =
+fn scale_of_size(m: natLte(8)):<> ComponentScale =
     if m > 0 then
         ComponentScaled()
     else
@@ -62,7 +63,7 @@ datatype ArgumentSign =
       SignedArgument
     | UnsignedArgument
 
-fun argument_sign_of(flags: int):<1> ArgumentSign =
+fun argument_sign_of(flags: natLte(65535)):<1> ArgumentSign =
     if has(flags, 2) then
         SignedArgument()
     else
@@ -84,14 +85,14 @@ fn signed_byte(
     | SignedArgument() => if v >= 128 then v - 256 else v
     | UnsignedArgument() => v
 
-fn offset_mode_of(flags: int):<1> ComponentOffset =
+fn offset_mode_of(flags: natLte(65535)):<1> ComponentOffset =
     if has(flags, 2048) andalso not(has(flags, 4096)) then
         ScaledOffset()
     else
         UnscaledOffset()
 
 fn placement_of{a,c:int | ~32768 <= a; a <= 65535; ~32768 <= c; c <= 65535}(
-    flags: int,
+    flags: natLte(65535),
     arg1: int(a),
     arg2: int(c)
 ):<1> ComponentPlacement =
@@ -102,7 +103,7 @@ fn component_placement{c,at,a:nat | at + 4 + a <= c; at + 4 + a <= SZ_MAX; 2 <= 
     b: !BufN(c),
     at: int(at),
     a: int(a),
-    flags: int
+    flags: natLte(65535)
 ):<1> ComponentPlacement =
     if a = 4 then let
         val sign = argument_sign_of(flags)
@@ -136,7 +137,7 @@ fn component_record
     at: int(at),
     p: int(p),
     l: int(l),
-    flags: int,
+    flags: natLte(65535),
     gi: int(g),
     a: int(a),
     m: int(m)

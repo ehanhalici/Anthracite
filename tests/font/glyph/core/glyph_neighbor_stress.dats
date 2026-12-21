@@ -24,7 +24,7 @@ fun glyph_neighbor_t_bound{phase:int}{nb:nat}(
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
     set: int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ): GlyphNeighbor = let
     val len_ = bufn_capacity(b)
@@ -47,7 +47,7 @@ fun glyph_neighbor_t{phase:int}(
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
     set: int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ): GlyphNeighbor = let
     val () = buf_index_borrow(b)

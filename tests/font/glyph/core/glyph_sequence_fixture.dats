@@ -98,7 +98,7 @@ implement seq_test_nominal(glyphs, input, count, errors) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), count * 2, n) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), n * 2, n) of
         | ~GlyphRunRejected(status) => seq_run_failed()
         | ~GlyphRunCreated(run) =>
             glyph_run_substitute(append(n, run, ot_fixture_glyph(input), 0, errors))

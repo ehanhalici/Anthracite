@@ -47,26 +47,22 @@ end
 
 implement glyph_storage_node(s, node) = let
     val+ GlyphStorage(count, core, links, positions) = s
-    val k = airlock_int(node)
 in
-    if k < 0 then
+    if node < 0 then
         @{found = false, at = 0}
-    else if k < count then
-        @{found = true, at = k}
+    else if node < count then
+        @{found = true, at = node}
     else
         @{found = false, at = 0}
 end
 
-implement glyph_storage_link(s, id) = let
-    val k = airlock_int(id)
-in
-    if k = ~1 then
+implement glyph_storage_link(s, id) =
+    if id < 0 then
         @{at = false, done = true, node = 0}
     else
-        case+ glyph_storage_node(s, k) of
+        case+ glyph_storage_node(s, id) of
         | @{found = false, at = _} => @{at = false, done = false, node = 0}
         | @{found = true, at = at} => @{at = true, done = false, node = at}
-end
 
 (* The target is at least as large, so every stored link of the source is also a valid link of the target. *)
 fn widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)):<> GlyphStoredLinks(m) =

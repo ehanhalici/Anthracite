@@ -90,7 +90,7 @@ implement glyph_context_arena_rebase_step(
     val row = glyph_context_arena_row(arena, id)
     val node = row.value
 in
-    if not(row.found) orelse ilt(node, 0) orelse ige(node, meta.used) then
+    if not(row.found) orelse ige(node, meta.used) then
         @{status = GlyphPassReference(), previous = previous, chain = chain}
     else let
         val stored = glyph_storage_node(s, node)

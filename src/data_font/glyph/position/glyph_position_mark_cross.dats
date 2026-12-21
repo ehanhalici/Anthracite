@@ -21,7 +21,7 @@ fun walk{n,k:nat | k <= SZ_MAX} .<k>. (
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     c: !GlyphPositionCache(n),
-    node: int,
+    node: GlyphLinkId,
     sum: GlyphWalkSum(k)
 ):<1> GlyphCoordinate =
     if left = 0 then

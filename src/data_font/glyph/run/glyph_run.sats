@@ -6,7 +6,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 fun glyph_run_make{c:nat}(
     font: int,
     glyphs: natLte(65535),
-    sourceLength: int,
+    sourceLength: Nat,
     capacity: int(c)
 ):<1> GlyphRunCreated
 fun glyph_run_reserve{phase:int}(run: GlyphRun(phase), capacity: int):<1> GlyphRunEdit(phase)
@@ -21,12 +21,16 @@ fun glyph_run_dispose{phase:int}(run: GlyphRun(phase)):<1> void
 (* A lookup transaction may stage structural mutations in a private copy.
    The caller accounts for both live column sets before calling this helper. *)
 fun glyph_run_clone{phase:int}(run: !GlyphRun(phase)):<1> GlyphRun(phase)
-fun glyph_run_single(run: GlyphRun(1), node: int, glyph: natLte(65535)):<1> GlyphRunEdit(1)
+fun glyph_run_single{i:int}(
+    run: GlyphRun(1),
+    node: int(i),
+    glyph: natLte(65535)
+):<1> GlyphRunEdit(1)
 (* Output is a uint32 glyph-ID slice. All outputs and capacity are checked
    before mutation; a rejected operation returns the unchanged linear run. *)
 fun glyph_run_multiple{c:nat}{k:int}(
     run: GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     output: !BufN(c),
     count: int(k)
 ):<1> GlyphRunEdit(1)
@@ -38,6 +42,18 @@ fun glyph_run_ligate{c:nat}{k:int}(
     count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphRunEdit(1)
-fun glyph_run_bind_mark(run: GlyphRun(1), node: int, owner: int, component: I32):<1> GlyphRunEdit(1)
-fun glyph_run_mark_association{phase:int}(run: !GlyphRun(phase), node: int):<1> GlyphAssociationView
-fun glyph_run_set_position(run: GlyphRun(2), node: int, position: GlyphPosition):<1> GlyphRunEdit(2)
+fun glyph_run_bind_mark(
+    run: GlyphRun(1),
+    node: GlyphLinkId,
+    owner: GlyphLinkId,
+    component: Nat
+):<1> GlyphRunEdit(1)
+fun glyph_run_mark_association{phase:int}(
+    run: !GlyphRun(phase),
+    node: GlyphLinkId
+):<1> GlyphAssociationView
+fun glyph_run_set_position(
+    run: GlyphRun(2),
+    node: GlyphLinkId,
+    position: GlyphPosition
+):<1> GlyphRunEdit(2)

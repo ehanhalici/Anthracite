@@ -24,7 +24,7 @@ fun glyph_neighbor_t_bound{phase:int}{nb:nat}(
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
     set: int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ): GlyphNeighbor = let
     val len_ = bufn_capacity(b)
@@ -47,7 +47,7 @@ fun glyph_neighbor_t{phase:int}(
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
     set: int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ): GlyphNeighbor = let
     val () = buf_index_borrow(b)
@@ -57,7 +57,7 @@ in
     r
 end
 
-fun expect(v: GlyphNeighbor, node: int, glyph: int): Nat =
+fun expect(v: GlyphNeighbor, node: GlyphLinkId, glyph: int): Nat =
     case+ v.status of
     | NeighborFound() =>
         if ieq(v.node, node) andalso ieq(v.core.glyph, glyph) then
@@ -82,9 +82,9 @@ fun one(
     m: !GlyphMetadata,
     run: !GlyphRun(1),
     raw: Int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel,
-    found: int,
+    found: GlyphLinkId,
     glyph: int
 ): Nat =
     case+ ot_lookup_flags_of(raw) of
@@ -96,7 +96,7 @@ fun end_at(
     m: !GlyphMetadata,
     run: !GlyphRun(1),
     raw: Int,
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ): Nat =
     case+ ot_lookup_flags_of(raw) of

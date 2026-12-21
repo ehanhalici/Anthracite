@@ -45,7 +45,7 @@ fn applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    l: int,
+    l: natLte(65535),
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,

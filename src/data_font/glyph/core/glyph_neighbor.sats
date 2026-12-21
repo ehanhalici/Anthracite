@@ -14,6 +14,6 @@ fun glyph_neighbor{nb:nat}{phase:int}{gm:nat | gm <= nb}(
     run: !GlyphRun(phase),
     flags: OtLookupFlags,
     set: natLte(65535),
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ):<1> GlyphNeighbor

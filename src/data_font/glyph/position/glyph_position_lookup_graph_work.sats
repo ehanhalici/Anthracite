@@ -17,7 +17,7 @@ staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 
 fun glyph_position_lookup_graph_empty():<> GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_enter(
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<> GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_frame(
@@ -34,7 +34,7 @@ fun glyph_position_lookup_graph_action{i:nat | i < 65535}(
 ):<> GlyphPositionLookupGraphFrame
 (* The one gate of a plain index (a lookup id, a sequence, a depth) below a proven bound n: the index, or ~1
    when it is negative or not below n. *)
-fun glyph_position_index_below{n:nat}(n: int(n), index: int):<> [k:int | ~1 <= k; k < n] int(k)
+fun glyph_position_index_below{n:nat}(n: int(n), index: Nat):<> [k:int | ~1 <= k; k < n] int(k)
 (* The stack starts with min(maximum, 64) frames. *)
 fun glyph_position_lookup_graph_stack_make{m:pos}(maximum: int(m)):<1> GlyphPositionLookupGraphStack
 
@@ -42,27 +42,27 @@ fun glyph_position_lookup_graph_stack_make{m:pos}(maximum: int(m)):<1> GlyphPosi
    nested lookup step) and set false; nothing is read or written then. *)
 fun glyph_position_lookup_graph_stack_get(
     stack: !GlyphPositionLookupGraphStack,
-    index: int
+    index: Nat
 ):<> GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_set(
     stack: !GlyphPositionLookupGraphStack,
-    index: int,
+    index: Nat,
     value: GlyphPositionLookupGraphFrame
 ):<!wrt> bool
 fun glyph_position_lookup_graph_stack_dispose(stack: GlyphPositionLookupGraphStack):<1> void
 fun glyph_position_lookup_graph_stack_reserve(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
-    needed: Int
+    needed: Nat
 ):<1> GlyphPositionStatus
 fun glyph_position_lookup_graph_capacity(
-    lookups: int,
+    lookups: Nat,
     meta: &GlyphRunMeta,
     limits: OtContextLimits
 ):<1> GlyphPositionLookupGraphCapacity
 fun glyph_position_lookup_graph_map_make{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
     lookups: int(l),
     used: int(w),
-    cells: int
+    cells: Nat
 ):<1> GlyphPositionLookupGraphMap
 fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap):<1> void
 fun glyph_position_lookup_graph_map_build{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
@@ -75,20 +75,20 @@ fun glyph_position_lookup_graph_map_build{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:n
 ):<1> GlyphPositionStatus
 fun glyph_position_lookup_graph_map_node(
     map: !GlyphPositionLookupGraphMap,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId,
-    sequence: int
+    sequence: Nat
 ):<> GlyphLinkId
 (* Mark (lookup,node) active: false when it is outside the map or already active (a cycle). *)
 fun glyph_position_lookup_graph_map_enter(
     map: !GlyphPositionLookupGraphMap,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<!wrt> bool
 (* Clear the mark: false when (lookup,node) is outside the map. *)
 fun glyph_position_lookup_graph_map_leave(
     map: !GlyphPositionLookupGraphMap,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<!wrt> bool
 
@@ -159,7 +159,7 @@ fun glyph_position_lookup_graph_step{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | 
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
@@ -214,7 +214,7 @@ fun glyph_position_lookup_graph_nested{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat 
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId,
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
@@ -232,7 +232,7 @@ fun glyph_position_lookup_graph_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | 
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    lookup: int,
+    lookup: natLte(65535),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,

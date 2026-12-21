@@ -5,14 +5,14 @@ fun ids{q,l:nat | l <= q} .<l>. (
     left: int(l),
     s: !OtShapeSchedule(1, q),
     count: int(q),
-    total: int
+    total: Nat
 ):<1> bool =
     if left = 0 then
         true
     else let
         val row = ot_shape_schedule_at(s, count - left)
     in
-        if ilt(row.lookup, 0) orelse ige(row.lookup, total) then
+        if ige(row.lookup, total) then
             false
         else
             ids(left - 1, s, count, total)

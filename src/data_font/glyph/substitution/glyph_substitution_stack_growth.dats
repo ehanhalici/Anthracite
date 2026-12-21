@@ -52,9 +52,7 @@ end
 implement glyph_substitution_stack_reserve(stack, needed) = let
     val+ GlyphSubstitutionStack(rows, n, maximum) = stack
 in
-    if needed < 0 then
-        GlyphPassCapacity()
-    else if needed > maximum then
+    if needed > maximum then
         GlyphPassCapacity()
     else if needed <= n then
         GlyphPassApplied()

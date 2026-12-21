@@ -46,7 +46,7 @@ fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | g
     selection: GlyphSelection,
     first: GlyphNode(n),
     node: GlyphLink(n),
-    maximum: int,
+    maximum: Nat,
     glyphs: !BufN(c),
     nodes: !BufN(c),
     slots: int(q),

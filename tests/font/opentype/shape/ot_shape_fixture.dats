@@ -90,7 +90,7 @@ implement shape_test_schedule(b, m, required) =
         end
 
 fun stamp{n:nat}(storage: !GlyphStorage(n), node: int, mask: uint): void =
-    case+ glyph_storage_node(storage, node) of
+    case+ glyph_storage_node(storage, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => let
             var c: GlyphCore = glyph_storage_core(storage, at)

@@ -1,3 +1,4 @@
+staload "data_font/glyph/run/glyph_run_types.sats"
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -23,7 +24,7 @@ datavtype GlyphSubstitutionWorkspace =
         BufN(c),
         BufN(d),
         int(q),
-        int
+        Nat
     )
 
 datavtype GlyphSubstitutionWorkspaceRead =
@@ -44,7 +45,7 @@ typedef GlyphSubstitutionEvent = @{
     kind = GlyphSubstitutionEventKind,
     depth = Sz,
     status = GlyphPassStatus,
-    next = int,
+    next = GlyphLinkId,
     matched = bool
 }
 

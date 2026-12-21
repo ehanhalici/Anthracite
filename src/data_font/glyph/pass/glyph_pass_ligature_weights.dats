@@ -14,14 +14,14 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun components(core: &GlyphCore):<!ntm> int =
+fun components(core: &GlyphCore):<!ntm> GlyphComponents =
     case+ core.association of
     | LigatureOwner() => core.components
     | Unassociated() => 1
     | LigatureMark() => 1
     | LigatureForward() => 1
 
-fn weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: int):<1> int =
+fn weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: Nat):<1> GlyphComponents =
     if ieq(i, 0) then
         components(core)
     else let

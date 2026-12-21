@@ -9,7 +9,7 @@ fn pushed{i:nat | i < 65535}(
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     index: int(i),
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<!wrt> GlyphPositionLookupGraphEvent =
     if not(glyph_position_lookup_graph_stack_set(
@@ -38,7 +38,7 @@ fn push{i:nat | i < 65535}(
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     index: int(i),
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<1> GlyphPositionLookupGraphEvent =
     if node < 0 then

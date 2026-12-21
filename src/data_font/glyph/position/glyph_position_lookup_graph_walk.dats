@@ -25,7 +25,7 @@ fun walk
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId,
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,

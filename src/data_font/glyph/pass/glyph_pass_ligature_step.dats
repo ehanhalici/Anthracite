@@ -181,7 +181,7 @@ fn prepared
     set: natLte(65535),
     selection: GlyphSelection,
     node: GlyphNode(n),
-    maximum: int,
+    maximum: Nat,
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),

@@ -15,7 +15,7 @@ end
 
 fn write{s:pos | s <= OT_WORK_MAX}(
     arena: &GlyphContextArena >> GlyphContextArena,
-    node: int,
+    node: GlyphLinkId,
     steps: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextSlot = let

@@ -4,7 +4,7 @@ fun append{n:nat} .<n>. (
     left: int(n),
     arena: &GlyphContextArena >> GlyphContextArena,
     chain: GlyphContextChain,
-    node: int,
+    node: Nat,
     remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead =
     if left = 0 then

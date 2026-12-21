@@ -1,7 +1,7 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 
 (* The node of the step with left still to take is count - left: the window is read in order. *)
-fun capture{c,l:nat | l <= c; c <= SZ_MAX} .<l>. (
+fun capture{c,l:nat | l <= c; c <= 65535} .<l>. (
     left: int(l),
     count: int(c),
     arena: &GlyphContextArena >> GlyphContextArena,

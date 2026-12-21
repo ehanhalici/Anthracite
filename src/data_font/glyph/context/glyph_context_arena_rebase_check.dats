@@ -9,16 +9,14 @@ fn unnamed():<> GlyphContextChainCount = @{valid = false, count = 0}
    slots. *)
 implement glyph_context_arena_chain_count(arena, chain) = let
     val+ GlyphContextArena(rows, used, maximum) = arena
-    val k = airlock_int(chain.count)
+    val k = chain.count
 in
     if k = 0 then (
         if chain.head = ~1 andalso chain.tail = ~1 then
             @{valid = true, count = 0}
         else
             unnamed()
-    ) else if k <= 0 then
-        unnamed()
-    else if k <= used
+    ) else if k <= used
         andalso glyph_context_arena_valid(arena, chain.head)
         andalso glyph_context_arena_valid(arena, chain.tail)
     then
@@ -31,7 +29,7 @@ fun check{n,k:nat} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: I32,
+    node: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphPassStatus =
     if left = 0 then
@@ -63,9 +61,7 @@ fn insertion_range{n,a:nat}(
     var meta: GlyphRunMeta = meta0
     val first = insertion.first
 in
-    if first < 0 then
-        GlyphPassReference()
-    else if first > meta.used then
+    if first > meta.used then
         GlyphPassReference()
     else if added > meta.used - first then
         GlyphPassReference()

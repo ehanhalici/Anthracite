@@ -27,7 +27,7 @@ fun glyph_substitution_actions{nb:nat}(
     run: !GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     depth: Sz,
-    generation: int,
+    generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent
 (* The frame at depth of the workspace stack. *)
@@ -37,7 +37,7 @@ fun glyph_substitution_frame_at(
 ):<> GlyphSubstitutionFrame
 fun glyph_substitution_next(
     run: !GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextNode
 fun glyph_substitution_ready(status: GlyphPassStatus):<> bool
@@ -50,7 +50,7 @@ fun glyph_substitution_validate_graph{im,en,gm:nat}(
 ):<1> GlyphPassStatus
 fun glyph_substitution_traversal{im,en:nat}(
     entries: !OtSubstitutionGraphEntries(im, en, en),
-    lookup: int
+    lookup: natLte(65535)
 ):<1> GlyphSubstitutionTraversal
 fun glyph_substitution_capacity(
     run: !GlyphRun(1),
@@ -67,7 +67,11 @@ fun glyph_substitution_workspace_reset(
 ):<1> void
 fun glyph_substitution_event_fault(status: GlyphPassStatus):<> GlyphSubstitutionEvent
 fun glyph_substitution_event_continue(depth: Sz):<> GlyphSubstitutionEvent
-fun glyph_substitution_event_done(depth: Sz, next: int, matched: bool):<> GlyphSubstitutionEvent
+fun glyph_substitution_event_done(
+    depth: Sz,
+    next: GlyphLinkId,
+    matched: bool
+):<> GlyphSubstitutionEvent
 fun glyph_substitution_transition{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -84,8 +88,8 @@ fun glyph_substitution_nested{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
-    lookup: int,
-    node: int,
+    lookup: natLte(65535),
+    node: GlyphLinkId,
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     generation: &Sz >> Sz,
@@ -96,7 +100,7 @@ fun glyph_substitution_walk{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
-    lookup: int,
+    lookup: natLte(65535),
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     remaining: &WorkLeft >> WorkLeft

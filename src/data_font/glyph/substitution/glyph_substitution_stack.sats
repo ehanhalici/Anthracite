@@ -7,9 +7,9 @@ staload "data_font/glyph/context/glyph_context_arena_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
 fun glyph_substitution_frame_enter(
-    lookup: int,
-    node: int,
-    generation: int
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz
 ):<> GlyphSubstitutionFrame
 fun glyph_substitution_frame_empty():<> GlyphSubstitutionFrame
 fun glyph_substitution_frame_missing():<> GlyphSubstitutionFrame
@@ -28,23 +28,23 @@ fun glyph_substitution_frame_chain(
     old: GlyphSubstitutionFrame,
     chain: GlyphContextChain
 ):<> GlyphSubstitutionFrame
-fun glyph_substitution_stack_make(maximum: Int):<1> GlyphSubstitutionStack
+fun glyph_substitution_stack_make(maximum: Nat):<1> GlyphSubstitutionStack
 fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack):<1> void
 
 (* A depth outside the stack is reported: get answers the SubstitutionMissing frame and set false; nothing is
    read or written then. *)
 fun glyph_substitution_stack_get(
     stack: !GlyphSubstitutionStack,
-    index: int
+    index: Nat
 ):<> GlyphSubstitutionFrame
 fun glyph_substitution_stack_set(
     stack: !GlyphSubstitutionStack,
-    index: int,
+    index: Nat,
     frame: GlyphSubstitutionFrame
 ):<!wrt> bool
 fun glyph_substitution_stack_reserve(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
-    needed: Int
+    needed: Nat
 ):<1> GlyphPassStatus
 (* A repeated active key is a no-progress recursive cycle. A real GSUB edit
    changes generation, allowing a recursive lookup to examine its new text. The depth is the
@@ -52,9 +52,9 @@ fun glyph_substitution_stack_reserve(
 fun glyph_substitution_stack_cycle(
     stack: !GlyphSubstitutionStack,
     depth: Sz,
-    lookup: int,
-    node: int,
-    generation: int,
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphPassStatus
 fun glyph_substitution_stack_rebase(

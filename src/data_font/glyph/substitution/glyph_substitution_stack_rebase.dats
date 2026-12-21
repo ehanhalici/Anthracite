@@ -2,7 +2,7 @@
 
 fn chained(
     stack: !GlyphSubstitutionStack,
-    index: int,
+    index: Nat,
     frame: GlyphSubstitutionFrame,
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
@@ -25,7 +25,7 @@ end
 
 fn rebase(
     stack: !GlyphSubstitutionStack,
-    index: int,
+    index: Nat,
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,

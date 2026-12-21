@@ -52,9 +52,7 @@ end
 implement glyph_position_lookup_graph_stack_reserve(stack, needed) = let
     val+ GlyphPositionLookupGraphStack(rows, n, maximum) = stack
 in
-    if needed < 0 then
-        PositionCapacity()
-    else if needed > maximum then
+    if needed > maximum then
         PositionCapacity()
     else if needed <= n then
         PositionReady()

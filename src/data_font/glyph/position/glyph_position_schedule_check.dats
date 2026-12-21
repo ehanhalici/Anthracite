@@ -11,14 +11,14 @@ fun rows{q,n:nat | n <= q} .<n>. (
     left: int(n),
     count: int(q),
     s: !OtShapeSchedule(2, q),
-    total: int
+    total: Nat
 ):<1> bool =
     if left = 0 then
         true
     else let
         val row = ot_shape_schedule_at(s, count - left)
     in
-        if not(global(row.selection)) orelse ilt(row.lookup, 0) orelse ige(row.lookup, total) then
+        if not(global(row.selection)) orelse ige(row.lookup, total) then
             false
         else
             rows(left - 1, count, s, total)

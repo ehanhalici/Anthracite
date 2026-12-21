@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 
@@ -54,7 +55,7 @@ implement window_test_make(limits) =
 implement window_test_gather(b, m, run, o, node, w, remaining) = let
     val+ GlyphRun(phase, meta, storage) = run
 in
-    case+ glyph_storage_node(storage, node) of
+    case+ glyph_storage_node(storage, airlock_int(node)) of
     | @{found = false, at = _} => @{status = WindowReference(), start = 0, count = 0, input = 0}
     | @{found = true, at = at} => glyph_window_gather_t(b, m, storage, meta, o, at, w, remaining)
 end

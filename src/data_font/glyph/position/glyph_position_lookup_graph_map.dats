@@ -40,7 +40,7 @@ end
 fn sized{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
     lookups: int(l),
     used: int(w),
-    cells: int
+    cells: Nat
 ):<1> GlyphPositionLookupGraphMap = let
     prval pf = mul_make{l,w}()
     prval () = arith_mul_nat_bound{SZ_MAX,SZ_MAX}(pf)
@@ -94,7 +94,7 @@ fn sequenced{c,w,o,r,n:nat | o + w <= c; c <= I32_MAX; r < n; n <= w}{la:addr}(
     wd: int(w),
     r: int(r),
     n: int(n),
-    sequence: int
+    sequence: Nat
 ):<> GlyphLinkId = let
     val s = glyph_position_index_below(n - r, sequence)
 in
@@ -111,7 +111,7 @@ typedef Row(l:int) = [b:bool][k:int | (b && k >= 0 && k < l) || (~b && k == 0)] 
 }
 
 (* A plain lookup id into the rows: negative or past the last row is absent. *)
-fn row{l:nat}(l: int(l), lookup: int):<> Row(l) = let
+fn row{l:nat}(l: int(l), lookup: natLte(65535)):<> Row(l) = let
     val k = glyph_position_index_below(l, lookup)
 in
     if k >= 0 then
@@ -125,10 +125,10 @@ fn looked{l,w,c:nat | c <= I32_MAX}{la,lb,ld:addr}(
     ranks: !arrayptr(GraphRank(w), lb, c),
     counts: !arrayptr(GraphCount(w), ld, l),
     l: int(l),
-    lookup: int,
+    lookup: natLte(65535),
     w: int(w),
     n: GlyphLinkId,
-    sequence: int
+    sequence: Nat
 ):<> GlyphLinkId = let
     val r = row(l, lookup)
 in
@@ -178,7 +178,7 @@ fn celled{l,w,c:nat | c <= I32_MAX}{k,n:int | 0 <= k; k < l}(
 fn cell{l,w,c:nat | c <= I32_MAX}(
     pf: MUL(l, w, c) | l: int(l),
     w: int(w),
-    lookup: int,
+    lookup: natLte(65535),
     node: GlyphLinkId
 ):<> [i:int | i >= ~1; i < c] int(i) = let
     val r = row(l, lookup)

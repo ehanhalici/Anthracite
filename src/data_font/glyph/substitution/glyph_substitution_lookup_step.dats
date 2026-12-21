@@ -17,7 +17,7 @@ fn dispatch
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     output: &Buf >> Buf,
@@ -25,7 +25,7 @@ fn dispatch
     nodes: !BufN(c),
     weights: !BufN(d),
     slots: int(q),
-    maximum: int,
+    maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
     case+ e of
@@ -52,7 +52,7 @@ fn selected
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     output: &Buf >> Buf,
@@ -60,7 +60,7 @@ fn selected
     nodes: !BufN(c),
     weights: !BufN(d),
     slots: int(q),
-    maximum: int,
+    maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep = let
     val info = glyph_substitution_entry_info(e)
@@ -110,11 +110,7 @@ in
     end
 end
 
-implement glyph_substitution_index_below(count, index) = let
-    val l = airlock_int(index)
-in
-    if l < 0 then ~1 else if l >= count then ~1 else l
-end
+implement glyph_substitution_index_below(count, index) = if index < count then index else ~1
 
 implement glyph_substitution_step{nb,im,n}{c,d}{q}{gm}(
     b,

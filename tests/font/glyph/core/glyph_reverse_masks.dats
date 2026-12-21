@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 #include "support/test_errors.hats"
+staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "font/opentype/lookup_holder/ot_reverse_lookup_holder.sats"
@@ -49,7 +50,7 @@ end
 fun mask(run: !GlyphRun(1), node: int): void = let
     val+ GlyphRun(phase, meta, s) = run
 in
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => cleared(s, at)
 end

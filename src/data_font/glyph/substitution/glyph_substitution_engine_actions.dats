@@ -10,9 +10,9 @@ fn pushed{i:nat | i < 65535}(
     frame: GlyphSubstitutionFrame,
     index: int(i),
     depth: Sz,
-    lookup: int,
-    node: int,
-    generation: int
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz
 ):<!wrt> GlyphSubstitutionEvent =
     if not(glyph_substitution_stack_set(
         stack,
@@ -40,9 +40,9 @@ fn push{i:nat | i < 65535}(
     frame: GlyphSubstitutionFrame,
     index: int(i),
     depth: Sz,
-    lookup: int,
-    node: int,
-    generation: int
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz
 ):<1> GlyphSubstitutionEvent = let
     val status = glyph_substitution_stack_reserve(stack, depth + 2)
 in
@@ -60,7 +60,7 @@ fn action{nb:nat}{n,i:nat | i < n}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     arena: !GlyphContextArena,
     depth: Sz,
-    generation: int,
+    generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent = let
 
@@ -110,7 +110,7 @@ fn stepped{nb:nat}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     arena: &GlyphContextArena >> GlyphContextArena,
     depth: Sz,
-    generation: int,
+    generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent = let
     val context = frame.context

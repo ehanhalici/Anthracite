@@ -19,7 +19,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
 
-fun prepared(second: I32, errors: &Nat >> _): GlyphRun(1) = let
+fun prepared(second: Nat, errors: &Nat >> _): GlyphRun(1) = let
     val nodes = run_test_nodes(0, 2)
     val run = run_test_take(
         glyph_run_ligate(ligation_test_run("000A 000C 000B 000D", errors), nodes, 2, 14),
@@ -33,7 +33,7 @@ in
     run
 end
 
-fun pair(m: !GlyphMetadata, second: I32, flags: Int, live: int): Nat = let
+fun pair(m: !GlyphMetadata, second: Nat, flags: Int, live: int): Nat = let
     var errors: Nat = 0
     val b = ligation_test_table(12, 13, 12)
     val run = ligation_test_applied(prepared(second, errors), b, m, flags, errors)

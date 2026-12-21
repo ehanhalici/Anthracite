@@ -24,7 +24,7 @@ end
 
 fn replace(
     run: !GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     result: GsubSingleResult
 ):<!wrt> GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta, s) = run

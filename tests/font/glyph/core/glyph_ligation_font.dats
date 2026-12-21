@@ -117,7 +117,7 @@ fun run(glyphs: int, o: !Buf, at: int, count: int, errors: &Nat >> _): GlyphRun(
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), count * 2, n) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), n * 2, n) of
         | ~GlyphRunRejected(e) => ligation_font_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, o, at, 0, errors))
     ) else let

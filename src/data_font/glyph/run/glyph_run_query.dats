@@ -24,7 +24,7 @@ implement glyph_run_query(run, node) = let
     val+ GlyphRun(phase, meta, s) = run
     var mm: GlyphRunMeta = meta
 in
-    case+ glyph_run_live(s, mm, node) of
+    case+ glyph_run_live(s, mm, airlock_int(node)) of
     | @{found = false, at = _} => @{
             kind = GlyphMissing(),
             core = glyph_core_empty(),

@@ -11,11 +11,11 @@ staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 
 fun glyph_substitution_done(
     status: GlyphPassStatus,
-    next: int,
+    next: GlyphLinkId,
     matched: bool,
     insertion: GlyphContextInsertion
 ):<> GlyphSubstitutionStep
-fun glyph_substitution_unchanged(next: int):<> GlyphSubstitutionStep
+fun glyph_substitution_unchanged(next: GlyphLinkId):<> GlyphSubstitutionStep
 fun glyph_substitution_fault(status: GlyphPassStatus):<> GlyphSubstitutionStep
 fun glyph_substitution_edit_status(status: GlyphEditStatus):<> GlyphPassStatus
 
@@ -32,15 +32,15 @@ fun glyph_substitution_scalar{nb,im:nat | im <= nb}(
     entry: !OtSubstitutionGraphEntryOf(im),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    node: int
+    node: GlyphLinkId
 ):<1> GlyphSubstitutionStep
 fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
     run: &GlyphRun(1) >> GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     output: &Buf >> Buf,
-    maximum: int,
+    maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
 fun glyph_substitution_ligature
@@ -54,7 +54,7 @@ fun glyph_substitution_ligature
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
@@ -67,7 +67,7 @@ fun glyph_substitution_reverse{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
@@ -77,7 +77,7 @@ fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
@@ -86,7 +86,7 @@ fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
    bound n: the index, or ~1 when it is negative or not below n. *)
 fun glyph_substitution_index_below{n:nat}(
     count: int(n),
-    index: int
+    index: Nat
 ):<> [k:int | ~1 <= k; k < n] int(k)
 (* True when lookup is a chain-context lookup none of whose subtables can open at the present glyph
    of current (ot_context_may_start_at): glyph_substitution_step there answers "unchanged", whatever the
@@ -94,7 +94,7 @@ fun glyph_substitution_index_below{n:nat}(
 fun glyph_substitution_context_closed{nb,im,n:nat | im <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
-    lookup: int,
+    lookup: natLte(65535),
     current: GlyphView
 ):<1> bool
 fun glyph_substitution_step
@@ -108,8 +108,8 @@ fun glyph_substitution_step
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    lookup: int,
-    node: int,
+    lookup: natLte(65535),
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     output: &Buf >> Buf,
@@ -117,6 +117,6 @@ fun glyph_substitution_step
     nodes: !BufN(c),
     weights: !BufN(d),
     slots: int(q),
-    maximum: int,
+    maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep

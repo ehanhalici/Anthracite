@@ -3,9 +3,9 @@
 fun check{n:nat} .<n>. (
     left: int(n),
     stack: !GlyphSubstitutionStack,
-    lookup: int,
-    node: int,
-    generation: int,
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphPassStatus =
     if left = 0 then

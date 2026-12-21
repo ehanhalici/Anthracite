@@ -37,7 +37,7 @@ fun glyph_position_lookup_workspace_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:na
     scale: GlyphScale,
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    lookup: int,
+    lookup: natLte(65535),
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),
     remaining: &WorkLeft >> WorkLeft,

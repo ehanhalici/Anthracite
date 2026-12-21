@@ -115,7 +115,7 @@ implement position_test_set(p, node, value) = let
     val+ PositionAccumulating(run, scale) = p
     val+ GlyphRun(phase, meta, s) = run
 in
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => set_at(s, at, value)
 end
@@ -124,7 +124,7 @@ implement position_test_mask(p, node, mask) = let
     val+ PositionAccumulating(run, scale) = p
     val+ GlyphRun(phase, meta, s) = run
 in
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => mask_at(s, at, mask)
 end
@@ -137,7 +137,7 @@ in
     in
         position_fixture_failed()
     end else
-        case+ glyph_run_make(3, 128, size * 2, n) of
+        case+ glyph_run_make(3, 128, n * 2, n) of
         | ~GlyphRunRejected(status) => position_fixture_failed()
         | ~GlyphRunCreated(run) => PositionAccumulating(
                 glyph_run_position(glyph_run_substitute(append(n, run, b, 0, errors))),

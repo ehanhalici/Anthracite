@@ -15,7 +15,7 @@ fun outputs{nb:nat}{n,c,i,k:nat | 4 * (i + n) <= c; i + n <= k} .<n>. (
         outputs(left - 1, b, view, output, index + 1)
     end
 
-fn reserve(run: &GlyphRun(1) >> GlyphRun(1), capacity: int):<1> GlyphPassStatus = let
+fn reserve(run: &GlyphRun(1) >> GlyphRun(1), capacity: Nat):<1> GlyphPassStatus = let
     val+ ~GlyphRunEdited(result, status) = glyph_run_reserve(run, capacity)
     val () = run := result
 in
@@ -24,10 +24,10 @@ end
 
 fn expand{c,k:pos}(
     run: &GlyphRun(1) >> GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     output: !BufN(c),
     count: int(k),
-    next: int,
+    next: GlyphLinkId,
     used: Sz
 ):<1> GlyphSubstitutionStep = let
     val+ ~GlyphRunEdited(result, status) = glyph_run_multiple(run, node, output, count)
@@ -45,10 +45,10 @@ end
 fn staged{nb:nat}{c,k:pos | 4 * k <= c}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     view: GsubSequenceViewOf(k),
     output: !BufN(c),
-    next: int,
+    next: GlyphLinkId,
     used: Sz,
     added: SzLte(65535)
 ):<1> GlyphSubstitutionStep = let
@@ -66,10 +66,10 @@ end
 fn reserved{nb:nat}{k:pos}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     view: GsubSequenceViewOf(k),
     output: &Buf >> Buf,
-    next: int,
+    next: GlyphLinkId,
     used: Sz,
     added: SzLte(65535)
 ):<1> GlyphSubstitutionStep = let
@@ -84,10 +84,10 @@ end
 fn execute{nb:nat}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     view: GsubSequenceView,
     output: &Buf >> Buf,
-    maximum: int,
+    maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep = let
     val current = glyph_run_query(run, node)

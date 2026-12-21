@@ -52,4 +52,8 @@ fun glyph_window_match_at{nb,m:nat | m <= nb}{kind:int}(
     span: GlyphWindowSpan
 ):<1> OtContextMatch(kind)
 (* Node id of input slot `sequence` of a span, or ~1 when the slot is absent or rejected (logged). *)
-fun glyph_window_node(w: !GlyphContextWindow, span: GlyphWindowSpan, sequence: I32):<1> GlyphLinkId
+fun glyph_window_node(
+    w: !GlyphContextWindow,
+    span: GlyphWindowSpan,
+    sequence: [q:int | q >= ~1] int(q)
+):<1> GlyphLinkId

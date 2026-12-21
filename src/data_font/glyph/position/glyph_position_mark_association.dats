@@ -16,8 +16,8 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 
 typedef Affinity = @{
-    id = int,
-    component = int
+    id = GlyphLinkId,
+    component = Nat
 }
 
 (* clamp: a node id is a row of the storage, far below SZ_MAX; the id after it stops there *)

@@ -10,7 +10,7 @@ fun matched(
     span: GlyphWindowSpan,
     result: OtContextMatch(1),
     arena: &GlyphContextArena >> GlyphContextArena,
-    next: int,
+    next: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
     if not(result.matched) then
@@ -42,7 +42,7 @@ fn windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     run: !GlyphRun(1),
     h: OtLookupInfo(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
@@ -93,7 +93,7 @@ fn query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     run: !GlyphRun(1),
     h: OtLookupInfo(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     current: GlyphView,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
@@ -120,7 +120,7 @@ fun tables{nb,im:nat | im <= nb}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
     run: !GlyphRun(1),
     h: OtLookupInfo(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     current: GlyphView,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
@@ -226,7 +226,7 @@ fn entry_closed{nb,im:nat | im <= nb}(
 fn lookup_closed{nb,im,n:nat | im <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
-    lookup: int,
+    lookup: natLte(65535),
     glyph: natLte(65535)
 ):<1> bool = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries

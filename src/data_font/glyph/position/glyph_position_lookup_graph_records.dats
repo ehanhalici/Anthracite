@@ -21,7 +21,7 @@ implement glyph_position_lookup_graph_enter(lookup, node) =
         context = no_context()
     }
 
-implement glyph_position_lookup_graph_empty() = glyph_position_lookup_graph_enter(~1, ~1)
+implement glyph_position_lookup_graph_empty() = glyph_position_lookup_graph_enter(0, ~1)
 
 implement glyph_position_lookup_graph_frame(old, step) =
     @{

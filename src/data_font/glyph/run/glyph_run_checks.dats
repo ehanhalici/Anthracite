@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fn alive{n:nat}(s: !GlyphStorage(n), at: GlyphNode(n)):<> GlyphNodeRef(n) = let
+fn alive{n,i:nat | i < n}(s: !GlyphStorage(n), at: int(i)):<> GlyphNodeOf(n, i) = let
     val links = glyph_storage_links(s, at)
 in
     case+ links.life of
@@ -20,7 +20,7 @@ in
 end
 
 implement glyph_run_live(s, meta, node) =
-    if ilt(node, 0) orelse ige(node, meta.used) then
+    if ige(node, meta.used) then
         @{found = false, at = 0}
     else
         case+ glyph_storage_node(s, node) of

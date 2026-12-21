@@ -75,7 +75,7 @@ fun initialized(face: !SfntFace, r: GlyphRun(0)): GlyphPositioned(0) =
         end
 
 fun placed{n:nat}(s: !GlyphStorage(n), node: int, p: GlyphPosition): void =
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => glyph_storage_set_position(s, at, p)
 

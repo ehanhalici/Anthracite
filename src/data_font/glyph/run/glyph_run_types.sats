@@ -99,7 +99,7 @@ typedef GlyphRunMeta = @{
     tail = GlyphLinkId,
     font = int,
     glyphs = natLte(65535),
-    sourceLength = int,
+    sourceLength = Nat,
     nextLigature = Sz,
     properties = GlyphSourceProperties
 }
@@ -118,6 +118,15 @@ typedef GlyphNode(n:int) = [i:nat | i < n] int(i)
 typedef GlyphNodeRef(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)] @{
     found = bool(b),
     at = int(i)
+}
+
+(* The same for the id i that was asked for: found => the node is i itself, so i is a node below n. The id is
+   any int: node ids live as int32 words in byte columns, and this is where such a word is read as a node. *)
+typedef GlyphNodeOf(n:int,i:int) = [b:bool][k:int |
+    (b && k == i && k >= 0 && k < n) || (~b && k == 0)
+] @{
+    found = bool(b),
+    at = int(k)
 }
 
 (* A stored link is a node below n or the sentinel -1; it is proven when written, so walkers never re-check its range. *)

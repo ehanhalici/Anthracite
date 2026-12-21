@@ -14,7 +14,7 @@ fun minimum{n,k:nat} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     node: GlyphLink(n),
-    last: int,
+    last: GlyphNode(n),
     value: Nat
 ):<1> @(bool, Nat) =
     if left = 0 then
@@ -40,7 +40,7 @@ fun assign{n,k:nat} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     node: GlyphLink(n),
-    last: int,
+    last: GlyphNode(n),
     value: Nat
 ):<1> bool =
     if left = 0 then
@@ -62,7 +62,7 @@ fn merge{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     first: GlyphNode(n),
-    last: int
+    last: GlyphNode(n)
 ):<1> bool = let
     val core = glyph_storage_core(s, first)
     val live = meta.live
@@ -83,5 +83,8 @@ implement glyph_run_cluster_merge(s, meta, nodes, count) = let
 in
     case+ glyph_storage_node(s, first) of
     | @{found = false, at = _} => false
-    | @{found = true, at = at} => merge(s, meta, at, last)
+    | @{found = true, at = at} =>
+        case+ glyph_storage_node(s, last) of
+        | @{found = false, at = _} => false
+        | @{found = true, at = tail} => merge(s, meta, at, tail)
 end

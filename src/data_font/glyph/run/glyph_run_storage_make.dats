@@ -42,16 +42,16 @@ implement glyph_position_empty() =
     }
 
 (* clamp: a row has a size; a zero one holds no rows, as an exhausted limit does *)
-fn rows_fit(count: int):<> bool = let
+fn rows_fit(count: Nat):<> bool = let
     val bytes = sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>
 in
     if bytes > 0 then
-        g0int2uint_int_size(count) <= i2sz(GLYPH_STORAGE_BYTES_LIMIT) / bytes
+        g1int2uint_int_size(count) <= i2sz(GLYPH_STORAGE_BYTES_LIMIT) / bytes
     else
         false
 end
 
-implement glyph_storage_capacity(count) = ige(count, 0) andalso rows_fit(count)
+implement glyph_storage_capacity(count) = rows_fit(count)
 
 implement glyph_storage_make{n}(count) = let
     val size = g1int2uint_int_size(count)

@@ -29,7 +29,7 @@ typedef GlyphPositionLookupGraphStep = @{
    after the last record still fits. *)
 typedef GlyphPositionLookupGraphFrame = @{
     state = GlyphPositionLookupGraphState,
-    lookup = int,
+    lookup = natLte(65535),
     node = GlyphLinkId,
     action = natLte(65535),
     next = GlyphLinkId,

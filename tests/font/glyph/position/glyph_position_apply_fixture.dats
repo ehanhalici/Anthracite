@@ -107,7 +107,7 @@ fun masked_walk{nb:nat}{gp:nat | gp <= nb}{gm:nat | gm <= nb}(
                 scale,
                 selection,
                 d,
-                lookup,
+                ot_fixture_glyph(lookup),
                 w,
                 workspace,
                 remaining,

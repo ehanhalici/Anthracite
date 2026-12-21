@@ -45,9 +45,9 @@ fun walk{nb,im,en:nat | im <= nb}{n:nat}{gm:nat | gm <= nb} .<n>. (
 
 fn prepare(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    lookup: int,
-    node: int,
-    generation: int
+    lookup: natLte(65535),
+    node: GlyphLinkId,
+    generation: Sz
 ):<!wrt> bool = let
     val+ @GlyphSubstitutionWorkspace(
         window,
@@ -73,10 +73,10 @@ end
 
 implement glyph_substitution_nested(b, entries, m, run, lookup, node, o, w, generation, remaining) =
     if prepare(w, lookup, node, generation) then let
-        val left = airlock_int(remaining)
+        val left = remaining
     in
-        (* an exhausted (or negative) budget is the capacity fault, spelled out instead of clamped to zero *)
-        if left <= 0 then
+        (* an exhausted budget is the capacity fault *)
+        if left = 0 then
             glyph_substitution_event_fault(GlyphPassCapacity())
         else
             walk(left, b, entries, m, run, o, w, 0, generation, remaining)

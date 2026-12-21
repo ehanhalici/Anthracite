@@ -12,7 +12,7 @@ fun glyph_component_weight(core: GlyphCore):<> GlyphComponents
 fun glyph_components_sum(a: GlyphComponents, b: GlyphComponents):<> GlyphComponents
 fun glyph_run_expansion_meta(
     meta: &GlyphRunMeta,
-    node: int,
+    node: GlyphLinkId,
     last: GlyphLinkId,
     added: Sz
 ):<1> GlyphRunMeta
@@ -23,7 +23,11 @@ fun glyph_run_meta_appended(
     properties: GlyphSourceProperties
 ):<1> GlyphRunMeta
 (* A node is live when it is in range, below meta.used and not vacant/removed; the result carries the proof i < n. *)
-fun glyph_run_live{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, node: int):<1> GlyphNodeRef(n)
+fun glyph_run_live{n:nat}{i:int}(
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    node: int(i)
+):<1> GlyphNodeOf(n, i)
 fun glyph_run_glyph(meta: &GlyphRunMeta, glyph: natLte(65535)):<1> bool
 fun glyph_run_seed(meta: &GlyphRunMeta, seed: GlyphSeed):<1> bool
 fun glyph_run_seed_core(seed: GlyphSeed):<> GlyphCore
@@ -32,7 +36,7 @@ fun glyph_run_multiple_core(
     core: &GlyphCore,
     glyph: natLte(65535),
     index: GlyphComponents,
-    count: int
+    count: [k:pos] int(k)
 ):<1> GlyphCore
 fun glyph_run_new_mask(core: &GlyphCore, mask: uint):<> GlyphCore
 fun glyph_run_new_cluster(core: &GlyphCore, cluster: Nat):<> GlyphCore
@@ -102,11 +106,11 @@ fun glyph_run_merge_counted{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
 fun glyph_run_attachment_check{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
+    node: GlyphLinkId,
     p: GlyphPosition
 ):<1> GlyphAttachmentCheck
 fun glyph_run_association{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int
+    node: GlyphLinkId
 ):<1> GlyphAssociationView

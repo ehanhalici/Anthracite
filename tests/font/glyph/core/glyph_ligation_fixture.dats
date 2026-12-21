@@ -146,7 +146,7 @@ fun run(b: !Buf, count: int, errors: &Nat >> _): GlyphRun(1) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, 128, count * 2, n) of
+        case+ glyph_run_make(3, 128, n * 2, n) of
         | ~GlyphRunRejected(e) => ligation_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, b, 0, errors))
     ) else let

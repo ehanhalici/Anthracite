@@ -70,14 +70,17 @@ fun ot_alternate_lookup_query_n{nb:nat}(
 ): GsubSingleResult = let
     val+ OtSequenceLookup(m, inner) = lookup
     val g = airlock_int(glyph)
+    and c = airlock_int(choice)
 in
     if m <= bufn_capacity(b) then (
         if g < 0 then
             @{matched = false, glyph = g}
         else if g > 65535 then
             @{matched = false, glyph = g}
+        else if c < 0 then
+            @{matched = false, glyph = g}
         else
-            ot_alternate_lookup_query_bound(b, inner, g, choice)
+            ot_alternate_lookup_query_bound(b, inner, g, c)
     ) else
         @{matched = false, glyph = g}
 end
@@ -174,7 +177,7 @@ fun glyph_pass_alternate{nb:nat}{gm:nat | gm <= nb}(
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection,
-    choice: int
+    choice: Nat
 ): GlyphPassResult(1) = let
     val+ @OtSequenceLookup(image, inner) = lookup
 in

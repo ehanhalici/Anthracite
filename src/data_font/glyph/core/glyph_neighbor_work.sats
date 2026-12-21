@@ -18,6 +18,6 @@ fun glyph_neighbor_search{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     meta: &GlyphRunMeta,
     flags: OtLookupFlags,
     set: natLte(65535),
-    node: int,
+    node: GlyphLinkId,
     travel: GlyphTravel
 ):<1> GlyphNeighbor

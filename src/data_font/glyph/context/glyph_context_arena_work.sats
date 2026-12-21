@@ -5,13 +5,13 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 
 (* The id after a node or a count, held at the largest int. *)
-fun glyph_context_succ(n: I32):<> I32
+fun glyph_context_succ(n: Nat):<> Nat
 (* The count one below, held at 0; the sum of two counts, held at the largest int. *)
-fun glyph_context_pred(n: I32):<> I32
-fun glyph_context_sum(a: I32, b: I32):<> I32
+fun glyph_context_pred(n: Nat):<> Nat
+fun glyph_context_sum(a: Nat, b: Nat):<> Nat
 fun glyph_context_arena_append(
     arena: &GlyphContextArena >> GlyphContextArena,
-    node: int,
+    node: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextSlot
 fun glyph_context_arena_valid{i:int}(arena: !GlyphContextArena, id: int(i)):<> bool

@@ -35,7 +35,7 @@ fun alternate{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     b: !BufN(nb),
     t: !OtSequenceTables(m, n, n),
     glyph: natLte(65535),
-    choice: int,
+    choice: Nat,
     i: int(i)
 ):<1> GsubSingleResult =
     if i < ot_sequence_tables_count(t) then let
@@ -60,7 +60,7 @@ end
 implement ot_alternate_lookup_query_bound{n,m}(b, lookup, glyph, choice) = let
     val+ OtSequenceLookupAt(h, glyphs, t) = lookup
 in
-    if ige(glyph, glyphs) orelse ile(choice, 0) then
+    if ige(glyph, glyphs) orelse choice = 0 then
         @{matched = false, glyph = glyph}
     else
         alternate(b, t, glyph, choice, 0)

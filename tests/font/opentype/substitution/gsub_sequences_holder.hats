@@ -103,14 +103,17 @@ fun gsub_alternate_selected{n,m:nat}(
     choice: int
 ): GsubSingleResult = let
     val g = airlock_int(glyph)
+    and c = airlock_int(choice)
 in
     if info.image <= bufn_capacity(b) then (
         if g < 0 then
             @{matched = false, glyph = g}
         else if g > 65535 then
             @{matched = false, glyph = g}
+        else if c < 0 then
+            @{matched = false, glyph = g}
         else
-            gsub_alternate_select_info_in{n,m}(b, info, g, choice)
+            gsub_alternate_select_info_in{n,m}(b, info, g, c)
     ) else let
         val v = gsub_sequences_image_log()
     in

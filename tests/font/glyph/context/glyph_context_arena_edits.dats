@@ -83,7 +83,7 @@ fun capture(
 ): GlyphContextChainRead = let
     val+ GlyphRun(phase, meta, s) = run
 in
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => @{
             status = GlyphPassReference(),
             chain = glyph_context_chain_empty()

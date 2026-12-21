@@ -16,7 +16,7 @@ in
     }
 end
 
-implement glyph_substitution_frame_empty() = glyph_substitution_frame_enter(~1, ~1, 0)
+implement glyph_substitution_frame_empty() = glyph_substitution_frame_enter(0, ~1, 0)
 
 implement glyph_substitution_frame_missing() = let
     val empty = glyph_substitution_frame_empty()

@@ -45,7 +45,7 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat
     set: natLte(65535),
     selection: GlyphSelection,
     node: GlyphNode(n),
-    maximum: int,
+    maximum: Nat,
     glyphs: !BufN(c),
     nodes: !BufN(c),
     slots: int(q),

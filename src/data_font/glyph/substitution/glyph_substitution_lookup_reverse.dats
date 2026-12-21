@@ -32,7 +32,7 @@ fn apply{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     o: GlyphSubstitutionOptions,
-    node: int,
+    node: GlyphLinkId,
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep = let

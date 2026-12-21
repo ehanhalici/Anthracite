@@ -19,4 +19,4 @@ datatype GlyphPassStatus =
 typedef GlyphBit = [i:nat | i <= 1] int(i)
 
 datavtype GlyphPassResult(phase:int) =
-    GlyphPassResult(phase) of (GlyphRun(phase), GlyphPassStatus, int, int)
+    GlyphPassResult(phase) of (GlyphRun(phase), GlyphPassStatus, Nat, Nat)

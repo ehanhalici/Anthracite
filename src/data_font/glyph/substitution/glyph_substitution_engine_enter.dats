@@ -23,7 +23,7 @@ end
 fn result(
     run: !GlyphRun(1),
     before: &GlyphRunMeta,
-    glyph: int,
+    glyph: natLte(65535),
     step: GlyphSubstitutionStep,
     frame: GlyphSubstitutionFrame,
     stack: !GlyphSubstitutionStack,

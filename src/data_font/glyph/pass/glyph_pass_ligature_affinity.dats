@@ -30,7 +30,7 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     f: OtLookupFlags,
     set: natLte(65535),
     node: GlyphLink(n),
-    owner: int,
+    owner: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureAffinity =
     if node < 0 then

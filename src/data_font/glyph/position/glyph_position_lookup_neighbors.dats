@@ -29,7 +29,7 @@ fn paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     scale: GlyphScale,
     c: !GlyphPositionCache(n),
     node: GlyphNode(n),
-    second: int,
+    second: GlyphLinkId,
     core: &GlyphCore
 ):<1> GlyphPairStep =
     case+ glyph_storage_node(s, second) of
@@ -45,7 +45,7 @@ fn linked{nb:nat}{m:nat | m <= nb}{n:nat}(
     c: !GlyphPositionCache(n),
     f: OtLookupFlags,
     d: GlyphPositionDirection,
-    first: int,
+    first: GlyphLinkId,
     second: GlyphNode(n),
     next: GlyphLinkId
 ):<1> GlyphPairStep =

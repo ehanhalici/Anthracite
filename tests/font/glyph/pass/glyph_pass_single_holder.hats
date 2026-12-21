@@ -9,7 +9,7 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 
 typedef GlyphPassWalk = @{
     status = GlyphPassStatus,
-    matches = int
+    matches = Nat
 }
 
 (* Test holder of the primitive single-substitution pass over a holder of a bound subtable. A primitive pass,

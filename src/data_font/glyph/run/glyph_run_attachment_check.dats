@@ -15,8 +15,8 @@ fun chain{n:nat}{r:int | r >= ~1} .<r+1>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
-    cursor: int
+    node: GlyphLinkId,
+    cursor: GlyphLinkId
 ):<1> GlyphAttachmentCheck =
     if ieq(cursor, ~1) then
         AttachmentValid()
@@ -36,8 +36,8 @@ fun chain{n:nat}{r:int | r >= ~1} .<r+1>. (
 fn walked{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
-    parent: int
+    node: GlyphLinkId,
+    parent: GlyphLinkId
 ):<1> GlyphAttachmentCheck = let
     val hops: Nat = meta.used
 in

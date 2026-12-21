@@ -92,7 +92,7 @@ in
     if n < 0 then
         run_test_failed()
     else
-        case+ glyph_run_make(3, 128, max(64, count * 2), capacity) of
+        case+ glyph_run_make(3, 128, max(64, n * 2), capacity) of
         | ~GlyphRunRejected(status) => run_test_failed()
         | ~GlyphRunCreated(run) => append(n, run, 0, errors)
 end

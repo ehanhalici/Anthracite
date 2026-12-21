@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 
-fun singles{n:nat} .<n>. (n: int(n), run: GlyphRun(1), index: int, errors: &Nat >> _): GlyphRun(1) =
+fun singles{n:nat} .<n>. (n: int(n), run: GlyphRun(1), index: Nat, errors: &Nat >> _): GlyphRun(1) =
     if n = 0 then
         run
     else let

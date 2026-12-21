@@ -11,8 +11,6 @@ staload "data_font/glyph/run/glyph_run.sats"
 implement glyph_run_make(font, glyphs, sourceLength, capacity) =
     if ilt(font, 0) orelse ilt(glyphs, 1) then
         GlyphRunRejected(GlyphDomain())
-    else if ilt(sourceLength, 0) then
-        GlyphRunRejected(GlyphSource())
     else if not(glyph_storage_capacity(capacity)) then
         GlyphRunRejected(GlyphCapacity())
     else

@@ -60,7 +60,7 @@ fn input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}
     o: GlyphWindowSelection,
     first: GlyphNode(n),
     node: GlyphNode(n),
-    maximum: int,
+    maximum: Nat,
     count: int(k),
     input: int(p),
     remaining: &WorkLeft >> WorkLeft
@@ -88,7 +88,7 @@ fun walk
     first: GlyphNode(n),
     node: GlyphLink(n),
     maximum: int(x),
-    inputMaximum: int,
+    inputMaximum: Nat,
     start: int(s),
     glyphs: !BufN(c),
     nodes: !BufN(c),

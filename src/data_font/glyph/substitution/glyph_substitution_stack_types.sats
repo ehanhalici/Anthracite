@@ -1,3 +1,5 @@
+staload "foundation/arith.sats"
+staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
@@ -12,11 +14,11 @@ datatype GlyphSubstitutionFrameState =
    after the last record still fits. *)
 typedef GlyphSubstitutionFrame = @{
     state = GlyphSubstitutionFrameState,
-    lookup = int,
-    node = int,
+    lookup = natLte(65535),
+    node = GlyphLinkId,
     action = natLte(65535),
-    next = int,
-    generation = int,
+    next = GlyphLinkId,
+    generation = Sz,
     matched = bool,
     context = OtContextMatch(1),
     chain = GlyphContextChain

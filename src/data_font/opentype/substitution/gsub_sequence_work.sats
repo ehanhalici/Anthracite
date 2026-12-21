@@ -14,7 +14,7 @@ fun gsub_alternate_select_info_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     glyph: natLte(65535),
-    choice: int
+    choice: Nat
 ):<1> GsubSingleResult
 (* The same over the indexed image: a bound subtable is read with no comparison against it, and a
    slot below the count (the slot of a covered glyph: the coverage total is the count) is a proven read. *)

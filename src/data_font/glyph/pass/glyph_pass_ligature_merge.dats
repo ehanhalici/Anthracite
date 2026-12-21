@@ -13,10 +13,10 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fn single{n:nat}(
+fn single{n:nat}{i:int}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
+    node: int(i),
     glyph: natLte(65535)
 ):<!wrt> GlyphLigatureMerge =
     case+ glyph_storage_node(s, node) of

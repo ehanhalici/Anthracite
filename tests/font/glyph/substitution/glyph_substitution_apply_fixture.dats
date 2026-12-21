@@ -108,7 +108,16 @@ in
     | ~SubWorkspaceAccepted(made) => let
             var w: GlyphSubstitutionWorkspace = made
             var run: GlyphRun(1) = glyph_run_clone(source)
-            val counts = glyph_substitution_walk(b, entries, m, run, lookup, options, w, remaining)
+            val counts = glyph_substitution_walk(
+                b,
+                entries,
+                m,
+                run,
+                ot_fixture_glyph(lookup),
+                options,
+                w,
+                remaining
+            )
             val () = glyph_substitution_workspace_dispose(w)
         in
             walk_finish(source, run, counts)
@@ -122,7 +131,7 @@ fun walked{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     source: !GlyphRun(1),
     lookup: int,
     selection: GlyphSelection
-): int = let
+): Nat = let
     var remaining: WorkLeft = GLYPH_WORK_BUDGET
     val+ ~GlyphPassResult(run, status, nodes, matches) = walk_lookup(
         b,
@@ -145,7 +154,7 @@ fun walked_in{nb:nat}(
     source: !GlyphRun(1),
     lookup: int,
     selection: GlyphSelection
-): int = let
+): Nat = let
     val size = bufn_capacity(b)
     val+ OtSubstitutionGraph(bytes, graph) = g
     val+ GlyphMetadataBox(metadata) = m
@@ -170,7 +179,7 @@ fun visited(
     source: !GlyphRun(1),
     lookup: int,
     selection: GlyphSelection
-): int = let
+): Nat = let
     val () = buf_index_borrow(b)
     val count = walked_in(b, g, m, source, lookup, selection)
     val () = buf_unindex_borrow(b)

@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 
@@ -42,7 +43,7 @@ end
 fun mask(run: !GlyphRun(1), node: int): void = let
     val+ GlyphRun(phase, meta, s) = run
 in
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, airlock_int(node)) of
     | @{found = false, at = _} => anth_die_void()
     | @{found = true, at = at} => masked_at(s, at)
 end

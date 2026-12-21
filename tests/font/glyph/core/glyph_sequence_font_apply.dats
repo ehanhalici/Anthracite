@@ -65,7 +65,7 @@ fun glyph_pass_alternate_t_bound{nb:nat}(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     selection: GlyphSelection,
-    choice: int
+    choice: Nat
 ): GlyphPassResult(1) = let
     val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
@@ -87,7 +87,7 @@ fun glyph_pass_alternate_t(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     selection: GlyphSelection,
-    choice: int
+    choice: Nat
 ): GlyphPassResult(1) = let
     val () = buf_index_borrow(b)
     val r = glyph_pass_alternate_t_bound(b, lookup, metadata, run, selection, choice)
@@ -156,7 +156,7 @@ fun alternate(
     m: !GlyphMetadata,
     glyphs: int,
     input: int,
-    choice: int,
+    choice: Nat,
     expected: int
 ): Nat = let
     var errors: Nat = 0
@@ -194,7 +194,7 @@ fun choices{n:nat} .<n>. (
     input: int,
     oracle: !Buf,
     at: int,
-    i: int,
+    i: Nat,
     acc: Nat
 ): Nat =
     if left = 0 then

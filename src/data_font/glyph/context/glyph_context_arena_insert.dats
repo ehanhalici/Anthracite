@@ -4,7 +4,7 @@
 fun insert{n:nat} .<n>. (
     left: int(n),
     arena: &GlyphContextArena >> GlyphContextArena,
-    node: I32,
+    node: Nat,
     chain: GlyphContextChain,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextChainRead =

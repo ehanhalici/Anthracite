@@ -15,7 +15,7 @@ fn expand{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <=
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
     at: GlyphNode(n),
-    node: int,
+    node: GlyphLinkId,
     used: int(u),
     output: !BufN(c),
     count: int(k)
@@ -39,7 +39,7 @@ fn table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
     at: GlyphNode(n),
-    node: int,
+    node: GlyphLinkId,
     output: !BufN(c),
     count: int(k),
     used: int(u)
@@ -54,7 +54,7 @@ fn fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
     at: GlyphNode(n),
-    node: int,
+    node: GlyphLinkId,
     output: !BufN(c),
     count: int(k),
     used: int(u)

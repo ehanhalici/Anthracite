@@ -69,7 +69,7 @@ fun glyph_window_forward
     o: GlyphWindowSelection,
     node: GlyphNode(n),
     maximum: int(x),
-    inputMaximum: int,
+    inputMaximum: Nat,
     start: int(s),
     glyphs: !BufN(c),
     nodes: !BufN(c),

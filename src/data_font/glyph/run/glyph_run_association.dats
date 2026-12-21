@@ -30,7 +30,7 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
+    node: GlyphLinkId,
     component: GlyphComponents
 ):<1> GlyphAssociationView =
     if remaining < 0 then

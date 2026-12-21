@@ -2,17 +2,14 @@
 
 fn missing():<> GlyphContextRow = @{found = false, value = ~1, next = ~1}
 
-(* A maximum outside 0..limit leaves a zero-slot arena: glyph_context_arena_append then answers
+(* A maximum past the limit leaves a zero-slot arena: glyph_context_arena_append then answers
    GlyphPassCapacity for every slot, so the caller sees the refusal. *)
 implement glyph_context_arena_make(maximum) = let
-    val m = int_of_llint(llint_of_any_int(maximum))
     val slots = (
-        if m < 0 then
-            0
-        else if m > GLYPH_ALLOCATION_BYTES_LIMIT / 16 then
+        if maximum > GLYPH_ALLOCATION_BYTES_LIMIT / 16 then
             0
         else
-            m
+            maximum
     ): [s:nat | s <= 16777216] int(s)
 in
     GlyphContextArena(buf_index_open(buf_make(arith_mul(min(slots, 64), 8))), 0, slots)
@@ -50,7 +47,8 @@ in
         val value = bufn_get32(rows, id + id)
         val next = bufn_get32(rows, id + id + 1)
     in
-        @{found = true, value = value, next = next}
+        (* append stores only nodes, so a negative word never occurs; it is no row *)
+        if value < 0 then missing() else @{found = true, value = value, next = next}
     end else
         missing()
 end

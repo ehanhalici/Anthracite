@@ -70,7 +70,7 @@ in
 end
 
 (* The 1-based choice is below or at the count of the opened view; its glyph is choice-1. *)
-fun picked{nb:nat}{n,c:int}(
+fun picked{nb:nat}{n:int}{c:nat}(
     b: !BufN(nb),
     view: GsubSequenceViewOf(n),
     glyph: natLte(65535),
@@ -88,6 +88,5 @@ fun picked{nb:nat}{n,c:int}(
         @{matched = true, glyph = picked}
     end
 
-(* The one lift of the plain choice (a feature value of the run engine) of the faces below. *)
 implement gsub_alternate_select_info_in{n,m}(b, info, glyph, choice) =
-    picked(b, gsub_sequences_query_info_in{n,m}(b, info, glyph), glyph, airlock_int(choice))
+    picked(b, gsub_sequences_query_info_in{n,m}(b, info, glyph), glyph, choice)
