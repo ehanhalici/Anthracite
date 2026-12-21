@@ -191,9 +191,14 @@ fun is_read(mode: ViewMode): int =
     | ViewRead() => 1
     | ViewEdit() => 0
 
-fun layout_full{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat, mode: ViewMode): void = let
+fun layout_full{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    lh: PxSumNat,
+    mode: ViewMode
+): void = let
     val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
-    val height = doc_layout_mode(d, lh, is_read(mode), WIDTH_PIXELS)
+    val height = doc_layout_mode(f, d, lh, is_read(mode), WIDTH_PIXELS)
 in (* height: compared through the node bottoms *)
     seen_int(height)
 end
@@ -224,7 +229,7 @@ in
                     doc_layout_mark_rows(d, wrapped.first, wrapped.last)
                 else
                     ()
-            val height = doc_layout_mode(d, lh, is_read(mode), WIDTH_PIXELS)
+            val height = doc_layout_mode(f, d, lh, is_read(mode), WIDTH_PIXELS)
             (* height: compared through the node bottoms *)
             val () = seen_int(height)
         in
@@ -232,10 +237,16 @@ in
         end
 end
 
-fun index_errors{n,t:nat}(d: !DocOf(n, t), lh: PxSumNat, mode: ViewMode, applied: int): Nat = let
+fun index_errors{n,t:nat}(
+    f: !Font,
+    d: !DocOf(n, t),
+    lh: PxSumNat,
+    mode: ViewMode,
+    applied: int
+): Nat = let
     val kept = doc_visual_node_bottom(d, 0)
     val now = bottoms(d)
-    val () = layout_full(d, lh, mode)
+    val () = layout_full(f, d, lh, mode)
     val fresh = bottoms(d)
     val differing = first_differing(doc_node_count(d), 0, now, fresh)
     val () =
@@ -281,7 +292,7 @@ fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = l
     val pending = visual_rows_pending(rows)
     val () = doc_visual_put(d, Some_vt(rows))
     val lh = font_document_line_px(f, font_line_h(f))
-    val () = layout_full(d, lh, mode)
+    val () = layout_full(f, d, lh, mode)
     val built = doc_visual_node_bottom(d, 0)
     val applied = background_apply(f, d, lh, mode, again)
     val () = visual_shaped_dispose(again)
@@ -299,12 +310,12 @@ fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = l
             )
         else
             ()
-    val kept = index_errors(d, lh, mode, applied)
+    val kept = index_errors(f, d, lh, mode, applied)
     (* then the lines still pending take rows: the rows are marked and the index rebuilt *)
     var rest = rest_shaped(f, d)
     val taken = background_apply(f, d, lh, mode, rest)
     val () = visual_shaped_dispose(rest)
-    val rebuilt = test_miss(taken > 0) + index_errors(d, lh, mode, taken)
+    val rebuilt = test_miss(taken > 0) + index_errors(f, d, lh, mode, taken)
     val errors = setup + kept + rebuilt
     val () = print!("note mode=")
     val () = print_string(mode_name(mode))

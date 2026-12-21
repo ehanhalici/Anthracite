@@ -1307,6 +1307,21 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `ScriptsWorkRejected` hücresi (yalnız bozuk yazı tipinde, bir kez); kabul yolunda ayırma yok (`pure_effect_calls`
   `src/data_font/opentype/layout` 7 → 6).
 
+- **Yerleşim iş sayaçları (2026-12-21):** `layout_builds` ve `layout_updates` artık çağıranın
+  `Font`'u üzerinde birikiyor (`WorkTally`'ye `layout_builds`/`layout_updates`, `WorkCount`'a
+  `CountLayoutBuilds`/`CountLayoutUpdates`); kabuk `work_publish` ile aynı miktarlarla aktarıyor.
+  Motor yaptığı işi `LaidOut.work` (`LayoutKept`, `LayoutBuilt`, `LayoutUpdated`,
+  `LayoutUpdatedThenBuilt`, yerinde güncelleme tam yerleşime düştüğünde ikisi de sayılır) olarak
+  döndürüyor; `doc_layout_mode` ve `doc_layout_clocked` `f: !Font` alıp sayıyı onun üzerine yazıyor.
+  Testler zaten okumadan önce `font_work_publish` çağırıyordu; `edit_wrap_contracts` okumadan önce
+  yalnız sayıları aktarıyor (`work_publish(font_tally_take(f))`, raporlar eskisi gibi Font'ta kalıyor).
+  Yalnız öz denetimlerin (`--selftest`) ve `--fold-dump`'ın kullandığı `doc_layout` (Font'suz) işini
+  hiçbir yere saymıyor: bu yollar sayaçları okumaz, fark yalnız `ANTHRACITE_PERF_LOG` ile çıkışta
+  yazılan toplamda görünür. `doc_layout` zamanlaması (`performance_mark` / `PERF_PHASE_DOC_LAYOUT`)
+  modülde kaldı: çağıranlar (`ui_workspace/visual`, `ui_workspace/render`) da saf çekirdekte ve kabuk
+  aynı aralığı saramıyor. Kabul yolunda ayırma yok (`LayoutWork` yalnız sıfır argümanlı kurucular)
+  (`pure_effect_calls` `src/data_ast/layout` 17 → 14).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

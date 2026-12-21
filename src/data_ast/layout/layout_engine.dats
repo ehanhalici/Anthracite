@@ -13,6 +13,8 @@ staload "foundation/doc_pixel.sats"
 staload "mem.sats"
 staload "core_runtime/performance.sats"
 staload "flag.sats"
+staload "foundation/work_tally.sats"
+staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/layout_engine.sats"
@@ -948,14 +950,41 @@ in
     | ~ReflowRejected() => ReflowRejected()
 end
 
-(* What a layout ended with: the document's height and the way it was made (build, cache, update,
-   edit). *)
+(* The work a layout did: none (the cached height kept), a full build, an update in place, or an
+   update that fell back to a full build. *)
+datatype LayoutWork =
+    | LayoutKept
+    | LayoutBuilt
+    | LayoutUpdated
+    | LayoutUpdatedThenBuilt
+
+(* What a layout ended with: the document's height, the way it was made (build, cache, update,
+   edit) and the work it did. *)
 typedef LaidOut = @{
     source = string,
-    height = DocPx
+    height = DocPx,
+    work = LayoutWork
 }
 
-fn laid_out(source: string, height: DocPx):<> LaidOut = @{source = source, height = height}
+fn laid_out(source: string, height: DocPx, work: LayoutWork):<> LaidOut =
+    @{source = source, height = height, work = work}
+
+(* An update that could not re-lay out in place and built the layout (laid) instead. *)
+fn update_fell_back(laid: LaidOut):<> LaidOut =
+    laid_out(laid.source, laid.height, LayoutUpdatedThenBuilt())
+
+(* The work of a layout, counted on f: the shell publishes it to the layout counters
+   (core_runtime/work_publish.sats). *)
+fn layout_work_count(f: !Font, work: LayoutWork):<!wrt> void =
+    case+ work of
+    | LayoutKept() => ()
+    | LayoutBuilt() => font_count(f, CountLayoutBuilds())
+    | LayoutUpdated() => font_count(f, CountLayoutUpdates())
+    | LayoutUpdatedThenBuilt() => let
+            val () = font_count(f, CountLayoutUpdates())
+        in
+            font_count(f, CountLayoutBuilds())
+        end
 
 (* The int faces: a document coordinate past an int is rejected visibly (the document then has no
    height) rather than narrowed silently. *)
@@ -985,12 +1014,11 @@ fn layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     key: int,
     wrap: int
 ):<1> LaidOut = let
-    val () = performance_note(PERF_LAYOUT_BUILDS, 1)
     val height = doc_layout_calc(d, lh, doc_nnodes(d), is_read, colw)
     val () = doc_visual_index(d)
     val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
 in
-    laid_out("build", height)
+    laid_out("build", height, LayoutBuilt())
 end
 
 (* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
@@ -1006,25 +1034,24 @@ fn layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     val @(first, last) = doc_layout_dirty_rows(d)
 in
     if ilt(first, 0) then
-        laid_out("cache", doc_layout_cache_extent(d))
+        laid_out("cache", doc_layout_cache_extent(d), LayoutKept())
     else if is_off(doc_is_md(d)) orelse ieq(doc_nnodes(d), 0) then
-        laid_out("cache", doc_layout_cache_extent(d))
+        laid_out("cache", doc_layout_cache_extent(d), LayoutKept())
     else let
         val nlines = doc_nlines(d)
         val f = index_below(nlines, first)
     in
-        if f >= 0 then let
-            val () = performance_note(PERF_LAYOUT_UPDATES, 1)
-        in
+        if f >= 0 then
             case+ doc_layout_update(d, lh, is_read, colw, nlines, f, last) of
             | ~ReflowedTo(height) => let
                     val () = doc_visual_index(d)
                     val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
                 in
-                    laid_out("update", height)
+                    laid_out("update", height, LayoutUpdated())
                 end
-            | ~ReflowRejected() => layout_rebuild(d, lh, is_read, colw, version, key, wrap)
-        end else let
+            | ~ReflowRejected() =>
+                update_fell_back(layout_rebuild(d, lh, is_read, colw, version, key, wrap))
+        else let
             (* A dirty range starting past the last line cannot be re-laid out in place. *)
             val () = println!(
                 "event=doc_layout_update status=rejected reason=dirty_range_past_end first=",
@@ -1113,7 +1140,6 @@ fn layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     wrap: int,
     edited: DocLayoutEdited
 ):<1> LaidOut = let
-    val () = performance_note(PERF_LAYOUT_UPDATES, 1)
     val wc = doc_wrap_cols(colw)
     val () = doc_layout_ast_prepare_lines(d, lh, edited.first, edited.last)
     val () = restep_lines(d, lh, is_read, wc, edited.first, edited.last)
@@ -1132,9 +1158,10 @@ in
             val () = doc_visual_index(d)
             val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
         in
-            laid_out("edit", height)
+            laid_out("edit", height, LayoutUpdated())
         end
-    | ~ReflowRejected() => layout_rebuild(d, lh, is_read, colw, version, key, wrap)
+    | ~ReflowRejected() =>
+        update_fell_back(layout_rebuild(d, lh, is_read, colw, version, key, wrap))
 end
 
 (* The edited path needs stamped node heights (visual rows) and a markdown node table; the
@@ -1185,15 +1212,20 @@ in
         layout_changed(d, lh, is_read, colw, version, key, wrap)
 end
 
-implement doc_layout_mode(d, line_height, is_read, colw) =
-    layout_height(layout_laid(d, line_height, is_read, colw))
+implement doc_layout_mode(f, d, line_height, is_read, colw) = let
+    val laid = layout_laid(d, line_height, is_read, colw)
+    val () = layout_work_count(f, laid.work)
+in
+    layout_height(laid)
+end
 
-implement doc_layout_clocked(d, line_height, is_read, colw) = let
+implement doc_layout_clocked(f, d, line_height, is_read, colw) = let
     val t0 = performance_mark()
     val laid = layout_laid(d, line_height, is_read, colw)
     val () = performance_mark_end(PERF_PHASE_DOC_LAYOUT, t0)
+    val () = layout_work_count(f, laid.work)
 in
     laid.height
 end
 
-implement doc_layout(d, line_height) = doc_layout_mode(d, line_height, 0, 800)
+implement doc_layout(d, line_height) = layout_height(layout_laid(d, line_height, 0, 800))

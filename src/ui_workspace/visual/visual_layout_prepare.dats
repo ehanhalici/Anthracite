@@ -433,11 +433,12 @@ in
 end
 
 fn layout_height{nD1,tD1:nat}(
+    f: !Font,
     d: !DocOf(nD1, tD1),
     mode: ViewMode,
     lh: PxSumNat,
     width: PxNat
-):<1> DocPx = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
+):<1> DocPx = doc_layout_clocked(f, d, lh, if is_view_read(mode) then 1 else 0, width)
 
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
@@ -451,14 +452,14 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     view: VisualViewport
 ):<1> DocPx = let
-    val height = layout_height(d, mode, lh, width)
+    val height = layout_height(f, d, mode, lh, width)
     val wrapped = visual_layout_wrap_range(f, r, d, width, mode, band_range(view_band(d, view)))
 in
     if ieq(wrapped, 0) then
         height
     else
         case+ budget_check(budget) of
-        | BudgetExhausted() => layout_height(d, mode, lh, width)
+        | BudgetExhausted() => layout_height(f, d, mode, lh, width)
         | BudgetLeft() => settle(budget_spend(budget), f, r, d, width, mode, lh, view)
 end
 

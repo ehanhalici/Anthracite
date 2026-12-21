@@ -579,7 +579,7 @@ fun background_step{nD1,tD1:nat}(
     lh: PxSumNat
 ): void = let
     val () = frame(f, r, d, width, read, lh)
-    val _ = doc_layout_mode(d, lh, read_flag(read), width)
+    val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val _ = pause_microseconds(DRAIN_PAUSE_MICROSECONDS)
 in
     ()
@@ -914,12 +914,12 @@ fun checkpoint{nD1,tD1:nat}(
     b: !Buf
 ): Nat = let
     val leftover = drain(DRAIN_STEPS, f, r, d, width, read, lh)
-    val _ = doc_layout_mode(d, lh, read_flag(read), width)
+    val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val rows = settled_errors(f, r, d, width, read, true, scratch, a, b)
     val before = geometry(d)
     val wrap = doc_get_wrap(d)
     val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
-    val _ = doc_layout_mode(d, lh, read_flag(read), width)
+    val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val after = geometry(d)
     val same =
         buf_range_eq(before, 0, after, 0, buf_len(before))
@@ -1128,6 +1128,7 @@ fun cursor_misses{n,t:nat}{i:nat | i <= n} .<n-i>. (
     end
 
 fun layout_fresh_errors{nD1,tD1:nat}(
+    f: !Font,
     d: !DocOf(nD1, tD1),
     width: PxNat,
     read: bool,
@@ -1139,12 +1140,12 @@ fun layout_fresh_errors{nD1,tD1:nat}(
             println!("event=edit_wrap_line_cursor misses=", misses)
         else
             ()
-    val _ = doc_layout_mode(d, lh, read_flag(read), width)
+    val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val before = layout_state(d)
     val parts_before = layout_parts(d)
     val () = doc_compute_foldability(d)
     val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
-    val _ = doc_layout_mode(d, lh, read_flag(read), width)
+    val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val after = layout_state(d)
     val parts_after = layout_parts(d)
     val same =
@@ -1198,6 +1199,9 @@ fun step(
 ): Nat = let
     val kind = rand_next(seed, OPERATIONS)
     val version = doc_ver(d)
+    (* the layout work counted on f, in the counters before they are read (only the counts: the
+       reports stay on f as before) *)
+    val () = work_publish(font_tally_take(f))
     val builds = performance_here(PERF_LAYOUT_BUILDS)
     val updates = performance_here(PERF_LAYOUT_UPDATES)
     val () = apply_op(d, seed, width, read, kind)
@@ -1212,13 +1216,14 @@ fun step(
     (* Every row is painted on even steps: the plans that creates are moved by the next edits
        and checked again by the stored-plan check of the next steps. *)
     val all = ieq(index % 2, 0)
+    val () = work_publish(font_tally_take(f))
     val () =
         if laid_out_edit(version, doc_ver(d), builds, updates) then
             edited := (edited + 1)
         else
             ()
     val settled = settled_errors(f, r, d, width, read, all, scratch, a, b)
-    val layout = layout_fresh_errors(d, width, read, lh)
+    val layout = layout_fresh_errors(f, d, width, read, lh)
     val drained = (
         if ieq((index + 1) % CHECKPOINT_STEPS, 0) then
             checkpoint(f, r, d, width, read, lh, scratch, a, b)

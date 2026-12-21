@@ -154,7 +154,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
         1
     else let
         val _ = visual_layout_background(f, r, d, WIDTH_PIXELS, ViewRead, view, BACKGROUND_QUOTA)
-        val _ = doc_layout_mode(d, lh, 1, WIDTH_PIXELS)
+        val _ = doc_layout_mode(f, d, lh, 1, WIDTH_PIXELS)
         val _ = pause_microseconds(DRAIN_PAUSE_MICROSECONDS)
     in
         drain(left - 1, f, r, d, view, lh)
@@ -168,7 +168,7 @@ fun shaped(f: !Font, r: !Rend, path: string, lh: PxSumNat, parallel: string): Do
     val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = VIEW_PIXELS}
     val _ = visual_layout_prepare_band(f, r, d, WIDTH_PIXELS, ViewRead, lh, view)
     val _ = drain(DRAIN_STEPS, f, r, d, view, lh)
-    val _ = doc_layout_mode(d, lh, 1, WIDTH_PIXELS)
+    val _ = doc_layout_mode(f, d, lh, 1, WIDTH_PIXELS)
 in
     d
 end

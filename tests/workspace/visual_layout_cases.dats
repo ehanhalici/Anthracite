@@ -236,7 +236,7 @@ fun hard_lines(f: !Font, r: !Rend): Nat = let
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 600, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
-    val h = doc_layout_mode(d, lh, 0, 680)
+    val h = doc_layout_mode(f, d, lh, 0, 680)
     val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(test_line_step(d, 0), 3 * lh)
     val () = doc_free(d)
 in
@@ -345,7 +345,7 @@ fun navigation(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
     var scratch = buf_make(256)
-    val height = doc_layout_mode(d, font_document_line_px(f, font_line_h(f)), 0, 170)
+    val height = doc_layout_mode(f, d, font_document_line_px(f, font_line_h(f)), 0, 170)
     val ts = TCons(d, buf_make(1), buf_make(1), 0LL, TNil())
     val (down, left) = tabs_visual_vertical(f, r, ts, 0, CMD_SELECT_DOWN(), scratch)
     val moved = igt(tabs_caret(down, 0), 0) andalso is_cmd(left, CMD_NONE())
@@ -363,7 +363,7 @@ fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val () = buf_free(b)
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
-    val h = doc_layout_mode(d, lh, 0, 170)
+    val h = doc_layout_mode(f, d, lh, 0, 170)
     val count = doc_visual_line_rows(d, 0)
     val geometry =
         igt(count, 1)
@@ -373,7 +373,7 @@ fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val ls1 = doc_line_start(d, 1)
     val errors = snapshot(d) + font_scope(f, r, d, lh, ls1 - 1) + caret(f, d, lh)
     val () = visual_layout_prepare(f, r, d, 260, ViewEdit)
-    val resized = doc_layout_mode(d, lh, 0, 340)
+    val resized = doc_layout_mode(f, d, lh, 0, 340)
     val fewer = ilt(doc_visual_line_rows(d, 0), count)
 in
     (errors + test_miss(geometry andalso fewer))
@@ -404,7 +404,7 @@ fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
     val () = buf_free(b)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
-    val height = doc_layout_mode(d, font_document_line_px(f, font_line_h(f)), 0, 280)
+    val height = doc_layout_mode(f, d, font_document_line_px(f, font_line_h(f)), 0, 280)
     var scratch = buf_make(64)
     val point = visual_caret_point(f, d, 0, 20, 5000000000LL, 24, scratch)
     val click = visual_click_source(f, d, 0, 20, 0, 20, 5000000000LL, 24, scratch)
@@ -422,7 +422,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val () = buf_free(b)
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
-    val h_orig = doc_layout_mode(d, lh, 0, 280)
+    val h_orig = doc_layout_mode(f, d, lh, 0, 280)
     val n0 = (
         case+ node_covering(d, 5, 0, 0LL) of
           ~Some_vt(x) => x
@@ -431,7 +431,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val ok_h0 = node_is_heading(d, n0)
     val () = doc_toggle(d, n0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
-    val h_folded = doc_layout_mode(d, lh, 0, 280)
+    val h_folded = doc_layout_mode(f, d, lh, 0, 280)
     val ok_fold =
         ilt(h_folded, h_orig)
             andalso ieq(test_line_step(d, 1), 0)
@@ -439,7 +439,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
             andalso ieq(test_line_step(d, 3), 0)
     val () = doc_toggle(d, n0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
-    val h_restored = doc_layout_mode(d, lh, 0, 280)
+    val h_restored = doc_layout_mode(f, d, lh, 0, 280)
     val ok_unfold = ieq(h_restored, h_orig) andalso igt(test_line_step(d, 1), 0)
     val task_y = test_line_y(d, 5) + (lh / 2)
     val n_task = (
@@ -630,7 +630,7 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewRead)
-    val height = doc_layout_mode(d, 24, 1, 320)
+    val height = doc_layout_mode(f, d, 24, 1, 320)
     var scratch: Buf = buf_make(256)
     val () = rend_begin(r, 640, 480)
     val dlen1 = doc_text_len(d)
@@ -665,7 +665,7 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewRead)
-    val height = doc_layout_mode(d, 24, 1, 320)
+    val height = doc_layout_mode(f, d, 24, 1, 320)
     var scratch: Buf = buf_make(256)
     val () = rend_begin(r, 640, 480)
     val dlen = doc_text_len(d)
@@ -899,7 +899,7 @@ fun hanging_indent(f: !Font, r: !Rend): Nat = let
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewEdit)
-    val height = doc_layout_mode(d, 24, 0, 240)
+    val height = doc_layout_mode(f, d, 24, 0, 240)
     var scratch: Buf = buf_make(256)
     val errors = hanging_checks(f, d, scratch)
     val () = println!("event=hanging_indent errors=", errors)
@@ -1665,12 +1665,12 @@ in
     b
 end
 
-fun huge_line_case(): Nat = let
+fun huge_line_case(f: !Font): Nat = let
     var d: Doc = doc_open()
     val b = letters(600)
     val () = doc_insert_buf(d, b, buf_len(b))
     val () = buf_free(b)
-    val h = doc_layout_mode(d, 134217728, 0, 0)
+    val h = doc_layout_mode(f, d, 134217728, 0, 0)
     val step = doc_line_extent(d, 0)
     val ok = llint_same(step, 3221225472LL) andalso ieq(h, 0)
     val () = println!("event=huge_line_case step=", step, " height=", h, " ok=", ok)
@@ -1712,7 +1712,7 @@ fun rows_beyond_bytes_case(f: !Font, r: !Rend): Nat = let
     val count = doc_visual_line_rows(d, 0)
     val within = doc_visual_line_rows_upto(d, 0, 5)
     val beyond = doc_visual_line_rows_upto(d, 0, 2)
-    val _ = doc_layout_mode(d, 24, 0, 400)
+    val _ = doc_layout_mode(f, d, 24, 0, 400)
     val step = test_line_step(d, 0)
     val ok =
         stored
@@ -1846,7 +1846,7 @@ in
                 + task_embed_case(f, r, root)
                 + image_request_case(f, r, root)
                 + image_past_bound_case(f, r, root)
-                + huge_line_case()
+                + huge_line_case(f)
                 + rows_beyond_bytes_case(f, r)
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
@@ -1892,7 +1892,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
-    val h_tot = doc_layout_mode(d, lh, 0, 800)
+    val h_tot = doc_layout_mode(f, d, lh, 0, 800)
     val state = doc_visual_take(d)
     val ok_live =
         case+ state of
@@ -1927,7 +1927,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
             end
     val () = doc_visual_put(d, state2)
     val () = visual_layout_prepare(f, r, d, 720, ViewRead)
-    val _ = doc_layout_mode(d, lh, 1, 800)
+    val _ = doc_layout_mode(f, d, lh, 1, 800)
     val () = doc_set_caret_move(d, 0)
     val () = doc_set_caret_extend(d, 13)
     val () = rend_begin(r, 640, 480)
@@ -2082,7 +2082,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
         1
     else let
         val _ = visual_layout_background(f, r, d, width, ViewRead, view, 1)
-        val _ = doc_layout_mode(d, lh, 1, width)
+        val _ = doc_layout_mode(f, d, lh, 1, width)
         val _ = pause_microseconds(200)
     in
         drain(left - 1, f, r, d, width, view, lh)
@@ -2194,7 +2194,7 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_move(deferred, 0)
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, full, width, ViewRead)
-    val _ = doc_layout_mode(full, lh, 1, width)
+    val _ = doc_layout_mode(f, full, lh, 1, width)
     val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = test_pane(lh * 6)}
     val _ = visual_layout_prepare_band(f, r, deferred, width, ViewRead, lh, view)
     val started = visual_layout_pending(deferred)
@@ -2205,8 +2205,10 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     val differ = compare_rows(a, b)
     val () = doc_visual_put(full, a)
     val () = doc_visual_put(deferred, b)
-    val heights =
-        test_miss(ieq(doc_layout_mode(full, lh, 1, width), doc_layout_mode(deferred, lh, 1, width)))
+    val heights = test_miss(ieq(
+        doc_layout_mode(f, full, lh, 1, width),
+        doc_layout_mode(f, deferred, lh, 1, width)
+    ))
     (* Deferred geometry came from incremental relayouts; it must equal a full one. *)
     val geometry = (
         if ine(doc_nlines(full), doc_nlines(deferred))
