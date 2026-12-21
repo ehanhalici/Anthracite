@@ -34,7 +34,7 @@ fn vault_at(pf: !Ingress | vault: Option_vt(string)):<1> string =
 fn run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string):<1> [r:nat | r <= 1] int(r) = let
     val app = app_open(pf | path)
     val font = font_open()
-    val ready = workspace_font_start(pf | font)
+    val ready = engine_ready(workspace_font_start(pf | font))
     val () =
         if ready then
             event_loop_run(pf | p, app, font, r)

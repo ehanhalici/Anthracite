@@ -239,7 +239,7 @@ fun fit_sizes{k:nat | k <= FIT_SIZES} .<FIT_SIZES-k>. (
 fun selftest_dialog_fit(pf: !Ingress | r: !Rend, root: string): int = let
     var s: App_record = selftest_scroll_state(pf | root)
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = rend_begin(r, 800, 600)
     val ok = fit_sizes(f, r, s, 0, true)
     val () = println!("event=dialog_fit ok=", ok)

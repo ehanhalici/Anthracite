@@ -93,7 +93,7 @@ fun selftest_click_case(
 ): bool = let
     val state = selftest_click_state(pf | root, name, text)
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val want = selftest_fixture_path(root, target)
     val ok = selftest_click_run(pf | app, f, r, rel, want)
@@ -281,7 +281,7 @@ fun selftest_click_spot_case(
 ): bool = let
     val state = selftest_click_state(pf | root, name, text)
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val want = selftest_fixture_path(root, target)
     val source = selftest_fixture_path(root, off)
@@ -395,7 +395,7 @@ fun selftest_click_peek_case(
 ): bool = let
     val state = selftest_click_state(pf | root, name, text)
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val shown = selftest_click_peek_run(pf | app, f, r, rel)
     val () = println!("event=reading_click case=", label, " shown=", shown)
@@ -641,7 +641,7 @@ fun selftest_spot_case(
     val source = selftest_fixture_path(root, name)
     val state = selftest_app_make(pf | vault, app_tabs_open(pf | TNil(), source), mode)
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val () = selftest_spot_run(pf | app, f, r, first, last)
     val seen = spot_seen_name(selftest_spot_seen(app, own))

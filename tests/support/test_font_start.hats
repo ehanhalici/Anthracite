@@ -7,7 +7,7 @@ staload "ingress/ingress.sats"
 
 fun test_font_start(f: !Font): bool = let
     val (pf | ()) = ingress_open()
-    val started = workspace_font_start(pf | f)
+    val started = engine_ready(workspace_font_start(pf | f))
     prval () = ingress_close(pf)
 in
     started

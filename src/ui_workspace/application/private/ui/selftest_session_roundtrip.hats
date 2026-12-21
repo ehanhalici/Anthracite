@@ -52,10 +52,8 @@ in
     | ~PrefsLacking(_) => 0
 end
 
-fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
-    val f = font_open()
-    val native = workspace_font_start(pf | f)
-    val loaded = font_load_default(pf | f)
+(* The checks of selftest_live_preview_heading, on a Font with the default face; frees it. *)
+fun selftest_live_preview_heading_on(f: Font, r: !Rend, native: bool): natLte(1) = let
     val () = font_set_px(f, 20)
     val lh = font_line_h(f)
     var d: Doc = doc_open()
@@ -84,7 +82,6 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val () = font_free(f)
 in
     if native
-        andalso loaded
         andalso h > 0LL
         andalso h_step > b_step
         andalso l0_prev
@@ -94,6 +91,19 @@ in
         1
     else
         0
+end
+
+fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
+    val f = font_open()
+    val native = engine_ready(workspace_font_start(pf | f))
+in
+    case+ font_load_default(pf | f) of
+    | ~FaceLoaded() => selftest_live_preview_heading_on(f, r, native)
+    | ~FaceLoadFailed(_) => let
+            val () = font_free(f)
+        in
+            0
+        end
 end
 
 fun selftest_tab_of(name: string, rest: Tabs): Tabs = let
@@ -356,7 +366,7 @@ fun selftest_draw(
     scratch0: Buf
 ): int = let
     val fnt = font_open()
-    val native = workspace_font_start(pf | fnt)
+    val native = engine_ready(workspace_font_start(pf | fnt))
     val () = rend_begin(r, 800, 600)
     var cache: Cache = cache0
     var scratch = scratch0
@@ -605,10 +615,8 @@ in
     v_ok andalso s_ok andalso mode_ok andalso fit_ok andalso tab_ok andalso span_ok
 end
 
-fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
-    val fnt = font_open()
-    val native = workspace_font_start(pf | fnt)
-    val loaded = font_load_default(pf | fnt)
+(* The checks of selftest_ui_containment, on a Font with the default face; frees it. *)
+fun selftest_ui_containment_on(fnt: Font, r: !Rend, native: bool): natLte(1) = let
     val ok12 = selftest_ui_containment_px(fnt, r, 12)
     val ok14 = selftest_ui_containment_px(fnt, r, 14)
     val ok18 = selftest_ui_containment_px(fnt, r, 18)
@@ -617,18 +625,23 @@ fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
     val ok32 = selftest_ui_containment_px(fnt, r, 32)
     val () = font_free(fnt)
 in
-    if native
-        andalso loaded
-        andalso ok12
-        andalso ok14
-        andalso ok18
-        andalso ok22
-        andalso ok26
-        andalso ok32
-    then
+    if native andalso ok12 andalso ok14 andalso ok18 andalso ok22 andalso ok26 andalso ok32 then
         1
     else
         0
+end
+
+fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
+    val fnt = font_open()
+    val native = engine_ready(workspace_font_start(pf | fnt))
+in
+    case+ font_load_default(pf | fnt) of
+    | ~FaceLoaded() => selftest_ui_containment_on(fnt, r, native)
+    | ~FaceLoadFailed(_) => let
+            val () = font_free(fnt)
+        in
+            0
+        end
 end
 
 implement app_selftest(pf | r, root) = let

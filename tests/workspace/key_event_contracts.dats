@@ -337,7 +337,7 @@ fun run(pf: !Ingress | root: string): int = let
     val vault = make_vault(root)
     val a = app_open(pf | buf_cstr(vault))
     val f = font_open()
-    val ready = workspace_font_start(pf | f)
+    val ready = engine_ready(workspace_font_start(pf | f))
     val errors = (
         if ready then
             cases(pf | a, f)

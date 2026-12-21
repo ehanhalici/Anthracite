@@ -600,7 +600,7 @@ end
 
 fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var doc: Doc = doc_open()
     val s = "![[anth-t.png|68x90]]\n"
     val () = (

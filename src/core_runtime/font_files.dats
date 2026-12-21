@@ -46,11 +46,19 @@ fn note_bind(bind: SfntBind):<1> void =
             "event=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face"
         )
 
-fn face_loaded(use: FaceUse):<1> bool = let
+implement face_load_free(load) =
+    case+ load of
+    | ~FaceLoaded() => ()
+    | ~FaceLoadFailed(_) => ()
+
+fn face_loaded(use: FaceUse):<1> FaceLoad = let
     val () = note_face(use.note)
     val () = note_bind(use.bind)
 in
-    use.used
+    if use.used then
+        FaceLoaded()
+    else
+        FaceLoadFailed(use.note)
 end
 
 implement font_load_file(pf | f, path) =
@@ -86,14 +94,15 @@ fn style_noted(f: !Font, face: StyleFace, name: string):<1> void =
         println!("event=font_style face=", name, " status=unavailable")
 
 implement font_load_default(pf | f) =
-    if face_loaded(font_load_embedded_default(f)) then let
-        val () = style_noted(f, StyleFaceStrong(), "strong")
-        val () = style_noted(f, StyleFaceItalic(), "italic")
-        val () = style_noted(f, StyleFaceLight(), "light")
-    in
-        true
-    end else
-        false
+    case+ face_loaded(font_load_embedded_default(f)) of
+    | ~FaceLoadFailed(note) => FaceLoadFailed(note)
+    | ~FaceLoaded() => let
+            val () = style_noted(f, StyleFaceStrong(), "strong")
+            val () = style_noted(f, StyleFaceItalic(), "italic")
+            val () = style_noted(f, StyleFaceLight(), "light")
+        in
+            FaceLoaded()
+        end
 
 (* An engine already on reads nothing. *)
 implement font_text_start(pf | f, location, trace) =

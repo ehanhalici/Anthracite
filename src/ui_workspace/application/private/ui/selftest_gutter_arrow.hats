@@ -1,6 +1,6 @@
 fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val aw = font_arrow_w(f, r)
     val colx = editor_colx(f, r, 0, 800, TEXT_COLUMNS_DEFAULT)
@@ -35,7 +35,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
         | ~StrlenTooLong() => ()
     )
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
@@ -144,7 +144,7 @@ fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): int = let
         | ~StrlenTooLong() => ()
     )
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val rend_ok = selftest_error_render(f, r, doc)
     val err_ok = selftest_error_has_err(doc)
@@ -221,7 +221,7 @@ fun selftest_math_visualizer(pf: !Ingress | r: !Rend): int = let
         | ~StrlenTooLong() => ()
     )
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val rend_ok = selftest_math_render(f, r, doc)
     val () = font_free(f)
@@ -305,7 +305,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
         | ~StrlenTooLong() => ()
     )
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val rend_ok = selftest_error_render(f, r, doc)
     val () = doc_set_caret_move(doc, 0)
@@ -352,7 +352,7 @@ end
 
 fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
     val f = font_open()
-    val native = workspace_font_start(pf | f)
+    val native = engine_ready(workspace_font_start(pf | f))
     var doc: Doc = doc_open()
     val text = "hello\n\n![](anth-t.png)\n\nworld\n"
     val () = (
