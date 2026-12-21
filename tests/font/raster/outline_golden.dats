@@ -1,6 +1,8 @@
 (* Outline fingerprint: every glyph of each vendored face (DejaVu Sans Mono, Noto Naskh Arabic,
    Noto Emoji, all TrueType glyf; the emoji face at its default instance) decoded by the raster
-   loader, printed in font units: point count, contour ends and every point (x, y, on-curve).
+   loader at unit scale (65536: FT_MulFix keeps font units, FT_LOAD_NO_SCALE), printed in font
+   units as FreeType's loader leaves them, the left phantom point on the origin: point count,
+   contour ends and every point (x, y, on-curve).
    golden_check.py keeps every 64th glyph verbatim plus a SHA-256 over all glyph lines of each
    face (section), so a change in any glyph changes the golden; nothing here rewrites it.
    Arguments: name and file of each face, as pairs. *)
@@ -36,7 +38,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
     end
 
 fun print_glyph{g:nat}(f: !Font, gid: int(g)): void = let
-    val () = load_ttf_outline(f, gid)
+    val () = load_ttf_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
     val () = print!("gid=", gid, " points=", np, " contours=", nc, " ends")

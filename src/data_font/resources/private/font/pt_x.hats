@@ -42,47 +42,6 @@ implement end_get(f, i) =
             v
         end
 
-fun edge_store{n:nat | n < EDGE_CAP}(
-    f: !Font,
-    n: int(n),
-    x0: int,
-    y0: int,
-    x1: int,
-    y1: int
-):<!ntm,!wrt> void =
-    case+ f of
-    | @FONT(s) => let
-            val b = n * 4
-            val () = bufn_set32(s.edges, b, x0)
-            val () = bufn_set32(s.edges, b + 1, y0)
-            val () = bufn_set32(s.edges, b + 2, x1)
-            val () = bufn_set32(s.edges, b + 3, y1)
-            val () = s.nedges := n + 1
-        in
-            fold@(f)
-        end
-
-implement edge_push(f, x0, y0, x1, y1) =
-    if x0 = x1 andalso y0 = y1 then
-        ()
-    else let
-        val n = font_get_edge_count(f)
-    in
-        if n >= FONT_MAX_EDGES then
-            ()
-        else
-            edge_store(f, n, x0, y0, x1, y1)
-    end
-
-implement edge_get(f, e, k) =
-    case+ f of
-    | @FONT(s) => let
-            val v = bufn_get32(s.edges, e * 4 + k)
-        in
-            fold@(f);
-            v
-        end
-
 implement set_x(f, i, x) =
     case+ f of
     | @FONT(s) => let
@@ -129,21 +88,40 @@ implement component_at(f, n, o, l, p) =
             result
         end
 
-implement cov_set(f, i, v) =
+implement font_outline_box(f) =
     case+ f of
     | @FONT(s) => let
-            val () = bufn_set(s.cov, i, v)
-        in
-            fold@(f)
-        end
-
-implement cov_get(f, i) =
-    case+ f of
-    | @FONT(s) => let
-            val v = bufn_get(s.cov, i)
+            val box = outline_pixel_box(s.xs, s.ys, s.npts)
         in
             fold@(f);
-            v
+            box
+        end
+
+fn sweep_mode(d: Decomposed):<> GraySweep =
+    case+ d of
+    | DecomposeDrawn() => SweepDraw()
+    | DecomposeInvalid() => SweepBlank()
+
+implement font_outline_draw(f, box, x0, y0, w, h) =
+    case+ f of
+    | @FONT(s) => let
+            var st: GrayState = gray_start(w, h)
+            val drawn = outline_decompose(
+                s.cells,
+                s.arcs,
+                st,
+                s.xs,
+                s.ys,
+                s.fl,
+                s.ends,
+                s.npts,
+                s.nends,
+                box_origin_x(box),
+                box_origin_y(box)
+            )
+            val () = gray_sweep(s.cells, sweep_mode(drawn), s.atlas, x0, y0, w, h)
+        in
+            fold@(f)
         end
 
 implement atlas_set(f, x, y, v) =

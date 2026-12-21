@@ -18,6 +18,7 @@ staload "data_text/source/text_source.sats"
 (* Font size and line metric configuration. *)
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
+staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_metrics.sats"
 staload "foundation/pixel.sats"
 
@@ -152,10 +153,20 @@ in
     quotient(2 * product + den, 2 * den)
 end
 
-implement scale_of(f) = let
-    val units = font_get_units(f)
-    val px = font_get_px(f)
-    val den = if units > 0 then units else 1
+(* 64 px is at most 6144: (6144 * 2^16 + 16384 / 2) / units fits 32 bits, and FT_DivFix of two
+   positive values is this quotient. *)
+fn half_divisor{d:pos | d <= 16384}(d: int(d)):<> [h:nat | h <= 8192] int(h) = let
+    prval () = quotient_mul_le{d}{2}()
 in
-    n_i2d(px) / n_i2d(den)
+    arith_ndiv(d, 2)
+end
+
+implement font_scale26(f) = let
+    val den = divisor(font_get_units(f))
+    val (pf | ppem) = arith_mul_bounded{64,FONT_PX_MAX}(64, font_get_px(f))
+    prval () = arith_mul_nat_bound{64,FONT_PX_MAX}(pf)
+    val (pg | wide) = arith_mul_bounded{65536,6144}(65536, ppem)
+    prval () = arith_mul_nat_bound{65536,6144}(pg)
+in
+    g1int2int_int_llint(quotient(wide + half_divisor(den), den))
 end

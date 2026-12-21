@@ -86,6 +86,20 @@ anthracite_golden_test(face_raster_golden
   "${GOLDEN_EMOJI}" "${GOLDEN_FONTS}/ibm-plex-mono/SOURCE.md")
 set_tests_properties(face_raster_golden PROPERTIES LABELS "golden;graphics")
 
+# FreeType parity: the raster path's atlas bytes of Plex Mono (four styles) and Noto Naskh Arabic
+# at nine sizes against a golden written by FreeType itself (tools/font/ft_parity_golden.py), so
+# golden-update never rewrites it from the engine.
+anthracite_golden_harness(ft_parity_golden)
+add_test(NAME ft_parity_golden COMMAND python3 -B "${GOLDEN_CHECK}"
+  --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_parity_golden.golden" --digest-stride 64 --
+  "$<TARGET_FILE:ft_parity_golden>"
+  plex_regular "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" latin
+  plex_semibold "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-SemiBold.ttf" latin
+  plex_light "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Light.ttf" latin
+  plex_light_italic "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-LightItalic.ttf" latin
+  naskh "${GOLDEN_NASKH}" arabic)
+set_tests_properties(ft_parity_golden PROPERTIES LABELS golden TIMEOUT 600)
+
 # The PNG and JPEG files built in the program, byte for byte.
 anthracite_golden_harness(image_fixture_golden)
 anthracite_golden_test(image_fixture_golden

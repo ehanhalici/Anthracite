@@ -20,6 +20,8 @@ staload "foundation/pixel.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "data_font/raster/font_gray.sats"
+staload "data_font/raster/font_decompose.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/atlas/font_glyph_id.sats"
@@ -37,7 +39,6 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_ATLAS_BYTES 1048576
 #define FONT_MAX_POINTS 3000
 #define FONT_OUTLINE_INITIAL_POINTS 3200
-#define FONT_MAX_EDGES 10000
 (* Fixed-capacity work tables of the Font owner: capacity is a static index (BufN), so
    every access below is an index proven against it (words: 4 bytes each). *)
 #define FONT_POINT_WORDS 8192
@@ -45,9 +46,6 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_FLAG_BYTES 8192
 #define FONT_END_WORDS 512
 #define FONT_END_BYTES 2048
-#define FONT_EDGE_WORDS 40000
-#define FONT_EDGE_BYTES 160000
-#define FONT_COVERAGE_BYTES 65536
 #define FONT_CACHE_WORDS 12288
 #define FONT_CACHE_BYTES 49152
 #define FONT_CFF_STACK_WORDS 64
@@ -85,15 +83,15 @@ datavtype Font_ =
         ys = BufN(FONT_POINT_BYTES),
         fl = BufN(FONT_FLAG_BYTES),
         ends = BufN(FONT_END_BYTES),
-        edges = BufN(FONT_EDGE_BYTES),
-        cov = BufN(FONT_COVERAGE_BYTES),
+        (* FreeType's grey raster cells and cubic arc stack of the glyph being drawn *)
+        cells = GrayCells,
+        arcs = GrayArcs,
         px = FontPx,
         asc = SfntMetric,
         desc = SfntMetric,
         lgap = SfntMetric,
         npts = [n:nat | n <= 3200] int(n),
         nends = [n:nat | n <= 512] int(n),
-        nedges = [n:nat | n <= 10000] int(n),
         pen_x = [n:nat | n <= 1023] int(n),
         pen_y = [n:nat | n <= 1023] int(n),
         row_h = [n:nat | n <= 254] int(n),

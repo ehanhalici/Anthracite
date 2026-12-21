@@ -41,15 +41,14 @@ implement font_open() =
         ys = bufn_make(FONT_POINT_BYTES),
         fl = bufn_make(FONT_FLAG_BYTES),
         ends = bufn_make(FONT_END_BYTES),
-        edges = bufn_make(FONT_EDGE_BYTES),
-        cov = bufn_make(FONT_COVERAGE_BYTES),
+        cells = gray_cells_make(),
+        arcs = gray_arcs_make(),
         px = 16,
         asc = 0,
         desc = 0,
         lgap = 0,
         npts = 0,
         nends = 0,
-        nedges = 0,
         pen_x = 2,
         pen_y = 2,
         row_h = 0,
@@ -130,11 +129,11 @@ implement font_free(f) = let
     val () = bufn_free(s.ys)
     val () = bufn_free(s.fl)
     val () = bufn_free(s.ends)
-    val () = bufn_free(s.edges)
+    val () = gray_cells_free(s.cells)
     val () = bufn_free(s.cff_stk)
     val () = work_reports_free(s.reports)
 in
-    bufn_free(s.cov)
+    gray_arcs_free(s.arcs)
 end
 
 implement font_count(f, k) =
@@ -327,15 +326,6 @@ implement font_get_contour_count(f) =
             value
         end
 
-implement font_get_edge_count(f) =
-    case+ f of
-    | @FONT(s) => let
-            val value = s.nedges
-        in
-            fold@(f);
-            value
-        end
-
 implement font_get_pen_x(f) =
     case+ f of
     | @FONT(s) => let
@@ -420,14 +410,6 @@ implement font_set_contour_count(f, v) =
     case+ f of
     | @FONT(s) => let
             val () = s.nends := v
-        in
-            fold@(f)
-        end
-
-implement font_set_edge_count(f, v) =
-    case+ f of
-    | @FONT(s) => let
-            val () = s.nedges := v
         in
             fold@(f)
         end

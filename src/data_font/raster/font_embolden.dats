@@ -14,13 +14,11 @@ staload "data_font/glyph/core/glyph_component.sats"
 (* Synthetic emboldening of a decoded outline (both outline kinds share the point tables). *)
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_math.sats"
-staload "data_font/private/font_metrics.sats"
 staload "data_font/raster/private/font_embolden.sats"
 
 (* The decoded points are 0 .. np-1 (np <= POINT_LIMIT = 3200). Their original places are kept at
    EMBOLDEN_SCRATCH + i while the grown ones are written back over them: the copy ends below 6400,
-   inside the 8192-word tables, and the outline expansion of the TrueType scan (3200 .. 6699) only
-   runs after the emboldening is done. *)
+   inside the 8192-word tables. *)
 #define EMBOLDEN_SCRATCH 3200
 
 (* A turn sharper than about 160 degrees (cosine of the angle between the two edges at or below
@@ -44,7 +42,7 @@ datatype InkSide =
       InkLeft
     | InkRight
 
-(* The half stroke in font units, horizontally and vertically, and the side of the ink. *)
+(* The half stroke in 26.6, horizontally and vertically, and the side of the ink. *)
 typedef Grow = @{
     hx = double,
     hy = double,
@@ -335,22 +333,15 @@ fun grow_outline{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
 
 (* ---- orchestration ---- *)
 
-(* Half the stroke of the current size in font units (pixels over the scale); 0 without a scale. *)
-fn half_stroke_units(f: !Font):<1> double = let
-    val sc = scale_of(f)
-in
-    if sc > 0.0 then
-        bold_strength_px(font_get_px(f)) / sc * 0.5
-    else
-        0.0
-end
+(* Half the stroke of the current size in 26.6 (the outline is loaded at the size). *)
+fn half_stroke_26(f: !Font):<1> double = bold_strength_px(font_get_px(f)) * 32.0
 
 fn grow_sided(f: !Font, half: double, side: InkSide, np: PointCount):<1> void =
     grow_outline(font_get_contour_count(f), f, @{hx = half, hy = half, side = side}, 0, np)
 
 implement outline_embolden(f) = let
     val np = font_get_point_count(f)
-    val half = half_stroke_units(f)
+    val half = half_stroke_26(f)
 in
     if np <= 0 then
         ()

@@ -19,6 +19,8 @@ staload "data_text/source/text_source.sats"
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 
 (* Decoding simple TrueType contours. *)
+staload "data_font/raster/font_fixed.sats"
+staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
@@ -239,12 +241,7 @@ fun ys_loop_walk
     r: int(r),
     y: int(y),
     base: int(base),
-    dx: double,
-    dy: double,
-    xx: double,
-    yy: double,
-    xy: double,
-    yx: double
+    scale: FtScale
 ):<1> LeftOf(e) =
     if left = 0 then
         r
@@ -253,13 +250,16 @@ fun ys_loop_walk
         val d = coord_delta(f, sz, e, r, bit(flg, 4), bit(flg, 32))
     in
         if d.left >= 0 then let
-            val rx = pt_x(f, base + i)
             val ry = y + d.delta
-            val nx = iround(xx * n_i2d(rx) + xy * n_i2d(ry) + dx)
-            val ny = iround(yx * n_i2d(rx) + yy * n_i2d(ry) + dy)
-            val () = pt_set(f, base + i, nx, ny, bit(flg, 1))
+            val () = pt_set(
+                f,
+                base + i,
+                outline26_scaled(pt_x(f, base + i), scale),
+                outline26_scaled(ry, scale),
+                bit(flg, 1)
+            )
         in
-            ys_loop_walk(left - 1, f, sz, e, i + 1, np, d.left, ry, base, dx, dy, xx, yy, xy, yx)
+            ys_loop_walk(left - 1, f, sz, e, i + 1, np, d.left, ry, base, scale)
         end else
             ~1
     end
@@ -272,12 +272,7 @@ fn decode_points{np,base,sz,r,e:nat | base + np <= POINT_LIMIT; r <= e; e <= sz}
     r: int(r),
     base: int(base),
     np: int(np),
-    dx: double,
-    dy: double,
-    xx: double,
-    yy: double,
-    xy: double,
-    yx: double
+    scale: FtScale
 ):<1> bool = let
     val c1 = flag_run(f, sz, e, 0, np, r, base)
 in
@@ -289,7 +284,7 @@ in
         if c2 < 0 then
             false
         else let
-            val c3 = ys_loop_walk(np, f, sz, e, 0, np, c2, 0, base, dx, dy, xx, yy, xy, yx)
+            val c3 = ys_loop_walk(np, f, sz, e, 0, np, c2, 0, base, scale)
         in
             c3 >= 0
         end
@@ -317,12 +312,7 @@ fn decode_run
     eb: int(eb),
     nc: int(nc),
     last: int(last),
-    dx: double,
-    dy: double,
-    xx: double,
-    yy: double,
-    xy: double,
-    yx: double
+    scale: FtScale
 ):<1> void =
     if r1 < 2 then
         reject_glyph("truncated_instruction_length")
@@ -336,8 +326,7 @@ fn decode_run
             reject_glyph("too_many_points")
         else if base + np >= FONT_OUTLINE_INITIAL_POINTS then
             reject_glyph("point_table_full")
-        else if decode_points(f, sz, e, (r1 - 2) - ninstr, base, np, dx, dy, xx, yy, xy, yx)
-        then let
+        else if decode_points(f, sz, e, (r1 - 2) - ninstr, base, np, scale) then let
             val () = font_set_contour_count(f, eb + nc)
         in
             font_set_point_count(f, base + np)
@@ -345,7 +334,7 @@ fn decode_run
             reject_glyph("truncated_coordinates")
     end
 
-implement decode_simple(f, n, o, l, ncont, dx, dy, xx, yy, xy, yx) = let
+implement decode_simple(f, n, o, l, ncont, scale) = let
     val base = font_get_point_count(f)
     val eb = font_get_contour_count(f)
 in
@@ -357,6 +346,6 @@ in
         val e = offset_in(n, o, l)
         val ends = read_ends_walk(ncont, f, n, e, 0, ncont, l - 10, base, eb, 0)
     in
-        decode_run(f, n, e, ends.left, base, eb, ncont, ends.last, dx, dy, xx, yy, xy, yx)
+        decode_run(f, n, e, ends.left, base, eb, ncont, ends.last, scale)
     end
 end

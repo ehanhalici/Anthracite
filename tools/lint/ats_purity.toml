@@ -154,18 +154,6 @@ bound = "MAX_BLOCK_DEPTH = 12 (nested callouts)"
 reason = "A callout nested in a callout recurses once for its body lines (the sibling lines continue as a tail call); the level grows by one per nesting and nesting stops at MAX_BLOCK_DEPTH."
 
 [[bounded_recursion]]
-file = "src/data_font/resources/font_geometry.dats"
-names = ["quad_subdiv"]
-bound = "4 (static metric d)"
-reason = "Midpoint subdivision of a quadratic segment, indexed by its depth d (no fuel): starts at 4, so at most 5 frames."
-
-[[bounded_recursion]]
-file = "src/data_font/resources/font_geometry.dats"
-names = ["cubic_subdiv"]
-bound = "6 (static metric d)"
-reason = "Cubic subdivision until flat or depth 0; starts at 6."
-
-[[bounded_recursion]]
 file = "src/data_font/raster/font_outline_compound.dats"
 names = ["comp_loop", "comp_place"]
 bound = "8 (depth > 8 stops)"

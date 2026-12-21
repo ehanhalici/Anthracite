@@ -15,8 +15,8 @@ staload "support/test_os_airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_font/private/font_storage.sats"
-staload "data_font/private/font_geometry.sats"
-staload "data_font/private/font_scan.sats"
+staload "data_font/raster/font_gray.sats"
+staload "data_font/raster/font_decompose.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
@@ -605,7 +605,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
     end
 
 fun print_glyph{g:nat}(f: !Font, name: string, gid: int(g)): void = let
-    val () = load_cff_outline(f, gid)
+    val () = load_cff_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
     val () = print!("font=", name, " gid=", gid, " points=", np, " contours=", nc, " ends")
@@ -670,30 +670,26 @@ in
 end
 
 (* ---- timing: every glyph of a face decoded (outline) or decoded and scanned (raster) ---- *)
-fun raster_points(f: !Font, npts: PointCount): void =
-    if npts <= 0 then
+fun raster_points(f: !Font): void = let
+    val box = font_outline_box(f)
+    val w = box.w
+    val h = box.h
+in
+    if w < 1 then
         ()
-    else let
-        var minx: int = pt_x(f, 0)
-        var miny: int = pt_y(f, 0)
-        var maxx: int = minx
-        var maxy: int = miny
-        val () = bbox(f, npts, minx, miny, maxx, maxy)
-        val sc1 = scale_of(f)
-        val bw = glyph_box_side(n_i2d(maxx - minx) * sc1)
-        val bh = glyph_box_side(n_i2d(maxy - miny) * sc1)
-        val () = cff_contours(f, font_get_contour_count(f), n_i2d(minx), n_i2d(maxy), sc1 * 16.0)
-    in
-        raster_scan_to_atlas(f, 0, 0, bw, bh)
-    end
+    else if h < 1 then
+        ()
+    else
+        font_outline_draw(f, box, 0, 0, w, h)
+end
 
 fun bench_glyphs{r,g:nat} .<r>. (left: int(r), f: !Font, scan: bool, gid: int(g), acc: int): int =
     if left = 0 then
         acc
     else let
-        val () = load_cff_outline(f, gid)
+        val () = load_cff_outline(f, gid, font_scale26(f))
         val npts = font_get_point_count(f)
-        val () = if scan then raster_points(f, npts) else ()
+        val () = if scan then raster_points(f) else ()
     in
         bench_glyphs(left - 1, f, scan, gid + 1, (acc + npts + 1) % 1000003)
     end

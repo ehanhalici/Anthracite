@@ -7,6 +7,8 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "foundation/arith.sats"
+staload "data_font/raster/font_gray.sats"
+staload "data_font/raster/font_decompose.sats"
 
 fun f_registry(f: !Font):<> [n:pos] int(n)
 (* The metrics of the installed face are the facts of its SfntInfo: units per em 0 .. 16384 (0 for none),
@@ -23,25 +25,21 @@ fun font_get_symbol_units(f: !Font):<!ntm> int
 fun font_get_emoji_glyph_count(f: !Font):<> int
 fun font_get_emoji_units(f: !Font):<!ntm> int
 
-(* Work-table capacities of the Font owner (words unless noted). The point, contour
-   and edge counts carry their capacity as a static bound: a producer checks once
+(* Work-table capacities of the Font owner (words unless noted). The point and contour
+   counts carry their capacity as a static bound: a producer checks once
    against the capacity and rejects the glyph, a consumer indexes below the count
    without any run-time check. *)
 stadef POINT_CAP = 8192
 stadef POINT_LIMIT = 3200
 stadef CONTOUR_CAP = 512
-stadef EDGE_CAP = 10000
-stadef COVERAGE_CAP = 65536
 stadef CACHE_SLOTS = 1024
 stadef CACHE_FIELDS = 12
 typedef PointCount = [n:nat | n <= POINT_LIMIT] int(n)
 typedef ContourCount = [n:nat | n <= CONTOUR_CAP] int(n)
-typedef EdgeCount = [n:nat | n <= EDGE_CAP] int(n)
 typedef CacheSlot = [s:nat | s < CACHE_SLOTS] int(s)
 
 fun font_get_point_count(f: !Font):<> PointCount
 fun font_get_contour_count(f: !Font):<> ContourCount
-fun font_get_edge_count(f: !Font):<> EdgeCount
 
 (* The atlas pen: the cell the next glyph box goes to and the height of the row it is in. The pen
    never leaves the atlas (font_atlas_plan proves every box and its 2-pixel margin inside it), and a
@@ -57,7 +55,6 @@ fun font_set_descender(f: !Font, v: SfntMetric):<!wrt> void
 fun font_set_line_gap(f: !Font, v: SfntMetric):<!wrt> void
 fun font_set_point_count{n:nat | n <= POINT_LIMIT}(f: !Font, v: int(n)):<!wrt> void
 fun font_set_contour_count{n:nat | n <= CONTOUR_CAP}(f: !Font, v: int(n)):<!wrt> void
-fun font_set_edge_count{n:nat | n <= EDGE_CAP}(f: !Font, v: int(n)):<!wrt> void
 fun font_set_pen_x(f: !Font, v: AtlasPen):<!wrt> void
 fun font_set_pen_y(f: !Font, v: AtlasPen):<!wrt> void
 fun font_set_row_h(f: !Font, v: AtlasRow):<!wrt> void
@@ -111,16 +108,14 @@ fun drop_tex(f: !Font):<1> void
 fun cmap_gid(f: !Font, cp: int):<1> Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
 fun glyph_location{g:nat}(f: !Font, gid: int(g)):<1> SfntWindow
-fun hmtx_adv{g:nat}(f: !Font, gid: int(g)):<1> SfntAdvance
+(* The horizontal metrics of glyph gid of the installed face (0 and 0 without one). *)
+fun hmtx_metrics{g:nat}(f: !Font, gid: int(g)):<1> GlyphMetrics
 fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int):<!wrt> void
 fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
 fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
 fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> [v:nat | v < 256] int(v)
 fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
 fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)):<> I32
-(* A full edge table drops the edge, as before; the count never exceeds EDGE_CAP. *)
-fun edge_push(f: !Font, x0: int, y0: int, x1: int, y1: int):<!ntm,!wrt> void
-fun edge_get{e,k:nat | e < EDGE_CAP; k < 4}(f: !Font, e: int(e), k: int(k)):<> I32
 fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int):<!wrt> void
 fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
 (* The component record at p of the glyph bytes o .. o+l proven inside an image of n bytes (a window of
@@ -132,8 +127,13 @@ fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
     l: int(l),
     p: int(p)
 ):<1> ComponentReadOf(p, l)
-fun cov_set{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
-fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)):<> [v:nat | v < 256] int(v)
+(* The pixel box of the loaded outline (its points in 26.6, see font_decompose). *)
+fun font_outline_box(f: !Font):<> PixelBox
+(* The loaded outline drawn as FreeType's grey renderer draws it into the atlas box w x h at
+   (x0, y0), box its pixel box (a refused outline draws the box blank). *)
+fun font_outline_draw
+    {x0,y0,w,h:nat | x0 + w <= 1024; y0 + h <= 1024; 1 <= w; w <= 254; 1 <= h; h <= 254}
+(f: !Font, box: PixelBox, x0: int(x0), y0: int(y0), w: int(w), h: int(h)):<!wrt> void
 (* The atlas is always 1024 x 1024 bytes: row-major y*1024 + x. *)
 fun atlas_set{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y), v: int):<!wrt> void
 fun atlas_get{x,y:nat | x < 1024; y < 1024}(

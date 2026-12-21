@@ -62,12 +62,12 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
 fun print_glyph{g:nat}(f: !Font, cp: int, gid: int(g)): void = let
     val () =
         if font_outline_is_cff(f) then
-            load_cff_outline(f, gid)
+            load_cff_outline(f, gid, g1int2int_int_llint(65536))
         else
-            load_ttf_outline(f, gid)
+            load_ttf_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)
     val nc = font_get_contour_count(f)
-    val () = print!("gid=", gid, " cp=", cp, " advance=", hmtx_adv(f, gid), " ends")
+    val () = print!("gid=", gid, " cp=", cp, " advance=", (hmtx_metrics(f, gid)).advance, " ends")
     val () = print_ends(nc, f, 0)
     val () = print!(" pts")
     val () = print_points(np, f, 0)

@@ -16,6 +16,7 @@ staload "data_text/source/text_source.sats"
 #include "foundation/saturating.hats"
 
 (* Type 2 CFF CharString VM and path point recording. *)
+staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
 #include "data_font/raster/private/font_outline_offset.hats"
@@ -1125,10 +1126,30 @@ in
     font_set_contour_count(f, 0)
 end
 
-implement load_cff_outline(f, gid) = let
+(* Points i .. i + n - 1, decoded in font units, taken to the size. *)
+fun scale_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
+    n: int(n),
+    f: !Font,
+    i: int(i),
+    scale: FtScale
+):<1> void =
+    if n = 0 then
+        ()
+    else let
+        val () = pt_set(
+            f,
+            i,
+            outline26_scaled(pt_x(f, i), scale),
+            outline26_scaled(pt_y(f, i), scale),
+            pt_on(f, i)
+        )
+    in
+        scale_points(n - 1, f, i + 1, scale)
+    end
+
+implement load_cff_outline(f, gid, scale) = let
     val () = font_set_point_count(f, 0)
     val () = font_set_contour_count(f, 0)
-    val () = font_set_edge_count(f, 0)
     val win = font_cff_glyph_window(f, gid)
 in
     if not(win.present) then
@@ -1149,7 +1170,7 @@ in
         }: CffVm(0)
     in
         if cff_run(CFF_OPERATION_BUDGET, 0, CffNoCaller(), f, font_cff_glyph_subrs(f, gid), v0) then
-            ()
+            scale_points(font_get_point_count(f), f, 0, scale)
         else
             reject_cff_outline(f)
     end

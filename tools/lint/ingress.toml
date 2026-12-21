@@ -17,7 +17,7 @@
 "src/data_ast/parser/block" = 1
 "src/data_font/atlas" = 1
 "src/data_font/raster" = 5
-"src/data_font/resources" = 8
+"src/data_font/resources" = 6
 "src/data_font/text" = 1
 "src/data_font/text/span" = 1
 "src/ui_workspace/commands" = 1

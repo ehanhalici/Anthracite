@@ -305,9 +305,10 @@ datavtype SfntLoaded =
 (* A glyph's advance width in font units: the hmtx uint16 word (0 for an id outside the face). *)
 typedef SfntAdvance = [a:nat | a <= 65535] int(a)
 
+(* A glyph's horizontal metrics: its advance and its left side bearing (an int16 word). *)
 typedef GlyphMetrics = @{
     advance = SfntAdvance,
-    bearing = int
+    bearing = SfntMetric
 }
 
 (* Proven big-endian readers of an indexed image: the offset is a static fact, so a

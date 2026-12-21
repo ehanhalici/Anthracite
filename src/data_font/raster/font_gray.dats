@@ -30,6 +30,20 @@ implement outline26_of(v) =
     (* clamp: see outline26_of in font_gray.sats *)
     if v > 32768 then 32768 else if v < ~32768 then ~32768 else v
 
+(* clamp: see outline26_of in font_gray.sats *)
+fn outline26_held{v:int}(v: llint(v)):<> Outline26 =
+    if v > 32768LL then
+        32768
+    else if v < g1int2int_int_llint(~32768) then
+        ~32768
+    else
+        int_of_llint(v)
+
+implement outline26_scaled(v, scale) =
+    outline26_held(ft_mulfix{2147483648,FT_SCALE_MAX,13194407968768}(g1int2int_int_llint(v), scale))
+
+implement outline26_sum(a, d) = outline26_held(g1int2int_int_llint(a) + g1int2int_int_llint(d))
+
 implement gray_cells_make() = let
     val zero: GrayCell = @{cover = 0, area = 0LL}
 in

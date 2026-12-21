@@ -5,5 +5,8 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
+staload "data_font/raster/font_gray.sats"
 
-fun load_cff_outline{g:nat}(f: !Font, gid: int(g)):<1> void
+(* The outline of glyph gid decoded in font units and taken to the size: each coordinate
+   FT_MulFix(v, scale) (65536 keeps font units). *)
+fun load_cff_outline{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> void

@@ -562,19 +562,17 @@ implement glyph_location(f, gid) =
             win
         end
 
-implement hmtx_adv(f, gid) =
+implement hmtx_metrics(f, gid) =
     case+ f of
     | @FONT(s) => let
-            val advance =
-                if s.info.present then let
-                    val metric = sfnt_metrics_in(s.file, s.info.info, gid)
-                in
-                    metric.advance
-                end else
-                    0
+            val metrics: GlyphMetrics =
+                if s.info.present then
+                    sfnt_metrics_in(s.file, s.info.info, gid)
+                else
+                    @{advance = 0, bearing = 0}
         in
             fold@(f);
-            advance
+            metrics
         end
 
 implement pt_set(f, i, x, y, on) = let

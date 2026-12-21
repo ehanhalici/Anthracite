@@ -83,27 +83,73 @@ in
     if ok then 0 else 1
 end
 
-fun transformed_offset(flags: int, dx: double, dy: double): int = let
-    val b = component_bytes(flags, 100, 200)
+(* A uniform scale of 0.5 with scaled offsets: FreeType's 16.16 entry (the F2Dot14 word times 4)
+   on the diagonal, the record marked scaled and its offset scaled. *)
+fun scaled_offset(): int = let
+    val b = component_bytes(2059, 100, 200)
     val () = fixture_put16(b, 8, 8192)
     val ok =
         case+ read_component(b, 10) of
         | ~InvalidComponent() => false
-        | ~ParsedComponent(c) => let
-                val parent = @{
-                    matrix = @{xx = 0.0, xy = ~1.0, yx = 1.0, yy = 0.0},
-                    dx = 10.0,
-                    dy = 20.0
-                }
-                val placed = glyph_component_transform(parent, c)
-            in
-                placed.dx = dx andalso placed.dy = dy
-            end
+        | ~ParsedComponent(c) => (
+                case+ c.scale of
+                | ComponentUnscaled() => false
+                | ComponentScaled() => (
+                        case+ c.placement.mode of
+                        | UnscaledOffset() => false
+                        | ScaledOffset() =>
+                            ieq(c.matrix.xx, 32768)
+                                andalso ieq(c.matrix.yy, 32768)
+                                andalso ieq(c.matrix.xy, 0)
+                                andalso ieq(c.matrix.yx, 0)
+                                andalso ieq(c.placement.first, 100)
+                                andalso ieq(c.placement.second, 200)
+                    )
+            )
     val () = buf_free(b)
 in
     if ok then 0 else 1
 end
 
+(* The offset mode of a scaled record: scaled (1) only for SCALED_COMPONENT_OFFSET without
+   UNSCALED_COMPONENT_OFFSET, FreeType's default otherwise unscaled (0). *)
+fun offset_mode(flags: int, want: int): int = let
+    val b = component_bytes(flags, 100, 200)
+    val () = fixture_put16(b, 8, 8192)
+    val got =
+        case+ read_component(b, 10) of
+        | ~InvalidComponent() => ~1
+        | ~ParsedComponent(c) => (
+                case+ c.placement.mode of
+                | ScaledOffset() => 1
+                | UnscaledOffset() => 0
+            )
+    val () = buf_free(b)
+in
+    if ieq(got, want) then 0 else 1
+end
+
+(* A record without a transform: unscaled, the identity. *)
+fun unscaled_record(): int = let
+    val b = component_bytes(3, 100, 200)
+    val ok =
+        case+ read_component(b, 8) of
+        | ~InvalidComponent() => false
+        | ~ParsedComponent(c) => (
+                case+ c.scale of
+                | ComponentScaled() => false
+                | ComponentUnscaled() =>
+                    ieq(c.matrix.xx, 65536)
+                        andalso ieq(c.matrix.yy, 65536)
+                        andalso ieq(c.matrix.xy, 0)
+                        andalso ieq(c.matrix.yx, 0)
+            )
+    val () = buf_free(b)
+in
+    if ok then 0 else 1
+end
+
+(* A 2x2 matrix: the words in the order xx, yx, xy, yy (0.5, 0.5, -0.25, 1.5). *)
 fun off_diagonal(): int = let
     val b = component_bytes(131, 0, 0)
     val () = fixture_put16(b, 8, 8192)
@@ -113,11 +159,11 @@ fun off_diagonal(): int = let
     val ok =
         case+ read_component(b, 16) of
         | ~InvalidComponent() => false
-        | ~ParsedComponent(c) => let
-                val @(x, y) = glyph_matrix_point(c.matrix, 2.0, 4.0)
-            in
-                x = 0.0 andalso y = 7.0
-            end
+        | ~ParsedComponent(c) =>
+            ieq(c.matrix.xx, 32768)
+                andalso ieq(c.matrix.yx, 32768)
+                andalso ieq(c.matrix.xy, ~16384)
+                andalso ieq(c.matrix.yy, 98304)
     val () = buf_free(b)
 in
     if ok then 0 else 1
@@ -137,9 +183,11 @@ end
 fun run(): int = let
     val points = unsigned_points() + unsigned_bytes() + signed_bytes()
     val transforms =
-        transformed_offset(2059, ~90.0, 70.0)
-            + transformed_offset(4107, ~190.0, 120.0)
-            + transformed_offset(11, ~190.0, 120.0)
+        scaled_offset()
+            + offset_mode(4107, 0)
+            + offset_mode(11, 0)
+            + offset_mode(2059, 1)
+            + unscaled_record()
             + off_diagonal()
     val invalid = invalid_component(75, 16) + invalid_component(131, 15) + invalid_component(3, 7)
     val () = println!(

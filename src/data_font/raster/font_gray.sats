@@ -85,6 +85,23 @@ typedef GrayState = @{
    wider than 10 em and no face we load comes near it). *)
 fun outline26_of{v:int | I32_MIN <= v; v <= I32_MAX}(v: int(v)):<> Outline26
 
+(* The scale of a face at a size (FreeType's x_scale and y_scale, FT_DivFix(64 px, units per
+   em)): at most 96 px over 1 unit per em. *)
+stadef FT_SCALE_MAX = 402661376
+typedef FtScale = [s:nat | s <= FT_SCALE_MAX] llint(s)
+
+(* A move of outline points in 26.6: a component offset at the size, a point match, the move that
+   puts the left phantom point on the origin. *)
+stadef OUTLINE_SHIFT_MAX = 2147483647
+typedef OutlineShift = [v:int | ~OUTLINE_SHIFT_MAX <= v; v <= OUTLINE_SHIFT_MAX] int(v)
+
+(* A font-unit coordinate at a scale (FT_MulFix(v, scale), TT_Process_Simple_Glyph), held like
+   outline26_of. *)
+fun outline26_scaled{v:int | I32_MIN <= v; v <= I32_MAX}(v: int(v), scale: FtScale):<> Outline26
+
+(* A coordinate moved (a + d), held like outline26_of. *)
+fun outline26_sum(a: OutlineShift, d: OutlineShift):<> Outline26
+
 fun gray_cells_make():<1> GrayCells
 fun gray_cells_free(cells: GrayCells):<1> void
 fun gray_arcs_make():<1> GrayArcs

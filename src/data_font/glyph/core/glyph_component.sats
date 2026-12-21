@@ -18,18 +18,22 @@ typedef ComponentPlacementOf(a:int,c:int) = @{
 typedef ComponentPlacement =
     [a,c:int | ~32768 <= a; a <= 65535; ~32768 <= c; c <= 65535] ComponentPlacementOf(a, c)
 
+(* A component's transform as FreeType holds it (TT_Load_Composite_Glyph): each F2Dot14 word
+   times 4, 16.16 fixed point (65536 is 1); the identity when the record has none. *)
+typedef Fixed1616 = [v:int | ~131072 <= v; v <= 131068] int(v)
+
 typedef GlyphMatrix = @{
-    xx = double,
-    xy = double,
-    yx = double,
-    yy = double
+    xx = Fixed1616,
+    xy = Fixed1616,
+    yx = Fixed1616,
+    yy = Fixed1616
 }
 
-typedef GlyphTransform = @{
-    matrix = GlyphMatrix,
-    dx = double,
-    dy = double
-}
+(* Whether the record has a transform (WE_HAVE_A_SCALE, WE_HAVE_AN_XY_SCALE or WE_HAVE_A_2X2:
+   FreeType's have_scale). *)
+datatype ComponentScale =
+      ComponentUnscaled
+    | ComponentScaled
 
 (* A component record: its glyph index is a 16-bit word (below the glyph count it was read under).
    Read at p of a glyph of l bytes, its next record starts at next, past p and inside the glyph:
@@ -38,6 +42,7 @@ typedef GlyphComponent = [g,q:nat | g <= 65535] @{
     glyph = int(g),
     placement = ComponentPlacement,
     matrix = GlyphMatrix,
+    scale = ComponentScale,
     next = int(q),
     more = bool,
     use_metrics = bool,
@@ -49,6 +54,7 @@ typedef GlyphComponentOf(p:int,l:int) = [g,q:nat | g <= 65535; p < q; q <= l] @{
     glyph = int(g),
     placement = ComponentPlacement,
     matrix = GlyphMatrix,
+    scale = ComponentScale,
     next = int(q),
     more = bool,
     use_metrics = bool,
@@ -70,6 +76,3 @@ fun glyph_component_read{c,o,l,p,g:nat | o + l <= c; o + l <= SZ_MAX; p <= l}(
     p: int(p),
     glyphs: int(g)
 ):<1> ComponentReadOf(p, l)
-fun glyph_identity():<> GlyphTransform
-fun glyph_matrix_point(matrix: GlyphMatrix, x: double, y: double):<> @(double, double)
-fun glyph_component_transform(parent: GlyphTransform, child: GlyphComponent):<> GlyphTransform
