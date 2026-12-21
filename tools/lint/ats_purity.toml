@@ -333,10 +333,10 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # not counted. --list-plain-int PATH prints the sites.
 [plain_int_decls]
 "src" = 60
-"src/config" = 46
+"src/config" = 3
 "src/core_platform" = 21
 "src/core_render" = 99
-"src/core_runtime" = 43
+"src/core_runtime" = 30
 "src/core_runtime/kernel" = 50
 "src/data_ast" = 3
 "src/data_ast/document" = 341
@@ -401,7 +401,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/literal" = 7
 "src/search/parallel" = 60
 "src/search/results" = 25
-"src/ui_workspace/application" = 726
+"src/ui_workspace/application" = 722
 "src/ui_workspace/commands" = 49
 "src/ui_workspace/common" = 41
 "src/ui_workspace/embed" = 1

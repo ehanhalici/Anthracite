@@ -821,7 +821,13 @@ fun missing_session_case(pf: !Ingress | dir: string): Nat = let
     val path = path_in(dir, "no-session.json")
     val missing = (
         case+ config_read(pf | buf_cstr(path)) of
-        | ~ConfigMissing() => true
+        | ~ConfigLacking(lack) => (
+                case+ lack of
+                | ConfigNoFile() => true
+                | ConfigNoDirectory() => false
+                | ConfigEmpty() => false
+                | ConfigRefused() => false
+            )
         | ~ConfigBytes(b) => let
                 val () = buf_free(b)
             in

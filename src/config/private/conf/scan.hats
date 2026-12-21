@@ -62,11 +62,14 @@ fun key_len_upto{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
     else
         key_len_upto(s, c, i + 1)
 
+(* A byte of the text (bufn_get). *)
+typedef TextByte = [c:nat | c < 256] int(c)
+
 fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i),
-    ch: int
+    ch: TextByte
 ):<1> [q:nat | i <= q; q <= e] int(q) =
     if i < e then (
         if ieq(bufn_get(b, i), ch) then
@@ -77,13 +80,14 @@ fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
         i
 
 (* The first ch at or after p, the end of the text when there is none; a p past the text stays. *)
-fn skip_to_char{n,p:nat}(b: !BufN(n), p: int(p), ch: int):<1> [q:nat | p <= q] int(q) = let
+fn skip_to_char{n,p:nat}(b: !BufN(n), p: int(p), ch: TextByte):<1> [q:nat | p <= q] int(q) = let
     val m = bufn_len(b)
 in
     if p <= m then scan_char(b, m, p, ch) else p
 end
 
-fn space_char(c: int):<1> bool = ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
+fn space_char(c: TextByte):<1> bool =
+    ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
 
 fun scan_space{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
@@ -287,12 +291,20 @@ in
         false
 end
 
-implement conf_active_vault(content, dst) = let
-    val () = buffer_clear(dst)
+implement conf_active_vault(content) = let
     val pos = find_substr(content, KEY_ACTIVE_VAULT, KEY_ACTIVE_VAULT_LEN, 0)
 in
-    if pos >= 0 then
-        extract_str_after(content, pos + KEY_ACTIVE_VAULT_LEN, dst)
-    else
-        false
+    if pos < 0 then
+        VaultNotNamed(ConfAbsent())
+    else let
+        var path = buf_make(BUF_SZ_PATH)
+    in
+        if extract_str_after(content, pos + KEY_ACTIVE_VAULT_LEN, path) then
+            VaultNamed(path)
+        else let
+            val () = buf_free(path)
+        in
+            VaultNotNamed(ConfMalformed())
+        end
+    end
 end

@@ -14,6 +14,7 @@ staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
+staload "flag.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -102,7 +103,13 @@ fun session_fallback_viewmode():<> ViewMode
 fun session_fallback_split():<> bool
 fun session_fallback_side_open():<> bool
 fun session_fallback_sidew():<> SideW
-fun session_fallback_active{n:pos}(n: int(n), v: int):<1> natLt(n)
+
+(* On which side of the n saved tabs an index lies that names none of them. *)
+datatype TabMiss =
+    | TabBeforeFirst
+    | TabPastLast
+
+fun session_fallback_active{n:pos}(n: int(n), miss: TabMiss):<1> natLt(n)
 fun session_fallback_scroll():<> TabScroll
 fun session_fallback_pane():<> TabPane
 
@@ -117,19 +124,21 @@ fun session_missing():<1> Session
    UI_SIDEBAR_WIDTH pixels. *)
 fun session_none():<1> Session
 
-fun conf_session_json(
-    font_px: int,
-    doc_font_px: int,
-    viewmode: int,
-    split: int,
-    active: int,
-    righti: int,
-    side_open: int,
-    sidew: int,
-    tab_pane: !Buf,
-    open_dirs: !Buf,
-    ts: !Tabs
-):<1> Buf
+(* What a session writes besides its tabs. The sizes are ones the parser takes back. active and
+   righti are the application's tab indices as it holds them (plain ints there), written as they
+   are; the parser checks them against the tabs. *)
+typedef SessionView = @{
+    font_px = FontPx,
+    doc_font_px = FontPx,
+    viewmode = ViewMode,
+    split = Toggle,
+    active = int,
+    righti = int,
+    side_open = Toggle,
+    sidew = PxNat
+}
+
+fun conf_session_json(view: SessionView, tab_pane: !Buf, open_dirs: !Buf, ts: !Tabs):<1> Buf
 
 (* ---- config.json (preferences of every vault) --------------------------------
 
@@ -147,9 +156,9 @@ fun prefs_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> P
    editor size. *)
 fun session_with_prefs(s: Session, p: Prefs):<> Session
 fun conf_prefs_json(
-    font_px: int,
-    doc_font_px: int,
-    sidew: int,
+    font_px: FontPx,
+    doc_font_px: FontPx,
+    sidew: PxNat,
     sort: TreeSort,
     run: RunPrefs
 ):<1> Buf
@@ -162,16 +171,27 @@ fun prefs_run{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Run
 
 (* ---- vaults.json ------------------------------------------------------------- *)
 
-(* The active vault path into dst (false when there is none). *)
-fun conf_active_vault{n:nat}(b: !BufN(n), dst: &Buf >> Buf):<1> bool
-(* The vaults into paths/names, their [offset, length] records into meta, cnt of them. *)
+(* The active vault's path, or why the table names none: it has no such key (an absent or empty file
+   too), or its value is not a closed string. *)
+datavtype ActiveVault =
+    | VaultNamed of (Buf)
+    | VaultNotNamed of (ConfReason)
+
+fun conf_active_vault{n:nat}(b: !BufN(n)):<1> ActiveVault
+
+(* clamp: at most VAULTS_MAX vaults are recorded (the table of 16 bytes each stays within SZ_MAX,
+   past it the process would end as for any buffer past SZ_MAX); a file listing more is read
+   up to that many. Unreachable in practice: every entry is at least KEY_PATH_LEN bytes. *)
+#define VAULTS_MAX 67108863
+typedef VaultCnt = [c:nat | c <= VAULTS_MAX] int(c)
+
+(* The vaults into paths/names, their [offset, length] records into meta; how many there are. *)
 fun conf_vaults{n:nat}(
     b: !BufN(n),
     paths: &Buf >> Buf,
     names: &Buf >> Buf,
-    meta: &Buf >> Buf,
-    cnt: &int >> int
-):<1> void
+    meta: &Buf >> Buf
+):<1> VaultCnt
 (* The session directory name of vault (v_0 when it is not listed) appended to dst. *)
 fun conf_vault_dir_name{n:nat}(b: !BufN(n), vault: string, dst: &Buf >> Buf):<1> void
 (* vaults.json with vault active and listed (appended when it is new); None_vt for a

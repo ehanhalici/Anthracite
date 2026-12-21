@@ -533,14 +533,14 @@ end
 
 fun save_session_impl(
     pf: !Ingress | vault: !Buf,
-    font_px: int,
-    doc_font_px: int,
+    font_px: FontPx,
+    doc_font_px: FontPx,
     viewmode: ViewMode,
     split: Toggle,
     active: int,
     righti: int,
-    side_open: int,
-    sidew: int,
+    side_open: Toggle,
+    sidew: PxNat,
     tab_pane: !Buf,
     open_dirs: !Buf,
     ts: !Tabs
@@ -548,14 +548,16 @@ fun save_session_impl(
     if igt(buf_len(vault), 0) then
         config_save_session(
             pf | buffer_c_string(vault),
-            font_px,
-            doc_font_px,
-            view_mode_code(viewmode),
-            toggle_int(split),
-            active,
-            righti,
-            side_open,
-            sidew,
+            @{
+                font_px = font_px,
+                doc_font_px = doc_font_px,
+                viewmode = viewmode,
+                split = split,
+                active = active,
+                righti = righti,
+                side_open = side_open,
+                sidew = sidew
+            },
             tab_pane,
             open_dirs,
             ts
@@ -620,7 +622,7 @@ in
     if n > 0 then let
         val () = sync_open_dirs_from_tree(s)
         val () = sync_tab_pane(s.tab_pane, n)
-        val side_open = (if is_side_none(s.side) then 0 else 1)
+        val side_open = (if is_side_none(s.side) then Off else On): Toggle
     in
         save_session_impl(
             pf | s.vault,
@@ -775,13 +777,13 @@ fun load_vault_tabs(
     open_dirs: &Buf >> Buf
 ): Restored = let
     var s = config_load_session(pf | target)
-    val has_prefs = config_load_prefs(pf | s)
+    val prefs = config_load_prefs(pf | s)
     val @(tabs, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
-    val () =
-        if not(has_prefs) then
-            config_save_prefs(pf | px, dpx, sw, SortNameAsc, run_prefs_default())
-        else
-            ()
+    val () = (
+        case+ prefs of
+        | ~PrefsLoaded() => ()
+        | ~PrefsLacking(_) => config_save_prefs(pf | px, dpx, sw, SortNameAsc, run_prefs_default())
+    )
 in
     @(tabs, px, dpx, vm, sp, so, sw, act, ri)
 end
@@ -789,8 +791,11 @@ end
 (* Before a vault is chosen (the vault picker): one empty tab and config.json. *)
 fun no_vault_tabs(pf: !Ingress | tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
     var s = session_none()
-    (* why: false means no config.json yet; session_none's defaults stay *)
-    val _ = config_load_prefs(pf | s)
+    val () = (
+        case+ config_load_prefs(pf | s) of
+        | ~PrefsLoaded() => ()
+        | ~PrefsLacking(_) => () (* session_none's defaults stay *)
+    )
 in
     restore_session(pf | s, tab_pane, open_dirs)
 end

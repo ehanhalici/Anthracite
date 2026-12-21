@@ -16,21 +16,15 @@ fn extract_vault_name{n,p:nat}(
 in
 end
 
-(* clamp: at most VAULTS_MAX vaults are recorded (the table of 16 bytes each stays within SZ_MAX,
-   past it the process would end as for any buffer past SZ_MAX); a file listing more is read
-   up to that many. Unreachable in practice: every entry is at least KEY_PATH_LEN bytes. *)
-#define VAULTS_MAX 67108863
-typedef VaultCnt = [c:nat | c <= VAULTS_MAX] int(c)
-
 (* The record table grows to hold record idx (bufn_reserve proves the four
    words fit), so the writes carry no run-time index check. *)
 fn record_vault_meta(
     meta: &Buf >> Buf,
     cnt: &VaultCnt >> VaultCnt,
-    poff: int,
-    plen: int,
-    noff: int,
-    nlen: int
+    poff: Sz,
+    plen: Sz,
+    noff: Sz,
+    nlen: Sz
 ):<1> void = let
     val idx = cnt
 in
@@ -147,11 +141,7 @@ in
     cnt
 end
 
-implement conf_vaults(content, paths, names, meta, cnt) = let
-    val found = vaults_collect(content, paths, names, meta)
-in
-    cnt := found
-end
+implement conf_vaults(content, paths, names, meta) = vaults_collect(content, paths, names, meta)
 
 (* The conf_dir of the entry that starts at p_pos. *)
 fn conf_dir_of_entry{n,p:nat}(content: !BufN(n), p_pos: int(p), dst: &Buf >> Buf):<1> bool = let
@@ -245,7 +235,7 @@ fn mark_existing_vault(p_cur: !Buf, vault: string, already_in: &bool >> bool):<1
     else
         ()
 
-fn append_vault_entry(new_json: &Buf >> Buf, vi: int, p_cur: !Buf, n_cur: !Buf):<1> void = let
+fn append_vault_entry(new_json: &Buf >> Buf, vi: Nat, p_cur: !Buf, n_cur: !Buf):<1> void = let
     val () =
         if igt(vi, 0) then
             buffer_append_string(new_json, ",\n")
@@ -294,7 +284,7 @@ fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv}
     end else
         ()
 
-fn append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: int):<1> void = let
+fn append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: VaultCnt):<1> void = let
     val () =
         if igt(nvaults, 0) then
             buffer_append_string(new_json, ",\n")
@@ -320,7 +310,7 @@ fn append_new_vault_if_needed(
     new_json: &Buf >> Buf,
     already_in: Toggle,
     vault: string,
-    nvaults: int
+    nvaults: VaultCnt
 ):<1> void =
     if is_off(already_in) andalso not(cstr_is_empty(vault)) then
         append_new_vault_entry(new_json, vault, nvaults)
@@ -329,7 +319,7 @@ fn append_new_vault_if_needed(
     in
     end
 
-fn build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX}(
+fn build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX; nv <= VAULTS_MAX}(
     vault: string,
     paths: !Buf,
     names: !Buf,

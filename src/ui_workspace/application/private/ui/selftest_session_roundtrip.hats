@@ -47,7 +47,9 @@ fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
             andalso choices_kept(0, run)
     val () = session_free(s)
 in
-    if loaded andalso ok then 1 else 0
+    case+ loaded of
+    | ~PrefsLoaded() => if ok then 1 else 0
+    | ~PrefsLacking(_) => 0
 end
 
 fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
@@ -143,7 +145,22 @@ fun selftest_session_roundtrip(pf: !Ingress | root: string): int = let
     var od = buf_make(16);
     val () = buffer_append_string(od, "folder\n")
     val two = selftest_tab_of("b.md", selftest_tab_of("a.md", TNil()))
-    val () = config_save_session(pf | root, 22, 64, 0, 1, 0, 1, 1, 260, tp, od, two)
+    val () = config_save_session(
+        pf | root,
+        @{
+            font_px = 22,
+            doc_font_px = 64,
+            viewmode = ViewEdit(),
+            split = On(),
+            active = 0,
+            righti = 1,
+            side_open = On(),
+            sidew = 260
+        },
+        tp,
+        od,
+        two
+    )
     val () = tabs_free(two)
     val s = config_load_session(pf | root)
     val ok = (if session_fields_ok(s) then 1 else 0): int

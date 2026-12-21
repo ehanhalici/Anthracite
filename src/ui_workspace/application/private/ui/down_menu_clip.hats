@@ -110,7 +110,7 @@ fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: i
         )
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, tabs_len(ts))
-    val side_open = (if is_side_none(s.side) then 0 else 1)
+    val side_open = (if is_side_none(s.side) then Off else On): Toggle
     val () = save_session_impl(
         pf | s.vault,
         s.fontpx,
@@ -199,7 +199,7 @@ fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, tabs_len(res))
     val () = preview_focus_pane(s, act)
-    val side_open = (if is_side_none(s.side) then 0 else 1)
+    val side_open = (if is_side_none(s.side) then Off else On): Toggle
 in
     save_session_impl(
         pf | s.vault,
@@ -263,7 +263,7 @@ fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): 
             s.cursor_pane := 0
         )
     val () = sync_open_dirs_from_tree(s)
-    val side_open = (if is_side_none(s.side) then 0 else 1)
+    val side_open = (if is_side_none(s.side) then Off else On): Toggle
     val () = save_session_impl(
         pf | s.vault,
         s.fontpx,

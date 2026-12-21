@@ -9,52 +9,55 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "config/conf.sats"
+staload "foundation/pixel.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 
-(* A configuration file: its bytes, or missing (also for an empty file, and for a file
-   ingress rejects: that one is logged, fallback config_missing). *)
+(* Why there are no bytes of a configuration file: no configuration directory can be made, there is
+   no such file, it is empty, or ingress refused it (logged once here, fallback config_missing). *)
+datatype ConfigLack =
+    | ConfigNoDirectory
+    | ConfigNoFile
+    | ConfigEmpty
+    | ConfigRefused
+
 datavtype ConfigRead =
-      ConfigBytes of Buf
-    | ConfigMissing of ()
+    | ConfigBytes of Buf
+    | ConfigLacking of ConfigLack
 
 fun config_read(pf: !Ingress | path: string):<1> ConfigRead
 (* Logs every recorded rejection with ingress_reject, in the order of the file. *)
 fun config_log_rejects(rj: ConfRejectList):<1> void
 
 (* vaults.json *)
-fun config_active_vault(pf: !Ingress | dst: &Buf >> Buf):<1> bool
+fun config_active_vault(pf: !Ingress | (*none*) ):<1> ActiveVault
 fun config_list_vaults(
     pf: !Ingress | paths: &Buf >> Buf,
     names: &Buf >> Buf,
-    meta: &Buf >> Buf,
-    cnt: &int >> int
-):<1> void
+    meta: &Buf >> Buf
+):<1> VaultCnt
 fun config_set_active_vault(pf: !Ingress | vault: string):<1> void
 
 (* <vault dir>/session.json: a missing file is session_missing(). *)
 fun config_load_session(pf: !Ingress | vault: string):<1> Session
 fun config_save_session(
     pf: !Ingress | vault: string,
-    font_px: int,
-    doc_font_px: int,
-    viewmode: int,
-    split: int,
-    active: int,
-    righti: int,
-    side_open: int,
-    sidew: int,
+    view: SessionView,
     tab_pane: !Buf,
     open_dirs: !Buf,
     ts: !Tabs
 ):<1> void
 
-(* config.json over s; false (s unchanged) when there is no config.json. *)
-fun config_load_prefs(pf: !Ingress | s: &Session >> Session):<1> bool
+(* config.json over s, or why s is unchanged. *)
+datavtype PrefsLoad =
+    | PrefsLoaded of ()
+    | PrefsLacking of ConfigLack
+
+fun config_load_prefs(pf: !Ingress | s: &Session >> Session):<1> PrefsLoad
 fun config_save_prefs(
-    pf: !Ingress | font_px: int,
-    doc_font_px: int,
-    sidew: int,
+    pf: !Ingress | font_px: FontPx,
+    doc_font_px: FontPx,
+    sidew: PxNat,
     sort: TreeSort,
     run: RunPrefs
 ):<1> void

@@ -17,7 +17,7 @@ in
 end
 
 (* The pane of tab i: the table holds one byte per tab it knows; later tabs keep pane 0. *)
-fn pane_at{c,i:nat}(tab_pane: !BufN(c), i: int(i)):<> int = let
+fn pane_at{c,i:nat}(tab_pane: !BufN(c), i: int(i)):<> TextByte = let
     val m = bufn_len(tab_pane)
 in
     if i < m then bufn_get(tab_pane, i) else 0
@@ -25,7 +25,7 @@ end
 
 (* A scroll as the session file holds it, a 32-bit number: one past its range is written as the
    greatest one. *)
-fn session_scroll(sc: TabScroll):<> int =
+fn session_scroll(sc: TabScroll):<> Nat =
     if sc < 2147483647LL then
         int_of_llint(sc)
     else
@@ -72,45 +72,23 @@ in
     bufn_free(panes)
 end
 
-fn session_head_base(
-    json: &Buf >> Buf,
-    font_px: int,
-    doc_font_px: int,
-    viewmode: int,
-    split: int
-):<1> void = let
+fn session_json_head(json: &Buf >> Buf, view: SessionView, tab_cnt: Nat):<1> void = let
     val () = buffer_append_string(json, "{\n  \"font_px\": ")
-    val () = buffer_append_integer(json, font_px)
+    val () = buffer_append_integer(json, view.font_px)
     val () = buffer_append_string(json, ",\n  \"doc_font_px\": ")
-    val () = buffer_append_integer(json, doc_font_px)
+    val () = buffer_append_integer(json, view.doc_font_px)
     val () = buffer_append_string(json, ",\n  \"viewmode\": ")
-    val () = buffer_append_integer(json, viewmode)
+    val () = buffer_append_integer(json, view_mode_code(view.viewmode))
     val () = buffer_append_string(json, ",\n  \"split\": ")
-    val () = buffer_append_integer(json, split)
-in
-end
-
-fn session_json_head(
-    json: &Buf >> Buf,
-    font_px: int,
-    doc_font_px: int,
-    viewmode: int,
-    split: int,
-    active: int,
-    righti: int,
-    side_open: int,
-    sidew: int,
-    tab_cnt: int
-):<1> void = let
-    val () = session_head_base(json, font_px, doc_font_px, viewmode, split)
+    val () = buffer_append_integer(json, toggle_int(view.split))
     val () = buffer_append_string(json, ",\n  \"active\": ")
-    val () = buffer_append_integer(json, active)
+    val () = buffer_append_integer(json, view.active)
     val () = buffer_append_string(json, ",\n  \"right_active\": ")
-    val () = buffer_append_integer(json, righti)
+    val () = buffer_append_integer(json, view.righti)
     val () = buffer_append_string(json, ",\n  \"sidebar_open\": ")
-    val () = buffer_append_integer(json, side_open)
+    val () = buffer_append_integer(json, toggle_int(view.side_open))
     val () = buffer_append_string(json, ",\n  \"sidebar_width\": ")
-    val () = buffer_append_integer(json, sidew)
+    val () = buffer_append_integer(json, view.sidew)
     val () = buffer_append_string(json, ",\n  \"tab_count\": ")
     val () = buffer_append_integer(json, tab_cnt)
     val () = buffer_append_string(json, ",\n  \"tabs\": [\n")
@@ -122,7 +100,7 @@ fn open_dirs_item{n,c,e:nat | c <= e; e <= n; e <= SZ_MAX}(
     open_dirs: !BufN(n),
     cur: int(c),
     e: int(e),
-    idx: int
+    idx: Nat
 ):<1> void = let
     val () =
         if igt(idx, 0) then
@@ -178,32 +156,9 @@ fn open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf):<1> void = let
 in
 end
 
-implement conf_session_json(
-    font_px,
-    doc_font_px,
-    viewmode,
-    split,
-    active,
-    righti,
-    side_open,
-    sidew,
-    tab_pane,
-    open_dirs,
-    ts
-) = let
+implement conf_session_json(view, tab_pane, open_dirs, ts) = let
     var json = buf_make(BUF_SZ_LARGE)
-    val () = session_json_head(
-        json,
-        font_px,
-        doc_font_px,
-        viewmode,
-        split,
-        active,
-        righti,
-        side_open,
-        sidew,
-        tabs_len(ts)
-    )
+    val () = session_json_head(json, view, tabs_len(ts))
     val () = tabs_to_json(ts, tab_pane, json)
     val () = buffer_append_string(json, "\n  ]")
     val () = open_dirs_to_json(open_dirs, json)

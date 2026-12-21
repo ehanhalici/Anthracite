@@ -68,7 +68,7 @@ implement app_free(pf | a) = let
     val () = literal_pattern_release(s.search_pattern)
     val () = app_save_everything(pf | s.tabs, s.vault)
     val ts2 = app_tabs_flush_paths(pf | s.tabs, s.vault)
-    val side_open = (if is_side_none(s.side) then 0 else 1)
+    val side_open = (if is_side_none(s.side) then Off else On): Toggle
     val () = save_session_impl(
         pf | s.vault,
         s.fontpx,

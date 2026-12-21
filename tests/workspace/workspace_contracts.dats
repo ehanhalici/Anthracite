@@ -288,14 +288,16 @@ fun save_session(pf: !Ingress | vault: string): void = let
     val () = buffer_append_string(directories, "folder\n")
     val () = config_save_session(
         pf | vault,
-        SESSION_FONT_PIXELS,
-        SESSION_DOC_FONT_PIXELS,
-        0,
-        1,
-        0,
-        1,
-        1,
-        SESSION_SIDEBAR_PIXELS,
+        @{
+            font_px = SESSION_FONT_PIXELS,
+            doc_font_px = SESSION_DOC_FONT_PIXELS,
+            viewmode = ViewEdit(),
+            split = On(),
+            active = 0,
+            righti = 1,
+            side_open = On(),
+            sidew = SESSION_SIDEBAR_PIXELS
+        },
         panes,
         directories,
         tabs
@@ -812,7 +814,11 @@ fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
     val blen = buf_len(body)
     val written = fs_write_buf(buffer_c_string(base), body, blen)
     var s = session_missing()
-    val loaded = config_load_prefs(pf | s)
+    val loaded = (
+        case+ config_load_prefs(pf | s) of
+        | ~PrefsLoaded() => true
+        | ~PrefsLacking(_) => false
+    ): bool
     val fields = prefs_ok(s)
     val good = ok_dir andalso ieq(written, 1) andalso loaded andalso fields
     val () = session_free(s)
@@ -824,10 +830,16 @@ end
 
 fun configuration(pf: !Ingress | root: string): Nat = let
     val () = save_session(pf | root)
-    var active: Buf = buf_make(TEST_BUFFER_BYTES)
-    val loaded = config_active_vault(pf | active)
-    val selected = loaded andalso ieq(c_strcmp(buffer_c_string(active), root), 0)
-    val () = buf_free(active)
+    val selected = (
+        case+ config_active_vault(pf | ) of
+        | ~VaultNamed(active) => let
+                val same = ieq(c_strcmp(buffer_c_string(active), root), 0)
+                val () = buf_free(active)
+            in
+                same
+            end
+        | ~VaultNotNamed(_) => false
+    ): bool
     val strip_err =
         check_md_strip_one("/a/din/mini vird.md", "mini vird")
             + check_md_strip_one("/a/din/not.MD", "not")

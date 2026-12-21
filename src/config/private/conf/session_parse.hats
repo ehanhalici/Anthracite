@@ -17,7 +17,10 @@ implement session_fallback_side_open() = true
 
 implement session_fallback_sidew() = SIDE_MIN
 
-implement session_fallback_active(n, v) = if ilt(v, 0) then 0 else n - 1
+implement session_fallback_active(n, miss) =
+    case+ miss of
+    | TabBeforeFirst() => 0
+    | TabPastLast() => n - 1
 
 implement session_fallback_scroll() = 0LL
 
@@ -192,12 +195,12 @@ fn tab_index_nearest{c:pos}(
     kind: string,
     fallback: string,
     c: int(c),
-    v: int,
+    miss: TabMiss,
     rj: &ConfRejectList >> ConfRejectList
 ):<1> Option_vt(natLt(c)) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
-    Some_vt(session_fallback_active(c, v))
+    Some_vt(session_fallback_active(c, miss))
 end
 
 (* A saved tab index, checked against the c saved tabs (none to check without a tab). *)
@@ -217,11 +220,12 @@ fn tab_index_field{n,k,c:nat | k <= SZ_MAX}(
                 if v < c then
                     Some_vt(v)
                 else
-                    tab_index_nearest(kind, fallback, c, v, rj)
+                    tab_index_nearest(kind, fallback, c, TabPastLast(), rj)
             ) else
-                tab_index_nearest(kind, fallback, c, v, rj)
+                tab_index_nearest(kind, fallback, c, TabBeforeFirst(), rj)
         | ~IntBad(why) =>
-            rejected_or(rj, kind, why, fallback, Some_vt(session_fallback_active(c, 0)))
+            (* an index that cannot be read takes the last tab *)
+            rejected_or(rj, kind, why, fallback, Some_vt(session_fallback_active(c, TabPastLast())))
     ) else
         None_vt()
 

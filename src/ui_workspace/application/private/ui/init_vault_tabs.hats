@@ -101,20 +101,20 @@ in
 end
 
 fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int): void =
-    if ieq(buf_len(vb), 0) then let
-        var act = buf_make(RESOLVE_VAULT_BUFFER_ACT_INITIAL_BYTES)
-        val found = config_active_vault(pf | act)
-        val s_act = buffer_c_string(act)
-        val act_ex = igt(buf_len(act), 0) andalso ingress_exists(pf | s_act)
-        val () =
-            if found andalso act_ex then
-                set_vault_from_active(vb, out_vsel, s_act)
-            else
-                set_vault_from_picker(out_vsel)
-        val () = buf_free(act)
-    in
-        ()
-    end else let
+    if ieq(buf_len(vb), 0) then (
+        case+ config_active_vault(pf | ) of
+        | ~VaultNotNamed(_) => set_vault_from_picker(out_vsel)
+        | ~VaultNamed(act) => let
+                val s_act = buffer_c_string(act)
+                val () =
+                    if igt(buf_len(act), 0) andalso ingress_exists(pf | s_act) then
+                        set_vault_from_active(vb, out_vsel, s_act)
+                    else
+                        set_vault_from_picker(out_vsel)
+            in
+                buf_free(act)
+            end
+    ) else let
         val () = config_set_active_vault(pf | buffer_c_string(vb))
         val () = out_vsel := 0
     in
@@ -134,8 +134,7 @@ fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, int) = let
     var vpaths = buf_make(OPEN_SCAN_VAULTS_VPATHS_INITIAL_BYTES)
     var vnames = buf_make(OPEN_SCAN_VAULTS_VNAMES_INITIAL_BYTES)
     var vmeta = buf_make(OPEN_SCAN_VAULTS_VMETA_INITIAL_BYTES)
-    var vcnt: int = 0
-    val () = config_list_vaults(pf | vpaths, vnames, vmeta, vcnt)
+    val vcnt = config_list_vaults(pf | vpaths, vnames, vmeta)
 in
     @(vpaths, vnames, vmeta, vcnt)
 end

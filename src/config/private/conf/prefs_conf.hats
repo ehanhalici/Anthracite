@@ -1,6 +1,6 @@
 (* Global cross-vault PC preferences, <config_dir>/config.json: every field is optional. *)
 
-fn append_choice(json: &Buf >> Buf, key: string, v: int):<1> void = let
+fn append_choice(json: &Buf >> Buf, key: string, v: OptValue):<1> void = let
     val () = buffer_append_string(json, ",\n  ")
     val () = buffer_append_string(json, key)
     val () = buffer_append_string(json, ": ")
@@ -24,9 +24,9 @@ fun append_run_prefs{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
 
 fn build_prefs_json(
     json: &Buf >> Buf,
-    font_px: int,
-    doc_font_px: int,
-    sidew: int,
+    font_px: FontPx,
+    doc_font_px: FontPx,
+    sidew: PxNat,
     sort: TreeSort,
     run: RunPrefs
 ):<1> void = let

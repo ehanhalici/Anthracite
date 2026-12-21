@@ -75,7 +75,7 @@ end
 
 fun settings_change_vault(pf: !Ingress | s: &App_record >> _): void = let
     val () = settings_close(pf | s)
-    val () = config_list_vaults(pf | s.vpaths, s.vnames, s.vmeta, s.vcnt)
+    val () = s.vcnt := config_list_vaults(pf | s.vpaths, s.vnames, s.vmeta)
 in
     s.vault_select := On
 end
