@@ -153,10 +153,10 @@ in
     end
 end
 
-(* One shaping call of length source bytes begins: the call and its bytes counted, and the calling
-   thread's own heap_allocs returned for shape_allocs_since. *)
+(* One shaping call of length source bytes begins: the call and its bytes counted on f, and the
+   calling thread's own heap_allocs returned for shape_allocs_since. *)
 fn shape_begin{l:int}(f: !Font, length: int(l)):<1> [s:nat] int(s) = let
-    val () = performance_note(PERF_SHAPE_CALLS, 1)
+    val () = font_count(f, CountShapeCalls())
     val () = font_count_amount(f, AmountShapedBytes(), length)
 in
     performance_here(PERF_HEAP_ALLOCS)

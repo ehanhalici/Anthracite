@@ -13,6 +13,7 @@ datatype WorkCount =
     | CountEmbedHits
     | CountEmbedMisses
     | CountMediaIndexBuilds
+    | CountShapeCalls
 
 typedef WorkTally = @{
     wrap_builds = uint,
@@ -22,7 +23,8 @@ typedef WorkTally = @{
     embed_misses = uint,
     media_index_builds = uint,
     shaped_bytes = uint,
-    shape_heap_allocs = uint
+    shape_heap_allocs = uint,
+    shape_calls = uint
 }
 
 fun work_tally_zero():<> WorkTally

@@ -1275,6 +1275,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   başı `shape_begin` oldu. `PERF_SHAPE_CALLS` modülde kaldı: `visual_layout_cases` onu aktarmadan önce
   okuyor; `performance_here(PERF_HEAP_ALLOCS)` okumaları da kaldı: ayırma farkı tam şekillendirmenin
   başında ve sonunda iş parçacığının canlı sayacından okunmalı (`pure_effect_calls` 8 → 3).
+- **Şekillendirme çağrı sayısı Font üzerinde (2026-12-21):** `shape_begin`'deki
+  `performance_note(PERF_SHAPE_CALLS, 1)` yerine `font_count(f, CountShapeCalls())`; `WorkTally`'ye
+  `shape_calls` alanı eklendi, kabuk `work_publish` ile `PERF_SHAPE_CALLS`'a aktarıyor. Sayacı okuyan
+  `visual_layout_cases` (`wrap_scale`, `owned_row_plans`) okumadan hemen önce yalnız sayıları aktarıyor
+  (`work_publish(font_tally_take(f))`; raporlar eski yerinde basılıyor); beklenen değerler ve çıktı
+  metni aynı (`pure_effect_calls` `src/data_font/text/span` 3 → 2).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
