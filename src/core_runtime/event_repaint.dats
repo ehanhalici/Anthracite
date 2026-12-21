@@ -25,4 +25,5 @@ implement repaint_merge(a, b) =
     | RepaintNeeded() => RepaintNeeded()
     | RepaintClean() => b
 
-implement event_batch_has_budget(batch_left, pending) = igt(batch_left, 0) andalso igt(pending, 0)
+implement event_batch_has_budget(batch_left, pending) =
+    if batch_left > 0 then pending > 0 else false

@@ -186,10 +186,12 @@ fn frame_draw(
 in
     platform_wait_logged(
         p,
-        if app_work_pending(pf | a) then
-            0
-        else
-            app_idle_wait(pf | a)
+        (
+            if app_work_pending(pf | a) then
+                0
+            else
+                app_idle_wait(pf | a)
+        ): WaitMs
     )
 end
 
@@ -227,10 +229,12 @@ fn first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Togg
 in
     platform_wait_logged(
         p,
-        if app_work_pending(pf | a) then
-            0
-        else
-            app_idle_wait(pf | a)
+        (
+            if app_work_pending(pf | a) then
+                0
+            else
+                app_idle_wait(pf | a)
+        ): WaitMs
     )
 end
 

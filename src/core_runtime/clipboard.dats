@@ -19,7 +19,8 @@ staload "core_runtime/clipboard.sats"
 (* One round trip through our own CLIPBOARD selection. Every way it can end is
    a value, so a failure says why (BUG-043: it used to be one opaque clip=0). *)
 datatype ClipOutcome =
-    | ClipReceived (* SelectionNotify with data *)
+    | ClipReceived (* SelectionNotify with data: our text *)
+    | ClipReceivedOther (* SelectionNotify with data that is not our text *)
     | ClipRefused (* SelectionNotify without a property: conversion refused *)
     | ClipLost (* another client took the selection (SelectionClear / not owner) *)
     | ClipTimedOut (* no answer before the deadline *)
@@ -27,6 +28,7 @@ datatype ClipOutcome =
 fn outcome_name(o: ClipOutcome):<> string =
     case+ o of
     | ClipReceived() => "received"
+    | ClipReceivedOther() => "received"
     | ClipRefused() => "refused"
     | ClipLost() => "lost"
     | ClipTimedOut() => "timed_out"
@@ -34,6 +36,7 @@ fn outcome_name(o: ClipOutcome):<> string =
 fn outcome_retry(o: ClipOutcome):<> bool =
     case+ o of
     | ClipReceived() => false
+    | ClipReceivedOther() => false
     | ClipTimedOut() => false
     | ClipRefused() => true
     | ClipLost() => true
@@ -50,22 +53,25 @@ fun same_text_from{c,d,n,i:nat | n <= c; n <= d; i <= n; n <= SZ_MAX} .<n-i>. (
     s: !BufN(d),
     n: int(n),
     i: int(i)
-):<> [r:nat | r <= 1] int(r) =
+):<> bool =
     if i >= n then
-        1
+        true
     else if bufn_get(b, i) <> bufn_get(s, i) then
-        0
+        false
     else
         same_text_from(b, s, n, i + 1)
 
-fn clip_match_in{c,d:nat}(b: !BufN(c), s: !BufN(d)):<> [r:nat | r <= 1] int(r) = let
+fn clip_match_in{c,d:nat}(b: !BufN(c), s: !BufN(d)):<> bool = let
     val n = bufn_len(b)
     val m = bufn_len(s)
 in
-    if n = m then same_text_from(b, s, n, 0) else 0
+    if n = m then
+        same_text_from(b, s, n, 0)
+    else
+        false
 end
 
-fn clip_match{c:nat}(b: !BufN(c), s: &Buf >> _):<> [r:nat | r <= 1] int(r) = let
+fn clip_match{c:nat}(b: !BufN(c), s: &Buf >> _):<> bool = let
     val () = buf_index_var(s)
     val r = clip_match_in(b, s)
     val () = buf_unindex_var(s)
@@ -73,14 +79,8 @@ in
     r
 end
 
-(* Handles one event: answers requests, reads the pasted bytes; ClipTimedOut = keep waiting.
-   matched is 1 when the pasted bytes equal the text. *)
-fn take_sel(
-    pf: !Ingress | p: !Plat,
-    ev: Event,
-    data: &Buf >> _,
-    matched: &int >> _
-):<1> ClipOutcome =
+(* Handles one event: answers requests, reads the pasted bytes; ClipTimedOut = keep waiting. *)
+fn take_sel(pf: !Ingress | p: !Plat, ev: Event, data: &Buf >> _):<1> ClipOutcome =
     case+ ev of
     | ~EvSelRequest(req) => let
             val n = buf_len(data)
@@ -90,11 +90,17 @@ fn take_sel(
         end
     | ~EvSelLost() => ClipLost()
     | ~EvPaste(b) => let
-            val got = bufn_len(b) > 0
-            val () = matched := (if got then clip_match(b, data) else 0)
+            val outcome = (
+                if bufn_len(b) = 0 then
+                    ClipRefused()
+                else if clip_match(b, data) then
+                    ClipReceived()
+                else
+                    ClipReceivedOther()
+            ): ClipOutcome
             val () = bufn_free(b)
         in
-            if got then ClipReceived() else ClipRefused()
+            outcome
         end
     | ~EvNone() => ClipTimedOut()
     | ~EvClose() => ClipTimedOut()
@@ -125,7 +131,6 @@ fun clip_wait_steps{k:nat} .<k>. (
     pf: !Ingress | left: int(k),
     p: !Plat,
     data: &Buf >> _,
-    matched: &int >> _,
     deadline: Deadline
 ):<1> ClipOutcome =
     if left = 0 then
@@ -135,18 +140,19 @@ fun clip_wait_steps{k:nat} .<k>. (
     else if plat_pending(p) = 0 then let
         val () = platform_wait_logged(p, CLIP_WAIT_MS)
     in
-        clip_wait_steps(pf | left - 1, p, data, matched, deadline)
+        clip_wait_steps(pf | left - 1, p, data, deadline)
     end else let
-        val outcome = take_sel(pf | p, ingress_next_event(pf | p), data, matched)
+        val outcome = take_sel(pf | p, ingress_next_event(pf | p), data)
     in
         case+ outcome of
-        | ClipTimedOut() => clip_wait_steps(pf | left - 1, p, data, matched, deadline)
+        | ClipTimedOut() => clip_wait_steps(pf | left - 1, p, data, deadline)
         | ClipReceived() => outcome
+        | ClipReceivedOther() => outcome
         | ClipRefused() => outcome
         | ClipLost() => outcome
     end
 
-fn clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _, matched: &int >> _):<1> ClipOutcome = let
+fn clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _):<1> ClipOutcome = let
     val () = plat_own(p, SelClipboard())
 in
     if not(plat_owns(p, SelClipboard())) then
@@ -154,23 +160,16 @@ in
     else let
         val () = plat_paste(p, SelClipboard())
     in
-        clip_wait_steps(
-            pf | CLIP_WAIT_STEPS,
-            p,
-            data,
-            matched,
-            ingress_now(pf | ) + CLIP_ATTEMPT_NS
-        )
+        clip_wait_steps(pf | CLIP_WAIT_STEPS, p, data, ingress_now(pf | ) + CLIP_ATTEMPT_NS)
     end
 end
 
 fun clip_attempts{k:nat} .<k>. (
     pf: !Ingress | left: int(k),
     p: !Plat,
-    data: &Buf >> _,
-    matched: &int >> _
+    data: &Buf >> _
 ):<1> ClipOutcome = let
-    val outcome = clip_attempt(pf | p, data, matched)
+    val outcome = clip_attempt(pf | p, data)
     val () = println!(
         "event=clipboard_selftest attempt=",
         CLIP_ATTEMPTS - left + 1,
@@ -181,7 +180,7 @@ in
     if left <= 1 then
         outcome
     else if outcome_retry(outcome) then
-        clip_attempts(pf | left - 1, p, data, matched)
+        clip_attempts(pf | left - 1, p, data)
     else
         outcome
 end
@@ -189,11 +188,11 @@ end
 implement clipboard_selftest(pf | p) = let
     var text = buf_make(16)
     val () = buf_push_cstr(text, "anthracite")
-    var matched: int = 0
-    val outcome = clip_attempts(pf | CLIP_ATTEMPTS, p, text, matched)
+    val outcome = clip_attempts(pf | CLIP_ATTEMPTS, p, text)
     val clip_ok: [r:nat | r <= 1] int(r) = (
         case+ outcome of
-        | ClipReceived() => if ieq(matched, 1) then 1 else 0
+        | ClipReceived() => 1
+        | ClipReceivedOther() => 0
         | ClipRefused() => 0
         | ClipLost() => 0
         | ClipTimedOut() => 0

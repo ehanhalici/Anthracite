@@ -38,7 +38,7 @@ fun session_free(mode: Session): void =
         )
     | ~SessionSelfTest() => ()
 
-fun outcome_of(ok: int, memory_ok: int): RunOutcome =
+fun outcome_of(ok: natLte(1), memory_ok: natLte(1)): RunOutcome =
     if ieq(ok, 0) orelse ieq(memory_ok, 0) then
         RunFailed()
     else

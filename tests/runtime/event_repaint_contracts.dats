@@ -59,22 +59,25 @@ fun merges(): bool =
 
 fun drain_sim{batch:nat} .<batch>. (
     batch_left: int(batch),
-    pending: &int >> _,
+    pending: &Nat >> _,
     dirty: Repaint
 ): Repaint =
     if batch_left = 0 then
         dirty
-    else if not(event_batch_has_budget(batch_left, pending)) then
-        dirty
     else let
-        val k = event_at(pending % EVENT_VARIANTS)
-        val () = pending := (pending - 1)
+        val left = pending
     in
-        drain_sim(batch_left - 1, pending, repaint_merge(dirty, event_repaint(k)))
+        if event_batch_has_budget(batch_left, left) then let
+            val k = event_at(left % EVENT_VARIANTS)
+            val () = pending := left - 1
+        in
+            drain_sim(batch_left - 1, pending, repaint_merge(dirty, event_repaint(k)))
+        end else
+            dirty
     end
 
 fun batch_burst(): int = let
-    var pending: int = 100
+    var pending: Nat = 100
     val r1 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
     val f1_ok = needed(r1) andalso ieq(pending, 100 - EVENT_DRAIN_BATCH_LIMIT)
     val r2 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())

@@ -11,9 +11,14 @@ staload "foundation/instant.sats"
 fun performance_enable(enabled: int):<!wrt> void = "ext#anth_performance_enable"
 fun performance_reset():<!ref,!wrt> void = "ext#anth_performance_reset"
 fun performance_note(key: int, amount: int):<!ntm,!ref,!wrt> void = "ext#anth_performance_note"
+
+(* A counter and a phase of performance_ids.h. *)
+typedef PerfCounter = [k:nat | k < PERF_COUNTER_COUNT] int(k)
+typedef PerfPhase = [k:nat | k < PERF_PHASE_COUNT] int(k)
+
 (* amount more of a counter in one step: the shell publishing a tally counted elsewhere
    (core_runtime/work_publish.sats); 0 adds nothing. *)
-fun performance_note_total(key: int, amount: uint):<!ntm,!ref,!wrt> void
+fun performance_note_total(key: PerfCounter, amount: uint):<!ntm,!ref,!wrt> void
 fun performance_value(key: int):<!ref> ullint = "ext#anth_performance_value"
 (* The calling thread's own count of a counter (its row only; no other thread writes it). *)
 fun performance_here(key: int):<!ntm,!ref,!wrt> [n:nat] int(n) = "ext#anth_performance_here"
@@ -26,7 +31,7 @@ fun performance_here(key: int):<!ntm,!ref,!wrt> [n:nat] int(n) = "ext#anth_perfo
 typedef PerfMark = [t:nat | t <= INSTANT_MAX] llint(t)
 
 fun performance_mark():<!ref,!wrt> PerfMark
-fun performance_mark_end(phase: int, t0: PerfMark):<!ref,!wrt> void
+fun performance_mark_end(phase: PerfPhase, t0: PerfMark):<!ref,!wrt> void
 fun performance_phase_total(phase: int):<!ref> ullint = "ext#anth_perf_phase_total"
 fun performance_phase_count(phase: int):<!ref> ullint = "ext#anth_perf_phase_count"
 fun performance_phase_max(phase: int):<!ref> ullint = "ext#anth_perf_phase_max"

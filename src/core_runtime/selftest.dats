@@ -64,10 +64,13 @@ in
     println!("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
 end
 
+(* 1: every check of a part passed; 0: one failed. *)
+typedef Passed = [r:nat | r <= 1] int(r)
+
 fun note_state(pf: !Ingress | path: string):<1> NoteState =
     answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path), false)))
 
-fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
+fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
     var dvfs: Doc = doc_open()
     val text = "vfs test content\n"
     val () = (
@@ -85,7 +88,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
             1
         else
             0
-    ): int
+    ): Passed
     val physical_ok =
         effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical()))))
     val s2 = note_state(pf | p)
@@ -94,7 +97,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
             1
         else
             0
-    ): int
+    ): Passed
     val () = (
         case+ ingress_unlink(pf | p) of
         | ~EffectDone() => ()
@@ -107,7 +110,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
             1
         else
             0
-    ): int
+    ): Passed
     val () = println!("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
 in
     vfs_ok
@@ -138,7 +141,7 @@ fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)):<1> void =
 
 (* The AST self test, right after the document's: its failed checks are printed where the
    document self test printed them. 1 when every check passed. *)
-fun ast_selftest_run():<1> int = let
+fun ast_selftest_run():<1> Passed = let
     val @{passed = passed, findings = findings} = ast_selftest()
     val () = ast_findings_print(findings)
 in
@@ -233,14 +236,14 @@ in
 end
 
 (* The document self test: its lines printed, 1 when every check passed. *)
-fun doc_selftest_run():<1> int = let
+fun doc_selftest_run():<1> Passed = let
     val t = doc_selftest()
     val () = doc_selftest_print(t)
 in
     t.passed
 end
 
-fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> int = let
+fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> Passed = let
     val font_result = font_selftest(r)
     val core_doc = doc_selftest_run()
     val core_ast = ast_selftest_run()
@@ -251,7 +254,7 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> int = let
             1
         else
             0
-    ): int
+    ): Passed
     val image_check = img_selftest()
     val () = image_selftest_log(image_check)
     val () = println!(
@@ -276,7 +279,7 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> int = let
     val () = println!("doc_selftest=", doc_result)
     val () = println!("img_selftest=", image_result)
     val () = println!("app_selftest=", app_result)
-    val ok =
+    val ok: Passed =
         if ieq(font_result, 1)
             andalso ieq(doc_result, 1)
             andalso ieq(image_result, 1)
@@ -289,10 +292,10 @@ in
     ok
 end
 
-fun run_core_selftests(pf: !Ingress | r: !Rend):<1> int = let
+fun run_core_selftests(pf: !Ingress | r: !Rend):<1> Passed = let
     var root: Buf = buf_make(1)
     val opened = selftest_fixture_open(root)
-    val ok =
+    val ok: Passed =
         if opened then
             run_core_fixture_tests(pf | r, buf_cstr(root))
         else
@@ -302,37 +305,37 @@ in
     ok
 end
 
-fun print_start(start: int):<1> void = let
+fun print_start(start: Nat):<1> void = let
     val () = print("budget start_ms=")
 in
     print_int(start)
 end
 
-fun print_rss(rss: int):<1> void = let
+fun print_rss(rss: Nat):<1> void = let
     val () = print(" rss_kb=")
 in
     print_int(rss)
 end
 
-fun print_live(live: int):<1> void = let
+fun print_live(live: Nat):<1> void = let
     val () = print(" live=")
 in
     print_int(live)
 end
 
-fun print_poll(waited: int):<1> void = let
+fun print_poll(waited: Nat):<1> void = let
     val () = print(" poll_ms=")
 in
     print_int(waited)
 end
 
-fun print_clip(clip_ok: int):<1> void = let
+fun print_clip(clip_ok: Passed):<1> void = let
     val () = print(" clip=")
 in
     print_int(clip_ok)
 end
 
-fun print_health(poll_ok: int, rss_ok: int):<1> void = let
+fun print_health(poll_ok: Passed, rss_ok: Passed):<1> void = let
     val () = print(" poll_ok=")
     val () = print_int(poll_ok)
     val () = print(" rss_ok=")
@@ -341,13 +344,13 @@ in
 end
 
 fun print_budget_metrics(
-    start: int,
-    rss: int,
-    live: int,
-    waited: int,
-    clip_ok: int,
-    poll_ok: int,
-    rss_ok: int
+    start: Nat,
+    rss: Nat,
+    live: Nat,
+    waited: Nat,
+    clip_ok: Passed,
+    poll_ok: Passed,
+    rss_ok: Passed
 ):<1> void = let
     val () = print_start(start)
     val () = print_rss(rss)
@@ -401,7 +404,7 @@ fun wait_self_poll{n:nat} .<n>. (
     pf: !Ingress | left: int(n),
     p: !Plat,
     started: Instant
-):<1> int = let
+):<1> Nat = let
     val elapsed = elapsed_ms(started, ingress_now(pf | ))
 in
     if left = 0 then
@@ -418,7 +421,7 @@ in
     end
 end
 
-fun self_poll_ms(pf: !Ingress | p: !Plat):<1> int = wait_self_poll(pf | 16, p, ingress_now(pf | ))
+fun self_poll_ms(pf: !Ingress | p: !Plat):<1> Nat = wait_self_poll(pf | 16, p, ingress_now(pf | ))
 
 implement runtime_selftest_memory_check(before) = let
     val after = mem_live()
@@ -452,8 +455,8 @@ implement runtime_selftest(pf | p, r, started_at) = let
     val waited = self_poll_ms(pf | p)
     val rss = ingress_rss_kb(pf | )
     val live = mem_live()
-    val poll_ok = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
-    val rss_ok =
+    val poll_ok: Passed = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
+    val rss_ok: Passed =
         if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then
             1
         else
