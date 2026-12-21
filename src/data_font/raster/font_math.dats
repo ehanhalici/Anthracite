@@ -42,17 +42,3 @@ implement font_ratio(num, den) =
         0.0
     else
         font_finite(n_i2d(num) / n_i2d(den))
-
-fn mod_nat{m:pos}{a:nat}(a: int(a), m: int(m)):<> [r:nat | r < m] int(r) = arith_nmod(a, m)
-
-(* The remainder of a modulo m, never negative. A negative a is -(q) with q = (-a - 1) + 1: with
-   t = (-a - 1) mod m, the remainder of -a is t + 1 (0 when that is m), so the result m - (t + 1) is
-   m - 1 - t in both cases, and no negation of an int's lowest value is formed. *)
-implement font_mod(a, m) = let
-    val a1: I32 = int_of_llint(llint_of_any_int(a))
-in
-    if a1 >= 0 then
-        mod_nat(a1, m)
-    else
-        arith_sub(arith_sub(m, 1), mod_nat(arith_neg(arith_add(a1, 1)), m))
-end

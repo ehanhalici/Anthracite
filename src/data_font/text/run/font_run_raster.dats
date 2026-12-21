@@ -13,7 +13,6 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 staload "data_font/private/font_math.sats"
-#include "foundation/saturating.hats"
 
 fn quad(
     f: !Font,
@@ -26,7 +25,7 @@ fn quad(
     y: double,
     c: uint
 ):<1> void =
-    if ieq(g.bw, 0) orelse ieq(g.bh, 0) then
+    if g.bw = 0 orelse g.bh = 0 then
         ()
     else let
         val box = font_run_quad(origin, p, scale, g, x, y)
@@ -44,8 +43,8 @@ fn quad(
             box.h,
             font_ratio(g.x0, font_atlas_w(f)),
             font_ratio(g.y0, font_atlas_h(f)),
-            font_ratio(saturating_sum(g.x0, g.bw), font_atlas_w(f)),
-            font_ratio(saturating_sum(g.y0, g.bh), font_atlas_h(f)),
+            font_ratio(g.x0 + g.bw, font_atlas_w(f)),
+            font_ratio(g.y0 + g.bh, font_atlas_h(f)),
             c
         )
     end

@@ -11,5 +11,3 @@ fun bit(a: int, m: int):<1> int
 fun font_finite(d: double):<> double
 (* num/den as a finite double; a zero or negative den (degenerate scale) reads as 0.0. *)
 fun font_ratio(num: int, den: int):<1> double
-(* Euclidean a mod m: the remainder is proven in [0, m). *)
-fun font_mod{m:pos}(a: int, m: int(m)):<1> [r:nat | r < m] int(r)

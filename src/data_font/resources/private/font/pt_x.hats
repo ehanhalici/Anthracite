@@ -141,42 +141,24 @@ implement atlas_get(f, x, y) =
             v
         end
 
-implement cache_i(f, slot, k) =
+implement cache_row(f, slot) =
     case+ f of
     | @FONT(s) => let
-            val v = bufn_get32(s.cache, slot * 12 + k)
+            val row = arrayptr_get_at<GlyphCacheRow>(s.cache, i2sz(slot))
         in
             fold@(f);
-            v
+            row
         end
 
-implement cache_advance(f, slot) =
+implement cache_set_row(f, slot, row) =
     case+ f of
     | @FONT(s) => let
-            val at = 4 * (slot * 12 + 2)
-            val low = bufn_get(s.cache, at)
-            val middle = bufn_get(s.cache, at + 1)
-            val high = bufn_get(s.cache, at + 2)
-        in
-            fold@(f);
-            low + 256 * middle + 65536 * high
-        end
-
-implement cache_set_advance(f, slot, v) =
-    case+ f of
-    | @FONT(s) => let
-            val () = bufn_set32(s.cache, slot * 12 + 2, v)
+            val () = arrayptr_set_at<GlyphCacheRow>(s.cache, i2sz(slot), row)
         in
             fold@(f)
         end
 
-implement cache_s(f, slot, k, v) =
-    case+ f of
-    | @FONT(s) => let
-            val () = bufn_set32(s.cache, slot * 12 + k, v)
-        in
-            fold@(f)
-        end
+implement cache_free_row(f, slot) = cache_set_row(f, slot, glyph_cache_row_free())
 
 implement ensure_tex(f, r) =
     case+ f of

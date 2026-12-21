@@ -11,31 +11,28 @@ staload "data_font/private/font_cache_types.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/atlas/private/font_cache_work.sats"
 
-implement font_cache_read(f, slot, g) =
-    fill_g(
-        g,
-        cache_advance(f, slot),
-        cache_i(f, slot, 3),
-        cache_i(f, slot, 4),
-        cache_i(f, slot, 5),
-        cache_i(f, slot, 6),
-        cache_i(f, slot, 7),
-        cache_i(f, slot, 8)
-    )
+implement font_cache_read(row, g) =
+    fill_g(g, row.ax, row.bx, row.top, row.bw, row.bh, row.x0, row.y0)
 
 implement font_cache_write(f, slot, key, g) = let
-    val () = cache_s(f, slot, 0, 1)
-    and () = cache_s(f, slot, 1, key.value)
-    val () = cache_set_advance(f, slot, g.ax)
-    and () = cache_s(f, slot, 3, g.bx)
-    and () = cache_s(f, slot, 4, g.top)
-    val () = cache_s(f, slot, 5, g.bw)
-    and () = cache_s(f, slot, 6, g.bh)
-    val () = cache_s(f, slot, 7, g.x0)
-    and () = cache_s(f, slot, 8, g.y0)
-    val () = cache_s(f, slot, 9, font_cache_kind_code(key.kind))
-    and () = cache_s(f, slot, 10, key.ppem)
-    val () = cache_s(f, slot, 11, font_cache_style_code(key.style))
+    val m = g
 in
-    ()
+    cache_set_row(
+        f,
+        slot,
+        @{
+            used = 1,
+            kind = font_cache_kind_code(key.kind),
+            style = font_cache_style_code(key.style),
+            value = key.value,
+            ppem = key.ppem,
+            ax = m.ax,
+            bx = m.bx,
+            top = m.top,
+            bw = m.bw,
+            bh = m.bh,
+            x0 = m.x0,
+            y0 = m.y0
+        }
+    )
 end

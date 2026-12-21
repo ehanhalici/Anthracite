@@ -31,7 +31,7 @@ fun clear{n,i:nat | i + n <= CACHE_SLOTS} .<n>. (left: int(n), f: !Font, i: int(
     if left = 0 then
         ()
     else let
-        val () = cache_s(f, i, 0, 0)
+        val () = cache_free_row(f, i)
     in
         clear(left - 1, f, i + 1)
     end

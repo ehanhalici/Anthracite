@@ -35,7 +35,7 @@ fun numeric_quad_cases(): int = let
     }
     val g: gmet = @{
         ax = 0,
-        bx = SIGNED_INT_MAX_VALUE,
+        bx = PX_MAX_VALUE,
         top = 0,
         bw = 100,
         bh = 10,

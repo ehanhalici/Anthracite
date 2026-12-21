@@ -33,7 +33,6 @@ stadef POINT_CAP = 8192
 stadef POINT_LIMIT = 3200
 stadef CONTOUR_CAP = 512
 stadef CACHE_SLOTS = 1024
-stadef CACHE_FIELDS = 12
 typedef PointCount = [n:nat | n <= POINT_LIMIT] int(n)
 typedef ContourCount = [n:nat | n <= CONTOUR_CAP] int(n)
 typedef CacheSlot = [s:nat | s < CACHE_SLOTS] int(s)
@@ -141,19 +140,28 @@ fun atlas_get{x,y:nat | x < 1024; y < 1024}(
     x: int(x),
     y: int(y)
 ):<> [v:nat | v < 256] int(v)
-fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)):<> I32
-(* The advance of a cached glyph (field 2 of its slot): cache_set_advance writes it as a word below 2^24, so on
-   the little-endian host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0.
-   cache_advance reads those three bytes: the value is below 2^24 by the type of a byte, with no run-time test.
-   No other field shares the word (field k is word 12 * slot + k). *)
-fun cache_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s)):<> GlyphAdvance
-fun cache_set_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s), v: GlyphAdvance):<!wrt> void
-fun cache_s{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(
-    f: !Font,
-    slot: int(s),
-    k: int(k),
-    v: int
-):<!wrt> void
+
+(* One slot of the glyph cache, 12 words: the key it holds (used is 0 in a free slot; kind and style
+   are the codes of font_cache_key.dats) and the glyph's metrics. *)
+typedef GlyphCacheRow = [x,y,w,h:nat | GLYPH_BOX(x,y,w,h)] @{
+    used = natLte(1),
+    kind = natLte(4),
+    style = natLte(3),
+    value = Nat,
+    ppem = FontPx,
+    ax = GlyphAdvance,
+    bx = Px,
+    top = Px,
+    bw = int(w),
+    bh = int(h),
+    x0 = int(x),
+    y0 = int(y)
+}
+
+fun cache_row(f: !Font, slot: CacheSlot):<> GlyphCacheRow
+(* The slot no longer holds a glyph. *)
+fun cache_free_row(f: !Font, slot: CacheSlot):<!wrt> void
+fun cache_set_row(f: !Font, slot: CacheSlot, row: GlyphCacheRow):<!wrt> void
 fun ensure_tex(f: !Font, r: !Rend):<1> void
 (* The rectangle lies inside the atlas: its origin, size and extent are facts of the call. *)
 fun upload_atlas{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(

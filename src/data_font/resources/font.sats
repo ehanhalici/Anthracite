@@ -13,14 +13,30 @@ staload "foundation/work_tally.sats"
 stadef GLYPH_ADVANCE_MAX = 16777215
 typedef GlyphAdvance = [v:nat | v <= GLYPH_ADVANCE_MAX] int(v)
 
-typedef gmet = @{
+(* The atlas is a square of FONT_ATLAS_SIDE pixels, fixed when the Font is opened (no writer of
+   its size exists). A glyph's bitmap is at most GLYPH_SIDE_MAX pixels on a side (the grey raster's
+   GRAY_SIDE_MAX). *)
+stadef FONT_ATLAS_SIDE = 1024
+stadef GLYPH_SIDE_MAX = 254
+
+(* The bitmap of a glyph is the w x h box at x, y of the atlas; a glyph with no ink has an empty
+   one. *)
+stadef GLYPH_BOX(x:int,y:int,w:int,h:int) =
+    x + w <= FONT_ATLAS_SIDE
+        && y + h <= FONT_ATLAS_SIDE
+        && w <= GLYPH_SIDE_MAX
+        && h <= GLYPH_SIDE_MAX
+
+(* ax is the advance, bx and top the bearings (the bitmap's left column from the pen, its top row
+   above the baseline), all in pixels. *)
+typedef gmet = [x,y,w,h:nat | GLYPH_BOX(x,y,w,h)] @{
     ax = GlyphAdvance,
-    bx = int,
-    top = int,
-    bw = int,
-    bh = int,
-    x0 = int,
-    y0 = int,
+    bx = Px,
+    top = Px,
+    bw = int(w),
+    bh = int(h),
+    x0 = int(x),
+    y0 = int(y),
     ok = Toggle
 }
 
@@ -119,10 +135,6 @@ fun font_set_px_of(f: !Font, v: FontPx):<!wrt> void
 fun font_line_h(f: !Font):<> PxNat
 fun font_asc(f: !Font):<> PxNat
 fun font_tex(f: !Font):<> uint
-
-(* The atlas is a square of FONT_ATLAS_SIDE pixels, fixed when the Font is opened (no writer of
-   its size exists). *)
-stadef FONT_ATLAS_SIDE = 1024
 
 fun font_atlas_w(f: !Font):<> int(FONT_ATLAS_SIDE)
 fun font_atlas_h(f: !Font):<> int(FONT_ATLAS_SIDE)

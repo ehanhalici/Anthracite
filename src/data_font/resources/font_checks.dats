@@ -21,7 +21,7 @@ staload "data_text/source/text_source.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/resources/private/font_catalog.sats"
 
-(* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (checked once by atlas_sum).
+(* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (the type of the metrics).
    a is the sum of the c cells of this row before the cell c: each cell is a byte, so it is at
    most 255 * c, and a row of at most 1024 cells sums to at most 261120. *)
 fun atlas_cols{k,c,x,w,y,a:nat | c + k <= w; x + w <= 1024; y < 1024; a <= 255 * c} .<k>. (
@@ -60,40 +60,11 @@ fun atlas_sum_rows
         atlas_sum_rows(left - 1, f, x, y, w, h, row + 1, acc + acc2)
     end
 
-(* A side of the glyph box as the plain int the glyph metrics hold, read once as a 32-bit int. *)
-fn box_side(v: int):<> I32 = int_of_llint(llint_of_any_int(v))
-
-(* The box is parsed once; one that leaves the atlas sums to 0. *)
-fn atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int):<> int = let
-    val x = box_side(x0)
-    and y = box_side(y0)
-    and w = box_side(w0)
-    and h = box_side(h0)
-in
-    if x < 0 then
-        0
-    else if y < 0 then
-        0
-    else if w <= 0 then
-        0
-    else if h <= 0 then
-        0
-    else if x >= 1024 then
-        0
-    else if y >= 1024 then
-        0
-    else if w > 1024 - x then
-        0
-    else if h > 1024 - y then
-        0
-    else
-        atlas_sum_rows(h, f, x, y, w, h, 0, 0)
-end
-
-fn glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _):<1> int = let
+fn glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _):<1> Nat = let
     val () = font_glyph(f, r, 65, g)
+    val m = g
 in
-    atlas_sum(f, g.x0, g.y0, g.bw, g.bh)
+    atlas_sum_rows(m.bh, f, m.x0, m.y0, m.bw, m.bh, 0, 0)
 end
 
 fn chk_lower{b:nat | b < 256}(b: int(b)):<> [r:nat | r < 256] int(r) =

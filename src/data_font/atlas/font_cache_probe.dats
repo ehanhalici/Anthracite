@@ -20,17 +20,21 @@ fun query{n:nat} .<n>. (
     key: FontCacheKey,
     g: &gmet >> _,
     slot: CacheSlot
-):<1> int =
+):<1> natLte(1) =
     if left = 0 then let
         val () = fill_g(g, 0, 0, 0, 0, 0, 0, 0)
     in
         0
-    end else if font_cache_matches(f, slot, key) then let
-        val () = font_cache_read(f, slot, g)
+    end else let
+        val row = cache_row(f, slot)
     in
-        1
-    end else
-        query(left - 1, f, key, g, next_slot(slot))
+        if font_cache_matches(row, key) then let
+            val () = font_cache_read(row, g)
+        in
+            1
+        end else
+            query(left - 1, f, key, g, next_slot(slot))
+    end
 
 fun find{n:nat} .<n>. (
     left: int(n),
@@ -41,10 +45,14 @@ fun find{n:nat} .<n>. (
 ):<1> CacheSlot =
     if left = 0 then
         home
-    else if cache_i(f, slot, 0) = 0 orelse font_cache_matches(f, slot, key) then
-        slot
-    else
-        find(left - 1, f, key, next_slot(slot), home)
+    else let
+        val row = cache_row(f, slot)
+    in
+        if row.used = 0 orelse font_cache_matches(row, key) then
+            slot
+        else
+            find(left - 1, f, key, next_slot(slot), home)
+    end
 
 implement cache_get_key(f, key, g) = query(24, f, key, g, font_cache_hash(key))
 

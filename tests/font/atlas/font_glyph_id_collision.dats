@@ -32,7 +32,7 @@ fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void 
         fill(left - 1, f, (i + 1))
     end
 
-fun one(f: !Font, i: int, expected: int): Nat = let
+fun one{i:nat | i <= 25}(f: !Font, i: int(i), expected: int): Nat = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
     val found = cache_get_key(
         f,
@@ -46,7 +46,7 @@ in
         1
 end
 
-fun rows{n:nat} .<n>. (left: int(n), f: !Font, i: int, acc: Nat): Nat =
+fun rows{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i), acc: Nat): Nat =
     if left = 0 then
         acc
     else

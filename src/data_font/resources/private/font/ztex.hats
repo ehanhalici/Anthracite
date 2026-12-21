@@ -14,6 +14,22 @@ fun zero_words{c:nat | c <= SZ_MAX}{i,r:nat | 4 * (i + r) <= c} .<r>. (
         zero_words(b, i + 1, r - 1)
     end
 
+fn glyph_cache_row_free():<> GlyphCacheRow =
+    @{
+        used = 0,
+        kind = 0,
+        style = 0,
+        value = 0,
+        ppem = 0,
+        ax = 0,
+        bx = 0,
+        top = 0,
+        bw = 0,
+        bh = 0,
+        x0 = 0,
+        y0 = 0
+    }
+
 implement font_open() =
     FONT(@{
         file = buf_make(FONT_OPEN_FILE_INITIAL_BYTES),
@@ -36,7 +52,7 @@ implement font_open() =
         sy_loca = SfntNoLoca(),
         em_loca = SfntNoLoca(),
         atlas = bufn_make(FONT_ATLAS_BYTES),
-        cache = bufn_make(FONT_CACHE_BYTES),
+        cache = mem_array_make_elt<GlyphCacheRow>(i2sz(FONT_CACHE_ROWS), glyph_cache_row_free()),
         xs = bufn_make(FONT_POINT_BYTES),
         ys = bufn_make(FONT_POINT_BYTES),
         fl = bufn_make(FONT_FLAG_BYTES),
@@ -124,7 +140,7 @@ implement font_free(f) = let
     val () = buf_free(s.primary_path)
     val () = buf_free(s.fallback_path)
     val () = bufn_free(s.atlas)
-    val () = bufn_free(s.cache)
+    val () = mem_array_free<GlyphCacheRow>(s.cache, i2sz(FONT_CACHE_ROWS))
     val () = bufn_free(s.xs)
     val () = bufn_free(s.ys)
     val () = bufn_free(s.fl)

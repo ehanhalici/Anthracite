@@ -27,17 +27,12 @@ implement font_cache_style_code(style) =
     | FaceItalic() => 2
     | FaceLight() => 3
 
-(* (17 * v + 3) mod 1024 through the Euclidean remainder of v: 17 * r + 3 < 17411 needs no
-   overflow test, and the slot is the remainder of that natural. *)
-implement font_cache_hash(key) = let
-    val r = font_mod(key.value, 1024)
-in
-    (17 * r + 3) % 1024
-end
+(* (17 * v + 3) mod 1024 through the remainder of v: 17 * r + 3 < 17411 needs no overflow test. *)
+implement font_cache_hash(key) = (17 * (key.value % 1024) + 3) % 1024
 
-implement font_cache_matches(f, slot, key) =
-    ieq(cache_i(f, slot, 0), 1)
-        andalso ieq(cache_i(f, slot, 1), key.value)
-        andalso ieq(cache_i(f, slot, 9), font_cache_kind_code(key.kind))
-        andalso ieq(cache_i(f, slot, 10), key.ppem)
-        andalso ieq(cache_i(f, slot, 11), font_cache_style_code(key.style))
+implement font_cache_matches(row, key) =
+    row.used = 1
+        andalso row.value = key.value
+        andalso row.kind = font_cache_kind_code(key.kind)
+        andalso row.ppem = key.ppem
+        andalso row.style = font_cache_style_code(key.style)

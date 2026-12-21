@@ -8,6 +8,7 @@ macdef FONT_OPEN_FILE_INITIAL_BYTES = 1
 macdef FONT_OPEN_BUFFER_INITIAL_BYTES = 8192
 
 staload "mem.sats"
+#include "mem_array.hats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
@@ -33,6 +34,7 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "data_font/resources/font_registry.sats"
+staload "data_font/private/font_storage.sats"
 
 #define FONT_ATLAS_WIDTH_PIXELS 1024
 #define FONT_ATLAS_HEIGHT_PIXELS 1024
@@ -46,8 +48,7 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_FLAG_BYTES 8192
 #define FONT_END_WORDS 512
 #define FONT_END_BYTES 2048
-#define FONT_CACHE_WORDS 12288
-#define FONT_CACHE_BYTES 49152
+#define FONT_CACHE_ROWS 1024
 #define FONT_CFF_STACK_WORDS 64
 #define FONT_CFF_STACK_BYTES 256
 
@@ -78,7 +79,7 @@ datavtype Font_ =
         sy_loca = SfntLoca,
         em_loca = SfntLoca,
         atlas = BufN(FONT_ATLAS_BYTES),
-        cache = BufN(FONT_CACHE_BYTES),
+        cache = [l:addr] arrayptr(GlyphCacheRow, l, FONT_CACHE_ROWS),
         xs = BufN(FONT_POINT_BYTES),
         ys = BufN(FONT_POINT_BYTES),
         fl = BufN(FONT_FLAG_BYTES),
@@ -134,7 +135,6 @@ datavtype Font_ =
 assume Font = Font_
 
 (* Font resource ownership and private storage access. *)
-staload "data_font/private/font_storage.sats"
 #include "foundation/quotient.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)

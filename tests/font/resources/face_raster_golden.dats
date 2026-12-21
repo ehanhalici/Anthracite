@@ -19,6 +19,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/atlas/font_glyph.sats"
+staload "data_text/unicode/unicode_property.sats"
 staload "data_font/private/font_storage.sats"
 
 fun pixel(f: !Font, x: int, y: int): int = let
@@ -57,7 +58,7 @@ fun print_box{r,w:nat} .<r>. (left: int(r), f: !Font, w: int(w), x: int, y: int)
     end
 
 (* gid= names the record for golden_check.py: the code point. *)
-fun print_glyph(f: !Font, r: !Rend, cp: int): void = let
+fun print_glyph(f: !Font, r: !Rend, cp: PropertyScalar): void = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
     val () = font_glyph(f, r, cp, g)
     val w = airlock_int(g.bw)
@@ -75,7 +76,12 @@ in
     print_newline()
 end
 
-fun print_range{n:nat} .<n>. (left: int(n), f: !Font, r: !Rend, cp: int): void =
+fun print_range{n,c:nat | c + n <= 1114112} .<n>. (
+    left: int(n),
+    f: !Font,
+    r: !Rend,
+    cp: int(c)
+): void =
     if left = 0 then
         ()
     else let

@@ -17,6 +17,7 @@ staload "data_font/atlas/font_glyph.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
+staload "data_text/unicode/unicode_property.sats"
 
 (* Character-to-raster dispatch. *)
 staload "data_font/private/font_storage.sats"
@@ -36,7 +37,7 @@ fn side_swap(f: !Font, face: SideFace):<1> void =
     | SideEmoji() => swap_em(f)
 
 (* Draws cp in a face beside the primary; false when the face is not held or does not map cp. *)
-fn raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _):<1> bool =
+fn raster_side(f: !Font, r: !Rend, face: SideFace, cp: PropertyScalar, g: &gmet >> _):<1> bool =
     if not(side_held(f, face)) then
         false
     else let
@@ -54,17 +55,18 @@ fn raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _):<1> b
 fn raster_empty(f: !Font, g: &gmet >> _):<1> void =
     fill_g(g, font_get_px(f) / 2, 0, font_asc(f), 0, 0, 0, 0)
 
-fn raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _):<1> void =
+fn raster(f: !Font, r: !Rend, cp: PropertyScalar, g: &gmet >> _):<1> void =
     if is_off(font_has_ttf(f)) then
         raster_empty(f, g)
     else let
         val gid = cmap_gid(f, cp)
     in
         if gid <= 0 then
-            if raster_side(f, r, SideFallback(), cp, g)
-                orelse raster_side(f, r, SideSymbol(), cp, g)
-                orelse raster_side(f, r, SideEmoji(), cp, g)
-            then
+            if raster_side(f, r, SideFallback(), cp, g) then
+                ()
+            else if raster_side(f, r, SideSymbol(), cp, g) then
+                ()
+            else if raster_side(f, r, SideEmoji(), cp, g) then
                 ()
             else if cp = CHAR_SPACE orelse cp = CHAR_TAB then
                 raster_empty(f, g)

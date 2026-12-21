@@ -12,9 +12,10 @@ datatype FontCacheKind =
    another bitmap than the regular one of the same id and size: the style is part of the key (a
    glyph drawn as the regular one, an italic or light glyph of a face with no such style face, is
    keyed regular and shares its entry). *)
+(* value is the code point of a CacheCodepoint entry, else the glyph id in its face. *)
 typedef FontCacheKey = @{
     kind = FontCacheKind,
-    value = int,
-    ppem = int,
+    value = Nat,
+    ppem = FontPx,
     style = FaceStyle
 }

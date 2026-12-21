@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "data_text/unicode/unicode_property.sats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -24,7 +25,7 @@ in
     if ieq(g.ax, expected) then 0 else 1
 end
 
-fun one(f: !Font, r: !Rend, face: !SfntFace, cp: int, ppem: int): Nat = let
+fun one(f: !Font, r: !Rend, face: !SfntFace, cp: PropertyScalar, ppem: int): Nat = let
     var errors: Nat = 0
     val gid = sfnt_glyph(face, cp)
     val a = id_test_read(f, r, GlyphPrimaryFace(), gid, errors)
