@@ -6,8 +6,19 @@ Usage: ab_compare.py BASE_BIN NEW_BIN FIXTURE_DIR [RUNS=31] [ROUNDS=2]
 FIXTURE_DIR comes from tools/performance/gen_fixture.py. Each round runs both
 binaries RUNS times, alternating the order every run, and prints, per phase,
 the median and the minimum of the first frame's total (the first
-`event=perf_phase ... calls>0` line). Run it when the load average is low
-(below 2): phases include parallel wrap jobs. A failed run is retried twice.
+`event=perf_phase ... calls>0` line), and first_frame_cpu: the harness's own
+time of the first frame (cpu_ns of the first `event=document_frame` line, taken
+around the whole frame as the shell takes its phases). Run it when the load
+average is low (below 2): phases include parallel wrap jobs. A failed run is
+retried twice.
+
+The pure core's phases (font_glyph, visual_prepare, visual_paint, doc_layout,
+ast_reparse) are timed only in a build configured with
+-DANTHRACITE_PHASE_PROBE=ON (a Debug build, docs/saf_cekirdek.md §9); in any
+other build they print calls=0 and are left out of the comparison, and
+first_frame_cpu and rend_flush remain. The shell's own phases (draw_panes,
+app_draw, event_dispatch) are not run by this harness, which draws the document
+directly.
 """
 import os
 import re
@@ -17,8 +28,10 @@ import sys
 
 TEST_DISPLAY = ":5.0"
 
-PHASES = ("font_glyph", "visual_prepare", "visual_paint", "doc_layout", "rend_flush")
+PHASES = ("first_frame_cpu", "font_glyph", "visual_prepare", "visual_paint", "doc_layout", "ast_reparse",
+          "rend_flush")
 LINE = re.compile(r"name=(\w+) calls=([1-9]\d*) total_ns=(\d+)")
+FRAME = re.compile(r"event=document_frame sample=\d+ elapsed_ns=\d+ cpu_ns=(\d+)")
 
 
 def first_frame(binary, fixture, env):
@@ -28,6 +41,9 @@ def first_frame(binary, fixture, env):
         if run.returncode == 0:
             break
     values, seen = {}, set()
+    frame = FRAME.search(run.stdout)
+    if frame:
+        values["first_frame_cpu"] = int(frame[1]) / 1e6
     for match in LINE.finditer(run.stdout):
         if match[1] not in seen:
             seen.add(match[1])

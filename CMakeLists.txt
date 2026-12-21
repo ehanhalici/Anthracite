@@ -103,6 +103,19 @@ if(NOT ATS_SOURCES)
   message(FATAL_ERROR "src altında .dats bulunamadı")
 endif()
 
+# The debug phase probe (docs/saf_cekirdek.md §9, 2026-12-21): the pure core's phase times are taken
+# by the shell; with this on, the core also times its old sub-intervals (visual_paint, visual_prepare,
+# doc_layout, font_glyph, ast_reparse) inside #ifdef ANTHRACITE_PHASE_PROBE. Off, patsopt drops those
+# blocks before type checking: no trace in the program. Never in Release (check-perf, verify.sh).
+option(ANTHRACITE_PHASE_PROBE "Time the pure core's phase sub-intervals (debug builds only)" OFF)
+set(ANTHRACITE_ATS_DEFINES "")
+if(ANTHRACITE_PHASE_PROBE)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR "ANTHRACITE_PHASE_PROBE yalnız hata ayıklama derlemesinde açılır (Release değil)")
+  endif()
+  list(APPEND ANTHRACITE_ATS_DEFINES ANTHRACITE_PHASE_PROBE)
+endif()
+
 set(GENERATED_C_SOURCES "")
 set(SEEN_BASE "")
 
@@ -120,6 +133,7 @@ foreach(ATS_FILE ${ATS_SOURCES})
   anthracite_ats_compile("${C_OUT}" "${ATS_FILE}"
     TYPECHECK
     INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    DEFINES ${ANTHRACITE_ATS_DEFINES}
     OPTIONS --debug --debug2
     COMMENT "[ATS] ${ATS_FILE} -> ${BASE_NAME}_dats.c")
   list(APPEND GENERATED_C_SOURCES ${C_OUT})

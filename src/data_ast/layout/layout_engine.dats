@@ -11,7 +11,10 @@ staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 #include "foundation/doc_pixel_ops.hats"
 staload "mem.sats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+#endif
 staload "flag.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
@@ -1220,9 +1223,15 @@ in
 end
 
 implement doc_layout_clocked(f, d, line_height, is_read, colw) = let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
     val t0 = performance_mark()
+#endif
     val laid = layout_laid(d, line_height, is_read, colw)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
     val () = performance_mark_end(PERF_PHASE_DOC_LAYOUT, t0)
+#endif
     val () = layout_work_count(f, laid.work)
 in
     laid.height

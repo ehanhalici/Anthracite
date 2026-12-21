@@ -6,7 +6,10 @@
 #include "foundation/doc_pixel_ops.hats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+#endif
 staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -221,7 +224,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
         end
     end
 
-fn paint_rule{nD1,tD1:nat}(
+fn paint_walk{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -249,6 +252,34 @@ in
         0
 end
 
+(* paint_walk, and in a phase-probe build (docs/saf_cekirdek.md §9) its time as visual_paint: the
+   painting of every slice, selection, band and rule passes here. *)
+fn paint_rule{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    a: int,
+    b: int,
+    operation: TextPaint,
+    rule: VisualRule,
+    place: RowPlace,
+    c: uint,
+    scratch: &Buf >> _
+):<1> [r:nat] int(r) = let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+    val t0 = performance_mark()
+#endif
+    val width = paint_walk(f, r, d, rows, a, b, operation, rule, place, c, scratch)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+    val () = performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
+#endif
+in
+    width
+end
+
 fn paint{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -263,7 +294,6 @@ fn paint{nD1,tD1:nat}(
 ):<1> [r:nat] int(r) = paint_rule(f, r, d, rows, a, b, operation, RuleNone(), place, c, scratch)
 
 implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
-    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val width =
         case+ state of
@@ -281,7 +311,6 @@ implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
                 scratch
             )
     val () = doc_visual_put(d, state)
-    val () = performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 in
     width
 end
@@ -290,7 +319,6 @@ implement visual_draw_slice(f, r, d, a, b, place, c, scratch) =
     visual_draw_styled(f, r, d, a, b, place, FaceRegular(), c, scratch)
 
 implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
-    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val sel = doc_selection(d)
     val () =
@@ -312,13 +340,11 @@ implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
                     scratch
                 ))
             end
-    val () = doc_visual_put(d, state)
 in
-    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
+    doc_visual_put(d, state)
 end
 
 implement visual_draw_band(f, r, d, a, b, place, offset, height, c, scratch) = let
-    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =
         case+ state of
@@ -337,9 +363,8 @@ implement visual_draw_band(f, r, d, a, b, place, offset, height, c, scratch) = l
                 c,
                 scratch
             ))
-    val () = doc_visual_put(d, state)
 in
-    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
+    doc_visual_put(d, state)
 end
 
 (* A rule of the given thickness across [a, b), placed in every row it crosses. *)
@@ -355,7 +380,6 @@ fn leaf_rule{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ):<1> void = let
-    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =
         case+ state of
@@ -375,9 +399,8 @@ fn leaf_rule{nD1,tD1:nat}(
                 c,
                 scratch
             ))
-    val () = doc_visual_put(d, state)
 in
-    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
+    doc_visual_put(d, state)
 end
 
 (* Each style bit that draws a rule: no rule for a style without the bit. *)

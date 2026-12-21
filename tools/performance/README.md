@@ -113,7 +113,11 @@ busy) and, in a `-DANTHRACITE_TSAN=ON` build directory, `ctest -L tsan`.
   times of two `document_performance` builds, alternating order, median and min
   per round. Build the base separately (`git worktree add --detach … <commit>`;
   a base older than the vendored IBM Plex Mono faces needs `fonts/` copied); run at load average < 2. Both tools always run on the nested
-  Xephyr display `:5.0` and ignore the inherited `DISPLAY`.
+  Xephyr display `:5.0` and ignore the inherited `DISPLAY`. `first_frame_cpu` (the
+  harness's own first-frame time) and `rend_flush` are compared in every build; the pure
+  core's phases (`font_glyph`, `visual_prepare`, `visual_paint`, `doc_layout`,
+  `ast_reparse`) only in Debug builds configured with `-DANTHRACITE_PHASE_PROBE=ON`
+  (elsewhere they print `calls=0` and are skipped).
 - `profile_diff.py LIBPROFILER BASE_BIN NEW_BIN FIXTURE_DIR [RUNS] [self|incl]`:
   function-level CPU sample difference using gperftools' `libprofiler.so` (`$ANTHRACITE_LIBPROFILER` in `nix-shell`)
   (no `pprof` needed).

@@ -25,7 +25,11 @@ staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "core_runtime/workers.sats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+
+#endif
 
 implement visual_layout_key(f, d, width, mode) = let
     val p = font_native_current(f, GlyphPrimaryFace())
@@ -272,10 +276,16 @@ fn wrap_range_within{nD1,tD1:nat}(
     if not(font_text_active(f)) orelse not(stored_matches(f, d, width, mode)) then
         0
     else let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
         val t0 = performance_mark()
+#endif
         val wrapped = wrap_stored(f, r, d, width, mode, range, budget)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+        val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+#endif
     in
-        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0);
         wrapped
     end
 
@@ -295,25 +305,39 @@ implement visual_layout_prepare(f, r, d, width, mode) =
     if not(font_text_active(f)) then
         ()
     else let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
         val t0 = performance_mark()
+#endif
         val () =
             if stored_matches(f, d, width, mode)
             then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *)
                 seen_int(wrap_unbounded(f, r, d, width, mode, @{first = 0, last = doc_nlines(d)}))
             else
                 fresh(f, r, d, width, mode, RowsExact())
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+        val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+#endif
     in
-        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+        ()
     end
 
 implement visual_layout_prepare_deferred(f, r, d, width, mode) =
     if not(font_text_active(f)) orelse stored_matches(f, d, width, mode) then
         ()
     else let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
         val t0 = performance_mark()
+#endif
         val () = fresh(f, r, d, width, mode, RowsDeferred())
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+        val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+#endif
     in
-        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+        ()
     end
 
 (* Lines shaped around the caret by visual_layout_refresh (each side). *)
@@ -485,9 +509,15 @@ in
     | ~None_vt() => doc_visual_put(d, None_vt())
     | ~Some_vt(rows0) => let
             var rows = rows0
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
             val t0 = performance_mark()
+#endif
             val wrapped = visual_wrap_parallel_step(f, d, rows, band.last + 1)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
             val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
+#endif
             val () = doc_visual_put(d, Some_vt(rows))
         in
             if igt(wrapped.count, 0) then

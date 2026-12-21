@@ -1321,6 +1321,25 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   modülde kaldı: çağıranlar (`ui_workspace/visual`, `ui_workspace/render`) da saf çekirdekte ve kabuk
   aynı aralığı saramıyor. Kabul yolunda ayırma yok (`LayoutWork` yalnız sıfır argümanlı kurucular)
   (`pure_effect_calls` `src/data_ast/layout` 17 → 14).
+- **Evre süreleri ve hata ayıklama sondası (kullanıcı kararı 2026-12-21).** Karar: "kabukta ölç,
+  anlam kaysın; çekirdekte yalnız debug modda, yalnız önişlemci bayrağıyla etkin bir ölçüm olabilir,
+  release'de asla devreye girmez". Saf çekirdekteki beş evrenin (`visual_paint`, `visual_prepare`,
+  `doc_layout`, `font_glyph`, `ast_reparse`) kabukta ayrı bir karşılığı yok: dördü aynı
+  `draw_focus_pane` çekirdek çağrısının içinde (kabukta `DRAW_PANES` onu zaten sarıyor), yazma yolu
+  `ui_workspace/tabs` üzerinden `doc_insert` → `ast_reparse_v2`'ye iniyor (kabukta `EVENT_DISPATCH`).
+  Bu yüzden release'de bu evreler ölçülmüyor (`calls=0`); anlamları var olan kabuk evrelerine
+  (`frame_total`, `event_dispatch`, `app_draw`, `draw_panes`) kaydı. CMake
+  `-DANTHRACITE_PHASE_PROBE=ON` (varsayılan kapalı, Release'de yapılandırma hatası; `check-perf` ve
+  `verify.sh` açmaz) patsopt'a `-DATS ANTHRACITE_PHASE_PROBE` geçiriyor; çekirdekteki
+  `#ifdef ANTHRACITE_PHASE_PROBE` blokları eski alt aralıkları aynı `PERF_PHASE` yuvalarına yazıyor
+  (kabuk bu yuvalara yazmaz). Bayrak kapalıyken patsopt blokları tip denetiminden önce düşürüyor:
+  üretilen C'de iz yok. `visual_paint` dört sarmal yerine ortak `paint_rule`'da bir kez ölçülüyor
+  (`doc_visual_take`/`put` aralık dışında, satırsız belgede kayıt yok). ATS024 yalnız bu bayrağın
+  `#else`'siz bloğundaki `performance_mark` / `performance_mark_end` çağrılarını saymıyor.
+  `ensure_index_step.hats` (kabuk) ve `core_render` (etki sahibi) ölçümleri yerinde.
+  `ab_compare.py` release'de `first_frame_cpu` ve `rend_flush`'ı, probe derlemesinde beş evreyi de
+  karşılaştırıyor (`pure_effect_calls` `src/ui_workspace/visual` 16 → 0, `src/data_ast/layout`
+  14 → 12, `src/data_ast/parser/block` 8 → 6, `src/data_font/atlas` 2 → 0).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

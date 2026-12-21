@@ -299,7 +299,10 @@ end
 
 implement ast_reparse_v2(d, at, oldlen, newlen) = let
     prval () = doc_bounds(d)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
     val t0 = performance_mark()
+#endif
     val is_md = doc_is_md(d)
     val () =
         if is_off(is_md) then
@@ -312,6 +315,10 @@ implement ast_reparse_v2(d, at, oldlen, newlen) = let
             else
                 reparse_checked(d, at, oldlen, newlen)
         end
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+    val () = performance_mark_end(PERF_PHASE_AST_REPARSE, t0)
+#endif
 in
-    performance_mark_end(PERF_PHASE_AST_REPARSE, t0)
+    ()
 end

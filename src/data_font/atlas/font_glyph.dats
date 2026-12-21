@@ -4,7 +4,10 @@
 #include "common.hats"
 
 staload "mem.sats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+#endif
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "flag.sats"
@@ -75,9 +78,16 @@ implement font_glyph(f, r, cp, g) =
     if cache_get(f, cp, g) = 1 then
         ()
     else let
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
         val t0 = performance_mark()
+#endif
         val () = raster(f, r, cp, g)
         val () = cache_put(f, cp, g)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+        val () = performance_mark_end(PERF_PHASE_FONT_GLYPH, t0)
+#endif
     in
-        performance_mark_end(PERF_PHASE_FONT_GLYPH, t0)
+        ()
     end
