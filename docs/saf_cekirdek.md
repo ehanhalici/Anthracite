@@ -1341,6 +1341,30 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   karşılaştırıyor (`pure_effect_calls` `src/ui_workspace/visual` 16 → 0, `src/data_ast/layout`
   14 → 12, `src/data_ast/parser/block` 8 → 6, `src/data_font/atlas` 2 → 0).
 
+- **Glif çizimi FreeType'ın ipucusuz gri yoluyla piksel piksel aynı (kullanıcı kararı 2026-12-21).**
+  Karar: "sektör standardı ile aynı çizimi yapalım, bizim tek farkımız ATS2 ile matematiksel ispat
+  olsun, kod piksel piksel aynı çıksın; sektör standardında matematiksel bir saçmalık varsa orada
+  yolları ayırırız". Hedef FreeType 2.14.3'ün `FT_LOAD_NO_HINTING` + `FT_RENDER_MODE_NORMAL`
+  çıktısı: yükleyici noktaları 26.6'da `FT_MulFix(u, FT_DivFix(64 px, birim/em))` ile bırakıyor
+  (bileşikler aşağıdan yukarı, hayalet noktalar ve -pp1 kayması FreeType'ınki), tarayıcı `ftgrays.c`
+  (`font_gray`, `font_decompose`, `font_fixed`), kutu `ft_glyphslot_preset_bitmap`'inki. ≤ 18 px
+  alfa artırması kalktı. Sentetik kalın `FT_GlyphSlot_Embolden` (güç `px * 0x0AAA / 1024`, 26.6;
+  `FT_Outline_Get_Orientation`, `FT_Vector_NormLen`, `FT_Outline_EmboldenXY`), ilerleme `pp2.x -
+  pp1.x` (kalında `+ xstr`), piksel ilerleme `FT_PIX_ROUND / 64`. Bilinçli iki sapma: dolgu kuralı
+  `|alan| >> 9` ve hücre alanının `llint` birikimi; etkileri `ft_parity_golden`'da ölçülü: beş yüz
+  (Plex Mono Regular, SemiBold, Light, LightItalic, Noto Naskh Arabic), dokuz boy ve dört kalın boy,
+  65 bölüm, kutu, kapsama ve 26.6 ilerleme FreeType'ın kendisinin yazdığı golden'la
+  (`tools/font/ft_parity_golden.py`, `golden-update` yazmaz) 0 fark. Kanıtlanamayan doğrusal olmayan
+  sınırlar `(* clamp: *)` notlu çalışma zamanı kelepçeleri: anahat noktası ±512 px, kutu kenarı 254,
+  hücre cover ±2^30 ve alan ±2^61, DDA toplamları ±2^61, kübik iş sınırı 2^17 (aşılırsa anahat
+  reddi), NormLen önnormalize bileşeni 2^17, Newton'da b'nin 2^18'i aşması, ilerleme 0 .. 2^30 -
+  1024; hiçbirine gömülü yüzlerde ulaşılmıyor. Beklenti değişiklikleri: `glyph_bold_contracts`
+  (kalın kütle merkezi sağa, tam piksel en az 240, ilerleme normal ya da bir piksel fazlası; üçü de
+  FreeType'ın kendi davranışı), `face_raster_golden` ve `outline_golden` (DejaVu'da pp1 ≠ 0 olan 58
+  glif). Kapsam dışı: CFF paritesi (CFF yolu aynı `MulFix`'i kullanıyor ama FreeType'ın CFF
+  yükleyicisiyle karşılaştırılmadı), eksen dışı ölçekli bileşen ofsetinde `FT_Hypot` (CORDIC) ve
+  OVERLAP_SIMPLE/COMPOUND bayrakları.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
