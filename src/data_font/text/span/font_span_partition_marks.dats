@@ -9,7 +9,7 @@ typedef PartitionPrevious = @{
     candidate = FontSpanCandidate
 }
 
-fn cut(previous: PartitionPrevious, next: FontSpanCandidate):<> int =
+fn cut(previous: PartitionPrevious, next: FontSpanCandidate):<> natLte(7) =
     if previous.started andalso font_span_candidate_same(previous.candidate, next) then
         0
     else

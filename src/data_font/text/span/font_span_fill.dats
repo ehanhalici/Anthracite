@@ -4,7 +4,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "foundation/work_tally.sats"
 
-fn ot_reason_code(reason: OtErrorReason):<> int =
+fn ot_reason_code(reason: OtErrorReason):<> [k:pos | k <= 9] int(k) =
     case+ reason of
     | OtBounds() => 1
     | OtFormat() => 2
@@ -86,7 +86,15 @@ in
     Some_vt(reason)
 end
 
-fn failure_logged(f: !Font, item: NativeTextItem, code: int, detail: int):<!wrt> void =
+(* The stage a run was refused at: no face, the cache, an unsupported script, the plan, the text or the run. *)
+typedef ShapingFailureCode = [k:pos | k <= 6] int(k)
+
+fn failure_logged(
+    f: !Font,
+    item: NativeTextItem,
+    code: ShapingFailureCode,
+    detail: int
+):<!wrt> void =
     font_report(
         f,
         ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)

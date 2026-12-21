@@ -8,7 +8,7 @@ fn load(files: &AssetFiles >> _):<1> NativeTextAssetsRead =
     | ~NativeShapeAssetsAccepted(data) => native_text_asset_base(files, data)
 
 (* The kinds in the order of the requests (and of the answers). *)
-fn kind_at(i: int):<> NativeAssetKind =
+fn kind_at(i: natLt(NATIVE_ASSET_FILES)):<> NativeAssetKind =
     case+ i of
     | 0 => AssetGrapheme()
     | 1 => AssetCategory()

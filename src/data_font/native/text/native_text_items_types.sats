@@ -8,8 +8,8 @@ staload "data_text/bidi/bidi_types.sats"
 typedef NativeTextItem = [s,f:nat | s <= f] @{
     start = int(s),
     finish = int(f),
-    sourceStart = int,
-    sourceEnd = int,
+    sourceStart = Nat,
+    sourceEnd = Nat,
     level = BidiLevel,
     script = ScriptCode
 }

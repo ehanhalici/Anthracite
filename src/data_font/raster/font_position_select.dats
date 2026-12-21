@@ -24,7 +24,7 @@ fn box(
     origin: FontRunPen,
     x: double,
     y: double,
-    h: int,
+    h: PaintHeight,
     c: uint
 ):<1> void =
     if igt(v.core.sourceEnd, range.start)
@@ -52,7 +52,7 @@ typedef Select = @{
     range = TextRange,
     x = double,
     y = double,
-    h = int,
+    h = PaintHeight,
     c = uint
 }
 

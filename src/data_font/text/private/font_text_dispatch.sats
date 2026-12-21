@@ -56,8 +56,8 @@ fun font_text_scaled_buffer(
     b: !Buf,
     n: int,
     color: uint,
-    num: int,
-    den: int
+    num: [k:pos] int(k),
+    den: [k:pos] int(k)
 ):<1> PxNat
 fun font_text_scaled_width{k:nat}{a,d:pos}(
     f: !Font,

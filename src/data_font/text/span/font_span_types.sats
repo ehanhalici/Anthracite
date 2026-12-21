@@ -41,11 +41,11 @@ typedef FontSpanPart = [s,f:nat | s <= f] @{
     kind = FontSpanPartKind,
     start = int(s),
     finish = int(f),
-    sourceStart = int,
-    sourceEnd = int,
+    sourceStart = Nat,
+    sourceEnd = Nat,
     level = BidiLevel,
     width = FontSpanAdvance,
-    x = int
+    x = FontSpanAdvance
 }
 
 (* The total advance of a layout is a width (the sum of its parts, bounded where they are filled) and the

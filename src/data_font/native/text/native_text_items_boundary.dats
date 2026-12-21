@@ -14,15 +14,15 @@ in
 end
 
 (* A grapheme boundary at the paragraph end or where the level or script changes: index < n here. *)
-fn boundary_at{n,i:nat | i < n}(
+fn boundary_at{n,i,e:nat | i < n; e <= n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
-    paragraph: int,
+    paragraph: int(e),
     level: BidiLevel,
     script: ScriptCode
 ):<1> bool =
     if native_text_analysis_grapheme_at(a, index) then (
-        if ige(index, paragraph) then
+        if index >= paragraph then
             true
         else
             changed(a, index, level, script)
@@ -30,11 +30,11 @@ fn boundary_at{n,i:nat | i < n}(
         false
 
 (* left scalars remain, so the scalar tested is n - left: the first boundary at or past it, or the end. *)
-fun finish{n,k:nat | k <= n} .<k>. (
+fun finish{n,k,e:nat | k <= n; e <= n} .<k>. (
     left: int(k),
     a: !NativeTextAnalysisOf(n),
     limit: int(n),
-    paragraph: int,
+    paragraph: int(e),
     level: BidiLevel,
     script: ScriptCode
 ):<1> [r:int | n - k <= r; r <= n] int(r) =

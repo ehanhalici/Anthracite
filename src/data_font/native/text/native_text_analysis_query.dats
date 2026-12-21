@@ -32,19 +32,6 @@ in
     ine(bufn_get(graphemes, index), 0)
 end
 
-implement native_text_analysis_grapheme_opt(a, index) = let
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val k = airlock_int(index)
-    val count = scalar_count(text)
-in
-    if k < 0 then
-        @(false, false)
-    else if k > count then
-        @(false, false)
-    else
-        @(true, ine(bufn_get(graphemes, k), 0))
-end
-
 implement native_text_analysis_break(a, index) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
 in

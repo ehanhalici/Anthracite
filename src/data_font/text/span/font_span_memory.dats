@@ -11,7 +11,7 @@ macdef SPAN_RUN_OBJECT_ALLOWANCE_BYTES = 1024LL
 fn order_bytes{c:nat}(buffer: !BufN(c)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), SPAN_ALLOCATION_ALLOWANCE_BYTES)
 
-fn array_bytes(count: int, element: size_t):<> MemBytes =
+fn array_bytes(count: Nat, element: size_t):<> MemBytes =
     mem_bytes_add(mem_bytes_array(count, element), SPAN_ALLOCATION_ALLOWANCE_BYTES)
 
 fn native_run_bytes(run: !FontNativeRun):<> MemBytes = let

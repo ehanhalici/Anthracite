@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 #include "foundation/saturating.hats"
 
-fn break_code(b: LineBreak):<> int =
+fn break_code(b: LineBreak):<> [k:pos | k <= 5] int(k) =
     case+ b of
     | BreakForbidden() => 1
     | BreakOptional() => 3
@@ -14,7 +14,7 @@ fn flag_put{c,L:nat | L + 1 <= c}(
     flags: !BufN(c),
     length: int(L),
     at: [o:nat] int(o),
-    code: int
+    code: natLt(256)
 ):<!wrt> bool =
     if at <= length then let
         val () = bufn_set(flags, at, code)
@@ -23,25 +23,19 @@ fn flag_put{c,L:nat | L + 1 <= c}(
     end else
         false
 
-(* A tab end comes from a part (a plain int): parsed once as a 32-bit int, then it names an advance word of the
-   table (length + 1 words) or is reported as false. *)
+(* A tab end names an advance word of the table (length + 1 words) or is reported as false. *)
 fn advance_put{d,L:nat | 4 * L + 4 <= d; L <= 536870910}(
     advances: !BufN(d),
     length: int(L),
-    at: int,
-    value: int
-):<!wrt> bool = let
-    val s = int_of_llint(llint_of_any_int(at))
-in
-    if s < 0 then
-        false
-    else if s <= length then let
-        val () = bufn_set32(advances, s, value)
+    at: Nat,
+    value: FontSpanAdvance
+):<!wrt> bool =
+    if at <= length then let
+        val () = bufn_set32(advances, at, value)
     in
         true
     end else
         false
-end
 
 (* The scalars in logical order, counted down: the scalar read is count - left. *)
 fun flags_fill{n,m,c,L:nat | m <= n; L + 1 <= c} .<m>. (

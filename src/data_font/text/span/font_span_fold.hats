@@ -25,31 +25,17 @@ extern fun{a,f,r,x:vt@ype} font_span_fold$step{n,i:nat | i < n}(
 ): a
 extern fun{a:vt@ype} font_span_fold$bad(acc: a): a
 
-fun{a,f,r,x:vt@ype} font_span_fold_part{n:nat}(
+fun{a,f,r,x:vt@ype} font_span_fold_part{n,i:nat | i < n}(
     fe: !f,
     re: !r,
     xe: !x,
     layout: !FontSpanLayoutOf(n),
-    word: I32,
+    row: int(i),
     acc: a
 ):<1> a = let
     val+ FontSpanLayout(held, items, runs, rows, unused, count, width, direction) = layout
 in
-    if word >= 0 then (
-        if word < count then
-            font_span_fold$step<a,f,r,x>(
-                fe,
-                re,
-                xe,
-                runs,
-                word,
-                font_span_part_at(layout, word),
-                acc
-            )
-        else
-            font_span_fold$bad<a>(acc)
-    ) else
-        font_span_fold$bad<a>(acc)
+    font_span_fold$step<a,f,r,x>(fe, re, xe, runs, row, font_span_part_at(layout, row), acc)
 end
 
 fun{a,f,r,x:vt@ype} font_span_fold_from{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_MAX} .<m>. (
@@ -65,7 +51,16 @@ fun{a,f,r,x:vt@ype} font_span_fold_from{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_
     if left = 0 then
         acc
     else let
-        val next = font_span_fold_part<a,f,r,x>(fe, re, xe, layout, bufn_get32(order, index), acc)
+        val+ FontSpanLayout(held, items, runs, rows, unused, count, width, direction) = layout
+        val row = bufn_get32(order, index)
+        val next = (
+            if row < 0 then
+                font_span_fold$bad<a>(acc)
+            else if row < count then
+                font_span_fold_part<a,f,r,x>(fe, re, xe, layout, row, acc)
+            else
+                font_span_fold$bad<a>(acc)
+        ): a
     in
         case+ font_span_fold$live<a>(next) of
         | FontSpanGo() =>

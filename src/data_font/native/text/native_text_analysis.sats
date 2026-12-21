@@ -32,11 +32,6 @@ fun native_text_analysis_grapheme_at{n,i:nat | i <= n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i)
 ):<1> bool
-(* The same for an index from outside: @(true, flag) inside 0..n, @(false, false) outside; the caller tests the first. *)
-fun native_text_analysis_grapheme_opt{n:nat}(
-    a: !NativeTextAnalysisOf(n),
-    index: int
-):<1> @(bool, bool)
 fun native_text_analysis_break{n,i:nat | i <= n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i)

@@ -3,9 +3,13 @@
 #include "foundation/arith_strict.hats"
 
 typedef SourceEnvelope = @{
-    start = int,
-    finish = int
+    start = Nat,
+    finish = Nat
 }
+
+fn least(a: Nat, b: Nat):<> Nat = if a < b then a else b
+
+fn greatest(a: Nat, b: Nat):<> Nat = if a < b then b else a
 
 (* left scalars remain below last: the scalar folded in is last - left, so the walk covers [last - left, last). *)
 fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
@@ -21,8 +25,8 @@ fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
         val first = scalar_start_at(text, index)
         and stop = scalar_end_at(text, index)
         val next: SourceEnvelope = @{
-            start = min(span.start, first),
-            finish = max(span.finish, stop)
+            start = least(span.start, first),
+            finish = greatest(span.finish, stop)
         }
     in
         envelope(left - 1, text, last, next)

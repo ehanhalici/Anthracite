@@ -83,7 +83,7 @@ implement font_span_candidate_of_code(code) =
     | 7 => @(true, SpanLineEndCandidate())
     | _ => @(false, SpanMissingCandidate())
 
-fn hard_end(cp: int):<1> bool =
+fn hard_end(cp: Nat):<1> bool =
     ieq(cp, 10)
         orelse ieq(cp, 13)
         orelse ieq(cp, 11)

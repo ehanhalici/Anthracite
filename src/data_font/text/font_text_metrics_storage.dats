@@ -133,7 +133,7 @@ fn record{b:pos | 208 * b <= SZ_MAX}(
     nb: int(b),
     slot: natLt(4 * b),
     k: FontTextMetricKey,
-    offset: int,
+    offset: Nat,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ):<!wrt> void = let
     val () = bufn_set32(t, 13 * slot + 1, offset)

@@ -48,23 +48,8 @@ fn append{n,i,d:nat | i < n; n <= d}(
             font_span_order_broken{n}(@{count = k, x = x, ok = flag})
     end
 
-(* A part named by the map word: a word of the order table is an I32, parsed once against the part count; out of
-   range is a broken order. *)
-fn placed_row{n,d:nat | n <= d}(
-    layout: !FontSpanLayoutOf(n),
-    seen: !BufN(d),
-    word: I32,
-    state: FontSpanOrderStateOf(n),
-    total: int(n)
-):<1> FontSpanOrderStateOf(n) =
-    if word < 0 then
-        font_span_order_broken{n}(state)
-    else if word < total then
-        append(layout, seen, word, state)
-    else
-        font_span_order_broken{n}(state)
-
-(* A visual position names a scalar: a natural number, parsed once against the scalar count. *)
+(* A visual position names a scalar: a natural number, parsed once against the scalar count; the map word of that
+   scalar names a part, parsed once against the part count. Out of range is a broken order. *)
 fn mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
     layout: !FontSpanLayoutOf(n),
     map: !BufN(c),
@@ -74,9 +59,16 @@ fn mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
     state: FontSpanOrderStateOf(n),
     total: int(n)
 ):<1> FontSpanOrderStateOf(n) =
-    if scalar < scalars then
-        placed_row(layout, seen, bufn_get32(map, scalar), state, total)
-    else
+    if scalar < scalars then let
+        val row = bufn_get32(map, scalar)
+    in
+        if row < 0 then
+            font_span_order_broken{n}(state)
+        else if row < total then
+            append(layout, seen, row, state)
+        else
+            font_span_order_broken{n}(state)
+    end else
         font_span_order_broken{n}(state)
 
 (* The visual positions 0 .. t-1, counted down: the position read is t - left, below t while left is not 0. *)

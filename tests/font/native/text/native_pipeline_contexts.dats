@@ -29,11 +29,11 @@ fun matches(b: ArabicBoundary, e: BoundaryExpected): bool =
     | BoundaryRight() => false
     | BoundaryLeft() => false
 
-fun examined(
+fun examined{s,f:nat | s <= f}(
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
-    start: int,
-    finish: int,
+    start: int(s),
+    finish: int(f),
     before: BoundaryExpected,
     after: BoundaryExpected
 ): Nat = let
@@ -50,11 +50,11 @@ in
     errors
 end
 
-fun check(
+fun check{s,f:nat | s <= f}(
     assets: !NativeTextAssets,
     source: string,
-    start: int,
-    finish: int,
+    start: int(s),
+    finish: int(f),
     before: BoundaryExpected,
     after: BoundaryExpected
 ): Nat = let

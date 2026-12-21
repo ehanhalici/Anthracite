@@ -6,6 +6,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/raster/font_position.sats"
+staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
@@ -32,7 +33,7 @@ end
 fn edges(
     v: GlyphView,
     d: GlyphPositionDirection,
-    offset: int,
+    offset: FontSpanAdvance,
     origin: FontRunPen,
     query: TextQuery,
     best: TextHit
@@ -56,7 +57,7 @@ fn edges(
     end
 
 typedef Hit = @{
-    offset = int,
+    offset = FontSpanAdvance,
     query = TextQuery
 }
 

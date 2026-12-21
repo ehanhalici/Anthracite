@@ -12,8 +12,8 @@ fn arabic(
     n: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText,
-    start: int,
-    finish: int
+    start: Nat,
+    finish: Nat
 ):<1> NativeShapeTextRead =
     case+ arabic_marks_apply_range(n, mcm, source, start, finish) of
     | ~ArabicMarksRejected(e) => NativeTextRejected(e)
@@ -26,8 +26,8 @@ fn arabic(
 fn common(
     n: !NormalizationData,
     source: !ScalarText,
-    start: int,
-    finish: int
+    start: Nat,
+    finish: Nat
 ):<1> NativeShapeTextRead =
     case+ normalization_apply_range(n, source, start, finish, NFC()) of
     | ~CannotNormalize(e) => NativeTextRejected(e)

@@ -6,7 +6,7 @@ fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     map: !BufN(c),
     index: int(i),
-    row: int
+    row: Nat
 ):<!wrt> void =
     if left = 0 then
         ()
@@ -22,7 +22,7 @@ fn part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
     part: FontSpanPart,
     map: !BufN(c),
     scalars: int(s),
-    row: int
+    row: Nat
 ):<!wrt> bool = let
     val a = part.start
     val b = part.finish

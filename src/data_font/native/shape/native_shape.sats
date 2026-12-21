@@ -48,8 +48,8 @@ fun native_shape_text_parse_range(
     normalization: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText,
-    start: int,
-    finish: int
+    start: Nat,
+    finish: Nat
 ):<1> NativeShapeTextRead
 (* Input is a prepared, itemized, original-source-mapped render view.
    This facade does not invent paragraph direction, choose fonts or wrap lines.

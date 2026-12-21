@@ -26,7 +26,7 @@ datavtype NativeTextAnalysisOf(n:int) =
           ScriptItems,
           LineBreakMapOf(n),
           BufN(g),
-          int
+          Nat
       )
 
 vtypedef NativeTextAnalysis = [n:nat] NativeTextAnalysisOf(n)

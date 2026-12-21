@@ -24,7 +24,7 @@ end
 
 fn queried{b:bool}(
     slot: !option_vt(FontNativeRun, b),
-    offset: int,
+    offset: FontSpanAdvance,
     query: TextQuery,
     best: TextHit
 ):<1> TextHit =
@@ -39,7 +39,7 @@ fn queried{b:bool}(
 fn text{n,i:nat | i < n}(
     runs: !FontSpanRunsOf(n),
     i: int(i),
-    offset: int,
+    offset: FontSpanAdvance,
     query: TextQuery,
     best: TextHit
 ):<1> TextHit = let

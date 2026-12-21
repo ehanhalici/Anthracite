@@ -11,7 +11,7 @@ macdef ANALYSIS_OBJECT_ALLOWANCE_BYTES = 1024LL
    per step, so hi - lo is the metric. *)
 fun scalar_bound{n,lo,hi:nat | lo <= hi; hi <= n; 4 * n <= SZ_MAX} .<hi-lo>. (
     text: !ScalarTextOf(n),
-    source: int,
+    source: Nat,
     lo: int(lo),
     hi: int(hi)
 ):<1> [r:nat | lo <= r; r <= hi] int(r) =
@@ -20,7 +20,7 @@ fun scalar_bound{n,lo,hi:nat | lo <= hi; hi <= n; 4 * n <= SZ_MAX} .<hi-lo>. (
     else let
         val middle = lo + (hi - lo) / 2
     in
-        if ilt(scalar_start_at(text, middle), source) then
+        if scalar_start_at(text, middle) < source then
             scalar_bound(text, source, middle + 1, hi)
         else
             scalar_bound(text, source, lo, middle)
@@ -29,8 +29,8 @@ fun scalar_bound{n,lo,hi:nat | lo <= hi; hi <= n; 4 * n <= SZ_MAX} .<hi-lo>. (
 fn source_boundary{n,i:nat | i <= n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
-    source: int,
-    limit: int
+    source: Nat,
+    limit: Nat
 ):<1> bool = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val count = scalar_count(text)
@@ -58,8 +58,8 @@ fn within_paragraph{n,f,l:nat | f <= n; l <= n}(
    (0 <= start <= finish is parsed by the caller). *)
 fn window_valid{n,f,l:nat | f <= n; l <= n}(
     a: !NativeTextAnalysisOf(n),
-    start: int,
-    finish: int,
+    start: Nat,
+    finish: Nat,
     first: int(f),
     last: int(l)
 ):<1> bool = let
@@ -185,7 +185,7 @@ fn assembled{n,a,b,c,d,g:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c; 4 * n <= d; n
     bidi: BidiDocumentOf(n),
     breaks: LineBreakMapOf(n),
     count: int(n),
-    source_length: int
+    source_length: Nat
 ):<1> NativeAnalysisRead =
     NativeAnalysisAccepted(NativeTextAnalysis(
         scalar_text_of(values, starts, ends, count, 0),
@@ -236,10 +236,6 @@ fn window_rejected(start: int):<> NativeAnalysisRead =
 (* The module's gate for the plain source range: parsed once, then 0 <= start <= finish are the two
    comparisons that follow (the others are window_valid). *)
 implement native_text_analysis_window(a, start, finish) = let
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val count = scalar_count(text)
-    val first = scalar_bound(text, start, 0, count)
-    val last = scalar_bound(text, finish, first, count)
     val s = airlock_int(start)
     val e = airlock_int(finish)
 in
@@ -247,10 +243,17 @@ in
         window_rejected(start)
     else if e < s then
         window_rejected(start)
-    else if window_valid(a, start, finish, first, last) then
-        make_window(a, first, s, e, last - first)
-    else
-        window_rejected(start)
+    else let
+        val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+        val count = scalar_count(text)
+        val first = scalar_bound(text, s, 0, count)
+        val last = scalar_bound(text, e, first, count)
+    in
+        if window_valid(a, s, e, first, last) then
+            make_window(a, first, s, e, last - first)
+        else
+            window_rejected(start)
+    end
 end
 
 fn buffer_bytes_n{n:nat}(buffer: !BufN(n)):<> MemBytes =

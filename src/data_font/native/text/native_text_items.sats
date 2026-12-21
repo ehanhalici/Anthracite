@@ -10,10 +10,5 @@ fun native_text_items_at{n:nat}{i:nat | i < n}(
     items: !NativeTextItemsOf(n),
     index: int(i)
 ):<> NativeTextItem
-(* A row index from outside the owner: parsed once against the count, None when out of range. *)
-fun native_text_items_get{n:nat}(
-    items: !NativeTextItemsOf(n),
-    index: int
-):<> Option_vt(NativeTextItem)
 fun native_text_item_direction(item: NativeTextItem):<1> OtShapeDirection
 fun native_text_items_dispose{n:nat}(items: NativeTextItemsOf(n)):<1> void

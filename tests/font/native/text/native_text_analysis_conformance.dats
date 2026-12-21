@@ -33,12 +33,17 @@ in
 end
 
 fun grapheme_is(a: !NativeTextAnalysis, index: int, want: bool): bool = let
-    val @(found, flag) = native_text_analysis_grapheme_opt(a, index)
+    val k = airlock_int(index)
 in
-    if found then
-        (if want then flag else not(flag))
-    else
+    if k < 0 then
         false
+    else if k > native_text_analysis_count(a) then
+        false
+    else let
+        val flag = native_text_analysis_grapheme_at(a, k)
+    in
+        if want then flag else not(flag)
+    end
 end
 
 fun mixed_ok{n:nat}(a: !NativeTextAnalysisOf(n), latin: ScriptCode, arabic: ScriptCode): bool =

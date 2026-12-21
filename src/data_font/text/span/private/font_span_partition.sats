@@ -23,8 +23,8 @@ fun font_span_candidate(
 fun font_span_candidate_same(first: FontSpanCandidate, second: FontSpanCandidate):<> bool
 (* The cut table stores a nonzero code (1..7) at the start of every final item: the candidate of its first cluster, which is
    the candidate of the whole item. The decode reports false for a code outside 1..7 (the candidate is then a placeholder). *)
-fun font_span_candidate_code(c: FontSpanCandidate):<> int
-fun font_span_candidate_of_code(code: int):<> @(bool, FontSpanCandidate)
+fun font_span_candidate_code(c: FontSpanCandidate):<> [k:pos | k <= 7] int(k)
+fun font_span_candidate_of_code(code: natLt(256)):<> @(bool, FontSpanCandidate)
 (* The end of the cluster that starts at start, inside a limit that lies inside the analysis: past the start and at most
    the limit (a boundary flag is looked up for every scalar between them, so a cluster never runs past the limit). *)
 fun font_span_cluster_finish{n,s,L:nat | s < L; L <= n; n <= SZ_MAX}(

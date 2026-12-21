@@ -9,10 +9,11 @@ fun native_text_context_make(
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis
 ):<1> NativeTextContexts
-(* The boundary before start and after finish: both parsed once against the slot count; None when either is outside it. *)
-fun native_text_context_at{n:pos}(
+(* The boundary before start and after finish: compared once with the slot count; None when the range ends
+   outside it. *)
+fun native_text_context_at{n:pos}{s,f:nat | s <= f}(
     contexts: !NativeTextContextsOf(n),
-    start: int,
-    finish: int
+    start: int(s),
+    finish: int(f)
 ):<> Option_vt(ArabicContext)
 fun native_text_context_dispose{n:pos}(contexts: NativeTextContextsOf(n)):<1> void

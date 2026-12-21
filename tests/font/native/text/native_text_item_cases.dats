@@ -40,11 +40,35 @@ in
     end
 end
 
+(* The grapheme flag at a run-time index: @(false, false) outside 0..n. *)
+fun grapheme_opt{n:nat}(a: !NativeTextAnalysisOf(n), index: int): @(bool, bool) = let
+    val k = airlock_int(index)
+in
+    if k < 0 then
+        @(false, false)
+    else if k > native_text_analysis_count(a) then
+        @(false, false)
+    else
+        @(true, native_text_analysis_grapheme_at(a, k))
+end
+
+(* The item of a run-time row: None outside the rows. *)
+fun items_get{n:nat}(items: !NativeTextItemsOf(n), row: int): Option_vt(NativeTextItem) = let
+    val k = airlock_int(row)
+in
+    if k < 0 then
+        None_vt()
+    else if k < native_text_items_count(items) then
+        Some_vt(native_text_items_at(items, k))
+    else
+        None_vt()
+end
+
 fun boundary{n:nat}(a: !NativeTextAnalysisOf(n), index: int): bool =
     if ieq(index, native_text_analysis_count(a)) then
         true
     else let
-        val @(found, flag) = native_text_analysis_grapheme_opt(a, index)
+        val @(found, flag) = grapheme_opt(a, index)
     in
         found andalso flag
     end
@@ -56,7 +80,7 @@ fun member{n:nat}{i:int}(
 ): bool = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val script = probe_analysis_script(a, index)
-    val @(known, flag) = native_text_analysis_grapheme_opt(a, index)
+    val @(known, flag) = grapheme_opt(a, index)
     val key =
         not(flag)
             orelse (ieq(script.code, item.script.code)
@@ -106,7 +130,7 @@ fun coverage{c,n,fuel:nat} .<fuel>. (
     if fuel = 0 then
         false
     else
-        case+ native_text_items_get(items, row) of
+        case+ items_get(items, row) of
         | ~None_vt() => ieq(start, native_text_analysis_count(a))
         | ~Some_vt(item) =>
             covered_item(a, item, start)
@@ -134,7 +158,7 @@ fun starts{n,fuel:nat} .<fuel>. (
     if fuel = 0 then
         false
     else
-        case+ native_text_items_get(items, row) of
+        case+ items_get(items, row) of
         | ~None_vt() => false
         | ~Some_vt(item) => ieq(item.start, index) orelse starts(fuel - 1, items, (row + 1), index)
 

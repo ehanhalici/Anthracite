@@ -6,7 +6,7 @@ fn analyzed(
     assets: !NativeTextAssets,
     text: ScalarText,
     direction: ParagraphDirection,
-    source_length: int
+    source_length: Nat
 ):<1> NativeAnalysisRead = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, brackets, mirrors) = aux
@@ -54,7 +54,7 @@ fn normalized(
     assets: !NativeTextAssets,
     text: ScalarText,
     direction: ParagraphDirection,
-    source_length: int
+    source_length: Nat
 ):<1> NativeAnalysisRead = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, brackets, mirrors) = aux

@@ -48,19 +48,6 @@ in
     arrayptr_set_at<NativeTextItem>(rows, i2sz(index), item)
 end
 
-(* One range check per request from outside: out of range is None, never a default row. *)
-implement native_text_items_get(items, index) = let
-    val+ NativeTextItems(rows, n) = items
-    val k = airlock_int(index)
-in
-    if k < 0 then
-        None_vt()
-    else if k < n then
-        Some_vt(arrayptr_get_at<NativeTextItem>(rows, i2sz(k)))
-    else
-        None_vt()
-end
-
 implement native_text_items_dispose(items) = let
     val+ ~NativeTextItems(rows, n) = items
 in

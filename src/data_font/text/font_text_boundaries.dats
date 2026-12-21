@@ -8,7 +8,7 @@ staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
 #include "foundation/saturating.hats"
 
-fn break_code(b: LineBreak):<> int =
+fn break_code(b: LineBreak):<> [k:pos | k <= 5] int(k) =
     case+ b of
     | BreakForbidden() => 1
     | BreakOptional() => 3
@@ -23,7 +23,12 @@ end
 
 (* A scalar start comes from the analysis (a natural); a start past the flag table (its L + 1 flags, by its type)
    is reported as false (the caller falls back to the no-break table). *)
-fn flag_put{L,a:nat}(flags: !BufN(L + 1), length: int(L), at: int(a), code: int):<!wrt> bool =
+fn flag_put{L,a:nat}(
+    flags: !BufN(L + 1),
+    length: int(L),
+    at: int(a),
+    code: natLt(256)
+):<!wrt> bool =
     if at <= length then let
         val () = bufn_set(flags, at, code)
     in

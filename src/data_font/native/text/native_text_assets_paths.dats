@@ -93,7 +93,7 @@ end
 
 implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}
 
-fn kind_code(kind: NativeAssetKind):<> int =
+fn kind_code(kind: NativeAssetKind):<> natLt(NATIVE_ASSET_FILES) =
     case+ kind of
     | AssetGrapheme() => 0
     | AssetCategory() => 1
@@ -122,12 +122,12 @@ fun files_rebuild{a,r:nat} .<a>. (
 fun files_take{n,a:nat} .<n>. (
     xs: AssetFilesOf(n),
     acc: AssetFilesOf(a),
-    code: int
+    code: natLt(NATIVE_ASSET_FILES)
 ):<1> @(TextFileResult, AssetFiles) =
     case+ xs of
     | ~AssetFilesNil() => @(TextFileError(IngressMissing()), files_rebuild(acc, AssetFilesNil()))
     | ~AssetFilesCons(k, v, rest) =>
-        if ieq(kind_code(k), code) then
+        if kind_code(k) = code then
             @(v, files_rebuild(acc, rest))
         else
             files_take(rest, AssetFilesCons(k, v, acc), code)

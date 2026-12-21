@@ -12,7 +12,10 @@ implement font_text_layout_error(error) =
     (FontTextSealed() | @{issue = FontTextFailed(), value = 0, error = error})
 
 (* A raster failure is logged with its reason code, then answered as the layout error it stands for. *)
-fn raster_failed(code: int, error: FontSpanFailure):<1> FontTextResultOf(0) = let
+fn raster_failed(
+    code: [k:pos | k <= 5] int(k),
+    error: FontSpanFailure
+):<1> FontTextResultOf(0) = let
     val () = println!("event=native_span_raster reason_code=", code)
 in
     font_text_layout_error(error)
@@ -42,7 +45,7 @@ in
 end
 
 (* A failed layout is logged with its detail code, then answered as 0 pixels. *)
-fn layout_failed(detail: int):<1> int(0) = let
+fn layout_failed(detail: [k:pos | k <= 9] int(k)):<1> int(0) = let
     val () = println!("event=native_text_dispatch reason=layout detail=", detail)
 in
     0

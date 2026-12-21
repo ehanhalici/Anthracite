@@ -18,8 +18,8 @@ fun font_draw_scaled_buf(
     b: !Buf,
     n: int,
     c: uint,
-    snum: int,
-    sden: int
+    snum: [k:pos] int(k),
+    sden: [k:pos] int(k)
 ):<1> PxNat
 fun font_width(f: !Font, r: !Rend, p: ptr, n: int):<1> PxNat
 fun font_width_buf(f: !Font, r: !Rend, b: !Buf, n: int):<1> PxNat

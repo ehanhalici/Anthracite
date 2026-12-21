@@ -56,36 +56,16 @@ in
     arrayptr_set_at<ArabicBoundary>(after, i2sz(index), value)
 end
 
-(* Both slots are parsed once against the slot count; a slot outside it is None, never a default boundary. *)
-fn slots{n:pos}(
-    before: !arrayptr(ArabicBoundary, n),
-    after: !arrayptr(ArabicBoundary, n),
-    n: int(n),
-    start: int,
-    finish: int
-):<> Option_vt(ArabicContext) = let
-    val s = airlock_int(start)
-    val e = airlock_int(finish)
-in
-    if s < 0 then
-        None_vt()
-    else if s >= n then
-        None_vt()
-    else if e < 0 then
-        None_vt()
-    else if e >= n then
-        None_vt()
-    else
-        Some_vt(@{
-            before = arrayptr_get_at<ArabicBoundary>(before, i2sz(s)),
-            after = arrayptr_get_at<ArabicBoundary>(after, i2sz(e))
-        })
-end
-
 implement native_text_context_at(contexts, start, finish) = let
     val+ NativeTextContexts(before, after, n) = contexts
 in
-    slots(before, after, n, start, finish)
+    if finish >= n then
+        None_vt()
+    else
+        Some_vt(@{
+            before = arrayptr_get_at<ArabicBoundary>(before, i2sz(start)),
+            after = arrayptr_get_at<ArabicBoundary>(after, i2sz(finish))
+        })
 end
 
 implement native_text_context_dispose(contexts) = let
