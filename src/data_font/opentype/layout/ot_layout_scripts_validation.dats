@@ -22,7 +22,7 @@ fun languages
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) =
     if i >= r.count then
@@ -41,7 +41,7 @@ fn default_language
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     tag: OtTag,
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
     val child = ot_child_at{n,o,l}(r.span, ot_u16_at(b, r.span, 0), 4 + 6 * r.count)
@@ -61,7 +61,7 @@ fn script{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     tag: OtTag,
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) =
     if s.length < 4 then
@@ -89,7 +89,7 @@ fun scripts
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
     val cap = bufn_capacity(b)

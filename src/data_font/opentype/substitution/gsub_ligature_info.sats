@@ -17,6 +17,6 @@ fun gsub_ligature_info_query_in{nb,c,m:nat | m <= nb}{k,s:nat | s < k; 4 * k <= 
 fun gsub_ligature_info_input_in{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
-    glyph: int,
+    glyph: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureInputBound

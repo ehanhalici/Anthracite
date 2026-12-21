@@ -21,13 +21,13 @@ fun ot_cov_cache_read_n{n:nat}(
     b: !BufN(n),
     span: OtSpan,
     fields: &Buf >> _,
-    floor: int,
+    floor: Nat,
     glyphs: OtGlyphCount
 ):<1> OtCoverageCacheReadOf(n)
 fun ot_cov_cache_read(
     b: !Buf,
     span: OtSpan,
     fields: &Buf >> _,
-    floor: int,
+    floor: Nat,
     glyphs: OtGlyphCount
 ):<1> OtCoverageCacheRead

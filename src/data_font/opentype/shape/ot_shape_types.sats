@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -43,20 +44,25 @@ typedef OtShapeMasks = @{
 }
 
 typedef OtShapeLookup = @{
-    lookup = int,
+    lookup = natLte(65535),
     stage = OtShapeStage,
     selection = GlyphSelection
 }
 
-typedef OtShapeInfo = @{
+(* The font, its glyph count and the row count n of the schedule. *)
+typedef OtShapeInfoOf(n:int) = @{
     font = int,
     glyphs = OtGlyphCount,
-    count = int
+    count = int(n)
 }
 
 (* The lookup count n is a static index: a lookup row is read by an index proven below it. *)
 datavtype OtShapeSchedule(kind:int,n:int) =
-    {n:nat} OtShapeSchedule(kind, n) of (arrayptr(OtShapeLookup, n), int(n), OtShapeInfo)
+    {n:nat | n <= SZ_MAX} OtShapeSchedule(kind, n) of (
+        arrayptr(OtShapeLookup, n),
+        int(n),
+        OtShapeInfoOf(n)
+    )
 
 datavtype OtShapeRead(kind:int) =
       {n:nat} ShapeAccepted(kind) of OtShapeSchedule(kind, n)

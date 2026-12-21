@@ -16,14 +16,14 @@ fun gpos_mark_ligature_parse_bound{nb:nat}(
 fun gpos_mark_ligature_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposMarkLigatureOf(m),
-    mark: int,
-    target: int,
+    mark: natLte(65535),
+    target: natLte(65535),
     component: int
 ):<1> GposMarkLigatureView
 (* Component count of the target's ligature group; 0 when the target is not covered (never ~1). *)
 fun gpos_mark_ligature_components_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposMarkLigatureOf(m),
-    target: int
+    target: natLte(65535)
 ):<1> [n:nat] int(n)
 fun gpos_mark_ligature_dispose_of{m:int}(table: GposMarkLigatureOf(m)):<1> void

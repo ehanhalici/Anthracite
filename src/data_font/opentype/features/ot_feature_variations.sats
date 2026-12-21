@@ -19,18 +19,18 @@ fun ot_condition_eval_n{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     coords: !BufN(k),
-    axisCount: int
+    axisCount: natLte(65535)
 ):<1> bool
 
 fun ot_condition_set_eval_n{n,k:nat | n <= SZ_MAX}(
     b: !BufN(n),
     child: OtChildOf(n),
     coords: !BufN(k),
-    axisCount: int
+    axisCount: natLte(65535)
 ):<1> OtConditionVerdict
 
 fun ot_feature_table_subst_find_n{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     substSpan: OtSpanAt(o, l),
-    featureIndex: int
+    featureIndex: natLte(65535)
 ):<1> OtChildOf(n)

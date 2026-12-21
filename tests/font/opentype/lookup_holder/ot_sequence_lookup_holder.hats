@@ -40,9 +40,12 @@ fun ot_multiple_lookup_query_n{nb:nat}(
     glyph: int
 ): GsubSequenceView = let
     val+ OtSequenceLookup(m, inner) = lookup
+    val g = ot_glyph_domain_of(glyph)
 in
-    if m <= bufn_capacity(b) then
-        ot_multiple_lookup_query_bound(b, inner, glyph)
+    if not(ieq(g, glyph)) then
+        @{matched = false, span = @{offset = 0, length = 0}, count = 0}
+    else if m <= bufn_capacity(b) then
+        ot_multiple_lookup_query_bound(b, inner, g)
     else
         @{matched = false, span = @{offset = 0, length = 0}, count = 0}
 end

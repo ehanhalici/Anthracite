@@ -33,7 +33,7 @@ implement ot_lookup_flags_of(code) =
     else
         ot_lookup_flags_at(code)
 
-fn skips_mark(f: OtLookupFlags, attachment: int, member: bool):<1> bool =
+fn skips_mark(f: OtLookupFlags, attachment: natLte(65535), member: bool):<1> bool =
     if f.ignoreMarks then
         true
     else if f.useMarkSet then

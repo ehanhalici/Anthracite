@@ -7,7 +7,7 @@ fun ot_layout_charge{c:int}(remaining: &WorkLeft >> WorkLeft, count: int(c)):<!w
 fun ot_language_work{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError)
 fun ot_features_work{n:nat}(
@@ -46,12 +46,12 @@ fun ot_features_work_n{n:nat}(
 fun ot_scripts_work_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535}(
     b: !BufN(n),
     scripts: OtRecordsAt(o, l, h, c),
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> OtScriptsWork(l, h, c)
 fun ot_language_work_n{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError)

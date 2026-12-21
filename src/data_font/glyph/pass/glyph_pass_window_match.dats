@@ -48,7 +48,7 @@ implement glyph_window_match_at(b, p, w, span) = let
     val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
     val taken = glyph_window_span_taken(span, limits, capacity)
 in
-    ot_context_match_bounded_at(b, p, glyphs, taken.count, taken.start, span.input)
+    ot_context_match_bounded_at(b, p, glyphs, taken.count, taken.start, taken.input)
 end
 
 (* The slot lies among the window's slots: its word fits the column (4*a + 4 <= c). *)

@@ -7,14 +7,20 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
    variants cv01-cv99 (format 0). Absent tables stay ParamsAbsent; registered
    tags with malformed data are rejected; other tags are ParamsOpaque. *)
 datavtype OtFeatureParams =
-    | ParamsSize of @{design = int, subfamily = int, name = int, rangeStart = int, rangeEnd = int}
-    | ParamsStylistic of @{version = int, name = int}
+    | ParamsSize of @{
+          design = natLte(65535),
+          subfamily = natLte(65535),
+          name = natLte(65535),
+          rangeStart = natLte(65535),
+          rangeEnd = natLte(65535)
+      }
+    | ParamsStylistic of @{version = natLte(65535), name = natLte(65535)}
     | ParamsVariant of @{
-          label = int,
-          tooltip = int,
-          sample = int,
-          named = int,
-          first = int,
+          label = natLte(65535),
+          tooltip = natLte(65535),
+          sample = natLte(65535),
+          named = natLte(65535),
+          first = natLte(65535),
           charCount = int
       }
     | ParamsOpaque

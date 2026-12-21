@@ -56,18 +56,6 @@ in
     record_child_bound{nb,m}(b, r.span, r.header, r.count, index)
 end
 
-(* The index is tested as a uint16; one outside is a row outside the list. *)
-implement ot_record_tag{nb,m}(b, r, i) = let
-    val cap = bufn_capacity(b)
-in
-    if i < 0 then
-        bad_tag()
-    else if i > 65535 then
-        bad_tag()
-    else
-        record_tag_bound(b, r.span, r.header, i)
-end
-
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
 fun find_n
     {n,o,l,h,c,lo,hi:nat |
@@ -140,7 +128,7 @@ fn order_error{o,l,h,c:nat}(r: OtRecordsAt(o, l, h, c)):<> Option_vt(OtError) =
 fun ordered_n
     {n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; i <= c}
     .<c-i>.
-(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: int):<1> Option_vt(OtError) =
+(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: OtTagCode):<1> Option_vt(OtError) =
     if i >= r.count then
         None_vt()
     else let
@@ -159,7 +147,7 @@ fun ordered_n
 fun distinct_n
     {n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; i <= c}
     .<c-i>.
-(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: int):<1> bool =
+(b: !BufN(n), r: OtRecordsAt(o, l, h, c), i: int(i), previous: OtTagCode):<1> bool =
     if i >= r.count then
         true
     else let

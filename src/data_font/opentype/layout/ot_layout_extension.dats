@@ -11,7 +11,10 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fn action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int):<> Option_vt(OtLookupKind(kind)) =
+fn action_of{kind:int}(
+    domain: OtLayoutDomain(kind),
+    raw: natLte(65535)
+):<> Option_vt(OtLookupKind(kind)) =
     case+ domain of
     | OtSubstitution() =>
         if raw = 7 then

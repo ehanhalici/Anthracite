@@ -44,11 +44,16 @@ fun test_cursive_query_bound{nb,m:nat}(
     m: int(m),
     t: !GposCursiveOf(m),
     glyph: int
-): GposCursiveView =
-    if m <= bufn_capacity(b) then
-        gpos_cursive_query_bound(b, t, glyph)
+): GposCursiveView = let
+    val g0 = ot_glyph_domain_of(glyph)
+in
+    if not(ieq(g0, glyph)) then
+        @{matched = false, entry = ot_anchor_missing(), exit = ot_anchor_missing()}
+    else if m <= bufn_capacity(b) then
+        gpos_cursive_query_bound(b, t, g0)
     else
         @{matched = false, entry = ot_anchor_missing(), exit = ot_anchor_missing()}
+end
 
 fun test_cursive_query(b: !Buf, t: !TestCursive, glyph: int): GposCursiveView = let
     val () = buf_index_borrow(b)
@@ -65,11 +70,17 @@ fun test_cursive_pair_bound{nb,m:nat}(
     t: !GposCursiveOf(m),
     first: int,
     second: int
-): GposCursivePair =
-    if m <= bufn_capacity(b) then
-        gpos_cursive_pair_bound(b, t, first, second)
+): GposCursivePair = let
+    val g0 = ot_glyph_domain_of(first)
+    val g1 = ot_glyph_domain_of(second)
+in
+    if not(ieq(g0, first) andalso ieq(g1, second)) then
+        @{matched = false, exit = ot_anchor_missing(), entry = ot_anchor_missing()}
+    else if m <= bufn_capacity(b) then
+        gpos_cursive_pair_bound(b, t, g0, g1)
     else
         @{matched = false, exit = ot_anchor_missing(), entry = ot_anchor_missing()}
+end
 
 fun test_cursive_pair(b: !Buf, t: !TestCursive, first: int, second: int): GposCursivePair = let
     val () = buf_index_borrow(b)

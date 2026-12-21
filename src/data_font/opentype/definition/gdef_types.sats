@@ -62,7 +62,7 @@ datavtype GdefClassRead =
 datavtype GdefMarkSetsOf(int) =
       {m:nat} GdefNoMarks(m) of int(m)
     | {m:nat} GdefEmptyMarks(m) of int(m)
-    | {m,c:nat | c > 0}{l:addr} GdefMarkSets(m) of (
+    | {m,c:nat | c > 0; c <= 65535}{l:addr} GdefMarkSets(m) of (
           arrayptr(OtCoverageBound(m), l, c),
           int(c),
           int(m)

@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "support/test_errors.hats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -30,7 +31,8 @@ fun expected(code: int, k: GdefGlyphKind, attachment: int, member: bool): bool =
     | GlyphMark() => mark_expected(code, attachment, member)
 
 fun compare(code: int, f: OtLookupFlags, k: GdefGlyphKind, attachment: int, member: bool): Nat =
-    if expected(code, k, attachment, member) = ot_lookup_skips_context(f, k, attachment, member)
+    if expected(code, k, attachment, member)
+        = ot_lookup_skips_context(f, k, ot_fixture_glyph(attachment), member)
     then
         0
     else

@@ -15,14 +15,14 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/substitution/gsub_reverse.sats"
 
-fn member{nb,m:nat}{n,s:nat | s < n; m <= nb}(
+fn member{nb,m:nat}{n,s:nat | s < n; m <= nb}{g:int}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
-    glyph: int
+    glyph: int(g)
 ):<1> bool = let
     val c = ot_cov_cache_get(cache, slot)
-    val result = ot_coverage_index_bound{nb,m}(b, c, glyph)
+    val result = ot_coverage_index_bound_at{nb,m}(b, c, glyph)
 in
     result.found
 end

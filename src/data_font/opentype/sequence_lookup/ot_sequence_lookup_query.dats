@@ -18,7 +18,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 fun multiple{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     b: !BufN(nb),
     t: !OtSequenceTables(m, n, n),
-    glyph: int,
+    glyph: natLte(65535),
     i: int(i)
 ):<1> GsubSequenceView =
     if i < ot_sequence_tables_count(t) then let

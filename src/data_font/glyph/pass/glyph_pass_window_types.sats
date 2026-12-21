@@ -43,6 +43,6 @@ datavtype GlyphWindowRead =
 
 typedef GlyphWindowSelection = @{
     flags = OtLookupFlags,
-    set = Int,
+    set = natLte(65535),
     selection = GlyphSelection
 }

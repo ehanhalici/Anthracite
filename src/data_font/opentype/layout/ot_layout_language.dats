@@ -12,7 +12,7 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
 (* The required feature word 0xFFFF means none: the flag is tied to the index by the type. *)
-fn required_of(word: natLte(65535)):<> OtIndexOf =
+fn required_of(word: natLte(65535)):<> OtRecordIndexOf =
     if word != 65535 then
         @{found = true, index = word}
     else
@@ -37,7 +37,7 @@ end
 fun indices_valid
     {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i <= c}
     .<c-i>.
-(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), features: int):<1> bool =
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), features: natLte(65535)):<1> bool =
     if i >= count then
         true
     else if ige(ot_u16_at(b, s, 6 + 2 * i), features) then
@@ -73,7 +73,7 @@ end
 fn work_bound{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
-    features: int,
+    features: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
     val s = ot_span_lift(s0)

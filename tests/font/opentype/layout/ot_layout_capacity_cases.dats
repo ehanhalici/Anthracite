@@ -27,7 +27,7 @@ fun ot_language_work_t(
     remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val () = buf_index_borrow(b)
-    val r = ot_language_work(b, span, features, remaining)
+    val r = ot_language_work(b, span, ot_fixture_glyph(features), remaining)
     val () = buf_unindex_borrow(b)
 in
     r

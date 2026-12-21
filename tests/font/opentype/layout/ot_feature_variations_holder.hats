@@ -21,7 +21,7 @@ fun fvar_find_active
     span: OtSpanAt(o, l),
     count: int(c),
     coords: !BufN(k),
-    axisCount: int,
+    axisCount: natLte(65535),
     i: int(i)
 ): OtChild =
     if m = 0 then
@@ -54,7 +54,7 @@ fun fvar_active_in{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}{c:nat}(
     s: OtSpanAt(o, l),
     count: int(c),
     coords: !BufN(k),
-    axisCount: int
+    axisCount: natLte(65535)
 ): OtChild =
     if s.length < 8 then
         fvar_unbound()
@@ -69,7 +69,7 @@ fun ot_feature_variations_active_subst{n,k:nat}(
     b: !BufN(n),
     vinfo: OtFeatureVariationsInfo,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: natLte(65535)
 ): OtChild = let
     val cap = bufn_capacity(b)
     val s = ot_span_lift(vinfo.span)

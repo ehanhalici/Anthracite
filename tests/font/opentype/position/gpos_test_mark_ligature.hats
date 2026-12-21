@@ -54,9 +54,20 @@ fun test_mark_ligature_query_bound{nb,m:nat}(
     mark: int,
     target: int,
     component: int
-): GposMarkLigatureView =
-    if m <= bufn_capacity(b) then
-        gpos_mark_ligature_query_bound(b, t, mark, target, component)
+): GposMarkLigatureView = let
+    val g0 = ot_glyph_domain_of(mark)
+    val g1 = ot_glyph_domain_of(target)
+in
+    if not(ieq(g0, mark) andalso ieq(g1, target)) then
+        @{
+            matched = false,
+            mark = ot_anchor_missing(),
+            target = ot_anchor_missing(),
+            markClass = 0,
+            components = 0
+        }
+    else if m <= bufn_capacity(b) then
+        gpos_mark_ligature_query_bound(b, t, g0, g1, component)
     else
         @{
             matched = false,
@@ -65,6 +76,7 @@ fun test_mark_ligature_query_bound{nb,m:nat}(
             markClass = 0,
             components = 0
         }
+end
 
 fun test_mark_ligature_query(
     b: !Buf,

@@ -20,7 +20,7 @@ fun gdef_attach_image{m:nat}(attach: !GdefAttachListOf(m)):<> [m <= SZ_MAX] int(
 fun gdef_attach_point_at{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     attach: !GdefAttachListOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GdefAttachPointOf(m)
 fun gdef_attach_dispose{m:nat}(attach: GdefAttachListOf(m)):<1> void
 (* The same for the LigCaretList: descriptors and coverage bound once, a coverage with more glyphs than
@@ -37,7 +37,7 @@ fun gdef_carets_image{m:nat}(carets: !GdefLigCaretsOf(m)):<> [m <= SZ_MAX] int(m
 fun gdef_carets_ligature_at{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     carets: !GdefLigCaretsOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GdefLigGlyphOf(m)
 (* The caret of a ligature glyph at an index the caller holds as a number of its own: CaretInvalid
    outside 0..carets-1. *)

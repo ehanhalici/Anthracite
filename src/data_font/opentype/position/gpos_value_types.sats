@@ -55,8 +55,8 @@ datatype OtAdjustmentKind =
 typedef OtAdjustment = @{
     kind = OtAdjustmentKind,
     device = OtDeviceInfo,
-    outer = int,
-    inner = int
+    outer = natLte(65535),
+    inner = natLte(65535)
 }
 
 datavtype OtAdjustmentRead =
@@ -70,8 +70,8 @@ datatype OtPixelKind =
 typedef OtPixelSample = @{
     kind = OtPixelKind,
     pixels = OtPixels,
-    outer = int,
-    inner = int
+    outer = natLte(65535),
+    inner = natLte(65535)
 }
 
 typedef OtVector = @{

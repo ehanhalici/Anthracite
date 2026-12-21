@@ -178,7 +178,7 @@ fn prepared
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     f: OtLookupFlags,
-    set: Int,
+    set: natLte(65535),
     selection: GlyphSelection,
     node: GlyphNode(n),
     maximum: int,

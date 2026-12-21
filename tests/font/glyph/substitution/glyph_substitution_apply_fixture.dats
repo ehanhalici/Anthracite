@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
@@ -68,7 +69,7 @@ fun one_row{im:nat}(
     val _ = ot_shape_schedule_set(
         s,
         0,
-        @{lookup = lookup, stage = ShapeStandard(), selection = selection}
+        @{lookup = ot_fixture_glyph(lookup), stage = ShapeStandard(), selection = selection}
     )
 in
     s

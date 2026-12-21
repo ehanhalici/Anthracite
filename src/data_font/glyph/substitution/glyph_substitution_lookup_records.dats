@@ -6,8 +6,7 @@ fn context():<> OtContextMatch(1) =
         matched = false,
         inputCount = 0,
         actions = @{offset = 0, length = 0},
-        actionCount = 0,
-        rule = 0
+        actionCount = 0
     }
 
 implement glyph_substitution_done(status, next, matched, insertion) =

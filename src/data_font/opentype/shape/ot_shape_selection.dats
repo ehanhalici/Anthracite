@@ -12,7 +12,7 @@ fn owner{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
-    index: Int
+    index: OtPlanOwner
 ):<1> GlyphSelection =
     if c.required.found andalso ieq(index, c.required.index) then
         @{kind = GlyphAll(), mask = 0u}
@@ -20,7 +20,7 @@ fn owner{kind:int}{nb,m:nat | m <= nb}(
         val info = ot_layout_table_info(t)
         val features = info.features
     in
-        ot_shape_feature_selection(ot_record_tag{nb,m}(b, features, index), c.masks)
+        ot_shape_feature_selection(ot_record_tag_at{nb,m}(b, features, index), c.masks)
     end
 
 (* The owner slots start .. start+left of the plan are proven by the entry row. They are read
@@ -39,13 +39,7 @@ fun walk{kind:int}{nb,im:nat | im <= nb}{n,m,s,r:nat | s + r <= m} .<r>. (
         selection
     else let
         val at = left - 1
-        val index = ot_plan_owner(p, start, at)
-        (* ~1 is a corrupt owner word, already logged: the slot selects nothing. *)
-        val selected =
-            if index >= 0 then
-                owner{kind}{nb,im}(b, t, c, index)
-            else
-                @{kind = GlyphMasked(), mask = 0u}
+        val selected = owner{kind}{nb,im}(b, t, c, ot_plan_owner(p, start, at))
     in
         walk{kind}{nb,im}(at, b, t, p, c, start, merge(selection, selected))
     end

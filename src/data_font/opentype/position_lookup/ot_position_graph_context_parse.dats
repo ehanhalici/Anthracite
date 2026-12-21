@@ -8,7 +8,7 @@ fn slot{nb:nat}(
     glyphs: OtGlyphCount,
     lookups: natLte(65535),
     mode: OtContextMode,
-    index: Int
+    index: natLte(65535)
 ):<1> OtContextSlotRead(2, nb) =
     case+ ot_position_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => ContextSlotRejected(e)
@@ -22,7 +22,7 @@ fn slot{nb:nat}(
             end
 
 (* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
-fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
+fun read{nb:nat}{total,n,k:nat | n + k == total; total <= 65535} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(2),

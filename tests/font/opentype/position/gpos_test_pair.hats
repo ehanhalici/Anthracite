@@ -43,9 +43,19 @@ fun test_pair_query_bound{nb,m:nat}(
     t: !GposPairsOf(m),
     first: int,
     second: int
-): GposPairView =
-    if m <= bufn_capacity(b) then
-        gpos_pair_query_bound(b, t, airlock_int(first), airlock_int(second))
+): GposPairView = let
+    val g0 = ot_glyph_domain_of(first)
+    val g1 = ot_glyph_domain_of(second)
+in
+    if not(ieq(g0, first) andalso ieq(g1, second)) then
+        @{
+            matched = false,
+            first = ot_value_zero(),
+            second = ot_value_zero(),
+            progress = PairContinueSecond()
+        }
+    else if m <= bufn_capacity(b) then
+        gpos_pair_query_bound(b, t, g0, g1)
     else
         @{
             matched = false,
@@ -53,6 +63,7 @@ fun test_pair_query_bound{nb,m:nat}(
             second = ot_value_zero(),
             progress = PairContinueSecond()
         }
+end
 
 fun test_pair_query(b: !Buf, t: !TestPair, first: int, second: int): GposPairView = let
     val () = buf_index_borrow(b)

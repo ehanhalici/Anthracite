@@ -13,6 +13,6 @@ fun gpos_single_parse_bound{nb:nat}(
 fun gpos_single_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposSingleOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GposSingleView
 fun gpos_single_dispose_of{m:int}(table: GposSingleOf(m)):<1> void

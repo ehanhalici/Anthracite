@@ -49,6 +49,6 @@ fun ot_ligation_tables_query_n
 fun ot_ligation_tables_input_n{m,n,nb:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
-    glyph: int,
+    glyph: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureInputBound

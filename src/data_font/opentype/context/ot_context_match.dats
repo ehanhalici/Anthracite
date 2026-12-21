@@ -15,7 +15,12 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 #include "foundation/arith_strict.hats"
 
-fn sets{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
+fn sets
+    {kind:int}
+    {nb,m:nat | m <= nb}
+    {n:pos}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
+(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     domain: OtLayoutDomain(kind),
@@ -23,7 +28,7 @@ fn sets{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c <=
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int
+    inputLimit: int(w)
 ):<1> OtContextMatch(kind) = let
     val glyph = bufn_get32(input, start)
     val found = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, 0), glyph)
@@ -60,7 +65,12 @@ in
             ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
 end
 
-fn limited{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
+fn encoded
+    {kind:int}
+    {nb,m:nat | m <= nb}
+    {n:pos}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
+(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     domain: OtLayoutDomain(kind),
@@ -68,20 +78,22 @@ fn limited{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int
+    inputLimit: int(w)
 ):<1> OtContextMatch(kind) =
-    if inputLimit < 0 orelse inputLimit > count - start then
-        ot_context_missing(domain)
-    else
-        case+ info.encoding of
-        | ContextGlyphs() => sets(b, info, domain, cache, input, count, start, inputLimit)
-        | ContextClasses() => sets(b, info, domain, cache, input, count, start, inputLimit)
-        | ContextCoverages() =>
-            ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
+    case+ info.encoding of
+    | ContextGlyphs() => sets(b, info, domain, cache, input, count, start, inputLimit)
+    | ContextClasses() => sets(b, info, domain, cache, input, count, start, inputLimit)
+    | ContextCoverages() =>
+        ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
 
 (* The window is typed by the caller (4 * count <= c); a start at or past the count is a no-match. The
    program was bound to the first m bytes of the image the caller reads (m <= nb). *)
-fn matched_at{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s <= k; 4 * k <= c; c <= SZ_MAX}(
+fn matched_at
+    {kind:int}
+    {nb,m:nat | m <= nb}
+    {n:pos}
+    {c,k,s,w:nat | s + w <= k; 4 * k <= c; c <= SZ_MAX}
+(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     domain: OtLayoutDomain(kind),
@@ -89,18 +101,18 @@ fn matched_at{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s <= k; 4 * k <= 
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int
+    inputLimit: int(w)
 ):<1> OtContextMatch(kind) =
     if start >= count then
         ot_context_missing(domain)
     else
-        limited(b, info, domain, cache, input, count, start, inputLimit)
+        encoded(b, info, domain, cache, input, count, start, inputLimit)
 
 fn covered{nb,m:nat | m <= nb}{n,s:nat | s < n}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
-    glyph: Int
+    glyph: natLte(65535)
 ):<1> bool = let
     val result = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
 in
@@ -113,7 +125,7 @@ fn opens{nb,m:nat | m <= nb}{n:pos}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     cache: !OtCoverageCache(m, n, n),
-    glyph: Int
+    glyph: natLte(65535)
 ):<1> bool = let
     val p = info.pattern
     val slot = p.backCount
@@ -131,7 +143,7 @@ in
             true
 end
 
-implement ot_context_match_bounded_at{kind}{n,m,c}{k,s}(
+implement ot_context_match_bounded_at{kind}{n,m,c}{k,s,w}(
     b,
     program,
     input,

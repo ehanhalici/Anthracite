@@ -34,8 +34,8 @@ fn attached{a,t,i:nat | i < a}{r:int}(
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
-    class: int,
-    components: int,
+    class: natLte(65535),
+    components: natLte(65535),
     row: int(r)
 ):<> GposMarkLigatureView =
     if row < 0 then

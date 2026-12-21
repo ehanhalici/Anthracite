@@ -30,26 +30,23 @@ fun reason_code(r: OtErrorReason): int =
 
 fun reason_is(a: OtErrorReason, b: OtErrorReason): bool = ieq(reason_code(a), reason_code(b))
 
-fun pack4(a: int, b: int, c: int, d: int): int =
-    (((a * 16777216) + (b * WORD16_MODULUS)) + ((c * 256) + d))
+fun tag_size(): OtTag = layout_tag("size")
 
-fun tag_size(): OtTag = @{code = pack4(115, 105, 122, 101)}
+fun tag_ss01(): OtTag = layout_tag("ss01")
 
-fun tag_ss01(): OtTag = @{code = pack4(115, 115, 48, 49)}
+fun tag_ss20(): OtTag = layout_tag("ss20")
 
-fun tag_ss20(): OtTag = @{code = pack4(115, 115, 50, 48)}
+fun tag_ss21(): OtTag = layout_tag("ss21")
 
-fun tag_ss21(): OtTag = @{code = pack4(115, 115, 50, 49)}
+fun tag_ssab(): OtTag = layout_tag("ssAB")
 
-fun tag_ssab(): OtTag = @{code = pack4(115, 115, 65, 66)}
+fun tag_cv01(): OtTag = layout_tag("cv01")
 
-fun tag_cv01(): OtTag = @{code = pack4(99, 118, 48, 49)}
+fun tag_cv00(): OtTag = layout_tag("cv00")
 
-fun tag_cv00(): OtTag = @{code = pack4(99, 118, 48, 48)}
+fun tag_cv0a(): OtTag = layout_tag("cv0A")
 
-fun tag_cv0a(): OtTag = @{code = pack4(99, 118, 48, 65)}
-
-fun tag_kern(): OtTag = @{code = pack4(107, 101, 114, 110)}
+fun tag_kern(): OtTag = layout_tag("kern")
 
 fun child_of(b: !Buf, length: int): OtChild = let
     val s = ot_fixture_span(b)
@@ -374,7 +371,7 @@ fun ot_feature_variations_active_subst_t(
 ): OtChild = let
     val () = buf_index_borrow(b)
     val () = buf_index_borrow(coords)
-    val r = ot_feature_variations_active_subst(b, vinfo, coords, axisCount)
+    val r = ot_feature_variations_active_subst(b, vinfo, coords, ot_fixture_glyph(axisCount))
     val () = buf_unindex_borrow(coords)
     val () = buf_unindex_borrow(b)
 in
@@ -385,7 +382,7 @@ fun subst_find_bound{n:nat}(b: !BufN(n), span: OtSpan, featureIndex: int): OtChi
     val s = ot_span_lift(span)
 in
     if ot_span_in(bufn_len(b), s) then let
-        val c = ot_feature_table_subst_find_n(b, s, featureIndex)
+        val c = ot_feature_table_subst_find_n(b, s, ot_fixture_glyph(featureIndex))
     in
         @{kind = c.kind, span = c.span}
     end else

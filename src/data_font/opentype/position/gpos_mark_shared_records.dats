@@ -20,7 +20,7 @@ fun rows{n,o,l,i,r:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * (i + r) <= l; i + 
     r: int(r),
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    classes: int,
+    classes: natLte(65535),
     index: int(i)
 ):<1> bool =
     if r = 0 then

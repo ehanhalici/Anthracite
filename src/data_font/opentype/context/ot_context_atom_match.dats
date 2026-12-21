@@ -94,14 +94,14 @@ fun backtrack
 
 (* The pattern's three word runs lie inside its span (its type): the window and the input limit are
    the only comparisons a match makes. *)
-fn matched_in{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fn matched_in{nb,c,k,s,w,m:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     p: OtContextPatternOf(nb),
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int,
+    inputLimit: int(w),
     atom: OtContextAtom
 ):<1> bool = let
     val ps = p.span
@@ -118,8 +118,6 @@ in
         false
     else if back > start then
         false
-    else if inp > count - start then
-        false
     else if look > count - start - inp then
         false
     else
@@ -128,5 +126,5 @@ in
             andalso forward(look, b, ps, la, input, start + inp, info.lookClass, atom, 0)
 end
 
-implement ot_context_atoms_match{nb,c,k,s,m}(b, info, p, input, count, start, inputLimit, atom) =
-    matched_in{nb,c,k,s,m}(b, info, p, input, count, start, inputLimit, atom)
+implement ot_context_atoms_match{nb,c,k,s,w,m}(b, info, p, input, count, start, inputLimit, atom) =
+    matched_in{nb,c,k,s,w,m}(b, info, p, input, count, start, inputLimit, atom)

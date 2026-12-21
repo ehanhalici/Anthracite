@@ -1,6 +1,6 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 
-fun ot_packing_of(code: int):<> Option_vt(OtPacking)
+fun ot_packing_of(code: natLte(65535)):<> Option_vt(OtPacking)
 (* The words that hold v packed values: ceil(v * width / 16), none for no value. *)
 fun ot_packing_words{v:nat | v <= 65536}(
     packing: OtPacking,

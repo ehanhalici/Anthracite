@@ -88,7 +88,7 @@ end
 fun find{c,n,lo,hi:nat | 4 * n <= c; n <= 65535; lo <= hi; hi <= n} .<hi-lo>. (
     b: !BufN(c),
     n: int(n),
-    code: int,
+    code: OtTagCode,
     lo: int(lo),
     hi: int(hi)
 ):<> bool =

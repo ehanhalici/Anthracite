@@ -13,12 +13,12 @@ fun gpos_cursive_parse_bound{nb:nat}(
 fun gpos_cursive_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposCursiveOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GposCursiveView
 fun gpos_cursive_pair_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposCursiveOf(m),
-    first: int,
-    second: int
+    first: natLte(65535),
+    second: natLte(65535)
 ):<1> GposCursivePair
 fun gpos_cursive_dispose_of{m:int}(table: GposCursiveOf(m)):<1> void

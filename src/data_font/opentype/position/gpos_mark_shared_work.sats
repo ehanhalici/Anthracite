@@ -23,7 +23,7 @@ fun gpos_mark_records{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * c <= l;
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
-    classes: int
+    classes: natLte(65535)
 ):<1> bool
 (* The Offset16 field locations of the k mark records' anchors. *)
 fun gpos_mark_record_fields{k:nat | k <= 65535}(count: int(k)):<1> Buf

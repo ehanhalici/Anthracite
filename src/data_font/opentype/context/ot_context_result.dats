@@ -19,13 +19,12 @@ implement ot_context_missing(domain) =
         matched = false,
         inputCount = 0,
         actions = @{offset = 0, length = 0},
-        actionCount = 0,
-        rule = 0
+        actionCount = 0
     }
 
 (* Hot path (per match): the pattern's counts are uint16 and its action position is bounded by its type;
    the span's offset is a size, so the action span's offset adds without a check. *)
-implement ot_context_result{kind}{m}(domain, p, rule) = let
+implement ot_context_result{kind}{m}(domain, p) = let
     val count = p.actionCount
     and offset = p.span.offset
     and at = p.actionsAt
@@ -36,8 +35,7 @@ in
         matched = true,
         inputCount = inputCount,
         actions = @{offset = offset + at, length = 4 * count},
-        actionCount = count,
-        rule = rule
+        actionCount = count
     }
 end
 

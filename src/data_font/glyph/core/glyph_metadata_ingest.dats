@@ -11,7 +11,7 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
 
-fun read{m:nat}{n,i:nat | i <= n} .<n-i>. (
+fun read{m:nat}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
     b: !BufN(m),
     c: &GdefClassMetadata,
     rows: GlyphPropertyRows(n, i)

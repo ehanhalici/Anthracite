@@ -28,6 +28,6 @@ fun ot_lookup_header_parse_n{kind:int}{n,o,l:nat | o + l <= n}(
 fun ot_lookup_subtable_child_in{n:nat}(
     b: !BufN(n),
     span: OtSpan,
-    floor: int,
-    index: Int
-):<1> OtChild
+    floor: Nat,
+    index: natLte(65535)
+):<1> OtChildOf(n)

@@ -33,8 +33,7 @@ datavtype GsubLigatureBoundRead(m:int) =
 typedef GsubLigatureResult = @{
     matched = bool,
     glyph = natLte(65535),
-    components = natLte(65535),
-    rule = int
+    components = natLte(65535)
 }
 
 datatype GsubLigatureMatchStatus =
@@ -52,6 +51,6 @@ datatype GsubLigatureInputStatus =
     | LigationInputBudget
 
 typedef GsubLigatureInputBound = @{
-    maximum = int,
+    maximum = natLte(65535),
     status = GsubLigatureInputStatus
 }

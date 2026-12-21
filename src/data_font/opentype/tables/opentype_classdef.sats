@@ -14,7 +14,7 @@ fun ot_classdef_parse_n{n,o,l:nat | o + l <= n}(
 fun ot_classdef_value_n{n:nat}(
     b: !BufN(n),
     classes: OtClassInfo,
-    glyph: Int
+    glyph: natLte(65535)
 ):<1> [r:int | r >= 0; r <= 65535] int(r)
 (* The descriptor bound to the first m bytes once, at ingestion: span inside the image, rows inside the
    span. None when it does not (the caller rejects with its own error). *)

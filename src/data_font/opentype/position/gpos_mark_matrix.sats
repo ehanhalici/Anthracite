@@ -18,12 +18,12 @@ fun gpos_mark_matrix_parse_bound{kind:int}{nb:nat}(
 fun gpos_mark_matrix_query_bound{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposMarkMatrixOf(kind, m),
-    mark: int,
-    target: int
+    mark: natLte(65535),
+    target: natLte(65535)
 ):<1> GposMarkMatrixView
 fun gpos_mark_matrix_target_bound{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposMarkMatrixOf(kind, m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> bool
 fun gpos_mark_matrix_dispose_of{kind:int}{m:int}(table: GposMarkMatrixOf(kind, m)):<1> void

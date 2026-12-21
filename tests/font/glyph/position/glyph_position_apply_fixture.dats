@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
@@ -44,7 +45,11 @@ fun one_row(g: !OtPositionGraph, lookup: int): OtShapeSchedule(2, 1) = let
     val _ = ot_shape_schedule_set(
         s,
         0,
-        @{lookup = lookup, stage = ShapePositioning(), selection = @{kind = GlyphAll(), mask = 0u}}
+        @{
+            lookup = ot_fixture_glyph(lookup),
+            stage = ShapePositioning(),
+            selection = @{kind = GlyphAll(), mask = 0u}
+        }
     )
 in
     s

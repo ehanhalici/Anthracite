@@ -35,9 +35,13 @@ end
 
 fun contains_bound{nb:nat}(b: !BufN(nb), sets: !GdefMarkSets, index: int, gid: int): bool = let
     val len = bufn_len(b)
+    val i = ot_glyph_domain_of(index)
+    and g = ot_glyph_domain_of(gid)
 in
-    if gdef_mark_image(sets) = len then
-        gdef_mark_contains_n(b, sets, airlock_int(index), airlock_int(gid))
+    if not(ieq(i, index) andalso ieq(g, gid)) then
+        false
+    else if gdef_mark_image(sets) = len then
+        gdef_mark_contains_n(b, sets, i, g)
     else
         false
 end

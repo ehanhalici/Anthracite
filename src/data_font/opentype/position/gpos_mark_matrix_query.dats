@@ -26,7 +26,7 @@ fn attached{a,t,i:nat | i < a}{r:int}(
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
-    class: int,
+    class: natLte(65535),
     row: int(r)
 ):<> GposMarkMatrixView =
     if row < 0 then
@@ -46,7 +46,7 @@ fn attached{a,t,i:nat | i < a}{r:int}(
 (* target*classes+class, exact in 64 bits (an int times a uint16 plus a uint16) and held to the int
    range: a row past it is past every cache: a miss. *)
 fn target_row{c:nat | c <= 65535}{v:nat | v <= 65535}(
-    target: int,
+    target: Nat,
     classes: int(c),
     class: int(v)
 ):<> I32 = saturating_sum(mul_wide_clamped_signed(target, classes), class)

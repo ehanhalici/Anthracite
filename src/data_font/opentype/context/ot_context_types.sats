@@ -87,8 +87,7 @@ typedef OtContextMatchOf(kind:int,n:int) = [0 <= n; n <= 65535] @{
     matched = bool,
     inputCount = natLte(65535),
     actions = OtSpan,
-    actionCount = int(n),
-    rule = int
+    actionCount = int(n)
 }
 
 typedef OtContextMatch(kind:int) = [n:nat] OtContextMatchOf(kind, n)
@@ -96,7 +95,7 @@ typedef OtContextMatch(kind:int) = [n:nat] OtContextMatchOf(kind, n)
 typedef OtContextAction(kind:int) = @{
     domain = OtLayoutDomain(kind),
     position = natLte(65535),
-    lookup = int
+    lookup = natLte(65535)
 }
 
 (* An action record of a matched rule: found, or outside the rule's span (a font whose validated

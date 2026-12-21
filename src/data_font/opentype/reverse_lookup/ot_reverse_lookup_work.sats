@@ -23,7 +23,7 @@ fun ot_reverse_slot_parse_bound{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
-    index: Int
+    index: natLte(65535)
 ):<1> OtReverseSlotBoundRead(nb)
 fun ot_reverse_slot_of_limits{m:nat}(slot: !OtReverseSlotOf(m)):<> OtContextLimits
 

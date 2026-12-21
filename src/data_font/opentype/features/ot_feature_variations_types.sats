@@ -3,24 +3,24 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 
 typedef OtConditionFormat1 = @{
-    axisIndex = int,
+    axisIndex = natLte(65535),
     filterMin = int,
     filterMax = int
 }
 
 typedef OtConditionSetInfo = @{
     span = OtSpan,
-    count = int
+    count = natLte(65535)
 }
 
 typedef OtFeatureSubstRecord = @{
-    featureIndex = int,
+    featureIndex = natLte(65535),
     alternate = OtChild
 }
 
 typedef OtFeatureTableSubstInfo = @{
     span = OtSpan,
-    count = int
+    count = natLte(65535)
 }
 
 typedef OtFeatureVariationRecord = @{

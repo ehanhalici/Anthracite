@@ -48,10 +48,10 @@ in
             ot_ligation_lookup_query_bound(b, inner, input, k, s, remaining)
         | ~OtQueryWindowOutside() => @{
                 status = LigatureMiss(),
-                result = @{matched = false, glyph = 0, components = 0, rule = 0}
+                result = @{matched = false, glyph = 0, components = 0}
             }
     ) else
-        @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0, rule = 0}}
+        @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0}}
 end
 
 fun ot_ligation_lookup_info(t: !OtLigationLookup): OtLookupInfo(1) = let

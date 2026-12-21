@@ -7,8 +7,7 @@ fn no_context():<> OtContextMatch(2) =
         matched = false,
         inputCount = 0,
         actions = @{offset = 0, length = 0},
-        actionCount = 0,
-        rule = 0
+        actionCount = 0
     }
 
 implement glyph_position_lookup_graph_enter(lookup, node) =

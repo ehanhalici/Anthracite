@@ -14,7 +14,7 @@ fun ot_shape_schedule_parse_of{kind:int}{nb,m:nat | m <= nb}(
     font: int,
     glyphs: int
 ):<1> OtShapeRead(kind)
-fun ot_shape_schedule_info{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> OtShapeInfo
+fun ot_shape_schedule_info{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> OtShapeInfoOf(n)
 fun ot_shape_schedule_count{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> int(n)
 fun ot_shape_schedule_at{kind:int}{n,i:nat | i < n}(
     s: !OtShapeSchedule(kind, n),

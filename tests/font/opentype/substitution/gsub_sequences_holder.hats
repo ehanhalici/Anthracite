@@ -60,11 +60,16 @@ fun gsub_sequences_viewed{n,m:nat}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     glyph: int
-): GsubSequenceView =
-    if info.image <= bufn_capacity(b) then
-        gsub_sequences_query_info_in{n,m}(b, info, glyph)
-    else
+): GsubSequenceView = let
+    val g = ot_glyph_domain_of(glyph)
+in
+    if info.image > bufn_capacity(b) then
         gsub_sequences_image_log()
+    else if ieq(g, glyph) then
+        gsub_sequences_query_info_in{n,m}(b, info, g)
+    else
+        @{matched = false, span = @{offset = 0, length = 0}, count = 0}
+end
 
 fun gsub_sequences_query{kind:int}(
     b: !Buf,

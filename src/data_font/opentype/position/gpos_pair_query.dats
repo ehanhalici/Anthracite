@@ -26,8 +26,8 @@ fn explicit_in{nb,m,n,r:nat | m <= nb; r <= SZ_MAX}(
     info: GposPairInfoOf(m, n),
     sets: !GposPairTable(m, n, r),
     cache: !OtValueCache(r, r),
-    first: Int,
-    second: Int
+    first: natLte(65535),
+    second: natLte(65535)
 ):<1> GposPairView = let
     val found = ot_coverage_slot_bound{nb,m}{n}(b, info.coverage, first)
 in
@@ -49,8 +49,8 @@ end
 fn class_index{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfo(m),
-    first: Int,
-    second: Int
+    first: natLte(65535),
+    second: natLte(65535)
 ):<1> I32 = let
     val a = ot_classdef_value_bound_at{nb,m}(b, info.firstClass, first)
     and c = ot_classdef_value_bound_at{nb,m}(b, info.secondClass, second)
@@ -76,8 +76,8 @@ fn classes{n:nat | n <= SZ_MAX}(
 fn query{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposPairsOf(m),
-    first: Int,
-    second: Int
+    first: natLte(65535),
+    second: natLte(65535)
 ):<1> GposPairView =
     case+ table of
     | PairGlyphsAt(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)
@@ -112,7 +112,7 @@ implement gpos_pair_glyphs_of(table) =
 implement gpos_pair_query_bound{nb,m}(b, table, first, second) = let
     val glyphs = gpos_pair_glyphs_of(table)
 in
-    if ilt(first, 0) orelse ige(first, glyphs) orelse ilt(second, 0) orelse ige(second, glyphs) then
+    if first >= glyphs orelse second >= glyphs then
         gpos_pair_missing()
     else
         query{nb,m}(b, table, first, second)

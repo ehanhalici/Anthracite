@@ -18,7 +18,7 @@ fun ot_sequence_lookup_parse_bound{kind:int}{nb:nat}{g:pos | g <= 65535}(
 fun ot_multiple_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(2, m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GsubSequenceView
 fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),

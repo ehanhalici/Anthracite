@@ -84,7 +84,7 @@ typedef OtError = @{
 }
 
 typedef OtRange = @{
-    first = int,
+    first = natLte(65535),
     last = int,
     value = int
 }
@@ -203,7 +203,7 @@ typedef OtDeviceInfo = @{
 
 datavtype OtDeviceRead =
     | DeviceAccepted of OtDeviceInfo
-    | DeviceVariation of (int, int)
+    | DeviceVariation of (natLte(65535), natLte(65535))
     | DeviceRejected of OtError
 
 typedef OtLookupFlags = @{
@@ -212,7 +212,7 @@ typedef OtLookupFlags = @{
     ignoreLigature = bool,
     ignoreMarks = bool,
     useMarkSet = bool,
-    attachment = int
+    attachment = natLte(65535)
 }
 
 datavtype OtFlagsRead =

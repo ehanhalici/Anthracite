@@ -14,7 +14,7 @@ fun glyph_property_rows_get{n,i:nat | i < n}(
     index: int(i)
 ):<> GlyphProperty
 fun glyph_property_rows_dispose{n,i:nat}(rows: GlyphPropertyRows(n, i)):<1> void
-fun glyph_property_rows_read{n:nat}{g:nat | g <= SZ_MAX}(
+fun glyph_property_rows_read{n:nat}{g:nat | g <= 65535}(
     b: !BufN(n),
     classes: GdefClassMetadata,
     glyphs: int(g)

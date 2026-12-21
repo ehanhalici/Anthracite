@@ -32,7 +32,7 @@ implement ot_shape_stage_of(domain, profile, index) =
                 ShapeComposition()
         | ShapeArabicHorizontal() => arabic_stage_of(index)
 
-fn stage_code(stage: OtShapeStage):<> int =
+fn stage_code(stage: OtShapeStage):<> natLte(9) =
     case+ stage of
     | ShapeVariation() => 0
     | ShapeComposition() => 1

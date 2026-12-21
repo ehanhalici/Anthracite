@@ -11,6 +11,6 @@ fun ot_lookup_flags_at{c:nat | c <= 65535}(code: int(c)):<> OtFlagsRead
 fun ot_lookup_skips_context(
     flags: OtLookupFlags,
     kind: GdefGlyphKind,
-    attachment: int,
+    attachment: natLte(65535),
     member: bool
 ):<1> bool

@@ -24,7 +24,7 @@ fun rules
         i + m == rc
     }
     {kind:int}
-    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
     .<m>.
 (
     m: int(m),
@@ -36,7 +36,7 @@ fun rules
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int,
+    inputLimit: int(w),
     i: int(i),
     atom: OtContextAtom
 ):<1> OtContextMatch(kind) =
@@ -48,7 +48,7 @@ fun rules
         val matched = ot_context_atoms_match(b, info, p, input, count, start, inputLimit, atom)
     in
         if matched then
-            ot_context_result{kind}{nb}(domain, p, i)
+            ot_context_result{kind}{nb}(domain, p)
         else
             rules(m - 1, b, info, domain, set, rc, input, count, start, inputLimit, i + 1, atom)
     end
@@ -63,7 +63,7 @@ end
 fun in_set
     {kind:int}
     {nb,o,l,im:nat | o + l <= nb; o + l <= SZ_MAX; im <= nb}
-    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
 (
     b: !BufN(nb),
     info: &OtContextInfoOf(im),
@@ -72,7 +72,7 @@ fun in_set
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int,
+    inputLimit: int(w),
     atom: OtContextAtom
 ):<1> OtContextMatch(kind) =
     if set.length < 2 then
@@ -86,7 +86,7 @@ fun in_set
             rules(rc, b, info, domain, set, rc, input, count, start, inputLimit, 0, atom)
     end
 
-implement ot_context_sets_match{kind}{nb,o,l,m}{i}{c,k,s}(
+implement ot_context_sets_match{kind}{nb,o,l,m}{i}{c,k,s,w}(
     b,
     sp,
     info,

@@ -18,8 +18,8 @@ fun walk{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
     index: int(i),
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
-    glyph: int,
-    maximum: int,
+    glyph: natLte(65535),
+    maximum: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureInputBound = let
     val+ OtLigationTables(rows, count, filled) = t

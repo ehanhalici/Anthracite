@@ -21,7 +21,7 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; o + l <= SZ_MAX; 6 + 6 * c <= l; i 
     b: !BufN(n),
     span: OtSpanAt(o, l),
     count: int(c),
-    target: int,
+    target: natLte(65535),
     i: int(i)
 ):<1> OtChildOf(n) =
     if m = 0 then
@@ -40,7 +40,7 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; o + l <= SZ_MAX; 6 + 6 * c <= l; i 
 fn subst_in{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     substSpan: OtSpanAt(o, l),
-    featureIndex: int
+    featureIndex: natLte(65535)
 ):<1> OtChildOf(n) =
     if substSpan.length < 6 then
         missing_child_n{n}()

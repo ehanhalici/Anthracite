@@ -85,7 +85,7 @@ implement ligation_test_flags(code) =
     case+ ot_lookup_flags_of(code) of
     | ~FlagsAccepted(f) => f
     | ~FlagsRejected(e) => let
-            val failed = ligation_flags_failed()
+            val _ = ligation_flags_failed()
         in
             @{
                 rtl = false,
@@ -93,7 +93,7 @@ implement ligation_test_flags(code) =
                 ignoreLigature = false,
                 ignoreMarks = false,
                 useMarkSet = false,
-                attachment = failed
+                attachment = 0
             }
         end
 

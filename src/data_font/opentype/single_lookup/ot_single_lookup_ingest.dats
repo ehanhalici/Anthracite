@@ -17,7 +17,7 @@ fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: OtGlyphCount,
-    i: Int
+    i: natLte(65535)
 ):<1> GsubSingleBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, h.floor, i)
 in
@@ -27,7 +27,7 @@ in
     | ChildPresent() => ot_single_payload(b, child.span, h.envelope, glyphs)
 end
 
-fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (
+fun read{nb:nat}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
     b: !BufN(nb),
     h: OtSingleHeader,
     glyphs: OtGlyphCount,

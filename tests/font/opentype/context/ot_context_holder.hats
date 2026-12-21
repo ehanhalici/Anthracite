@@ -33,6 +33,14 @@ in
     )
 end
 
+fun ot_context_unmatched{kind:int}{m:nat}(
+    p: !OtContextProgramOf(kind, m)
+): OtContextMatch(kind) = let
+    val+ OtContextProgramAt(info, domain, cache) = p
+in
+    ot_context_missing(domain)
+end
+
 (* The program was bound to the first m bytes of its image: the one comparison of a query. A program
    read with fewer bytes answers a no-match. *)
 fun ot_context_match_bounded_n{kind:int}{n,c:nat}(
@@ -47,17 +55,19 @@ fun ot_context_match_bounded_n{kind:int}{n,c:nat}(
 in
     if m <= bufn_capacity(b) then (
         case+ ot_query_window(input, count, start) of
-        | ~OtQueryWindowFits(k, s) => ot_context_match_bounded_at(b, inner, input, k, s, inputLimit)
-        | ~OtQueryWindowOutside() => let
-                val+ OtContextProgramAt(info, domain, cache) = inner
+        | ~OtQueryWindowFits(k, s) => let
+                val w = airlock_int(inputLimit)
             in
-                ot_context_missing(domain)
+                if w < 0 then
+                    ot_context_unmatched(inner)
+                else if w > k - s then
+                    ot_context_unmatched(inner)
+                else
+                    ot_context_match_bounded_at(b, inner, input, k, s, w)
             end
-    ) else let
-        val+ OtContextProgramAt(info, domain, cache) = inner
-    in
-        ot_context_missing(domain)
-    end
+        | ~OtQueryWindowOutside() => ot_context_unmatched(inner)
+    ) else
+        ot_context_unmatched(inner)
 end
 
 (* The input is everything after start. *)

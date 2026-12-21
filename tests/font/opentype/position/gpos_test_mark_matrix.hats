@@ -58,11 +58,17 @@ fun test_mark_matrix_query_bound{kind:int}{nb,m:nat}(
     t: !GposMarkMatrixOf(kind, m),
     mark: int,
     target: int
-): GposMarkMatrixView =
-    if m <= bufn_capacity(b) then
-        gpos_mark_matrix_query_bound(b, t, mark, target)
+): GposMarkMatrixView = let
+    val g0 = ot_glyph_domain_of(mark)
+    val g1 = ot_glyph_domain_of(target)
+in
+    if not(ieq(g0, mark) andalso ieq(g1, target)) then
+        @{matched = false, mark = ot_anchor_missing(), target = ot_anchor_missing(), markClass = 0}
+    else if m <= bufn_capacity(b) then
+        gpos_mark_matrix_query_bound(b, t, g0, g1)
     else
         @{matched = false, mark = ot_anchor_missing(), target = ot_anchor_missing(), markClass = 0}
+end
 
 fun test_mark_matrix_query{kind:int}(
     b: !Buf,

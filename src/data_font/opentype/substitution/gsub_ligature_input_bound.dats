@@ -21,7 +21,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     b: !BufN(nb),
     s: OtSpan,
     i: int(i),
-    maximum: int,
+    maximum: natLte(65535),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureInputBound =
     if left = 0 then

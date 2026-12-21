@@ -13,10 +13,10 @@ fun glyph_metadata_allows_core_t_bound{nb:nat}(
     var core_: GlyphCore = core
 in
     if glyph_metadata_image(inner_) = len_ then
-        glyph_metadata_allows_core(b, inner_, flags, airlock_int(set), core_)
+        glyph_metadata_allows_core(b, inner_, flags, ot_fixture_glyph(set), core_)
     else let
         val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_metadata_allows_core(b, h_, flags, airlock_int(set), core_)
+        val r_ = glyph_metadata_allows_core(b, h_, flags, ot_fixture_glyph(set), core_)
         val () = glyph_metadata_dispose_of(h_)
     in
         r_

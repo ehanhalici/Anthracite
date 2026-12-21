@@ -43,11 +43,16 @@ fun test_single_query_bound{nb,m:nat}(
     m: int(m),
     t: !GposSingleOf(m),
     glyph: int
-): GposSingleView =
-    if m <= bufn_capacity(b) then
-        gpos_single_query_bound(b, t, glyph)
+): GposSingleView = let
+    val g0 = ot_glyph_domain_of(glyph)
+in
+    if not(ieq(g0, glyph)) then
+        @{matched = false, value = ot_value_zero()}
+    else if m <= bufn_capacity(b) then
+        gpos_single_query_bound(b, t, g0)
     else
         @{matched = false, value = ot_value_zero()}
+end
 
 fun test_single_query(b: !Buf, t: !TestSingle, glyph: int): GposSingleView = let
     val () = buf_index_borrow(b)

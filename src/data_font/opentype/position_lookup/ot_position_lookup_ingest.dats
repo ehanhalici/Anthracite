@@ -18,7 +18,7 @@ fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: OtGlyphCount,
-    i: Int
+    i: natLte(65535)
 ):<1> OtPositionPayloadRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
@@ -30,7 +30,7 @@ end
 
 (* The rows still to read (n) and those read (k) always add up to the subtable count (total): the
    list the loop builds is that long when it ends, and no row index is ever counted upward. *)
-fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
+fun read{nb:nat}{total,n,k:nat | n + k == total; total <= 65535} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(2),

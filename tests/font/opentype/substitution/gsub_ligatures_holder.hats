@@ -43,8 +43,7 @@ in
     r
 end
 
-fun gsub_ligatures_missing(): GsubLigatureResult =
-    @{matched = false, glyph = 0, components = 0, rule = 0}
+fun gsub_ligatures_missing(): GsubLigatureResult = @{matched = false, glyph = 0, components = 0}
 
 fun gsub_ligatures_image_log(): GsubLigatureMatch = let
     val () = println!("event=ligature_match status=rejected reason=image_shorter_than_table")

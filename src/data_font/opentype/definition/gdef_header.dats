@@ -11,7 +11,7 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 
-fn version_of(code: int):<> Option_vt(GdefVersion) =
+fn version_of(code: natLte(65535)):<> Option_vt(GdefVersion) =
     case+ code of
     | 0 => Some_vt(Gdef10())
     | 2 => Some_vt(Gdef12())

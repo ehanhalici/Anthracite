@@ -13,7 +13,11 @@ staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 #include "foundation/arith_strict.hats"
 
-fn position_valid{kind:int}(domain: OtLayoutDomain(kind), position: int, count: int):<1> bool =
+fn position_valid{kind:int}(
+    domain: OtLayoutDomain(kind),
+    position: natLte(65535),
+    count: natLte(65535)
+):<1> bool =
     case+ domain of
     | OtSubstitution() => true (* Multiple may grow the matched input before this action. *)
     | OtPositioning() => ilt(position, count)
@@ -28,7 +32,7 @@ fun actions
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     actionsAt: int(aa),
-    inputCount: int,
+    inputCount: natLte(65535),
     lookups: natLte(65535),
     domain: OtLayoutDomain(kind),
     i: int(i)

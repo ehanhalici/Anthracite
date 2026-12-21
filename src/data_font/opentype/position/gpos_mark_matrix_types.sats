@@ -35,5 +35,5 @@ typedef GposMarkMatrixView = @{
     matched = bool,
     mark = OtAnchorSlot,
     target = OtAnchorSlot,
-    markClass = int
+    markClass = natLte(65535)
 }

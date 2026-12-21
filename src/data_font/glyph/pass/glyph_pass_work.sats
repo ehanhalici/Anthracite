@@ -9,7 +9,7 @@ fun glyph_pass_domain_check{gm:nat}(
     metadata: !GlyphMetadataOf(gm),
     glyphs: natLte(65535),
     flags: OtLookupFlags,
-    markSet: Int,
+    markSet: natLte(65535),
     count: natLte(65535)
 ):<1> GlyphPassStatus
 fun glyph_pass_selected(selection: GlyphSelection, mask: uint):<> bool

@@ -68,7 +68,7 @@ fn language{nb,m:nat | m <= nb}(
     case+ request of
     | ShapeDefaultLanguage() => ot_language_default_of{nb,m}(b, script)
 
-fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)):<1> OtIndexOf =
+fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)):<1> OtRecordIndexOf =
     case+ l.kind of
     | ChildPresent() => let
             val info = ot_language_info_in{nb,m}(b, l.span)
@@ -91,7 +91,7 @@ implement ot_shape_context{kind}{nb,m}(b, t, domain, r, masks) = let
                 ot_shape_stage_count(domain, r.profile),
                 domain,
                 r,
-                ot_record_tag{nb,m}(b, features, required.index),
+                ot_record_tag_at{nb,m}(b, features, required.index),
                 0
             )
         else

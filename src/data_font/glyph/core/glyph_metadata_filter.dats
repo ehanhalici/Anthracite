@@ -15,8 +15,8 @@ fn member{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     marks: !GdefMarkSetsOf(m),
     f: OtLookupFlags,
-    set: Int,
-    glyph: Int,
+    set: natLte(65535),
+    glyph: natLte(65535),
     k: GdefGlyphKind
 ):<1> bool =
     case+ k of
@@ -34,8 +34,8 @@ fn allows{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(m),
     f: OtLookupFlags,
-    set: Int,
-    glyph: Int,
+    set: natLte(65535),
+    glyph: natLte(65535),
     property: GlyphPropertyView
 ):<1> bool = let
     val+ GlyphMetadata(info, rows, marks) = metadata

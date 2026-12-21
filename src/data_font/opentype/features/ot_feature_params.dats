@@ -26,7 +26,7 @@ fn reject(reason: OtErrorReason, s: OtSpan):<> OtFeatureParamsRead =
     FeatureParamsRejected(ot_error(reason, s))
 
 (* 'size': a nonzero subfamily identifier requires a name ID in 256..32767. *)
-fn size_name_valid(name: int):<1> bool = ige(name, 256) andalso ile(name, 32767)
+fn size_name_valid(name: natLte(65535)):<1> bool = ige(name, 256) andalso ile(name, 32767)
 
 fn size_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),

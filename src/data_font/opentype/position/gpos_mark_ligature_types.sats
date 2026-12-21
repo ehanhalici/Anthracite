@@ -47,6 +47,6 @@ typedef GposMarkLigatureView = @{
     matched = bool,
     mark = OtAnchorSlot,
     target = OtAnchorSlot,
-    markClass = int,
-    components = int
+    markClass = natLte(65535),
+    components = natLte(65535)
 }

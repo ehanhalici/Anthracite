@@ -105,7 +105,7 @@ fun validate_subst_records
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
-    features: int,
+    features: natLte(65535),
     lookups: natLte(65535),
     floor: int(f),
     i: int(i)
@@ -133,7 +133,7 @@ fun validate_subst_records
 fn validate_subst_table{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    features: int,
+    features: natLte(65535),
     lookups: natLte(65535)
 ):<1> OtFault =
     if s.length < 6 then
@@ -208,7 +208,7 @@ fn cset_valid{n:nat | n <= SZ_MAX}(b: !BufN(n), cset: OtChildOf(n)):<1> OtFault 
 fn subst_valid{n:nat | n <= SZ_MAX}(
     b: !BufN(n),
     subst: OtChildOf(n),
-    features: int,
+    features: natLte(65535),
     lookups: natLte(65535)
 ):<1> OtFault =
     case+ subst.kind of
@@ -223,7 +223,7 @@ fun validate_variation_records
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
-    features: int,
+    features: natLte(65535),
     lookups: natLte(65535),
     i: int(i)
 ):<1> Option_vt(OtError) = let
@@ -249,7 +249,7 @@ end
 fn validate_present{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    features: int,
+    features: natLte(65535),
     lookups: natLte(65535)
 ):<1> Option_vt(OtError) =
     if s.length < 8 then

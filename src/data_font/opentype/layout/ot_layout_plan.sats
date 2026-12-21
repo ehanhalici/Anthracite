@@ -28,7 +28,7 @@ fun ot_plan_lookup_count{kind:int}{n,m:nat}(plan: !OtStagePlan(kind, n, m)):<> [
 fun ot_plan_lookup{kind:int}{n,m,i:nat | i < n}(
     plan: !OtStagePlan(kind, n, m),
     index: int(i)
-):<> [k:nat] int(k)
+):<> natLte(65535)
 (* The owner words of entry i are start .. start+count of the owner table. *)
 fun ot_plan_row{kind:int}{n,m,i:nat | i < n}(
     plan: !OtStagePlan(kind, n, m),

@@ -12,7 +12,7 @@ typedef OtShapeContext(kind:int,m:int) = @{
     request = OtShapeRequest,
     masks = OtShapeMasks,
     language = OtChildOf(m),
-    required = OtIndexOf,
+    required = OtRecordIndexOf,
     requiredStage = OtShapeStage
 }
 
@@ -60,7 +60,7 @@ fun ot_shape_fill{kind:int}{n:nat}{nb,m:nat | m <= nb}(
     s: !OtShapeSchedule(kind, n),
     remaining: &OtShapeBudget >> OtShapeBudget
 ):<1> Option_vt(OtError)
-fun ot_shape_schedule_make{kind:int}{n:nat}(
+fun ot_shape_schedule_make{kind:int}{n:nat | n <= SZ_MAX}(
     count: int(n),
     font: int,
     glyphs: OtGlyphCount

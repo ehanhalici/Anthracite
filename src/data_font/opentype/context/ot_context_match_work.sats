@@ -12,26 +12,25 @@ datatype OtContextAtom =
 fun ot_context_missing{kind:int}(domain: OtLayoutDomain(kind)):<> OtContextMatch(kind)
 fun ot_context_result{kind:int}{m:nat}(
     domain: OtLayoutDomain(kind),
-    pattern: OtContextPatternOf(m),
-    rule: int
+    pattern: OtContextPatternOf(m)
 ):<> OtContextMatch(kind)
-(* The pattern's runs lie inside its span (its type); against the proven window (s < k, 4*k <= c) a
-   pattern that does not fit it, or is not inside inputLimit, is a no-match (false). *)
-fun ot_context_atoms_match{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+(* The pattern's runs lie inside its span (its type); against the proven window (s < k, 4*k <= c) and its
+   input run (the w slots from s on, s + w <= k) a pattern that does not fit is a no-match (false). *)
+fun ot_context_atoms_match{nb,c,k,s,w,m:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     p: OtContextPatternOf(nb),
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int,
+    inputLimit: int(w),
     atom: OtContextAtom
 ):<1> bool
 fun ot_context_direct_match
     {kind:int}
     {nb,m:nat | m <= nb}
     {n:pos}
-    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
 (
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
@@ -40,13 +39,13 @@ fun ot_context_direct_match
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int
+    inputLimit: int(w)
 ):<1> OtContextMatch(kind)
 fun ot_context_sets_match
     {kind:int}
     {nb,o,l,m:nat | o + l <= nb; o + l <= SZ_MAX; m <= nb}
     {i:int}
-    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
+    {c,k,s,w:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX}
 (
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
@@ -55,7 +54,7 @@ fun ot_context_sets_match
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int,
+    inputLimit: int(w),
     index: int(i),
     atom: OtContextAtom
 ):<1> OtContextMatch(kind)

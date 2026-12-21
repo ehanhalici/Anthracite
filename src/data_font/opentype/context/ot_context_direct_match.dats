@@ -101,14 +101,14 @@ fun matched
     else
         false
 
-fn fits{nb,m,c,k,s,mp:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
+fn fits{nb,m,c,k,s,w,mp:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
     b: !BufN(nb),
     p: OtContextPatternOf(mp),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    inputLimit: int
+    inputLimit: int(w)
 ):<1> bool = let
     val back = p.backCount
     and inp = p.inputCount
@@ -118,15 +118,13 @@ in
         false
     else if back > start then
         false
-    else if inp > count - start then
-        false
     else if look > count - start - inp then
         false
     else
         matched(b, cache, input, start, back, inp, look)
 end
 
-implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s}(
+implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s,w}(
     b,
     info,
     domain,
@@ -138,8 +136,8 @@ implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s}(
 ) = let
     val p = info.pattern
 in
-    if fits{nb,m,c,k,s,m}{n}(b, p, cache, input, count, start, inputLimit) then
-        ot_context_result{kind}{m}(domain, p, 0)
+    if fits{nb,m,c,k,s,w,m}{n}(b, p, cache, input, count, start, inputLimit) then
+        ot_context_result{kind}{m}(domain, p)
     else
         ot_context_missing(domain)
 end

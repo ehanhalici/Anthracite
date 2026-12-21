@@ -10,7 +10,7 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 
-fn kinds_1(code: int):<> Option_vt(OtLookupKind(1)) =
+fn kinds_1(code: natLte(65535)):<> Option_vt(OtLookupKind(1)) =
     case+ code of
     | 1 => Some_vt(SubSingle())
     | 2 => Some_vt(SubMultiple())
@@ -22,7 +22,7 @@ fn kinds_1(code: int):<> Option_vt(OtLookupKind(1)) =
     | 8 => Some_vt(SubReverse())
     | _ => None_vt()
 
-fn kinds_2(code: int):<> Option_vt(OtLookupKind(2)) =
+fn kinds_2(code: natLte(65535)):<> Option_vt(OtLookupKind(2)) =
     case+ code of
     | 1 => Some_vt(PosSingle())
     | 2 => Some_vt(PosPair())

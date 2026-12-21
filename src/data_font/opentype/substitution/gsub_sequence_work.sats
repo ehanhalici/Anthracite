@@ -26,7 +26,7 @@ fun gsub_sequence_child_in{n,m,c,i:nat | m <= n; i < c}(
 fun gsub_sequences_query_info_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ):<1> GsubSequenceView
 fun gsub_sequences_validate_in{n,m:nat | m <= n}{kind:int}(
     b: !BufN(n),

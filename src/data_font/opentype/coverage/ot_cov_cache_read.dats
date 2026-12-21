@@ -14,24 +14,21 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
 
 (* The offset word of the target lies inside the span (field + 2 <= length): a proven read. *)
-fn child{n,c,i:nat | 4 * i + 4 <= c}(
+fn child{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 * i + 4 <= c}(
     b: !BufN(n),
-    s0: OtSpan,
+    s: OtSpanAt(o, l),
     fields: !BufN(c),
     index: int(i),
-    floor: int
-):<1> OtChild = let
-    val s = ot_span_lift(s0)
+    floor: Nat
+):<1> OtChildOf(n) = let
     val field = bufn_get32(fields, index)
 in
-    if not(ot_span_in(bufn_len(b), s)) then
-        @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-    else if field < 0 then
+    if field < 0 then
         @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
     else if field > s.length - 2 then
         @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
     else
-        ot_optional_child(s0, ot_u16_at(b, s, field), floor)
+        ot_child_at{n,o,l}(s, ot_u16_at(b, s, field), floor)
 end
 
 fn parse_target{n:nat}(
@@ -46,11 +43,11 @@ fn parse_target{n:nat}(
     | ChildInvalid() => CoverageRejected(ot_error(OtBounds(), s))
     | ChildPresent() => ot_cov_cache_parse_child_in(b, target, glyphs, remaining)
 
-fun fill{n,i,k,c:nat | i <= k; k <= SZ_MAX; 4 * k <= c} .<k-i>. (
+fun fill{n,o,l,i,k,c:nat | o + l <= n; o + l <= SZ_MAX; i <= k; k <= SZ_MAX; 4 * k <= c} .<k-i>. (
     b: !BufN(n),
-    s: OtSpan,
+    s: OtSpanAt(o, l),
     fields: !BufN(c),
-    floor: int,
+    floor: Nat,
     glyphs: OtGlyphCount,
     cache: OtCoverageCache(n, k, i),
     remaining: &WorkLeft >> WorkLeft
@@ -85,19 +82,19 @@ end
    inside the image: otherwise the table is rejected before any coverage is parsed. *)
 fn read_in{n,c:nat}(
     b: !BufN(n),
-    s: OtSpan,
+    s0: OtSpan,
     fields: !BufN(c),
-    floor: int,
+    floor: Nat,
     glyphs: OtGlyphCount
 ):<1> OtCoverageCacheReadOf(n) = let
     val len = bufn_len(fields)
+    and cap = bufn_capacity(b)
+    val s = ot_span_lift(s0)
 in
-    if not(ot_span_in(bufn_len(b), ot_span_lift(s)))
-        orelse len % 4 <> 0
-        orelse floor < 0
-        orelse floor > s.length
-    then
-        CoverageCacheBoundRejected(ot_error(OtBounds(), s))
+    if not(ot_span_in(bufn_len(b), s)) then
+        CoverageCacheBoundRejected(ot_error(OtBounds(), s0))
+    else if len % 4 <> 0 orelse floor > s.length then
+        CoverageCacheBoundRejected(ot_error(OtBounds(), s0))
     else let
         var remaining: WorkLeft = OT_WORK_BUDGET
     in

@@ -31,12 +31,9 @@ fun query{m,n,i,c,nb:nat | i <= n; m <= nb}{k,s:nat | s < k; 4 * k <= c; 4 * k <
     val+ OtLigationTables(rows, n, filled) = t
 in
     if index = n then
-        @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0, rule = 0}}
+        @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0}}
     else if not(ot_layout_charge(remaining, 1)) then
-        @{
-            status = LigatureBudget(),
-            result = @{matched = false, glyph = 0, components = 0, rule = 0}
-        }
+        @{status = LigatureBudget(), result = @{matched = false, glyph = 0, components = 0}}
     else let
         val info = ot_ligation_tables_get(t, index)
         val r = gsub_ligature_info_query_in{nb,c,m}{k,s}(b, info, input, count, start, remaining)

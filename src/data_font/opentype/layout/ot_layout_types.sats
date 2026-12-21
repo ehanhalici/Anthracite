@@ -29,7 +29,7 @@ datatype OtLookupKind(int) =
 typedef OtTagCode = [v:int | ~1 <= v] int(v)
 
 typedef OtTag = @{
-    code = int
+    code = OtTagCode
 }
 
 (* A stored list: the header is 2 (the count word is the list's first) or 4 (a script table), the
@@ -128,24 +128,12 @@ typedef OtRecordListOf(m:int) = [o,l,h,c:nat | o + l <= m; h <= 4; c <= 65535] @
     count = int(c)
 }
 
-(* The required feature of a language system: found only when the word is not 0xFFFF. *)
-typedef OtLanguageInfo = @{
-    span = OtSpan,
-    count = natLte(65535),
-    required = OtIndexOf
-}
-
-typedef OtFeatureInfo = @{
-    span = OtSpan,
-    count = natLte(65535),
-    parameters = OtChild
-}
-
-(* A language system and a feature table of the image's first m bytes: the span is inside them. *)
+(* A language system and a feature table of the image's first m bytes: the span is inside them. The
+   required feature is found only when its word is not 0xFFFF. *)
 typedef OtLanguageInfoOf(m:int) = [o,l:nat | o + l <= m] @{
     span = OtSpanAt(o, l),
     count = natLte(65535),
-    required = OtIndexOf
+    required = OtRecordIndexOf
 }
 
 typedef OtFeatureInfoOf(m:int) = [o,l,c:nat | o + l <= m; c <= 65535] @{
@@ -157,7 +145,7 @@ typedef OtFeatureInfoOf(m:int) = [o,l,c:nat | o + l <= m; c <= 65535] @{
 typedef OtGdefCapabilities = @{
     classes = bool,
     attachments = bool,
-    markSets = int
+    markSets = natLte(65535)
 }
 
 typedef OtLookupInfo(kind:int) = @{
@@ -189,9 +177,9 @@ datavtype OtFeatureSetRead =
    Later script stages derive glyph eligibility from this preserved provenance.
    One entry per planned lookup, in ascending lookup order: the feature owners of
    that lookup are the count words from start of the owner table, which holds m
-   words. The entry carries its lookup index k >= 0 and start + count <= m as type facts (checked once while
+   words. The entry carries its lookup index k (a uint16) and start + count <= m as type facts (checked once while
    the plan is built), so a reader never tests an owner slot. *)
-typedef OtPlanEntry(m:int) = [k,s,c:nat | s + c <= m] @{
+typedef OtPlanEntry(m:int) = [k,s,c:nat | k <= 65535; s + c <= m] @{
     lookup = int(k),
     start = int(s),
     count = int(c)

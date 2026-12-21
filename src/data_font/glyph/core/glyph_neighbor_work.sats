@@ -9,7 +9,7 @@ fun glyph_neighbor_check{gm:nat}(
     metadata: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta,
     flags: OtLookupFlags,
-    set: Int
+    set: natLte(65535)
 ):<1> GlyphNeighborStatus
 fun glyph_neighbor_search{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -17,7 +17,7 @@ fun glyph_neighbor_search{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     storage: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     flags: OtLookupFlags,
-    set: Int,
+    set: natLte(65535),
     node: int,
     travel: GlyphTravel
 ):<1> GlyphNeighbor

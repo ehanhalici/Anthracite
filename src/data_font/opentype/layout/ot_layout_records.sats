@@ -49,13 +49,6 @@ fun ot_record_child_at{nb,m:nat | m <= nb}(
     records: OtRecordListOf(m),
     index: natLte(65535)
 ):<1> OtChildOf(m)
-(* The face for a caller whose index is a plain number: it is lifted at this entry and a
-   row outside 0..65535 answers like a row outside the list. *)
-fun ot_record_tag{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    records: OtRecordListOf(m),
-    index: Int
-):<1> OtTag
 (* The row of the tag in a list whose rows lie inside its span (a binary search), or none. *)
 fun ot_record_find_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l}(
     b: !BufN(n),

@@ -20,7 +20,7 @@ fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
-    i: Int
+    i: natLte(65535)
 ):<1> GsubLigatureBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
@@ -45,7 +45,7 @@ in
     ot_ligation_tables_append(t, info)
 end
 
-fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
+fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,

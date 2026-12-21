@@ -64,14 +64,14 @@ fun glyph_metadata_allows_core{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(m),
     flags: OtLookupFlags,
-    set: Int,
+    set: natLte(65535),
     core: &GlyphCore
 ):<1> bool
 fun glyph_metadata_allows_glyph{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(m),
     flags: OtLookupFlags,
-    set: Int,
+    set: natLte(65535),
     glyph: natLte(65535),
     kind: GdefGlyphKind
 ):<1> bool

@@ -80,23 +80,30 @@ end
 
 implement ot_lookup_header_parse(b, s, domain) = parse_bound(b, s, domain)
 
-fn subtable_unbound():<1> OtChild = let
+fn subtable_unbound{n:nat}():<1> OtChildOf(n) = let
     val () = println!("event=ot_lookup_header status=rejected reason=subtable_offset_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
-implement ot_lookup_subtable_child_in(b, span, floor, i) = let
+(* The offset word i of a span inside the image, once the word lies inside the span. *)
+fn subtable_child{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    floor: Nat,
+    i: natLte(65535)
+):<1> OtChildOf(n) =
+    if 6 + 2 * i + 2 > s.length then
+        subtable_unbound{n}()
+    else
+        ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6 + 2 * i), floor)
+
+implement ot_lookup_subtable_child_in{n}(b, span, floor, i) = let
+    val cap = bufn_capacity(b)
     val s = ot_span_lift(span)
 in
-    if not(ot_span_in(bufn_len(b), s)) then
-        subtable_unbound()
-    else if i < 0 then
-        subtable_unbound()
-    else if i > 65535 then
-        subtable_unbound()
-    else if 6 + 2 * i + 2 > s.length then
-        subtable_unbound()
+    if ot_span_in(bufn_len(b), s) then
+        subtable_child(b, s, floor, i)
     else
-        ot_optional_child(span, ot_u16_at(b, s, 6 + 2 * i), floor)
+        subtable_unbound{n}()
 end

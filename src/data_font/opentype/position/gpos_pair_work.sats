@@ -87,7 +87,7 @@ fun gpos_pair_search
     b: !BufN(nb),
     span: OtSpanAt(o, l),
     stride: int(z),
-    glyph: int,
+    glyph: natLte(65535),
     lo: int(lo),
     count: int(c)
 ):<1> [i:int | ~1 <= i; i < c] int(i)

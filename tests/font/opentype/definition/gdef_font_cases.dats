@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "support/test_errors.hats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -17,7 +18,7 @@ staload "font/opentype/definition/gdef_contracts.sats"
 fun gdef_glyph_kind_t(b: !Buf, metadata: GdefClassMetadata, glyph: int): GdefGlyphKind = let
     val () = buf_index_borrow(b)
     var m: GdefClassMetadata = metadata
-    val r = gdef_glyph_kind_n(b, m, airlock_int(glyph))
+    val r = gdef_glyph_kind_n(b, m, ot_fixture_glyph(glyph))
     val () = buf_unindex_borrow(b)
 in
     r

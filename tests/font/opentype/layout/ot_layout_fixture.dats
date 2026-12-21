@@ -48,9 +48,9 @@ implement layout_tag(s) =
     case+ ot_tag_of_string(s) of
     | ~Some_vt(tag) => tag
     | ~None_vt() => let
-            val code = layout_bad_fixture()
+            val _ = layout_bad_fixture()
         in
-            @{code = code}
+            @{code = 0}
         end
 
 implement layout_fixture() =
