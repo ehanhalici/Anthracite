@@ -96,7 +96,7 @@ fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
 
 (* Shell self-test fixtures are written through the door too: 1 when path holds body. *)
 fun app_write_text(pf: !Ingress | path: !Buf, body: !Buf): [r:nat | r <= 1] int(r) =
-    if ingress_write_file(pf | buf_cstr(path), body, buf_len(body)) then
+    if effect_took(ingress_write_file(pf | buf_cstr(path), body)) then
         1
     else
         0
@@ -132,7 +132,7 @@ fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) 
                 false
             end
     ): bool
-    val removed = ingress_unlink(pf | buf_cstr(path))
+    val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val ok = ieq(wrote, 1) andalso no_tab andalso shown andalso kept andalso removed
     val () = println!("event=app_selftest_note invalid_note=", (if ok then 1 else 0): int)

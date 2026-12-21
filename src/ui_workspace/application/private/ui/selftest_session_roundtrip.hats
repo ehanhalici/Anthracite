@@ -156,7 +156,7 @@ end
 
 fun selftest_files(pf: !Ingress | root: string): int = let
     val sub = selftest_fixture_path(root, "sub")
-    val made = ingress_mkdir(pf | buffer_c_string(sub))
+    val made = effect_took(ingress_mkdir(pf | buffer_c_string(sub)))
     val () =
         if made then
             ()

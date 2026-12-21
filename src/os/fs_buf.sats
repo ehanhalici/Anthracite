@@ -1,15 +1,114 @@
 staload "mem.sats"
+staload "effect/need.sats"
 
-(* Buf-based file-system and font-path entry points over the raw os/fs calls. *)
-(* The bytes read (0 at end of file), or ~1 when fd, buffer or n is unusable or read fails. *)
-fun fs_read_buf(fd: int, b: !Buf, n: int):<1> [r:int | r >= ~1] int(r)
+(* The one parse of what the system answers. The bindings of os/fs.sats return the bare int of a C
+   call; each function here makes that call, reads its int once and hands on a typed value: an
+   answer to a question is a bool, an effect says how it ended (Effected), a count or a descriptor
+   carries its range. A buffer C fills is passed with its capacity as a static fact, so C is never
+   told of more room than there is. *)
+
+(* ---- Descriptors ---------------------------------------------------------------- *)
+
+(* What a call that opens something answers: a descriptor, or ~1 when it could not. *)
+typedef FdRead = [d:int | d >= ~1] int(d)
+(* An open descriptor. *)
+typedef Fd = [d:nat] int(d)
+
+fun fs_open_file(path: string):<!wrt> FdRead
+(* The bytes read into b (0 at end of file), or ~1 when n is 0 or the read fails. *)
+fun fs_read_buf{c,n:nat | n <= c}(
+    fd: Fd,
+    b: !BufN(c),
+    n: int(n)
+):<1> [r:int | ~1 <= r; r <= n] int(r)
+
+(* ---- Questions ------------------------------------------------------------------ *)
+
+fun path_exists(path: string):<!ntm,!ref,!wrt> bool
+fun path_is_dir(path: string):<!ntm,!ref,!wrt> bool
+(* The size of the file at path, or ~1 when it cannot be stated (nothing there, or above 2 GiB). *)
+fun file_size(path: string):<!ntm,!ref,!wrt> [r:int | r >= ~1] int(r)
+
+(* ---- Effects -------------------------------------------------------------------- *)
+
 (* 1 when the n bytes reached path atomically, else 0. *)
 fun fs_write_buf(path: string, b: !Buf, n: int):<1> [r:nat | r <= 1] int(r)
-(* 1 when an entry was written to name, 0 at the end of the directory. *)
-fun dir_next_buf(d: ptr, name: !Buf, namemax: int, isdir: &int >> _):<1> [r:nat | r <= 1] int(r)
-fun fs_vfs_buf(path: string, dst: !Buf, dstmax: int):<!wrt> void
-(* 1 when dst holds the path, else 0. *)
-fun c_cwd_buf(dst: !Buf, n: int):<1> [r:nat | r <= 1] int(r)
-(* 1 when dst holds a font file path, else 0. *)
-fun c_fc_font_buf(dst: !Buf, n: int):<1> [r:nat | r <= 1] int(r)
-fun c_fc_arabic_font_buf(dst: !Buf, n: int):<1> [r:nat | r <= 1] int(r)
+(* The whole length of b becomes the file at path, atomically. *)
+fun write_file(path: string, b: !Buf):<1> Effected
+fun create_empty_file(path: string):<1> Effected
+fun make_dir(path: string):<!wrt> Effected
+fun rename_path(src: string, dst: string):<!wrt> Effected
+fun unlink_file(path: string):<!wrt> Effected
+fun remove_dir(path: string):<!wrt> Effected
+fun copy_file(src: string, dst: string):<!ntm,!ref,!wrt> Effected
+(* A new directory of its own for a self test; its path is a C string in dst (empty on failure). *)
+fun make_temp_dir(dst: !Buf):<!wrt> Effected
+
+(* ---- File times ------------------------------------------------------------------ *)
+
+(* The creation time the file system records: false when it has none (nothing is written). *)
+fun birth_time(path: string, seconds: &lint >> _, nanoseconds: &SubSecond >> _):<1> bool
+
+(* The creation time kept in the file's extended attribute. Only BirthKept writes a time. *)
+datatype BirthKeeping =
+    | BirthKept
+    | BirthNotKept
+    | BirthNoTimeRecord
+
+fun kept_birth_time(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &SubSecond >> _
+):<1> BirthKeeping
+(* The nanoseconds are below a second, as the reader of the record asks: what is kept here is
+   read back. *)
+fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<!wrt> Effected
+
+(* ---- Directories ----------------------------------------------------------------- *)
+
+(* The next entry of an open directory: its kind, or the end. DirNextUnknown is an entry whose
+   kind the file system does not report. *)
+datatype DirNext =
+    | DirNextEnd
+    | DirNextFile
+    | DirNextSub
+    | DirNextUnknown
+
+(* The entry's name goes to name as a C string, cut to n - 1 bytes with its NUL. *)
+fun dir_next_entry{c,n:nat | n <= c}(d: ptr, name: !BufN(c), n: int(n)):<1> DirNext
+
+(* ---- The unsaved copies ----------------------------------------------------------- *)
+
+(* The path of the unsaved copy of the note at path as a C string (the length stays 0; empty for
+   an empty path). The first makes the folder of the copies when it is not there. *)
+fun vfs_path_of(path: string):<1> Buf
+fun vfs_name_of(path: string):<1> Buf
+
+(* ---- Change notifications (inotify) ------------------------------------------------ *)
+
+(* A descriptor whose reads do not wait. *)
+fun inotify_open():<!wrt> FdRead
+(* The watch of the directory at path, or ~1. *)
+fun inotify_watch(fd: Fd, path: string, mask: uint):<!wrt> [r:int | r >= ~1] int(r)
+fun inotify_unwatch(fd: Fd, wd: Fd):<!wrt> Effected
+(* The bytes of the records waiting, or ~1 (none waits, or the read failed). *)
+fun inotify_read{c,n:nat | n <= c}(
+    fd: Fd,
+    b: !BufN(c),
+    n: int(n)
+):<!wrt> [r:int | ~1 <= r; r <= n] int(r)
+
+(* ---- The process ------------------------------------------------------------------- *)
+
+(* The lock file at path: held (its descriptor), ~1 when another process holds it (owner is then
+   the pid the file names, 0 for none), ~2 when it cannot be opened. *)
+fun instance_lock(path: string, owner: &Nat >> _):<!wrt> [r:int | r >= ~2] int(r)
+(* 0, or ~1 when the wait was cut short. *)
+fun pause_microseconds(us: Nat):<!wrt> [r:int | ~1 <= r; r <= 0] int(r)
+(* The resident memory in KiB (0 when the system does not report it), ~1 for a negative report. *)
+fun resident_kb():<!ref> [r:int | r >= ~1] int(r)
+fun argument_count():<!ref> Nat
+(* The working directory, or a font file path, as a C string in dst: whether there is one. *)
+fun c_cwd_buf{c,n:nat | n <= c}(dst: !BufN(c), n: int(n)):<1> bool
+fun c_fc_font_buf{c,n:nat | n <= c}(dst: !BufN(c), n: int(n)):<1> bool
+fun c_fc_arabic_font_buf{c,n:nat | n <= c}(dst: !BufN(c), n: int(n)):<1> bool

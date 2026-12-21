@@ -5,6 +5,11 @@
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
 staload "foundation/doc_pixel.sats"
+staload "effect/need.sats"
+
+(* The int (and status) results below are what C hands over: the program reads them only through
+   os/fs_buf.sats, which parses each of them once into a typed value; no other file of src calls
+   a binding of this face that answers a plain int. *)
 
 (* The one whole-file reader of the program (stat, open, one read, close).
    src/ingress wraps it with the Ingress capability; a caller without the
@@ -41,7 +46,7 @@ fun fs_size_uncounted(path: string):<!ref> int = "mac#anth_size"
 typedef FileStamp = @{
     exists = bool,
     seconds = lint,
-    nanoseconds = int,
+    nanoseconds = SubSecond,
     length = lint,
     device = ullint,
     inode = ullint
@@ -63,7 +68,7 @@ fun fs_stat_stamp_uncounted(
     device: &ullint >> _,
     inode: &ullint >> _
 ):<!wrt> int = "mac#anth_stat_stamp"
-fun fs_file_stamp(path: string):<!ntm,!ref,!wrt> FileStamp
+fun fs_file_stamp(path: string):<1> FileStamp
 (* The creation time of path: 1 when the file system records one. *)
 fun fs_birth_raw(
     path: string,

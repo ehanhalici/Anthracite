@@ -533,22 +533,22 @@ end
 
 fun finish_move_rename(pf: !Ingress | s: &App_record >> _, srcp: !Buf, final: !Buf): void = let
     val () = app_save_unsaved(pf | s.tabs)
-    val moved = ingress_rename(pf | buffer_c_string(srcp), buffer_c_string(final))
 in
-    if moved then let
-        val ts = s.tabs;
-        val () = s.tabs := TNil()
-        val ts2 = tabs_rename_prefix(ts, srcp, final)
-        val ph = s.tabs;
-        val () = s.tabs := ts2;
-        val () = tabs_free(ph)
-        val () = app_rename_tab_hists(s, srcp, final)
-        val () = save_app_session(pf | s)
-    in
-        s.treedirty := On;
-        s.search_catalog_ready := false
-    end else
-        report_move_failure(~1, srcp)
+    case+ ingress_rename(pf | buffer_c_string(srcp), buffer_c_string(final)) of
+    | ~EffectDone() => let
+            val ts = s.tabs;
+            val () = s.tabs := TNil()
+            val ts2 = tabs_rename_prefix(ts, srcp, final)
+            val ph = s.tabs;
+            val () = s.tabs := ts2;
+            val () = tabs_free(ph)
+            val () = app_rename_tab_hists(s, srcp, final)
+            val () = save_app_session(pf | s)
+        in
+            s.treedirty := On;
+            s.search_catalog_ready := false
+        end
+    | ~EffectFailed(_) => report_move_failure(~1, srcp)
 end
 
 fun try_finish_move(

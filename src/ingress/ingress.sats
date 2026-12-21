@@ -74,25 +74,26 @@ fun ingress_dir_open(pf: !Ingress | path: string): Option_vt(IngressDir)
 fun ingress_dir_next(pf: !Ingress | d: !IngressDir, name: &Buf >> _): DirEntry
 fun ingress_dir_close(pf: !Ingress | d: IngressDir): void
 
-(* Output effects: the only writes, renames and deletions of the shell. Each is
-   true when it took effect. *)
-fun ingress_write_file(pf: !Ingress | path: string, b: !Buf, n: int): bool
-fun ingress_rename(pf: !Ingress | src: string, dst: string): bool
-fun ingress_unlink(pf: !Ingress | path: string): bool
-fun ingress_mkdir(pf: !Ingress | path: string): bool
-fun ingress_rmdir(pf: !Ingress | path: string): bool
+(* Output effects: the only writes, renames and deletions of the shell. Each
+   answers how it ended (Effected, effect/need.sats). *)
+(* The whole length of b becomes the file at path. *)
+fun ingress_write_file(pf: !Ingress | path: string, b: !Buf): Effected
+fun ingress_rename(pf: !Ingress | src: string, dst: string): Effected
+fun ingress_unlink(pf: !Ingress | path: string): Effected
+fun ingress_mkdir(pf: !Ingress | path: string): Effected
+fun ingress_rmdir(pf: !Ingress | path: string): Effected
 
 (* ---- Configuration (phase 3) ----------------------------------------------
 
    The configuration directory: $ANTHRACITE_CONFIG_DIR when it is set, otherwise
    $HOME/.config/anthracite (.config/anthracite under the working directory without
-   HOME), made when it does not exist. dst becomes the path; false when a directory
+   HOME), made when it does not exist. dst becomes the path; EffectFailed when a directory
    cannot be made. Both variables are read through ingress_env: an empty one is rejected
    (logged) like a missing one, and a missing HOME is logged too (fallback
    config_dir_working_directory). *)
-fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): bool
-(* A directory at path, made when it does not exist: false when it cannot be made. *)
-fun ingress_ensure_dir(pf: !Ingress | path: string): bool
+fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): Effected
+(* A directory at path, made when it does not exist: EffectFailed when it cannot be made. *)
+fun ingress_ensure_dir(pf: !Ingress | path: string): Effected
 
 (* ---- X11 events (phase 2) -------------------------------------------------
 
@@ -172,7 +173,7 @@ datavtype RunMode =
 fun ingress_args(pf: !Ingress | (*none*) ): RunMode
 (* The parser behind ingress_args: count arguments (the program name included), the
    first two after the program name ("" when absent). Contract tests call it directly. *)
-fun ingress_args_of(count: int, first: string, second: string): RunMode
+fun ingress_args_of(count: Nat, first: string, second: string): RunMode
 
 (* One environment variable: set to a non-empty value, set but empty, or not set. *)
 datavtype EnvRead =
@@ -218,8 +219,8 @@ fun ingress_now(pf: !Ingress | (*none*) ): Instant
 fun ingress_tick(pf: !Ingress | (*none*) ): Tick
 (* The resident memory of the process in KiB: 0 when the system does not report it. *)
 fun ingress_rss_kb(pf: !Ingress | (*none*) ): [k:nat] int(k)
-(* Waits about this many microseconds (none for a negative count). *)
-fun ingress_pause(pf: !Ingress | microseconds: int): void
+(* Waits about this many microseconds. *)
+fun ingress_pause(pf: !Ingress | microseconds: Microseconds): void
 (* Hands an external link to the desktop opener (xdg-open). *)
 fun ingress_open_url(pf: !Ingress | url: string): void
 (* The working directory as a terminated Buf, None when the system cannot state it. *)
@@ -229,7 +230,7 @@ fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
    another running instance (its pid when the lock file names one), or not available (the
    lock file cannot be opened: the session runs without it). *)
 datavtype InstanceLock =
-    | LockHeld of (int)
+    | LockHeld of ([d:nat] int(d))
     | LockBusy of (Option_vt(Nat))
     | LockUnavailable of ()
 

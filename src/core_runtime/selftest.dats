@@ -77,7 +77,8 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
     )
     val disk_path = selftest_fixture_path(root, "vfs.txt")
     val p = buf_cstr(disk_path)
-    val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
+    val shadow_ok =
+        effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow()))))
     val s1 = note_state(pf | p)
     val vfs_ok1 = (
         if shadow_ok andalso s1.shadow andalso not(s1.exists) then
@@ -85,7 +86,8 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
         else
             0
     ): int
-    val physical_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical())))
+    val physical_ok =
+        effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical()))))
     val s2 = note_state(pf | p)
     val vfs_ok2 = (
         if physical_ok andalso s2.exists andalso not(s2.shadow) then
@@ -93,11 +95,11 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
         else
             0
     ): int
-    val () =
-        if ingress_unlink(pf | p) then
-            ()
-        else
-            report_failure("selftest_unlink", p)
+    val () = (
+        case+ ingress_unlink(pf | p) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("selftest_unlink", p)
+    )
     val () = doc_free(dvfs)
     val () = buf_free(disk_path)
     val vfs_ok = (

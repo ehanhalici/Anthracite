@@ -535,7 +535,7 @@ end
 fun ensure_dir_report(pf: !Ingress | path: string): void =
     if ingress_is_dir(pf | path) then
         ()
-    else if ingress_mkdir(pf | path) then
-        ()
     else
-        report_failure("vault_dir_create", path)
+        case+ ingress_mkdir(pf | path) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("vault_dir_create", path)

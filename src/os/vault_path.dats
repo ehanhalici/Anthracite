@@ -6,6 +6,7 @@
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/fs_buf.sats"
 staload "os/cstr.sats"
 staload "os/vault_path.sats"
 
@@ -61,7 +62,7 @@ in
     if r < 0 then 0 else r + 1
 end
 
-fn exists(path: &Buf >> _):<1> bool = ieq(fs_exists(cstring(path)), 1)
+fn exists(path: &Buf >> _):<1> bool = path_exists(cstring(path))
 
 (* ---- joins ---- *)
 fn join(dst: &Buf >> _, dir: !Buf, rel: !Buf):<1> void = let
@@ -162,28 +163,37 @@ end
 
 (* The remembered count after one more entry: a subdirectory is kept while the fan-out has room. *)
 fn keep_subdir(
-    isdir: int,
+    entry: DirNext,
     count: Remembered,
     subs: &Buf >> _,
     dir: !Buf,
     name: !BufN(NAME_BYTES),
     length: EntryLength
 ):<1> Remembered =
-    if ieq(isdir, 1) then (
+    case+ entry of
+    | DirNextSub() =>
         if count < VAULT_SEARCH_FANOUT then let
             val () = remember(subs, dir, name, length)
         in
             count + 1
         end else
             count
-    ) else
-        count
+    | DirNextFile() => count
+    | DirNextUnknown() => count
+    | DirNextEnd() => count
 
 fn hidden(name: !BufN(NAME_BYTES)):<1> bool = ieq(bufn_get(name, 0), CHAR_DOT)
 
 (* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
    counter, not a fuel budget); a larger directory is not searched past that. *)
 macdef VAULT_SEARCH_ENTRIES = 1000000
+
+fn entry_ends(entry: DirNext):<> bool =
+    case+ entry of
+    | DirNextEnd() => true
+    | DirNextFile() => false
+    | DirNextSub() => false
+    | DirNextUnknown() => false
 
 (* The end of one directory read: a match was found, or the count of subdirectories remembered. *)
 datavtype Scanned =
@@ -203,10 +213,9 @@ fun scan_entries{f:nat} .<f>. (
     if left = 0 then
         Unmatched(count)
     else let
-        var isdir: int = 0
-        val got = dir_next(dp, bufn_ptr(name), bufn_capacity(name), isdir)
+        val entry = dir_next_entry(dp, name, NAME_BYTES)
     in
-        if ieq(got, 0) then
+        if entry_ends(entry) then
             Unmatched(count)
         else let
             val length = entry_length(name, 0)
@@ -218,7 +227,7 @@ fun scan_entries{f:nat} .<f>. (
             in
                 Matched()
             end else let
-                val kept = keep_subdir(isdir, count, subs, dir, name, length)
+                val kept = keep_subdir(entry, count, subs, dir, name, length)
             in
                 scan_entries(left - 1, dp, dir, target, name, subs, kept, found)
             end

@@ -6,21 +6,16 @@ staload "os/fs.sats"
 staload "os/file_stamp.sats"
 
 implement file_stamp(path) = let
-    var seconds: lint = 0L
-    var nanoseconds: int = 0
-    var length: lint = 0L
-    var device: ullint = 0ULL
-    var inode: ullint = 0ULL
-    val ok = fs_stat_stamp_raw(path, seconds, nanoseconds, length, device, inode)
+    val s = fs_file_stamp(path)
 in
-    if ieq(ok, 0) then
-        None_vt()
-    else
+    if s.exists then
         Some_vt(@{
-            seconds = seconds,
-            nanoseconds = nanoseconds,
-            length = length,
-            device = device,
-            inode = inode
+            seconds = s.seconds,
+            nanoseconds = s.nanoseconds,
+            length = s.length,
+            device = s.device,
+            inode = s.inode
         })
+    else
+        None_vt()
 end

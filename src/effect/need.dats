@@ -15,6 +15,16 @@ implement ingress_error_name(e) =
     | IngressOutOfRange() => "out_of_range"
     | IngressMalformed() => "malformed"
 
+implement effect_took(r) =
+    case+ r of
+    | ~EffectDone() => true
+    | ~EffectFailed(_) => false
+
+implement effect_free(r) =
+    case+ r of
+    | ~EffectDone() => ()
+    | ~EffectFailed(_) => ()
+
 implement file_read_free(r) =
     case+ r of
     | ~FileBytes(b) => buf_free(b)
@@ -46,16 +56,6 @@ implement stat_is_dir(r) =
         )
     | StatMissing() => false
     | StatRejected(_) => false
-
-implement stat_size(r) =
-    case+ r of
-    | Stat(kind, n) => (
-            case+ kind of
-              KindFile() => n
-            | KindDir() => 0
-        )
-    | StatMissing() => 0
-    | StatRejected(_) => 0
 
 implement stat_read_free(r) =
     case+ r of
@@ -162,8 +162,8 @@ implement answer_free(a) =
             | ~StampedMissing() => ()
         )
     | ~AnswerNoteBase(r) => file_read_free(r)
-    | ~AnswerWrite(_) => ()
-    | ~AnswerOp(_) => ()
+    | ~AnswerWrite(r) => effect_free(r)
+    | ~AnswerOp(r) => effect_free(r)
     | ~AnswerPause() => ()
     | ~AnswerResolve(b) => buf_free(b)
     | ~AnswerMedia(m) => (
@@ -289,11 +289,11 @@ implement answer_note_base(a) =
 
 implement answer_written(a) =
     case+ a of
-    ~AnswerWrite(ok) => ok
+    ~AnswerWrite(r) => r
 
 implement answer_done(a) =
     case+ a of
-    ~AnswerOp(ok) => ok
+    ~AnswerOp(r) => r
 
 implement answer_paused(a) =
     case+ a of

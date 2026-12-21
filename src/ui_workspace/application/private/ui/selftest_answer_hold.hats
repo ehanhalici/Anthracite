@@ -78,11 +78,11 @@ end
 
 fun selftest_hold_lost_root(pf: !Ingress | root: string): bool = let
     val path = selftest_fixture_path(root, "hold-gone")
-    val made = ingress_mkdir(pf | buffer_c_string(path))
+    val made = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
     var w: Watcher = ingress_watch_open(pf | )
     val () = ingress_watch_tree(pf | w, path)
     val before = ingress_watch_complete(w)
-    val removed = ingress_rmdir(pf | buffer_c_string(path))
+    val removed = effect_took(ingress_rmdir(pf | buffer_c_string(path)))
     val+ ~WatchReadOf(xs, _, _) = ingress_watch_poll(pf | w)
     val () = changes_free(xs)
     val after = ingress_watch_complete(w)
@@ -95,7 +95,7 @@ end
 (* The vault is watched no more: a watcher that cannot tell. *)
 fun selftest_hold_unwatch(s: &App_record >> _): void = let
     val old = s.watch
-    val () = s.watch := WatcherOf(~1, buf_make(1), buf_make(1), 0, 0)
+    val () = s.watch := WatcherOf(~1, buf_make(1), buf_make(1), 0, WatchAll())
 in
     ingress_watch_close(old)
 end
@@ -108,7 +108,8 @@ fun selftest_hold_copy{n:nat}(pf: !Ingress | root: string, lines: int(n), to: Wr
     val () = selftest_hold_lines(body, lines)
     var doc: Doc = doc_open()
     val () = doc_insert(doc, buf_ptr(body), buf_len(body))
-    val ok = doc_saved(ingress_answer(pf | doc_save_need(doc, buffer_c_string(path), to)))
+    val ok =
+        effect_took(doc_saved(ingress_answer(pf | doc_save_need(doc, buffer_c_string(path), to))))
     val () = doc_free(doc)
     val () = buf_free(body)
     val () = buf_free(path)

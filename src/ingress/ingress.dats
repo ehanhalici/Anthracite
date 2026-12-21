@@ -48,7 +48,7 @@ fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
     case+ text_file_read_max(path, limit) of
     | ~TextFile(b) => FileBytes(b)
     | ~TextFileError(e) =>
-        if ine(fs_exists(path), 1) then
+        if not(path_exists(path)) then
             FileMissing()
         else
             FileRejected(
@@ -66,10 +66,9 @@ implement ingress_read_file(pf | path, limit) = read_checked(path, limit)
 (* The note's unsaved copy under /dev/shm/anthracite (os fs_vfs_path) is read in its
    place when it exists and is not empty, as doc_load does. *)
 fun note_source(path: string, vfs: !Buf): string = let
-    val () = fs_vfs_buf(path, vfs, 511)
     val vp = buf_cstr(vfs)
 in
-    if not(cstr_is_empty(vp)) andalso ieq(fs_exists(vp), 1) andalso igt(fs_size(vp), 0) then
+    if not(cstr_is_empty(vp)) andalso path_exists(vp) andalso file_size(vp) > 0 then
         vp
     else
         path
@@ -85,7 +84,7 @@ fun read_note_at(path: string): NoteRead =
         | ~NoteInvalidUtf8() => NoteRejected(IngressBadUtf8())
 
 implement ingress_read_note(pf | path) = let
-    val vfs = buf_make(512)
+    val vfs = vfs_path_of(path)
     val r = read_note_at(note_source(path, vfs))
     val () = buf_free(vfs)
 in
@@ -93,25 +92,21 @@ in
 end
 
 implement ingress_stat(pf | path) = let
-    val size = fs_size(path)
+    val size = file_size(path)
 in
-    if ieq(fs_isdir(path), 1) then
+    if path_is_dir(path) then
         Stat(KindDir(), 0)
-    else if ine(fs_exists(path), 1) then
+    else if not(path_exists(path)) then
         StatMissing()
-    else let
-        val n = ingress_int(size)
-    in
-        if n >= 0 then
-            Stat(KindFile(), n)
-        else
-            StatRejected(IngressOutOfRange())
-    end
+    else if size >= 0 then
+        Stat(KindFile(), size)
+    else
+        StatRejected(IngressOutOfRange())
 end
 
-implement ingress_is_dir(pf | path) = ieq(fs_isdir(path), 1)
+implement ingress_is_dir(pf | path) = path_is_dir(path)
 
-implement ingress_exists(pf | path) = ieq(fs_exists(path), 1)
+implement ingress_exists(pf | path) = path_exists(path)
 
 implement ingress_dir_open(pf | path) = let
     val d = dir_open(path)
@@ -127,32 +122,27 @@ in
 end
 
 (* An entry whose kind the directory does not report is asked of the file system by its full path. *)
-fun entry_kind(parent: !Buf, name: !Buf, isdir: int): DirEntry =
-    if ieq(isdir, 1) then
-        DirSub()
-    else if ieq(isdir, 0) then
-        DirFile()
-    else let
-        val full = child_of_name(parent, name)
-        val sub = ieq(fs_isdir(buf_cstr(full)), 1)
-        val () = buf_free(full)
-    in
-        if sub then DirSub() else DirFile()
-    end
+fun entry_kind(parent: !Buf, name: !Buf, entry: DirNext): DirEntry =
+    case+ entry of
+    | DirNextEnd() => DirEnd()
+    | DirNextSub() => DirSub()
+    | DirNextFile() => DirFile()
+    | DirNextUnknown() => let
+            val full = child_of_name(parent, name)
+            val sub = path_is_dir(buf_cstr(full))
+            val () = buf_free(full)
+        in
+            if sub then DirSub() else DirFile()
+        end
 
 implement ingress_dir_next(pf | d, name) = let
     val+ @IngressDirOf(handle, parent) = d
-    (* written by the listing whenever it reports an entry, the only case it is read *)
-    var isdir: int = 0
-    val () = buf_ensure(name, INGRESS_NAME_MAX + 1)
-    val got = dir_next_buf(handle, name, INGRESS_NAME_MAX, isdir)
+    val () = buf_index_var(name)
+    val () = bufn_reserve(name, INGRESS_NAME_MAX + 1)
+    val entry = dir_next_entry(handle, name, INGRESS_NAME_MAX)
+    val () = buf_unindex_var(name)
     val () = buf_trim_nul(name)
-    val r = (
-        if got = 1 then
-            entry_kind(parent, name, isdir)
-        else
-            DirEnd()
-    ): DirEntry
+    val r = entry_kind(parent, name, entry)
     prval () = fold@(d)
 in
     r
@@ -167,13 +157,18 @@ end
 
 (* ---- Configuration -------------------------------------------------------- *)
 
-fun ensure_dir_at(path: string): bool =
-    if ieq(fs_exists(path), 1) then
-        true
-    else if ieq(fs_mkdir(path), 0) then
-        true
+(* A directory another program made meanwhile is there all the same. *)
+fun ensure_dir_at(path: string): Effected =
+    if path_exists(path) then
+        EffectDone()
     else
-        ieq(fs_exists(path), 1)
+        case+ make_dir(path) of
+        | ~EffectDone() => EffectDone()
+        | ~EffectFailed(e) =>
+            if path_exists(path) then
+                EffectDone()
+            else
+                EffectFailed(e)
 
 implement ingress_ensure_dir(pf | path) = ensure_dir_at(path)
 
@@ -184,7 +179,7 @@ in
 end
 
 (* <home>/.config, then <home>/.config/anthracite (home "" is the working directory). *)
-fun home_config_dir(b: &Buf >> Buf, home: string): bool = let
+fun home_config_dir(b: &Buf >> Buf, home: string): Effected = let
     val () =
         if not(cstr_is_empty(home)) then
             (push_str(b, home); push_str(b, "/.config"))
@@ -194,18 +189,24 @@ fun home_config_dir(b: &Buf >> Buf, home: string): bool = let
     val () = push_str(b, "/anthracite")
     val made_app = ensure_dir_at(buf_cstr(b))
 in
-    made_config andalso made_app
+    case+ made_config of
+    | ~EffectDone() => made_app
+    | ~EffectFailed(e) => let
+            val () = effect_free(made_app)
+        in
+            EffectFailed(e)
+        end
 end
 
-implement ingress_write_file(pf | path, b, n) = ieq(fs_write_buf(path, b, n), 1)
+implement ingress_write_file(pf | path, b) = write_file(path, b)
 
-implement ingress_rename(pf | src, dst) = ieq(fs_rename(src, dst), 0)
+implement ingress_rename(pf | src, dst) = rename_path(src, dst)
 
-implement ingress_unlink(pf | path) = ieq(fs_unlink(path), 0)
+implement ingress_unlink(pf | path) = unlink_file(path)
 
-implement ingress_mkdir(pf | path) = ieq(fs_mkdir(path), 0)
+implement ingress_mkdir(pf | path) = make_dir(path)
 
-implement ingress_rmdir(pf | path) = ieq(fs_rmdir(path), 0)
+implement ingress_rmdir(pf | path) = remove_dir(path)
 
 (* ---- Process ---------------------------------------------------------------- *)
 
@@ -219,7 +220,7 @@ implement ingress_args_of(count, first, second) =
     else
         RunNormal(None_vt())
 
-implement ingress_args(pf | ) = ingress_args_of(c_argc(), c_argv(1), c_argv(2))
+implement ingress_args(pf | ) = ingress_args_of(argument_count(), c_argv(1), c_argv(2))
 
 implement ingress_env(pf | name) = let
     val v = c_getenv_opt(name)
@@ -396,7 +397,7 @@ implement ingress_now(pf | ) = clock_read()
 (* /proc/self/status reports 0 when it has no VmRSS line; a negative count is no size: it is
    rejected and read as 0 (fallback rss_zero). *)
 implement ingress_rss_kb(pf | ) = let
-    val k = ingress_int(rss_kb())
+    val k = resident_kb()
 in
     if k < 0 then let
         val () = ingress_reject("process.rss_kb", IngressOutOfRange(), "rss_zero")
@@ -406,25 +407,23 @@ in
         k
 end
 
-implement ingress_pause(pf | microseconds) =
-    if microseconds <= 0 then
+implement ingress_pause(pf | microseconds) = let
+    val slept = pause_microseconds(microseconds)
+in
+    if slept < 0 then
+        println!("event=ingress_pause status=failed result=", slept)
+    else
         ()
-    else let
-        val slept = os_pause_microseconds(microseconds)
-    in
-        if slept < 0 then
-            println!("event=ingress_pause status=failed result=", slept)
-        else
-            ()
-    end
+end
 
 implement ingress_open_url(pf | url) = fs_open_url(url)
 
 implement ingress_cwd(pf | ) = let
-    val b = buf_make(4096)
-    val ok = c_cwd_buf(b, 4095)
+    val dst = bufn_make(4096)
+    val ok = c_cwd_buf(dst, 4095)
+    val b = buf_index_close(dst)
 in
-    if ieq(ok, 1) then let
+    if ok then let
         val () = buf_trim_nul(b)
         val () = buf_terminate(b)
     in
@@ -437,13 +436,12 @@ in
 end
 
 implement ingress_instance_lock(pf | path) = let
-    var owner: int = 0
-    val fd = fs_instance_lock(path, owner)
-    val pid = ingress_int(owner)
+    var pid: Nat = 0
+    val fd = instance_lock(path, pid)
 in
     if fd >= 0 then
         LockHeld(fd)
-    else if ieq(fd, ~1) then let
+    else if fd = ~1 then let
         val owner = (if pid > 0 then Some_vt(pid) else None_vt()): Option_vt(Nat)
     in
         LockBusy(owner)
@@ -462,14 +460,15 @@ implement ingress_instance_release(pf | lock) =
     | ~LockUnavailable() => ()
 
 implement ingress_font_path(pf | q) = let
-    val b = buf_make(512)
+    val dst = bufn_make(512)
     val ok = (
         case+ q of
-        | FontQueryMono() => c_fc_font_buf(b, 511)
-        | FontQueryArabic() => c_fc_arabic_font_buf(b, 512)
-    ): int
+        | FontQueryMono() => c_fc_font_buf(dst, 511)
+        | FontQueryArabic() => c_fc_arabic_font_buf(dst, 512)
+    ): bool
+    val b = buf_index_close(dst)
 in
-    if ieq(ok, 1) andalso not(cstr_is_empty(buf_cstr(b))) then
+    if ok andalso not(cstr_is_empty(buf_cstr(b))) then
         FontPathFound(b)
     else let
         val () = buf_free(b)

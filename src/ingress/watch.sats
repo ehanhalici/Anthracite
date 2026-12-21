@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "ingress/ingress.sats"
+staload "os/fs_buf.sats"
 
 (* ---- A watched directory tree ---------------------------------------------------
 
@@ -8,15 +9,19 @@ staload "ingress/ingress.sats"
    appeared. Nothing here reads a file: the shell asks for what it needs.
 
    The watcher owns its descriptor, a table of the watched directories (wd and path) and
-   their paths. The last field is 1 once something escaped it (a directory it could not
-   watch, or changes the kernel dropped), else 0. *)
+   their paths. The last field says whether something escaped it (a directory it could not
+   watch, or changes the kernel dropped). *)
 stadef WATCH_LIMIT = 20000
 
 (* How many directories the table holds: at most WATCH_LIMIT. *)
 typedef WatchCount = [c:nat | c <= WATCH_LIMIT] int(c)
 
+datatype WatchCover =
+    | WatchAll
+    | WatchMissedSome
+
 datavtype Watcher =
-    WatcherOf of (int, Buf, Buf, WatchCount, int)
+    WatcherOf of (FdRead, Buf, Buf, WatchCount, WatchCover)
 
 (* The changed paths of one poll (the entry that was written, created, removed or moved),
    and whether the kernel dropped changes (then anything may have changed). *)
@@ -32,7 +37,7 @@ fun changes_free{n:nat}(xs: Changes(n)): void
 (* A watcher of nothing; its descriptor is ~1 when inotify is not available (logged). *)
 fun ingress_watch_open(pf: !Ingress | ): Watcher
 fun ingress_watch_close(w: Watcher): void
-fun ingress_watch_fd(w: !Watcher): [r:int | r >= ~1] int(r)
+fun ingress_watch_fd(w: !Watcher): FdRead
 (* Watches the tree at root instead of what was watched. *)
 fun ingress_watch_tree(pf: !Ingress | w: !Watcher >> _, root: !Buf): void
 fun ingress_watch_poll(pf: !Ingress | w: !Watcher >> _): WatchRead

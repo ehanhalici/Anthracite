@@ -123,7 +123,7 @@ fun note_disk(pf: !Ingress | path: !Buf): FileRead =
 fun note_has_path(pf: !Ingress | path: !Buf): bool =
     igt(buf_len(path), 0) andalso not(app_is_image(pf | path))
 
-fun note_write_bytes(pf: !Ingress | to: WriteTo, path: !Buf, b: !Buf): bool =
+fun note_write_bytes(pf: !Ingress | to: WriteTo, path: !Buf, b: !Buf): Effected =
     answer_written(ingress_answer(pf | NeedWrite(to, need_path_of(path), need_path_of(b))))
 
 (* The note's base for the edits that begin now: what it holds (empty when it is not there
@@ -140,10 +140,9 @@ fun note_begin_unsaved{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf): v
             end
     ): Buf
     val () =
-        if note_write_bytes(pf | WriteNoteBase(), path, base) then
-            ()
-        else
-            report_failure("note_base_save", buffer_c_string(path))
+        case+ note_write_bytes(pf | WriteNoteBase(), path, base) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("note_base_save", buffer_c_string(path))
 in
     doc_set_base(doc, base)
 end
@@ -212,17 +211,15 @@ fun note_edited{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Inst
                 ()
         val () = doc_set_unsaved(doc, now)
     in
-        if doc_saved(ingress_answer(
+        case+ doc_saved(ingress_answer(
             pf | doc_save_need(doc, buffer_c_string(path), WriteNoteShadow())
-        ))
-        then
-            ()
-        else
-            report_failure("note_unsaved_copy", buffer_c_string(path))
+        )) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("note_unsaved_copy", buffer_c_string(path))
     end
 
 fun note_write_now{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), n: Need(nk_write)): bool = let
-    val ok = answer_written(ingress_answer(pf | n))
+    val ok = effect_took(answer_written(ingress_answer(pf | n)))
     val () = if ok then doc_mark_saved(doc) else ()
 in
     ok
@@ -756,13 +753,12 @@ fun write_copy{k,i:nat | i + k <= NAME_TRIES_MAX}{n,t:nat} .<k>. (
         val () = numbered_path(base, COPY_MARK, i, out)
     in
         if not(ingress_exists(pf | buffer_c_string(out))) then (
-            if doc_saved(ingress_answer(
+            case+ doc_saved(ingress_answer(
                 pf | doc_save_need(doc, buffer_c_string(out), WriteNotePhysical())
-            ))
-            then
+            )) of
+            | ~EffectDone() =>
                 println!("event=note_copy status=written path=", buffer_c_string(out))
-            else
-                report_failure("note_copy", buffer_c_string(out))
+            | ~EffectFailed(_) => report_failure("note_copy", buffer_c_string(out))
         ) else if note_holds(pf | doc, out) then
             ()
         else

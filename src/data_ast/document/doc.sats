@@ -417,7 +417,7 @@ fun doc_save_need{nD1,tD1:nat}(
     target: WriteTo
 ):<1> Need(nk_write)
 (* Whether the save a doc_save_need asked for was written. *)
-fun doc_saved(a: Answer(nk_write)):<> bool
+fun doc_saved(a: Answer(nk_write)):<> Effected
 fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_LINE_MAX] int(n)
 (* Line geometry: the start offset of line i (0 for a line outside the table; a
    negative stored word is reported and read as 0), its y and its step as document

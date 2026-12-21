@@ -10,6 +10,7 @@ staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
+staload "foundation/instant.sats"
 #include "foundation/checked_ix.hats"
 
 (* A status word of a C call (0 or 1): the 32-bit int it is typed here, once; a word outside 0 .. 1
@@ -30,16 +31,98 @@ in
     end
 end
 
+(* A size, a descriptor or a count: every negative word is the call's failure, ~1. *)
+fn count_or_none(x: int):<> [r:int | r >= ~1] int(r) = let
+    val v = int_of_llint(llint_of_any_int(x))
+in
+    if v >= 0 then v else ~1
+end
+
+(* The end of a system call that answers 0 when it took effect: why it did not is not known here
+   (errno is not read), so a failure is IngressIoFailed. *)
+fn zero_is_done(status: int):<> Effected = let
+    val v = int_of_llint(llint_of_any_int(status))
+in
+    if v = 0 then
+        EffectDone()
+    else
+        EffectFailed(IngressIoFailed())
+end
+
+(* The same for a boundary function that answers 1 when it took effect. *)
+fn one_is_done{r:nat | r <= 1}(status: int(r)):<> Effected =
+    if status = 1 then
+        EffectDone()
+    else
+        EffectFailed(IngressIoFailed())
+
+(* The kernel states the nanoseconds of a file time below one second; a word outside that is a broken
+   producer: logged and read as the near end, as external_flag does. *)
+fn sub_second(x: int):<1> SubSecond = let
+    val v = int_of_llint(llint_of_any_int(x))
+in
+    if v < 0 then let
+        val () = int_range_rejected("file_time", x)
+    in
+        0
+    end else if v < 1000000000 then
+        v
+    else let
+        val () = int_range_rejected("file_time", x)
+    in
+        999999999
+    end
+end
+
+implement fs_open_file(path) = count_or_none(fs_open_read(path))
+
 implement fs_read_buf(fd, b, n) = let
-    val bytes = checked_or_neg1("fs_read_buf", fs_read(fd, buf_ptr(b), n))
+    val bytes = checked_or_neg1("fs_read_buf", fs_read(fd, bufn_ptr(b), n))
     val () = performance_note(PERF_FILE_READS, 1)
     val () = performance_note(PERF_READ_BYTES, bytes)
 in
-    bytes
+    (* read answers at most the n it was given; more is no count of bytes in b *)
+    if bytes <= n then
+        bytes
+    else let
+        val () = int_range_rejected("fs_read_buf", bytes)
+    in
+        ~1
+    end
 end
 
 implement fs_write_buf(path, b, n) =
     external_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
+
+implement write_file(path, b) = one_is_done(fs_write_buf(path, b, buf_len(b)))
+
+implement create_empty_file(path) =
+    one_is_done(external_flag("create_empty_file", fs_atomic_write(path, the_null_ptr, 0)))
+
+implement make_dir(path) = zero_is_done(fs_mkdir(path))
+
+implement rename_path(src, dst) = zero_is_done(fs_rename(src, dst))
+
+implement unlink_file(path) = zero_is_done(fs_unlink(path))
+
+implement remove_dir(path) = zero_is_done(fs_rmdir(path))
+
+implement copy_file(src, dst) = zero_is_done(fs_copy_file(src, dst))
+
+implement make_temp_dir(dst) = let
+    val made = count_or_none(fs_make_temp_dir(buf_ptr(dst), buf_cap(dst)))
+in
+    if made = 1 then
+        EffectDone()
+    else
+        EffectFailed(IngressIoFailed())
+end
+
+implement path_exists(path) = fs_exists(path) = 1
+
+implement path_is_dir(path) = fs_isdir(path) = 1
+
+implement file_size(path) = count_or_none(fs_size(path))
 
 (* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)
 fn note_metadata_call():<!ntm,!ref,!wrt> void = performance_note(PERF_FS_METADATA, 1)
@@ -101,53 +184,141 @@ in
     fs_birth_attr_get_uncounted(path, seconds, nanoseconds)
 end
 
-implement dir_next_buf(d, name, namemax, isdir) =
-    external_flag("dir_next_buf", dir_next(d, buf_ptr(name), namemax, isdir))
+implement birth_time(path, seconds, nanoseconds) = let
+    var nanos: int = 0
+in
+    if fs_birth_raw(path, seconds, nanos) > 0 then let
+        val () = nanoseconds := sub_second(nanos)
+    in
+        true
+    end else
+        false
+end
 
-implement fs_vfs_buf(path, dst, dstmax) = fs_vfs_path(path, buf_ptr(dst), dstmax)
+implement kept_birth_time(path, seconds, nanoseconds) = let
+    var nanos: int = 0
+    val found = fs_birth_attr_get(path, seconds, nanos)
+in
+    if found > 0 then let
+        val () = nanoseconds := sub_second(nanos)
+    in
+        BirthKept()
+    end else if found = 0 then
+        BirthNotKept()
+    else
+        BirthNoTimeRecord()
+end
+
+implement keep_birth_time(path, seconds, nanoseconds) =
+    zero_is_done(fs_birth_attr_set(path, seconds, nanoseconds))
+
+implement dir_next_entry(d, name, n) = let
+    (* written by the listing whenever it reports an entry, the only case it is read *)
+    var isdir: int = 0
+    val got = external_flag("dir_next_buf", dir_next(d, bufn_ptr(name), n, isdir))
+in
+    if got = 0 then
+        DirNextEnd()
+    else if isdir = 1 then
+        DirNextSub()
+    else if isdir = 0 then
+        DirNextFile()
+    else
+        DirNextUnknown()
+end
+
+#define VFS_PATH_BYTES 512
+
+implement vfs_path_of(path) = let
+    val b = bufn_make(VFS_PATH_BYTES)
+    val () = fs_vfs_path(path, bufn_ptr(b), VFS_PATH_BYTES - 1)
+in
+    buf_index_close(b)
+end
+
+implement vfs_name_of(path) = let
+    val b = bufn_make(VFS_PATH_BYTES)
+    val () = fs_vfs_name(path, bufn_ptr(b), VFS_PATH_BYTES - 1)
+in
+    buf_index_close(b)
+end
+
+(* IN_NONBLOCK and IN_CLOEXEC (sys/inotify.h). *)
+macdef INOTIFY_NONBLOCK_CLOEXEC = 526336
+
+implement inotify_open() = count_or_none(os_inotify_init(INOTIFY_NONBLOCK_CLOEXEC))
+
+implement inotify_watch(fd, path, mask) = count_or_none(os_inotify_add_watch(fd, path, mask))
+
+implement inotify_unwatch(fd, wd) = zero_is_done(os_inotify_rm_watch(fd, wd))
+
+implement inotify_read(fd, b, n) = let
+    val got = count_or_none(fs_read(fd, bufn_ptr(b), n))
+in
+    if got <= n then got else ~1
+end
+
+implement instance_lock(path, owner) = let
+    var pid: int = 0
+    val held = int_of_llint(llint_of_any_int(fs_instance_lock(path, pid)))
+    val named = count_or_none(pid)
+    val () = if named > 0 then owner := named else owner := 0
+in
+    if held >= ~1 then held else ~2
+end
+
+implement pause_microseconds(us) = if os_pause_microseconds(us) < 0 then ~1 else 0
+
+implement resident_kb() = count_or_none(rss_kb())
+
+implement argument_count() = let
+    val n = count_or_none(c_argc())
+in
+    if n >= 0 then n else 0
+end
 
 implement fs_file_stamp(path) = let
     var seconds: lint = 0L
-    var nanoseconds: int = 0
+    var nanos: int = 0
     var length: lint = 0L
     var device: ullint = 0ULL
     var inode: ullint = 0ULL
-    val exists = fs_stat_stamp_raw(path, seconds, nanoseconds, length, device, inode)
+    val exists = fs_stat_stamp_raw(path, seconds, nanos, length, device, inode)
 in
     @{
         exists = exists > 0,
         seconds = seconds,
-        nanoseconds = nanoseconds,
+        nanoseconds = sub_second(nanos),
         length = length,
         device = device,
         inode = inode
     }
 end
 
-implement c_cwd_buf(dst, n) = external_flag("c_cwd_buf", c_cwd(buf_ptr(dst), n))
+implement c_cwd_buf(dst, n) = external_flag("c_cwd_buf", c_cwd(bufn_ptr(dst), n)) = 1
 
-implement c_fc_font_buf(dst, n) = external_flag("c_fc_font_buf", c_fc_font(buf_ptr(dst), n))
+implement c_fc_font_buf(dst, n) = external_flag("c_fc_font_buf", c_fc_font(bufn_ptr(dst), n)) = 1
 
 implement c_fc_arabic_font_buf(dst, n) =
-    external_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
+    external_flag("c_fc_arabic_font_buf", c_fc_arabic_font(bufn_ptr(dst), n)) = 1
 
 (* The buffer with its length set to n (n bytes of it are the contents). *)
-fn with_length{k:nat}(b: Buf, n: int(k)):<1> Buf = let
-    var c: Buf = b
+fn with_length{c,k:nat | k <= c}(b: BufN(c), n: int(k)):<1> Buf = let
+    var c: Buf = buf_index_close(b)
     val () = buf_extend(c, n)
 in
     c
 end
 
-(* Room for n bytes and a C terminator. n = I32_MAX is past SZ_MAX, so buf_make refuses that
+(* Room for n bytes and a C terminator. n = I32_MAX is past SZ_MAX, so bufn_make refuses that
    capacity whether or not the terminator is counted. *)
-fn with_terminator{n:nat}(n: int(n)):<> [c:int | c >= n] int(c) =
+fn with_terminator{n:nat}(n: int(n)):<> [c:pos | c >= n] int(c) =
     if n < 2147483647 then n + 1 else n
 
 (* The whole file in one owner of size + 1 bytes (room for a C terminator), its
    length the size. A short or failed read is an error: no caller sees half a file. *)
-fn read_owned{s:nat}(fd: int, size: int(s)):<1> TextFileResult = let
-    val b = buf_make(with_terminator(size))
+fn read_owned{s:nat}(fd: Fd, size: int(s)):<1> TextFileResult = let
+    val b = bufn_make(with_terminator(size))
     val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): [r:int | r >= ~1] int(r)
     val () = fs_close(fd)
 in
@@ -155,22 +326,21 @@ in
     if count = size then
         TextFile(with_length(b, count))
     else let
-        val () = buf_free(b)
+        val () = bufn_free(b)
     in
         TextFileError(IngressIoFailed())
     end
 end
 
-(* The size the OS reports enters typed code here, once (any int is a 32-bit int). *)
 implement text_file_read_max(path, limit) = let
-    val size = int_of_llint(llint_of_any_int(fs_size(path)))
+    val size = file_size(path)
 in
     if size < 0 then
         TextFileError(IngressMissing())
     else if size > limit then
         TextFileError(IngressTooLarge())
     else let
-        val fd = fs_open_read(path)
+        val fd = fs_open_file(path)
     in
         if fd < 0 then
             TextFileError(IngressMissing())
@@ -182,7 +352,7 @@ end
 implement text_file_read(path) = text_file_read_max(path, 2147483647)
 
 implement text_file_read_head(path, count) = let
-    val fd = fs_open_read(path)
+    val fd = fs_open_file(path)
 in
     if fd < 0 then
         TextFileError(IngressMissing())
@@ -191,14 +361,14 @@ in
     in
         TextFile(buf_make(1))
     end else let
-        val b = buf_make(with_terminator(count))
+        val b = bufn_make(with_terminator(count))
         val n = fs_read_buf(fd, b, count)
         val () = fs_close(fd)
     in
         if n >= 0 then
             TextFile(with_length(b, n))
         else let
-            val () = buf_free(b)
+            val () = bufn_free(b)
         in
             TextFileError(IngressIoFailed())
         end

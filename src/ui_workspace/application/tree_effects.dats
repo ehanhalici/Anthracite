@@ -85,15 +85,15 @@ implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
 
 (* Whether the change took effect; a failure is reported here. *)
 fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool = let
-    val ok = answer_done(a)
-    val () =
-        if ok then
-            ()
-        else
-            report_failure(event, buffer_c_string(path))
+    val r = answer_done(a)
+    val () = (
+        case+ r of
+        | EffectDone() => ()
+        | EffectFailed(_) => report_failure(event, buffer_c_string(path))
+    )
     val () = buf_free(path)
 in
-    ok
+    effect_took(r)
 end
 
 fun op_run(pf: !Ingress | t: TreeOp): bool =
@@ -141,7 +141,7 @@ fun dup_run{b:nat} .<b>. (
 ): bool =
     case+ step of
     | ~DupNone() => false
-    | ~DupCopy(need) => answer_done(ingress_answer(pf | need))
+    | ~DupCopy(need) => effect_took(answer_done(ingress_answer(pf | need)))
     | ~DupAsk(need, k) =>
         case+ budget_check(budget) of
         | BudgetExhausted() => let

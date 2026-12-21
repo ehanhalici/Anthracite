@@ -5,7 +5,7 @@
 staload "flag.sats"
 staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
-staload "os/fs.sats"
+staload "os/fs_buf.sats"
 staload "core_platform/platform.sats"
 staload "foundation/pixel.sats"
 staload "core_platform/x11_events.sats"
@@ -276,7 +276,7 @@ in
             "event=platform_open status=retry reason=cannot_open_display attempt=",
             attempt
         )
-        val paused = os_pause_microseconds(25000 * attempt)
+        val paused = pause_microseconds(25000 * attempt)
         val () =
             if paused <> 0 then
                 println!("event=platform_open status=retry_no_delay reason=sleep_interrupted")

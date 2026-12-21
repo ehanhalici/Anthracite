@@ -5,8 +5,7 @@ fun selftest_bound_note(pf: !Ingress | root: string, name: string): bool = let
     val path = selftest_fixture_path(root, name)
     var body = buf_make(8)
     val () = buffer_append_string(body, "x\n")
-    val length = buf_len(body)
-    val ok = ingress_write_file(pf | buf_cstr(path), body, length)
+    val ok = effect_took(ingress_write_file(pf | buf_cstr(path), body))
     val () = buf_free(body)
     val () = buf_free(path)
 in
@@ -15,7 +14,7 @@ end
 
 fun selftest_bound_dir(pf: !Ingress | root: string, name: string): bool = let
     val path = selftest_fixture_path(root, name)
-    val ok = ingress_mkdir(pf | buffer_c_string(path))
+    val ok = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
     val () = buf_free(path)
 in
     ok
@@ -23,7 +22,7 @@ end
 
 fun selftest_bound_remove_file(pf: !Ingress | root: string, name: string): bool = let
     val path = selftest_fixture_path(root, name)
-    val ok = ingress_unlink(pf | buf_cstr(path))
+    val ok = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
 in
     ok
@@ -31,7 +30,7 @@ end
 
 fun selftest_bound_remove_dir(pf: !Ingress | root: string, name: string): bool = let
     val path = selftest_fixture_path(root, name)
-    val ok = ingress_rmdir(pf | buffer_c_string(path))
+    val ok = effect_took(ingress_rmdir(pf | buffer_c_string(path)))
     val () = buf_free(path)
 in
     ok
@@ -177,8 +176,7 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
     val path = selftest_fixture_path(root, "embed-navigation.md")
     var child = buf_make(64)
     val () = buffer_append_string(child, "literal Word\n\n# Word\nbody ^abc\n")
-    val length = buf_len(child)
-    val written = ingress_write_file(pf | buf_cstr(path), child, length)
+    val written = effect_took(ingress_write_file(pf | buf_cstr(path), child))
     val () = buf_free(child)
     var source = buf_make(64)
     val () = buffer_append_string(source, "![[embed-navigation#^abc]]\n")
@@ -206,7 +204,7 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
     val reused_len = tabs_len(reused)
     val same = ieq(target, 1) andalso ieq(reused_len, 2)
     val () = tabs_free(reused)
-    val removed = ingress_unlink(pf | buf_cstr(path))
+    val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(vault)
     val () = buf_free(path)
     val bounded = selftest_link_bounds(pf | root)

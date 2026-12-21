@@ -3,7 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "effect/need.sats"
+staload "os/fs_buf.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 
@@ -11,19 +12,19 @@ macdef FIXTURE_ROOT_CAPACITY_BYTES = 256
 
 implement selftest_fixture_open(root) = let
     val () = buf_ensure(root, FIXTURE_ROOT_CAPACITY_BYTES)
-    val ok = fs_make_temp_dir(buf_ptr(root), buf_cap(root))
-    val () =
-        if ieq(ok, 1) then
-            buf_trim_nul(root)
-        else
-            buf_clear(root)
-    val () =
-        if ieq(ok, 0) then
-            println!("event=selftest_fixture status=failed")
-        else
-            ()
 in
-    ieq(ok, 1)
+    case+ make_temp_dir(root) of
+    | ~EffectDone() => let
+            val () = buf_trim_nul(root)
+        in
+            true
+        end
+    | ~EffectFailed(_) => let
+            val () = buf_clear(root)
+            val () = println!("event=selftest_fixture status=failed")
+        in
+            false
+        end
 end
 
 (* The path is a root of at most FIXTURE_ROOT_CAPACITY_BYTES, a '/' and a short name; a longer

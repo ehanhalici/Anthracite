@@ -19,7 +19,7 @@ end
 
 implement doc_saved(a) =
     case+ a of
-    ~AnswerWrite(ok) => ok
+    ~AnswerWrite(r) => r
 
 (* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
    64 spare, and at least 256. *)

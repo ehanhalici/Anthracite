@@ -105,18 +105,19 @@ in
 end
 
 fun read_fixture_file(path: string): Buf = let
-    val sz = fs_size(path)
+    val sz = file_size(path)
 in
     if sz <= 0 then
         buf_make(4)
     else let
-        val fd = fs_open_read(path)
+        val fd = fs_open_file(path)
     in
         if fd < 0 then
             buf_make(4)
         else let
-            val b = buf_make(airlock_int(sz))
-            val n = fs_read_buf(fd, b, sz)
+            val room = bufn_make(sz)
+            val n = fs_read_buf(fd, room, sz)
+            val b = buf_index_close(room)
             val () = fs_close(fd)
             val ok = buf_set_len_checked(b, n)
         in

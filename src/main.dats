@@ -111,10 +111,9 @@ end
 
 (* The lock in the configuration directory; none when there is no such directory. *)
 fun config_dir_lock(pf: !Ingress | base: &Buf >> Buf): InstanceLock =
-    if ingress_config_dir(pf | base) then
-        lock_dir_path(pf | base)
-    else
-        LockUnavailable()
+    case+ ingress_config_dir(pf | base) of
+    | ~EffectDone() => lock_dir_path(pf | base)
+    | ~EffectFailed(_) => LockUnavailable()
 
 fun acquire_instance_lock(pf: !Ingress | ): InstanceLock = let
     var base = buf_make(256)

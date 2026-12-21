@@ -54,25 +54,23 @@ fun log_rejects{n:nat} .<n>. (rj: ConfRejects(n)):<1> void =
 implement config_log_rejects(rj) = log_rejects(rj)
 
 fn write_checked(pf: !Ingress | event: string, path: string, b: !Buf):<1> void =
-    if ingress_write_file(pf | path, b, buf_len(b)) then
-        ()
-    else
-        report_failure(event, path)
+    case+ ingress_write_file(pf | path, b) of
+    | ~EffectDone() => ()
+    | ~EffectFailed(_) => report_failure(event, path)
 
 (* <config dir>/<name> into dst; Off when the directory cannot be made (dst empty). *)
-fn config_path(pf: !Ingress | name: string, dst: &Buf >> Buf):<1> Toggle = let
-    val ok = ingress_config_dir(pf | dst)
-in
-    if ok then let
-        val () = buffer_append_string(dst, name)
-    in
-        On()
-    end else let
-        val () = buffer_clear(dst)
-    in
-        Off()
-    end
-end
+fn config_path(pf: !Ingress | name: string, dst: &Buf >> Buf):<1> Toggle =
+    case+ ingress_config_dir(pf | dst) of
+    | ~EffectDone() => let
+            val () = buffer_append_string(dst, name)
+        in
+            On()
+        end
+    | ~EffectFailed(_) => let
+            val () = buffer_clear(dst)
+        in
+            Off()
+        end
 
 fn read_if(pf: !Ingress | ok: Toggle, path: !Buf):<1> ConfigRead =
     if is_on(ok) then
@@ -143,11 +141,11 @@ in
         val b = buf_index_open(vaults_bytes(pf | ))
         val () = conf_vault_dir_name(b, vault, dst)
         val () = bufn_free(b)
-        val () =
-            if ingress_ensure_dir(pf | buffer_c_string(dst)) then
-                ()
-            else
-                report_failure("vault_dir_create", buffer_c_string(dst))
+        val () = (
+            case+ ingress_ensure_dir(pf | buffer_c_string(dst)) of
+            | ~EffectDone() => ()
+            | ~EffectFailed(_) => report_failure("vault_dir_create", buffer_c_string(dst))
+        )
         val () = buffer_append_string(dst, "/session.json")
     in
         On()

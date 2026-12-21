@@ -291,8 +291,8 @@ in
         peek_note = PeekNoteNone(),
         peek_rel = buf_make(64),
         peek_anchor = buf_make(32),
-        watch = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
-        copies = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
+        watch = WatcherOf(~1, buf_make(1), buf_make(1), 0, WatchAll()),
+        copies = WatcherOf(~1, buf_make(1), buf_make(1), 0, WatchAll()),
         merge = MergeClosed(),
         (* no press yet: app_press sets it before its rest reads it *)
         press_hit = @{

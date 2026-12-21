@@ -16,6 +16,14 @@
    ingress face itself stays with the shell (module rule M006). *)
 
 staload "mem.sats"
+staload "foundation/instant.sats"
+
+(* The nanoseconds of a file time past its whole seconds: below one second, as the kernel states
+   them. The gate is where the system's record is read (os/fs_buf.dats, sub_second). *)
+typedef SubSecond = [n:nat | n < TICK_NANOS] int(n)
+
+(* The length of a wait: at least one microsecond (a request to wait none is no request). *)
+typedef Microseconds = [n:pos] int(n)
 
 (* Note bytes admitted into a document: valid UTF-8, checked once at entry by
    doc_note_admit (data_ast/document/doc.sats; the door's ingress_read_note calls it and
@@ -42,6 +50,22 @@ datatype IngressError =
     | IngressMalformed
 
 fun ingress_error_name(e: IngressError):<> string
+
+(* How an effect on the outside world ended: it took effect, or it failed with the reason the door
+   can state. The index says which of the two a value is. The system calls behind an effect answer
+   only that they failed (errno is not read), so their reason is IngressIoFailed and nothing finer
+   is claimed; the other reasons are the door's own: IngressMissing for a request that names no
+   path, IngressTooLarge for a tree beyond the copy's bounds. EffectDone holds no cell; a failure is
+   one cell, freed by the match. The value is linear: a caller cannot drop a failure unseen. *)
+datavtype EffectEnd(bool) =
+    | EffectDone(true) of ()
+    | EffectFailed(false) of IngressError
+
+vtypedef Effected = [d:bool] EffectEnd(d)
+
+(* Whether it took effect, for a caller that only asks this (the reason is let go). *)
+fun effect_took{d:bool}(r: EffectEnd(d)):<> bool(d)
+fun effect_free{d:bool}(r: EffectEnd(d)):<> void
 
 (* A whole file (Buf of its size, capacity size + 1), absent, or rejected. *)
 datavtype FileRead =
@@ -79,8 +103,6 @@ datavtype StatRead =
 (* Something is at the path (a rejected size is still something). *)
 fun stat_exists(r: !StatRead):<> bool
 fun stat_is_dir(r: !StatRead):<> bool
-(* The size of a file; 0 for a directory or nothing. *)
-fun stat_size(r: !StatRead):<> [n:nat] int(n)
 fun stat_read_free(r: StatRead):<> void
 
 (* One entry of a directory being read entry by entry (ingress_dir_next). *)
@@ -114,7 +136,7 @@ datatype StampKind =
 
 datavtype StampedList(int) =
     | StampedNil(0) of ()
-    | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, int, StampedList(n))
+    | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, SubSecond, StampedList(n))
 
 datavtype StampedRead =
     | {n:nat} StampedListed of (StampedList(n))
@@ -126,7 +148,7 @@ fun stamped_list_free{n:nat}(xs: StampedList(n)):<!ntm,!ref,!wrt> void
    unchanged file. The same record as the raw face's, by structure. *)
 typedef FileStamp = @{
     seconds = lint,
-    nanoseconds = int,
+    nanoseconds = SubSecond,
     length = lint,
     device = ullint,
     inode = ullint
@@ -140,7 +162,7 @@ fun file_stamp_same(a: FileStamp, b: FileStamp):<1> bool
 typedef SourceStamp = @{
     exists = bool,
     seconds = lint,
-    nanoseconds = int,
+    nanoseconds = SubSecond,
     length = lint,
     device = ullint,
     inode = ullint,
@@ -178,7 +200,7 @@ datatype WriteTo =
     (* the base of a note's unsaved edits, kept beside its unsaved copy *)
     | WriteNoteBase
 
-(* The other output effects on the file system; each answers whether it took effect. *)
+(* The other output effects on the file system; each answers how it ended (Effected). *)
 datavtype FsOp =
     | FsMkdir of (Buf)
     | FsCreateEmpty of (Buf)
@@ -188,7 +210,7 @@ datavtype FsOp =
     | FsRemoveTree of (Buf)
     | FsCopyFile of (Buf, Buf)
     (* src, dst: a directory with everything below it (16 levels, MAX_DIR_ENTRIES entries per
-     directory); false at the first entry that cannot be copied. *)
+     directory); it fails at the first entry that cannot be copied. *)
     | FsCopyTree of (Buf, Buf)
 
 (* ---- Requests and answers -------------------------------------------------------- *)
@@ -230,8 +252,8 @@ datavtype Need(int) =
     (* where, path, bytes: the whole length of bytes is written. *)
     | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
     | NeedOp(nk_op) of (FsOp)
-    (* A wait of about this many microseconds (none for a negative count). *)
-    | NeedPause(nk_pause) of (int)
+    (* A wait of about this many microseconds. *)
+    | NeedPause(nk_pause) of (Microseconds)
     (* A vault-relative link target (os/vault_path vault_resolve): vault, rel. *)
     | NeedResolve(nk_resolve) of (Buf, Buf)
     (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
@@ -252,8 +274,8 @@ datavtype Answer(int) =
     | AnswerDir(nk_dir) of (DirRead, Buf)
     | AnswerStampedDir(nk_stamped) of (StampedRead)
     | AnswerNoteBase(nk_base) of (FileRead)
-    | AnswerWrite(nk_write) of (bool)
-    | AnswerOp(nk_op) of (bool)
+    | AnswerWrite(nk_write) of (Effected)
+    | AnswerOp(nk_op) of (Effected)
     | AnswerPause(nk_pause) of ()
     | AnswerResolve(nk_resolve) of (Buf)
     | AnswerMedia(nk_media) of (Option_vt(Buf))
@@ -270,8 +292,8 @@ fun answer_note_state(a: Answer(nk_state)):<> NoteState
 fun answer_dir(a: Answer(nk_dir)):<!ntm,!ref,!wrt> DirRead
 fun answer_stamped_dir(a: Answer(nk_stamped)):<> StampedRead
 fun answer_note_base(a: Answer(nk_base)):<> FileRead
-fun answer_written(a: Answer(nk_write)):<> bool
-fun answer_done(a: Answer(nk_op)):<> bool
+fun answer_written(a: Answer(nk_write)):<> Effected
+fun answer_done(a: Answer(nk_op)):<> Effected
 fun answer_paused(a: Answer(nk_pause)):<> void
 fun answer_resolved(a: Answer(nk_resolve)):<> Buf
 fun answer_media(a: Answer(nk_media)):<> Option_vt(Buf)

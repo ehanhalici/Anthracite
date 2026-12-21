@@ -723,8 +723,9 @@ fun save_note(pf: !Ingress | vs: string, tail: string): bool = let
     val p = make_child_path(vs, tail)
     var body: Buf = buf_make(16)
     val () = buffer_append_string(body, "saved\n")
-    val ok =
-        answer_written(ingress_answer(pf | NeedWrite(WriteNotePhysical(), need_path_of(p), body)))
+    val ok = effect_took(answer_written(ingress_answer(
+        pf | NeedWrite(WriteNotePhysical(), need_path_of(p), body)
+    )))
     val () = buf_free(p)
     val () = ingress_pause(pf | 30000)
 in
@@ -801,7 +802,7 @@ fun prefs_ok(s: !Session): bool =
 
 fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
     var base: Buf = buf_make(TEST_BUFFER_BYTES)
-    val ok_dir = ingress_config_dir(pf | base)
+    val ok_dir = effect_took(ingress_config_dir(pf | base))
     val () = buffer_append_string(base, "/config.json")
     var body = buf_make(TEST_BUFFER_BYTES)
     val () = buffer_append_string(
