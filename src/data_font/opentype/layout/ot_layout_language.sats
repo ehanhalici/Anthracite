@@ -2,11 +2,11 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 
-(* The script list of a table inside the first m bytes of the image, read with an image of nb >= m bytes:
-   the script found (or the default one) is a child of that image. *)
+(* The script list of a parsed table (its rows inside it) inside the first m bytes of the image, read
+   with an image of nb >= m bytes: the script found (or the default one) is a child of that image. *)
 fun ot_script_select_of{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    scripts: OtRecordHeadOf(m),
+    scripts: OtRecordFitOf(m),
     tag: OtTag
 ):<1> OtChildOf(m)
 fun ot_language_default_of{nb,m:nat | m <= nb}(b: !BufN(nb), script: OtChildOf(m)):<1> OtChildOf(m)

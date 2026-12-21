@@ -68,9 +68,13 @@ typedef OtRecordIndexOf = [f:bool][i:int | (f && 0 <= i && i <= 65535) || (~f &&
 typedef OtRecordHeadOf(n:int) =
     [o,l,h,c:nat | o + l <= n; h <= l; h <= 4; c <= 65535] OtRecordsAt(o, l, h, c)
 
-typedef OtLayoutInfoAt(n:int,so:int,sl:int,lo:int,ll:int,lc:int) = @{
+(* A record list whose rows (6 bytes from header) lie inside its span: a validated one. *)
+typedef OtRecordFitOf(n:int) =
+    [o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l] OtRecordsAt(o, l, h, c)
+
+typedef OtLayoutInfoAt(n:int,so:int,sl:int,ro:int,rl:int,rh:int,rc:int,lo:int,ll:int,lc:int) = @{
     span = OtSpanAt(so, sl),
-    scripts = OtRecordHeadOf(n),
+    scripts = OtRecordsAt(ro, rl, rh, rc),
     features = OtRecordHeadOf(n),
     lookups = OtSpanAt(lo, ll),
     lookupCount = int(lc),
@@ -78,32 +82,42 @@ typedef OtLayoutInfoAt(n:int,so:int,sl:int,lo:int,ll:int,lc:int) = @{
 }
 
 typedef OtLayoutInfoOf(n:int) =
-    [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535] OtLayoutInfoAt(
-        n,
-        so,
-        sl,
-        lo,
-        ll,
-        lc
-    )
+    [so,sl,ro,rl,rh,rc,lo,ll,lc:nat |
+        so + sl <= n;
+        ro + rl <= n;
+        rh <= rl;
+        rh <= 4;
+        rc <= 65535;
+        lo + ll <= n;
+        lc <= 65535
+    ] OtLayoutInfoAt(n, so, sl, ro, rl, rh, rc, lo, ll, lc)
 
-(* The descriptors of a parsed table: its lookup list also holds its count of offset words, the first
-   fact the validation of the lookups checks (OtLookupsWork). *)
+(* The descriptors of a parsed table: its lookup list also holds its count of offset words and its
+   script list its rows, facts the validation checks first (OtLookupsWork, OtScriptsWork). *)
 typedef OtLayoutTableInfoOf(n:int) =
-    [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535; 2 + 2 * lc <= ll] OtLayoutInfoAt(
-        n,
-        so,
-        sl,
-        lo,
-        ll,
-        lc
-    )
+    [so,sl,ro,rl,rh,rc,lo,ll,lc:nat |
+        so + sl <= n;
+        ro + rl <= n;
+        rh <= rl;
+        rh <= 4;
+        rc <= 65535;
+        rh + 6 * rc <= rl;
+        lo + ll <= n;
+        lc <= 65535;
+        2 + 2 * lc <= ll
+    ] OtLayoutInfoAt(n, so, sl, ro, rl, rh, rc, lo, ll, lc)
 
 (* The validation of a lookup list of l bytes and c lookups: done only when the list holds its c offset
    words. *)
 datavtype OtLookupsWork(l:int,c:int) =
     | {2 + 2 * c <= l} LookupsWorkDone(l, c) of ()
     | LookupsWorkRejected(l, c) of OtError
+
+(* The validation of a script list of l bytes, header h and c records: done only when its rows lie
+   inside it. *)
+datavtype OtScriptsWork(l:int,h:int,c:int) =
+    | {h + 6 * c <= l} ScriptsWorkDone(l, h, c) of ()
+    | ScriptsWorkRejected(l, h, c) of OtError
 
 (* A record list (a script list: header 2, a script table's language list: header 4) inside the first m bytes
    of the image. Its rows are inside its span only once a query compared them: the count is read from the

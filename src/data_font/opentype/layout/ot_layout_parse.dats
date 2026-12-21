@@ -16,25 +16,8 @@ staload "data_font/opentype/layout/ot_layout_parse.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
 (* The table is parsed over the image: the header binds every descriptor to the bytes and the
-   validators read them by proven indices. The stored table keeps the unindexed descriptors. *)
-fn scripts{kind:int}{n:nat}(
-    b: !BufN(n),
-    info: OtLayoutTableInfoOf(n),
-    remaining: &WorkLeft >> WorkLeft
-):<1> OtLayoutBoundRead(kind, n) =
-    case+ ot_scripts_work_n(b, info, remaining) of
-    | ~Some_vt(e) => LayoutBoundRejected(e)
-    | ~None_vt() => LayoutBoundAccepted(OtLayoutStructureOf(info))
-
-fn features{kind:int}{n:nat}(
-    b: !BufN(n),
-    info: OtLayoutTableInfoOf(n),
-    remaining: &WorkLeft >> WorkLeft
-):<1> OtLayoutBoundRead(kind, n) =
-    case+ ot_features_work_n(b, info, remaining) of
-    | ~Some_vt(e) => LayoutBoundRejected(e)
-    | ~None_vt() => scripts{kind}{n}(b, info, remaining)
-
+   validators read them by proven indices. The stored table keeps the unindexed descriptors; its lookup
+   list holds its offset words and its script list its rows by the validation's results. *)
 fn structure{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
@@ -45,7 +28,15 @@ fn structure{kind:int}{n:nat}(
 in
     case+ ot_lookups_work_n{kind}(b, info.lookups, info.lookupCount, domain, caps, remaining) of
     | ~LookupsWorkRejected(e) => LayoutBoundRejected(e)
-    | ~LookupsWorkDone() => features{kind}{n}(b, info, remaining)
+    | ~LookupsWorkDone() => (
+            case+ ot_features_work_n(b, info, remaining) of
+            | ~Some_vt(e) => LayoutBoundRejected(e)
+            | ~None_vt() => (
+                    case+ ot_scripts_work_n(b, info.scripts, info.features.count, remaining) of
+                    | ~ScriptsWorkRejected(e) => LayoutBoundRejected(e)
+                    | ~ScriptsWorkDone() => LayoutBoundAccepted(OtLayoutStructureOf(info))
+                )
+        )
 end
 
 implement ot_layout_parse_n{kind}{n,o,l}(b, s, domain, caps) =

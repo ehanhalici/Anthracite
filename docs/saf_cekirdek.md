@@ -1294,6 +1294,18 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   yükleme ve şekillendirme anında yeniden okunan, tipte taşınmayan çocuk aralıklarında; veri olarak
   taşınmaları saf ara modüllerden (shape, *_lookup, *_graph, native/shape) Font'a kadar yeni bir
   kanal ister (`pure_effect_calls` `src/data_font/opentype/layout` 9 → 7).
+- **OpenType betik listesi aramaları (2026-12-21):** betik doğrulaması (`ot_scripts_work_n`) betik
+  listesini indeksli alıyor, sonucu `OtScriptsWork(l, h, c)` (`ScriptsWorkDone` yalnız
+  `h + 6 * c <= l` iken, `ScriptsWorkRejected of OtError`); `OtLayoutInfoAt` betik listesinin
+  indekslerini taşıyor ve ayrıştırılmış tablo (`OtLayoutTableInfoOf`) satırların liste içinde olduğunu
+  da tutuyor. `ot_script_select_of` `OtRecordFitOf(m)` alıyor ve kanıtlı ikili aramayla
+  (`ot_record_find_n`) arıyor; tipte ulaşılamaz
+  `event=ot_record_find status=rejected reason=list_outside_image` satırı src'den kalktı, src'de
+  çağıranı kalmayan `ot_record_find_in` testlere (`ot_layout_holder.hats`) taşındı ve günlüğü orada
+  aynı metinle basılıyor (tutucunun `ot_script_select`'i sığmayan listede iki arama günlüğü ve eksik
+  çocuk veriyor, eskisi gibi). Denetim sırası ve hatalar aynı; ret yolunda `Some_vt`'ye ek bir
+  `ScriptsWorkRejected` hücresi (yalnız bozuk yazı tipinde, bir kez); kabul yolunda ayırma yok (`pure_effect_calls`
+  `src/data_font/opentype/layout` 7 → 6).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

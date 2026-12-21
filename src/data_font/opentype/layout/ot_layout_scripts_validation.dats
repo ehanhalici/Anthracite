@@ -105,24 +105,29 @@ in
     end
 end
 
-implement ot_scripts_work_n(b, info, remaining) = let
+implement ot_scripts_work_n(b, r, features, remaining) = let
     val cap = bufn_capacity(b)
-    val cap = bufn_capacity(b)
-    val r = info.scripts
-    val fr = info.features
 in
     if not(ot_layout_charge(remaining, r.count)) then
-        Some_vt(ot_error(OtCapacity(), r.span))
+        ScriptsWorkRejected(ot_error(OtCapacity(), r.span))
     else if not(ot_records_fit(r)) then
-        Some_vt(ot_error(OtOrder(), r.span))
+        ScriptsWorkRejected(ot_error(OtOrder(), r.span))
     else
         case+ ot_records_unique_n(b, r) of
-        | ~Some_vt(e) => Some_vt(e)
-        | ~None_vt() => scripts(b, r, 0, fr.count, remaining)
+        | ~Some_vt(e) => ScriptsWorkRejected(e)
+        | ~None_vt() => (
+                case+ scripts(b, r, 0, features, remaining) of
+                | ~Some_vt(e) => ScriptsWorkRejected(e)
+                | ~None_vt() => ScriptsWorkDone()
+            )
 end
 
 (* The stored descriptor is bound to the image once (spans and counts). *)
 implement ot_scripts_work{n}(b, info, remaining) =
     case+ ot_layout_info_bind{n}(b, info) of
     | ~None_vt() => Some_vt(ot_error(OtBounds(), info.scripts.span))
-    | ~Some_vt(bound) => ot_scripts_work_n(b, bound, remaining)
+    | ~Some_vt(bound) => (
+            case+ ot_scripts_work_n(b, bound.scripts, bound.features.count, remaining) of
+            | ~ScriptsWorkRejected(e) => Some_vt(e)
+            | ~ScriptsWorkDone() => None_vt()
+        )

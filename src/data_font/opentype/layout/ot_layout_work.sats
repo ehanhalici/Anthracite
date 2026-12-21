@@ -42,11 +42,13 @@ fun ot_features_work_n{n:nat}(
     info: OtLayoutInfoOf(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError)
-fun ot_scripts_work_n{n:nat}(
+(* The script list of the table and its feature count: done only when the list's rows lie inside it. *)
+fun ot_scripts_work_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535}(
     b: !BufN(n),
-    info: OtLayoutInfoOf(n),
+    scripts: OtRecordsAt(o, l, h, c),
+    features: int,
     remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError)
+):<1> OtScriptsWork(l, h, c)
 fun ot_language_work_n{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpanAt(o, l),

@@ -85,15 +85,36 @@ end
 
 fun ot_layout_invalid_child(): OtChild = @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 
-(* The stored script list is bound to the image once; a descriptor outside it finds nothing. *)
+(* A search in a list whose rows do not fit its span (never a validated one) is logged and finds
+   nothing. *)
+fun ot_record_find_missed(): void =
+    println!("event=ot_record_find status=rejected reason=list_outside_image")
+
+fun ot_record_find_in{nb:nat}(b: !BufN(nb), r: OtRecordListOf(nb), tag: OtTag): OtRecordIndexOf =
+    if ot_records_fit(r) then
+        ot_record_find_n(b, r, tag)
+    else let
+        val () = ot_record_find_missed()
+    in
+        OT_INDEX_MISS
+    end
+
+(* The stored script list is bound to the image once; a descriptor outside it finds nothing. A list
+   whose rows do not fit finds neither the tag nor the default script, each search logged. *)
 fun ot_script_select{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, tag: OtTag): OtChild =
     case+ ot_layout_info_bind(b, info) of
     | ~None_vt() => @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
     | ~Some_vt(bound) => let
             val scripts = bound.scripts
-            val c = ot_script_select_of{nb,nb}(b, scripts, tag)
         in
-            ot_layout_plain_child{nb}(c)
+            if ot_records_fit(scripts) then
+                ot_layout_plain_child{nb}(ot_script_select_of{nb,nb}(b, scripts, tag))
+            else let
+                val () = ot_record_find_missed()
+                val () = ot_record_find_missed()
+            in
+                @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
+            end
         end
 
 fun ot_language_default{nb:nat}(b: !BufN(nb), script: OtChild): OtChild =
@@ -137,7 +158,7 @@ fun ot_language_named_of{nb:nat}(
     tag: OtTag
 ): OtChildOf(nb) = let
     val r = ot_language_list_held(b, script.span)
-    val found = ot_record_find_in{nb,nb}(b, r, tag)
+    val found = ot_record_find_in{nb}(b, r, tag)
 in
     if found.found then
         ot_record_child_at{nb,nb}(b, r, found.index)

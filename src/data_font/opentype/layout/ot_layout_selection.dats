@@ -12,13 +12,14 @@ staload "data_font/opentype/layout/ot_layout_records.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 
+(* The script list's rows lie inside it by its type: the searches are proven reads. *)
 implement ot_script_select_of{nb,m}(b, scripts, tag) = let
-    val found = ot_record_find_in{nb,m}(b, scripts, tag)
+    val found = ot_record_find_n(b, scripts, tag)
 in
     if found.found then
         ot_record_child_at{nb,m}(b, scripts, found.index)
     else let
-        val fallback = ot_record_find_in{nb,m}(b, scripts, ot_tag_default())
+        val fallback = ot_record_find_n(b, scripts, ot_tag_default())
     in
         if fallback.found then
             ot_record_child_at{nb,m}(b, scripts, fallback.index)

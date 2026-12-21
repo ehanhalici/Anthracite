@@ -101,29 +101,10 @@ fun find_n
             @{found = true, index = mid}
     end
 
-fn find_unbound():<1> OtRecordIndexOf = let
-    val () = println!("event=ot_record_find status=rejected reason=list_outside_image")
-in
-    OT_INDEX_MISS
-end
-
-(* A list whose rows do not fit its span (never a validated one) is logged and finds nothing. *)
-fn find_bound{nb,m:nat}{o,l,h,c:nat | o + l <= m; o + l <= SZ_MAX; m <= nb; h <= 4; c <= 65535}(
-    b: !BufN(nb),
-    s: OtSpanAt(o, l),
-    h: int(h),
-    c: int(c),
-    tag: OtTag
-):<1> OtRecordIndexOf =
-    if h + 6 * c > s.length then
-        find_unbound()
-    else
-        find_n(b, @{span = s, header = h, count = c}, tag, 0, c)
-
-implement ot_record_find_in{nb,m}(b, r, tag) = let
+implement ot_record_find_n(b, r, tag) = let
     val cap = bufn_capacity(b)
 in
-    find_bound{nb,m}(b, r.span, r.header, r.count, tag)
+    find_n(b, r, tag, 0, r.count)
 end
 
 (* ---- proven reads of a fitting record list (the parse) ---- *)
