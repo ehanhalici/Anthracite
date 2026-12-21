@@ -4,7 +4,7 @@
    max(16, L) bytes (zeroed by bufn_make), one flag per line. *)
 fun fold_region_scan{nD1:nat}{tD1:nat | tD1 <= FOLD_TEXT_MAX}{L:nat | L <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     nlines: int(L)
 ):<1> void = let
@@ -25,44 +25,39 @@ in
     bufn_free(delim_buf)
 end
 
-(* The two sizes the scan proves its counters against are checked once here: a
-   document past them is rejected visibly and has no folds. *)
+(* The size the scan proves its counters against is checked once here: a
+   document past it is rejected visibly and has no folds. *)
 implement fold_region_build(d, regions) = let
-    val () = buf_clear(regions)
+    val () = fold_table_clear(regions)
     val t = doc_text_len(d)
-    val nlines = doc_nlines(d)
+    prval () = doc_bounds(d)
 in
     if t > FOLD_TEXT_MAX_VALUE then
-        @{count = 0, rejected = FoldReasonsMore(FoldTextTooLarge, t, FoldReasonsEnd())}
-    else if nlines > SZ_MAX_VALUE then
-        @{count = 0, rejected = FoldReasonsMore(FoldTooManyLines, nlines, FoldReasonsEnd())}
+        FoldReasonsMore(FoldTextTooLarge, t, FoldReasonsEnd())
     else let
         var rejected: FoldRejections = FoldReasonsEnd()
-        val () = fold_region_scan(d, regions, rejected, nlines)
-        val () = regions_sort_in_place(regions)
+        val () = fold_region_scan(d, regions, rejected, doc_nlines(d))
+        val () = regions_sort(regions)
     in
-        @{count = fold_region_count(regions), rejected = fold_rejections_in_order(rejected)}
+        fold_rejections_in_order(rejected)
     end
 end
 
 implement fold_reason_event(r) =
     case+ r of
     | FoldTextTooLarge() => "fold_table"
-    | FoldTooManyLines() => "fold_table"
     | FoldTooManyRegions() => "fold_table"
     | FoldTooManyFrames() => "fold_stack"
 
 implement fold_reason_name(r) =
     case+ r of
     | FoldTextTooLarge() => "text_too_large"
-    | FoldTooManyLines() => "too_many_lines"
     | FoldTooManyRegions() => "too_many_regions"
     | FoldTooManyFrames() => "too_many_frames"
 
 implement fold_reason_key(r) =
     case+ r of
     | FoldTextTooLarge() => "bytes"
-    | FoldTooManyLines() => "lines"
     | FoldTooManyRegions() => "owner"
     | FoldTooManyFrames() => "line"
 
@@ -87,99 +82,61 @@ implement fold_rejections_free(r) = rejections_drop(r)
 (* The furthest end of the folded regions so far: a line count, or ~1 before the first. *)
 typedef CoverEnd = [c:int | c >= ~1] int(c)
 
-(* Mark the lines after owner up to e (e within the hidden table). The owner is a stored word:
-   a record is written only with 0 <= owner < fend, so the one gate parses it against e. *)
-fun sweep_mark_to{c,e:nat | e <= c; e <= SZ_MAX}(
+(* The furthest end after a folded region: its lines after the owner are marked, in the table of the
+   nlines lines. A region that ends past them marks nothing and leaves the cover as it was. *)
+fun sweep_mark{c,L:nat | L <= c}(
     hidden: !BufN(c),
-    owner: int,
-    e: int(e),
+    nlines: int(L),
+    region: DocRegion,
     cover: CoverEnd
 ):<1> CoverEnd =
-    if ige(owner, e) then
-        max(cover, e)
-    else
-        case+ node_ix(e, owner) of
-        | @{found = true, at = o} => let
-                val () = mark_lines(hidden, o + 1, e)
-            in
-                max(cover, e)
-            end
-        | @{found = false, at = _} =>
-            if ieq(owner, ~1) then let
-                val () = mark_lines(hidden, 0, e)
-            in
-                max(cover, e)
-            end else
-                cover
-
-(* The furthest end after the record (owner, fend): the end is parsed once against the table
-   (a record ending past it marks nothing and leaves the cover as it was). *)
-fun sweep_mark{c:nat}(hidden: !BufN(c), owner: int, fend: int, cover: CoverEnd):<1> CoverEnd = let
-    val cap = bufn_capacity(hidden)
-in
-    case+ text_ix(cap + 1, fend) of
-    | @{found = true, at = e} => sweep_mark_to(hidden, owner, e, cover)
-    | @{found = false, at = _} => cover
-end
-
-fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <= SZ_MAX}(
-    d: !DocOf(nD1, tD1),
-    regions: !BufN(cr),
-    m: int(m),
-    r: int(r),
-    hidden: !BufN(c),
-    cover_end: &CoverEnd >> CoverEnd
-):<1> void = let
-    val owner = region_at(regions, m, r, 0)
-    val fend = region_at(regions, m, r, 1)
-    val off = region_at(regions, m, r, 2)
-    val cover = cover_end
-in
-    if ilt(owner, cover) then
-        ()
-    else if fold_has(d, off) then
-        cover_end := sweep_mark(hidden, owner, fend, cover)
-    else
-        ()
-end
-
-(* Every record of the table, under 16*r + 16 <= m: the metric is the bytes left. *)
-fun sweep_regions_left{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r <= m; m <= SZ_MAX} .<m-16*r>. (
-    d: !DocOf(nD1, tD1),
-    regions: !BufN(cr),
-    m: int(m),
-    r: int(r),
-    hidden: !BufN(c),
-    cover_end: &CoverEnd >> CoverEnd
-):<1> void =
-    if 16 * r + 16 <= m then let
-        val () = sweep_one_region(d, regions, m, r, hidden, cover_end)
+    if region.fend <= nlines then let
+        val () = mark_lines(hidden, region.owner + 1, region.fend)
     in
-        sweep_regions_left(d, regions, m, r + 1, hidden, cover_end)
+        max(cover, region.fend)
+    end else
+        cover
+
+(* The regions [i, n), in the order of their owners: one that starts under a folded one adds
+   nothing. The result is the furthest end. *)
+fun sweep_regions{nD1,tD1:nat}{c,L:nat | L <= c}{n,i:nat | i <= n; n <= FR_RECORDS_MAX} .<n-i>. (
+    d: !DocOf(nD1, tD1),
+    regions: !FoldTableOf(n),
+    n: int(n),
+    i: int(i),
+    hidden: !BufN(c),
+    nlines: int(L),
+    cover: CoverEnd
+):<1> void =
+    if i < n then let
+        val region = fold_region_at(regions, i)
+    in
+        if region.owner < cover then
+            sweep_regions(d, regions, n, i + 1, hidden, nlines, cover)
+        else if fold_has(d, region.offset) then
+            sweep_regions(
+                d,
+                regions,
+                n,
+                i + 1,
+                hidden,
+                nlines,
+                sweep_mark(hidden, nlines, region, cover)
+            )
+        else
+            sweep_regions(d, regions, n, i + 1, hidden, nlines, cover)
     end else
         ()
-
-fun sweep_table{nD1,tD1:nat}{c,cr:nat}(
-    d: !DocOf(nD1, tD1),
-    regions: !BufN(cr),
-    hidden: !BufN(c),
-    cover_end: &CoverEnd >> CoverEnd
-):<1> void = let
-    val m = bufn_len(regions)
-in
-    sweep_regions_left(d, regions, m, 0, hidden, cover_end)
-end
 
 implement fold_regions_compute_hidden(d, regions, hidden) = let
     val nlines = doc_nlines(d)
     val () = buf_ensure(hidden, nlines)
     val () = buf_zero(hidden)
     val () = buf_extend(hidden, nlines)
-    var cover_end: CoverEnd = ~1
     val () = buf_index_var(hidden)
-    val () = buf_index_var(regions)
-    val () = sweep_table(d, regions, hidden, cover_end)
-    val () = buf_unindex_var(regions)
+    val () = bufn_reserve(hidden, nlines)
+    val n = fold_region_count(regions)
+    val () = sweep_regions(d, regions, n, 0, hidden, nlines, ~1)
 in
     buf_unindex_var(hidden)
 end

@@ -77,7 +77,7 @@ implement doc_anchor_index_take(d) =
     case+ d of
     | @DOC(s) => let
             val index = s.anchors
-            val () = s.anchors := buf_make(0)
+            val () = s.anchors := AnchorsUnbuilt()
             prval () = fold@(d)
         in
             index
@@ -88,7 +88,7 @@ implement doc_anchor_index_put(d, index) =
     | @DOC(s) => let
             val old = s.anchors
             val () = s.anchors := index
-            val () = buf_free(old)
+            val () = anchor_index_free(old)
             prval () = fold@(d)
         in
             ()

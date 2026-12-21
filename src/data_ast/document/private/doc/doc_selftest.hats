@@ -1,4 +1,4 @@
-fun selftest_word_select_at():<1> int = let
+fun selftest_word_select_at():<1> CheckPassed = let
     var dw: Doc = doc_open()
     val txt = "hello   world\n\nİLK iğne\n"
     val () = (
@@ -90,7 +90,7 @@ fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int):<1> void = let
     val st = doc_line_start(d, line)
     val step = doc_line_extent(d, line)
     val ni = line_node_foldable(d, line)
-    val is_f = (if ige(ni, 0) then 1 else 0): int
+    val is_f = (if ige(ni, 0) then 1 else 0): CheckPassed
     val fend = (
         case+ node_ix(doc_node_count(d), ni) of
         | @{found = true, at = k} => doc_node_fold_end_at(d, k)

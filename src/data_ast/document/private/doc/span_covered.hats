@@ -1,25 +1,20 @@
-fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
+fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool = let
     prval () = doc_bounds(d)
+    val tl = doc_text_len(d)
 in
-    span_covered_from(d, 0, doc_text_len(d))
+    span_covered_from(d, 0, tl)
 end
 
-fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
-    (
-        if ieq(doc_text_len(d), 5)
-            andalso ieq(eqb(d, 0, 97), 1)
-            andalso ieq(eqb(d, 1, 98), 1)
-            andalso ieq(eqb(d, 2, 99), 1)
-            andalso ieq(eqb(d, 3, 101), 1)
-            andalso ieq(eqb(d, 4, 102), 1)
-            andalso ieq(doc_caret(d), 3)
-        then
-            1
-        else
-            0
-    )
+fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
+    ieq(doc_text_len(d), 5)
+        andalso byte_at_is(d, 0, 97)
+        andalso byte_at_is(d, 1, 98)
+        andalso byte_at_is(d, 2, 99)
+        andalso byte_at_is(d, 3, 101)
+        andalso byte_at_is(d, 4, 102)
+        andalso ieq(doc_caret(d), 3)
 
-fun selftest_delete_mid():<1> int = let
+fun selftest_delete_mid():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
@@ -27,7 +22,7 @@ fun selftest_delete_mid():<1> int = let
     val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_delete(d)
     val ok = (
-        if ieq(mid_bytes(d), 1) andalso ieq(span_covered(d), 1) then
+        if mid_bytes(d) andalso span_covered(d) then
             1
         else
             0
@@ -37,28 +32,22 @@ in
     ok
 end
 
-fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
-    (
-        if ieq(doc_text_len(d), 5)
-            andalso ieq(eqb(d, 0, 97), 1)
-            andalso ieq(eqb(d, 1, 98), 1)
-            andalso ieq(eqb(d, 2, 99), 1)
-            andalso ieq(eqb(d, 3, 100), 1)
-            andalso ieq(eqb(d, 4, 101), 1)
-            andalso ieq(doc_caret(d), 5)
-        then
-            1
-        else
-            0
-    )
+fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
+    ieq(doc_text_len(d), 5)
+        andalso byte_at_is(d, 0, 97)
+        andalso byte_at_is(d, 1, 98)
+        andalso byte_at_is(d, 2, 99)
+        andalso byte_at_is(d, 3, 100)
+        andalso byte_at_is(d, 4, 101)
+        andalso ieq(doc_caret(d), 5)
 
-fun selftest_delete_tail():<1> int = let
+fun selftest_delete_tail():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_delete(d)
     val ok = (
-        if ieq(tail_bytes(d), 1) andalso ieq(span_covered(d), 1) then
+        if tail_bytes(d) andalso span_covered(d) then
             1
         else
             0
@@ -68,27 +57,21 @@ in
     ok
 end
 
-fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
-    (
-        if ieq(doc_text_len(d), 4)
-            andalso ieq(eqb(d, 0, 97), 1)
-            andalso ieq(eqb(d, 1, 98), 1)
-            andalso ieq(eqb(d, 2, 100), 1)
-            andalso ieq(eqb(d, 3, 101), 1)
-            andalso ieq(doc_caret(d), 2)
-        then
-            1
-        else
-            0
-    )
+fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
+    ieq(doc_text_len(d), 4)
+        andalso byte_at_is(d, 0, 97)
+        andalso byte_at_is(d, 1, 98)
+        andalso byte_at_is(d, 2, 100)
+        andalso byte_at_is(d, 3, 101)
+        andalso ieq(doc_caret(d), 2)
 
-fun selftest_delete_utf():<1> int = let
+fun selftest_delete_utf():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abğde")
     val () = doc_set_caret_move(d, 2)
     val () = doc_delete(d)
     val ok = (
-        if ieq(utf_bytes(d), 1) andalso ieq(span_covered(d), 1) then
+        if utf_bytes(d) andalso span_covered(d) then
             1
         else
             0
@@ -98,28 +81,22 @@ in
     ok
 end
 
-fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
-    (
-        if ieq(doc_text_len(d), 4)
-            andalso ieq(eqb(d, 0, 97), 1)
-            andalso ieq(eqb(d, 1, 98), 1)
-            andalso ieq(eqb(d, 2, 99), 1)
-            andalso ieq(eqb(d, 3, 102), 1)
-            andalso ieq(doc_caret(d), 3)
-        then
-            1
-        else
-            0
-    )
+fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
+    ieq(doc_text_len(d), 4)
+        andalso byte_at_is(d, 0, 97)
+        andalso byte_at_is(d, 1, 98)
+        andalso byte_at_is(d, 2, 99)
+        andalso byte_at_is(d, 3, 102)
+        andalso ieq(doc_caret(d), 3)
 
-fun selftest_delete_twice():<1> int = let
+fun selftest_delete_twice():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_set_caret_move(d, 3)
     val () = doc_delete(d)
     val () = doc_delete(d)
     val ok = (
-        if ieq(twice_bytes(d), 1) andalso ieq(span_covered(d), 1) then
+        if twice_bytes(d) andalso span_covered(d) then
             1
         else
             0
@@ -180,43 +157,43 @@ fun find_kind_node_after{n,t:nat}{p:int | p >= ~1; p < DOC_NODE_MAX}(
 
 fun find_heading_by_hashes_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
-    hcount: int,
+    level: NodeAux,
     i: int(i),
     nn: int(n)
 ):<1> [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
-    else if is_heading(doc_node_kind_at(d, i)) andalso ieq(doc_node_aux_at(d, i), hcount) then
+    else if is_heading(doc_node_kind_at(d, i)) andalso doc_node_aux_at(d, i) = level then
         i
     else
-        find_heading_by_hashes_left(d, hcount, i + 1, nn)
+        find_heading_by_hashes_left(d, level, i + 1, nn)
 
 fun find_heading_by_hashes{n,t:nat}{i:nat}(
     d: !DocOf(n, t),
-    hcount: int,
+    level: NodeAux,
     i: int(i)
 ):<1> [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
     prval () = doc_bounds(d)
     val nn = doc_node_count(d)
 in
     if i <= nn then
-        find_heading_by_hashes_left(d, hcount, i, nn)
+        find_heading_by_hashes_left(d, level, i, nn)
     else
         ~1
 end
 
 (* Is node i in the table and in fold state want? A node outside the table is in no state. *)
-fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle):<1> bool =
+fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: NodeRef, want: Toggle):<1> bool =
     case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = k} => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
+    | @{found = true, at = k} => toggle_int(doc_node_collapsed_at(d, k)) = toggle_int(want)
     | @{found = false, at = _} => false
 
-fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int):<1> Option_vt(Sz) =
+fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: NodeRef):<1> Option_vt(DocPos) =
     case+ node_ix(doc_node_count(d), i) of
     | @{found = true, at = k} => Some_vt(doc_node_start_at(d, k))
     | @{found = false, at = _} => None_vt()
 
-fun selftest_check_head_preserve():<1> int = let
+fun selftest_check_head_preserve():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n### H3\nText 3\n# Next\nEnd\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -241,7 +218,7 @@ in
     if ok then 1 else 0
 end
 
-fun selftest_check_list_leaf():<1> int = let
+fun selftest_check_list_leaf():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "- Parent\n  - Child\n- Sibling Leaf\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -272,13 +249,13 @@ fun selftest_check_list_leaf():<1> int = let
             (if c_fold then 0 else if s_fold then 0 else 1)
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d)
 in
     ok
 end
 
-fun selftest_check_delimited():<1> int = let
+fun selftest_check_delimited():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "```rust\nfn main() {}\n```\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -301,21 +278,21 @@ fun selftest_check_delimited():<1> int = let
         case+ node_start_of(d, code_i) of
           ~Some_vt(v) => v
         | ~None_vt() => 0
-    ): Sz
-    val nn_all = doc_nnodes(d)
-    val first_line_hid = doc_layout_line_hidden(d, st, arith_add(st, 5), nn_all)
+    ): DocPos
+    val first_line = doc_line_of(d, st)
+    val first_line_hid = doc_is_line_hidden(d, first_line)
     val ok = (
         if fold_ok then
             (if ieq(first_line_hid, 0) then 1 else 0)
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d)
 in
     ok
 end
 
-fun selftest_check_deep_toggle():<1> int = let
+fun selftest_check_deep_toggle():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -337,31 +314,27 @@ fun selftest_check_deep_toggle():<1> int = let
             1
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d)
 in
     ok
 end
 
-fun selftest_check_edit_shift():<1> int = let
+fun selftest_check_edit_shift():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
     (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h_target = find_heading_by_hashes(d, 2, 0)
-    val off_before = (
-        case+ node_start_of(d, h_target) of
-          ~Some_vt(v) => v
-        | ~None_vt() => 0
-    ): Sz
     val () =
         if ige(h_target, 0) then
             doc_toggle(d, h_target)
         else
             ()
-    val has_before = fold_has(d, off_before)
+    (* The target's line starts at byte 18, and at 28 after ten bytes before it. *)
+    val has_before = fold_has(d, 18)
     val () = folds_apply_edit(d, 0, 0, 10)
-    val has_after_shifted = fold_has(d, arith_add(off_before, 10))
+    val has_after_shifted = fold_has(d, 28)
     val ok = (
         if not(has_before) then
             0
@@ -369,7 +342,7 @@ fun selftest_check_edit_shift():<1> int = let
             1
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d)
 in
     ok

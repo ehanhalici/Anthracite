@@ -502,11 +502,7 @@ fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> [l:nat | l < DOC
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
    search per offset. An offset before the start of `line`, or a line outside the table, is
    answered by doc_line_of itself, so the result never depends on the cursor. *)
-fun doc_line_from{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    line: int,
-    off: int
-):<1> [l:nat | l < DOC_LINE_MAX] int(l)
+fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int):<1> DocLine
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: Deadline):<!wrt> void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
@@ -554,35 +550,18 @@ fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> void
 fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> void
 fun doc_toggle_task(d: &Doc >> Doc, i: int):<1> void
 (* The end / body start offset of a foldable node: line starts or the text length, so naturals. *)
-fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> [e:nat] int(e)
-fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(
-    d: !DocOf(n, t),
-    i: int(i)
-):<1> [e:nat] int(e)
+fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
+fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
 (* Unfolds every collapsed fold whose body holds the byte offset off. *)
 fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void
-fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> bool
-fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void
-fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void
+fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> bool
+fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
+fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [c:nat] int(c)
 (* 1 when the line is hidden by a fold, else 0. *)
 fun doc_is_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> [h:nat | h <= 1] int(h)
-(* The index of the fold region owned by the line, or ~1 when it owns none. *)
-fun doc_line_region{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> NodeRef
-fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [c:nat | c <= SZ_MAX] int(c)
-
-(* A fold region record: the owner line, the end line, the byte offset of the
-   owner and the kind. *)
-typedef DocRegion = @{
-    owner = int,
-    fend = int,
-    offset = int,
-    kind = int
-}
-
-(* The record idx, or None when the table holds no such record: the caller owns
-   the miss. *)
-fun doc_region_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int):<1> Option_vt(DocRegion)
+(* The number of fold regions of the document. *)
+fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Sz
 fun folds_apply_edit{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     at: Sz,
@@ -659,66 +638,68 @@ fun readable_col_x(pane: Px, avail: Px, lh: PxNat):<1> PxSum
    (core_runtime/selftest.dats), in the order of the lines: the node kinds found in the sample
    Markdown (three lines), the layout, the history, the deletes and the folding model. Each value
    is 1 when its check passed, else 0 (span, y0 and y are measured). *)
+typedef CheckPassed = [p:nat | p <= 1] int(p)
+
 typedef DocSelftestKindsA = @{
-    gap = int,
-    h = int,
-    li = int,
-    task = int,
-    code = int
+    gap = CheckPassed,
+    h = CheckPassed,
+    li = CheckPassed,
+    task = CheckPassed,
+    code = CheckPassed
 }
 
 typedef DocSelftestKindsB = @{
-    table = int,
-    quote = int,
-    wiki = int,
-    img = int,
-    tag = int
+    table = CheckPassed,
+    quote = CheckPassed,
+    wiki = CheckPassed,
+    img = CheckPassed,
+    tag = CheckPassed
 }
 
 typedef DocSelftestKindsC = @{
-    high = int,
-    math = int,
-    mathb = int,
-    fndef = int,
-    fm = int
+    high = CheckPassed,
+    math = CheckPassed,
+    mathb = CheckPassed,
+    fndef = CheckPassed,
+    fm = CheckPassed
 }
 
 typedef DocSelftestLayout = @{
     span = Sz,
-    inc = int,
-    folded = int,
-    y0 = int,
-    y = int,
-    col = int,
-    tl = int
+    inc = CheckPassed,
+    folded = CheckPassed,
+    y0 = [h:nat] int(h),
+    y = [h:nat] int(h),
+    col = CheckPassed,
+    tl = CheckPassed
 }
 
 typedef DocSelftestHistory = @{
-    undo = int,
-    redo = int,
-    wrap = int,
-    nav = int,
-    ml_undo = int
+    undo = CheckPassed,
+    redo = CheckPassed,
+    wrap = CheckPassed,
+    nav = CheckPassed,
+    ml_undo = CheckPassed
 }
 
 typedef DocSelftestDelete = @{
-    mid = int,
-    tail = int,
-    utf = int,
-    twice = int
+    mid = CheckPassed,
+    tail = CheckPassed,
+    utf = CheckPassed,
+    twice = CheckPassed
 }
 
 typedef DocSelftestFolding = @{
-    preserve = int,
-    leaf = int,
-    delim = int,
-    deep = int,
-    shift = int
+    preserve = CheckPassed,
+    leaf = CheckPassed,
+    delim = CheckPassed,
+    deep = CheckPassed,
+    shift = CheckPassed
 }
 
 (* passed: 1 when every check passed, else 0. *)
 typedef DocSelftest = @{
-    passed = [r:nat | r <= 1] int(r),
+    passed = CheckPassed,
     kinds_a = DocSelftestKindsA,
     kinds_b = DocSelftestKindsB,
     kinds_c = DocSelftestKindsC,

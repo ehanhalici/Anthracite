@@ -3,13 +3,16 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 
+(* The state of the fuzz generator: a number below 2^31. *)
+typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
+
 (* A finding of the AST self test, kept for the shell to print: a golden dump that differed (the
    dump got, the dump wanted, the verifier's count), a fuzz run whose reparse differed (the
    generator state and the step) or a fuzz run refused for its negative step count (the count). *)
 datavtype AstFinding =
-    | AstGoldenMissed of (Buf, string, int)
-    | AstFuzzMissed of (int, int)
-    | AstFuzzStepsRejected of int
+    | AstGoldenMissed of (Buf, string, [v:nat | v <= 8] int(v))
+    | {k:nat} AstFuzzMissed of (FuzzState, int(k))
+    | {s:int | s < 0} AstFuzzStepsRejected of int(s)
 
 (* A list of findings: a run collects them latest first and ast_selftest returns them earliest
    first. *)
@@ -25,11 +28,7 @@ fun ast_findings_in_order{n:nat}(f: AstFindingsOf(n)):<> AstFindingsOf(n)
 fun ast_expect(src: string, want: string, findings: &AstFindings >> _):<1> bool
 (* The seed is a number below 2^31 (0 runs as 12345); a negative step count is rejected visibly (an
    AstFuzzStepsRejected finding) and the run reports false. *)
-fun ast_fuzz{s:int}(
-    seed: [n:nat | n <= I32_MAX] int(n),
-    steps: int(s),
-    findings: &AstFindings >> _
-):<1> bool
+fun ast_fuzz{s:int}(seed: FuzzState, steps: int(s), findings: &AstFindings >> _):<1> bool
 
 (* passed: 1 when every check passed, else 0; findings: the failed checks and the refused fuzz run,
    the earliest first. *)

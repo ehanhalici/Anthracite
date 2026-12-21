@@ -8,15 +8,9 @@ fun doc_layout_ast_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line_height: PxSumN
 fun doc_layout_ast_prepare_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line_height: PxSumNat,
-    first: int,
+    first: DocLine,
     last: DocLine
 ):<1> void
-fun doc_layout_line_hidden{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    start: int,
-    stop: int,
-    node_count: int
-):<1> [h:nat | h <= 1] int(h)
 (* The stores of the layout, in document coordinates. *)
 fun doc_layout_store_line_px{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

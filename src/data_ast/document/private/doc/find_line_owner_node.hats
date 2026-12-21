@@ -1,116 +1,87 @@
-(* Nodes are visited in order from cursor: i walks toward n, so n - i is the
+(* How well a node owns its line: 0 for one that never does. *)
+typedef BlockRank = [r:nat | r <= 4] int(r)
+
+(* The node that owns the line, or best when no node from the cursor on ranks above best_r. Nodes
+   are visited in order from the cursor: i walks toward n, so n - i is the
    metric. The cursor ends at the first node that was not consumed. lcur is the line of the
    last visited node start (a forward line cursor, doc_line_from). *)
-fun find_line_owner_node_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
+fun find_line_owner_node{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
-    line: int,
-    cursor: &int >> _,
-    lcur: &int >> _,
+    line: Sz,
+    cursor: &natLte(n) >> _,
+    lcur: &DocLine >> _,
     i: int(i),
     nn: int(n),
-    best_i: int,
-    best_r: int
-):<1> int =
+    best: NodeRefOf(n),
+    best_r: BlockRank
+):<1> NodeRefOf(n) =
     if i >= nn then let
         val () = cursor := i
     in
-        best_i
+        best
     end else let
         val () = performance_note(PERF_FOLD_NODE_VISITS, 1)
-        val st = doc_node_start_at(d, i)
-        val l = doc_line_from(d, lcur, st)
+        val l = doc_line_from(d, lcur, doc_node_start_at(d, i))
         val () = lcur := l
     in
-        if igt(l, line) then let
+        if l > line then let
             val () = cursor := i
         in
-            best_i
-        end else let
-            val rank =
-                if ieq(l, line) then
-                    node_block_rank(doc_node_kind_at(d, i))
-                else
-                    0
-            val better = igt(rank, best_r)
+            best
+        end else if l < line then
+            find_line_owner_node(d, line, cursor, lcur, i + 1, nn, best, best_r)
+        else let
+            val rank = node_block_rank(doc_node_kind_at(d, i))
         in
-            find_line_owner_node_scan(
-                d,
-                line,
-                cursor,
-                lcur,
-                i + 1,
-                nn,
-                if better then i else best_i,
-                if better then rank else best_r
-            )
+            if rank > best_r then
+                find_line_owner_node(d, line, cursor, lcur, i + 1, nn, i, rank)
+            else
+                find_line_owner_node(d, line, cursor, lcur, i + 1, nn, best, best_r)
         end
     end
 
-fun find_line_owner_node{n,t:nat}(
-    d: !DocOf(n, t),
-    line: int,
-    cursor: &int >> _,
-    lcur: &int >> _,
-    nn: int(n),
-    best_i: int,
-    best_r: int
-):<1> int = let
-    prval () = doc_bounds(d)
-    val [i:int] i = airlock_int(cursor)
-in
-    if i < 0 then
-        best_i
-    else if i <= nn then
-        find_line_owner_node_scan(d, line, cursor, lcur, i, nn, best_i, best_r)
-    else
-        best_i
-end
+(* The node (none: no node owns the line) is foldable, and folded when its offset is. *)
+fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: DocPos, node: NodeRefOf(n)):<1> void =
+    if node >= 0 then let
+        val folded = fold_has(d, off)
+        var row = node_get(d, node)
+        val () = row.foldable := 1
+        val () = row.collapsed := (if folded then 1 else 0)
+    in
+        node_set(d, node, row)
+    end else
+        ()
 
-fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n)):<1> void =
-    case+ node_ix(nn, ni) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = k} => let
-            val folded = fold_has(d, off)
-            var row = node_get(d, k)
-            val () = row.foldable := 1
-            val () = row.collapsed := (if folded then 1 else 0)
-        in
-            node_set(d, k, row)
-        end
-
-(* The region rows [nr - k, nr) are left: k, the rows left, is the measure, and the row index
-   nr - k is a natural below nr. *)
-fun stamp_regions{n,t:nat}{k,nr:nat | k <= nr} .<k>. (
+(* The regions [i, nr) stamp their nodes; regions of one line share its node. *)
+fun stamp_regions{n,t:nat | n <= DOC_NODE_MAX}{i,nr:nat | i <= nr; nr <= FR_RECORDS_MAX} .<nr-i>. (
     d: !DocOf(n, t),
-    k: int(k),
+    regions: !FoldTableOf(nr),
     nreg: int(nr),
+    i: int(i),
     nn: int(n),
-    cursor: &int >> _,
-    lcur: &int >> _,
-    last_line: int,
-    last_node: int
+    cursor: &natLte(n) >> _,
+    lcur: &DocLine >> _,
+    last_line: [l:int | ~1 <= l; l <= SZ_MAX] int(l),
+    last_node: NodeRefOf(n)
 ):<1> void =
-    if k > 0 then (
-        case+ doc_region_row(d, arith_sub(nreg, k)) of
-        | ~Some_vt(row) => let
-                val owner = row.owner
-                val node =
-                    if ieq(owner, last_line) then
-                        last_node
-                    else
-                        find_line_owner_node(d, owner, cursor, lcur, nn, ~1, 0)
-                val () = stamp_one_region_node(d, row.offset, node, nn)
-            in
-                stamp_regions(d, arith_sub(k, 1), nreg, nn, cursor, lcur, owner, node)
-            end
-        | ~None_vt() => ()
-    ) else
+    if i < nreg then let
+        val row = fold_region_at(regions, i)
+        val node = (
+            if row.owner = last_line then
+                last_node
+            else
+                find_line_owner_node(d, row.owner, cursor, lcur, cursor, nn, ~1, 0)
+        ): NodeRefOf(n)
+        val () = stamp_one_region_node(d, row.offset, node)
+    in
+        stamp_regions(d, regions, nreg, i + 1, nn, cursor, lcur, row.owner, node)
+    end else
         ()
 
 fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
-    line: int
+    line: DocLine
 ):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
@@ -127,7 +98,7 @@ fun sync_nodes_hidden_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. 
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
-    line: int
+    line: DocLine
 ):<1> void =
     if i >= nn then
         ()
@@ -153,20 +124,20 @@ fun fold_rejections_report{k:nat} .<k>. (r: FoldRejectionsOf(k)):<1> void =
             fold_rejections_report(rest)
         end
 
-implement doc_compute_foldability(d) = let
+implement doc_compute_foldability{n,t}(d) = let
     val () = performance_note(PERF_FOLD_PREPARES, 1)
     var r = doc_take_regions(d)
     var h = doc_take_hidden(d)
-    val @{count = nreg, rejected = rejected} = fold_region_build(d, r)
-    val () = fold_rejections_report(rejected)
+    val () = fold_rejections_report(fold_region_build(d, r))
     val () = fold_regions_compute_hidden(d, r, h)
-    val () = doc_put_regions(d, r)
     val () = doc_put_hidden(d, h)
     val nn = doc_node_count(d)
-    var cursor: int = 0
-    var lcur: int = 0
+    var cursor: natLte(n) = 0
+    var lcur: DocLine = 0
     val () = clear_folds_left(d, nn, 0)
-    val () = stamp_regions(d, nreg, nreg, nn, cursor, lcur, ~1, ~1)
+    val nreg = fold_region_count(r)
+    val () = stamp_regions(d, r, nreg, 0, nn, cursor, lcur, ~1, ~1)
+    val () = doc_put_regions(d, r)
     val () = sync_nodes_hidden_left(d, 0, nn, 0)
 in
     d_fold_stamp(d)
@@ -211,7 +182,7 @@ fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     lh: PxSumNat,
-    line: int
+    line: DocLine
 ):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
@@ -233,7 +204,7 @@ fun apply_nodes_vis_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     i: int(i),
     nn: int(n),
     lh: PxSumNat,
-    line: int
+    line: DocLine
 ):<1> void =
     if i >= nn then
         ()
@@ -263,16 +234,16 @@ fun apply_nodes_vis_in{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     lh: PxSumNat,
     from: int,
     upto: int,
-    line: int
+    line: DocLine
 ):<1> void =
     if i >= nn then
         ()
     else let
         val st = doc_node_start_at(d, i)
     in
-        if ige(st, upto) then
+        if st >= upto then
             ()
-        else if ilt(st, from) then
+        else if st < from then
             apply_nodes_vis_in(d, i + 1, nn, lh, from, upto, line)
         else let
             val here = doc_line_from(d, line, st)
@@ -296,10 +267,4 @@ implement doc_layout_ast_prepare_lines(d, line_height, first, last) = let
             doc_text_len(d)
 in
     apply_nodes_vis_in(d, 0, doc_node_count(d), line_height, from, upto, first)
-end
-
-implement doc_layout_line_hidden(d, start, stop, node_count) = let
-    val line = doc_line_of(d, start)
-in
-    doc_is_line_hidden(d, line)
 end

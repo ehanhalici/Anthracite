@@ -39,20 +39,21 @@ implement fold_add(d, off) =
                 fold@(d)
             end
 
-fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Buf =
+(* The regions leave the document (doc_put_regions brings them back): an empty table stays. *)
+fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> FoldTable =
     case+ d of
     | @DOC(s) => let
             val b = s.regions
-            val () = s.regions := buf_make(DOC_TAKE_REGIONS_BUFFER_INITIAL_BYTES)
+            val () = s.regions := fold_table_make(0)
         in
             fold@(d);
             b
         end
 
-fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
+fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: FoldTable):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = buf_free(s.regions)
+            val () = fold_table_free(s.regions)
             val () = s.regions := b
         in
             fold@(d)
@@ -100,13 +101,19 @@ implement doc_is_line_hidden(d, line) =
             h
         end
 
-implement doc_line_region(d, line) =
+(* The fold region the line owns, or None when it owns none. *)
+fun doc_region_on_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine):<1> Option_vt(DocRegion) =
     case+ d of
     | @DOC(s) => let
-            val idx = fold_region_of_line(s.regions, line)
+            val i = fold_region_of_line(s.regions, line)
         in
-            fold@(d);
-            idx
+            if i >= 0 then let
+                val row = fold_region_at(s.regions, i)
+            in
+                fold@(d);
+                Some_vt(row)
+            end else
+                (fold@(d); None_vt())
         end
 
 implement doc_region_count(d) =
@@ -116,15 +123,6 @@ implement doc_region_count(d) =
         in
             fold@(d);
             n
-        end
-
-implement doc_region_row(d, idx) =
-    case+ d of
-    | @DOC(s) => let
-            val r = fold_region_row(s.regions, idx)
-        in
-            fold@(d);
-            r
         end
 
 fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =

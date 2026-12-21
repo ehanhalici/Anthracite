@@ -24,19 +24,21 @@ fun verify(text: string, body_lines: int, end_line: int): int = let
         | ~StrlenTooLong() => ()
     )
     val () = ast_parse_all(d)
-    var regions: Buf = buf_make(1)
-    val @{count = count, rejected = rejected} = fold_region_build(d, regions)
-    val () = fold_rejections_free(rejected)
+    var regions: FoldTable = fold_table_make(1)
+    val () = fold_rejections_free(fold_region_build(d, regions))
+    val count = fold_region_count(regions)
     val boundary =
         if igt(body_lines, 0) then (
-            case+ fold_region_row(regions, 0) of
-            | ~Some_vt(row) =>
-                ieq(count, 1) andalso ieq(row.owner, 0) andalso ieq(row.fend, end_line)
-            | ~None_vt() => false
+            if count = 1 then let
+                val row = fold_region_at(regions, 0)
+            in
+                ieq(row.owner, 0) andalso ieq(row.fend, end_line)
+            end else
+                false
         ) else
-            ieq(count, 0)
+            count = 0
     val ok = boundary andalso node0_is_callout(d) andalso ieq(ast_verify(d), 0)
-    val () = buf_free(regions)
+    val () = fold_table_free(regions)
     val () = doc_free(d)
 in
     if ok andalso ieq(before, mem_live()) then

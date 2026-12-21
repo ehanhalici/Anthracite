@@ -5,31 +5,52 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 
+(* What a region folds: an indented block, a heading's section or a delimited block. *)
 macdef FR_PLAIN = 0
 macdef FR_HEADING = 1
 macdef FR_DELIMITED = 2
 
-macdef BYTES_PER_WORD = 4
-macdef FR_OWNER = 0
-macdef FR_END = 1
-macdef FR_OFFSET = 2
-macdef FR_KIND = 3
-macdef FR_ENTRY_WORDS = 4
-macdef FR_ENTRY_BYTES = FR_ENTRY_WORDS * BYTES_PER_WORD
+typedef RegionKind = [k:nat | k <= 2] int(k)
+
+(* A fold region: the owner line o, which stays visible, the line e after the last one it hides
+   (at least one), the byte offset of the owner's start and the kind. *)
+typedef DocRegion = [o,e:nat | o + 1 < e; e <= SZ_MAX] @{
+    owner = int(o),
+    fend = int(e),
+    offset = DocPos,
+    kind = RegionKind
+}
+
+(* The most records a table holds: their 16 bytes each stay a size. *)
+stadef FR_RECORDS_MAX = 67108863
+
+macdef FR_RECORDS_MAX_VALUE = 67108863
+
+(* The regions of a document: n records in room for c, sorted by owner once built. *)
+datavtype FoldTableOf(int) =
+    | {n,c:nat | n <= c; c <= FR_RECORDS_MAX}{l:addr} FoldTableOf(n) of (
+          arrayptr(DocRegion, l, c),
+          int(c),
+          int(n)
+      )
+
+vtypedef FoldTable = [n:nat] FoldTableOf(n)
+
+(* An empty table with room for c records. *)
+fun fold_table_make{c:nat | c <= FR_RECORDS_MAX}(room: int(c)):<1> FoldTableOf(0)
+fun fold_table_free{n:nat}(regions: FoldTableOf(n)):<1> void
 
 (* A size the fold tables do not hold, met by the build (which keeps what it has): the text
-   bytes, the line count, the owner line of a region past the table, the line of a frame past
-   the scan stack. *)
+   bytes, the owner line of a region past the table, the line of a frame past the scan stack. *)
 datatype FoldReason =
     | FoldTextTooLarge
-    | FoldTooManyLines
     | FoldTooManyRegions
     | FoldTooManyFrames
 
 (* A list of rejections: the build collects them latest first and returns them earliest first. *)
 datavtype FoldRejectionsOf(int) =
     | FoldReasonsEnd(0)
-    | {n:nat} FoldReasonsMore(n + 1) of (FoldReason, int, FoldRejectionsOf(n))
+    | {n:nat} FoldReasonsMore(n + 1) of (FoldReason, Sz, FoldRejectionsOf(n))
 
 vtypedef FoldRejections = [n:nat] FoldRejectionsOf(n)
 
@@ -42,28 +63,20 @@ fun fold_rejections_in_order{n:nat}(r: FoldRejectionsOf(n)):<> FoldRejectionsOf(
 (* Rejections a caller does not report (the fold tests count records only). *)
 fun fold_rejections_free{n:nat}(r: FoldRejectionsOf(n)):<> void
 
-(* The records built and the sizes rejected on the way. *)
-vtypedef FoldBuilt = @{
-    count = [n:nat | n <= SZ_MAX] int(n),
-    rejected = FoldRejections
-}
+(* The regions of the document, in place of the ones the table held; the result is what the build
+   rejected on the way. *)
+fun fold_region_build{nD1,tD1:nat}(d: !DocOf(nD1, tD1), regions: &FoldTable >> _):<1> FoldRejections
+fun fold_region_count{n:nat}(regions: !FoldTableOf(n)):<> [n <= FR_RECORDS_MAX] int(n)
+fun fold_region_at{n:nat}{i:nat | i < n}(regions: !FoldTableOf(n), i: int(i)):<!ntm> DocRegion
+(* The first region the line owns, or ~1 when it owns none. *)
+fun fold_region_of_line{n:nat}(
+    regions: !FoldTableOf(n),
+    line: Sz
+):<1> [r:int | ~1 <= r; r < n] int(r)
 
-fun fold_region_build{nD1,tD1:nat}(d: !DocOf(nD1, tD1), regions: &Buf >> _):<1> FoldBuilt
-(* The number of records of the table (a negative table length is rejected visibly and reads as empty). *)
-fun fold_region_count(regions: !Buf):<> [n:nat | n <= SZ_MAX] int(n)
-(* The record idx (parsed once against the table's length), or None when the
-   table holds no such record: the caller owns the miss. fold_region_of_line
-   and fold_region_find_by_offset return ~1 when no record matches (callers test it). *)
-fun fold_region_row(regions: &Buf >> _, idx: int):<!ntm> Option_vt(DocRegion)
-fun fold_region_of_line(regions: &Buf >> _, line: int):<1> [r:int | r >= ~1; r < SZ_MAX] int(r)
-fun fold_region_find_by_offset(
-    regions: &Buf >> _,
-    off: int
-):<1> [r:int | r >= ~1; r < SZ_MAX] int(r)
-
-fun fold_regions_compute_hidden{nD1,tD1:nat}(
+fun fold_regions_compute_hidden{nD1,tD1:nat}{n:nat}(
     d: !DocOf(nD1, tD1),
-    regions: &Buf >> _,
+    regions: !FoldTableOf(n),
     hidden: &Buf >> _
 ):<1> void
 (* 0 or 1; a line outside the table is not hidden (0). *)

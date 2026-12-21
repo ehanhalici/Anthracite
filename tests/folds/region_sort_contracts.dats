@@ -4,201 +4,148 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "mem_array.hats"
+staload "foundation/arith.sats"
+staload "data_ast/document/doc.sats"
 staload "data_ast/folding/fold_region.sats"
+#include "data_ast/folding/private/fold_region/fold_table.hats"
 #include "data_ast/folding/private/fold_region/regions_merge_sort.hats"
 
-macdef TERNARY_CASE_COUNT = 6561 (* Every eight-owner sequence over {-1,0,1}. *)
-macdef SIGNED_OWNER_MAX = 2147483647
-macdef SIGNED_OWNER_MIN = ~2147483647 - 1
+macdef TERNARY_CASE_COUNT = 6561 (* Every eight-owner sequence over {0,1,2}. *)
+macdef OWNER_LAST = 1073741821 (* The last owner a region may have. *)
 
-fun owner_fixture(index: int, count: int, code: int): int =
-    if ieq(code, ~2) then (
-        if ieq(index % 2, 0) then
-            SIGNED_OWNER_MAX
-        else
-            SIGNED_OWNER_MIN
-    ) else if ilt(code, 0) then
-        (count - index)
-    else
-        ((code % 3) - 1)
+typedef OwnerLine = [o:nat | o + 2 <= SZ_MAX] int(o)
 
-(* Record i occupies FR_ENTRY_WORDS words; the guard 16*i+16 <= capacity proves all four fields. *)
-fun fill{c,n,i:nat | 16 * (n + i) <= c} .<n>. (
-    left: int(n),
-    b: !BufN(c),
-    index: int(i),
-    count: int,
-    code: int
+(* How the owners of a case follow each other. *)
+datatype Owners =
+    | OwnersExtreme
+    | OwnersFalling
+    | OwnersTernary (* the base-3 digits of the case's code, the first record's lowest *)
+
+fn owner_fixture{i,n:nat | i < n; n <= FR_RECORDS_MAX}(
+    i: int(i),
+    n: int(n),
+    owners: Owners,
+    code: Nat
+): OwnerLine =
+    case+ owners of
+    | OwnersExtreme() => if arith_nmod(i, 2) = 0 then OWNER_LAST else 0
+    | OwnersFalling() => n - i
+    | OwnersTernary() => arith_nmod(code, 3)
+
+(* Record i keeps i in its offset and i % 3 in its kind; its end follows its owner. *)
+fn region_blank():<> DocRegion = @{owner = 0, fend = 2, offset = 0, kind = 0}
+
+fun fill{l:addr}{n,i:nat | i <= n; n <= FR_RECORDS_MAX} .<n-i>. (
+    rows: !arrayptr(DocRegion, l, n),
+    n: int(n),
+    i: int(i),
+    owners: Owners,
+    code: Nat
 ): void =
-    if left > 0 then let
-        val owner = owner_fixture(index, count, code)
-        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_OWNER, owner)
-        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_END, index + 1)
-        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_OFFSET, index)
-        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_KIND, index % 3)
+    if i < n then let
+        val owner = owner_fixture(i, n, owners, code)
+        val row: DocRegion = @{
+            owner = owner,
+            fend = arith_add(owner, 2),
+            offset = i,
+            kind = arith_nmod(i, 3)
+        }
+        val () = arrayptr_set_at_gint<DocRegion>(rows, i, row)
     in
-        fill(left - 1, b, index + 1, count, if ilt(code, 0) then code else (code / 3))
+        fill(rows, n, i + 1, owners, arith_ndiv(code, 3))
     end else
         ()
 
-fun ordered{c,i:nat | 16 * i + 16 <= c}(
-    b: !BufN(c),
-    index: int(i),
-    owner: int,
-    identity: int
-): bool =
-    if index = 0 then
+fun ordered{n,i:nat | i < n}(regions: !FoldTableOf(n), i: int(i), row: DocRegion): bool =
+    if i = 0 then
         true
     else let
-        val previous = bufn_get32(b, FR_ENTRY_WORDS * (index - 1) + FR_OWNER)
+        val previous = fold_region_at(regions, i - 1)
     in
-        ilt(previous, owner)
-            orelse (ieq(previous, owner)
-                andalso ilt(bufn_get32(b, FR_ENTRY_WORDS * (index - 1) + FR_OFFSET), identity))
+        previous.owner < row.owner
+            orelse (previous.owner = row.owner andalso previous.offset < row.offset)
     end
 
-(* The record carries a distinct source identity whose original owner and derived fields match;
-   the identity read from the data is range-checked against the two side tables before use. *)
-fun record_ok{c,o,s,i:nat | 16 * i + 16 <= c}(
-    b: !BufN(c),
-    original: !BufN(o),
-    seen: !BufN(s),
-    index: int(i),
-    identity: int,
-    owner: int,
-    count: int
+(* The record carries the index it had: one never seen before, whose record in the original has the
+   same fields. *)
+fun record_ok{l,k:addr}{n:nat}(
+    original: !arrayptr(DocRegion, l, n),
+    seen: !arrayptr(bool, k, n),
+    n: int(n),
+    row: DocRegion
 ): bool = let
-    val [id:int] ident = airlock_int(identity)
+    val source = row.offset
 in
-    if ident >= 0 then (
-        if ident < bufn_capacity(seen) then let
-            val fresh = ieq(bufn_get(seen, ident), 0)
-            val () = bufn_set(seen, ident, 1)
-            val source =
-                if 16 * ident + 4 <= bufn_capacity(original) then
-                    ieq(owner, bufn_get32(original, FR_ENTRY_WORDS * ident))
-                else
-                    false
-        in
-            ilt(ident, count)
-                andalso fresh
-                andalso source
-                andalso ieq(bufn_get32(b, FR_ENTRY_WORDS * index + FR_END), ident + 1)
-                andalso ieq(bufn_get32(b, FR_ENTRY_WORDS * index + FR_KIND), ident % 3)
-        end else
-            false
-    ) else
+    if source < n then let
+        val fresh = not(arrayptr_get_at_gint<bool>(seen, source))
+        val () = arrayptr_set_at_gint<bool>(seen, source, true)
+        val was = arrayptr_get_at_gint<DocRegion>(original, source)
+    in
+        fresh andalso row.owner = was.owner andalso row.fend = was.fend andalso row.kind = was.kind
+    end else
         false
 end
 
-fun verify{c,o,s,n,i:nat} .<n>. (
-    left: int(n),
-    b: !BufN(c),
-    original: !BufN(o),
-    seen: !BufN(s),
-    index: int(i),
-    count: int,
+fun verify{l,k:addr}{n,i:nat | i <= n; n <= FR_RECORDS_MAX} .<n-i>. (
+    regions: !FoldTableOf(n),
+    original: !arrayptr(DocRegion, l, n),
+    seen: !arrayptr(bool, k, n),
+    n: int(n),
+    i: int(i),
     errors: Nat
 ): Nat =
-    if left > 0 then (
-        if 16 * index + 16 <= bufn_capacity(b) then let
-            val owner = bufn_get32(b, FR_ENTRY_WORDS * index + FR_OWNER)
-            val identity = bufn_get32(b, FR_ENTRY_WORDS * index + FR_OFFSET)
-            val sorted = ordered(b, index, owner, identity)
-            val record = record_ok(b, original, seen, index, identity, owner, count)
-            val error: Nat = test_miss(sorted andalso record)
-        in
-            verify(left - 1, b, original, seen, index + 1, count, errors + error)
-        end else
-            verify(left - 1, b, original, seen, index + 1, count, errors + 1)
-    ) else
+    if i < n then let
+        val row = fold_region_at(regions, i)
+        val sorted = ordered(regions, i, row)
+        val record = record_ok(original, seen, n, row)
+        val error: Nat = test_miss(sorted andalso record)
+    in
+        verify(regions, original, seen, n, i + 1, errors + error)
+    end else
         errors
 
-fun verify_checked{c,o,s:nat}(
-    count: int,
-    b: !BufN(c),
-    original: !BufN(o),
-    seen: !BufN(s)
-): Nat = let
-    val n = airlock_int(count)
-in
-    if n >= 0 then
-        verify(n, b, original, seen, 0, count, 0)
-    else
-        1
-end
-
-(* As many bytes as both capacities hold, from the start of src to the start of dst. *)
-fun copy_capacity{n,m:nat}(dst: !BufN(n), src: !BufN(m)): void =
-    if bufn_capacity(dst) <= bufn_capacity(src) then
-        bufn_copy(dst, 0, src, 0, bufn_capacity(dst))
-    else
-        bufn_copy(dst, 0, src, 0, bufn_capacity(src))
-
-fun check_sorted(b: &Buf >> _, count: int): Nat = let
-    val size = buf_len(b)
-    val original = buf_make(size)
-    val bs = buf_index_open(b)
-    and os = buf_index_open(original)
-    val () = copy_capacity(os, bs)
-    val () = b := buf_index_close(bs)
-    val () = regions_sort_in_place(b)
-    val seen = buf_make(airlock_int(count))
-    val bi = buf_index_open(b)
-    and si = buf_index_open(seen)
-    val errors: Nat = verify_checked(count, bi, os, si)
-    val () = bufn_free(si)
-    val () = bufn_free(os)
-    val () = b := buf_index_close(bi)
-in
-    errors
-end
-
-fun run_case(count: int, code: int): Nat = let
+fun run_case{n:nat | n <= FR_RECORDS_MAX}(count: int(n), owners: Owners, code: Nat): Nat = let
     val before = mem_live()
-    val [n:int] cnt = airlock_int(count)
-    val errors = (
-        if cnt >= 1 then let
-            val bn = bufn_make(16 * cnt)
-            val () = bufn_set_len(bn, 16 * cnt)
-            val () = fill(cnt, bn, 0, count, code)
-            var b: Buf = buf_index_close(bn)
-            val errors: Nat = check_sorted(b, count)
-            val () = buf_free(b)
-        in
-            errors
-        end else let
-            var b: Buf = buf_make(0)
-            val () = buf_clear(b)
-            val errors: Nat = check_sorted(b, count)
-            val () = buf_free(b)
-        in
-            errors
-        end
-    ): Nat
+    val rows = mem_array_make_elt<DocRegion>(i2sz(count), region_blank())
+    val () = fill(rows, count, 0, owners, code)
+    val original = mem_array_make_elt<DocRegion>(i2sz(count), region_blank())
+    val () = fill(original, count, 0, owners, code)
+    val seen = mem_array_make_elt<bool>(i2sz(count), false)
+    val regions = FoldTableOf(rows, count, count)
+    val () = regions_sort(regions)
+    val errors: Nat = verify(regions, original, seen, count, 0, 0)
+    val () = fold_table_free(regions)
+    val () = mem_array_free(original, i2sz(count))
+    val () = mem_array_free(seen, i2sz(count))
     val leak = test_miss(ieq(before, mem_live()))
 in
     errors + leak
 end
 
-fun exhaustive{n:nat} .<n>. (left: int(n), code: int, acc: Nat): Nat =
+fun exhaustive{n:nat} .<n>. (left: int(n), code: Nat, acc: Nat): Nat =
     if left > 0 then
-        exhaustive(left - 1, code + 1, acc + run_case(8, code))
+        exhaustive(left - 1, code + 1, acc + run_case(8, OwnersTernary, code))
     else
         acc
 
-fun growth{n:nat} .<n>. (left: int(n), count: int, acc: Nat): Nat =
+fun growth{n:nat}{c:nat | c <= FR_RECORDS_MAX} .<n>. (left: int(n), count: int(c), acc: Nat): Nat =
     if left > 0 then let
-        val errors: Nat = run_case(count, ~1)
+        val errors: Nat = run_case(count, OwnersFalling, 0)
         val () = println!("event=region_sort count=", count, " errors=", errors)
     in
-        growth(left - 1, count * 2, acc + errors)
+        if count <= 33554431 then
+            growth(left - 1, count * 2, acc + errors)
+        else
+            acc + errors
     end else
         acc
 
 implement main0() = let
-    val small: Nat = run_case(0, 0) + run_case(1, 0) + run_case(8, ~2)
+    val small: Nat =
+        run_case(0, OwnersTernary, 0)
+            + run_case(1, OwnersTernary, 0)
+            + run_case(8, OwnersExtreme, 0)
     val errors: Nat = small + exhaustive(TERNARY_CASE_COUNT, 0, 0) + growth(17, 1, 0)
     val () = println!("event=region_sort_contracts errors=", errors)
 in

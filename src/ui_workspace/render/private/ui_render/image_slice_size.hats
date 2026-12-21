@@ -251,10 +251,13 @@ fn embedded_target{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
     anchor: !Buf
-):<1> AnchorTarget =
+):<1> AnchorTarget = let
+    prval () = doc_bounds(d)
+in
     case+ scope of
     | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
     | EmbedAnchored() => doc_resolve_anchor(d, anchor)
+end
 
 (* The line of the last byte of [start, finish), or of start when that is empty. *)
 fn target_last_line{nD1,tD1:nat}{s,f:nat}(

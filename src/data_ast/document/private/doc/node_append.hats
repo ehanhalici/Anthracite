@@ -99,7 +99,8 @@ implement doc_node_close(d, i, en, cs, ce) =
 fun parse_state_clear{n,t:nat}(d: !DocOf(n, t)):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = buf_clear(s.anchors)
+            val () = anchor_index_free(s.anchors)
+            val () = s.anchors := AnchorsUnbuilt()
             val () = s.parse_generation := counter_next(s.parse_generation)
             val () = s.parse_status := ParseOk
             val () = s.span_from := 0
@@ -361,18 +362,14 @@ end
 implement doc_node_fold_end_at(d, i) = let
     val st = doc_node_start_at(d, i)
     val line = doc_line_of(d, st)
-    val reg = doc_line_region(d, line)
 in
-    if reg < 0 then
-        0
-    else
-        case+ doc_region_row(d, reg) of
-        | ~Some_vt(row) =>
-            if ilt(row.fend, doc_nlines(d)) then
-                doc_line_start(d, row.fend)
-            else
-                doc_text_len(d)
-        | ~None_vt() => 0
+    case+ doc_region_on_line(d, line) of
+    | ~Some_vt(row) =>
+        if row.fend < doc_nlines(d) then
+            doc_line_start(d, row.fend)
+        else
+            doc_text_len(d)
+    | ~None_vt() => 0
 end
 
 (* Newlines in [p, en), p < en, added to lines: the bytes read are below en <= t, and the bytes
@@ -442,7 +439,7 @@ fun clear_folds_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
         clear_folds_left(d, nn, i + 1)
     end
 
-fun node_block_rank(k: NodeKind):<1> int =
+fun node_block_rank(k: NodeKind):<1> [r:nat | r <= 4] int(r) =
     if is_heading(k) then
         4
     else if is_delimited_block(k) then

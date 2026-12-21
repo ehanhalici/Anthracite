@@ -17,11 +17,13 @@ macdef TAB_WIDTH_SPACES = 4
 macdef MAX_HEADING_LEVEL = 6
 macdef INITIAL_BUF_BYTES = 16
 macdef INITIAL_STACK_FRAMES = 16
+macdef INITIAL_REGIONS = 64
 
 #include "data_ast/folding/private/fold_region/fold_bounds.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
+#include "data_ast/folding/private/fold_region/fold_table.hats"
 #include "data_ast/folding/private/fold_region/fold_region_count.hats"
 #include "data_ast/folding/private/fold_region/stack_top_line.hats"
 #include "data_ast/folding/private/fold_region/regions_sort_by_owner.hats"

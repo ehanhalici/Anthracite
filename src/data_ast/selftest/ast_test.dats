@@ -58,9 +58,6 @@ fun findings_turn{m,n:nat} .<m>. (
 
 implement ast_findings_in_order(f) = findings_turn(f, AstFindingsNone())
 
-(* The generator state: a number below 2^31. *)
-typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
-
 (* The next state, x -> x * 1103515245 + 12345 modulo 2^31, exact in 64 bits. *)
 fn fuzz_rand(s: &FuzzState >> _):<!wrt> FuzzState = let
     val x = llint_add(llint_mul(llint_of_int(s), 1103515245LL), 12345LL)
@@ -92,7 +89,7 @@ in
     eq andalso (v1 = 0)
 end
 
-fn fuzz_insert_tok(d: &Doc >> Doc, k: int):<1> void =
+fn fuzz_insert_tok(d: &Doc >> Doc, k: natLt(8)):<1> void =
     case+ k of
     | 0 => put_str(d, "```\nx\n```\n")
     | 1 => put_str(d, "$$x$$\n")

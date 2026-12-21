@@ -1,4 +1,4 @@
-fun selftest_fm_check():<1> int = let
+fun selftest_fm_check():<1> CheckPassed = let
     var d2: Doc = doc_open()
     val () = put_str(d2, "---\ntitle: x\n---\n")
     val fm = has_kind(d2, KFm, 0)
@@ -39,7 +39,7 @@ fn kinds_b_passed(k: DocSelftestKindsB):<1> bool =
         andalso ieq(k.img, 1)
         andalso ieq(k.tag, 1)
 
-fun selftest_kinds_c{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int):<1> DocSelftestKindsC =
+fun selftest_kinds_c{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: CheckPassed):<1> DocSelftestKindsC =
     @{
         high = has_kind(d, KHigh, 0),
         math = has_kind(d, KMath, 0),
@@ -77,24 +77,29 @@ fun selftest_fill_d3(d3: &Doc >> Doc):<1> void = let
 in
 end
 
-fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int):<1> int = let
+fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: NodeRef):<1> CheckPassed = let
     prval () = doc_bounds(d)
     val nn = doc_node_count(d)
 in
-    case+ node_ix(nn, hi) of
-    | @{found = false, at = _} => 0
-    | @{found = true, at = a} =>
-        case+ node_ix(nn, arith_add(a, 1)) of
-        | @{found = false, at = _} => 0
-        | @{found = true, at = b} =>
-            if is_on(doc_node_collapsed_at(d, a)) andalso doc_node_extent_at(d, b) = llint_of_int(0)
-            then
-                1
-            else
-                0
+    if hi < 0 then
+        0
+    else if hi >= nn then
+        0
+    else let
+        val next = arith_add(hi, 1)
+    in
+        if next >= nn then
+            0
+        else if is_on(doc_node_collapsed_at(d, hi))
+            andalso doc_node_extent_at(d, next) = llint_of_int(0)
+        then
+            1
+        else
+            0
+    end
 end
 
-fun selftest_tagline_check():<1> int = let
+fun selftest_tagline_check():<1> CheckPassed = let
     var d4: Doc = doc_open()
     val () = put_str(d4, "#etiket/alt\n")
     val tl = (
@@ -102,13 +107,13 @@ fun selftest_tagline_check():<1> int = let
             1
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d4)
 in
     tl
 end
 
-fun selftest_column_check():<1> int =
+fun selftest_column_check():<1> CheckPassed =
     (
         if ieq(column_w(1000), 850)
             andalso ieq(column_w(800), 800)
@@ -129,7 +134,7 @@ fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocSelftestLayout
             1
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d3)
     val y0 = doc_layout(d, 18)
     val hi = first_heading(d, 0)
@@ -145,7 +150,7 @@ end
 fn layout_passed(l: DocSelftestLayout):<1> bool =
     ieq(l.inc, 1) andalso ieq(l.folded, 1) andalso ieq(l.col, 1) andalso ieq(l.tl, 1)
 
-fun selftest_nav_check():<1> int = let
+fun selftest_nav_check():<1> CheckPassed = let
     var d_nav: Doc = doc_open()
     val () = put_str(d_nav, "hello world anthracite\n")
     val () = doc_caret_step(d_nav, move_by(StepTextEnd))
@@ -185,7 +190,7 @@ fun selftest_undo_push_n{n:nat} .<n>. (rem: int(n), d: &Doc >> Doc):<1> void =
         selftest_undo_push_n(rem - 1, d)
     end
 
-fun selftest_multiline_undo_check():<1> int = let
+fun selftest_multiline_undo_check():<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nline2\n")
     val () = put_str(d, "line3\n")
@@ -214,9 +219,9 @@ fun selftest_history_part():<1> DocSelftestHistory = let
     val () = put_str(d5, "deneme")
     val () = put_str(d5, " bir")
     val () = doc_undo(d5)
-    val undo_ok = (if ieq(doc_text_len(d5), 6) then 1 else 0): int
+    val undo_ok = (if ieq(doc_text_len(d5), 6) then 1 else 0): CheckPassed
     val () = doc_redo(d5)
-    val redo_ok = (if ieq(doc_text_len(d5), 10) then 1 else 0): int
+    val redo_ok = (if ieq(doc_text_len(d5), 10) then 1 else 0): CheckPassed
     val () = doc_set_caret_move(d5, 0)
     val () = doc_set_caret_extend(d5, 6)
     val () = doc_wrap(d5, "**", 2, "**", 2)
@@ -225,7 +230,7 @@ fun selftest_history_part():<1> DocSelftestHistory = let
             1
         else
             0
-    ): int
+    ): CheckPassed
     val () = doc_free(d5)
     val ml_ok = selftest_multiline_undo_check()
     val nav_ok = selftest_nav_check()
@@ -240,36 +245,45 @@ fn history_passed(h: DocSelftestHistory):<1> bool =
         andalso ieq(h.nav, 1)
         andalso ieq(h.ml_undo, 1)
 
-fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int):<1> int = (if byte_is(d, i, b) then 1 else 0)
+(* Does the text hold the byte b at i? *)
+fun byte_at_is{n,t,i:nat | i <= DOC_TEXT_MAX}(d: !DocOf(n, t), i: int(i), b: DocByte):<1> bool =
+    if i < doc_text_len(d) then
+        doc_byte_at(d, i) = b
+    else
+        false
 
 fun text_covers_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
-    p: int
-):<1> int =
+    p: DocPos
+):<1> bool =
     if i >= nn then
-        0
+        false
     else if is_kind(doc_node_kind_at(d, i), KText)
-        andalso ile(doc_node_start_at(d, i), p)
-        andalso ilt(p, doc_node_end_at(d, i))
+        andalso doc_node_start_at(d, i) <= p
+        andalso p < doc_node_end_at(d, i)
     then
-        1
+        true
     else
         text_covers_left(d, i + 1, nn, p)
 
-fun text_covers{n,t:nat}(d: !DocOf(n, t), p: int):<1> int =
-    text_covers_left(d, 0, doc_node_count(d), p)
+fun text_covers{n,t:nat}(d: !DocOf(n, t), p: DocPos):<1> bool = let
+    prval () = doc_bounds(d)
+    val nn = doc_node_count(d)
+in
+    text_covers_left(d, 0, nn, p)
+end
 
 (* Every byte position p in [p, t) is inside a text node: the bytes left (t - p) are the measure. *)
 fun span_covered_from{n,t:nat}{p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     d: !DocOf(n, t),
     p: int(p),
     tl: int(t)
-):<1> int =
+):<1> bool =
     if p >= tl then
-        1
-    else if ieq(text_covers(d, p), 0) then
-        0
-    else
+        true
+    else if text_covers(d, p) then
         span_covered_from(d, arith_add(p, 1), tl)
+    else
+        false

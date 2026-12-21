@@ -17,7 +17,7 @@ fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (
             ~1
     end
 
-fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void = let
+fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void = let
     val () =
         if fold_has(d, off) then
             fold_del(d, off)
@@ -33,61 +33,45 @@ implement doc_toggle(d, i0) = let
 in
     case+ node_ix(n, i0) of
     | @{found = false, at = _} => ()
-    | @{found = true, at = k} => let
-            val st = doc_node_start_at(d, k)
-            val line = doc_line_of(d, st)
-            val reg = doc_line_region(d, line)
-        in
-            if reg < 0 then
-                ()
-            else
-                case+ doc_region_row(d, reg) of
-                | ~Some_vt(row) => toggle_fold_at(d, row.offset)
-                | ~None_vt() => ()
-        end
+    | @{found = true, at = k} =>
+        case+ doc_region_on_line(d, doc_line_of(d, doc_node_start_at(d, k))) of
+        | ~Some_vt(row) => toggle_fold_at(d, row.offset)
+        | ~None_vt() => ()
 end
 
-fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg; nreg <= SZ_MAX} .<nreg-r>. (
+(* The regions [i, n) that lie under the outer one take its new state. *)
+fun deep_toggle_from{nD1,tD1:nat}{n,i:nat | i <= n; n <= FR_RECORDS_MAX} .<n-i>. (
     d: !DocOf(nD1, tD1),
-    r: int(r),
-    nreg: int(nreg),
-    owner_l: int,
-    fend_l: int,
-    target_coll: int
+    regions: !FoldTableOf(n),
+    n: int(n),
+    i: int(i),
+    outer: DocRegion,
+    state: Toggle
 ):<1> void =
-    if r >= nreg then
+    if i < n then let
+        val row = fold_region_at(regions, i)
+        val () =
+            if row.owner >= outer.owner andalso row.owner < outer.fend then (
+                case+ state of
+                | On() => fold_add(d, row.offset)
+                | Off() => fold_del(d, row.offset)
+            ) else
+                ()
+    in
+        deep_toggle_from(d, regions, n, i + 1, outer, state)
+    end else
         ()
-    else
-        case+ doc_region_row(d, r) of
-        | ~Some_vt(row) => let
-                val o = row.owner
-                val () =
-                    if ige(o, owner_l) andalso ilt(o, fend_l) then (
-                        if ieq(target_coll, 1) then
-                            fold_add(d, row.offset)
-                        else
-                            fold_del(d, row.offset)
-                    ) else
-                        ()
-            in
-                deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
-            end
-        | ~None_vt() => ()
 
-fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int):<1> void =
-    if reg < 0 then
-        ()
-    else
-        case+ doc_region_row(d, reg) of
-        | ~Some_vt(row) => let
-                val target_coll = (if fold_has(d, row.offset) then 0 else 1): int
-                val nreg = doc_region_count(d)
-                val () = deep_toggle_one(d, 0, nreg, row.owner, row.fend, target_coll)
-                val () = d_bump_ver(d)
-            in
-                doc_compute_foldability(d)
-            end
-        | ~None_vt() => ()
+fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), outer: DocRegion):<1> void = let
+    val state = if fold_has(d, outer.offset) then Off else On
+    val regions = doc_take_regions(d)
+    val n = fold_region_count(regions)
+    val () = deep_toggle_from(d, regions, n, 0, outer, state)
+    val () = doc_put_regions(d, regions)
+    val () = d_bump_ver(d)
+in
+    doc_compute_foldability(d)
+end
 
 implement doc_toggle_deep(d, i0) = let
     val n = doc_node_count(d)
@@ -95,7 +79,9 @@ in
     case+ node_ix(n, i0) of
     | @{found = false, at = _} => ()
     | @{found = true, at = k} =>
-        toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start_at(d, k))))
+        case+ doc_region_on_line(d, doc_line_of(d, doc_node_start_at(d, k))) of
+        | ~Some_vt(row) => toggle_region_subtree(d, row)
+        | ~None_vt() => ()
 end
 
 (* The box "[x]" in [p, en): both brackets are bytes below the text length t, so p + 2 < t is the
@@ -212,7 +198,7 @@ fun has_kind_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     nn: int(n),
     k: NodeKind,
     i: int(i)
-):<1> int =
+):<1> CheckPassed =
     if i >= nn then
         0
     else let
@@ -231,7 +217,7 @@ fun has_kind_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
         if hit then 1 else has_kind_left(d, nn, k, i + 1)
     end
 
-fun has_kind{n,t:nat}{i:nat}(d: !DocOf(n, t), k: NodeKind, i: int(i)):<1> int = let
+fun has_kind{n,t:nat}{i:nat}(d: !DocOf(n, t), k: NodeKind, i: int(i)):<1> CheckPassed = let
     val nn = doc_node_count(d)
 in
     if i <= nn then has_kind_left(d, nn, k, i) else 0
@@ -275,7 +261,7 @@ in
         ~1
 end
 
-fun selftest_gap_check(d: &Doc >> Doc):<1> int = let
+fun selftest_gap_check(d: &Doc >> Doc):<1> CheckPassed = let
     val () = put_str(d, "ab")
     val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_backspace(d)

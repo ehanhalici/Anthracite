@@ -73,7 +73,7 @@ implement kind_name(k) =
     | KMathBlock() => "MathBlock"
     | KDirective() => "Directive"
 
-fn dump_char(dst: &Buf >> _, c: int):<1> void = buf_push(dst, c)
+fn dump_char(dst: &Buf >> _, c: DocByte):<1> void = buf_push(dst, c)
 
 (* The last rem bytes of s, n its length. *)
 fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
@@ -83,7 +83,7 @@ fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
     rem: int(rem)
 ):<1> void =
     if rem > 0 then let
-        val () = dump_char(dst, c_str_byte(s, n - rem))
+        val () = buf_push(dst, c_str_byte(s, n - rem))
     in
         dump_str_m(dst, s, n, rem - 1)
     end else

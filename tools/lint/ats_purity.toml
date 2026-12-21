@@ -259,7 +259,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
-"src/data_ast/document" = 9
+"src/data_ast/document" = 8
 "src/data_ast/layout" = 1
 "src/data_font/glyph/run" = 2
 "src/data_font/native/text" = 6
@@ -334,12 +334,8 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 99
 "src/core_runtime/kernel" = 50
 "src/data_ast" = 3
-"src/data_ast/document" = 306
-"src/data_ast/editing" = 2
-"src/data_ast/folding" = 25
+"src/data_ast/document" = 151
 "src/data_ast/layout" = 235
-"src/data_ast/selftest" = 5
-"src/data_ast/syntax" = 11
 "src/data_font" = 55
 "src/data_font/atlas" = 5
 "src/data_font/glyph/core" = 17

@@ -41,10 +41,9 @@ in
         1
 end
 
-fun check_row{nD1,tD1:nat}(
+fun check_row{nD1,tD1,n:nat}(
     d: !DocOf(nD1, tD1),
-    regions: &Buf >> _,
-    index: int,
+    regions: !FoldTableOf(n),
     row: DocRegion
 ): Nat = let
     val owner = row.owner
@@ -63,48 +62,31 @@ in
     folded + opened
 end
 
-(* A record the table does not hold is one error. *)
-fun check_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1), regions: &Buf >> _, index: int): Nat =
-    case+ fold_region_row(regions, index) of
-    | ~Some_vt(row) => check_row(d, regions, index, row)
-    | ~None_vt() => 1
-
-fun check_regions{nD1,tD1:nat}{n:nat} .<n>. (
-    remaining: int(n),
+fun check_regions{nD1,tD1:nat}{n,i:nat | i <= n} .<n-i>. (
     d: !DocOf(nD1, tD1),
-    regions: &Buf >> _,
-    index: int,
+    regions: !FoldTableOf(n),
+    n: int(n),
+    i: int(i),
     acc: Nat
 ): Nat =
-    if remaining > 0 then let
-        val errors: Nat = check_one(d, regions, index)
+    if i < n then let
+        val errors: Nat = check_row(d, regions, fold_region_at(regions, i))
     in
-        check_regions(remaining - 1, d, regions, index + 1, acc + errors)
+        check_regions(d, regions, n, i + 1, acc + errors)
     end else
         acc
-
-fun regions_checked{nD1,tD1:nat}(count: int, d: !DocOf(nD1, tD1), regions: &Buf >> Buf): Nat = let
-    val n = airlock_int(count)
-in
-    if n >= 0 then
-        check_regions(n, d, regions, 0, 0)
-    else
-        1
-end
 
 fun run(path: string): Nat = let
     val before = mem_live()
     var d: Doc = doc_open()
     val loaded = doc_load(d, path)
-    var regions: Buf = buf_make(1)
-    val @{count = count, rejected = rejected} = fold_region_build(d, regions)
-    val () = fold_rejections_free(rejected)
-    val errors: Nat = regions_checked(count, d, regions)
-    (* The count agrees with the build, and a line or offset that owns no record is ~1. *)
-    val lookups = test_miss(ieq(fold_region_count(regions), count)
-        andalso ieq(fold_region_of_line(regions, ~5), ~1)
-        andalso ieq(fold_region_find_by_offset(regions, ~7), ~1))
-    val () = buf_free(regions)
+    var regions: FoldTable = fold_table_make(1)
+    val () = fold_rejections_free(fold_region_build(d, regions))
+    val count = fold_region_count(regions)
+    val errors: Nat = check_regions(d, regions, count, 0, 0)
+    (* A line that owns no record is ~1. *)
+    val lookups = test_miss(fold_region_of_line(regions, doc_nlines(d)) = ~1)
+    val () = fold_table_free(regions)
     val () = doc_free(d)
     val health = test_miss(loaded andalso ieq(before, mem_live()))
 in

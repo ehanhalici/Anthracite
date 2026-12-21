@@ -6,7 +6,7 @@
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef DOC_OPEN_HIDDEN_INITIAL_BYTES = 64
 (* Notes above 50 MB are not opened. *)
-macdef DOC_TAKE_REGIONS_BUFFER_INITIAL_BYTES = 0
+macdef DOC_REGIONS_INITIAL = 64
 macdef DOC_TAKE_HIDDEN_BUFFER_INITIAL_BYTES = 0
 macdef TAKE_GAP_BUFFER_INITIAL_BYTES = 1
 macdef DOC_SAVE_BUFFER_INITIAL_BYTES = 16

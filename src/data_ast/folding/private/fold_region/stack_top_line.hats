@@ -41,7 +41,7 @@ in
     n
 end
 
-fun stack_grow{L:int}(
+fun stack_grow{L:int | L <= SZ_MAX}(
     stk: &FoldStack(L) >> _,
     rejected: &FoldRejections >> _,
     f: FoldFrame(L)
@@ -61,7 +61,7 @@ end
 
 (* Push one frame; a full stack doubles. A stack of SZ_MAX frames cannot grow:
    the frame is rejected visibly (the scan keeps the frames it holds). *)
-fun stack_push{L:int}(
+fun stack_push{L:int | L <= SZ_MAX}(
     stk: &FoldStack(L) >> _,
     rejected: &FoldRejections >> _,
     f: FoldFrame(L)
@@ -115,37 +115,43 @@ end
    indented block to one past its furthest line. *)
 fun frame_region{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     f: FoldFrame(L),
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
-):<1> void =
-    if f.rank > 0 then
+):<1> void = let
+    val line = f.line
+    val last = f.last
+in
+    if f.rank > 0 then (
+        if close_line - 1 > line then
+            fold_region_append(
+                regions,
+                rejected,
+                @{
+                    owner = line,
+                    fend = close_line,
+                    offset = doc_line_start(d, line),
+                    kind = FR_HEADING
+                }
+            )
+        else
+            ()
+    ) else if last > line then
         fold_region_append(
             regions,
             rejected,
-            f.line,
-            close_line,
-            doc_line_start(d, f.line),
-            FR_HEADING
-        )
-    else if f.last > f.line then
-        fold_region_append(
-            regions,
-            rejected,
-            f.line,
-            f.last + 1,
-            doc_line_start(d, f.line),
-            FR_PLAIN
+            @{owner = line, fend = last + 1, offset = doc_line_start(d, line), kind = FR_PLAIN}
         )
     else
         ()
+end
 
 (* Close the top frame: its furthest line carries to the frame below, and the
    region it owns is recorded. *)
 fun stack_pop_one{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
@@ -168,7 +174,7 @@ fun stack_pop_one{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
 fun stack_unwind_heading_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i < L} .<k>. (
     left: int(k),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     rank: FoldRank,
     cur_line: int(i),
@@ -191,7 +197,7 @@ fun stack_unwind_heading_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i
 fun stack_unwind_indent_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i < L} .<k>. (
     left: int(k),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     ind: [r:nat] int(r),
     cur_line: int(i),
@@ -215,7 +221,7 @@ fun stack_unwind_indent_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i 
 fun stack_drain_all_left{nD1,tD1:nat}{L:nat | L <= SZ_MAX}{k:nat} .<k>. (
     left: int(k),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     nlines: int(L),
     d: !DocOf(nD1, tD1)
@@ -240,7 +246,7 @@ fun process_indented_line
     start: int(p),
     finish: int(e),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _
 ):<1> void =
     if line_is_empty(d, start, finish) then
@@ -262,7 +268,7 @@ fun process_one_line
     d: !DocOf(nD1, tD1),
     line: int(i),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
@@ -305,7 +311,7 @@ fun scan_lines_left
     line: int(i),
     nlines: int(L),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     delim_buf: !BufN(c)
 ):<1> void =

@@ -126,7 +126,7 @@ in
         false
 end
 
-fn move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int):<!ntm,!wrt> bool =
+fn move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: Nat):<!ntm,!wrt> bool =
     if q.0 then let
         val () = doc_set_caret_move(d, to)
     in
@@ -134,7 +134,7 @@ fn move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int):<!ntm,!wrt>
     end else
         false
 
-fn extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int):<!ntm,!wrt> bool =
+fn extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: Nat):<!ntm,!wrt> bool =
     if q.0 then let
         val () = doc_set_caret_extend(d, to)
     in

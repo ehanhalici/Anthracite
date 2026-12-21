@@ -7,59 +7,39 @@
 #include "foundation/ascii_scan.hats"
 #include "data_ast/span_last_byte.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
 
-macdef ANCHOR_INDEX_HEADER_WORDS = 1
-macdef ANCHOR_ENTRY_WORDS = 6
-macdef ANCHOR_KIND = 0
-macdef ANCHOR_LABEL_START = 1
-macdef ANCHOR_LABEL_FINISH = 2
-macdef ANCHOR_TARGET_START = 3
-macdef ANCHOR_TARGET_FINISH = 4
-macdef ANCHOR_MARKER = 5
-macdef ANCHOR_BLOCK = 0
-macdef ANCHOR_HEADING = 1
-
-(* The span and marker an entry stores (a found target). *)
-typedef AnchorSpan = @{
-    start = int,
-    finish = int,
-    marker = int
-}
-
-typedef AnchorEntry = @{
-    kind = int,
-    labelStart = int,
-    labelFinish = int,
-    target = AnchorSpan
-}
+macdef ANCHORS_ROOM_INITIAL = 8
+macdef OWNERS_ROOM_INITIAL = 16
 
 (* The line of the last paragraph seen, or ~2 before the first. *)
 typedef RunLine = [l:int | ~2 <= l; l < DOC_LINE_MAX] int(l)
 
-typedef ParagraphRun = @{
-    parent = int,
-    start = int,
-    finish = int,
+(* Paragraphs of one parent on successive lines: where the first starts and the line of the last. *)
+typedef ParagraphRun(n:int) = @{
+    parent = NodeRefOf(n),
+    start = DocPos,
     line = RunLine
 }
 
+(* The offset an owner has to reach: a marker, or the last byte before its line (~1: none). *)
+typedef OwnerPoint = [p:int | ~1 <= p; p <= DOC_TEXT_MAX] int(p)
+
 (* Scan back from finish <= t while the byte before it is whitespace / an id
    byte: every byte read is below finish, so below t, and finish itself is the measure;
-   finish <= start leaves finish unchanged. *)
-fun trim_end{n,t:nat}{f:nat | f <= t} .<f>. (
+   finish <= start leaves finish unchanged, and no scan passes start. *)
+fun trim_end{n,t,s:nat}{f:nat | f <= t} .<f>. (
     d: !DocOf(n, t),
-    start: int,
+    start: int(s),
     finish: int(f)
-):<1> [r:nat | r <= f] int(r) =
+):<1> [r:nat | r <= f; (f <= s && r == f) || (f > s && s <= r)] int(r) =
     if finish <= start then
         finish
-    else if finish = 0 then
-        finish
     else let
-        val f1 = arith_sub(finish, 1)
+        val f1 = finish - 1
     in
         if is_text_blank(doc_byte_at(d, f1)) then
             trim_end(d, start, f1)
@@ -67,17 +47,15 @@ fun trim_end{n,t:nat}{f:nat | f <= t} .<f>. (
             finish
     end
 
-fun label_start{n,t:nat}{f:nat | f <= t} .<f>. (
+fun label_start{n,t,s:nat}{f:nat | f <= t} .<f>. (
     d: !DocOf(n, t),
-    start: int,
+    start: int(s),
     finish: int(f)
 ):<1> [r:nat | r <= f] int(r) =
     if finish <= start then
         finish
-    else if finish = 0 then
-        finish
     else let
-        val f1 = arith_sub(finish, 1)
+        val f1 = finish - 1
     in
         if is_block_id_byte(doc_byte_at(d, f1)) then
             label_start(d, start, f1)
@@ -85,13 +63,14 @@ fun label_start{n,t:nat}{f:nat | f <= t} .<f>. (
             finish
     end
 
-(* A caret at the label start that is the line start or follows whitespace. *)
-fn marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
+(* A caret before a label [label, endpos) that is not empty, at the line start or after
+   whitespace. *)
+fn marker_valid{n,t:nat}{s:nat}{e,l:nat | l <= e; e <= t}(
     d: !DocOf(n, t),
     start: int(s),
     label: int(l),
     endpos: int(e)
-):<1> bool =
+):<1> [b:bool | ~b || (1 <= l && l < e)] bool(b) =
     if endpos <= label then
         false
     else if label < 1 then
@@ -101,36 +80,42 @@ fn marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
     in
         if marker < start then
             false
-        else if not(ieq(doc_byte_at(d, marker), CHAR_CARET)) then
+        else if ine(doc_byte_at(d, marker), CHAR_CARET) then
             false
         else if marker = start then
             true
         else if marker < 1 then
             false
+        else if is_text_blank(doc_byte_at(d, marker - 1)) then
+            true
         else
-            is_text_blank(doc_byte_at(d, marker - 1))
+            false
     end
 
-(* start is a line start (a natural, doc_line_start). *)
-fn line_marker{n,t:nat}{s:nat}(
-    d: !DocOf(n, t),
-    start: int(s),
-    finish: int
-):<1> @([m:int | ~1 <= m; m <= t] int(m), int) = let
-    val tl = doc_text_len(d)
-in
-    case+ text_ix(tl + 1, finish) of
-    | @{found = false, at = _} => @(~1, finish)
-    | @{found = true, at = f} => let
-            val endpos = trim_end(d, start, f)
-            val label = label_start(d, start, endpos)
-            val valid = marker_valid(d, start, label, endpos)
-        in
-            @(if valid then label - 1 else ~1, endpos)
-        end
-end
+(* The marker of a line, ~1 when it has none, and the end of its label, which is not empty. *)
+typedef LineMarker(t:int) = [m:int; f:nat | ~1 <= m; f <= t; m == ~1 || m + 1 < f] @{
+    marker = int(m),
+    finish = int(f)
+}
 
-fn block_rank(kind: NodeKind):<1> int =
+(* The line [start, finish); one that ends past the text has no marker. *)
+fn line_marker{n,t:nat}{s:nat}(d: !DocOf(n, t), start: int(s), finish: Sz):<1> LineMarker(t) =
+    if finish > doc_text_len(d) then
+        @{marker = ~1, finish = 0}
+    else let
+        val endpos = trim_end(d, start, finish)
+        val label = label_start(d, start, endpos)
+    in
+        if marker_valid(d, start, label, endpos) then
+            @{marker = label - 1, finish = endpos}
+        else
+            @{marker = ~1, finish = 0}
+    end
+
+(* How well a node owns a marker: 0 for one that never does. *)
+typedef OwnerRank = [r:nat | r <= 3] int(r)
+
+fn block_rank(kind: NodeKind):<1> OwnerRank =
     if is_kind(kind, KLi) then
         3
     else if is_kind(kind, KPara) then
@@ -144,72 +129,83 @@ fn block_rank(kind: NodeKind):<1> int =
     else
         0
 
-(* The owner stack holds node words; bufn_len is bounded by the capacity (a
-   static index), so the words below the length are proven. The top word is read as a node of
-   the table; an empty stack has no top node. *)
-fn stack_top{n:nat}{c:nat}(nn: int(n), stack: !BufN(c)):<> NodeIxRead(n) = let
-    val [l:int] l = bufn_len(stack)
-in
-    if l < 4 then
-        @{found = false, at = 0}
-    else
-        node_ix(nn, bufn_get32(stack, l / 4 - 1))
-end
+(* The nodes that hold the scan's offset, outermost first: k of the c allocated, each one of the
+   first u nodes of the table. *)
+datavtype Owners(n:int,u:int) =
+    | OwnersNone(n, u)
+    | {k,c:nat | k <= c; k <= u; 1 <= c; c <= SZ_MAX}{l:addr} OwnersOf(n, u) of (
+          arrayptr(natLt(n), l, c),
+          int(c),
+          int(k)
+      )
 
-fn stack_top_open{n:nat}(nn: int(n), stack: &Buf >> _):<> NodeIxRead(n) = let
-    val () = buf_index_var(stack)
-    val v = stack_top(nn, stack)
-    val () = buf_unindex_var(stack)
-in
-    v
-end
+fn owners_free{n,u:nat}(owners: Owners(n, u)):<1> void =
+    case+ owners of
+    | ~OwnersNone() => ()
+    | ~OwnersOf(nodes, room, _) => mem_array_free(nodes, i2sz(room))
 
-(* The stack length in bytes, a size: read from the indexed view. *)
-fn stack_len(stack: &Buf >> _):<> Sz = let
-    val () = buf_index_var(stack)
-    val [l:int] l = bufn_len(stack)
-    val () = buf_unindex_var(stack)
-in
-    l
-end
-
-(* Pop the owners that end at or before point: length is the stack length in bytes, and every pop
-   shortens it by one word, so it is the measure. *)
-fun stack_trim{n,t:nat}{l:nat} .<l>. (
+(* The owners [0, k) that end after point: the ones at the top that do not are dropped, and every
+   drop shortens the stack, so k is the measure. *)
+fun owners_kept{n,t:nat}{l:addr}{c,k:nat | k <= c} .<k>. (
     d: !DocOf(n, t),
-    nn: int(n),
-    stack: &Buf >> _,
-    point: int,
-    length: int(l)
-):<1> void =
-    if length < 4 then
-        ()
-    else
-        case+ stack_top_open(nn, stack) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = i} =>
-            if ile(doc_node_end_at(d, i), point) then let
-                val rest = arith_sub(length, 4)
-                val () = buf_truncate(stack, rest)
-            in
-                stack_trim(d, nn, stack, point, rest)
-            end else
-                ()
+    nodes: !arrayptr(natLt(n), l, c),
+    k: int(k),
+    point: OwnerPoint
+):<1> [r:nat | r <= k] int(r) =
+    if k = 0 then
+        0
+    else let
+        val top = arrayptr_get_at_gint<natLt(n)>(nodes, k - 1)
+    in
+        if doc_node_end_at(d, top) <= point then
+            owners_kept(d, nodes, k - 1, point)
+        else
+            k
+    end
 
-fn stack_push(stack: &Buf >> _, node: int):<1> void = let
-    val length = stack_len(stack)
-    val () = buf_index_var(stack)
-    val () = bufn_reserve(stack, length + 4)
-    val () = bufn_set32(stack, length / 4, node)
-    val () = bufn_set_len(stack, length + 4)
-in
-    buf_unindex_var(stack)
-end
+fn owners_trim{n,t,u:nat}(d: !DocOf(n, t), owners: &Owners(n, u) >> _, point: OwnerPoint):<1> void =
+    case+ owners of
+    | @OwnersNone() => fold@(owners)
+    | @OwnersOf(nodes, room, k) => let
+            val kept = owners_kept(d, nodes, k, point)
+            val () = k := kept
+        in
+            fold@(owners)
+        end
+
+(* The scan passes node u, which joins the owners: a full stack doubles. *)
+fn owners_push{n,u:nat | u < n; n <= DOC_NODE_MAX}(
+    owners: &Owners(n, u) >> Owners(n, u + 1),
+    node: int(u)
+):<1> void =
+    case+ owners of
+    | ~OwnersNone() => let
+            val nodes = mem_array_make_elt<natLt(n)>(i2sz(OWNERS_ROOM_INITIAL), node)
+        in
+            owners := OwnersOf(nodes, OWNERS_ROOM_INITIAL, 1)
+        end
+    | ~OwnersOf(nodes, room, k) =>
+        if k < room then let
+            val () = arrayptr_set_at_gint<natLt(n)>(nodes, k, node)
+        in
+            owners := OwnersOf(nodes, room, k + 1)
+        end else let
+            val wider = room + min(room, SZ_MAX_VALUE - room)
+            val grown = mem_array_grow<natLt(n)>(nodes, i2sz(room), i2sz(wider), node)
+        in
+            owners := OwnersOf(grown, wider, k + 1)
+        end
+
+(* The scan passes node u, which owns nothing. *)
+fn owners_pass{n,u:nat}(owners: &Owners(n, u) >> Owners(n, u + 1)):<1> void =
+    case+ owners of
+    | ~OwnersNone() => owners := OwnersNone()
+    | ~OwnersOf(nodes, room, k) => owners := OwnersOf(nodes, room, k)
 
 fn paragraph_extend{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     node: int(i),
-    run: &ParagraphRun >> _
+    run: &ParagraphRun(n) >> _
 ):<1> void =
     if not(is_kind(doc_node_kind_at(d, node), KPara)) then
         ()
@@ -218,310 +214,344 @@ fn paragraph_extend{n,t:nat}{i:nat | i < n}(
         val finish = doc_node_end_at(d, node)
         val parent = doc_node_parent_at(d, node)
         val line = doc_line_of(d, start)
-        val connected = ieq(parent, run.parent) andalso ieq(line, arith_add(run.line, 1))
+        val connected = parent = run.parent andalso line = run.line + 1
+        val run_start = (if connected then run.start else start): DocPos
     in
         run := @{
             parent = parent,
-            start = if connected then run.start else start,
-            finish = finish,
+            start = run_start,
             line = doc_line_of(d, span_last_byte(start, finish))
         }
     end
 
-(* The node cursor c < n walks the table: the nodes not yet visited (n - c) are the measure. The
+(* The node cursor c walks the table: the nodes not yet visited (n - c) are the measure. The
    result is the first node not consumed (n when every node was). *)
-fun owner_advance{n,t:nat}{c:nat | c < n} .<n-c>. (
+fun owner_advance{n,t:nat | n <= DOC_NODE_MAX}{c:nat | c <= n} .<n-c>. (
     d: !DocOf(n, t),
     nn: int(n),
-    stack: &Buf >> _,
+    owners: &Owners(n, c) >> Owners(n, r),
     c: int(c),
-    point: int,
-    run: &ParagraphRun >> _
-):<1> [r:nat | r <= n] int(r) = let
-    prval () = doc_bounds(d)
-    val st = doc_node_start_at(d, c)
-in
-    if igt(st, point) then
+    point: OwnerPoint,
+    run: &ParagraphRun(n) >> _
+):<1> #[r:nat | r <= n] int(r) =
+    if c >= nn then
         c
     else let
-        val length = stack_len(stack)
-        val () = stack_trim(d, nn, stack, st, length)
-        val () =
-            if igt(block_rank(doc_node_kind_at(d, c)), 0) then
-                stack_push(stack, c)
-            else
-                ()
-        val () = paragraph_extend(d, c, run)
-        val c1 = arith_add(c, 1)
+        val st = doc_node_start_at(d, c)
     in
-        if c1 < nn then
-            owner_advance(d, nn, stack, c1, point, run)
-        else
-            c1
+        if st > point then
+            c
+        else let
+            val () = owners_trim(d, owners, st)
+            val () = paragraph_extend(d, c, run)
+        in
+            if block_rank(doc_node_kind_at(d, c)) > 0 then let
+                val () = owners_push(owners, c)
+            in
+                owner_advance(d, nn, owners, c + 1, point, run)
+            end else let
+                val () = owners_pass(owners)
+            in
+                owner_advance(d, nn, owners, c + 1, point, run)
+            end
+        end
     end
+
+(* The scan of the table for the markers' owners: the owners at its offset, the first node it has
+   not visited and the last paragraphs seen. *)
+datavtype OwnerScan(n:int) =
+    {u:nat | u <= n} OwnerScan(n) of (Owners(n, u), int(u), ParagraphRun(n))
+
+fn scan_advance{n,t:nat}(
+    d: !DocOf(n, t),
+    scan: &OwnerScan(n) >> _,
+    point: OwnerPoint
+):<1> void = let
+    prval () = doc_bounds(d)
+    val nn = doc_node_count(d)
+    val+ @OwnerScan(owners, cursor, run) = scan
+    val next = owner_advance(d, nn, owners, cursor, point, run)
+    val () = cursor := next
+    val () = owners_trim(d, owners, point)
+in
+    fold@(scan)
 end
 
-(* A cursor outside the table has no node left to visit. *)
-fn owner_advance_from{n,t:nat}(
-    d: !DocOf(n, t),
-    nn: int(n),
-    stack: &Buf >> _,
-    cursor: &int >> _,
-    point: int,
-    run: &ParagraphRun >> _
-):<1> void =
-    case+ node_ix(nn, cursor) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = c} => cursor := owner_advance(d, nn, stack, c, point, run)
+fn scan_free{n:nat}(scan: OwnerScan(n)):<1> void = let
+    val+ ~OwnerScan(owners, _, _) = scan
+in
+    owners_free(owners)
+end
 
-(* Walk the n stack words: word i < n is proven (4*n <= c is checked once in
-   owner_choose_open). A stored node that is not in the table is ~2 (no owner). *)
-fun owner_choose{n,t:nat}{c,k:nat | 4 * k <= c; c <= SZ_MAX}{i:nat | i <= k} .<k-i>. (
+(* Does a code block among the owners [i, k) hold the marker? *)
+fun owners_in_code{n,t:nat}{l:addr}{c,k,i:nat | i <= k; k <= c; c <= SZ_MAX} .<k-i>. (
     d: !DocOf(n, t),
-    nn: int(n),
-    stack: !BufN(c),
-    count: int(k),
-    marker: int,
+    nodes: !arrayptr(natLt(n), l, c),
+    k: int(k),
     i: int(i),
-    best: int,
-    rank: int
-):<1> int =
-    if i >= count then
+    marker: DocPos
+):<1> bool =
+    if i >= k then
+        false
+    else let
+        val node = arrayptr_get_at_gint<natLt(n)>(nodes, i)
+    in
+        if is_kind(doc_node_kind_at(d, node), KCode) andalso marker < doc_node_end_at(d, node) then
+            true
+        else
+            owners_in_code(d, nodes, k, i + 1, marker)
+    end
+
+(* The innermost of the owners [i, k) of the highest rank, or best when none ranks as high. *)
+fun owners_best{n,t:nat}{l:addr}{c,k,i:nat | i <= k; k <= c; c <= SZ_MAX} .<k-i>. (
+    d: !DocOf(n, t),
+    nodes: !arrayptr(natLt(n), l, c),
+    k: int(k),
+    i: int(i),
+    best: NodeRefOf(n),
+    rank: OwnerRank
+):<1> NodeRefOf(n) =
+    if i >= k then
         best
     else let
-        val node = bufn_get32(stack, i)
+        val node = arrayptr_get_at_gint<natLt(n)>(nodes, i)
+        val candidate = block_rank(doc_node_kind_at(d, node))
     in
-        case+ node_ix(nn, node) of
-        | @{found = false, at = _} => ~2
-        | @{found = true, at = ni} => let
-                val kind = doc_node_kind_at(d, ni)
-                val candidate = block_rank(kind)
-            in
-                if is_kind(kind, KCode) andalso ilt(marker, doc_node_end_at(d, ni)) then
-                    ~2
-                else
-                    owner_choose(
-                        d,
-                        nn,
-                        stack,
-                        count,
-                        marker,
-                        i + 1,
-                        if ige(candidate, rank) then node else best,
-                        max(rank, candidate)
-                    )
-            end
+        if candidate >= rank then
+            owners_best(d, nodes, k, i + 1, node, candidate)
+        else
+            owners_best(d, nodes, k, i + 1, best, rank)
     end
 
-fn owner_choose_open{n,t:nat}(
+(* What owns a marker: nothing may (it is code), or the node (~1: its line alone); and where the
+   last paragraphs seen start. *)
+typedef MarkerOwner(n:int) = @{
+    code = bool,
+    node = NodeRefOf(n),
+    run_start = DocPos
+}
+
+fn scan_owner{n,t:nat}(
     d: !DocOf(n, t),
-    nn: int(n),
-    stack: &Buf >> _,
-    marker: int
-):<1> int = let
-    val () = buf_index_var(stack)
-    val [l:int] l = bufn_len(stack)
-    val node = owner_choose(d, nn, stack, l / 4, marker, 0, ~1, 0)
-    val () = buf_unindex_var(stack)
+    scan: !OwnerScan(n),
+    marker: DocPos
+):<1> MarkerOwner(n) = let
+    val+ OwnerScan(owners, _, run) = scan
 in
-    node
+    case+ owners of
+    | OwnersNone() => @{code = false, node = ~1, run_start = run.start}
+    | OwnersOf(nodes, _, k) => @{
+            code = owners_in_code(d, nodes, k, 0, marker),
+            node = owners_best(d, nodes, k, 0, ~1, 0),
+            run_start = run.start
+        }
 end
 
-(* Entry words at..at+5 (6 words = 24 bytes); capacity c holds them. *)
-fn put_entry{c,a:nat | 4 * a + 24 <= c; c <= SZ_MAX}(
-    index: !BufN(c),
-    at: int(a),
+(* What the room of an index holds past its entries. *)
+fn entry_blank():<> AnchorEntry =
+    @{
+        kind = ANCHOR_BLOCK,
+        labelStart = 0,
+        labelFinish = 0,
+        target = @{start = 0, finish = 0, marker = 0}
+    }
+
+fn anchors_free{n:nat}(anchors: AnchorsOf(n)):<1> void = let
+    val+ ~AnchorsOf(entries, room, _) = anchors
+in
+    mem_array_free(entries, i2sz(room))
+end
+
+implement anchor_index_free(index) =
+    case+ index of
+    | ~AnchorsUnbuilt() => ()
+    | ~AnchorsBuilt(anchors) => anchors_free(anchors)
+
+(* One more entry; a full index doubles. *)
+fn anchors_append{n:nat | n < SZ_MAX}(
+    anchors: &AnchorsOf(n) >> AnchorsOf(n + 1),
     entry: AnchorEntry
-):<!wrt> void = let
-    val () = bufn_set32(index, at + ANCHOR_KIND, entry.kind)
-    val () = bufn_set32(index, at + ANCHOR_LABEL_START, entry.labelStart)
-    val () = bufn_set32(index, at + ANCHOR_LABEL_FINISH, entry.labelFinish)
-    val () = bufn_set32(index, at + ANCHOR_TARGET_START, entry.target.start)
-    val () = bufn_set32(index, at + ANCHOR_TARGET_FINISH, entry.target.finish)
-in
-    bufn_set32(index, at + ANCHOR_MARKER, entry.target.marker)
-end
-
-fn append_entry(index: &Buf >> _, entry: AnchorEntry):<1> void = let
-    val () = buf_index_var(index)
-    val [l:int] l = bufn_len(index)
-    val at = l / WORD32_BYTES
-    val () = bufn_reserve(index, 4 * at + 24)
-    val () = put_entry(index, at, entry)
-    val () = bufn_set_len(index, 4 * at + 24)
-in
-    buf_unindex_var(index)
-end
-
-fn block_append(index: &Buf >> _, labelStart: int, labelFinish: int, span: AnchorSpan):<1> void =
-    append_entry(
-        index,
-        @{kind = ANCHOR_BLOCK, labelStart = labelStart, labelFinish = labelFinish, target = span}
-    )
-
-(* The block ID entry of the marker line [start, finish): appended when the line has an owner. *)
-fn block_entry_append{n,t:nat}(
-    d: !DocOf(n, t),
-    index: &Buf >> _,
-    stack: &Buf >> _,
-    cursor: &int >> _,
-    start: int,
-    marker: int,
-    finish: int,
-    labelStart: int,
-    labelFinish: int,
-    run: &ParagraphRun >> _
 ):<1> void = let
-    val nn = doc_node_count(d)
-    val tl = doc_text_len(d)
+    val+ ~AnchorsOf(entries, room, n) = anchors
 in
-    case+ text_ix(tl + 1, marker) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = m} =>
-        case+ text_ix(tl + 1, start) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = s} => let
-                val content = trim_end(d, start, m)
-                val point =
-                    if igt(content, start) then
-                        marker
-                    else
-                        arith_sub(trim_end(d, 0, s), 1)
-                val () = owner_advance_from(d, nn, stack, cursor, point, run)
-                val length = stack_len(stack)
-                val () = stack_trim(d, nn, stack, point, length)
-                val node = owner_choose_open(d, nn, stack, marker)
-                val fallback =
-                    if ige(point, 0) then
-                        doc_line_start(d, doc_line_of(d, point))
-                    else
-                        start
-            in
-                if ilt(node, 0) then
-                    if ine(node, ~2) then
-                        block_append(
-                            index,
-                            labelStart,
-                            labelFinish,
-                            @{start = fallback, finish = finish, marker = marker}
-                        )
-                    else
-                        ()
-                else
-                    case+ node_ix(nn, node) of
-                    | @{found = false, at = _} => ()
-                    | @{found = true, at = ni} => block_append(
-                            index,
-                            labelStart,
-                            labelFinish,
-                            @{
-                                start =
-                                    if is_kind(doc_node_kind_at(d, ni), KPara) then
-                                        run.start
-                                    else
-                                        doc_node_start_at(d, ni),
-                                finish = doc_node_end_at(d, ni),
-                                marker = marker
-                            }
-                        )
-            end
+    if n < room then let
+        val () = arrayptr_set_at_gint<AnchorEntry>(entries, n, entry)
+    in
+        anchors := AnchorsOf(entries, room, n + 1)
+    end else let
+        val wider = max(ANCHORS_ROOM_INITIAL, room + min(room, SZ_MAX_VALUE - room))
+        val grown = mem_array_grow<AnchorEntry>(entries, i2sz(room), i2sz(wider), entry)
+    in
+        anchors := AnchorsOf(grown, wider, n + 1)
+    end
 end
 
-(* The lines [line, n) of n <= DOC_LINE_MAX: the lines left are the measure. *)
-fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. (
-    d: !DocOf(nD1, tD1),
-    index: &Buf >> _,
-    stack: &Buf >> _,
-    cursor: &int >> _,
+(* The target of a marker the node owns (~1: the line of the point does): a paragraph starts where
+   its run does. *)
+fn marker_target{n,t:nat}(
+    d: !DocOf(n, t),
+    node: NodeRefOf(n),
+    point: OwnerPoint,
+    start: DocPos,
+    marker: DocPos,
+    finish: DocPos,
+    run_start: DocPos
+):<1> AnchorSpan =
+    if node < 0 then (
+        if point >= 0 then let
+            val line = doc_line_of(d, point)
+        in
+            @{start = doc_line_start(d, line), finish = finish, marker = marker}
+        end else
+            @{start = start, finish = finish, marker = marker}
+    ) else if is_kind(doc_node_kind_at(d, node), KPara) then
+        @{start = run_start, finish = doc_node_end_at(d, node), marker = marker}
+    else
+        @{start = doc_node_start_at(d, node), finish = doc_node_end_at(d, node), marker = marker}
+
+(* The block entry of the marker at m, whose label ends at labelFinish, on the line
+   [start, finish): appended unless the marker is code. *)
+fn block_entry_append{n,t,k:nat | k < SZ_MAX}{s,m,f:nat | s <= t; m + 1 < f; f <= t}(
+    d: !DocOf(n, t),
+    anchors: &AnchorsOf(k) >> AnchorsOf(r),
+    scan: &OwnerScan(n) >> _,
+    start: int(s),
+    marker: int(m),
+    finish: DocPos,
+    labelFinish: int(f)
+):<1> #[r:nat | k <= r; r <= k + 1] void = let
+    prval () = doc_bounds(d)
+    val content = trim_end(d, start, marker)
+    val point = (
+        if content > start then
+            marker
+        else
+            trim_end(d, 0, start) - 1
+    ): OwnerPoint
+    val () = scan_advance(d, scan, point)
+    val owner = scan_owner(d, scan, marker)
+in
+    if owner.code then
+        ()
+    else
+        anchors_append(
+            anchors,
+            @{
+                kind = ANCHOR_BLOCK,
+                labelStart = marker + 1,
+                labelFinish = labelFinish,
+                target = marker_target(d, owner.node, point, start, marker, finish, owner.run_start)
+            }
+        )
+end
+
+(* The entry of a line's marker, when it has one: a line that starts past the text has none. *)
+fn line_entry_append{n,t,k:nat | k < SZ_MAX}(
+    d: !DocOf(n, t),
+    anchors: &AnchorsOf(k) >> AnchorsOf(r),
+    scan: &OwnerScan(n) >> _,
+    start: Sz,
+    finish: Sz
+):<1> #[r:nat | k <= r; r <= k + 1] void = let
+    val found = line_marker(d, start, finish)
+    val marker = found.marker
+in
+    if marker < 0 then
+        ()
+    else if start > doc_text_len(d) then
+        ()
+    else
+        block_entry_append(d, anchors, scan, start, marker, finish, found.finish)
+end
+
+(* The lines [line, n) of n <= DOC_LINE_MAX: the lines left are the measure, and each adds one
+   entry at most. *)
+fun block_entries{n,t:nat}{l,nl,k:nat | l <= nl; nl <= DOC_LINE_MAX; k <= l} .<nl-l>. (
+    d: !DocOf(n, t),
+    anchors: &AnchorsOf(k) >> AnchorsOf(r),
+    scan: &OwnerScan(n) >> _,
     line: int(l),
-    n: int(nl),
-    run: &ParagraphRun >> _
-):<1> void =
-    if line >= n then
+    nlines: int(nl)
+):<1> #[r:nat | r <= nl] void =
+    if line >= nlines then
         ()
     else let
         prval () = doc_bounds(d)
-        val next = arith_add(line, 1)
+        val next = line + 1
         val start = doc_line_start(d, line)
-        val finish =
-            if next < n then
+        val finish = (
+            if next < nlines then
                 doc_line_start(d, next)
             else
                 doc_text_len(d)
-        val (marker, labelFinish) = line_marker(d, start, finish)
-        val () =
-            if ilt(marker, 0) then
-                ()
-            else
-                block_entry_append(
-                    d,
-                    index,
-                    stack,
-                    cursor,
-                    start,
-                    marker,
-                    finish,
-                    arith_add(marker, 1),
-                    labelFinish,
-                    run
-                )
+        ): Sz
+        val () = line_entry_append(d, anchors, scan, start, finish)
     in
-        block_entries(d, index, stack, cursor, next, n, run)
+        block_entries(d, anchors, scan, next, nlines)
     end
 
-fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
+(* The entry of a heading, whose label is its content: a content outside the text is none. *)
+fn heading_entry_append{n,t,k,i:nat | k < SZ_MAX; i < n}(
+    d: !DocOf(n, t),
+    anchors: &AnchorsOf(k) >> AnchorsOf(r),
+    i: int(i)
+):<1> #[r:nat | k <= r; r <= k + 1] void = let
+    prval () = doc_bounds(d)
+    val start = doc_node_cstart_at(d, i)
+    val finish = doc_node_cend_at(d, i)
+in
+    if finish > doc_text_len(d) then
+        ()
+    else if start > finish then
+        ()
+    else let
+        val node_end = doc_node_end_at(d, i)
+        val fold_end = doc_node_fold_end_at(d, i)
+        val label_end = trim_end(d, start, finish)
+    in
+        anchors_append(
+            anchors,
+            @{
+                kind = ANCHOR_HEADING,
+                labelStart = start,
+                labelFinish = label_end,
+                target = @{
+                    start = doc_node_start_at(d, i),
+                    finish = max(node_end, fold_end),
+                    marker = doc_node_start_at(d, i)
+                }
+            }
+        )
+    end
+end
+
+fun heading_entries{n,t:nat | n <= DOC_NODE_MAX}{i,k:nat | i <= n; k <= DOC_LINE_MAX + i} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
-    tl: int(t),
-    index: &Buf >> _,
+    anchors: &AnchorsOf(k) >> AnchorsOf(r),
     i: int(i)
-):<1> void =
+):<1> #[r:nat] void =
     if i >= nn then
         ()
-    else let
-        prval () = doc_bounds(d)
-        val () =
-            if is_heading(doc_node_kind_at(d, i)) then let
-                val start = doc_node_cstart_at(d, i)
-            in
-                case+ text_ix(tl + 1, doc_node_cend_at(d, i)) of
-                | @{found = false, at = _} => ()
-                | @{found = true, at = finish} => let
-                        val target: AnchorSpan = @{
-                            start = doc_node_start_at(d, i),
-                            finish = max(doc_node_end_at(d, i), doc_node_fold_end_at(d, i)),
-                            marker = doc_node_start_at(d, i)
-                        }
-                    in
-                        append_entry(
-                            index,
-                            @{
-                                kind = ANCHOR_HEADING,
-                                labelStart = start,
-                                labelFinish = trim_end(d, start, finish),
-                                target = target
-                            }
-                        )
-                    end
-            end else
-                ()
+    else if is_heading(doc_node_kind_at(d, i)) then let
+        val () = heading_entry_append(d, anchors, i)
     in
-        heading_entries(d, nn, tl, index, i + 1)
-    end
+        heading_entries(d, nn, anchors, i + 1)
+    end else
+        heading_entries(d, nn, anchors, i + 1)
 
-fn index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: &Buf >> _):<1> void =
-    if igt(buf_len(index), 0) then
-        ()
-    else let
-        val () = buf_extend(index, ANCHOR_INDEX_HEADER_WORDS * WORD32_BYTES)
-        var stack = buf_make(0)
-        var cursor: int = 0
-        var run: ParagraphRun = @{parent = ~2, start = 0, finish = 0, line = ~2}
-        val () = block_entries(d, index, stack, cursor, 0, doc_nlines(d), run)
-        val () = buf_free(stack)
-    in
-        heading_entries(d, doc_node_count(d), doc_text_len(d), index, 0)
-    end
+fn anchors_build{n,t:nat}(d: !DocOf(n, t)):<1> [k:nat] AnchorsOf(k) = let
+    prval () = doc_bounds(d)
+    var anchors = AnchorsOf(mem_array_make_elt<AnchorEntry>(i2sz(0), entry_blank()), 0, 0)
+    var scan: OwnerScan(n) = OwnerScan(OwnersNone(), 0, @{parent = ~1, start = 0, line = ~2})
+    val nlines = doc_nlines(d)
+    val () = block_entries(d, anchors, scan, 0, nlines)
+    val () = scan_free(scan)
+    val nn = doc_node_count(d)
+    val () = heading_entries(d, nn, anchors, 0)
+in
+    anchors
+end
 
 (* The label occupies l bytes of the anchor text at offset o (o + l <= its length m);
    the document bytes s..s+l-1 are below its length t. *)
@@ -541,117 +571,57 @@ fun label_equal{n,t:nat}{a,o,l,s:nat | o + l <= a; s + l <= t; a <= SZ_MAX} .<l>
             andalso label_equal(left - 1, d, anchor, source + 1, query + 1)
     end
 
-(* Entry e of count: words 1+6e..6+6e (header word first); 4*(1+6*count) <= c is
-   checked once in index_find_open, so every entry word is proven. *)
-fn entry_word{c,n:nat | 4 * (1 + 6 * n) <= c; c <= SZ_MAX}{e:nat | e < n}{f:nat | f < 6}(
-    index: !BufN(c),
-    count: int(n),
-    e: int(e),
-    field: int(f)
-):<> I32 = bufn_get32(index, 1 + 6 * e + field)
-
+(* Is the entry's label the text [offset, m) of the anchor? *)
 fn label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(n, t),
     anchor: !BufN(a),
     m: int(m),
     offset: int(o),
-    start: int,
-    finish: int
+    entry: AnchorEntry
 ):<1> bool = let
-    val tl = doc_text_len(d)
+    val start = entry.labelStart
+    val finish = entry.labelFinish
+    val l = finish - start
 in
-    case+ text_ix(tl + 1, finish) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = f} =>
-        case+ text_ix(tl + 1, start) of
-        | @{found = false, at = _} => false
-        | @{found = true, at = s} =>
-            if s > f then
-                false
-            else let
-                val l = f - s
-            in
-                if l = m - offset then
-                    label_equal(l, d, anchor, s, offset)
-                else
-                    false
-            end
+    if finish > doc_text_len(d) then
+        false
+    else if l = m - offset then
+        label_equal(l, d, anchor, start, offset)
+    else
+        false
 end
 
-fun index_find
+fun anchors_find
     {nD1,tD1:nat}
-    {c,n,a,m,o:nat | 4 * (1 + 6 * n) <= c; c <= SZ_MAX; m <= a; o <= m; a <= SZ_MAX}
-    {e:nat | e <= n}
+    {n,a,m,o:nat | n <= SZ_MAX; m <= a; o <= m; a <= SZ_MAX}
+    {l:addr}
+    {c,e:nat | e <= n; n <= c}
     .<n-e>.
 (
     d: !DocOf(nD1, tD1),
-    index: !BufN(c),
-    count: int(n),
+    entries: !arrayptr(AnchorEntry, l, c),
+    n: int(n),
     anchor: !BufN(a),
     m: int(m),
     offset: int(o),
-    kind: int,
+    kind: AnchorKind,
     e: int(e)
 ):<1> AnchorTarget =
-    if e >= count then
+    if e >= n then
         @{found = false, start = 0, finish = 0, marker = 0}
     else let
-        val start = entry_word(index, count, e, ANCHOR_LABEL_START)
-        val finish = entry_word(index, count, e, ANCHOR_LABEL_FINISH)
-        val matches =
-            ieq(entry_word(index, count, e, ANCHOR_KIND), kind)
-                andalso label_matches(d, anchor, m, offset, start, finish)
+        val entry = arrayptr_get_at_gint<AnchorEntry>(entries, e)
     in
-        if matches then let
-            val [s:int] start = entry_word(index, count, e, ANCHOR_TARGET_START)
-            val [f:int] finish = entry_word(index, count, e, ANCHOR_TARGET_FINISH)
-            val [k:int] marker = entry_word(index, count, e, ANCHOR_MARKER)
+        if entry.kind = kind andalso label_matches(d, anchor, m, offset, entry) then let
+            val target = entry.target
+            val start = target.start
+            val finish = target.finish
+            val marker = target.marker
         in
             @{found = true, start = start, finish = finish, marker = marker}
         end else
-            index_find(d, index, count, anchor, m, offset, kind, e + 1)
+            anchors_find(d, entries, n, anchor, m, offset, kind, e + 1)
     end
-
-(* The entries behind the header word of an index of w words (none when the
-   header is absent). *)
-fn index_entries{w:nat}(w: int(w)):<> [c:nat | 6 * c < w || c == 0] int(c) =
-    if w >= 1 then let
-        prval [q:int,r:int] pdm = divmod_istot{w - 1,6}()
-        prval () = divmod_mul_elim(pdm)
-        prval pq = divmod_elim(pdm)
-        prval () = mul_elim(pq)
-    in
-        arith_ndiv(w - 1, ANCHOR_ENTRY_WORDS)
-    end else
-        0
-
-(* The whole words of a length of l bytes. *)
-fn index_words{l:nat}(l: int(l)):<> [w:nat | 4 * w <= l] int(w) = let
-    prval [q:int,r:int] pdm = divmod_istot{l,4}()
-    prval () = divmod_mul_elim(pdm)
-    prval pq = divmod_elim(pdm)
-    prval () = mul_elim(pq)
-in
-    arith_ndiv(l, WORD32_BYTES)
-end
-
-fn index_find_open{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
-    d: !DocOf(nD1, tD1),
-    index: &Buf >> _,
-    anchor: !BufN(a),
-    m: int(m),
-    offset: int(o),
-    kind: int
-):<1> AnchorTarget = let
-    val () = buf_index_var(index)
-    val [l:int] l = bufn_len(index)
-    val count = index_entries(index_words(l))
-    val () = bufn_reserve(index, 4 * (1 + 6 * count))
-    val target = index_find(d, index, count, anchor, m, offset, kind, 0)
-    val () = buf_unindex_var(index)
-in
-    target
-end
 
 (* The borrowed anchor text is read through an owned copy that is indexed once. *)
 fn anchor_copy(anchor: !Buf):<1> Buf = let
@@ -663,17 +633,22 @@ in
     c
 end
 
+(* The index leaves the document for the look-up; the first one after a parse builds it. *)
 fn find_with{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     anchor: !BufN(a),
     m: int(m),
     offset: int(o),
-    kind: int
+    kind: AnchorKind
 ):<1> AnchorTarget = let
-    var index = doc_anchor_index_take(d)
-    val () = index_prepare(d, index)
-    val target = index_find_open(d, index, anchor, m, offset, kind)
-    val () = doc_anchor_index_put(d, index)
+    val anchors = (
+        case+ doc_anchor_index_take(d) of
+        | ~AnchorsBuilt(anchors) => anchors
+        | ~AnchorsUnbuilt() => anchors_build(d)
+    ): [n:nat] AnchorsOf(n)
+    val+ AnchorsOf(entries, _, n) = anchors
+    val target = anchors_find(d, entries, n, anchor, m, offset, kind, 0)
+    val () = doc_anchor_index_put(d, AnchorsBuilt(anchors))
 in
     target
 end
@@ -692,11 +667,14 @@ fn resolve_text{nD1,tD1:nat}{a,m:nat | m <= a; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     anchor: !BufN(a),
     m: int(m)
-):<1> AnchorTarget =
+):<1> AnchorTarget = let
+    prval () = doc_bounds(d)
+in
     if m > 0 then
         resolve_nonempty(d, anchor, m)
     else
         @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
+end
 
 fn resolve_owned{nD1,tD1:nat}(d: !DocOf(nD1, tD1), text: Buf):<1> AnchorTarget = let
     val copy = buf_index_open(text)

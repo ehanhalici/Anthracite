@@ -1,133 +1,62 @@
-(* A table length is a byte count: buf_len is a natural number by its type. *)
-implement fold_region_count(regions) = buf_len(regions) / FR_RECORD_BYTES
-
-(* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
-fn region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= SZ_MAX}{f:nat | f < 4}(
-    regions: !BufN(c),
-    m: int(m),
-    r: int(r),
-    f: int(f)
-):<> int = bufn_get32(regions, 4 * r + f)
-
-(* The record index comes from the caller (data): a plain branch against the
-   table's logical length proves the four words; a record that is not in the
-   table is None (the caller handles the miss). *)
-fn region_row_in{c:nat}(regions: !BufN(c), idx: int):<> Option_vt(DocRegion) = let
-    val m = bufn_len(regions)
+fn fold_table_clear(regions: &FoldTable >> FoldTableOf(0)):<!wrt> void = let
+    val+ ~FoldTableOf(rows, room, _) = regions
 in
-    case+ node_ix(m / FR_RECORD_BYTES, idx) of
-    | @{found = false, at = _} => None_vt()
-    | @{found = true, at = i} => Some_vt(@{
-            owner = region_at(regions, m, i, 0),
-            fend = region_at(regions, m, i, 1),
-            offset = region_at(regions, m, i, 2),
-            kind = region_at(regions, m, i, 3)
-        })
+    regions := FoldTableOf(rows, room, 0)
 end
 
-implement fold_region_row(regions, idx) = let
-    val () = buf_index_var(regions)
-    val v = region_row_in(regions, idx)
-    val () = buf_unindex_var(regions)
+(* Room for one more record: a full table doubles. *)
+fun fold_table_room{n:nat | n < FR_RECORDS_MAX}(regions: FoldTableOf(n)):<1> [c:nat |
+    n < c;
+    c <= FR_RECORDS_MAX
+] [l:addr] @(arrayptr(DocRegion, l, c), int(c), int(n)) = let
+    val+ ~FoldTableOf{n,c}(rows, room, n) = regions
 in
-    v
-end
-
-(* Record n of the table: words 4n..4n+3; capacity c holds n+1 records. *)
-fun put_region{c,n:nat | 16 * n + 16 <= c; n < FR_RECORDS_MAX}(
-    regions: !BufN(c),
-    n: int(n),
-    owner: int,
-    fend: int,
-    off: int,
-    kind: int
-):<!ntm,!wrt> void = let
-    val () = bufn_set32(regions, 4 * n + FR_OWNER, owner)
-    val () = bufn_set32(regions, 4 * n + FR_END, fend)
-    val () = bufn_set32(regions, 4 * n + FR_OFFSET, off)
-in
-    bufn_set32(regions, 4 * n + FR_KIND, kind)
-end
-
-(* The table grows through bufn_reserve, whose result capacity is a static
-   index, so the record write is proven (no overflow path). *)
-fun region_append_open{k:nat | k < FR_RECORDS_MAX}(
-    regions: &Buf >> _,
-    k: int(k),
-    owner: int,
-    fend: int,
-    off: int,
-    kind: int
-):<1> void = let
-    val () = buf_index_var(regions)
-    val () = bufn_reserve(regions, 16 * k + 16)
-    val () = put_region(regions, k, owner, fend, off, kind)
-    val () = bufn_set_len(regions, 16 * k + 16)
-    val () = buf_unindex_var(regions)
-in
+    if n < room then
+        @(rows, room, n)
+    else let
+        val wider = max(INITIAL_REGIONS, min(room + room, FR_RECORDS_MAX_VALUE))
+        val grown = mem_array_grow<DocRegion>(rows, i2sz(room), i2sz(wider), region_blank())
+    in
+        @(grown, wider, n)
+    end
 end
 
 (* A record past FR_RECORDS_MAX is rejected visibly: the table keeps what it holds. *)
-fun fold_region_append{o,e:nat | e <= SZ_MAX}(
-    regions: &Buf >> _,
+fun fold_region_append(
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
-    owner: int(o),
-    fend: int(e),
-    off: int,
-    kind: int
+    region: DocRegion
 ):<1> void =
-    if fend - 1 > owner then let
-        val n = fold_region_count(regions)
+    if fold_region_count(regions) < FR_RECORDS_MAX_VALUE then let
+        val @(rows, room, n) = fold_table_room(regions)
+        val () = arrayptr_set_at_gint<DocRegion>(rows, n, region)
     in
-        if n < FR_RECORDS_MAX_VALUE then
-            region_append_open(regions, n, owner, fend, off, kind)
-        else
-            rejected := FoldReasonsMore(FoldTooManyRegions, owner, rejected)
+        regions := FoldTableOf(rows, room, n + 1)
     end else
-        ()
+        rejected := FoldReasonsMore(FoldTooManyRegions, region.owner, rejected)
 
-(* The first record from r whose word f equals v, or ~1; the metric is the bytes
-   left, so no index is checked. *)
-fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m; m <= SZ_MAX}{f:nat | f < 4} .<m-16*r>. (
-    regions: !BufN(c),
-    m: int(m),
-    r: int(r),
-    f: int(f),
-    v: int
-):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) =
-    if 16 * r + 16 <= m then (
-        if ieq(region_at(regions, m, r, f), v) then
-            r
+(* The first record of [i, n) the line owns, or ~1. *)
+fun region_of_line_from{n,i:nat | i <= n; n <= FR_RECORDS_MAX} .<n-i>. (
+    regions: !FoldTableOf(n),
+    n: int(n),
+    i: int(i),
+    line: Sz
+):<1> [r:int | ~1 <= r; r < n] int(r) =
+    if i < n then let
+        val row = fold_region_at(regions, i)
+    in
+        if row.owner = line then
+            i
         else
-            region_find_at(regions, m, r + 1, f, v)
-    ) else
+            region_of_line_from(regions, n, i + 1, line)
+    end else
         ~1
 
-fun region_find_in{c:nat}{f:nat | f < 4}(
-    regions: !BufN(c),
-    f: int(f),
-    v: int
-):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) = let
-    val m = bufn_len(regions)
+implement fold_region_of_line(regions, line) = let
+    val n = fold_region_count(regions)
 in
-    region_find_at(regions, m, 0, f, v)
+    region_of_line_from(regions, n, 0, line)
 end
-
-fun region_find{f:nat | f < 4}(
-    regions: &Buf >> _,
-    f: int(f),
-    v: int
-):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) = let
-    val () = buf_index_var(regions)
-    val r = region_find_in(regions, f, v)
-    val () = buf_unindex_var(regions)
-in
-    r
-end
-
-implement fold_region_of_line(regions, line) = region_find(regions, 0, line)
-
-implement fold_region_find_by_offset(regions, off) = region_find(regions, 2, off)
 
 (* The line scans below walk the bytes [p, e) with e <= t <= FOLD_TEXT_MAX
    proven; the wrappers take the line bounds as natural numbers: a range that
@@ -285,9 +214,8 @@ end
 
 (* The line holding the last byte of [st, en), or the line of st when the range
    holds at most one byte (the line of max(st, en - 1)): byte en - 1 sits on
-   the line before l exactly when en starts line l > 0. Only comparisons touch
-   the plain offsets. *)
-fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int):<1> [l:nat] int(l) =
+   the line before l exactly when en starts line l > 0. *)
+fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: DocPos, en: DocPos):<1> DocLine =
     if en <= st then
         doc_line_of(d, st)
     else let
@@ -295,7 +223,7 @@ fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int):<1> [l:nat]
     in
         if l <= 0 then
             l
-        else if ieq(doc_line_start(d, l), en) then
+        else if doc_line_start(d, l) = en then
             l - 1
         else
             l
@@ -307,7 +235,7 @@ fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int):<1> [l:nat]
 fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
@@ -327,7 +255,11 @@ in
             val fend = l_en + 1
             val () = mark_lines(delim_buf, l_st + 1, fend)
         in
-            fold_region_append(regions, rejected, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
+            fold_region_append(
+                regions,
+                rejected,
+                @{owner = l_st, fend = fend, offset = doc_line_start(d, l_st), kind = FR_DELIMITED}
+            )
         end else
             ()
     end
@@ -339,7 +271,7 @@ fun collect_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{k:nat | k <= 
     d: !DocOf(n, t),
     n: int(n),
     left: int(k),
-    regions: &Buf >> _,
+    regions: &FoldTable >> _,
     rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
