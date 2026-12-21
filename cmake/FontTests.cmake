@@ -126,3 +126,21 @@ target_compile_definitions(glyph_style_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(glyph_style_contracts PRIVATE anthracite_host native_text_engine m
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME glyph_style_contracts COMMAND glyph_style_contracts)
+# FreeType's fixed-point arithmetic (font_fixed): FT_MulFix, FT_DivFix, FT_MulDiv and the 26.6 pixel
+# floor, ceiling and rounding against values from FreeType's formulas (half-way cases, negatives,
+# zero divisors, range ends).
+set(FONT_FIXED_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/font_fixed_contracts_dats.c")
+add_custom_command(OUTPUT "${FONT_FIXED_GENERATED}"
+  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -d "${ANTHRACITE_TEST_font_fixed_contracts}"
+  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -o "${FONT_FIXED_GENERATED}" -d "${ANTHRACITE_TEST_font_fixed_contracts}"
+  DEPENDS "${ANTHRACITE_TEST_font_fixed_contracts}" tests/support/test_errors.hats ${ATS_INTERFACES})
+add_executable(font_fixed_contracts EXCLUDE_FROM_ALL "${FONT_FIXED_GENERATED}")
+add_dependencies(font_fixed_contracts unicode_data unicode_properties normalization_data script_data)
+target_compile_definitions(font_fixed_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(font_fixed_contracts PRIVATE anthracite_host native_text_engine m
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME font_fixed_contracts COMMAND font_fixed_contracts)
+set_tests_properties(font_fixed_contracts PROPERTIES
+  PASS_REGULAR_EXPRESSION "event=font_fixed_contracts errors=0")
