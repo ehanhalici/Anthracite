@@ -168,12 +168,9 @@ fn move_component{base,fin:nat | base <= fin; fin <= POINT_LIMIT}(
     dx: OutlineShift,
     dy: OutlineShift
 ):<1> void =
-    if dx = 0 then (
-        if dy = 0 then
-            ()
-        else
-            move_points(finish - base, f, base, dx, dy)
-    ) else
+    if dx = 0 andalso dy = 0 then
+        ()
+    else
         move_points(finish - base, f, base, dx, dy)
 
 (* Point matching: the component's point base + second moved onto the glyph's point start + first

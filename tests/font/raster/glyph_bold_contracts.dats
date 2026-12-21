@@ -210,6 +210,7 @@ end
 fn ppem_of(ppem: int): FontPx = let
     val p = airlock_int(ppem)
 in
+    (* clamp: the test sizes are 12, 16 and 24, inside 0 .. 96; the hold never acts *)
     if p < 0 then 0 else if p > 96 then 96 else p
 end
 
