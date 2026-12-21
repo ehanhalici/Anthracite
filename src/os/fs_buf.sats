@@ -32,7 +32,7 @@ fun file_size(path: string):<!ntm,!ref,!wrt> [r:int | r >= ~1] int(r)
 (* ---- Effects -------------------------------------------------------------------- *)
 
 (* 1 when the n bytes reached path atomically, else 0. *)
-fun fs_write_buf(path: string, b: !Buf, n: int):<1> [r:nat | r <= 1] int(r)
+fun fs_write_buf(path: string, b: !Buf, n: Nat):<1> [r:nat | r <= 1] int(r)
 (* The whole length of b becomes the file at path, atomically. *)
 fun write_file(path: string, b: !Buf):<1> Effected
 fun create_empty_file(path: string):<1> Effected

@@ -309,9 +309,11 @@ fun save_database{c:nat | 4456448 <= c}(dense: !BufN(c), path: string): bool = l
         else
             println!("event=unicode_compile status=failed reason=table_overflow size=", size)
     val written =
-        if sized then
-            fs_write_buf(path, output, size)
-        else
+        if sized then let
+            val length = buf_len(output)
+        in
+            fs_write_buf(path, output, length)
+        end else
             0
     val () = buf_free(output)
 in

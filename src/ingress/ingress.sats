@@ -136,8 +136,8 @@ vtypedef DeliveredEvent = EventOf(true)
 fun ingress_next_event(pf: !Ingress | p: !Plat): Event
 fun ingress_event_kind{d:bool}(ev: !EventOf(d)): EvKind
 fun ingress_event_free(ev: Event): void
-(* Answers a selection request with the first n bytes of data. *)
-fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf, n: int): void
+(* Answers a selection request with the bytes of data. *)
+fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf): void
 
 (* The selection read of a paste holds at most this many bytes: the whole property
    the X server hands over in one read (2^20 32-bit units), so a paste is never cut. *)

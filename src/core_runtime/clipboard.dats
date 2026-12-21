@@ -83,8 +83,7 @@ end
 fn take_sel(pf: !Ingress | p: !Plat, ev: Event, data: &Buf >> _):<1> ClipOutcome =
     case+ ev of
     | ~EvSelRequest(req) => let
-            val n = buf_len(data)
-            val () = ingress_answer_request(pf | p, req, data, n)
+            val () = ingress_answer_request(pf | p, req, data)
         in
             ClipTimedOut()
         end

@@ -201,8 +201,7 @@ end
 fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
     case+ a of
     | @APP(s) => let
-            val n = buf_len(s.clip)
-            val () = ingress_answer_request(pf | p, req, s.clip, n)
+            val () = ingress_answer_request(pf | p, req, s.clip)
         in
             fold@(a)
         end
