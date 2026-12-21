@@ -110,6 +110,41 @@ fun ot_language_default{nb:nat}(b: !BufN(nb), script: OtChild): OtChild =
                 end
         )
 
+(* The language list of a script table (header 4) inside the image: a script shorter than the list
+   head is a list of no rows, logged. Only the tests name a language; the program shapes with the
+   default one. *)
+fun ot_language_list_held{nb:nat}{o,l:nat | o + l <= nb}(
+    b: !BufN(nb),
+    s: OtSpanAt(o, l)
+): OtRecordListOf(nb) = let
+    val cap = bufn_capacity(b)
+in
+    if s.length < 4 then let
+        val () = println!("event=ot_records status=rejected reason=list_outside_image")
+    in
+        @{span = s, header = 4, count = 0}
+    end else let
+        val count = ot_u16_at(b, s, 2)
+    in
+        @{span = s, header = 4, count = count}
+    end
+end
+
+(* The language of the tag in a present script, else the script's default one. *)
+fun ot_language_named_of{nb:nat}(
+    b: !BufN(nb),
+    script: OtChildOf(nb),
+    tag: OtTag
+): OtChildOf(nb) = let
+    val r = ot_language_list_held(b, script.span)
+    val found = ot_record_find_in{nb,nb}(b, r, tag)
+in
+    if found.found then
+        ot_record_child_at{nb,nb}(b, r, found.index)
+    else
+        ot_language_default_of{nb,nb}(b, script)
+end
+
 fun ot_language_named_held{nb:nat}(b: !BufN(nb), script: OtChild, tag: OtTag): OtChild =
     case+ script.kind of
     | ChildMissing() => script
@@ -118,7 +153,7 @@ fun ot_language_named_held{nb:nat}(b: !BufN(nb), script: OtChild, tag: OtTag): O
             case+ ot_layout_child_bound(bufn_len(b), script) of
             | ~None_vt() => ot_layout_invalid_child()
             | ~Some_vt(bound) => let
-                    val c = ot_language_named_of{nb,nb}(b, bound, tag)
+                    val c = ot_language_named_of{nb}(b, bound, tag)
                 in
                     ot_layout_plain_child{nb}(c)
                 end

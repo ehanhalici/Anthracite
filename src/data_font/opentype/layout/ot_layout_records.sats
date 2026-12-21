@@ -38,13 +38,6 @@ fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * 
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c)
 ):<1> Option_vt(OtError)
-(* The list of a span inside the first m bytes of the image, read with an image of nb >= m bytes: a header
-   past the span (a font whose table is shorter than its list head) is a list of no rows, logged. *)
-fun ot_record_list_at{nb,m:nat}{o,l,h:nat | o + l <= m; m <= nb; 2 <= h; h <= 4}(
-    b: !BufN(nb),
-    span: OtSpanAt(o, l),
-    header: int(h)
-):<1> OtRecordListOf(m)
 (* The row of a uint16 index; a row outside the list answers the invalid tag 0 / child. *)
 fun ot_record_tag_at{nb,m:nat | m <= nb}(
     b: !BufN(nb),

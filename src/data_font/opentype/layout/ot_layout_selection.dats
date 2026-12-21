@@ -56,21 +56,3 @@ in
     | ChildInvalid() => script
     | ChildPresent() => default_of{nb,m}(b, script.span)
 end
-
-implement ot_language_named_of{nb,m}(b, script, tag) = let
-    val cap = bufn_capacity(b)
-    val cap = bufn_capacity(b)
-in
-    case+ script.kind of
-    | ChildMissing() => script
-    | ChildInvalid() => script
-    | ChildPresent() => let
-            val r = ot_record_list_at{nb,m}(b, script.span, 4)
-            val found = ot_record_find_in{nb,m}(b, r, tag)
-        in
-            if found.found then
-                ot_record_child_at{nb,m}(b, r, found.index)
-            else
-                default_of{nb,m}(b, script.span)
-        end
-end

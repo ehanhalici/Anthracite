@@ -11,26 +11,6 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_records.sats"
 
-fn list_unbound():<1> natLte(65535) = let
-    val () = println!("event=ot_records status=rejected reason=list_outside_image")
-in
-    0
-end
-
-implement ot_record_list_at(b, s, header) = let
-    val cap = bufn_capacity(b)
-in
-    if header > s.length then let
-        val count = list_unbound()
-    in
-        @{span = s, header = header, count = count}
-    end else let
-        val count = ot_u16_at(b, s, header - 2)
-    in
-        @{span = s, header = header, count = count}
-    end
-end
-
 fn bad_tag():<1> OtTag = let
     val () = println!("event=ot_records status=rejected reason=row_outside_image")
 in
