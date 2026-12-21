@@ -86,14 +86,19 @@ in
     blur_capture_pixels(r)
 end
 
-fun blur_info(r: !Rend, tex: &uint >> _, vw: &int >> _, vh: &int >> _): void =
+typedef BlurSource = @{
+    tex = uint,
+    w = PxPos,
+    h = PxPos
+}
+
+fun blur_source(r: !Rend): BlurSource =
     case+ r of
     | @REND(s) => let
-            val () = tex := s.blur_tex
-            val () = vw := s.vw
-            val () = vh := s.vh
+            val source = @{tex = s.blur_tex, w = s.vw, h = s.vh}
         in
-            fold@(r)
+            fold@(r);
+            source
         end
 
 fun blur_upload(r: !Rend): void =
@@ -104,7 +109,7 @@ fun blur_upload(r: !Rend): void =
             fold@(r)
         end
 
-fun blur_draw(r: !Rend, radius: int): void =
+fun blur_draw(r: !Rend, radius: PxPos): void =
     case+ r of
     | @REND(s) => let
             val () = glUseProgram(s.blur_prog)
@@ -131,31 +136,28 @@ fun blur_restore(r: !Rend): void =
             fold@(r)
         end
 
-fun ratio(n: double, d: int): double = if d <= 0 then 0.0 else n / n_i2d(d)
+fun ratio(n: double, d: PxPos): double = n / n_i2d(d)
 
 implement rend_blur_rect(r, x, y, w, h, radius) =
-    if w <= 0 orelse h <= 0 orelse radius <= 0 then
+    if w <= 0 orelse h <= 0 then
         ()
     else let
-        var tex: uint = u0()
-        var vw: int = 1
-        var vh: int = 1
-        val () = blur_info(r, tex, vw, vh)
+        val source = blur_source(r)
         (* blur_draw draws the whole batch with the blur program: it holds the blur quad alone *)
         val () = rend_flush(r)
-        val vtop = ratio(n_i2d(vh) - n_i2d(y), vh)
-        val vbottom = ratio(n_i2d(vh) - (n_i2d(y) + n_i2d(h)), vh)
-        val () = rend_quad(
+        val vtop = ratio(n_i2d(source.h) - n_i2d(y), source.h)
+        val vbottom = ratio(n_i2d(source.h) - (n_i2d(y) + n_i2d(h)), source.h)
+        val () = rend_quad_pixels(
             r,
-            tex,
+            source.tex,
             ShadeRgba,
-            x,
-            y,
-            w,
-            h,
-            ratio(n_i2d(x), vw),
+            n_i2d(x),
+            n_i2d(y),
+            n_i2d(w),
+            n_i2d(h),
+            ratio(n_i2d(x), source.w),
             vtop,
-            ratio(n_i2d(x) + n_i2d(w), vw),
+            ratio(n_i2d(x) + n_i2d(w), source.w),
             vbottom,
             col_white()
         )
@@ -171,7 +173,7 @@ fun rect_push_quad(
     y: int,
     w: int,
     h: int,
-    pad: int,
+    pad: WindowH,
     c_top: uint,
     c_bot: uint
 ): void =
@@ -199,13 +201,13 @@ fun rect_draw(
     r: !Rend,
     w: int,
     h: int,
-    rtl: int,
-    rtr: int,
-    rbr: int,
-    rbl: int,
-    bth: int,
+    rtl: WindowH,
+    rtr: WindowH,
+    rbr: WindowH,
+    rbl: WindowH,
+    bth: WindowH,
     bcol: uint,
-    softness: int
+    softness: WindowH
 ): void =
     case+ r of
     | @REND(s) => let

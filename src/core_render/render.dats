@@ -6,8 +6,10 @@
 #include "core_render/render_layout.hats"
 
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 staload "os/cstr.sats"
@@ -22,7 +24,15 @@ staload "core_runtime/performance.sats"
    last slot is taken. *)
 typedef VertexCount = [n:nat | n < RENDER_BATCH_MAX_VERTICES] int(n)
 
-#define RENDER_CLIP_INITIAL_BYTES 256
+macdef RENDER_CLIP_INITIAL_COUNT = 16
+
+(* The nested clips, the last pushed at count - 1. *)
+datavtype ClipStack =
+    {l:addr}{c:pos}{k:nat | k <= c} ClipStack of (
+        arrayptr(RenderClipBox, l, c),
+        size_t(c),
+        size_t(k)
+    )
 
 datavtype Rend_ =
     REND of @{
@@ -44,20 +54,21 @@ datavtype Rend_ =
         rect_loc_border = int,
         rect_loc_params = int,
         batch = Buf,
-        clips = Buf,
+        clips = ClipStack,
         nvert = VertexCount,
         mode = Shade,
         tex = uint,
-        vw = int,
-        vh = int,
-        blur_w = int,
-        blur_h = int
+        vw = PxPos,
+        vh = PxPos,
+        (* the size of the blur texture; 0 before the first capture *)
+        blur_w = PxNat,
+        blur_h = PxNat
     }
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Rend = Rend_
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "core_render/private/render/nested_clip.hats"
 #include "core_render/private/render/u0.hats"
 #include "core_render/private/render/rend_quad_pixels.hats"
-#include "core_render/private/render/nested_clip.hats"

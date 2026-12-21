@@ -61,7 +61,7 @@ fn scroll_thumb_draw_v(
 ):<1> void = let
     val tw = scroll_thumb_width(w, wide)
     val tx = x + (w - tw - 2)
-    val rad = max(1, arith_div(tw, 2))
+    val rad = max(2, tw) / 2
 in
     rend_rrect(r, tx, y + thumb_off, tw, thumb_len, rad, thumb_col)
 end
