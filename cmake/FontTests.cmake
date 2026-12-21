@@ -144,3 +144,21 @@ target_link_libraries(font_fixed_contracts PRIVATE anthracite_host native_text_e
 add_test(NAME font_fixed_contracts COMMAND font_fixed_contracts)
 set_tests_properties(font_fixed_contracts PROPERTIES
   PASS_REGULAR_EXPRESSION "event=font_fixed_contracts errors=0")
+# FreeType's grey rasterizer (font_gray) and outline decomposition (font_decompose): pixel boxes,
+# refusals and coverage sums of lines, conic and cubic arcs, holes and cut boxes against bytes of
+# FreeType's algorithm; every outline drawn twice (the cells are left clear).
+set(FONT_GRAY_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/font_gray_contracts_dats.c")
+add_custom_command(OUTPUT "${FONT_GRAY_GENERATED}"
+  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -d "${ANTHRACITE_TEST_font_gray_contracts}"
+  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -o "${FONT_GRAY_GENERATED}" -d "${ANTHRACITE_TEST_font_gray_contracts}"
+  DEPENDS "${ANTHRACITE_TEST_font_gray_contracts}" tests/support/test_errors.hats ${ATS_INTERFACES})
+add_executable(font_gray_contracts EXCLUDE_FROM_ALL "${FONT_GRAY_GENERATED}")
+add_dependencies(font_gray_contracts unicode_data unicode_properties normalization_data script_data)
+target_compile_definitions(font_gray_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(font_gray_contracts PRIVATE anthracite_host native_text_engine m
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME font_gray_contracts COMMAND font_gray_contracts)
+set_tests_properties(font_gray_contracts PROPERTIES
+  PASS_REGULAR_EXPRESSION "event=font_gray_contracts errors=0")
