@@ -19,157 +19,52 @@ implement work_tally_zero() =
         layout_updates = 0u
     }
 
-implement work_tally_count(t, k) =
-    case+ k of
-    | CountWrapBuilds() => @{
-            wrap_builds = t.wrap_builds + 1u,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountWrapLines() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines + 1u,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountPaintRows() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows + 1u,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountEmbedHits() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits + 1u,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountEmbedMisses() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses + 1u,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountMediaIndexBuilds() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds + 1u,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountShapeCalls() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls + 1u,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | CountLayoutBuilds() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds + 1u,
-            layout_updates = t.layout_updates
-        }
-    | CountLayoutUpdates() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates + 1u
-        }
-
 (* c with n more, n of 0 or less adding nothing. *)
 fn count_more{n:int}(c: uint, n: int(n)):<> uint = if n > 0 then c + g1int2uint_int_uint(n) else c
 
-implement work_tally_add{n}(t, k, n) =
+(* The place of the field each kind counts, the fields numbered in the order of WorkTally. *)
+fn count_place(k: WorkCount):<> natLt(11) =
     case+ k of
-    | AmountShapedBytes() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = count_more(t.shaped_bytes, n),
-            shape_heap_allocs = t.shape_heap_allocs,
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
-    | AmountShapeHeapAllocs() => @{
-            wrap_builds = t.wrap_builds,
-            wrap_lines = t.wrap_lines,
-            paint_rows = t.paint_rows,
-            embed_hits = t.embed_hits,
-            embed_misses = t.embed_misses,
-            media_index_builds = t.media_index_builds,
-            shaped_bytes = t.shaped_bytes,
-            shape_heap_allocs = count_more(t.shape_heap_allocs, n),
-            shape_calls = t.shape_calls,
-            layout_builds = t.layout_builds,
-            layout_updates = t.layout_updates
-        }
+    | CountWrapBuilds() => 0
+    | CountWrapLines() => 1
+    | CountPaintRows() => 2
+    | CountEmbedHits() => 3
+    | CountEmbedMisses() => 4
+    | CountMediaIndexBuilds() => 5
+    | CountShapeCalls() => 8
+    | CountLayoutBuilds() => 9
+    | CountLayoutUpdates() => 10
+
+fn amount_place(k: WorkAmount):<> natLt(11) =
+    case+ k of
+    | AmountShapedBytes() => 6
+    | AmountShapeHeapAllocs() => 7
+
+(* c, the field at place at, with d more when at is the counted place p. *)
+fn place_more(c: uint, p: int, at: int, d: uint):<> uint = if p = at then c + d else c
+
+(* The tally with n more in the field at place p, the others copied. *)
+fn tally_more{n:int}(t: WorkTally, p: natLt(11), n: int(n)):<> WorkTally = let
+    val d = count_more(0u, n)
+in
+    @{
+        wrap_builds = place_more(t.wrap_builds, p, 0, d),
+        wrap_lines = place_more(t.wrap_lines, p, 1, d),
+        paint_rows = place_more(t.paint_rows, p, 2, d),
+        embed_hits = place_more(t.embed_hits, p, 3, d),
+        embed_misses = place_more(t.embed_misses, p, 4, d),
+        media_index_builds = place_more(t.media_index_builds, p, 5, d),
+        shaped_bytes = place_more(t.shaped_bytes, p, 6, d),
+        shape_heap_allocs = place_more(t.shape_heap_allocs, p, 7, d),
+        shape_calls = place_more(t.shape_calls, p, 8, d),
+        layout_builds = place_more(t.layout_builds, p, 9, d),
+        layout_updates = place_more(t.layout_updates, p, 10, d)
+    }
+end
+
+implement work_tally_count(t, k) = tally_more(t, count_place(k), 1)
+
+implement work_tally_add{n}(t, k, n) = tally_more(t, amount_place(k), n)
 
 fn report_free(x: WorkReport):<> void =
     case+ x of
