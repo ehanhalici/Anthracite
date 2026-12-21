@@ -70,6 +70,7 @@ RULES = {
     "ATS034": "buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C) above the frozen per-module count",
     "ATS036": "unjustified val _ = discard, run-time abort/narrowing call or error constructor mapped to a constant above the frozen per-module count",
     "ATS038": "fun/fn declaration in the pure core without an effect annotation (:<> when pure, else its effects named, :<!wrt> ...) above the frozen per-module count",
+    "ATS039": "plain int (or I32) in a declared type (parameter, result, record field, constructor argument) above the frozen per-module count: index it, range it or give it a datatype",
     "ATS037": "prelude arrayptr_* storage call (make/free/encode/copy...) outside src/mem_array.hats and the Buf owner src/mem.dats (typed arrays go through mem_array_*)",
     "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source)",
 }
@@ -825,7 +826,7 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
             report.add_at(src.path, 1, rule, f"{count} > frozen {frozen} ({RULES[rule]})")
 
 
-# Per-module ratchets (ATS024-ATS034, ATS036, ATS038) ---------------------------
+# Per-module ratchets (ATS024-ATS034, ATS036, ATS038, ATS039) ---------------------------
 # Counted over src/ only, comments and strings blanked, summed per module (ats_modules.module_of:
 # the directory, cut at private/). The table holds today's count of each module; a count above
 # it fails, and a count below it fails too until the row is lowered, so every table equals the
@@ -1294,6 +1295,50 @@ def _unannotated_effects(src: Source, ctx: dict) -> int:
                if PARAMS.match(code, m.end()) and not effect_annotated(code, m.end()))
 
 
+# ATS039: an int whose value no type states. Counted in declared types only: the header of a fun /
+# fn / fnx / and declaration (parameters and result, extern fun and .sats faces included) and the
+# body of a typedef / vtypedef / datatype / datavtype (fields, constructor arguments, type
+# arguments such as arrayptr(int, n)). Plain `int` and `I32` count alike: I32 states only what
+# every int is, so renaming one to the other proves nothing. Not counted: an indexed int
+# (int(n), int n), a range type ([v:int | ...] int(v)), static quantifiers and index sorts,
+# proof declarations, implement headers (their declaration is counted), local annotations, and C
+# bindings (= "mac#..."): what C hands over is an int, and the ATS function over it parses it.
+PLAIN_INT = re.compile(r"\b(?:int\b(?![ \t]*\(|[ \t]+[a-z])|I32\b)")
+INT_DECL = re.compile(r"(?m)^[ \t]*(?:extern[ \t]+)?(?:(fun|fn|fnx|and)\b\s*(?:<[^<>]*>|\{[^{}]*\}|\s)*[A-Za-z_][A-Za-z0-9_']*"
+                      r"|(typedef|vtypedef|viewtypedef|datatype|datavtype|dataviewtype)\b\s*[A-Za-z_][A-Za-z0-9_']*)")
+INDEX_SORTS = re.compile(r"\s*\([^()]*\)")
+STATIC_GROUP = re.compile(r"\{\s*[A-Za-z_][\w']*\s*(?:,\s*[A-Za-z_][\w']*\s*)*:(?!=)[^{}]*\}"
+                          r"|\[\s*[A-Za-z_][\w']*\s*(?:,\s*[A-Za-z_][\w']*\s*)*:[^\[\]]*\]")
+
+
+def plain_int_sites(src: Source) -> list:
+    """Offsets of the plain ints of every declared type of src."""
+    code = src.code
+    out = []
+    for m in INT_DECL.finditer(code):
+        start = m.end()
+        stop = EFFECT_STOP.search(code, code.find("\n", start) if "\n" in code[start:] else len(code))
+        end = stop.start() if stop else len(code)
+        if m.group(1):
+            if not PARAMS.match(code, start):
+                continue
+            close = _header_end(code, start, end)
+            if close >= 0:
+                if code[close + 1:].lstrip().startswith('"'):
+                    continue
+                end = close
+        else:
+            sorts = INDEX_SORTS.match(code, start)
+            start = sorts.end() if sorts else start
+        text = STATIC_GROUP.sub(lambda g: _blank(g.group()), code[start:end])
+        out += [start + k.start() for k in PLAIN_INT.finditer(text)]
+    return sorted(set(out))
+
+
+def _plain_int_decls(src: Source, ctx: dict) -> int:
+    return len(plain_int_sites(src))
+
+
 def dir_context(files: dict, sources: list) -> dict:
     """Per-check facts the counters share: the plain-int kind names of int_kinds.sats and the
     implements' branches on their parameters (ATS029, declared half)."""
@@ -1317,6 +1362,7 @@ DIR_RATCHETS = [
     DirRatchet("ATS034", "range_copies", _calls("ATS034")),
     DirRatchet("ATS036", "ignored_signals", _ignored_signals, _not_airlock),
     DirRatchet("ATS038", "unannotated_effects", _unannotated_effects, _pure),
+    DirRatchet("ATS039", "plain_int_decls", _plain_int_decls, _not_airlock),
 ]
 
 
@@ -1749,6 +1795,8 @@ def main(argv: list[str]) -> int:
                     help="print every non-tail recursive function (path, name, calls)")
     ap.add_argument("--list-narrowing", action="store_true",
                     help="print every conversion into int in src/ (the int32 range invariant; a report)")
+    ap.add_argument("--list-plain-int", metavar="PATH",
+                    help="print every plain int of the declared types under PATH (path:line, ATS039; a report)")
     ap.add_argument("--freeze-offsets", action="store_true",
                     help="print the [dynamic_buf_offsets] table for the current tree")
     ap.add_argument("--freeze-checks", action="store_true",
@@ -1762,6 +1810,14 @@ def main(argv: list[str]) -> int:
         return 0
     if args.list_narrowing:
         return print_narrowing(read_tree(False))
+    if args.list_plain_int is not None:
+        for path, raw in sorted(read_tree(False).items()):
+            if path.startswith(args.list_plain_int) and path.endswith(ATS_SUFFIXES):
+                src = lex(path, raw)
+                for at in plain_int_sites(src):
+                    line, _ = src.position(at)
+                    print(f"{path}:{line}: {raw.splitlines()[line - 1].strip()}")
+        return 0
     # --staged judges the index with the index copy of the tables (an unstaged edit of the
     # toml must not loosen the commit it is not part of).
     staged_cfg = git_show(f":{CONFIG.relative_to(ROOT)}") if args.staged else None

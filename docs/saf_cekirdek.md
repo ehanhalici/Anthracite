@@ -174,6 +174,7 @@ değer şu komutlarla alınır:
 | ATS035 | — | Tablo ya da muafiyet büyümesi commit'i durdurur |
 | ATS036 | `ignored_signals` | Atılan sonuç; hata kurucusunun sabite çevrilmesi |
 | ATS038 | `unannotated_effects` | Saf çekirdekte etki açıklaması olmayan `fun`/`fn` bildirimi (`:<>`, adlı etki ya da `:<1>`) |
+| ATS039 | `plain_int_decls` | Bildirilen tipte düz `int` ya da `I32`: parametre, dönüş, kayıt alanı, kurucu argümanı (C bağı sayılmaz; yerler: `--list-plain-int YOL`) |
 | ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
 | C-ARITH | `checked_calls` | Üretilmiş C'de kanıtsız (prelude'un düz `int`/`lint`/`llint`) aritmetik çağrısı |
 
@@ -1374,6 +1375,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   çalışma zamanı denetimi ve `event=int_range` günlüğü, `font_span_build`'in "0 ya da 1 değil" kolu ve
   `ReportSpanBaseDirection` ulaşılamaz olup silindi. Sütun bellekleri aynı (n, n ve 4n bayt); boş metinde
   taban ve son sütunları artık birer bayt değil 0 bayt sayılıyor.
+
+- **Düz `int` bildirimleri sayılıyor (kullanıcı kararı 2026-12-22, ATS039 `plain_int_decls`).** Karar:
+  dışarıyla konuşan yerler sonuç türüyle sarılır ve hata tipi döner; geri kalan her yer katı tipli ve
+  kanıtlıdır. Eski sayaçlar düz `int` parametreyi ve alanı görmüyordu. Satır yalnız gerçek olguyla iner:
+  indeks (`int(n)`), aralık türü ya da `datatype`. `I32` düz `int` gibi sayılır, çünkü her `int`'in zaten
+  bildiği şeyi söyler.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

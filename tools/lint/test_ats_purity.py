@@ -453,6 +453,31 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("fun f(x: int): int = x\n", "ATS038", path="src/core_runtime/kernel/k.dats"), [])
         self.assertEqual(mods("fun f(x: int): int = x\n", "ATS038", path="src/m.dats"), [])
 
+    def test_plain_int_decls(self):
+        def count(text, path="src/zz/a.dats"):
+            return len(gate.plain_int_sites(gate.lex(path, text)))
+        # ATS039: parameters, results, fields, constructor arguments and type arguments of declared types.
+        for text, n in (("fun f(x: int, y: &int >> _):<> int = x\n", 4 - 1),
+                        ("fn f(\n    a: !Buf,\n    x: int\n):<!wrt> void = g(a, x)\n", 1),
+                        ("extern fun f(x: I32):<> void\n", 1),
+                        ("typedef R = @{\n    x = int,\n    y = Nat\n}\n", 1),
+                        ("datavtype T =\n    | A of (int, string)\n    | B of ()\n", 1),
+                        ("typedef Rows = arrayptr(int, 4)\n", 1),
+                        ("fun f(x: Option_vt(int)):<> @(int, bool) = g(x)\n", 2)):
+            self.assertEqual(count(text), n, text)
+        self.assertEqual(count("fun f(x: int):<> void\n", "src/zz/a.sats"), 1)
+        self.assertEqual(mods("fun f(x: int):<> void = ()\n", "ATS039"), ["src/zz"])
+        # Indexed and range types, static quantifiers, index sorts, proofs, implements, locals and C bindings.
+        for ok in ("fun f{n,k:int | k < n}(x: int(n), y: int k):<> [r:int | r <= n] int(r) = x\n",
+                   "typedef Pos(n:int) = [k:int | ~1 <= k; k < n] int(k)\n",
+                   "datavtype D(m:int, n:int) =\n    | {i:int} A(m, n) of (int(i))\n",
+                   "fun f(d: &int? >> int(w)):<> #[w:int | w > 0] void\n".replace("&int? >> ", "&Nat? >> "),
+                   "prfun lemma{a:int}(x: int): void\n", "implement f(x: int): int = x\n",
+                   "implement g() = let\n    val x: int = 1\nin\n    x\nend\n",
+                   'fun c(x: int):<> int = "mac#c"\n', "fun f(x: Nat, printed: uint):<> void = ()\n"):
+            self.assertEqual(count(ok), 0, ok)
+        self.assertEqual(mods("fun f(x: int):<> void = ()\n", "ATS039", path="src/airlock.sats"), [])
+
     def test_dir_ratchet_lowering_is_required(self):
         # A frozen module whose count fell must lower its row (the table equals the tree).
         frozen = dict(CFG.dir_ratchets["ignored_signals"])

@@ -326,3 +326,91 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS038: fun/fn declarations of the pure core without an effect annotation (:<> when pure, else the
 # effects named, :<!wrt> ...). ATS2 checks a declared effect set, so the annotation is the proof.
 [unannotated_effects]
+
+# ATS039: plain int (or I32) in declared types: parameters, results, record fields, constructor
+# arguments (user decision 2026-12-22: everything inside the boundary is strictly typed). A row goes
+# down when the value gets its index, its range or a datatype; I32 counts like int. C bindings are
+# not counted. --list-plain-int PATH prints the sites.
+[plain_int_decls]
+"src" = 60
+"src/config" = 46
+"src/core_platform" = 21
+"src/core_render" = 99
+"src/core_runtime" = 43
+"src/core_runtime/kernel" = 50
+"src/data_ast" = 3
+"src/data_ast/document" = 341
+"src/data_ast/editing" = 2
+"src/data_ast/folding" = 25
+"src/data_ast/layout" = 235
+"src/data_ast/parser" = 5
+"src/data_ast/parser/block" = 85
+"src/data_ast/parser/inline" = 49
+"src/data_ast/selftest" = 5
+"src/data_ast/syntax" = 11
+"src/data_font" = 55
+"src/data_font/atlas" = 5
+"src/data_font/glyph/context" = 17
+"src/data_font/glyph/core" = 31
+"src/data_font/glyph/pass" = 15
+"src/data_font/glyph/position" = 69
+"src/data_font/glyph/run" = 41
+"src/data_font/glyph/substitution" = 88
+"src/data_font/native/ownership" = 6
+"src/data_font/native/shape" = 23
+"src/data_font/native/text" = 34
+"src/data_font/opentype/context" = 50
+"src/data_font/opentype/coverage" = 12
+"src/data_font/opentype/definition" = 28
+"src/data_font/opentype/features" = 46
+"src/data_font/opentype/layout" = 23
+"src/data_font/opentype/ligation_lookup" = 8
+"src/data_font/opentype/position" = 53
+"src/data_font/opentype/position_lookup" = 33
+"src/data_font/opentype/reverse_lookup" = 11
+"src/data_font/opentype/sequence_lookup" = 9
+"src/data_font/opentype/shape" = 11
+"src/data_font/opentype/single_lookup" = 5
+"src/data_font/opentype/substitution" = 45
+"src/data_font/opentype/substitution_graph" = 18
+"src/data_font/opentype/tables" = 36
+"src/data_font/raster" = 99
+"src/data_font/resources" = 46
+"src/data_font/sfnt" = 47
+"src/data_font/text" = 93
+"src/data_font/text/run" = 6
+"src/data_font/text/span" = 31
+"src/data_image" = 88
+"src/data_text" = 1
+"src/data_text/arabic/joining" = 2
+"src/data_text/arabic/marks" = 13
+"src/data_text/bidi" = 35
+"src/data_text/caret" = 4
+"src/data_text/grapheme" = 3
+"src/data_text/line_break" = 7
+"src/data_text/normalization" = 89
+"src/data_text/script" = 20
+"src/data_text/source" = 3
+"src/data_text/unicode" = 19
+"src/data_text/utf8" = 20
+"src/data_text/word_break" = 3
+"src/effect" = 4
+"src/foundation" = 63
+"src/ingress" = 57
+"src/os" = 18
+"src/search" = 22
+"src/search/literal" = 7
+"src/search/parallel" = 60
+"src/search/results" = 25
+"src/ui_workspace/application" = 726
+"src/ui_workspace/commands" = 49
+"src/ui_workspace/common" = 41
+"src/ui_workspace/embed" = 1
+"src/ui_workspace/render" = 338
+"src/ui_workspace/search" = 5
+"src/ui_workspace/state" = 15
+"src/ui_workspace/tabs" = 103
+"src/ui_workspace/tree" = 14
+"src/ui_workspace/visual" = 189
+"src/ui_workspace/widgets" = 36
+"src/ui_workspace/workers" = 6
