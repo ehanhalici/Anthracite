@@ -102,6 +102,9 @@ fun outline26_scaled{v:int | I32_MIN <= v; v <= I32_MAX}(v: int(v), scale: FtSca
 (* A coordinate moved (a + d), held like outline26_of. *)
 fun outline26_sum(a: OutlineShift, d: OutlineShift):<> Outline26
 
+(* A 64-bit coordinate, held like outline26_of. *)
+fun outline26_wide{v:int}(v: llint(v)):<> Outline26
+
 fun gray_cells_make():<1> GrayCells
 fun gray_cells_free(cells: GrayCells):<1> void
 fun gray_arcs_make():<1> GrayArcs

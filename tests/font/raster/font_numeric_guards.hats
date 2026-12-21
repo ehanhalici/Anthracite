@@ -13,16 +13,6 @@ fun numeric_inf(): double = n_i2d(1) / numeric_zero()
 
 fun numeric_check(ok: bool): int = if ok then 0 else 1
 
-fun numeric_round_cases(): int =
-    numeric_check(ieq(iround(numeric_nan()), 0))
-        + numeric_check(ieq(iround(numeric_inf()), NUMERIC_LIMIT))
-        + numeric_check(ieq(iround(0.0 - numeric_inf()), 0 - NUMERIC_LIMIT))
-        + numeric_check(ieq(iround(1.0e30), NUMERIC_LIMIT))
-        + numeric_check(ieq(iround(0.0 - 1.0e30), 0 - NUMERIC_LIMIT))
-        + numeric_check(ieq(iround(2.5), 3))
-        + numeric_check(ieq(iround(0.0 - 2.5), 0 - 3))
-        + numeric_check(ieq(iround(0.4), 0))
-
 fun numeric_finite_cases(): int =
     numeric_check(font_finite(numeric_nan()) = 0.0)
         + numeric_check(font_finite(numeric_inf()) = n_i2d(NUMERIC_LIMIT))
@@ -63,7 +53,7 @@ in
 end
 
 fun numeric_guard_cases(): int = let
-    val errors = numeric_round_cases() + numeric_finite_cases() + numeric_quad_cases()
+    val errors = numeric_finite_cases() + numeric_quad_cases()
     val () = println!("event=font_numeric_guards errors=", errors)
 in
     errors

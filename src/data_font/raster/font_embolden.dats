@@ -3,7 +3,10 @@
 #include "share/atspre_staload.hats"
 
 staload "mem.sats"
+staload "airlock.sats"
 #include "foundation/arith_strict.hats"
+#include "foundation/arith64_strict.hats"
+#include "foundation/quotient.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "core_render/render.sats"
@@ -11,351 +14,738 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-(* Synthetic emboldening of a decoded outline (both outline kinds share the point tables). *)
+(* Synthetic emboldening of a loaded outline as FreeType does it (freetype-2.14.3):
+   FT_GlyphSlot_Embolden's strength (src/base/ftsynth.c, FT_GlyphSlot_AdjustWeight),
+   FT_Outline_Get_Orientation and FT_Outline_EmboldenXY (src/base/ftoutln.c) over
+   FT_Vector_NormLen (src/base/ftcalc.c), in exact integers on the 26.6 points. *)
+staload "data_font/raster/font_fixed.sats"
+staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
-staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_embolden.sats"
 
-(* The decoded points are 0 .. np-1 (np <= POINT_LIMIT = 3200). Their original places are kept at
-   EMBOLDEN_SCRATCH + i while the grown ones are written back over them: the copy ends below 6400,
-   inside the 8192-word tables. *)
-#define EMBOLDEN_SCRATCH 3200
-
-(* A turn sharper than about 160 degrees (cosine of the angle between the two edges at or below
-   -15/16) is not mitred: its miter would shoot far past the stroke, as in FreeType. *)
-#define BOLD_SHARP_COS ~0.9375
-
-implement bold_strength_px(px) = let
-    val s = n_i2d(px) / 24.0
+fn per1024{w:nat | w <= 262080}(w: int(w)):<> BoldStrength = let
+    prval () = quotient_mul_le{w}{1024}()
 in
-    if s < 0.5 then
-        0.5
-    else if s > 3.0 then
-        3.0
-    else
-        s
+    arith_ndiv(w, 1024)
 end
 
-(* Which side of its travel the ink of a contour lies on: on the left for a counter-clockwise
-   outer contour (PostScript, CFF), on the right for a clockwise one (TrueType). *)
-datatype InkSide =
-      InkLeft
-    | InkRight
+implement bold_strength26(px) = per1024(px * 2730)
 
-(* The half stroke in 26.6, horizontally and vertically, and the side of the ink. *)
-typedef Grow = @{
-    hx = double,
-    hy = double,
-    side = InkSide
-}
+(* ---- integer helpers ---- *)
 
-(* ---- the original places ---- *)
-fun scratch_copy{k,i:nat | i + k <= POINT_LIMIT} .<k>. (
-    left: int(k),
-    f: !Font,
-    i: int(i)
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val () = pt_set(f, EMBOLDEN_SCRATCH + i, pt_x(f, i), pt_y(f, i), pt_on(f, i))
+(* C's int32 view of a 64-bit value: its low 32 bits as a two's complement number (the wrap
+   FT_Vector_NormLen relies on); 2^40 is a multiple of 2^32 that makes the dividend natural. *)
+fn wrap32{v:int | ~1099511627776 <= v; v <= 1099511627776}(
+    v: llint(v)
+):<> [w:int | ~2147483648 <= w; w <= 2147483647] llint(w) = let
+    val t = (v + 1099511627776LL) % 4294967296LL
+in
+    (if t >= 2147483648LL then t - 4294967296LL else t): [w:int |
+        ~2147483648 <= w;
+        w <= 2147483647
+    ] llint(w)
+end
+
+(* n / 65536 rounded down (an arithmetic right shift by 16). *)
+fn floor65536{N:nat | N <= 4611686018427387904}{n:int | ~N <= n; n <= N}(
+    n: llint(n)
+):<> [q:int | 65536 * q <= N; ~N - 65536 <= 65536 * q] llint(q) =
+    if n >= 0LL then let
+        prval () = quotient_mul_le{n}{65536}()
     in
-        scratch_copy(left - 1, f, i + 1)
+        n / 65536LL
+    end else let
+        prval () = quotient_mul_le{~n + 65535}{65536}()
+    in
+        0LL - (0LL - n + 65535LL) / 65536LL
     end
 
-fn ox{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)):<1> double =
-    n_i2d(pt_x(f, EMBOLDEN_SCRATCH + i))
-
-fn oy{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)):<1> double =
-    n_i2d(pt_y(f, EMBOLDEN_SCRATCH + i))
-
-fn same_place{i,j:nat | i < POINT_LIMIT; j < POINT_LIMIT}(f: !Font, i: int(i), j: int(j)):<1> bool =
-    pt_x(f, EMBOLDEN_SCRATCH + i) = pt_x(f, EMBOLDEN_SCRATCH + j)
-        andalso pt_y(f, EMBOLDEN_SCRATCH + i) = pt_y(f, EMBOLDEN_SCRATCH + j)
-
-(* ---- the contours ---- *)
-
-(* A contour as the points a .. a+c-1 of the decoded table; c = 0 for one that is not drawn. *)
-typedef ContourSpan = [a,c:nat | a + c <= POINT_LIMIT] @{
-    a = int(a),
-    c = int(c)
-}
-
-(* The end of the contour before contour ci: ~1 before the first. *)
-fn end_before{ci:nat | ci < CONTOUR_CAP}(f: !Font, ci: int(ci)):<1> I32 =
-    if ci = 0 then ~1 else end_get(f, ci - 1)
-
-(* The contour ends were read back from the word table: the same check as the scan's, that the
-   contour is a non-empty run prev+1 .. b inside the np decoded points; one that is not is left out. *)
-fn contour_span{ci:nat | ci < CONTOUR_CAP}(
-    f: !Font,
-    ci: int(ci),
-    np: PointCount
-):<1> ContourSpan = let
-    val prev = end_before(f, ci)
-    val b = end_get(f, ci)
-in
-    if prev < ~1 then
-        @{a = 0, c = 0}
-    else if b <= prev then
-        @{a = 0, c = 0}
-    else if b >= np then
-        @{a = 0, c = 0}
-    else
-        @{a = prev + 1, c = b - prev}
-end
-
-(* ---- orientation ---- *)
-
-(* Twice the signed area of the contour's control polygon (shoelace), from point k on. *)
-fun contour_area{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 1} .<l>. (
-    left: int(l),
-    f: !Font,
-    a: int(a),
-    c: int(c),
-    k: int(k),
-    acc: double
-):<1> double =
-    if left = 0 then
-        acc
-    else let
-        val i = a + k
-        val j = a + font_mod(k + 1, c)
-        val cross = ox(f, i) * oy(f, j) - ox(f, j) * oy(f, i)
+(* n / 256 rounded down (an arithmetic right shift by 8). *)
+fn floor256{N:nat | N <= 4611686018427387904}{n:int | ~N <= n; n <= N}(
+    n: llint(n)
+):<> [q:int | 256 * q <= N; ~N - 256 <= 256 * q] llint(q) =
+    if n >= 0LL then let
+        prval () = quotient_mul_le{n}{256}()
     in
-        contour_area(left - 1, f, a, c, k + 1, acc + cross)
+        n / 256LL
+    end else let
+        prval () = quotient_mul_le{~n + 255}{256}()
+    in
+        0LL - (0LL - n + 255LL) / 256LL
     end
 
-fn span_area(f: !Font, s: ContourSpan):<1> double =
-    if s.c > 0 then
-        contour_area(s.c, f, s.a, s.c, 0, 0.0)
-    else
-        0.0
-
-fun outline_area{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
-    left: int(k),
-    f: !Font,
-    ci: int(ci),
-    np: PointCount,
-    acc: double
-):<1> double =
-    if left = 0 then
-        acc
-    else
-        outline_area(left - 1, f, ci + 1, np, acc + span_area(f, contour_span(f, ci, np)))
-
-(* ---- the offset of one point ---- *)
-
-(* The square root of s in 1 .. 2: five Newton steps from 1.5 reach the double nearest the root
-   (the error squares each step: 0.09, 3e-3, 2e-6, 2e-12, below 1e-23). *)
-fn newton(s: double, x: double):<> double = (x + s / x) * 0.5
-
-fn root_1_2(s: double):<> double = newton(s, newton(s, newton(s, newton(s, newton(s, 1.5)))))
-
-fn dmag(v: double):<> double = if v < 0.0 then ~v else v
-
-(* The length of (dx, dy): the larger magnitude m times the root of (dx/m)^2 + (dy/m)^2, a sum in
-   1 .. 2. *)
-fn vlen(dx: double, dy: double):<> double = let
-    val m = (if dmag(dx) > dmag(dy) then dmag(dx) else dmag(dy)): double
-in
-    if m > 0.0 then let
-        val a = dx / m
-        and b = dy / m
+(* n / 65536 and n / 512 rounded toward zero (C's signed division). *)
+fn trunc65536{N:nat | N <= 4611686018427387904}{n:int | ~N <= n; n <= N}(
+    n: llint(n)
+):<> [q:int | 65536 * q <= N; ~N <= 65536 * q] llint(q) =
+    if n >= 0LL then let
+        prval () = quotient_mul_le{n}{65536}()
     in
-        m * root_1_2(a * a + b * b)
-    end else
-        0.0
-end
+        n / 65536LL
+    end else let
+        prval () = quotient_mul_le{~n}{65536}()
+    in
+        0LL - (0LL - n) / 65536LL
+    end
 
-typedef Shift = @{
-    x = double,
-    y = double
+fn trunc512{N:nat | N <= 4611686018427387904}{n:int | ~N <= n; n <= N}(
+    n: llint(n)
+):<> [q:int | 512 * q <= N; ~N <= 512 * q] llint(q) =
+    if n >= 0LL then let
+        prval () = quotient_mul_le{n}{512}()
+    in
+        n / 512LL
+    end else let
+        prval () = quotient_mul_le{~n}{512}()
+    in
+        0LL - (0LL - n) / 512LL
+    end
+
+(* FT_MSB of v (1 <= v < 2^17) and 0xAAAAAAAA >> (31 - FT_MSB(v)) beside it: the powers of two
+   from 2^16 down, the threshold halved with them. *)
+typedef Msb = @{
+    m = [m:nat | m <= 16] int(m),
+    threshold = [t:nat | t <= 87381] int(t)
 }
 
-(* One component of the miter: the sum of the two unit normals scaled to the half stroke h over
-   1 + cos (the point at distance h from both shifted edges), unless the shorter edge l would be
-   overrun at a convex corner, where the shift is held to l over the sine of the turn (FreeType's
-   restriction for collapsing segments). *)
-fn miter_part(raw: double, h: double, q: double, l: double, d1: double):<> double =
-    if h * q <= l * d1 then
-        raw * h / d1
-    else
-        raw * l / q
-
-(* The shift of a point whose incoming edge is (ix, iy) long li and outgoing edge (vx, vy) long lo
-   (unit vectors). *)
-fn miter(
-    g: Grow,
-    ix: double,
-    iy: double,
-    li: double,
-    vx: double,
-    vy: double,
-    lo: double
-):<> Shift = let
-    val d = ix * vx + iy * vy
-    val l = (if li < lo then li else lo): double
-    val turn = vx * iy - vy * ix
-in
-    if d <= BOLD_SHARP_COS then
-        @{x = 0.0, y = 0.0}
-    else
-        case+ g.side of
-        | InkLeft() => @{
-                x = miter_part(iy + vy, g.hx, turn, l, 1.0 + d),
-                y = miter_part(~(ix + vx), g.hy, turn, l, 1.0 + d)
-            }
-        | InkRight() => @{
-                x = miter_part(~(iy + vy), g.hx, ~turn, l, 1.0 + d),
-                y = miter_part(ix + vx, g.hy, ~turn, l, 1.0 + d)
-            }
-end
-
-(* The shift of the point P between its neighbours A (before) and B (after): none when either edge
-   has no length (every point of the contour at one place). *)
-fn corner_shift(
-    g: Grow,
-    ax: double,
-    ay: double,
-    px: double,
-    py: double,
-    bx: double,
-    by: double
-):<> Shift = let
-    val li = vlen(px - ax, py - ay)
-    and lo = vlen(bx - px, by - py)
-in
-    if li > 0.0 andalso lo > 0.0 then
-        miter(g, (px - ax) / li, (py - ay) / li, li, (bx - px) / lo, (by - py) / lo, lo)
-    else
-        @{x = 0.0, y = 0.0}
-end
-
-(* ---- the neighbours ---- *)
-
-(* Which way along the contour a neighbour is looked for. *)
-datatype Way =
-      WayBack
-    | WayOn
-
-(* The point s steps from k along the contour of c points, cyclically. *)
-fun step_from{k,s,c:nat | k < c; s < c; c > 0; c <= POINT_LIMIT}(
-    way: Way,
+fun msb_scan{k:nat | k <= 16}{p,t:nat | p <= 65536; t <= 87381} .<k>. (
+    v: int,
     k: int(k),
-    s: int(s),
-    c: int(c)
-):<1> [j:nat | j < c] int(j) =
-    case+ way of
-    | WayBack() => font_mod(k + c - s, c)
-    | WayOn() => font_mod(k + s, c)
-
-(* The nearest point of the contour, going way from k, that is not at the place of point k
-   (coincident points, such as a closing point repeated on the start, are passed over); k itself when
-   every point of the contour is there. s counts the steps taken, left the ones still allowed. *)
-fun apart{l,s,k,c,a:nat | s + l == c; s >= 1; k < c; a + c <= POINT_LIMIT} .<l>. (
-    left: int(l),
-    f: !Font,
-    way: Way,
-    a: int(a),
-    c: int(c),
-    k: int(k),
-    s: int(s)
-):<1> [j:nat | j < c] int(j) =
-    if left = 0 then
-        k
+    p: int(p),
+    t: int(t)
+):<> Msb =
+    if v >= p then
+        @{m = k, threshold = t}
+    else if k = 0 then
+        @{m = 0, threshold = t}
     else let
-        val j = step_from(way, k, s, c)
+        prval () = quotient_le{p,2}()
+        prval () = quotient_le{t,2}()
     in
-        if same_place(f, a + j, a + k) then
-            apart(left - 1, f, way, a, c, k, s + 1)
+        msb_scan(v, k - 1, arith_ndiv(p, 2), arith_ndiv(t, 2))
+    end
+
+fn msb_of(v: int):<> Msb = msb_scan(v, 16, 65536, 87381)
+
+(* 2^s for 0 <= s <= 16: 2^16 halved 16 - s times. *)
+fun pow2_scan{k:nat}{p:pos | p <= 65536} .<k>. (
+    k: int(k),
+    p: llint(p)
+):<> [q:pos | q <= 65536] llint(q) =
+    if k = 0 then
+        p
+    else let
+        prval () = quotient_le{p,2}()
+        val h = p / 2LL
+    in
+        (* clamp: not reached, 2^16 is halved at most 16 times *)
+        if h > 0LL then pow2_scan(k - 1, h) else 1LL
+    end
+
+fn pow2{s:nat | s <= 16}(s: int(s)):<> [q:pos | q <= 65536] llint(q) = pow2_scan(16 - s, 65536LL)
+
+(* ---- FT_Vector_NormLen ---- *)
+
+(* A difference of two outline coordinates. *)
+typedef Diff26 = [v:int | ~65536 <= v; v <= 65536] int(v)
+
+(* A unit vector component in 16.16 and a length in 26.6 as FT_Vector_NormLen leaves them. *)
+stadef UNIT_MAX = 655360
+typedef UnitPart = [v:int | ~UNIT_MAX <= v; v <= UNIT_MAX] llint(v)
+stadef LEN_MAX = 196608
+typedef VecLen = [l:nat | l <= LEN_MAX] llint(l)
+
+typedef Normed = @{
+    x = UnitPart,
+    y = UnitPart,
+    len = VecLen
+}
+
+(* A prenormalized component (between 2/3 and 4/3 of 2^16 for the length estimate). *)
+typedef Prenorm = [v:nat | v <= 131072] llint(v)
+typedef NewtonB = [b:int | ~262144 <= b; b <= 262144] llint(b)
+
+fn estimate(x: Prenorm, y: Prenorm):<> [l:nat | l <= 196608] llint(l) = let
+    prval () = quotient_le{131072,2}()
+in
+    if x > y then x + y / 2LL else y + x / 2LL
+end
+
+(* clamp: x << shift stays below 2^17, the shift is chosen from FT_MSB so that the length estimate
+   lands between 2/3 and 4/3 of 2^16 and a component is at most the estimate. *)
+fn prenorm_up{v:nat | v <= 65536}(v: int(v), f: [q:pos | q <= 65536] llint(q)):<> Prenorm = let
+    val p = fx_mul{65536,65536}(g1int2int_int_llint(v), f)
+in
+    if p > 131072LL then
+        131072LL
+    else if p < 0LL then
+        0LL
+    else
+        p
+end
+
+typedef UnitPair = @{
+    u = UnitPart,
+    v = UnitPart
+}
+
+(* u = x + (x * b >> 16), as FreeType's Newton step. *)
+fn newton_part(x: Prenorm, b: NewtonB):<> UnitPart =
+    x + floor65536{34359738368}(fx_mul{131072,262144}(x, b))
+
+(* Newton's iterations on the reciprocal length minus one (b) until the correction z is not
+   positive (at most 7 in 54472 emboldenings of the embedded faces at 8 .. 96 px): every further
+   iteration raises b. *)
+fun newton{b:int | ~262144 <= b; b <= 262144} .<262144-b>. (
+    x: Prenorm,
+    y: Prenorm,
+    b: llint(b)
+):<> UnitPair = let
+    val u = newton_part(x, b)
+    val v = newton_part(y, b)
+    val s = fx_mul{UNIT_MAX,UNIT_MAX}(u, u) + fx_mul{UNIT_MAX,UNIT_MAX}(v, v)
+    val z1 = trunc512{2147483648}(0LL - wrap32(s))
+    val factor = floor256{327680}(65536LL + b)
+    val z = trunc65536{5372903424}(fx_mul{4194304,1281}(z1, factor))
+    val b2 = b + z
+in
+    if z <= 0LL then
+        @{u = u, v = v}
+    else if b2 > 262144LL then
+    (* clamp: not reached, b stays near 0x10000 - |v| and its corrections shrink *)
+    @{u = u, v = v} else
+        newton(x, y, b2)
+end
+
+(* The length back from the unit vector: 0x10000 + (int32)(u x + v y) / 0x10000, then the shift
+   undone (rounded when it was a shift up). *)
+fn length_of(n: UnitPair, x: Prenorm, y: Prenorm):<> [l:int | 32768 <= l; l <= 98304] llint(l) = let
+    val w = fx_mul{UNIT_MAX,131072}(n.u, x) + fx_mul{UNIT_MAX,131072}(n.v, y)
+in
+    65536LL + trunc65536{2147483648}(wrap32(w))
+end
+
+(* (l + f / 2) / f: the length scaled back down by a shift f = 2^s, rounded. *)
+fn rounded_down{l:nat | l <= 98304}{d:pos | d <= 65536}(l: llint(l), d: llint(d)):<> VecLen = let
+    prval () = quotient_le{d,2}()
+    val n = l + d / 2LL
+    prval () = quotient_le{l + ndiv(d,2),d}()
+in
+    n / d
+end
+
+fn signed_unit(negative: int, u: UnitPart):<> UnitPart = if negative < 0 then 0LL - u else u
+
+(* FT_Vector_NormLen of a nonzero (x, y) with both components nonzero, as magnitudes. *)
+fn normlen_both{x,y:pos | x <= 65536; y <= 65536}(
+    x: int(x),
+    y: int(y)
+):<> @{pair = UnitPair, len = VecLen} = let
+    val l0 = (if x > y then x + y / 2 else y + x / 2): [l:pos | l <= 98304] int(l)
+    val msb = msb_of(l0)
+    val shift = 16 - msb.m - ((if l0 >= msb.threshold then 1 else 0): [c:nat | c <= 1] int(c))
+in
+    if shift > 0 then let
+        val f = pow2(shift)
+        val xs = prenorm_up(x, f)
+        val ys = prenorm_up(y, f)
+        val l1 = estimate(xs, ys)
+        val n = newton(xs, ys, 65536LL - l1)
+    in
+        @{pair = n, len = rounded_down(length_of(n, xs, ys), f)}
+    end else if shift = 0 then let
+        val xs = g1int2int_int_llint(x)
+        val ys = g1int2int_int_llint(y)
+        val l1 = g1int2int_int_llint(l0)
+        val n = newton(xs, ys, 65536LL - l1)
+    in
+        @{pair = n, len = length_of(n, xs, ys)}
+    end else let
+        val xs = g1int2int_int_llint(x / 2)
+        val ys = g1int2int_int_llint(y / 2)
+        val l1 = g1int2int_int_llint(l0 / 2)
+        val n = newton(xs, ys, 65536LL - l1)
+    in
+        @{pair = n, len = 2LL * length_of(n, xs, ys)}
+    end
+end
+
+fn magnitude26(v: Diff26):<> [m:nat | m <= 65536] int(m) = if v < 0 then ~v else v
+
+fn normlen(x: Diff26, y: Diff26):<> Normed = let
+    val ax = magnitude26(x)
+    val ay = magnitude26(y)
+in
+    if ax = 0 then @{
+        x = 0LL,
+        y = (
+            if ay > 0 then (
+                if y < 0 then
+                    g1int2int_int_llint(~65536)
+                else
+                    65536LL
+            ) else
+                0LL
+        ): UnitPart,
+        len = g1int2int_int_llint(ay)
+    } else if ay = 0 then @{
+        x = (
+            if x < 0 then
+                g1int2int_int_llint(~65536)
+            else
+                65536LL
+        ): UnitPart,
+        y = 0LL,
+        len = g1int2int_int_llint(ax)
+    } else let
+        val r = normlen_both(ax, ay)
+    in
+        @{x = signed_unit(x, r.pair.u), y = signed_unit(y, r.pair.v), len = r.len}
+    end
+end
+
+(* ---- FT_Outline_Get_Orientation ---- *)
+
+datatype Orientation =
+      OrientTrueType
+    | OrientPostScript
+    | OrientNone
+
+typedef Box26 = @{
+    xmin = Outline26,
+    xmax = Outline26,
+    ymin = Outline26,
+    ymax = Outline26
+}
+
+fn px26{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> Outline26 = outline26_of(pt_x(f, i))
+
+fn py26{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> Outline26 = outline26_of(pt_y(f, i))
+
+fn min26(a: Outline26, b: Outline26):<> Outline26 = if a < b then a else b
+
+fn max26(a: Outline26, b: Outline26):<> Outline26 = if a > b then a else b
+
+fun cbox_from{i,n:nat | i <= n; n <= POINT_LIMIT} .<n-i>. (
+    f: !Font,
+    i: int(i),
+    n: int(n),
+    b: Box26
+):<> Box26 =
+    if i >= n then
+        b
+    else let
+        val x = px26(f, i)
+        val y = py26(f, i)
+    in
+        cbox_from(
+            f,
+            i + 1,
+            n,
+            @{
+                xmin = min26(b.xmin, x),
+                xmax = max26(b.xmax, x),
+                ymin = min26(b.ymin, y),
+                ymax = max26(b.ymax, y)
+            }
+        )
+    end
+
+(* FT_MSB(v) - 14, at least 0. *)
+fn shift_of{v:pos | v <= 65536}(v: int(v)):<> [s:nat | s <= 2] int(s) = let
+    val r = msb_of(v)
+    val m = r.m
+in
+    if m > 14 then m - 14 else 0
+end
+
+(* v >> s for s <= 2. *)
+fn shifted(v: Outline26, s: [s:nat | s <= 2] int(s)):<> Outline26 =
+    if s = 0 then
+        v
+    else if s = 1 then
+        ft_floor_div(v, 2)
+    else
+        ft_floor_div(v, 4)
+
+stadef AREA_TERM = 4294967296
+
+(* The area terms of points i .. last (the previous one p), added to an area of the points
+   before i. *)
+fun area_walk
+    {i,last:nat | i <= last + 1; last < POINT_LIMIT}
+    {a:int | ~AREA_TERM * i <= a; a <= AREA_TERM * i}
+    .<last+1-i>.
+(
+    f: !Font,
+    i: int(i),
+    last: int(last),
+    sx: [s:nat | s <= 2] int(s),
+    sy: [s:nat | s <= 2] int(s),
+    px: Outline26,
+    py: Outline26,
+    area: llint(a)
+):<> [b:int | ~AREA_TERM * (last + 1) <= b; b <= AREA_TERM * (last + 1)] llint(b) =
+    if i > last then
+        area
+    else let
+        val cx = shifted(px26(f, i), sx)
+        val cy = shifted(py26(f, i), sy)
+        val term = fx_mul{65536,65536}(g1int2int_int_llint(cy - py), g1int2int_int_llint(cx + px))
+    in
+        area_walk(f, i + 1, last, sx, sy, cx, cy, area + term)
+    end
+
+(* The orientation of the outline from the area of the contours from c on, the first starting at
+   point first (every point before it counted in the area): positive is PostScript's, negative
+   TrueType's; an end that does not close a contour inside the points leaves no orientation. *)
+fun area_orientation
+    {c,nc,first,np:nat | c <= nc; nc <= CONTOUR_CAP; first <= np; np <= POINT_LIMIT}
+    {a:int | ~AREA_TERM * first <= a; a <= AREA_TERM * first}
+    .<nc-c>.
+(
+    f: !Font,
+    c: int(c),
+    nc: int(nc),
+    first: int(first),
+    np: int(np),
+    sx: [s:nat | s <= 2] int(s),
+    sy: [s:nat | s <= 2] int(s),
+    area: llint(a)
+):<> Orientation =
+    if c >= nc then (
+        if area > 0LL then
+            OrientPostScript()
+        else if area < 0LL then
+            OrientTrueType()
         else
-            j
+            OrientNone()
+    ) else let
+        val last = end_get(f, c)
+    in
+        if last < first then
+            OrientNone()
+        else if last >= np then
+            OrientNone()
+        else let
+            val px = shifted(px26(f, last), sx)
+            val py = shifted(py26(f, last), sy)
+            val sum = area_walk(f, first, last, sx, sy, px, py, area)
+        in
+            area_orientation(f, c + 1, nc, last + 1, np, sx, sy, sum)
+        end
     end
 
-(* ---- growing ---- *)
-
-(* Point k of the contour a .. a+c-1 is written at its grown place, its flag kept. *)
-fn grow_point{k,c,a:nat | k < c; a + c <= POINT_LIMIT; c >= 2}(
+fn orientation_in{np:pos | np <= POINT_LIMIT}(
     f: !Font,
-    g: Grow,
-    a: int(a),
-    c: int(c),
-    k: int(k)
-):<1> void = let
-    val i = a + k
-    val before = a + apart(c - 1, f, WayBack(), a, c, k, 1)
-    and after = a + apart(c - 1, f, WayOn(), a, c, k, 1)
-    val px = ox(f, i)
-    and py = oy(f, i)
-    val shift = corner_shift(g, ox(f, before), oy(f, before), px, py, ox(f, after), oy(f, after))
+    np: int(np),
+    nc: ContourCount
+):<> Orientation = let
+    val x0 = px26(f, 0)
+    val y0 = py26(f, 0)
+    val b = cbox_from(f, 1, np, @{xmin = x0, xmax = x0, ymin = y0, ymax = y0})
+    val xmin = b.xmin
+    val xmax = b.xmax
+    val ymin = b.ymin
+    val ymax = b.ymax
 in
-    pt_set(f, i, iround(px + shift.x), iround(py + shift.y), pt_on(f, EMBOLDEN_SCRATCH + i))
+    if xmin >= xmax then
+        OrientNone()
+    else if ymin >= ymax then
+        OrientNone()
+    else let
+        (* FT_MSB(|xmax| | |xmin|) is FT_MSB of the larger magnitude *)
+        val ax = max26(max26(xmax, ~xmax), max26(xmin, ~xmin))
+        val sx = (if ax > 0 then shift_of(ax) else 0): [s:nat | s <= 2] int(s)
+        val sy = shift_of(ymax - ymin)
+    in
+        area_orientation(f, 0, nc, 0, np, sx, sy, 0LL)
+    end
 end
 
-fun grow_contour{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 2} .<l>. (
-    left: int(l),
-    f: !Font,
-    g: Grow,
-    a: int(a),
-    c: int(c),
-    k: int(k)
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val () = grow_point(f, g, a, c, k)
-    in
-        grow_contour(left - 1, f, g, a, c, k + 1)
-    end
+(* ---- FT_Outline_EmboldenXY ---- *)
 
-(* A contour of one point has no edge to grow from: it stays. *)
-fn grow_span(f: !Font, g: Grow, s: ContourSpan):<1> void =
-    if s.c >= 2 then
-        grow_contour(s.c, f, g, s.a, s.c, 0)
+(* Half the strength in 26.6 (FT_Outline_EmboldenXY's xstrength / 2). *)
+typedef Half = [s:nat | s <= 128] int(s)
+
+stadef SHIFT_MAX = 257711144960
+typedef Shift = [v:int | ~SHIFT_MAX <= v; v <= SHIFT_MAX] llint(v)
+
+typedef Moves = @{
+    x = Shift,
+    y = Shift
+}
+
+(* A move of a point: half the strength plus its shift. *)
+typedef Move = [v:int | ~SHIFT_MAX - 128 <= v; v <= SHIFT_MAX + 128] llint(v)
+
+fn half_of{s:nat | s <= 255}(s: int(s)):<> Half = let
+    prval () = quotient_mul_le{s}{2}()
+in
+    arith_ndiv(s, 2)
+end
+
+(* An edge of nonzero length: its unit vector and length. *)
+typedef Edge = @{
+    x = UnitPart,
+    y = UnitPart,
+    len = [l:pos | l <= LEN_MAX] llint(l)
+}
+
+fn min_len(a: VecLen, b: VecLen):<> VecLen = if a < b then a else b
+
+(* A component of the shift: the bisector component scaled to the strength, or to the shorter edge
+   when the turn is so sharp that the strength would overshoot it. *)
+fn shift_part(
+    side: [v:int | ~1310720 <= v; v <= 1310720] llint(v),
+    strength: Half,
+    l: VecLen,
+    d: [v:int | 4096 <= v; v <= 13172736] llint(v),
+    q: [v:int | ~13107200 <= v; v <= 13107200] llint(v)
+):<> Shift = let
+    val s = g1int2int_int_llint(strength)
+in
+    if ft_mulfix{128,13107200,25600}(s, q) <= ft_mulfix{LEN_MAX,13172736,39518208}(l, d) then
+        ft_muldiv{1310720,128,13172736,2147483647}(side, s, d)
     else
-        ()
+        ft_muldiv{1310720,LEN_MAX,13107200,SHIFT_MAX}(side, l, q)
+end
 
-fun grow_outline{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
-    left: int(k),
+fn turn_moves(o: Orientation, inn: Edge, out: Edge, xs: Half, ys: Half):<> Moves = let
+    val d =
+        ft_mulfix{UNIT_MAX,UNIT_MAX,6553600}(inn.x, out.x)
+            + ft_mulfix{UNIT_MAX,UNIT_MAX,6553600}(inn.y, out.y)
+in
+    (* shift only if the turn is less than about 160 degrees *)
+    if d > g1int2int_int_llint(~61440) then let
+        val d1 = d + 65536LL
+        val bx = inn.y + out.y
+        val by = inn.x + out.x
+        val q =
+            ft_mulfix{UNIT_MAX,UNIT_MAX,6553600}(out.x, inn.y)
+                - ft_mulfix{UNIT_MAX,UNIT_MAX,6553600}(out.y, inn.x)
+        val l = min_len(inn.len, out.len)
+    in
+        case+ o of
+        | OrientTrueType() => @{
+                x = shift_part(0LL - bx, xs, l, d1, 0LL - q),
+                y = shift_part(by, ys, l, d1, 0LL - q)
+            }
+        | OrientPostScript() => @{
+                x = shift_part(bx, xs, l, d1, q),
+                y = shift_part(0LL - by, ys, l, d1, q)
+            }
+        | OrientNone() => @{x = 0LL, y = 0LL}
+    end else
+        @{x = 0LL, y = 0LL}
+end
+
+(* The point at position p of a contour of n points from first: position 0 is the last point, 1
+   the first, n + 1 the first again (FreeType's j = j < last ? j + 1 : first, unwound). *)
+fn point_at{first,n,p:nat | 1 <= n; first + n <= POINT_LIMIT; p <= 3 * n}(
+    first: int(first),
+    n: int(n),
+    p: int(p)
+):<> [v:nat | first <= v; v < first + n] int(v) = first + arith_nmod(p + n - 1, n)
+
+(* The unit vector and length of the edge from position p to position q. *)
+fn normed_at{first,n,p,q:nat | 1 <= n; first + n <= POINT_LIMIT; p <= 3 * n; q <= 3 * n}(
     f: !Font,
-    g: Grow,
-    ci: int(ci),
-    np: PointCount
-):<1> void =
-    if left = 0 then
+    first: int(first),
+    n: int(n),
+    p: int(p),
+    q: int(q)
+):<> Normed = let
+    val i = point_at(first, n, p)
+    val j = point_at(first, n, q)
+in
+    normlen(px26(f, j) - px26(f, i), py26(f, j) - py26(f, i))
+end
+
+(* The points at positions p .. q - 1 moved by (dx, dy). *)
+fun move_run{first,n,p,q:nat | 1 <= n; first + n <= POINT_LIMIT; p <= q; q <= 3 * n} .<q-p>. (
+    f: !Font,
+    first: int(first),
+    n: int(n),
+    p: int(p),
+    q: int(q),
+    dx: Move,
+    dy: Move
+):<!wrt> void =
+    if p >= q then
         ()
     else let
-        val () = grow_span(f, g, contour_span(f, ci, np))
+        val i = point_at(first, n, p)
+        val x = g1int2int_int_llint(px26(f, i)) + dx
+        val y = g1int2int_int_llint(py26(f, i)) + dy
+        val () = pt_set(f, i, outline26_wide(x), outline26_wide(y), pt_on(f, i))
     in
-        grow_outline(left - 1, f, g, ci + 1, np)
+        move_run(f, first, n, p + 1, q, dx, dy)
     end
 
-(* ---- orchestration ---- *)
+(* The turn from the edge inn to the edge out at position i: the points from i up to j (where out
+   ends) moved by half the strength plus the turn's shift. *)
+fn move_turn{first,n,i,j:nat | 1 <= n; first + n <= POINT_LIMIT; i <= j; j <= 3 * n}(
+    f: !Font,
+    o: Orientation,
+    xs: Half,
+    ys: Half,
+    first: int(first),
+    n: int(n),
+    i: int(i),
+    j: int(j),
+    inn: Edge,
+    out: Edge
+):<!wrt> void = let
+    val m = turn_moves(o, inn, out, xs, ys)
+in
+    move_run(f, first, n, i, j, g1int2int_int_llint(xs) + m.x, g1int2int_int_llint(ys) + m.y)
+end
 
-(* Half the stroke of the current size in 26.6 (the outline is loaded at the size). *)
-fn half_stroke_26(f: !Font):<1> double = bold_strength_px(font_get_px(f)) * 32.0
+(* FT_Outline_EmboldenXY's loop over a contour, in three stretches by what it has seen. j walks the
+   positions one by one; i is the start of the edge into j and moves to j when the points up to
+   j are moved; the loop ends when j comes round to i or i to the anchor k (the first turn).
+   First stretch: no incoming edge yet, i is the last point (position 0); the first edge of
+   nonzero length becomes the incoming one. *)
+fun walk_start{first,n,j:nat | 1 <= n; first + n <= POINT_LIMIT; 1 <= j; j <= n} .<2,n-j>. (
+    f: !Font,
+    o: Orientation,
+    xs: Half,
+    ys: Half,
+    first: int(first),
+    n: int(n),
+    j: int(j)
+):<!wrt> void =
+    if j >= n then
+        ()
+    else let
+        val out = normed_at(f, first, n, 0, j)
+        val l = out.len
+    in
+        if l = 0LL then
+            walk_start(f, o, xs, ys, first, n, j + 1)
+        else
+            walk_open(f, o, xs, ys, first, n, j, j + 1, @{x = out.x, y = out.y, len = l})
+    end
 
-fn grow_sided(f: !Font, half: double, side: InkSide, np: PointCount):<1> void =
-    grow_outline(font_get_contour_count(f), f, @{hx = half, hy = half, side = side}, 0, np)
+(* Second stretch: an incoming edge inn ending at position i (i < n), no turn made yet. The first
+   turn makes i the anchor k and its incoming edge the anchor's edge. *)
+and walk_open
+    {first,n,i,j:nat | 1 <= n; first + n <= POINT_LIMIT; i < n; i < j; j <= i + n}
+    .<1,i+n-j>.
+(
+    f: !Font,
+    o: Orientation,
+    xs: Half,
+    ys: Half,
+    first: int(first),
+    n: int(n),
+    i: int(i),
+    j: int(j),
+    inn: Edge
+):<!wrt> void =
+    if j - i >= n then
+        ()
+    else let
+        val out = normed_at(f, first, n, i, j)
+        val l = out.len
+    in
+        if l = 0LL then
+            walk_open(f, o, xs, ys, first, n, i, j + 1, inn)
+        else let
+            val e: Edge = @{x = out.x, y = out.y, len = l}
+            val () = move_turn(f, o, xs, ys, first, n, i, j, inn, e)
+        in
+            walk_anchored(f, o, xs, ys, first, n, i, j, j + 1, e, inn)
+        end
+    end
+
+(* Third stretch: the anchor at position k with its edge anchor; i is past k and at most a round
+   after it, j at most a round after k: when j reaches the anchor again its edge is the anchor's,
+   the last turn moves the points up to it and i is the anchor. *)
+and walk_anchored
+    {first,n,k,i,j:nat |
+        1 <= n;
+        first + n <= POINT_LIMIT;
+        k < n;
+        k < i;
+        i <= k + n;
+        i < j;
+        j <= k + n
+    }
+    .<0,k+n-j>.
+(
+    f: !Font,
+    o: Orientation,
+    xs: Half,
+    ys: Half,
+    first: int(first),
+    n: int(n),
+    k: int(k),
+    i: int(i),
+    j: int(j),
+    inn: Edge,
+    anchor: Edge
+):<!wrt> void =
+    if j - i >= n then
+        ()
+    else if j >= k + n then
+        move_turn(f, o, xs, ys, first, n, i, j, inn, anchor)
+    else let
+        val out = normed_at(f, first, n, i, j)
+        val l = out.len
+    in
+        if l = 0LL then
+            walk_anchored(f, o, xs, ys, first, n, k, i, j + 1, inn, anchor)
+        else let
+            val e: Edge = @{x = out.x, y = out.y, len = l}
+            val () = move_turn(f, o, xs, ys, first, n, i, j, inn, e)
+        in
+            walk_anchored(f, o, xs, ys, first, n, k, j, j + 1, e, anchor)
+        end
+    end
+
+fun embolden_contours
+    {c,nc,first,np:nat | c <= nc; nc <= CONTOUR_CAP; first <= np; np <= POINT_LIMIT}
+    .<nc-c>.
+(
+    f: !Font,
+    o: Orientation,
+    xs: Half,
+    ys: Half,
+    c: int(c),
+    nc: int(nc),
+    first: int(first),
+    np: int(np)
+):<!wrt> void =
+    if c >= nc then
+        ()
+    else let
+        val last = end_get(f, c)
+    in
+        if last < first then
+            ()
+        else if last >= np then
+            ()
+        else let
+            val () = walk_start(f, o, xs, ys, first, last - first + 1, 1)
+        in
+            embolden_contours(f, o, xs, ys, c + 1, nc, last + 1, np)
+        end
+    end
 
 implement outline_embolden(f) = let
     val np = font_get_point_count(f)
-    val half = half_stroke_26(f)
+    val nc = font_get_contour_count(f)
+    val half = half_of(bold_strength26(font_get_px(f)))
 in
     if np <= 0 then
         ()
-    else if half <= 0.0 then
+    else if half = 0 then
         ()
-    else let
-        val () = scratch_copy(np, f, 0)
-        val area = outline_area(font_get_contour_count(f), f, 0, np, 0.0)
-    in
-        if area > 0.0 then
-            grow_sided(f, half, InkLeft(), np)
-        else if area < 0.0 then
-            grow_sided(f, half, InkRight(), np)
-        else
-            ()
-    end
+    else
+        case+ orientation_in(f, np, nc) of
+        | OrientNone() => ()
+        | OrientTrueType() => embolden_contours(f, OrientTrueType(), half, half, 0, nc, 0, np)
+        | OrientPostScript() => embolden_contours(f, OrientPostScript(), half, half, 0, nc, 0, np)
 end

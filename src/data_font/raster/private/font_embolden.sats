@@ -1,16 +1,15 @@
 (* Private capability contract: synthetic emboldening of a decoded outline. *)
 staload "data_font/resources/font.sats"
 
-(* The stroke a strong glyph is widened by, in pixels, at a size of px pixels: an em over 24 (the
-   strength of FreeType's FT_GlyphSlot_Embolden, 0.67 px at 16 px), at least half a pixel so that
-   small text still reads bold, at most 3 pixels so that large text does not blot. *)
-fun bold_strength_px(px: FontPx):<1> double
+(* The strength of FreeType's FT_GlyphSlot_Embolden at a size of px pixels, in 26.6: px * 0x0AAA /
+   1024, an em over 24 (FT_GlyphSlot_AdjustWeight: x_ppem * xdelta / 1024): 0.66 px at 16 px. *)
+typedef BoldStrength = [s:nat | s <= 255] int(s)
 
-(* Grows every contour of the decoded outline (the points of the last load_*_outline) outward by half
-   the stroke of the current size, horizontally and vertically, in the spirit of FreeType's
-   FT_Outline_EmboldenXY: each point moves along the bisector of the outward normals of its two edges,
-   the side chosen by the orientation of the whole outline (so counters shrink while outer contours
-   grow), with no translation: the ink widens on both sides and stays centred on the regular glyph.
-   An outline without area (or a face without a scale) is left as it is. Points, flags and contour
-   ends keep their places; only coordinates change. *)
+fun bold_strength26(px: FontPx):<> BoldStrength
+
+(* FT_Outline_EmboldenXY of the loaded outline (its 26.6 points) by the strength of the current
+   size, horizontally and vertically: each point moves by half the strength plus its share of the
+   bisector of its two edges, on the side the orientation of the whole outline gives (counters
+   shrink, outer contours grow, the ink grows right and up as in FreeType). An outline without
+   area or with a contour end outside its points is left as it is. *)
 fun outline_embolden(f: !Font):<1> void

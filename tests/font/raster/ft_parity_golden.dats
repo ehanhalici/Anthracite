@@ -3,7 +3,8 @@
    bearings, box and every atlas byte of the box. The golden is not written from this output: it
    is generated with FreeType itself (tools/font/ft_parity_golden.py, freetype-py, FT_LOAD_RENDER
    | FT_LOAD_NO_HINTING), so the test holds the engine to FreeType's bytes without FreeType at run
-   time. One section per face and size; gid= names a record by its code point (golden_check.py
+   time. One section per face and size, then the face emboldened (FT_GlyphSlot_Embolden) at four
+   sizes; gid= names a record by its code point (golden_check.py
    keeps every 64th verbatim and a SHA-256 over all of a section). The code points and sizes are
    the generator's.
    Arguments: name, file and set (latin or arabic) of each of five faces, as triples. *)
@@ -22,6 +23,17 @@ staload "data_font/raster/font_decompose.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
+staload "data_font/raster/private/font_embolden.sats"
+
+(* A glyph as the face has it, or emboldened like FT_GlyphSlot_Embolden. *)
+datatype Weight =
+      WeightRegular
+    | WeightBold
+
+fn weigh(f: !Font, w: Weight): void =
+    case+ w of
+    | WeightRegular() => ()
+    | WeightBold() => outline_embolden(f)
 
 fun print_row{x,w,y:nat | x <= w; w <= 254; y < 254} .<w-x>. (
     f: !Font,
@@ -68,13 +80,14 @@ in
     end
 end
 
-fun print_glyph(f: !Font, cp: int): void = let
+fun print_glyph(f: !Font, w: Weight, cp: int): void = let
     val gid = cmap_gid(f, cp)
 in
     if gid = 0 then
         ()
     else let
         val () = load_ttf_outline(f, gid, font_scale26(f))
+        val () = weigh(f, w)
         val () = print!("gid=", cp)
         val () = print_bitmap(f, font_outline_box(f))
     in
@@ -82,53 +95,60 @@ in
     end
 end
 
-fun print_range{n:nat} .<n>. (left: int(n), f: !Font, cp: int): void =
+fun print_range{n:nat} .<n>. (left: int(n), f: !Font, w: Weight, cp: int): void =
     if left = 0 then
         ()
     else let
-        val () = print_glyph(f, cp)
+        val () = print_glyph(f, w, cp)
     in
-        print_range(left - 1, f, cp + 1)
+        print_range(left - 1, f, w, cp + 1)
     end
 
 (* ASCII graphics, then the Turkish letters outside it. *)
-fun print_latin(f: !Font): void = let
-    val () = print_range(94, f, 33)
-    val () = print_glyph(f, 231)
-    val () = print_glyph(f, 287)
-    val () = print_glyph(f, 305)
-    val () = print_glyph(f, 246)
-    val () = print_glyph(f, 351)
-    val () = print_glyph(f, 252)
-    val () = print_glyph(f, 199)
-    val () = print_glyph(f, 286)
-    val () = print_glyph(f, 304)
-    val () = print_glyph(f, 214)
-    val () = print_glyph(f, 350)
+fun print_latin(f: !Font, w: Weight): void = let
+    val () = print_range(94, f, w, 33)
+    val () = print_glyph(f, w, 231)
+    val () = print_glyph(f, w, 287)
+    val () = print_glyph(f, w, 305)
+    val () = print_glyph(f, w, 246)
+    val () = print_glyph(f, w, 351)
+    val () = print_glyph(f, w, 252)
+    val () = print_glyph(f, w, 199)
+    val () = print_glyph(f, w, 286)
+    val () = print_glyph(f, w, 304)
+    val () = print_glyph(f, w, 214)
+    val () = print_glyph(f, w, 350)
 in
-    print_glyph(f, 220)
+    print_glyph(f, w, 220)
 end
 
 (* The hamza, the Arabic letters alef .. yeh and the digits zero .. nine. *)
-fun print_arabic(f: !Font): void = let
-    val () = print_range(1, f, 1569)
-    val () = print_range(26, f, 1575)
-    val () = print_range(10, f, 1601)
+fun print_arabic(f: !Font, w: Weight): void = let
+    val () = print_range(1, f, w, 1569)
+    val () = print_range(26, f, w, 1575)
+    val () = print_range(10, f, w, 1601)
 in
-    print_range(10, f, 1632)
+    print_range(10, f, w, 1632)
 end
 
-fun print_set(f: !Font, set: string): void =
+fun print_set(f: !Font, w: Weight, set: string): void =
     if ieq(c_strcmp(set, "arabic"), 0) then
-        print_arabic(f)
+        print_arabic(f, w)
     else
-        print_latin(f)
+        print_latin(f, w)
 
 fun print_size(f: !Font, name: string, set: string, px: int): void = let
     val () = font_set_px(f, px)
     val () = println!("section ", name, "_", px)
 in
-    print_set(f, set)
+    print_set(f, WeightRegular(), set)
+end
+
+fun print_bold(f: !Font, name: string, set: string, px: int): void = let
+    val () = font_set_px(f, px)
+    val () = println!("section ", name, "_bold_", px)
+in
+    print_set(f, WeightBold(), set)
 end
 
 fun print_sizes(f: !Font, name: string, set: string): void = let
@@ -140,8 +160,12 @@ fun print_sizes(f: !Font, name: string, set: string): void = let
     val () = print_size(f, name, set, 20)
     val () = print_size(f, name, set, 24)
     val () = print_size(f, name, set, 32)
+    val () = print_size(f, name, set, 48)
+    val () = print_bold(f, name, set, 12)
+    val () = print_bold(f, name, set, 16)
+    val () = print_bold(f, name, set, 24)
 in
-    print_size(f, name, set, 48)
+    print_bold(f, name, set, 32)
 end
 
 (* Every size of one face: 0 when it loads as a TrueType face, 1 otherwise. *)

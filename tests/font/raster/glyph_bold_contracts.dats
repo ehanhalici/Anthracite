@@ -2,10 +2,11 @@
    beside the embedded IBM Plex Mono primary with its style faces) rasterized regular and strong at
    the same size, through the real glyph path (font_glyph_id, the glyph cache and the atlas). For
    each glyph the strong one must
-     - carry more ink than the regular one, and cover every pixel the regular one covers fully;
-     - keep its ink centred: its centre of mass within half a pixel of the regular one's
-       horizontally (the outline grows on both sides, it does not drift right), and within a pixel
-       vertically;
+     - carry more ink than the regular one, and cover nearly fully (at least 240) every pixel the
+       regular one covers fully;
+     - grow as FreeType's FT_GlyphSlot_Embolden grows it: its centre of mass right of the regular
+       one's by at most the stroke (an em over 24) horizontally, within half a pixel of the grid,
+       and within a pixel vertically (the exact bytes are FreeType's: ft_parity_golden);
      - keep the advance (the monospace cell and the layout do not change);
      - have its own cache entry and atlas cell, while the regular glyph read again hits its entry;
    and the italic and light glyphs of that face are the regular one (its cache entry and cell).
@@ -65,8 +66,15 @@ in
         0
 end
 
+(* A fully covered pixel of the regular glyph stays at least this covered in the strong one.
+   FT_Outline_EmboldenXY moves a point by half the strength plus its bisector shift, and on a curve
+   that shift does not cancel the half strength exactly: an inner edge can step inward by a few
+   1/64 px. FreeType's own emboldening of DejaVu Sans Mono leaves 251 (o at 16 px), 254 (l), 252
+   and 249 (m), 241, 254 and 244 (o) and 253 (O at 24 px) of such pixels. *)
+#define KEPT_MIN 240
+
 (* Ink of the regular glyph a, column by column of row r; kept counts its fully covered pixels that
-   the strong glyph b also covers fully. *)
+   the strong glyph b covers at least KEPT_MIN. *)
 fun ink_cols{n:nat} .<n>. (
     left: int(n),
     f: !Font,
@@ -84,7 +92,7 @@ fun ink_cols{n:nat} .<n>. (
         val px = a.bx + c
         and py = a.top - r
         val full = v >= 255
-        val kept = full andalso cov_at(f, b, px, py) >= 255
+        val kept = full andalso cov_at(f, b, px, py) >= KEPT_MIN
     in
         ink_cols(
             left - 1,
@@ -197,6 +205,13 @@ in
     g
 end
 
+(* A test size as a font size (the sizes here are 12, 16 and 24). *)
+fn ppem_of(ppem: int): FontPx = let
+    val p = airlock_int(ppem)
+in
+    if p < 0 then 0 else if p > 96 then 96 else p
+end
+
 fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
     var errors: Nat = 0
     (* The symbol face's own character map: it is installed while its glyph is looked up. *)
@@ -216,10 +231,13 @@ fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
     and cyb = rb.my / rb.sum
     val more = ra.sum > 0.0 andalso rb.sum > ra.sum
     val kept = ieq(ra.kept, ra.full)
-    (* Horizontally the stroke is symmetric up to the pixel grid. Vertically the centre also moves with
-       the shape: a dot or a serif gains more ink than the rest (the dot of i at 16 px: 0.59 px), so
-       only a whole pixel is allowed there. *)
-    val centred = dabs(cxb - cxa) <= 0.5 andalso dabs(cyb - cya) <= 1.0
+    (* FreeType's FT_Outline_EmboldenXY moves every point by half the strength plus its bisector
+       shift: the left edges stay, the right edges move by the strength, so the centre moves right by
+       about half the strength, never past the whole strength (half a pixel of grid allowed either
+       way). Vertically the centre also moves with the shape: a dot or a serif gains more ink than
+       the rest, so only a whole pixel is allowed there. *)
+    val stroke = g0int2float_int_double(bold_strength26(ppem_of(ppem))) / 64.0
+    val centred = cxb - cxa >= ~0.5 andalso cxb - cxa <= stroke + 0.5 andalso dabs(cyb - cya) <= 1.0
     val advance = ieq(a.ax, b.ax)
     val wider = b.bw >= a.bw andalso b.bh >= a.bh
     val cached =
@@ -294,12 +312,12 @@ in
         + pair(f, r, 79, ppem, pictures)
 end
 
-(* The stroke: an em over 24, held to half a pixel .. 3 pixels. *)
+(* The stroke in 26.6: FreeType's x_ppem * 0x0AAA / 1024, an em over 24 with no bounds. *)
 fun strength(): Nat =
-    test_miss(bold_strength_px(8) = 0.5)
-        + test_miss(bold_strength_px(24) = 1.0)
-        + test_miss(bold_strength_px(48) = 2.0)
-        + test_miss(bold_strength_px(96) = 3.0)
+    test_miss(ieq(bold_strength26(8), 21))
+        + test_miss(ieq(bold_strength26(16), 42))
+        + test_miss(ieq(bold_strength26(24), 63))
+        + test_miss(ieq(bold_strength26(96), 255))
 
 fun face(r: !Rend, path: string, pictures: bool): Nat = let
     val f = font_open()

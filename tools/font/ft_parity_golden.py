@@ -4,7 +4,8 @@
 The golden of the ft_parity_golden test (tests/font/raster/ft_parity_golden.dats) is FreeType's
 output, not the engine's: every glyph of the test's code points and sizes is rendered by
 FreeType's unhinted grey path (FT_Set_Char_Size(px * 64, 0, 72, 72), FT_LOAD_RENDER |
-FT_LOAD_NO_HINTING, FT_RENDER_MODE_NORMAL) and printed in the harness's record format, then
+FT_LOAD_NO_HINTING, FT_RENDER_MODE_NORMAL; the bold sections FT_GlyphSlot_Embolden before the
+render) and printed in the harness's record format, then
 digested like golden_check.py does (every 64th record verbatim, a SHA-256 per section). The test
 holds the engine to these bytes; FreeType is needed only to regenerate them.
 
@@ -32,6 +33,7 @@ FACES = [
     ("naskh", "notonaskh-arabic/NotoNaskhArabic-Regular.ttf", "arabic"),
 ]
 SIZES = [10, 12, 14, 16, 18, 20, 24, 32, 48]
+BOLD_SIZES = [12, 16, 24, 32]
 SETS = {
     "latin": list(range(33, 127)) + [231, 287, 305, 246, 351, 252, 199, 286, 304, 214, 350, 220],
     "arabic": [1569] + list(range(1575, 1601)) + list(range(1601, 1611)) + list(range(1632, 1642)),
@@ -40,11 +42,16 @@ STRIDE = 64
 GOLDEN = os.path.join(ROOT, "tests", "font", "raster", "ft_parity_golden.golden")
 
 
-def record(face, cp):
+def record(face, cp, bold):
     gid = face.get_char_index(cp)
     if gid == 0:
         return None
-    face.load_glyph(gid, freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
+    if bold:
+        face.load_glyph(gid, freetype.FT_LOAD_NO_HINTING)
+        freetype.raw.FT_GlyphSlot_Embolden(face.glyph._FT_GlyphSlot)
+        face.glyph.render(freetype.FT_RENDER_MODE_NORMAL)
+    else:
+        face.load_glyph(gid, freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
     slot = face.glyph
     bitmap = slot.bitmap
     if bitmap.width == 0 or bitmap.rows == 0:
@@ -57,17 +64,23 @@ def record(face, cp):
             f"box={bitmap.width}x{bitmap.rows} px" + "".join(rows))
 
 
+def section(lines, face, title, px, charset, bold):
+    face.set_char_size(px * 64, 0, 72, 72)
+    lines.append(f"section {title}")
+    for cp in SETS[charset]:
+        line = record(face, cp, bold)
+        if line is not None:
+            lines.append(line)
+
+
 def main():
     lines = []
     for name, path, charset in FACES:
         face = freetype.Face(os.path.join(FONTS, path))
         for px in SIZES:
-            face.set_char_size(px * 64, 0, 72, 72)
-            lines.append(f"section {name}_{px}")
-            for cp in SETS[charset]:
-                line = record(face, cp)
-                if line is not None:
-                    lines.append(line)
+            section(lines, face, f"{name}_{px}", px, charset, False)
+        for px in BOLD_SIZES:
+            section(lines, face, f"{name}_bold_{px}", px, charset, True)
     output = ("\n".join(lines) + "\n").encode()
     with open(GOLDEN, "wb") as out:
         out.write(golden_check.digest(output, STRIDE))
