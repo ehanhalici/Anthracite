@@ -7,9 +7,14 @@ staload "effect/need.sats"
    variation tables ignored. Parsing owns no GPU resources and never rewrites
    source bytes. Table spans and cmap structures are checked at ingestion. *)
 typedef SfntSpan = @{
-    offset = int,
-    length = int
+    offset = Nat,
+    length = Nat
 }
+
+(* A 16-bit word of a font file, and a 32-bit one as the readers answer it: ~1 for a word with its top bit
+   set, outside the signed domain. *)
+typedef SfntU16 = [v:nat | v <= 65535] int(v)
+typedef SfntU32 = [v:int | v >= ~1] int(v)
 
 (* A span proven inside the first n bytes of a font image: every read inside it
    is an index the type checker proves, with no run-time check. *)
@@ -170,7 +175,7 @@ typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl,u:nat][a,d,k:int |
     co + cl <= n
 ] @{
     image = int(n),
-    tables = int,
+    tables = SfntU16,
     units = int(u),
     ascender = int(a),
     descender = int(d),
@@ -338,11 +343,6 @@ fun sfnt_u32_at{n,o:nat | o + 4 <= n; o + 4 <= SZ_MAX}(
     o: int(o)
 ):<> [r:int | r >= ~1; r <= 2147483647] int(r)
 
-(* Checked readers for consumers that still hold the image as an unindexed Buf: a read that is
-   not inside the file is reported, never read: sfnt_be16 and sfnt_be32 answer ~1 (like the 32-bit
-   domain rejection). *)
-fun sfnt_be16(b: !Buf, offset: int):<1> [r:int | r >= ~1; r <= 65535] int(r)
-fun sfnt_be32(b: !Buf, offset: int):<1> [r:int | r >= ~1; r <= 2147483647] int(r)
 (* The four ASCII bytes of the table tag as a big-endian word. *)
 fun sfnt_table_code(table: SfntTable):<> [c:nat] int(c)
 (* A directory table of the parsed face: no byte is read, the span was proven at ingestion.
@@ -377,8 +377,6 @@ fun sfnt_direct_fill_bound(d: !SfntCharMap, b: !Buf, info: SfntInfo):<1> SfntBin
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar: the
    direct entry for a scalar of its ranges, a search over the rows for every other. *)
 fun sfnt_map_direct{c:nat}(d: !SfntCharMap, cp: int(c)):<> natLte(65535)
-(* The same for a code point that is still a plain int: its one index lift. *)
-fun sfnt_map_n(d: !SfntCharMap, cp: int):<> natLte(65535)
 fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: Int):<> GlyphMetrics
 
 (* A span with the length of the image it was proven in: a reader of the glyph bytes proves
@@ -401,9 +399,9 @@ fun sfnt_glyph_window_in{g:nat}(b: !Buf, loca: !SfntLoca, gid: int(g)):<> SfntWi
    comparison (a face of other bytes finds nothing), then the proven readers. *)
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: Int):<> GlyphMetrics
 (* One lookup of a face that keeps no character map (tests, one-off queries): the map is decoded for
-   the lookup and released (sfnt_map_n over an SfntCharMap is the lookup of a kept one). *)
-fun sfnt_map(b: !Buf, info: SfntInfo, cp: int):<1> natLte(65535)
-fun sfnt_glyph(face: !SfntFace, cp: int):<1> natLte(65535)
+   the lookup and released (sfnt_map_direct over an SfntCharMap is the lookup of a kept one). *)
+fun sfnt_map(b: !Buf, info: SfntInfo, cp: Nat):<1> natLte(65535)
+fun sfnt_glyph(face: !SfntFace, cp: Nat):<1> natLte(65535)
 fun sfnt_glyph_metrics(face: !SfntFace, gid: Int):<> GlyphMetrics
 
 fun sfnt_cff_context_empty():<> SfntCffContext

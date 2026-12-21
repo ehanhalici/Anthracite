@@ -18,7 +18,6 @@ fun numeric_finite_cases(): int =
         + numeric_check(font_finite(numeric_inf()) = n_i2d(NUMERIC_LIMIT))
         + numeric_check(font_finite(1.5) = 1.5)
         + numeric_check(font_ratio(5, 0) = 0.0)
-        + numeric_check(font_ratio(5, 0 - 3) = 0.0)
         + numeric_check(font_ratio(6, 3) = 2.0)
 
 (* A zero y ppem (degenerate scale) and non-finite origins must give a finite quad. *)

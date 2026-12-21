@@ -54,7 +54,7 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
 
 implement embedded_font_find(face_ref) = find_from(embedded_font_count(), face_ref, 0)
 
-fn copy_face(index: int):<1> TextFileResult = let
+fn copy_face(index: Nat):<1> TextFileResult = let
     val size = int_of_llint(llint_of_any_int(embedded_bytes_at_c(index)))
 in
     if size >= 0 then let
@@ -72,7 +72,7 @@ end
 implement embedded_font_read(face_ref) = let
     val index = embedded_font_find(face_ref)
 in
-    if ilt(index, 0) then
+    if index < 0 then
         TextFileError(IngressMissing())
     else
         copy_face(index)

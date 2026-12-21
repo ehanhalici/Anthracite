@@ -176,7 +176,7 @@ in
             orelse ige(embedded_font_find(embedded_font_default_ref()), 0))
 end
 
-fn embedded_listing_selftest():<1> int = let
+fn embedded_listing_selftest():<1> natLte(1) = let
     var paths = buf_make(1024)
     var names = buf_make(512)
     var meta = buf_make(256)

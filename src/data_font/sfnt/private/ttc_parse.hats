@@ -3,7 +3,7 @@
 
 typedef TtcFace0(m:int) = [d:nat | d + 12 <= m] @{
     dir = int(d),
-    floor = int
+    floor = Nat
 }
 
 (* Face 0 of a collection of m bytes: its directory offset (room for the 12-byte header
@@ -166,7 +166,7 @@ fn ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
-    floor: int
+    floor: Nat
 ):<1> TtcPlanned(n) =
     if not(sfnt_container_valid(sfnt_u32_at(b, d))) then
         TtcNone()

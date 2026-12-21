@@ -564,9 +564,9 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>.
     rem: int(r),
     b: !BufN(c),
     rp: int(rp),
-    prev_first: int,
-    glyphs: int,
-    fd_cnt: int
+    prev_first: natLte(65536),
+    glyphs: Nat,
+    fd_cnt: Nat
 ):<1> bool =
     if rem = 0 then
         ieq(sfnt_u16_at(b, rp), glyphs)
@@ -574,7 +574,7 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>.
         val first = sfnt_u16_at(b, rp)
         val fd = bufn_get(b, rp + 2)
     in
-        if ilt(first, prev_first) orelse ige(fd, fd_cnt) then
+        if first < prev_first orelse fd >= fd_cnt then
             false
         else
             cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, first + 1, glyphs, fd_cnt)
@@ -584,11 +584,11 @@ fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c; c <= SZ_MAX} .<r>. (
     rem: int(r),
     b: !BufN(c),
     p: int(p),
-    fd_cnt: int
+    fd_cnt: Nat
 ):<1> bool =
     if rem = 0 then
         true
-    else if ige(bufn_get(b, p), fd_cnt) then
+    else if bufn_get(b, p) >= fd_cnt then
         false
     else
         cff_fdselect_valid_fmt0(rem - 1, b, p + 1, fd_cnt)
@@ -597,8 +597,8 @@ fn cff_fdselect_valid_fmt3_at{c,lim,p:nat | lim <= c; p + 3 <= lim; c <= SZ_MAX}
     b: !BufN(c),
     lim: int(lim),
     p: int(p),
-    glyphs: int,
-    fd_cnt: int
+    glyphs: Nat,
+    fd_cnt: Nat
 ):<1> bool = let
     val nr = sfnt_u16_at(b, p + 1)
 in
@@ -612,26 +612,24 @@ in
         cff_fdselect_valid_fmt3(nr, b, p + 3, 0, glyphs, fd_cnt)
 end
 
-fn cff_fdselect_valid{c,lim:nat | c <= SZ_MAX}{fds,g:int | lim <= c}(
+fn cff_fdselect_valid{c,lim,g:nat | c <= SZ_MAX}{fds:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
     fds: int(fds),
     glyphs: int(g),
-    fd_cnt: int
+    fd_cnt: Nat
 ):<1> bool =
     if fds < 0 then
         false
     else if fds >= lim then
         false
-    else if ile(fd_cnt, 0) then
+    else if fd_cnt <= 0 then
         false
     else let
         val fmt = bufn_get(b, fds)
     in
         if fmt = 0 then (
-            if glyphs < 0 then
-                false
-            else if glyphs > lim - (fds + 1) then
+            if glyphs > lim - (fds + 1) then
                 false
             else
                 cff_fdselect_valid_fmt0(glyphs, b, fds + 1, fd_cnt)
@@ -743,18 +741,22 @@ fn cff_abs{lim,co,v:int | co >= 0; co <= lim; lim <= SZ_MAX}(
     else
         co + v
 
+(* The glyph count the charstrings must match: the maxp count while the face is parsed, ~1 once that
+   check was made. *)
+typedef CffGlyphsExpected = [g:int | ~1 <= g; g <= 65535] int(g)
+
 fn cff_ctx_fonts{c,lim,co,cl:nat | lim <= c; co + cl <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
     td: CffDictVals,
     strs: CffIndex,
-    glyphs_expected: int
+    glyphs_expected: CffGlyphsExpected
 ):<1> SfntCffContext = let
     val cs_abs = cff_abs(lim, cff.offset, td.charstrings)
     val cs = cff_index_read(b, lim, cs_abs)
 in
-    if not(cs.valid) orelse (ige(glyphs_expected, 0) andalso ine(cs.count, glyphs_expected)) then
+    if not(cs.valid) orelse (glyphs_expected >= 0 andalso cs.count <> glyphs_expected) then
         cff_ctx_invalid()
     else if td.fdarray >= 0 || td.fdselect >= 0 then (
         if td.fdarray < 1 then
@@ -804,7 +806,7 @@ fn cff_ctx_tables{c,lim,co,cl,hsz:nat | lim <= c; co + cl <= lim; hsz <= lim - c
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
-    glyphs_expected: int,
+    glyphs_expected: CffGlyphsExpected,
     hsz: int(hsz)
 ):<1> SfntCffContext = let
     val names = cff_index_read(b, lim, cff.offset + hsz)
@@ -842,7 +844,7 @@ fn cff_ctx_header{c,lim,co,cl:nat | lim <= c; co + cl <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
-    glyphs_expected: int
+    glyphs_expected: CffGlyphsExpected
 ):<1> SfntCffContext = let
     val off = cff.offset
 in
@@ -871,7 +873,7 @@ fn cff_build_ctx{c,len,co,cl:nat | len <= c; co + cl <= len; c <= SZ_MAX}(
     b: !BufN(c),
     len: int(len),
     cff: @{offset = int(co), length = int(cl)},
-    glyphs_expected: int
+    glyphs_expected: CffGlyphsExpected
 ):<1> SfntCffContext =
     if cff.length < 4 then
         cff_ctx_invalid()
@@ -890,7 +892,7 @@ fun cff_fdselect_lookup_fmt3
     nr: int(nr),
     lo: int(lo),
     hi: int(hi),
-    gid: int
+    gid: Nat
 ):<1> [r:int | r >= ~1] int(r) =
     if lo >= hi then
         ~1
@@ -899,9 +901,9 @@ fun cff_fdselect_lookup_fmt3
         val first = sfnt_u16(b, p + 3 * mid)
         val next_first = sfnt_u16(b, p + 3 * mid + 3)
     in
-        if ilt(gid, first) then
+        if gid < first then
             cff_fdselect_lookup_fmt3(b, lim, p, nr, lo, mid, gid)
-        else if ige(gid, next_first) then
+        else if gid >= next_first then
             cff_fdselect_lookup_fmt3(b, lim, p, nr, mid + 1, hi, gid)
         else
             bufn_get(b, p + 3 * mid + 2)

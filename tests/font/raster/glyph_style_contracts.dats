@@ -123,7 +123,7 @@ end
 
 fun same_cell(a: gmet, b: gmet): bool = ieq(a.x0, b.x0) andalso ieq(a.y0, b.y0)
 
-fun glyph(f: !Font, r: !Rend, cp: int, ppem: int): Nat = let
+fun glyph(f: !Font, r: !Rend, cp: Nat, ppem: int): Nat = let
     var errors: Nat = 0
     val gid = cmap_gid(f, cp)
     val regular = read(f, r, FaceRegular(), gid, errors)

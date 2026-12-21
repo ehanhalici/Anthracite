@@ -44,8 +44,8 @@ fun glyphs(
     b: !Buf,
     info: SfntInfo,
     h: GdefHeaderInfo,
-    base: int,
-    mark: int,
+    base: Nat,
+    mark: Nat,
     expected: GdefGlyphKind
 ): Nat =
     if info.glyphs < 1 then
@@ -81,7 +81,7 @@ fun glyphs(
                     1
             end
 
-fun table(b: !Buf, info: SfntInfo, base: int, mark: int, expected: GdefGlyphKind): Nat =
+fun table(b: !Buf, info: SfntInfo, base: Nat, mark: Nat, expected: GdefGlyphKind): Nat =
     case+ sfnt_info_table(info, TableGdef()) of
     | ~NoSfntTable() => 1
     | ~HasSfntTable(span) =>
@@ -89,7 +89,7 @@ fun table(b: !Buf, info: SfntInfo, base: int, mark: int, expected: GdefGlyphKind
         | ~GdefHeaderRejected(e) => 1
         | ~GdefHeaderAccepted(h) => glyphs(b, info, h, base, mark, expected)
 
-fun face(face: !SfntFace, base: int, mark: int, expected: GdefGlyphKind): Nat = let
+fun face(face: !SfntFace, base: Nat, mark: Nat, expected: GdefGlyphKind): Nat = let
     val+ SfntFace(b, info, _) = face
 in
     table(b, info, base, mark, expected)

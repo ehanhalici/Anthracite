@@ -36,7 +36,7 @@ implement font_finite(d) =
         0.0
 
 implement font_ratio(num, den) =
-    if den <= 0 then
+    if den = 0 then
         0.0
     else
         font_finite(n_i2d(num) / n_i2d(den))

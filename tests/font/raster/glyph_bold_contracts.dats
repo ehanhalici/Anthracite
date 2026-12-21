@@ -214,7 +214,7 @@ in
     if p < 0 then 0 else if p > 96 then 96 else p
 end
 
-fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
+fun pair(f: !Font, r: !Rend, cp: Nat, ppem: int, pictures: bool): Nat = let
     var errors: Nat = 0
     (* The symbol face's own character map: it is installed while its glyph is looked up. *)
     val () = swap_sy(f)

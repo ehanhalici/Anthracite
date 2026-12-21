@@ -23,14 +23,16 @@ in
     else let
         val cp = normalization_compose_pair_of(data, left, right)
     in
-        if ilt(cp, 0) orelse ieq(sfnt_map_n(dir, cp), 0) then
+        if cp < 0 then
+            ~1
+        else if sfnt_map_direct(dir, cp) = 0 then
             ~1
         else
             cp
     end
 end
 
-fn united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int):<> ArabicMarkUnit =
+fn united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: Nat):<> ArabicMarkUnit =
     @{scalar = cp, start = min(a.start, b.start), finish = max(a.finish, b.finish)}
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
@@ -54,7 +56,7 @@ in
         val cp =
             composition(dir, data, scalar_value_at(text, output - 1), scalar_value_at(text, index))
     in
-        if ige(cp, 0) then let
+        if cp >= 0 then let
             val () = arabic_mark_store(text, output - 1, united(previous, unit, cp))
         in
             output

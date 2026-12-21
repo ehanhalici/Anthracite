@@ -7,7 +7,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_font/sfnt/sfnt.sats"
 
-fun probe(face: !SfntFace, cp: int): void = let
+fun probe(face: !SfntFace, cp: Nat): void = let
     val gid = sfnt_glyph(face, cp)
     val metric = sfnt_glyph_metrics(face, gid)
 in

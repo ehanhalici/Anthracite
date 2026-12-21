@@ -59,7 +59,7 @@ fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, 
         print_points(left - 1, f, i + 1)
     end
 
-fun print_glyph{g:nat}(f: !Font, cp: int, gid: int(g)): void = let
+fun print_glyph{g:nat}(f: !Font, cp: Nat, gid: int(g)): void = let
     val _ =
         if font_outline_is_cff(f) then
             load_cff_outline(f, gid, g1int2int_int_llint(65536))
@@ -76,7 +76,7 @@ in
 end
 
 (* A line per mapped code point of the range; the result counts the others. *)
-fun print_range{r:nat} .<r>. (left: int(r), f: !Font, cp: int, unmapped: int): int =
+fun print_range{r:nat} .<r>. (left: int(r), f: !Font, cp: Nat, unmapped: int): int =
     if left = 0 then
         unmapped
     else let

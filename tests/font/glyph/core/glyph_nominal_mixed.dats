@@ -40,7 +40,7 @@ fun rows{n:nat} .<n>. (
         val ok =
             found
                 andalso ieq(v.core.scalar, cp)
-                andalso ieq(v.core.glyph, sfnt_glyph(face, cp))
+                andalso ieq(v.core.glyph, if cp >= 0 then sfnt_glyph(face, cp) else 0)
                 andalso ieq(v.core.sourceStart, start)
                 andalso ieq(v.core.sourceEnd, finish)
                 andalso ieq(v.core.cluster, cluster)

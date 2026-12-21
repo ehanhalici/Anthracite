@@ -545,7 +545,7 @@ implement cmap_gid(f, cp) =
     | @FONT(s) => let
             val gid =
                 if s.info.present then
-                    sfnt_map_n(s.dir, cp)
+                    sfnt_map_direct(s.dir, cp)
                 else
                     0
         in

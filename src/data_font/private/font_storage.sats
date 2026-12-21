@@ -27,13 +27,13 @@ fun font_get_units(f: !Font):<!ntm> SfntUnits
 fun font_get_ascender(f: !Font):<> SfntMetric
 fun font_get_descender(f: !Font):<> SfntMetric
 fun font_get_line_gap(f: !Font):<> SfntMetric
-fun font_get_glyph_count(f: !Font):<> int
-fun font_get_fallback_glyph_count(f: !Font):<> int
-fun font_get_fallback_units(f: !Font):<!ntm> int
-fun font_get_symbol_glyph_count(f: !Font):<> int
-fun font_get_symbol_units(f: !Font):<!ntm> int
-fun font_get_emoji_glyph_count(f: !Font):<> int
-fun font_get_emoji_units(f: !Font):<!ntm> int
+fun font_get_glyph_count(f: !Font):<> SfntU16
+fun font_get_fallback_glyph_count(f: !Font):<> SfntU16
+fun font_get_fallback_units(f: !Font):<!ntm> SfntUnits
+fun font_get_symbol_glyph_count(f: !Font):<> SfntU16
+fun font_get_symbol_units(f: !Font):<!ntm> SfntUnits
+fun font_get_emoji_glyph_count(f: !Font):<> SfntU16
+fun font_get_emoji_units(f: !Font):<!ntm> SfntUnits
 
 (* Work-table capacities of the Font owner (words unless noted). The point and contour
    counts carry their capacity as a static bound: a producer checks once
@@ -114,7 +114,7 @@ fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntL
 fun swap_style(f: !Font, face: StyleFace):<!ntm,!wrt> void
 fun drop_style_faces(f: !Font):<1> void
 fun drop_tex(f: !Font):<1> void
-fun cmap_gid(f: !Font, cp: int):<1> Nat
+fun cmap_gid(f: !Font, cp: Nat):<1> Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
 fun glyph_location{g:nat}(f: !Font, gid: int(g)):<1> SfntWindow
 (* The horizontal metrics of glyph gid of the installed face (0 and 0 without one). *)

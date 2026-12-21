@@ -10,61 +10,8 @@ staload "effect/need.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/arith.sats"
 
-(* ---- checked readers of an unindexed image (consumers outside the sfnt module) ---- *)
-
 (* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
 macdef NO_WORD = arith_neg(1)
-
-(* buf_peek answers [~1,255]: ~1 is a read outside the file. *)
-fn join16{h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(
-    hi: int(h),
-    lo: int(l)
-):<> [r:int | r >= ~1; r <= 65535] int(r) =
-    if hi < 0 then
-        NO_WORD
-    else if lo < 0 then
-        NO_WORD
-    else
-        arith_add(arith_mul(hi, 256), lo)
-
-(* The byte after p; p = I32_MAX has none (it is outside the file, like any read past it). *)
-fn peek_next{p:int}(b: !Buf, p: int(p)):<1> [v:int | v >= ~1; v < 256] int(v) =
-    if p < 2147483647 then
-        buf_peek(b, arith_add(p, 1))
-    else
-        NO_WORD
-
-fn be16_at{p:int}(b: !Buf, p: int(p)):<1> [r:int | r >= ~1; r <= 65535] int(r) =
-    join16(buf_peek(b, p), peek_next(b, p))
-
-(* The word two bytes on; past I32_MAX it is outside the file, and so is the word at p (hi is
-   then ~1 and this is not reached). *)
-fn be16_at_next2{p:int}(b: !Buf, p: int(p)):<1> [r:int | r >= ~1; r <= 65535] int(r) =
-    if p < 2147483646 then
-        be16_at(b, arith_add(p, 2))
-    else
-        NO_WORD
-
-(* The raw offset from outside enters typed code here, once (any int is a 32-bit int). *)
-implement sfnt_be16(b, p) = be16_at(b, int_of_llint(llint_of_any_int(p)))
-
-implement sfnt_be32(b, p0) = let
-    val p = int_of_llint(llint_of_any_int(p0))
-    val hi = be16_at(b, p)
-in
-    if hi < 0 then
-        NO_WORD
-    else if hi > 32767 then
-        NO_WORD
-    else let
-        val lo = be16_at_next2(b, p)
-    in
-        if lo < 0 then
-            NO_WORD
-        else
-            arith_add(arith_mul(hi, 65536), lo)
-    end
-end
 
 (* The proven readers for a caller that carries no bound on the image: the capacity read states
    n <= SZ_MAX, so the offsets o + 1 and o + 2 are proven sums; the values are proven. *)
@@ -94,10 +41,8 @@ in
 end
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). The readers
-   above are the one part of the file that is not strict: sfnt_be16 and sfnt_be32 take a plain int
-   offset that no proof can bound (their last caller is the conformance fixture), and sfnt_u16,
-   sfnt_s16 and sfnt_u32 serve the callers whose image index carries no SZ_MAX bound; both groups go
-   with those callers. The module's own code reads through the proven twins below. *)
+   above are the one part of the file that is not strict: sfnt_u16, sfnt_s16 and sfnt_u32 serve the
+   callers whose image index carries no SZ_MAX bound; they go with those callers. The module's own code reads through the proven twins below. *)
 #include "foundation/arith_strict.hats"
 #include "mem_array.hats"
 
@@ -189,7 +134,7 @@ fn dir_empty{m:nat}():<> SfntDirOf(m) =
 
 (* A record whose tag names a table the reader uses keeps its span; any other tag is
    validated like every record but not kept. *)
-fn dir_capture{m:nat}(dir: &SfntDirOf(m) >> _, tag: int, slot: SfntSlotOf(m)):<1> void =
+fn dir_capture{m:nat}(dir: &SfntDirOf(m) >> _, tag: Nat, slot: SfntSlotOf(m)):<1> void =
     if ieq(tag, table_tag('h', 'e', 'a', 'd')) then
         dir.head := slot
     else if ieq(tag, table_tag('h', 'h', 'e', 'a')) then
@@ -239,10 +184,10 @@ fun directory_pass
     i: int(i),
     count: int(t),
     pairs: !arrayptr(SpanPair, la, t),
-    previous: int,
-    floor: int,
-    dir_off: int,
-    dir_end: int,
+    previous: Nat,
+    floor: Nat,
+    dir_off: Nat,
+    dir_end: Nat,
     dir: &SfntDirOf(m) >> _
 ):<1> bool =
     if r = 0 then
@@ -252,11 +197,9 @@ fun directory_pass
         val off = sfnt_u32_at(b, p + 8)
         val length = sfnt_u32_at(b, p + 12)
     in
-        if ile(tag, previous) then
+        if tag <= previous then
             false
-        else if off < 0 then
-            false
-        else if ilt(off, floor) then
+        else if off < floor then
             false
         else if off % 4 <> 0 then
             false
@@ -463,7 +406,7 @@ fun disjoint_ranges{l:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX} .<r>. (
     sorted: !arrayptr(SpanPair, l, n),
     count: int(n),
     i: int(i),
-    previous_end: int
+    previous_end: Nat
 ):<> bool =
     if r = 0 then
         true
@@ -495,7 +438,7 @@ fn directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t
     len: int(m),
     d: int(d),
     t: int(t),
-    floor: int,
+    floor: Nat,
     dir: &SfntDirOf(m) >> _
 ):<1> bool =
     if t = 0 then
@@ -515,12 +458,12 @@ fn directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t
         valid andalso sorted
     end
 
-fn sfnt_container_valid(ver: int):<1> bool =
+fn sfnt_container_valid(ver: SfntU32):<1> bool =
     ieq(ver, WORD16_MODULUS)
         orelse ieq(ver, 1953658213)
         orelse ieq(ver, table_tag('O', 'T', 'T', 'O'))
 
-fn outline_kind_of(ver: int):<1> SfntOutlineKind =
+fn outline_kind_of(ver: SfntU32):<1> SfntOutlineKind =
     if ieq(ver, table_tag('O', 'T', 'T', 'O')) then
         OutlineCff()
     else
@@ -664,7 +607,7 @@ end
 
 (* ---- the character map ---- *)
 
-fn cmap_encoding_score(platform: int, encoding: int, format: int):<1> int =
+fn cmap_encoding_score(platform: SfntU16, encoding: SfntU16, format: SfntU16):<1> natLte(4) =
     if ieq(format, 12) then (
         if ieq(platform, 3) andalso ieq(encoding, 10) then
             4
@@ -686,8 +629,8 @@ fn cmap_encoding_score(platform: int, encoding: int, format: int):<1> int =
 typedef CmapCandidate(m:int) = [o,l:nat | o + l <= m] @{
     offset = int(o),
     length = int(l),
-    format = int,
-    score = int
+    format = SfntU16,
+    score = [s:int | ~1 <= s; s <= 4] int(s)
 }
 
 fn cmap_candidate_at
@@ -744,7 +687,7 @@ fun cmap_choose
     else let
         val candidate = cmap_candidate_at{n,m}(b, c, cl, p)
     in
-        if ilt(candidate.score, 0) then
+        if candidate.score < 0 then
             candidate
         else
             cmap_choose{n,m}(
@@ -753,7 +696,7 @@ fun cmap_choose
                 c,
                 cl,
                 p + 8,
-                if igt(candidate.score, best.score) then
+                if candidate.score > best.score then
                     candidate
                 else
                     best
@@ -798,6 +741,9 @@ fun cmap4_range_codes
             cmap4_range_codes(r - 1, b, o, q, k + 1, delta, glyphs)
     end
 
+(* The last character of the group before, at most m; ~1 before the first group. *)
+typedef CharBefore(m:int) = [c:int | ~1 <= c; c <= m] int(c)
+
 fun cmap4_delta_codes{r,c,dl,g:nat | c + r <= 65536; dl <= 65535; g <= 65535} .<r>. (
     r: int(r),
     cp: int(c),
@@ -819,7 +765,7 @@ fn cmap4_segment_valid
     l: int(l),
     s: int(s),
     i: int(i),
-    previous: int,
+    previous: CharBefore(65535),
     glyphs: int(g)
 ):<1> bool = let
     val finish = sfnt_u16_at(b, o + 14 + 2 * i)
@@ -828,7 +774,7 @@ fn cmap4_segment_valid
     val at = 16 + 2 * (3 * s + i)
     val range = sfnt_u16_at(b, o + at)
 in
-    if not(igt(start, previous)) then
+    if start <= previous then
         false
     else if finish < start then
         false
@@ -854,7 +800,7 @@ fun cmap4_segments
     l: int(l),
     s: int(s),
     i: int(i),
-    previous: int,
+    previous: CharBefore(65535),
     glyphs: int(g)
 ):<1> bool =
     if r = 0 then
@@ -868,7 +814,7 @@ fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535; n <= SZ_MAX} .<r>. 
     r: int(r),
     b: !BufN(n),
     p: int(p),
-    previous: int,
+    previous: CharBefore(1114111),
     glyphs: int(g)
 ):<1> bool =
     if r = 0 then
@@ -878,7 +824,7 @@ fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535; n <= SZ_MAX} .<r>. 
         val finish = sfnt_u32_at(b, p + 4)
         val gid = sfnt_u32_at(b, p + 8)
     in
-        if ile(start, previous) then
+        if start <= previous then
             false
         else if finish < start then
             false
@@ -903,7 +849,7 @@ fn character_map{n,m,g:nat | m <= n; g <= 65535; n <= SZ_MAX}(
     val o = selected.offset
     val l = selected.length
 in
-    if ile(selected.score, 0) then
+    if selected.score <= 0 then
         None_vt()
     else if l < 16 then
         None_vt()
@@ -944,7 +890,7 @@ end
 
 (* ---- the face ---- *)
 
-fn maxp_version_ok(ver: int, outline: SfntOutlineKind):<1> bool =
+fn maxp_version_ok(ver: SfntU32, outline: SfntOutlineKind):<1> bool =
     case+ outline of
     | OutlineTrueType() => ieq(ver, WORD16_MODULUS)
     | OutlineCff() => ieq(ver, 20480)
@@ -960,7 +906,7 @@ fn cff_outline_valid{n,m:nat | m <= n; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     dir: SfntDirOf(m),
-    glyphs: int
+    glyphs: SfntU16
 ):<1> bool = let
     val slot = dir.cff
     val ctx = cff_build_ctx(b, len, @{offset = slot.offset, length = slot.length}, glyphs)
@@ -1032,7 +978,7 @@ fn face_info
     b: !BufN(n),
     len: int(m),
     dir: SfntDirOf(m),
-    t: int,
+    t: SfntU16,
     outline: SfntOutlineKind,
     units: SfntFaceUnits,
     ascender: SfntMetric,
@@ -1109,7 +1055,7 @@ fn parse_static{n,m:nat | m <= n; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     dir: SfntDirOf(m),
-    t: int,
+    t: SfntU16,
     outline: SfntOutlineKind
 ):<1> SfntParsed = let
     val h = dir.head
@@ -1188,7 +1134,7 @@ fn parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX; d <= SZ_MAX; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
-    floor: int
+    floor: Nat
 ):<1> SfntParsed =
     if d + 4 > len then
         InvalidSfnt(SfntContainer())
@@ -1331,7 +1277,7 @@ fn slot_table{n:nat}(slot: SfntSlotOf(n)):<> SfntOptional =
     else
         NoSfntTable()
 
-fn span_has(offset: int, length: int):<> SfntOptional =
+fn span_has(offset: Nat, length: Nat):<> SfntOptional =
     HasSfntTable(@{offset = offset, length = length})
 
 fn info_table{n:nat}(info: SfntInfoOf(n), table: SfntTable):<1> SfntOptional =
@@ -1864,16 +1810,6 @@ end
 
 implement sfnt_map_direct(d, cp) = charmap_glyph(d, cp)
 
-(* The plain code point's one index lift: a negative one is no scalar. *)
-implement sfnt_map_n(d, cp) = let
-    val c = airlock_int(cp)
-in
-    if c < 0 then
-        NOTDEF_GLYPH
-    else
-        charmap_glyph(d, c)
-end
-
 (* Glyph k below g: its advance is long metric min(k, m-1), its bearing the long metric's
    or the trailing bearing k - m; hmtx holds both by the type of the face. *)
 fn metrics_at
@@ -1947,7 +1883,7 @@ end
 implement sfnt_map(b, info, cp) = let
     val map = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(map, b, info)
-    val g = sfnt_map_n(map, cp)
+    val g = sfnt_map_direct(map, cp)
     val () = sfnt_charmap_free(map)
 in
     g

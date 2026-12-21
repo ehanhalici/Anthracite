@@ -155,7 +155,7 @@ fun bind_name(bind: SfntBind): string =
 fun bind_case(info: SfntInfo, b: !Buf, accepted: bool, glyph: int): Nat = let
     val map = sfnt_charmap_make()
     val bind = sfnt_direct_fill_bound(map, b, info)
-    val got = sfnt_map_n(map, 65)
+    val got = sfnt_map_direct(map, 65)
     val () = sfnt_charmap_free(map)
     val () = println!("event=sfnt_conformance bind=", bind_name(bind), " glyph_A=", got)
     val kind_ok = (
@@ -216,11 +216,39 @@ fun missing_source(): Nat =
             | SfntLocationsError() => 1
         )
 
+(* The big-endian words at p; ~1 for one that is not inside the file. *)
+fun fixture_be16(b: !Buf, at: int): int = let
+    val p = airlock_int(at)
+    val hi = buf_peek(b, p)
+    val lo = buf_peek(b, p + 1)
+in
+    if hi < 0 then
+        ~1
+    else if lo < 0 then
+        ~1
+    else
+        hi * 256 + lo
+end
+
+fun fixture_be32(b: !Buf, at: int): int = let
+    val hi = fixture_be16(b, at)
+    val lo = fixture_be16(b, at + 2)
+in
+    if hi < 0 then
+        ~1
+    else if hi > 32767 then
+        ~1
+    else if lo < 0 then
+        ~1
+    else
+        hi * 65536 + lo
+end
+
 fun shift_ttc_tables{n:nat} .<n>. (rem: int(n), b: !Buf, rec_off: int, delta: int): void =
     if rem = 0 then
         ()
     else let
-        val off = sfnt_be32(b, rec_off + 8)
+        val off = fixture_be32(b, rec_off + 8)
         val () = fixture_put32(b, rec_off + 8, off + delta)
     in
         shift_ttc_tables(rem - 1, b, rec_off + 16, delta)
@@ -248,7 +276,7 @@ end
 fun wrap_in_ttc(src: !Buf): Buf = let
     val n = buf_len(src)
     val total = airlock_int(n + 16)
-    val nt = airlock_int(sfnt_be16(src, 4))
+    val nt = airlock_int(fixture_be16(src, 4))
 in
     if total >= 0 then (
         if nt >= 0 then let

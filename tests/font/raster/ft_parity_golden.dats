@@ -80,7 +80,7 @@ in
     end
 end
 
-fun print_glyph(f: !Font, w: Weight, cp: int): void = let
+fun print_glyph(f: !Font, w: Weight, cp: Nat): void = let
     val gid = cmap_gid(f, cp)
 in
     if gid = 0 then
@@ -94,7 +94,7 @@ in
     end
 end
 
-fun print_range{n:nat} .<n>. (left: int(n), f: !Font, w: Weight, cp: int): void =
+fun print_range{n:nat} .<n>. (left: int(n), f: !Font, w: Weight, cp: Nat): void =
     if left = 0 then
         ()
     else let

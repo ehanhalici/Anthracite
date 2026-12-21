@@ -39,10 +39,10 @@ fn buf_append_str{n:nat}(b: &Buf >> _, s: string(n)):<1> void =
 fn meta_words{c,i:nat | 16 * i + 16 <= c; c <= SZ_MAX}(
     meta: !BufN(c),
     i: int(i),
-    poff: int,
-    plen: int,
-    noff: int,
-    nlen: int
+    poff: Nat,
+    plen: Nat,
+    noff: Nat,
+    nlen: Nat
 ):<!wrt> void = let
     val () = bufn_set32(meta, 4 * i, poff)
     val () = bufn_set32(meta, 4 * i + 1, plen)
@@ -56,10 +56,10 @@ end
 fn meta_put{i,c:nat | i < EMBEDDED_FONTS_MAX}(
     meta: &BufN(c) >> BufN(m),
     i: int(i),
-    poff: int,
-    plen: int,
-    noff: int,
-    nlen: int
+    poff: Nat,
+    plen: Nat,
+    noff: Nat,
+    nlen: Nat
 ):<1> #[m:nat | c <= m; 16 * i + 16 <= m; m <= SZ_MAX] void = let
     val () = bufn_reserve(meta, (i + 1) * META_RECORD_BYTES)
 in
