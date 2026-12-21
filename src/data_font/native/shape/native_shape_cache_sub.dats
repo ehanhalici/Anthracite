@@ -5,8 +5,8 @@
 fn graph{nb:nat}(
     b: !BufN(nb),
     t: OtLayoutTableOf(1, nb),
-    font: int,
-    glyphs: int
+    font: FaceId,
+    glyphs: natLte(65535)
 ):<1> NativeSubRead(nb) =
     case+ ot_substitution_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~SubstitutionGraphBoundAccepted(g) =>

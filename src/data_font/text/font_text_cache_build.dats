@@ -51,11 +51,11 @@ fn promote{n:nat}(
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     key: &Buf >> Buf,
     layout: &FontSpanLayout >> FontSpanLayout,
-    size: &int >> int,
+    size: &FontPx >> FontPx,
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> bool = let
     val node = font_text_chain_unlink(chain, f, b, length, px)
 in
@@ -100,7 +100,7 @@ fn selected{n:nat}(
             val+ @FontTextCache(key, layout, size, chain) = cache
             var k: Buf = key
             var l: FontSpanLayout = layout
-            var p: int = size
+            var p: FontPx = size
             var c: FontTextChainAny = chain
             val hit = promote(c, k, l, p, f, b, length, options.scale.yPpem)
             val () = key := k
@@ -121,7 +121,7 @@ fn head{a:bool}(
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> bool =
     case+ slot of
     | None_vt() => false

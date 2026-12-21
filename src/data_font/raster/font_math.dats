@@ -18,8 +18,6 @@ staload "data_text/source/text_source.sats"
 (* Numeric operations shared by font modules. *)
 staload "data_font/private/font_math.sats"
 
-implement bit(a, m) = anth_bit(a, m)
-
 (* Coordinates stay below 2^29 so sums and differences of two of them cannot overflow an int. *)
 macdef FONT_COORD_LIMIT = 536870911.0
 

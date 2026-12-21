@@ -39,7 +39,7 @@ fun shape{kA:nat}(
     contexts: !NativeTextContexts,
     item: NativeTextItem,
     face: FontGlyphFace,
-    id: int
+    id: FaceId
 ): Option_vt(FontNativeRun) = let
     val masks: OtShapeMasks = @{initial = 1u, medial = 2u, final = 4u, isolated = 8u, mirror = 16u}
 in

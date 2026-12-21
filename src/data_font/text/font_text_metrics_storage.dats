@@ -240,7 +240,7 @@ fn insert_at{n:int}(
     f: !Font,
     b: !Buf,
     n: int(n),
-    px: int,
+    px: FontPx,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ):<1> void = let
     val+ @FontTextMetrics(table, arena, nb, na, cursor, on) = m

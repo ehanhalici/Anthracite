@@ -14,15 +14,21 @@ fun font_text_cache_prepare{n:int}(
     length: int(n),
     options: FontSpanOptions
 ):<1> Option_vt(FontSpanFailure)
-fun font_text_cache_matches(cache: !FontTextCache, f: !Font, b: !Buf, length: int, px: int):<1> bool
-fun font_text_entry_matches{n:nat}(
-    key: !Buf,
-    layout: !FontSpanLayoutOf(n),
-    size: int,
+fun font_text_cache_matches(
+    cache: !FontTextCache,
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
+):<1> bool
+fun font_text_entry_matches{n:nat}(
+    key: !Buf,
+    layout: !FontSpanLayoutOf(n),
+    size: FontPx,
+    f: !Font,
+    b: !Buf,
+    length: int,
+    px: FontPx
 ):<1> bool
 fun font_text_chain_release{n:nat}(chain: FontTextChain(n)):<1> void
 fun font_text_cache_chain(slot: Option_vt(FontTextCache)):<> FontTextChainAny
@@ -32,7 +38,7 @@ fun font_text_cache_select(
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> @(Option_vt(FontTextCache), FontTextChainAny)
 (* In place: unlinks the box of the first matching entry and returns it, its tail emptied
    (FontTextEnd when nothing matches); the chain keeps the others in order. No allocation. *)
@@ -41,5 +47,5 @@ fun font_text_chain_unlink{n:nat}(
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> FontTextChainAny

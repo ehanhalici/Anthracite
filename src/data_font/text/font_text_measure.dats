@@ -12,7 +12,7 @@ fn measured{b:bool}{n:int}(
     f: !Font,
     source: !Buf,
     length: int(n),
-    px: int
+    px: FontPx
 ):<1> FontTextPixels =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
@@ -41,8 +41,8 @@ fn width_with{n:int}(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
-    primary: int,
-    fallback: int,
+    primary: FaceId,
+    fallback: FaceId,
     metrics: &FontTextMetrics >> FontTextMetrics,
     b: !Buf,
     length: int(n)

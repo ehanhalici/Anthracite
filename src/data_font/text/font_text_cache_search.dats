@@ -7,7 +7,7 @@ fun select{n:nat} .<n>. (
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> Option_vt(FontTextCache) =
     case+ chain of
     | FontTextEnd() => None_vt()
@@ -41,7 +41,7 @@ fun unlink{n:nat} .<n>. (
     f: !Font,
     b: !Buf,
     length: int,
-    px: int
+    px: FontPx
 ):<1> FontTextChainAny =
     case+ chain of
     | FontTextEnd() => FontTextEnd()

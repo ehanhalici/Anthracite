@@ -108,8 +108,11 @@ typedef Msb = @{
     threshold = [t:nat | t <= 87381] int(t)
 }
 
+(* What FT_MSB is asked of: a length estimate (at most 3/2 of 2^16) or an outline extent. *)
+typedef MsbArg = [v:pos | v <= 98304] int(v)
+
 fun msb_scan{k:nat | k <= 16}{p,t:nat | p <= 65536; t <= 87381} .<k>. (
-    v: int,
+    v: MsbArg,
     k: int(k),
     p: int(p),
     t: int(t)
@@ -125,7 +128,7 @@ fun msb_scan{k:nat | k <= 16}{p,t:nat | p <= 65536; t <= 87381} .<k>. (
         msb_scan(v, k - 1, arith_ndiv(p, 2), arith_ndiv(t, 2))
     end
 
-fn msb_of(v: int):<> Msb = msb_scan(v, 16, 65536, 87381)
+fn msb_of(v: MsbArg):<> Msb = msb_scan(v, 16, 65536, 87381)
 
 (* 2^s for 0 <= s <= 16: 2^16 halved 16 - s times. *)
 fun pow2_scan{k:nat}{p:pos | p <= 65536} .<k>. (
@@ -234,7 +237,7 @@ in
     n / d
 end
 
-fn signed_unit(negative: int, u: UnitPart):<> UnitPart = if negative < 0 then 0LL - u else u
+fn signed_unit(side: Diff26, u: UnitPart):<> UnitPart = if side < 0 then 0LL - u else u
 
 (* FT_Vector_NormLen of a nonzero (x, y) with both components nonzero, as magnitudes. *)
 fn normlen_both{x,y:pos | x <= 65536; y <= 65536}(

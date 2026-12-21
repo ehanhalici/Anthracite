@@ -75,6 +75,9 @@ fun read_ends_walk
         read_ends_walk(left - 1, f, n, e, i + 1, nc, r - 2, base, eb, word)
     end
 
+(* Whether a glyf flag byte has a bit. *)
+fn flag_has{m:pos}(flg: PointFlag, mask: int(m)):<> bool = anth_bit(flg, mask) = 1
+
 fun flag_put{l,k,i,np,base:nat | i + k + l <= np; base + np <= POINT_LIMIT} .<l>. (
     left: int(l),
     f: !Font,
@@ -82,7 +85,7 @@ fun flag_put{l,k,i,np,base:nat | i + k + l <= np; base + np <= POINT_LIMIT} .<l>
     i: int(i),
     np: int(np),
     base: int(base),
-    flg: int
+    flg: PointFlag
 ):<1> void =
     if left = 0 then
         ()
@@ -117,7 +120,7 @@ fun flag_run{i,n,base,sz,r,e:nat | i <= n; base + n <= POINT_LIMIT; r <= e; e <=
     else let
         val flg = file_u8_at(f, sz, e - r)
     in
-        if bit(flg, 8) = 1 then (
+        if flag_has(flg, 8) then (
             if r < 2 then
                 ~1
             else let
@@ -141,9 +144,24 @@ typedef DeltaOf(e:int) = [d:int | ~32768 <= d; d <= 32767] [q:int | ~1 <= q; q <
     left = int(q)
 }
 
-(* A byte delta: the byte itself when the same bit is set, else its negation. *)
-fn byte_delta{b:nat | b < 256}(byte: int(b), same: int):<> [d:int | ~255 <= d; d <= 255] int(d) =
-    if same = 1 then byte else 0 - byte
+(* How a coordinate is stored: its short bit says one byte, whose sign the same bit gives; without the
+   short bit the same bit says that nothing is stored. *)
+datatype CoordForm =
+      CoordByteUp
+    | CoordByteDown
+    | CoordSame
+    | CoordWord
+
+fn coord_form{s,m:pos}(flg: PointFlag, short_bit: int(s), same_bit: int(m)):<> CoordForm =
+    if flag_has(flg, short_bit) then (
+        if flag_has(flg, same_bit) then
+            CoordByteUp()
+        else
+            CoordByteDown()
+    ) else if flag_has(flg, same_bit) then
+        CoordSame()
+    else
+        CoordWord()
 
 fn delta_stop{e:nat}(e: int(e)):<> DeltaOf(e) = @{delta = 0, left = ~1}
 
@@ -158,20 +176,25 @@ fn coord_delta{sz,r,e:nat | r <= e; e <= sz}(
     sz: int(sz),
     e: int(e),
     r: int(r),
-    short: int,
-    same: int
+    form: CoordForm
 ):<1> DeltaOf(e) =
-    if short = 1 then (
+    case+ form of
+    | CoordByteUp() =>
         if r = 0 then
             delta_stop(e)
         else
-            delta_at(e, byte_delta(file_u8_at(f, sz, e - r), same), r - 1)
-    ) else if same = 1 then
-        delta_at(e, 0, r)
-    else if r < 2 then
-        delta_stop(e)
-    else
-        delta_at(e, file_i16_at(f, sz, e - r), r - 2)
+            delta_at(e, file_u8_at(f, sz, e - r), r - 1)
+    | CoordByteDown() =>
+        if r = 0 then
+            delta_stop(e)
+        else
+            delta_at(e, 0 - file_u8_at(f, sz, e - r), r - 1)
+    | CoordSame() => delta_at(e, 0, r)
+    | CoordWord() =>
+        if r < 2 then
+            delta_stop(e)
+        else
+            delta_at(e, file_i16_at(f, sz, e - r), r - 2)
 
 (* Each coordinate moves the running one by at most 32768, so after i points it is within
    32768 * i of the start (and so far from the limits of an int). *)
@@ -205,7 +228,7 @@ fun xs_loop_walk
         r
     else let
         val flg = pt_on(f, base + i)
-        val d = coord_delta(f, sz, e, r, bit(flg, 2), bit(flg, 16))
+        val d = coord_delta(f, sz, e, r, coord_form(flg, 2, 16))
     in
         if d.left >= 0 then let
             val nx = x + d.delta
@@ -247,7 +270,7 @@ fun ys_loop_walk
         r
     else let
         val flg = pt_on(f, base + i)
-        val d = coord_delta(f, sz, e, r, bit(flg, 4), bit(flg, 32))
+        val d = coord_delta(f, sz, e, r, coord_form(flg, 4, 32))
     in
         if d.left >= 0 then let
             val ry = y + d.delta
@@ -256,7 +279,7 @@ fun ys_loop_walk
                 base + i,
                 outline26_scaled(pt_x(f, base + i), scale),
                 outline26_scaled(ry, scale),
-                bit(flg, 1)
+                anth_bit(flg, 1)
             )
         in
             ys_loop_walk(left - 1, f, sz, e, i + 1, np, d.left, ry, base, scale)

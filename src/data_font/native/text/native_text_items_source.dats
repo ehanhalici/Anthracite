@@ -82,10 +82,9 @@ in
         @(true, native_text_item_read_at(a, s, f))
 end
 
-(* The item level is a plain int field: an even level reads left to right, and the low bit is the parity of every
-   int (the same answer as the remainder by 2, which is 0 exactly for even levels). *)
+(* An even level reads left to right. *)
 implement native_text_item_direction(item) =
-    if ieq(anth_iand(item.level, 1), 0) then
+    if item.level % 2 = 0 then
         ShapeLTR()
     else
         ShapeRTL()

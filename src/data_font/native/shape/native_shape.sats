@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
@@ -12,7 +13,7 @@ staload "data_text/unicode/unicode_property.sats"
 fun native_shape_cache_parse{nb:nat}(
     b: !BufN(nb),
     info: SfntInfo,
-    font: int
+    font: FaceId
 ):<1> NativeShapeCacheRead
 fun native_shape_cache_dispose(cache: NativeShapeCache):<1> void
 fun native_shape_plan_parse{nb:nat}(

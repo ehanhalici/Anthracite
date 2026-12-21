@@ -7,7 +7,7 @@ staload "data_font/text/font_text_draw.sats"
 (* px * num / den, held to 1 .. 96 (FONT_PX_MAX), a size the Font takes as it is. The product of two ints is exact in 64 bits. A product below 1
    is below 1 after any division by a positive divisor, and a divisor below 1 is one the callers
    never pass (num and den are positive: scaled_buffer clamps them to 1, scaled_width types them). *)
-fn ppem(px: int, num: int, den: int):<1> [s:int | 1 <= s; s <= FONT_PX_MAX] int(s) = let
+fn ppem(px: FontPx, num: int, den: int):<1> [s:int | 1 <= s; s <= FONT_PX_MAX] int(s) = let
     val [p:int] pixels = llint_of_any_int(px)
     val [n:int] numerator = llint_of_any_int(num)
     prval pf = mul_make{p,n}()

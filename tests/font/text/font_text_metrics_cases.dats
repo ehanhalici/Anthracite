@@ -18,7 +18,7 @@ fun metrics_insert{n:int}(
     f: !Font,
     b: !Buf,
     n: int(n),
-    px: int,
+    px: FontPx,
     value: int
 ): void = let
     val v = int_of_llint(llint_of_any_int(value))

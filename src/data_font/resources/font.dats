@@ -43,14 +43,9 @@ staload "data_font/private/font_storage.sats"
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 (* Fixed-capacity work tables of the Font owner: capacity is a static index (BufN), so
    every access below is an index proven against it (words: 4 bytes each). *)
-#define FONT_POINT_WORDS 8192
-#define FONT_POINT_BYTES 32768
 #define FONT_FLAG_BYTES 8192
-#define FONT_END_WORDS 512
-#define FONT_END_BYTES 2048
 #define FONT_CACHE_ROWS 1024
 #define FONT_CFF_STACK_WORDS 64
-#define FONT_CFF_STACK_BYTES 256
 
 (* A style face of the primary face: its bytes, tables, glyph locations and CFF context, the
    parts a swap trades with the primary's (no character map: the glyph id is the primary's). *)
@@ -80,10 +75,10 @@ datavtype Font_ =
         em_loca = SfntLoca,
         atlas = BufN(FONT_ATLAS_BYTES),
         cache = [l:addr] arrayptr(GlyphCacheRow, l, FONT_CACHE_ROWS),
-        xs = BufN(FONT_POINT_BYTES),
-        ys = BufN(FONT_POINT_BYTES),
+        xs = OutlineAxis,
+        ys = OutlineAxis,
         fl = BufN(FONT_FLAG_BYTES),
-        ends = BufN(FONT_END_BYTES),
+        ends = OutlineEnds,
         (* FreeType's grey raster cells and cubic arc stack of the glyph being drawn *)
         cells = GrayCells,
         arcs = GrayArcs,
@@ -109,15 +104,15 @@ datavtype Font_ =
         native_fallback = Option_vt(NativeShapeCache),
         native_symbol = Option_vt(NativeShapeCache),
         native_emoji = Option_vt(NativeShapeCache),
-        native_generation = int,
-        native_fb_generation = int,
-        native_sy_generation = int,
-        native_em_generation = int,
+        native_generation = Nat,
+        native_fb_generation = Nat,
+        native_sy_generation = Nat,
+        native_em_generation = Nat,
         cff_ctx = SfntCffContext,
         fb_cff_ctx = SfntCffContext,
         sy_cff_ctx = SfntCffContext,
         em_cff_ctx = SfntCffContext,
-        cff_stk = BufN(FONT_CFF_STACK_BYTES),
+        cff_stk = [l:addr] arrayptr(Cff16, l, FONT_CFF_STACK_WORDS),
         text_session = Option_vt(FontTextSession),
         registry = [n:pos] int(n)
         (* Face files this Font was loaded from, so another thread can open the same faces. *)

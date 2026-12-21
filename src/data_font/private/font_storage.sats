@@ -10,6 +10,16 @@ staload "foundation/arith.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/raster/font_decompose.sats"
 
+(* A 16.16 number of a Type 2 charstring (an operand, a coordinate): every 32-bit word is one, and
+   the record keeps it apart from font units and pixels. *)
+typedef Cff16 = @{
+    fx = int
+}
+
+(* The flag byte of an outline point: the glyf flags while the glyph is read, FreeType's curve tag
+   after. *)
+typedef PointFlag = [v:nat | v < 256] int(v)
+
 fun f_registry(f: !Font):<> [n:pos] int(n)
 (* The metrics of the installed face are the facts of its SfntInfo: units per em 0 .. 16384 (0 for none),
    the hhea words ascender, descender and line gap as int16. *)
@@ -75,7 +85,7 @@ fun file_i16_at{n,p:nat | p + 2 <= n}(
     n: int(n),
     p: int(p)
 ):<1> [v:int | v >= ~32768; v <= 32767] int(v)
-fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)):<1> [v:int] int(v)
+fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)):<1> Cff16
 fun clear_atlas(f: !Font):<!ntm,!wrt> void
 (* Each install answers how the face was bound to its bytes (SfntBind). *)
 fun install_face_tables(f: !Font, info: SfntInfo, loca: SfntLoca):<1> SfntBind
@@ -109,14 +119,20 @@ fun cmap_gid(f: !Font, cp: int):<1> Nat
 fun glyph_location{g:nat}(f: !Font, gid: int(g)):<1> SfntWindow
 (* The horizontal metrics of glyph gid of the installed face (0 and 0 without one). *)
 fun hmtx_metrics{g:nat}(f: !Font, gid: int(g)):<1> GlyphMetrics
-fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int):<!wrt> void
-fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
-fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
-fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> [v:nat | v < 256] int(v)
-fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
-fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)):<> I32
-fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int):<!wrt> void
-fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
+fun pt_set{i:nat | i < POINT_CAP}(
+    f: !Font,
+    i: int(i),
+    x: Outline26,
+    y: Outline26,
+    on: PointFlag
+):<!wrt> void
+fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> OutlineCoord
+fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> OutlineCoord
+fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> PointFlag
+fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: ContourEnd):<!wrt> void
+fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)):<> ContourEnd
+fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: OutlineCoord):<!wrt> void
+fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: PointFlag):<!wrt> void
 (* The component record at p of the glyph bytes o .. o+l proven inside an image of n bytes (a window of
    glyph_location); bytes of another length are reported and read as an invalid component. *)
 fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
@@ -134,7 +150,6 @@ fun font_outline_draw
     {x0,y0,w,h:nat | x0 + w <= 1024; y0 + h <= 1024; 1 <= w; w <= 254; 1 <= h; h <= 254}
 (f: !Font, box: PixelBox, x0: int(x0), y0: int(y0), w: int(w), h: int(h)):<!wrt> void
 (* The atlas is always 1024 x 1024 bytes: row-major y*1024 + x. *)
-fun atlas_set{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y), v: int):<!wrt> void
 fun atlas_get{x,y:nat | x < 1024; y < 1024}(
     f: !Font,
     x: int(x),
@@ -183,5 +198,5 @@ fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)):<1> SfntCffSubrs
 fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
 fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
 (* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
-fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)):<> I32
-fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: int):<!wrt> void
+fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)):<> Cff16
+fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: Cff16):<!wrt> void

@@ -1,8 +1,9 @@
 #include "font/native/text/native_pipeline_test.hats"
 #include "support/test_errors.hats"
+staload "data_font/resources/font.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
-fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: int): NativeShapeCacheRead = let
+fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: FaceId): NativeShapeCacheRead = let
     val () = buf_index_borrow(b)
     val r = native_shape_cache_parse(b, info, font)
     val () = buf_unindex_borrow(b)

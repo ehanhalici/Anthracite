@@ -16,6 +16,12 @@ staload "airlock.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/raster/font_decompose.sats"
 
+fn coord_put{i:nat | i < OUTLINE_POINTS}(axis: !OutlineAxis, i: int(i), v: OutlineCoord): void =
+    arrayptr_set_at<OutlineCoord>(axis, i2sz(i), v)
+
+fn end_put{i:nat | i < OUTLINE_CONTOURS}(ends: !OutlineEnds, i: int(i), v: ContourEnd): void =
+    arrayptr_set_at<ContourEnd>(ends, i2sz(i), v)
+
 (* Adler-32 of rows 0 .. h - 1, columns 0 .. w - 1 of the atlas. *)
 fun adler_row{x,w,y:nat | x <= w; w <= 254; y < 254} .<w-x>. (
     atlas: !BufN(1048576),
@@ -71,10 +77,10 @@ fn draw{np:nat | np <= OUTLINE_POINTS}{nc:nat | nc <= OUTLINE_CONTOURS}(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048),
+    ends: !OutlineEnds,
     npts: int(np),
     ncont: int(nc)
 ): Drawn = let
@@ -152,21 +158,21 @@ fn case_0(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 64)
-    val () = bufn_set32(ys, 0, 64)
+    val () = coord_put(xs, 0, 64)
+    val () = coord_put(ys, 0, 64)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 320)
-    val () = bufn_set32(ys, 1, 600)
+    val () = coord_put(xs, 1, 320)
+    val () = coord_put(ys, 1, 600)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 640)
-    val () = bufn_set32(ys, 2, 128)
+    val () = coord_put(xs, 2, 640)
+    val () = coord_put(ys, 2, 128)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(ends, 0, 2)
+    val () = end_put(ends, 0, 2)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
 in
@@ -179,24 +185,24 @@ fn case_1(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 37)
-    val () = bufn_set32(ys, 0, 21)
+    val () = coord_put(xs, 0, 37)
+    val () = coord_put(ys, 0, 21)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 421)
-    val () = bufn_set32(ys, 1, 21)
+    val () = coord_put(xs, 1, 421)
+    val () = coord_put(ys, 1, 21)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 421)
-    val () = bufn_set32(ys, 2, 405)
+    val () = coord_put(xs, 2, 421)
+    val () = coord_put(ys, 2, 405)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, 37)
-    val () = bufn_set32(ys, 3, 405)
+    val () = coord_put(xs, 3, 37)
+    val () = coord_put(ys, 3, 405)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -209,24 +215,24 @@ fn case_2(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 90)
-    val () = bufn_set32(ys, 1, 0)
+    val () = coord_put(xs, 1, 90)
+    val () = coord_put(ys, 1, 0)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 1290)
-    val () = bufn_set32(ys, 2, 1100)
+    val () = coord_put(xs, 2, 1290)
+    val () = coord_put(ys, 2, 1100)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, 1200)
-    val () = bufn_set32(ys, 3, 1100)
+    val () = coord_put(xs, 3, 1200)
+    val () = coord_put(ys, 3, 1100)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -239,37 +245,37 @@ fn case_3(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 0)
-    val () = bufn_set32(ys, 1, 700)
+    val () = coord_put(xs, 1, 0)
+    val () = coord_put(ys, 1, 700)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 700)
-    val () = bufn_set32(ys, 2, 700)
+    val () = coord_put(xs, 2, 700)
+    val () = coord_put(ys, 2, 700)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, 700)
-    val () = bufn_set32(ys, 3, 0)
+    val () = coord_put(xs, 3, 700)
+    val () = coord_put(ys, 3, 0)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(xs, 4, 200)
-    val () = bufn_set32(ys, 4, 200)
+    val () = coord_put(xs, 4, 200)
+    val () = coord_put(ys, 4, 200)
     val () = bufn_set(tags, 4, 1)
-    val () = bufn_set32(xs, 5, 500)
-    val () = bufn_set32(ys, 5, 200)
+    val () = coord_put(xs, 5, 500)
+    val () = coord_put(ys, 5, 200)
     val () = bufn_set(tags, 5, 1)
-    val () = bufn_set32(xs, 6, 500)
-    val () = bufn_set32(ys, 6, 500)
+    val () = coord_put(xs, 6, 500)
+    val () = coord_put(ys, 6, 500)
     val () = bufn_set(tags, 6, 1)
-    val () = bufn_set32(xs, 7, 200)
-    val () = bufn_set32(ys, 7, 500)
+    val () = coord_put(xs, 7, 200)
+    val () = coord_put(ys, 7, 500)
     val () = bufn_set(tags, 7, 1)
-    val () = bufn_set32(ends, 0, 3)
-    val () = bufn_set32(ends, 1, 7)
+    val () = end_put(ends, 0, 3)
+    val () = end_put(ends, 1, 7)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 8, 2)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 8, 2)
 in
@@ -282,36 +288,36 @@ fn case_4(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 773)
-    val () = bufn_set32(ys, 0, 403)
+    val () = coord_put(xs, 0, 773)
+    val () = coord_put(ys, 0, 403)
     val () = bufn_set(tags, 0, 0)
-    val () = bufn_set32(xs, 1, 661)
-    val () = bufn_set32(ys, 1, 134)
+    val () = coord_put(xs, 1, 661)
+    val () = coord_put(ys, 1, 134)
     val () = bufn_set(tags, 1, 0)
-    val () = bufn_set32(xs, 2, 393)
-    val () = bufn_set32(ys, 2, 23)
+    val () = coord_put(xs, 2, 393)
+    val () = coord_put(ys, 2, 23)
     val () = bufn_set(tags, 2, 0)
-    val () = bufn_set32(xs, 3, 124)
-    val () = bufn_set32(ys, 3, 134)
+    val () = coord_put(xs, 3, 124)
+    val () = coord_put(ys, 3, 134)
     val () = bufn_set(tags, 3, 0)
-    val () = bufn_set32(xs, 4, 13)
-    val () = bufn_set32(ys, 4, 402)
+    val () = coord_put(xs, 4, 13)
+    val () = coord_put(ys, 4, 402)
     val () = bufn_set(tags, 4, 0)
-    val () = bufn_set32(xs, 5, 124)
-    val () = bufn_set32(ys, 5, 671)
+    val () = coord_put(xs, 5, 124)
+    val () = coord_put(ys, 5, 671)
     val () = bufn_set(tags, 5, 0)
-    val () = bufn_set32(xs, 6, 392)
-    val () = bufn_set32(ys, 6, 783)
+    val () = coord_put(xs, 6, 392)
+    val () = coord_put(ys, 6, 783)
     val () = bufn_set(tags, 6, 0)
-    val () = bufn_set32(xs, 7, 661)
-    val () = bufn_set32(ys, 7, 671)
+    val () = coord_put(xs, 7, 661)
+    val () = coord_put(ys, 7, 671)
     val () = bufn_set(tags, 7, 0)
-    val () = bufn_set32(ends, 0, 7)
+    val () = end_put(ends, 0, 7)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 8, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 8, 1)
 in
@@ -324,24 +330,24 @@ fn case_5(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 100)
-    val () = bufn_set32(ys, 0, 600)
+    val () = coord_put(xs, 0, 100)
+    val () = coord_put(ys, 0, 600)
     val () = bufn_set(tags, 0, 0)
-    val () = bufn_set32(xs, 1, 600)
-    val () = bufn_set32(ys, 1, 600)
+    val () = coord_put(xs, 1, 600)
+    val () = coord_put(ys, 1, 600)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 600)
-    val () = bufn_set32(ys, 2, 100)
+    val () = coord_put(xs, 2, 600)
+    val () = coord_put(ys, 2, 100)
     val () = bufn_set(tags, 2, 0)
-    val () = bufn_set32(xs, 3, 100)
-    val () = bufn_set32(ys, 3, 100)
+    val () = coord_put(xs, 3, 100)
+    val () = coord_put(ys, 3, 100)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -354,21 +360,21 @@ fn case_6(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 3000)
-    val () = bufn_set32(ys, 1, 6000)
+    val () = coord_put(xs, 1, 3000)
+    val () = coord_put(ys, 1, 6000)
     val () = bufn_set(tags, 1, 0)
-    val () = bufn_set32(xs, 2, 6000)
-    val () = bufn_set32(ys, 2, 0)
+    val () = coord_put(xs, 2, 6000)
+    val () = coord_put(ys, 2, 0)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(ends, 0, 2)
+    val () = end_put(ends, 0, 2)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
 in
@@ -381,30 +387,30 @@ fn case_7(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 50)
-    val () = bufn_set32(ys, 0, 50)
+    val () = coord_put(xs, 0, 50)
+    val () = coord_put(ys, 0, 50)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 50)
-    val () = bufn_set32(ys, 1, 700)
+    val () = coord_put(xs, 1, 50)
+    val () = coord_put(ys, 1, 700)
     val () = bufn_set(tags, 1, 2)
-    val () = bufn_set32(xs, 2, 900)
-    val () = bufn_set32(ys, 2, 800)
+    val () = coord_put(xs, 2, 900)
+    val () = coord_put(ys, 2, 800)
     val () = bufn_set(tags, 2, 2)
-    val () = bufn_set32(xs, 3, 800)
-    val () = bufn_set32(ys, 3, 60)
+    val () = coord_put(xs, 3, 800)
+    val () = coord_put(ys, 3, 60)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(xs, 4, 500)
-    val () = bufn_set32(ys, 4, (0 - 100))
+    val () = coord_put(xs, 4, 500)
+    val () = coord_put(ys, 4, (0 - 100))
     val () = bufn_set(tags, 4, 2)
-    val () = bufn_set32(xs, 5, 200)
-    val () = bufn_set32(ys, 5, 40)
+    val () = coord_put(xs, 5, 200)
+    val () = coord_put(ys, 5, 40)
     val () = bufn_set(tags, 5, 2)
-    val () = bufn_set32(ends, 0, 5)
+    val () = end_put(ends, 0, 5)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 6, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 6, 1)
 in
@@ -417,24 +423,24 @@ fn case_8(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 2500)
-    val () = bufn_set32(ys, 1, 3000)
+    val () = coord_put(xs, 1, 2500)
+    val () = coord_put(ys, 1, 3000)
     val () = bufn_set(tags, 1, 2)
-    val () = bufn_set32(xs, 2, (0 - 1000))
-    val () = bufn_set32(ys, 2, 3000)
+    val () = coord_put(xs, 2, (0 - 1000))
+    val () = coord_put(ys, 2, 3000)
     val () = bufn_set(tags, 2, 2)
-    val () = bufn_set32(xs, 3, 1500)
-    val () = bufn_set32(ys, 3, 0)
+    val () = coord_put(xs, 3, 1500)
+    val () = coord_put(ys, 3, 0)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -447,30 +453,30 @@ fn case_9(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 10)
-    val () = bufn_set32(ys, 0, 10)
+    val () = coord_put(xs, 0, 10)
+    val () = coord_put(ys, 0, 10)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 300)
-    val () = bufn_set32(ys, 1, 900)
+    val () = coord_put(xs, 1, 300)
+    val () = coord_put(ys, 1, 900)
     val () = bufn_set(tags, 1, 0)
-    val () = bufn_set32(xs, 2, 600)
-    val () = bufn_set32(ys, 2, 10)
+    val () = coord_put(xs, 2, 600)
+    val () = coord_put(ys, 2, 10)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, 650)
-    val () = bufn_set32(ys, 3, 400)
+    val () = coord_put(xs, 3, 650)
+    val () = coord_put(ys, 3, 400)
     val () = bufn_set(tags, 3, 2)
-    val () = bufn_set32(xs, 4, 900)
-    val () = bufn_set32(ys, 4, 400)
+    val () = coord_put(xs, 4, 900)
+    val () = coord_put(ys, 4, 400)
     val () = bufn_set(tags, 4, 2)
-    val () = bufn_set32(xs, 5, 950)
-    val () = bufn_set32(ys, 5, 10)
+    val () = coord_put(xs, 5, 950)
+    val () = coord_put(ys, 5, 10)
     val () = bufn_set(tags, 5, 1)
-    val () = bufn_set32(ends, 0, 5)
+    val () = end_put(ends, 0, 5)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 6, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 6, 1)
 in
@@ -483,24 +489,24 @@ fn case_10(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 0)
-    val () = bufn_set32(ys, 1, 300)
+    val () = coord_put(xs, 1, 0)
+    val () = coord_put(ys, 1, 300)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 19500)
-    val () = bufn_set32(ys, 2, 300)
+    val () = coord_put(xs, 2, 19500)
+    val () = coord_put(ys, 2, 300)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, 19500)
-    val () = bufn_set32(ys, 3, 0)
+    val () = coord_put(xs, 3, 19500)
+    val () = coord_put(ys, 3, 0)
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -513,24 +519,24 @@ fn case_11(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, (0 - 900))
-    val () = bufn_set32(ys, 0, (0 - 700))
+    val () = coord_put(xs, 0, (0 - 900))
+    val () = coord_put(ys, 0, (0 - 700))
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, (0 - 900))
-    val () = bufn_set32(ys, 1, 140)
+    val () = coord_put(xs, 1, (0 - 900))
+    val () = coord_put(ys, 1, 140)
     val () = bufn_set(tags, 1, 0)
-    val () = bufn_set32(xs, 2, (0 - 100))
-    val () = bufn_set32(ys, 2, 130)
+    val () = coord_put(xs, 2, (0 - 100))
+    val () = coord_put(ys, 2, 130)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(xs, 3, (0 - 90))
-    val () = bufn_set32(ys, 3, (0 - 650))
+    val () = coord_put(xs, 3, (0 - 90))
+    val () = coord_put(ys, 3, (0 - 650))
     val () = bufn_set(tags, 3, 1)
-    val () = bufn_set32(ends, 0, 3)
+    val () = end_put(ends, 0, 3)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 4, 1)
 in
@@ -543,21 +549,21 @@ fn case_12(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 2)
-    val () = bufn_set32(xs, 1, 300)
-    val () = bufn_set32(ys, 1, 300)
+    val () = coord_put(xs, 1, 300)
+    val () = coord_put(ys, 1, 300)
     val () = bufn_set(tags, 1, 2)
-    val () = bufn_set32(xs, 2, 600)
-    val () = bufn_set32(ys, 2, 0)
+    val () = coord_put(xs, 2, 600)
+    val () = coord_put(ys, 2, 0)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(ends, 0, 2)
+    val () = end_put(ends, 0, 2)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
 in
@@ -570,21 +576,21 @@ fn case_13(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 0)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 0)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 300)
-    val () = bufn_set32(ys, 1, 600)
+    val () = coord_put(xs, 1, 300)
+    val () = coord_put(ys, 1, 600)
     val () = bufn_set(tags, 1, 2)
-    val () = bufn_set32(xs, 2, 600)
-    val () = bufn_set32(ys, 2, 0)
+    val () = coord_put(xs, 2, 600)
+    val () = coord_put(ys, 2, 0)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(ends, 0, 2)
+    val () = end_put(ends, 0, 2)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
 in
@@ -597,21 +603,21 @@ fn case_14(
     cells: !GrayCells,
     arcs: !GrayArcs,
     atlas: !BufN(1048576),
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048)
+    ends: !OutlineEnds
 ): [x:nat | x <= 14] int(x) = let
-    val () = bufn_set32(xs, 0, 0)
-    val () = bufn_set32(ys, 0, 100)
+    val () = coord_put(xs, 0, 0)
+    val () = coord_put(ys, 0, 100)
     val () = bufn_set(tags, 0, 1)
-    val () = bufn_set32(xs, 1, 640)
-    val () = bufn_set32(ys, 1, 100)
+    val () = coord_put(xs, 1, 640)
+    val () = coord_put(ys, 1, 100)
     val () = bufn_set(tags, 1, 1)
-    val () = bufn_set32(xs, 2, 640)
-    val () = bufn_set32(ys, 2, 100)
+    val () = coord_put(xs, 2, 640)
+    val () = coord_put(ys, 2, 100)
     val () = bufn_set(tags, 2, 1)
-    val () = bufn_set32(ends, 0, 2)
+    val () = end_put(ends, 0, 2)
     val first = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
     val again = draw(cells, arcs, atlas, xs, ys, tags, ends, 3, 1)
 in
@@ -622,10 +628,10 @@ implement main0() = let
     val cells = gray_cells_make()
     val arcs = gray_arcs_make()
     val atlas = bufn_make(1048576)
-    val xs = bufn_make(32768)
-    val ys = bufn_make(32768)
+    val xs = outline_axis_make()
+    val ys = outline_axis_make()
     val tags = bufn_make(8192)
-    val ends = bufn_make(2048)
+    val ends = outline_ends_make()
     val errors =
         case_0(cells, arcs, atlas, xs, ys, tags, ends)
             + case_1(cells, arcs, atlas, xs, ys, tags, ends)
@@ -645,10 +651,10 @@ implement main0() = let
     val () = gray_cells_free(cells)
     val () = gray_arcs_free(arcs)
     val () = bufn_free(atlas)
-    val () = bufn_free(xs)
-    val () = bufn_free(ys)
+    val () = outline_axis_free(xs)
+    val () = outline_axis_free(ys)
     val () = bufn_free(tags)
-    val () = bufn_free(ends)
+    val () = outline_ends_free(ends)
 in
     println!("event=font_gray_contracts errors=", errors)
 end

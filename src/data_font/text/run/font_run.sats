@@ -22,7 +22,7 @@ typedef FontRunExtent = @{
 
 typedef FontRunBinding = @{
     face = FontGlyphFace,
-    font = int
+    font = FaceIdRead
 }
 
 (* Frozen, scaled runs only. Coordinates/advances in the result are 26.6;

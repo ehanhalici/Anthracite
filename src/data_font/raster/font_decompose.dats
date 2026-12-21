@@ -4,6 +4,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "mem_array.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/quotient.hats"
 
@@ -12,11 +13,22 @@ staload "data_font/raster/font_fixed.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/raster/font_decompose.sats"
 
+#define OUTLINE_POINTS_VALUE 8192
+#define OUTLINE_CONTOURS_VALUE 512
+
+implement outline_axis_make() = mem_array_make_elt<OutlineCoord>(i2sz(OUTLINE_POINTS_VALUE), 0)
+
+implement outline_axis_free(axis) = mem_array_free<OutlineCoord>(axis, i2sz(OUTLINE_POINTS_VALUE))
+
+implement outline_ends_make() = mem_array_make_elt<ContourEnd>(i2sz(OUTLINE_CONTOURS_VALUE), 0)
+
+implement outline_ends_free(ends) = mem_array_free<ContourEnd>(ends, i2sz(OUTLINE_CONTOURS_VALUE))
+
 (* ---- the pixel box ---- *)
 
 (* An outline coordinate of point i, held to 512 pixels (outline26_of). *)
-fn coord_at{i:nat | i < OUTLINE_POINTS}(b: !BufN(32768), i: int(i)):<> Outline26 =
-    outline26_of(bufn_get32(b, i))
+fn coord_at{i:nat | i < OUTLINE_POINTS}(b: !OutlineAxis, i: int(i)):<> Outline26 =
+    outline26_of(arrayptr_get_at<OutlineCoord>(b, i2sz(i)))
 
 fn lower{a,b:int | ~OUTLINE_26_MAX <= a; ~OUTLINE_26_MAX <= b}(
     a: int(a),
@@ -65,8 +77,8 @@ fun box_from
     }
     .<np-i>.
 (
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     i: int(i),
     npts: int(np),
     xmin: int(a),
@@ -115,8 +127,8 @@ typedef Vec = @{
 
 (* Point i translated onto the box. *)
 fn point_at{i:nat | i < OUTLINE_POINTS}(
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     ox: GrayOrigin,
     oy: GrayOrigin,
     i: int(i)
@@ -169,8 +181,8 @@ fun contour_rest{p,lim:int | ~1 <= p; p <= lim; lim < OUTLINE_POINTS} .<lim-p>. 
     cells: !GrayCells,
     arcs: !GrayArcs,
     st: &GrayState >> _,
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
     ox: GrayOrigin,
     oy: GrayOrigin,
@@ -269,8 +281,8 @@ and conic_rest{p,lim:int | 0 <= p; p <= lim; lim < OUTLINE_POINTS} .<lim-p>. (
     cells: !GrayCells,
     arcs: !GrayArcs,
     st: &GrayState >> _,
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
     ox: GrayOrigin,
     oy: GrayOrigin,
@@ -307,8 +319,8 @@ fn contour_from_middle{first,last:nat | first <= last; last < OUTLINE_POINTS}(
     cells: !GrayCells,
     arcs: !GrayArcs,
     st: &GrayState >> _,
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
     ox: GrayOrigin,
     oy: GrayOrigin,
@@ -327,8 +339,8 @@ fn contour{first,last:nat | first <= last; last < OUTLINE_POINTS}(
     cells: !GrayCells,
     arcs: !GrayArcs,
     st: &GrayState >> _,
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
     ox: GrayOrigin,
     oy: GrayOrigin,
@@ -366,10 +378,10 @@ fun contours_from
     cells: !GrayCells,
     arcs: !GrayArcs,
     st: &GrayState >> _,
-    xs: !BufN(32768),
-    ys: !BufN(32768),
+    xs: !OutlineAxis,
+    ys: !OutlineAxis,
     tags: !BufN(8192),
-    ends: !BufN(2048),
+    ends: !OutlineEnds,
     npts: int(np),
     ncont: int(nc),
     ox: GrayOrigin,
@@ -381,7 +393,7 @@ fun contours_from
         DecomposeDrawn()
     else let
         val first = prev + 1
-        val last = bufn_get32(ends, c)
+        val last = arrayptr_get_at<ContourEnd>(ends, i2sz(c))
     in
         if last < first then
             DecomposeInvalid()

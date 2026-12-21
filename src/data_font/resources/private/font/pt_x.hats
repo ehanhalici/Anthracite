@@ -1,7 +1,7 @@
 implement pt_x(f, i) =
     case+ f of
     | @FONT(s) => let
-            val v = bufn_get32(s.xs, i)
+            val v = arrayptr_get_at<OutlineCoord>(s.xs, i2sz(i))
         in
             fold@(f);
             v
@@ -10,7 +10,7 @@ implement pt_x(f, i) =
 implement pt_y(f, i) =
     case+ f of
     | @FONT(s) => let
-            val v = bufn_get32(s.ys, i)
+            val v = arrayptr_get_at<OutlineCoord>(s.ys, i2sz(i))
         in
             fold@(f);
             v
@@ -28,7 +28,7 @@ implement pt_on(f, i) =
 implement end_set(f, i, v) =
     case+ f of
     | @FONT(s) => let
-            val () = bufn_set32(s.ends, i, v)
+            val () = arrayptr_set_at<ContourEnd>(s.ends, i2sz(i), v)
         in
             fold@(f)
         end
@@ -36,7 +36,7 @@ implement end_set(f, i, v) =
 implement end_get(f, i) =
     case+ f of
     | @FONT(s) => let
-            val v = bufn_get32(s.ends, i)
+            val v = arrayptr_get_at<ContourEnd>(s.ends, i2sz(i))
         in
             fold@(f);
             v
@@ -45,7 +45,7 @@ implement end_get(f, i) =
 implement set_x(f, i, x) =
     case+ f of
     | @FONT(s) => let
-            val () = bufn_set32(s.xs, i, x)
+            val () = arrayptr_set_at<OutlineCoord>(s.xs, i2sz(i), x)
         in
             fold@(f)
         end
@@ -120,14 +120,6 @@ implement font_outline_draw(f, box, x0, y0, w, h) =
                 box_origin_y(box)
             )
             val () = gray_sweep(s.cells, sweep_mode(drawn), s.atlas, x0, y0, w, h)
-        in
-            fold@(f)
-        end
-
-implement atlas_set(f, x, y, v) =
-    case+ f of
-    | @FONT(s) => let
-            val () = bufn_set(s.atlas, y * 1024 + x, v)
         in
             fold@(f)
         end
@@ -269,7 +261,7 @@ implement font_cff_lsubr(f, subrs, operand) =
 implement font_cff_stk_get(f, i) =
     case+ f of
     | @FONT(s) => let
-            val v = bufn_get32(s.cff_stk, i)
+            val v = arrayptr_get_at<Cff16>(s.cff_stk, i2sz(i))
         in
             fold@(f);
             v
@@ -278,7 +270,7 @@ implement font_cff_stk_get(f, i) =
 implement font_cff_stk_set(f, i, v) =
     case+ f of
     | @FONT(s) => let
-            val () = bufn_set32(s.cff_stk, i, v)
+            val () = arrayptr_set_at<Cff16>(s.cff_stk, i2sz(i), v)
         in
             fold@(f)
         end

@@ -27,15 +27,15 @@ datavtype FontTextMetrics =
    the slots 4*(bucket mod b) .. 4*(bucket mod b)+3. *)
 typedef FontTextMetricKey = @{
     length = Sz,
-    px = int,
-    primary = int,
-    fallback = int,
-    symbol = int,
-    emoji = int,
-    primaryGeneration = int,
-    fallbackGeneration = int,
-    symbolGeneration = int,
-    emojiGeneration = int,
+    px = FontPx,
+    primary = FaceIdRead,
+    fallback = FaceIdRead,
+    symbol = FaceIdRead,
+    emoji = FaceIdRead,
+    primaryGeneration = Nat,
+    fallbackGeneration = Nat,
+    symbolGeneration = Nat,
+    emojiGeneration = Nat,
     bucket = natLt(8192)
 }
 
@@ -58,7 +58,7 @@ fun font_text_metrics_lookup{n:int}(
     f: !Font,
     b: !Buf,
     n: int(n),
-    px: int
+    px: FontPx
 ):<1> FontTextMetricRead
 (* The measured width of the engine, a pixel width by its type; a length outside 0 .. buf_len(b) is
    not recorded. *)
@@ -67,14 +67,14 @@ fun font_text_metrics_insert_width{n:int}(
     f: !Font,
     b: !Buf,
     n: int(n),
-    px: int,
+    px: FontPx,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ):<1> void
 fun font_text_metric_key{n:nat | n <= SZ_MAX}(
     f: !Font,
     b: !Buf,
     n: int(n),
-    px: int
+    px: FontPx
 ):<1> FontTextMetricKey
 fun font_text_metric_matches{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     table: !BufN(208 * b),

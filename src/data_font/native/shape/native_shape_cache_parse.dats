@@ -4,7 +4,7 @@
 
 (* GDEF is the bound face's directory slot, proven inside the image at ingestion: the glyph
    metadata is parsed over the indexed bytes with no span check. *)
-fn metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: int):<1> GlyphMetadataBoundRead(n) = let
+fn metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: FaceId):<1> GlyphMetadataBoundRead(n) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGdef())
     val gdef: OtChildOf(n) = @{
@@ -23,7 +23,7 @@ end
 fn positions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
-    font: int,
+    font: FaceId,
     m: GlyphMetadataOf(k),
     sub: NativeSubstitutionOf(nb)
 ):<1> NativeShapeCacheRead =
@@ -45,7 +45,7 @@ fn positions{nb,k:nat | k <= nb}(
 fn substitutions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
-    font: int,
+    font: FaceId,
     m: GlyphMetadataOf(k)
 ):<1> NativeShapeCacheRead =
     case+ native_shape_sub_cache(b, info, m, font) of

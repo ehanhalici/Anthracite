@@ -5,11 +5,12 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "data_text/script/script_types.sats"
 staload "data_text/normalization/normalization_types.sats"
+staload "data_font/resources/font.sats"
 
 typedef FontNativeToken = @{
     face = FontGlyphFace,
-    font = int,
-    generation = int
+    font = FaceIdRead,
+    generation = Nat
 }
 
 datavtype FontNativeRun =

@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_text/script/script_types.sats"
+staload "data_text/bidi/bidi_types.sats"
 
 (* Logical shaping partitions. These scalar ranges borrow the analysis view;
    they are not visual glyph order, font selections or pixel line boxes. The scalar range is
@@ -9,7 +10,7 @@ typedef NativeTextItem = [s,f:nat | s <= f] @{
     finish = int(f),
     sourceStart = int,
     sourceEnd = int,
-    level = int,
+    level = BidiLevel,
     script = ScriptCode
 }
 

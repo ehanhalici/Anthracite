@@ -19,7 +19,7 @@ fun native_text_analysis_count{n:nat}(a: !NativeTextAnalysisOf(n)):<> [4 * n <= 
 fun native_text_analysis_level{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i)
-):<1> [l:nat | l < 256] int(l)
+):<1> BidiLevel
 (* The resolved script of scalar index; 0 outside the stored codes. *)
 fun native_text_analysis_script{i:int}(a: !NativeTextAnalysis, index: int(i)):<1> ScriptCode
 (* The same for an index proven below the scalar count: no parse of the index. *)

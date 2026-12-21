@@ -133,9 +133,7 @@ fn common(
     else
         symbol_or_missing(f, assets, a, item)
 
-implement font_span_level_odd(level) = g0uint_land(g0int2uint_int_uint(level), 1u) <> 0u
-
-fn is_rtl(level: int):<> bool = font_span_level_odd(level)
+implement font_span_level_odd(level) = level % 2 = 1
 
 fn symbol_policy(
     f: !Font,
@@ -143,7 +141,7 @@ fn symbol_policy(
     a: !NativeTextAnalysis,
     item: NativeTextItem
 ):<1> FontSpanCandidate =
-    if is_rtl(item.level) then
+    if font_span_level_odd(item.level) then
         arabic(f, assets, a, item)
     else
         common(f, assets, a, item)

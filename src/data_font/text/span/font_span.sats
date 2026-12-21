@@ -9,8 +9,8 @@ staload "data_font/native/shape/native_shape_types.sats"
 staload "core_render/render.sats"
 
 typedef FontSpanOptions = @{
-    primary = int,
-    fallback = int,
+    primary = FaceId,
+    fallback = FaceId,
     scale = NativeShapeScale
 }
 

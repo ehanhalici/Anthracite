@@ -5,8 +5,8 @@
 fn graph{nb:nat}(
     b: !BufN(nb),
     t: OtLayoutTableOf(2, nb),
-    font: int,
-    glyphs: int
+    font: FaceId,
+    glyphs: natLte(65535)
 ):<1> NativePosRead(nb) =
     case+ ot_position_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~PositionGraphBoundAccepted(g) => NativePosAccepted(NativePosTables(t, g))

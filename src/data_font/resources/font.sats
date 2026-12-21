@@ -67,6 +67,11 @@ stadef EMBEDDED_FONTS_MAX = 67108863
 
 absviewtype Font = ptr
 
+(* The id a face's shaping cache is registered under (font_registry_next, from 1 on), and the same
+   read from a face that may have no cache yet (~1). *)
+typedef FaceId = [i:pos] int(i)
+typedef FaceIdRead = [i:int | i == ~1 || i >= 1] int(i)
+
 fun font_open():<1> Font
 fun font_free(f: Font):<1> void
 fun font_release(slot: Option_vt(Font)):<1> void

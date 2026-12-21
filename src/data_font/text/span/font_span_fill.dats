@@ -169,13 +169,13 @@ fn line_end{n,i:nat | i < n}(
             None_vt()
         end
 
-fn notdef_face(level: int):<> FontGlyphFace =
+fn notdef_face(level: BidiLevel):<> FontGlyphFace =
     if font_span_level_odd(level) then
         GlyphFallbackFace()
     else
         GlyphPrimaryFace()
 
-fn notdef_font(level: int, options: FontSpanOptions):<> int =
+fn notdef_font(level: BidiLevel, options: FontSpanOptions):<> FaceId =
     if font_span_level_odd(level) then
         options.fallback
     else

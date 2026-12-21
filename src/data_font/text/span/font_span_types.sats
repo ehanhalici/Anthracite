@@ -3,6 +3,7 @@ staload "foundation/arith.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
+staload "data_text/bidi/bidi_types.sats"
 
 vtypedef FontSpanSlot = Option_vt(FontNativeRun)
 
@@ -42,7 +43,7 @@ typedef FontSpanPart = [s,f:nat | s <= f] @{
     finish = int(f),
     sourceStart = int,
     sourceEnd = int,
-    level = int,
+    level = BidiLevel,
     width = FontSpanAdvance,
     x = int
 }

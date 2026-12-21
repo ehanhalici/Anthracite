@@ -7,10 +7,10 @@
    advances modulo 2^31. A token aliases a current generation only after 2^31 font replacements while that
    one run is still held, which no run survives (a run lives within one measured or drawn line). *)
 implement font_native_generation_next(value) =
-    if ige(value, SIGNED_INT_MAX_VALUE) then
-        0
+    if value < SIGNED_INT_MAX_VALUE then
+        value + 1
     else
-        saturating_sum(value, 1)
+        0
 
 implement font_native_cache_release(slot) =
     case+ slot of

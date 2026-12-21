@@ -100,8 +100,10 @@ fn slotted{nb:nat}(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-):<1> FontNativeRead =
-    if ilt(token.font, 0) then
+):<1> FontNativeRead = let
+    val font = token.font
+in
+    if font < 0 then
         FontNativeCacheError(@{reason = OtReference(), offset = 0})
     else
         case+ slot of
@@ -124,7 +126,7 @@ fn slotted{nb:nat}(
                 )
             end
         | ~None_vt() =>
-            case+ native_shape_cache_parse(b, info, token.font) of
+            case+ native_shape_cache_parse(b, info, font) of
             | ~NativeCacheRejected(e) => let
                     val () = slot := None_vt()
                 in
@@ -148,6 +150,7 @@ fn slotted{nb:nat}(
                         scale
                     )
                 end
+end
 
 (* The face's file is indexed once here, nearest to the Font that owns it: the cache parse and the whole shaping run
    (text composition, plan, substitution, positioning) read the same proven image. *)

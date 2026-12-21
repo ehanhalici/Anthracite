@@ -10,6 +10,7 @@ staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
+staload "data_text/bidi/bidi_types.sats"
 
 fun font_span_fill{n:nat}(
     f: !Font,
@@ -72,5 +73,5 @@ fun font_span_line_end_place{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i)
 ):<!wrt> void
-(* A bidi level is odd (right-to-left) when its low bit is set: the same for every int, negative ones included. *)
-fun font_span_level_odd(level: int):<> bool
+(* A bidi level is odd when its text reads right to left. *)
+fun font_span_level_odd(level: BidiLevel):<> bool

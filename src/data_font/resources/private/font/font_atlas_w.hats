@@ -84,14 +84,18 @@ end
 
 (* The signed 32-bit word of two big-endian halves; the high half is the two's complement
    one, so a half of 0x8000 or more is negative. *)
-fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)):<!ntm> I32 =
+fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)):<!ntm> Cff16 =
     if hi < 32768 then
-        hi * 65536 + lo
+        @{fx = hi * 65536 + lo}
     else
-        (hi - 65536) * 65536 + lo
+        @{fx = (hi - 65536) * 65536 + lo}
 
 (* A mismatch reads both halves as 0, each reported like a 16-bit read. *)
-fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(b: !BufN(c), n: int(n), p: int(p)):<1> I32 = let
+fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(
+    b: !BufN(c),
+    n: int(n),
+    p: int(p)
+):<1> Cff16 = let
     val len = bufn_len(b)
 in
     if n = len then
@@ -294,7 +298,7 @@ fun slot_install(
     held_loca: &SfntLoca >> _,
     has: &Toggle >> _,
     shapes: &Option_vt(NativeShapeCache) >> _,
-    generation: &int >> _,
+    generation: &Nat >> _,
     b0: Buf,
     info: SfntInfo,
     loca: SfntLoca
@@ -579,8 +583,8 @@ implement pt_set(f, i, x, y, on) = let
     val () =
         case+ f of
         | @FONT(s) => let
-                val () = bufn_set32(s.xs, i, x)
-                val () = bufn_set32(s.ys, i, y)
+                val () = arrayptr_set_at<OutlineCoord>(s.xs, i2sz(i), x)
+                val () = arrayptr_set_at<OutlineCoord>(s.ys, i2sz(i), y)
                 val () = bufn_set(s.fl, i, on)
             in
                 fold@(f)

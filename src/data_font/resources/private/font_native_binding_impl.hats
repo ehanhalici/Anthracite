@@ -1,5 +1,5 @@
 (* Included only by Font's singular representation owner. No second assume. *)
-fun native_registry(slot: !Option_vt(NativeShapeCache)):<!ntm> int =
+fun native_registry(slot: !Option_vt(NativeShapeCache)):<!ntm> FaceIdRead =
     case+ slot of
     | None_vt() => ~1
     | Some_vt(cache) => let

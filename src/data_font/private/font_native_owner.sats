@@ -12,7 +12,7 @@ staload "data_font/opentype/shape/ot_shape_types.sats"
 
 fun font_native_cache_release(slot: Option_vt(NativeShapeCache)):<1> void
 fun font_native_cache_reset(slot: &Option_vt(NativeShapeCache) >> _):<1> void
-fun font_native_generation_next(value: int):<1> int
+fun font_native_generation_next(value: Nat):<> Nat
 fun font_shape_native_item(
     f: !Font,
     assets: !NativeTextAssets,
@@ -20,7 +20,7 @@ fun font_shape_native_item(
     contexts: !NativeTextContexts,
     item: NativeTextItem,
     face: FontGlyphFace,
-    font: int,
+    font: FaceId,
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale

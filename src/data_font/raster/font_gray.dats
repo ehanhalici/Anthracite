@@ -165,7 +165,7 @@ in
     UDIV_ONE / g1int2int_int_llint(m)
 end
 
-fn recip_of{d:int | ~1048576 <= d; d <= 1048576}(e1: int, e2: int, d: int(d)):<> Recip(d) =
+fn recip_of{d:int | ~1048576 <= d; d <= 1048576}(e1: GrayPix, e2: GrayPix, d: int(d)):<> Recip(d) =
     if e1 = e2 then
         0LL
     else if d > 0 then let

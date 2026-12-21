@@ -36,7 +36,7 @@ fun drive(
     r: !Rend,
     p: !GlyphPositioned(1),
     face: FontGlyphFace,
-    font: int
+    font: FaceIdRead
 ): FontRunStatus = let
     val status = font_run_binding_check(f, p, @{face = face, font = font})
 in

@@ -5,7 +5,7 @@
 fn changed{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
-    level: int,
+    level: BidiLevel,
     script: ScriptCode
 ):<1> bool = let
     val next = native_text_analysis_script_at(a, index)
@@ -18,7 +18,7 @@ fn boundary_at{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
     paragraph: int,
-    level: int,
+    level: BidiLevel,
     script: ScriptCode
 ):<1> bool =
     if native_text_analysis_grapheme_at(a, index) then (
@@ -35,7 +35,7 @@ fun finish{n,k:nat | k <= n} .<k>. (
     a: !NativeTextAnalysisOf(n),
     limit: int(n),
     paragraph: int,
-    level: int,
+    level: BidiLevel,
     script: ScriptCode
 ):<1> [r:int | n - k <= r; r <= n] int(r) =
     if left = 0 then
