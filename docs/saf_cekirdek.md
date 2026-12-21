@@ -1382,6 +1382,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   indeks (`int(n)`), aralık türü ya da `datatype`. `I32` düz `int` gibi sayılır, çünkü her `int`'in zaten
   bildiği şeyi söyler.
 
+- **Dışa yazan işlemler hata tipi dönüyor (kullanıcı kararı 2026-12-22).** Karar: "dışarıyla etkileşimde olan
+  güvenilmez yerleri sarıyoruz ve hata tipi dönüyoruz".
+  - Yazma, yeniden adlandırma, silme ve klasör açma `Effected` döner (`EffectDone` | `EffectFailed of IngressError`,
+    `effect/need.sats`). Değer doğrusaldır: çağıran, hatayı görmeden geçemez. Başarı kutusuzdur; hata bir hücredir.
+  - `errno` okunmadığı için sistem çağrısının nedeni yalnız `IngressIoFailed`'dir; daha ince bir neden uydurulmaz.
+  - C'nin ham `int` yanıtı yalnız `os/fs_buf.dats` içinde, bir kez ayrıştırılır (`count_or_none`, `zero_is_done`,
+    `sub_second`); `src`'nin öbür dosyaları `os/fs.sats`'ın `int` dönen bağlarını çağırmaz.
+  - Yapılandırma okuması yokluğun nedenini taşır (`ConfigLack`: klasör yok, dosya yok, boş, reddedildi); etkin kasa
+    `ActiveVault`, oturum yazımı `SessionView`.
+  - Yüz yükleme `FaceLoad`, metin motorunun başlangıcı yüksüz `EngineStart`.
+  - X11 olayının ham alanları çözücünün girişinde bir kez okunur (`TextCount(m)`, `PxRead`, `ButtonRead`, `KeyCharRead`).
+  - Davranış, günlük metinleri ve sıraları aynıdır.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
