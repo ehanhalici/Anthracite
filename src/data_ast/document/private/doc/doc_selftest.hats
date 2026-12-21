@@ -222,6 +222,7 @@ end
 implement doc_fold_dump(path, note) = let
     var d: Doc = doc_open()
     val () = doc_load_note(d, path, note)
+    val () = doc_loaded_log(path)
     val () = fold_dump_body(d, path)
 in
     doc_free(d)

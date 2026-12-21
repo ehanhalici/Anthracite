@@ -45,20 +45,16 @@ in
     end
 end
 
-implement tabs_open_note(ts, idx, path, a) = let
-    var doc: Doc = doc_open()
-    val ok = doc_load_read_checked(doc, buffer_c_string(path), answer_note(a))
-    val dd = doc
-in
-    if ok then
-        open_doc_at(ts, idx, dd, path)
-    else let
-        val () = doc_free(dd)
-        val () = buf_free(path)
-    in
-        TabsPutDone(ts)
-    end
-end
+implement tabs_open_loaded(ts, idx, path, doc, load) =
+    case+ load of
+    | ~DocLoaded() => open_doc_at(ts, idx, doc, path)
+    | ~DocLoadMissing() => open_doc_at(ts, idx, doc, path)
+    | ~DocLoadRejected(e) => let
+            val () = doc_free(doc)
+            val () = buf_free(path)
+        in
+            TabsPutDone(ts)
+        end
 
 (* In place: unlinks cell i (i < n) and returns it as a one-element list. *)
 fun tabs_detach_at{n,i:nat | i < n} .<n>. (

@@ -94,9 +94,10 @@ fun tabs_open_kept_stamped(
     kept: &ClosedDocs >> _,
     a: Answer(nk_stamp)
 ):<1> TabOpened(1)
-(* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
-   an empty document for the new file. *)
-fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)):<1> TabsPut
+(* A note loaded into doc (doc_load_read; the shell logs the load): a note that is there but was
+   not loaded opens nothing (doc and path are freed); a missing note opens the empty document
+   for the new file. *)
+fun tabs_open_loaded(ts: Tabs, idx: int, path: Buf, doc: Doc, load: DocLoad):<1> TabsPut
 
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)

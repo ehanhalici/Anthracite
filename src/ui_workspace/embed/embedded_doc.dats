@@ -24,6 +24,9 @@ implement embedded_source_absent() =
 
 implement embedded_doc_load(d, path, level, note) = let
     val () = doc_set_embed_level(d, level)
+    val load = doc_load_read(d, path, note)
+    val loaded = doc_load_log(path, load)
+    val () = doc_load_free(load)
 in
-    doc_load_read(d, path, note)
+    loaded
 end

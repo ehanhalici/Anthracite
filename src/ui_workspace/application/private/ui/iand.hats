@@ -686,6 +686,7 @@ fun restore_existing(
         | ~NoteRead(note) => let
                 var d: Doc = doc_open()
                 val () = doc_load_note(d, buffer_c_string(path), note)
+                val () = doc_loaded_log(buffer_c_string(path))
                 val () = buf_push(tab_pane, pane)
             in
                 open_tab_with(ts, d, path, sc)

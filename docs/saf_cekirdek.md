@@ -1254,6 +1254,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   tipli dizi ister, bu da satır tablosunun blok kopyalarını (`visual_wrap.dats` `bufn_copy`/
   `buf_append_range`) ve iş parçacıkları arası kayıtları değiştirir. Okumaya kapı koymak aklama olacağından
   `font_set_px_val` ve iki ret günlüğü yerinde kaldı.
+- **Belge yükleme sonucu veri olarak (2026-12-21):** `doc_load_read` artık günlük basmıyor ve sayaç
+  saymıyor; sonucu `DocLoad` (`DocLoaded`, `DocLoadMissing`, `DocLoadRejected of IngressError`) olarak
+  döndürüyor, `doc_load_note` yalnız metni kuruyor. Günlüğü çağıran, yüklemenin hemen ardından
+  `doc_load_log` (eski metinler: `DOC load_ok`/`load_failed`, geçersiz UTF-8 için önce
+  `event=doc_read status=rejected reason=bad_utf8 ...`; her yükleme bir `PERF_DOCUMENT_LOADS`) ya da
+  `doc_loaded_log` ile basıyor; metin ve sıra aynı. `doc_load_read_checked` kalktı: sekme yolunda kabuk
+  (`tab_effects.hats` `app_tabs_open_note`) yükler, günlüğü basar, reddedilen notu `doc_load` olarak
+  raporlar ve belgeyi `tabs_open_loaded`'a verir (eski `tabs_open_note`); yok sayılan hata kolları
+  (`NoteRejected(_) => true`, `IngressIoFailed() => false`) açık kollara döndü. Günlük yazıcısı belge
+  modülünde kaldı: gömülü notlar çizim sırasında saf çekirdekte (`embed_document_cache.hats`) yükleniyor
+  ve testler (`visual_layout_cases`, `embed_scheduler_cases`) `PERF_DOCUMENT_LOADS`'u aktarma çağırmadan
+  hemen okuyor; sayımı `WorkReport` ile kare sonuna ertelemek test beklentisini değiştirirdi
+  (`pure_effect_calls` 25 → 23, `ignored_signals` 2 → 0).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

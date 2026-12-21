@@ -383,17 +383,32 @@ fun doc_text_range{nD1,tD1:nat}{a,e:nat | a <= e; e <= tD1}(
 (* Note bytes enter a document as a NoteText (effect/need.sats), admitted once here. *)
 fun doc_note_admit(b: Buf):<1> NoteAdmit
 fun doc_note_free(note: NoteText):<1> void
-(* The document becomes the note's text; path names it (Markdown mode by its extension). *)
+(* The document becomes the note's text; path names it (Markdown mode by its extension). Nothing
+   is logged here: the caller logs the load (doc_loaded_log). *)
 fun doc_load_note(d: &Doc >> Doc, path: string, note: NoteText):<1> void
+
+(* What loading a note came to: its text installed, no note at the path, or the door's rejection
+   (missing, unreadable, too large, not valid UTF-8). A note that is not installed leaves the
+   document unchanged. *)
+datavtype DocLoad =
+    | DocLoaded of ()
+    | DocLoadMissing of ()
+    | DocLoadRejected of IngressError
+
 (* The core does not read notes: the shell answers a NeedNote (effect/need.sats) and the
-   document is built from the answer. A note that is missing, unreadable, too large or not
-   valid UTF-8 leaves the document unchanged: false (DOC load_failed logged; an invalid
-   note is logged as event=doc_read status=rejected ... fallback=note_invalid_utf8). *)
-fun doc_load_read(d: &Doc >> Doc, path: string, r: NoteRead):<1> bool
-(* doc_load_read for a note about to be edited: a missing note is a new document (true);
-   a note that is there but cannot be loaded is reported (doc_load) and refused (false),
-   so an empty document is never saved over it. *)
-fun doc_load_read_checked(d: &Doc >> Doc, path: string, r: NoteRead):<1> bool
+   document is built from the answer. Nothing is logged here: the outcome is returned and the
+   caller logs it (doc_load_log). *)
+fun doc_load_read(d: &Doc >> Doc, path: string, r: NoteRead):<1> DocLoad
+(* The log of a load, and whether the text was installed: DOC load_ok (true), else DOC
+   load_failed (false), an invalid note first logged as event=doc_read status=rejected ...
+   fallback=note_invalid_utf8; each load counts one PERF_DOCUMENT_LOADS. A note about to be
+   edited that is there but was not loaded is reported (doc_load) by the shell and refused, so
+   an empty document is never saved over it. The embedded notes are loaded while drawing, in
+   the core, and their load is counted at once, so the log stays here. *)
+fun doc_load_log(path: string, load: !DocLoad):<1> bool
+fun doc_load_free(load: DocLoad):<> void
+(* The log of a note installed with doc_load_note: DOC load_ok, one PERF_DOCUMENT_LOADS. *)
+fun doc_loaded_log(path: string):<1> void
 (* The request that saves the text of d at path (target: the note, its unsaved copy, or the
    note with its copy removed); the door logs DOC save_ok / save_failed. *)
 fun doc_save_need{nD1,tD1:nat}(

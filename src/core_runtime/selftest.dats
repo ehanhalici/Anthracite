@@ -43,8 +43,10 @@ macdef SELFTEST_TITLE = "Anthracite"
 fun selftest_big_load(pf: !Ingress | ):<1> void = let
     var d_big: Doc = doc_open()
     val path = "build/CMakeFiles/CMakeConfigureLog.yaml"
-    val big_ok =
+    val big_load =
         doc_load_read(d_big, path, answer_note(ingress_answer(pf | NeedNote(need_path(path)))))
+    val big_ok = doc_load_log(path, big_load)
+    val () = doc_load_free(big_load)
     val big_lines = doc_nlines(d_big)
     val big_h = doc_layout(d_big, 18)
     val big_len = doc_text_len(d_big)

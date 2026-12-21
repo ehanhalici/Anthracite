@@ -34,6 +34,24 @@ fun tabs_of(r: TabsPut): Tabs =
     | ~TabsPutDone(ts) => ts
     | ~TabsPutFull(ts) => ts
 
+(* A note for a tab: loaded, its load logged (a note there but not loaded reported), then put. *)
+fun tabs_open_note(ts: Tabs, path: Buf, a: Answer(nk_note)): Tabs = let
+    var doc: Doc = doc_open()
+    val load = doc_load_read(doc, buf_cstr(path), answer_note(a))
+    val () =
+        if doc_load_log(buf_cstr(path), load) then
+            ()
+        else (
+            case+ load of
+            | DocLoaded() => ()
+            | DocLoadMissing() => ()
+            | DocLoadRejected(e) => report_failure("doc_load", buf_cstr(path))
+        )
+    val dd = doc
+in
+    tabs_of(tabs_open_loaded(ts, ~1, path, dd, load))
+end
+
 fun open_run{s:nat} .<s>. (
     pf: !Ingress | ts: Tabs,
     path: Buf,
@@ -57,7 +75,7 @@ fun open_run{s:nat} .<s>. (
             | ~TabOpenedDone(r) => tabs_of(r)
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_of(tabs_open_note(ts, ~1, path, ingress_answer(pf | n)))
+    | ~TabOpenNote(n) => tabs_open_note(ts, path, ingress_answer(pf | n))
 
 fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
     val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))

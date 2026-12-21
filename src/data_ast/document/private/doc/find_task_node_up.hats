@@ -1,24 +1,3 @@
-(* Var olan bir dosya yuklenemezse bos belge kaydetmeye yol acmamak icin
-   hata raporlanir ve false doner. Dosya yoksa (yeni belge) true doner. *)
-implement doc_load_read_checked(d, path, r) = let
-    val present = (
-        case+ r of
-        | NoteRead(_) => true
-        | NoteMissing() => false
-        | NoteRejected(_) => true
-    ): bool
-    val res = doc_load_read(d, path, r)
-in
-    if res then
-        true
-    else if present then let
-        val () = report_failure("doc_load", path)
-    in
-        false
-    end else
-        true
-end
-
 (* Climbs parent links; a parent always precedes its child in node order
    (doc_node_add rejects a later parent), so the index i falls each step. *)
 fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (

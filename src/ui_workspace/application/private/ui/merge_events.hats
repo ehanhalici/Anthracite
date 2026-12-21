@@ -445,6 +445,7 @@ fun external_reload(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >>
     | ~NoteRead(note) => let
             val caret = doc_caret(doc)
             val () = doc_load_note(doc, buffer_c_string(path), note)
+            val () = doc_loaded_log(buffer_c_string(path))
             val () = doc_mark_saved(doc)
         in
             doc_set_caret_move(doc, caret)

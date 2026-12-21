@@ -13,6 +13,26 @@ fun app_tabs_put(r: TabsPut): Tabs =
             ts
         end
 
+(* A note for a tab at idx: loaded, its load logged, then put in the list. A note that is there
+   but was not loaded is reported (doc_load) and opens nothing, so an empty document is never
+   saved over it; a missing note opens an empty document for the new file. *)
+fun app_tabs_open_note(ts: Tabs, idx: int, path: Buf, r: NoteRead): Tabs = let
+    var doc: Doc = doc_open()
+    val load = doc_load_read(doc, buffer_c_string(path), r)
+    val () =
+        if doc_load_log(buffer_c_string(path), load) then
+            ()
+        else (
+            case+ load of
+            | DocLoaded() => ()
+            | DocLoadMissing() => ()
+            | DocLoadRejected(e) => report_failure("doc_load", buffer_c_string(path))
+        )
+    val dd = doc
+in
+    app_tabs_put(tabs_open_loaded(ts, idx, path, dd, load))
+end
+
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
 fun app_is_image(pf: !Ingress | path: !Buf): bool =
     case+ image_by_name(path) of
@@ -47,7 +67,7 @@ fun app_tab_open_run{s:nat} .<s>. (
             | ~TabOpenedDone(r) => app_tabs_put(r)
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
-    | ~TabOpenNote(n) => app_tabs_put(tabs_open_note(ts, idx, path, ingress_answer(pf | n)))
+    | ~TabOpenNote(n) => app_tabs_open_note(ts, idx, path, answer_note(ingress_answer(pf | n)))
 
 (* Opens path in a tab at idx (replacing tab idx, appended past the end); a store that keeps
    closed documents lends one when its file is unchanged. *)
