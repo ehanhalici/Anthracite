@@ -21,11 +21,7 @@ fun glyph_run_dispose{phase:int}(run: GlyphRun(phase)):<1> void
 (* A lookup transaction may stage structural mutations in a private copy.
    The caller accounts for both live column sets before calling this helper. *)
 fun glyph_run_clone{phase:int}(run: !GlyphRun(phase)):<1> GlyphRun(phase)
-fun glyph_run_single{i:int}(
-    run: GlyphRun(1),
-    node: int(i),
-    glyph: natLte(65535)
-):<1> GlyphRunEdit(1)
+fun glyph_run_single(run: GlyphRun(1), node: GlyphLinkId, glyph: natLte(65535)):<1> GlyphRunEdit(1)
 (* Output is a uint32 glyph-ID slice. All outputs and capacity are checked
    before mutation; a rejected operation returns the unchanged linear run. *)
 fun glyph_run_multiple{c:nat}{k:int}(

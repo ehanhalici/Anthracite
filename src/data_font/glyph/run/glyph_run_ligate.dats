@@ -18,9 +18,11 @@ fn accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphRunEdit(1) =
-    if count = 1 then
-        glyph_run_single(GlyphRun(phase, meta, s), bufn_get32(nodes, 0), glyph)
-    else let
+    if count = 1 then (
+        case+ glyph_storage_node(s, bufn_get32(nodes, 0)) of
+        | @{found = false, at = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
+        | @{found = true, at = at} => glyph_run_single(GlyphRun(phase, meta, s), at, glyph)
+    ) else let
         var mm: GlyphRunMeta = meta
     in
         if not(glyph_run_cluster_merge(s, mm, nodes, count)) then

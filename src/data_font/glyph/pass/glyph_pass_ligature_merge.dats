@@ -13,13 +13,14 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fn single{n:nat}{i:int}(
+(* A match of one node: the first word of the node table. *)
+fn single{n,c:nat | 4 <= c}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int(i),
+    nodes: !BufN(c),
     glyph: natLte(65535)
 ):<!wrt> GlyphLigatureMerge =
-    case+ glyph_storage_node(s, node) of
+    case+ glyph_storage_node(s, bufn_get32(nodes, 0)) of
     | @{found = false, at = _} => @{status = GlyphPassReference(), meta = meta}
     | @{found = true, at = at} => let
             var old: GlyphCore = glyph_storage_core(s, at)
@@ -59,7 +60,7 @@ fn compound{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
 
 implement glyph_ligature_merge(s, meta, nodes, weights, count, glyph, kind) =
     if count = 1 then
-        single(s, meta, bufn_get32(nodes, 0), glyph)
+        single(s, meta, nodes, glyph)
     else
         case+ kind of
         | LigatureCompound() => compound(s, meta, nodes, weights, count, glyph)

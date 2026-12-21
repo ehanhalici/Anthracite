@@ -15,14 +15,16 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/substitution/gsub_reverse.sats"
 
-fn member{nb,m:nat}{n,s:nat | s < n; m <= nb}{g:int}(
+(* The word at a slot of the input column is a glyph of the coverage at slot. *)
+fn member{nb,m:nat}{n,s:nat | s < n; m <= nb}{c,p:nat | 4 * p + 4 <= c}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
-    glyph: int(g)
+    input: !BufN(c),
+    at: int(p)
 ):<1> bool = let
     val c = ot_cov_cache_get(cache, slot)
-    val result = ot_coverage_index_bound_at{nb,m}(b, c, glyph)
+    val result = ot_coverage_index_bound_at{nb,m}(b, c, bufn_get32(input, at))
 in
     result.found
 end
@@ -44,7 +46,7 @@ fun backtrack
 ):<1> bool =
     if left = 0 then
         true
-    else if not(member(b, cache, i + 1, bufn_get32(input, start - 1 - i))) then
+    else if not(member(b, cache, i + 1, input, start - 1 - i)) then
         false
     else
         backtrack(left - 1, b, cache, input, start, i + 1)
@@ -66,7 +68,7 @@ fun lookahead
 ):<1> bool =
     if left = 0 then
         true
-    else if not(member(b, cache, slot + i, bufn_get32(input, start + 1 + i))) then
+    else if not(member(b, cache, slot + i, input, start + 1 + i)) then
         false
     else
         lookahead(left - 1, b, cache, input, start, slot, i + 1)
