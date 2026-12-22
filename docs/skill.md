@@ -400,12 +400,15 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   örnekleri doğrusal (`!Buf`) değer yakalayamaz.
 - **Sonlanma primitifleri:** Süreci durduran C'ye bağlı tek bildirim
   `airlock.sats` içindeki `anth_die_void/int/box` ailesidir (ATS008).
-- **Kilitsiz yeniden deneme:** CAS döngüleri (`remote_push`, `job_claim_at`)
-  `CAS_RETRY_LIMIT` çekişme sınırıyla kesilir (sonlanma yakıtı ya da kanıt
-  değil; sayı diğer iş parçacıklarına bağlıdır). Art arda o kadar başarısız CAS, protokolün
-  bozulduğu anlamına gelir ve süreç durdurulur.
-- **Sonlanmayan döngüler:** İşçi döngüsü ve başlatma beklemeleri
-  (`worker_loop`, `await_init`, `await_pool`, `push_result`) toml'daki
+- **Ortak hücre ve kilit:** İş parçacıklarının paylaştığı çekirdek hücreleri düzdür ve kendi
+  mutex'lerinin altında okunup yazılır; kilitsiz protokol, `trylock` ve atomik kestirme eklenmez.
+  Kilidi alan bağlama doğrusal bir izin verir (`RingHeld(w, r)`, `HeapHeld(h)`, `ArenaHeld(l)`,
+  `PoolStartHeld`), hücrenin bağlaması o izni ister, bırakan onu tüketir: kilitsiz erişim, başka
+  kilidin izni ve açık kalan kilit derlenmez (`lock_*_type_error`). İznin kurucusu `local` bloğun
+  dışında görünmez. Aynı anda en çok bir kilit tutulur; kilit altında iş koşmaz, ayırma, günlük ve
+  süreç durdurma olmaz.
+- **Sonlanmayan döngüler:** İşçi döngüsü ve dolu sonuç halkasını bekleme
+  (`worker_loop`, `push_result`) toml'daki
   `[[nonterminating]]` listesinde gerekçeleriyle durur (bkz. §5).
 - **Payload'lı datatype:** Bir dağıtımı jokersiz kılmak için kurucuyu gruplamak
   gerektiğinde (`ContextAction`), payload'lı tip `datavtype` yapılır ve
@@ -594,7 +597,7 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   durdurulur (`event=mem_capacity status=failed`, testi `mem_capacity_abort`). Testler:
   `arith_contracts` (uç değerler, UBSan), `arith_{add,div,mul,plain}_type_error`.
 - **Kanıtlanamayanların listesi:** `tools/lint/tcb.toml` (derleyici ve prelude, C `int`
-  genişliği, küçük-endian konak (`little_endian_host`: `bufn_get32` yerel yükler, `bufn_set32` ve tablolar küçük-endian), gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).
+  genişliği, küçük-endian konak (`little_endian_host`: `bufn_get32` yerel yükler, `bufn_set32` ve tablolar küçük-endian), gcc, sınır C, libc/X11/GL, canlılık, bellek tükenmesi).
 - **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumunu derleyici denetlemez;
   parametre sayısını, tür sınıfını ve genişliği `c_bindings` karşılaştırır. İmzadaki
   aralık ve etki bilgisi C tarafında kanıtlanmaz.
@@ -605,8 +608,8 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   dosyasındadır ve şunlardan ibarettir:
   - kök hücrelerin depolama bildirimleri (statik diziler, `_Thread_local`
     hücreler, `alignas(64)` yerleşimi ve `_Static_assert` boyut denetimleri);
-  - tek satırlık, döngüsüz ve dalsız makrolar: C11 atomik yükle / yaz /
-    `fetch_add` / CAS / exchange, futex bekle/uyandır ve sistem çağrıları
+  - tek satırlık, döngüsüz ve dalsız erişimciler: düz hücre okuma / yazma, mutex al / bırak,
+    koşul bekle / uyandır, yalnız sayan ya da numara dağıtan `relaxed` atomikler ve sistem çağrıları
     (`mmap`, `mprotect`, `madvise`, `open`/`read`, `sched_*`, `pthread_*`,
     `perf_event_open`, `clock_gettime`);
   - kutu aktarımı: bir ATS kutusu (iş, sonuç) halkaya işaretçi olarak girer ve
@@ -620,15 +623,16 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   çağrısı sonucu kullanılmadan önce ATS2'de denetlenir; başarısızlık "veri yok"
   sonucu olarak orada kalır, kutusuz bir sonuç tipiyle (`~1` = yok) taşınır ve
   çekirdek hiç tahsis yapmaz. Bellekten geri okunan adresler (boş listeler,
-  uzak serbest bırakma yığınları, önbellekteki aralıklar) rezervasyon ve
+  uzak bırakma listeleri, önbellekteki aralıklar) rezervasyon ve
   segment başlığıyla doğrulanır; ihlal hafızayı bozmak yerine programı durdurur.
-- **ATS2'nin kanıtlamadığı:** Kilitsiz protokollerin bellek sıralaması
-  (acquire/release, Dekker uyuma el sıkışması, CAS ile iş çalma) ATS2'nin tip
-  sisteminde ifade edilemez. Bir kutunun bir yuvaya bir kez girip bir kez
+- **ATS2'nin kanıtlamadığı:** Tip, hücreye kilitsiz erişilmediğini ve kilidin bırakıldığını
+  söyler; mutex'in öbür iş parçacıklarını dışladığı ve bellek erişimlerini sıraladığı POSIX'in
+  sözüdür (`boundary_c`, `platform_libraries`). Bir kutunun bir yuvaya bir kez girip bir kez
   çıkması halka protokolüyle ve çalışma zamanı denetimiyle (yanlış kullanımda
-  durma) sağlanır, tiple değil. Bu yüzden `-DANTHRACITE_TSAN=ON` derlemesi,
+  durma), kayıp uyandırma olmaması kodun yanındaki gerekçeyle (`sleep_once`) sağlanır, tiple
+  değil. Bu yüzden `-DANTHRACITE_TSAN=ON` derlemesi, `kernel_stress_*`,
   jitter'lı paralel eşitlik sözleşmeleri ve donanım sayaçlı ölçekleme testleri
-  bu protokoller için kanıtın yerini tutan denetim olarak kalır.
+  denetim olarak kalır.
 - **Kaldırılan eski C:** `arabic.cats`, `text_layout.h`, `ucd_data.cats`
   (C Arapça şekillendirme ve yerleşim), `gl.cats` unifont yükleyicisi ve
   bitmap yedeği silindi. Metin yalnız native motorla çizilir; native oturumu
@@ -640,7 +644,8 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   azalabilir (`[legacy_c_loops]`).
 - **Sonlanma değil, canlılık:** `[[nonterminating]]` listesindeki fonksiyonlar
   bilerek sonlanmaz (işçi döngüsü) veya başka bir iş parçacığının ilerlemesini
-  bekler (başlatma beklemeleri, dolu sonuç halkası). ATS2 yalnız sonlanmayı
+  bekler (dolu sonuç halkası). Mutex ve koşul beklemesi tipte görünmez: kilit altındaki işler
+  kısa ve sonludur; sistem çağrısı yalnız başlatmanın ve bellek işlemenin (`mprotect`) kilidinde vardır. ATS2 yalnız sonlanmayı
   kanıtlar; bunların ilerlemesi `pool_scaling_contracts`,
   `parallel_*_contracts` ve TSan koşusuyla sınanır, tiple değil.
 - **Bilgi taşımayan yükseltme:** `airlock_int`, `int` değerini `[i:int] int(i)`

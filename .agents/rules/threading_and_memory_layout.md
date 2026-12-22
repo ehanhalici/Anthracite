@@ -25,15 +25,28 @@
    stale result is disposed, never applied.
 5. **No two threads write the same cache line.** Per-thread hot structures are
    root cells in `core_runtime/kernel/kernel.cats`, `alignas(64)` and filling
-   whole lines (`_Static_assert`); producer and consumer
-   indices sit on different lines; counters are per thread and summed on read.
-   A field other threads must write (arena `remote`, ring `head`) gets its own
-   line. Process-wide counters that any thread may bump must not exist.
+   whole lines (`_Static_assert`); counters are per thread and summed on read.
+   What several threads write sits behind a lock of its own, one per ring and one
+   per heap, never one for the pool or the arena. The lock and the small cells it
+   protects (a ring's head and tail, a heap's `remote` list) fill one line of
+   their own, away from the owner's fields and from every other lock.
+   The fast paths take no lock and touch no line another thread writes:
+   allocating a small block, freeing an own one. A cell every thread reads (what
+   the arena opened with, the counting switch) shares no line with a cell that is
+   written later. Process-wide counters that any thread may bump must not exist
+   on a hot path.
 6. **No new C.** Runtime logic is ATS2 (`src/core_runtime/kernel/*.dats`); the
    only C beneath it is `kernel.cats`: root-cell storage and one-line, loop-free,
-   branch-free macros (atomics, futex, syscalls). Root cells touched by more than
-   one thread are atomic, `_Thread_local`, set once before threads start, or
-   behind a mutex on a cold path. Every index reaching a macro carries a static
+   branch-free accessors (plain cells, mutex and condition, relaxed counters,
+   syscalls). Root cells touched by more than one thread are behind a mutex, set
+   once before the readers can reach them (under the lock they pass through, or
+   before `pthread_create`), `_Thread_local`, or a relaxed atomic that only counts
+   or hands out numbers; an atomic never publishes data or waits for another
+   thread. The binding of a cell behind a lock asks for the lock's linear
+   permission (`RingHeld`, `HeapHeld`, `ArenaHeld`, `PoolStartHeld`), so an
+   access without the lock does not compile. At most one lock is held at a time;
+   nothing is run, allocated or logged under one. An idle worker sleeps on a
+   condition of its own (no polling of other rings). Every index reaching a macro carries a static
    bound in its ATS declaration; every syscall result is checked in ATS; the
    kernel never allocates (unboxed results, `~1` = none).
 7. **Parallel output must equal sequential output.** Every parallel path keeps

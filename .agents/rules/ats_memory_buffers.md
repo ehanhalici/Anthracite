@@ -61,7 +61,7 @@ When using 32-bit word operations on `Buf` in Anthracite:
 ## 4. Boundary Airlock & Recursion Fuel Discipline
 - There is no recursion fuel: every recursion carries a real decreasing metric.
   Size caps and hostile-input work budgets are named constants with a stated reason
-  (e.g. `GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) and their exhaustion is an explicit
+  (e.g. `GLYPH_WORK_BUDGET`, `DRAIN_BLOCK_LIMIT`) and their exhaustion is an explicit
   rejection. Natural loop counts and per-frame batch caps (such as
   `EVENT_DRAIN_BATCH_LIMIT`) terminate normally on `left = 0`.
 - The aborting airlocks left are `airlock_pos` and `airlock_i32`; guard their

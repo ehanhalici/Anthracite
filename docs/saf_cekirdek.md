@@ -325,7 +325,6 @@ yüzler, CPU aralığı.
 | `c_compiler` | |
 | `boundary_c` | |
 | `platform_libraries` | |
-| `lock_free_memory_order` | |
 | `liveness` | |
 | `memory_exhaustion` | |
 | `c_cells_hold_their_writes` | Çekirdeğin C hücreleri (kök, iş parçacığı yerel, tablo sözcüğü) yalnız tek tipli bağlamayla yazılır; okuma aynı tipi döndürür (kullanıcı onayı, 2026-12-19). Arena belleği (segment başlığı, blok bağı) bu değildir, okunduğu yerde denetlenir. |

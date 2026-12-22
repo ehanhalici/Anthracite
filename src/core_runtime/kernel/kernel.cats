@@ -3,8 +3,11 @@
 /* The single C adaptor of the release runtime kernel (docs/skill.md, "Dürüst
  * Sınırlar"). It holds nothing but:
  *   - storage declarations of the process-wide root cells (statics), and
- *   - one-line, loop-free, branch-free macros: C11 atomic load / store /
- *     fetch_add / CAS on a root cell, a thread-local cell, and syscalls.
+ *   - one-line, loop-free, branch-free accessors: a plain root cell, a mutex or
+ *     condition, a thread-local cell, a relaxed counter, and syscalls.
+ * What several threads share is plain and reached under its own mutex. The
+ * atomics left count or hand out numbers (statistics, a row, a heap, a segment,
+ * a build number) and are all relaxed: none of them orders or publishes data.
  * Every decision (indexing, bounds, summing, protocols) is ATS2 code in
  * src/core_runtime/kernel/*.dats; the ATS declarations of these macros carry
  * the static bounds, so a macro is only ever reached with a proven index. */
@@ -52,7 +55,7 @@ static inline void anth_k_stats_store(int s, int k, long v) { atomic_store_expli
 static inline void anth_k_stats_fetch_add(int s, int k, long v) { ((void)atomic_fetch_add_explicit(&anth_root_stats[(s)].word[(k)], (int64_t)(v), memory_order_relaxed)); }
 static inline int anth_k_stats_claim(void) { return atomic_fetch_add_explicit(&anth_root_stats_claimed, 1, memory_order_relaxed); }
 static inline int anth_k_stats_claimed(void) { return atomic_load_explicit(&anth_root_stats_claimed, memory_order_relaxed); }
-static inline int anth_k_main_claim(void) { return __extension__({ int anth_k_expected = 0; atomic_compare_exchange_strong(&anth_root_main_claimed, &anth_k_expected, 1); }); }
+static inline int anth_k_main_claim(void) { return (atomic_exchange_explicit(&anth_root_main_claimed, 1, memory_order_relaxed) == 0); }
 static inline int anth_k_perf_enabled(void) { return atomic_load_explicit(&anth_root_perf.enabled, memory_order_relaxed); }
 static inline void anth_k_perf_set_enabled(int v) { atomic_store_explicit(&anth_root_perf.enabled, (v), memory_order_relaxed); }
 static inline void anth_k_sample_tag_set(int v) { ((void)(anth_root_sample_tag = (v))); }
