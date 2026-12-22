@@ -602,6 +602,15 @@ fun sync_open_dirs_from_tree(s: &App_record >> _): void =
     end else
         ()
 
+(* No row is listed: nothing of the rows that were reaches the open directories any more. *)
+fun tree_rows_clear(s: &App_record >> _): void = let
+    val () = buffer_clear(s.tree)
+    val () = buffer_clear(s.tmeta)
+    val () = buffer_clear(s.topen)
+in
+    s.tn := 0
+end
+
 (* A row selected (~1 for none): a selection the listing left out is given up. *)
 fun tree_select(s: &App_record >> _, row: TreeSource): void = let
     val () = s.sel := row

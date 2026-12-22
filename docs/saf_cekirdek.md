@@ -1573,6 +1573,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - `anth_die_*` satır basmaz, nedeni çağıran yazar. `log_*_at` makrodur: kaynak konumu işlevden geçmez.
   - Ağaç taraması `TreeCover` döner (`TreeWhole` ya da ilk nedeniyle `TreeCut`). Kesik listede görünmeyen seçim ve açık
     klasörler tam bir liste gelene kadar tutulur (`sel_unseen`, `dirs_unseen`), tam listede olmayan unutulur.
+  - Kasa değişince eski kasanın ağaç satırları ve seçimi temizlenir (`tree_rows_clear`, BUG-061): açık klasörler yalnız yeni
+    kasanın oturumundan gelir.
   - Uygulamanın günlük satırları `core_runtime/workspace_log`'dadır; M008 tablosunda yalnız `ui_common.dats` kaldı.
   - Katalog yürüyüşünde notlar ile damga yanıtları aynı sayıya indekslidir (`IxEntries(m,k)`): eksik damga tipte olamaz.
   - Satır çizimi yarıda kalırsa neden bildirilir (`event=visual_shaped`, beş `paint_*` nedeni), genişlik 0 kalır.

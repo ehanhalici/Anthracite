@@ -67,8 +67,10 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     val () = s.sidew := sidew
     val () = (s.treedirty := On; s.search_catalog_ready := false)
     val () = s.treescroll := 0
-    (* the paths kept for the vault left behind *)
-    val () = buffer_clear(s.sel_unseen)
+    (* the rows, the selection and the paths kept are those of the vault left behind: the open
+       directories are already those of the new vault's session *)
+    val () = tree_rows_clear(s)
+    val () = tree_select(s, ~1)
     val () = buffer_clear(s.dirs_unseen)
     val () = buffer_clear(s.promptb)
     val () = s.vault_select := Off

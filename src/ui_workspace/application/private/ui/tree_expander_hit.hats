@@ -118,10 +118,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
     if is_on(s.treedirty) andalso is_side_files(s.side) then let
         val () = tree_selection_keep(s)
         val () = sync_open_dirs_from_tree(s)
-        val () = buffer_clear(s.tree)
-        val () = buffer_clear(s.tmeta)
-        val () = buffer_clear(s.topen)
-        val () = s.tn := 0
+        val () = tree_rows_clear(s)
         val cover = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn, s.tree_sort)
         val () = tree_open_defaults(s.tree, s.tmeta, s.open_dirs, s.topen, s.tn)
         val () = tree_selection_find(s)
