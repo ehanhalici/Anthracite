@@ -164,7 +164,7 @@ fun prefill_rename_prompt(s: &App_record >> _): void = let
     val () = s.side := SideFiles
     val () = s.qfocus := Off
     val () = s.editor_focused := Off
-    val () = if row >= 0 then s.sel := row else ()
+    val () = if row >= 0 then tree_select(s, row) else ()
     val () = begin_prompt(s, PromptRename)
 in
     if row >= 0 andalso row < s.tn then let
@@ -244,8 +244,8 @@ in
                 ()
             else
                 println!("event=tree_delete status=failed reason=not_deleted")
-        val () =
-            (s.sel := ~1; s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
+        val () = tree_select(s, ~1)
+        val () = (s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
         val () = buf_free(cur)
     in
         ts1

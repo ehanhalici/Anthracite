@@ -81,7 +81,7 @@ in
 end
 
 fun down_select_tree_row(s: &App_record >> _, row: TreeSource, valid_row: Toggle): void = let
-    val () = s.sel := (if is_on(valid_row) then row else ~1)
+    val () = tree_select(s, if is_on(valid_row) then row else ~1)
     val () = s.drag := DragNone
     val () = s.tree_drag_pending := valid_row
     val () = s.dragi := (if is_on(valid_row) then row else ~1)
@@ -459,7 +459,7 @@ fun open_tree_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): vo
         val () = s.menu_var := mv
         val () = s.menu_sub := SubNone
         val () = s.menu_tree_idx := (if valid_row then row else ~1)
-        val () = s.sel := (if valid_row then row else ~1)
+        val () = tree_select(s, if valid_row then row else ~1)
     in
         app_fsm_step(s, ActOpenMenu(MenuFileTree))
     end

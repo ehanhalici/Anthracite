@@ -6,7 +6,7 @@ staload "ingress/ingress.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 
-(* The tree rows of path at depth (ui_tree.sats: tree_scan_start). *)
+(* The tree rows of path at depth (ui_tree.sats: tree_scan_start), and whether they are all of them. *)
 fun app_tree_scan(
     pf: !Ingress | path: !Buf,
     depth: [d:nat | d <= 6] int(d),
@@ -14,7 +14,7 @@ fun app_tree_scan(
     text: &Buf >> _,
     n: &TreeRows >> _,
     sort: TreeSort
-): void
+): TreeCover
 (* A new note or folder named name in dir (nothing for an empty name; a failure is reported).
    true when out_path now names it, or something that was already there and is left as it is. *)
 fun app_do_create(pf: !Ingress | dir: !Buf, name: !Buf, isdir: bool, out_path: &Buf >> Buf): bool

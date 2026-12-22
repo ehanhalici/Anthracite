@@ -244,6 +244,10 @@ vtypedef App_record = @{
     search_catalog_ready = bool,
     search_layout = SearchGeometry,
     sel = TreeSource,
+    (* what a listing that was cut left out, until one tells the whole: the path of the selected
+       row (sel is then ~1; empty for none), and the open directories, one path a line *)
+    sel_unseen = Buf,
+    dirs_unseen = Buf,
     treedirty = Toggle,
     paste = Toggle,
     (* the node a press landed on, ~1 when none *)
@@ -589,11 +593,21 @@ in
     collect_open_dirs_m(tree, meta, topen, open_dirs, n, n)
 end
 
+(* The open directories: those of the rows, then those a cut listing left out. *)
 fun sync_open_dirs_from_tree(s: &App_record >> _): void =
-    if s.tn > 0 then
-        collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
-    else
+    if s.tn > 0 then let
+        val () = collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
+    in
+        buffer_append_all(s.open_dirs, s.dirs_unseen)
+    end else
         ()
+
+(* A row selected (~1 for none): a selection the listing left out is given up. *)
+fun tree_select(s: &App_record >> _, row: TreeSource): void = let
+    val () = s.sel := row
+in
+    buffer_clear(s.sel_unseen)
+end
 
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
     config_save_prefs(pf | s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)

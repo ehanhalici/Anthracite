@@ -147,9 +147,10 @@ datavtype StampedList(int) =
     | StampedNil(0) of ()
     | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, SubSecond, StampedList(n))
 
-(* StampedListed holds the entries read before a listing broke off too (the door logged why). *)
+(* The endings of a DirRead: StampedCut holds the entries read before the listing broke off. *)
 datavtype StampedRead =
     | {n:nat} StampedListed of (StampedList(n))
+    | {n:nat} StampedCut of (StampedList(n), IngressError)
     | StampedMissing of ()
     | StampedRefused of IngressError
 

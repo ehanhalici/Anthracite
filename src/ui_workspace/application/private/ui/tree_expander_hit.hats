@@ -22,11 +22,14 @@ fun tree_expander_hit(s: &App_record, source: TreeSource, x: Px): bool =
         end
     | ~None_vt() => false
 
-(* The row n - left and the rows after it compared in order (the measure left); ~1 when none
-   matches. *)
-fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
-    s: &App_record,
-    target: !Buf,
+(* The row n - left or the first one after it (the measure left) whose path is text[at, at + len);
+   ~1 when none is. *)
+fun tree_row_of_path_m{left,n:nat | left <= n} .<left>. (
+    tree: !Buf,
+    meta: &Buf >> _,
+    text: !Buf,
+    at: Sz,
+    len: Sz,
     left: int(left),
     n: int(n)
 ): [r:int | ~1 <= r; r < n] int(r) =
@@ -34,52 +37,95 @@ fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
         ~1
     else let
         val i = arith_sub(n, left)
-        var rp = buf_make(256)
-        val () = row_path(s.tree, s.tmeta, i, rp)
-        val eq = cstr_same(buffer_c_string(rp), buffer_c_string(target))
-        val () = buf_free(rp)
+        val q = meta_words(meta, i)
     in
-        if eq then
+        if q.w3 = len andalso buf_range_eq(tree, q.w2, text, at, len) then
             i
         else
-            find_tree_row_by_path_m(s, target, arith_sub(left, 1), n)
+            tree_row_of_path_m(tree, meta, text, at, len, arith_sub(left, 1), n)
     end
 
-fun find_tree_row_by_path(s: &App_record, target: !Buf): TreeSource = let
-    val rows = s.tn
+fun find_tree_row_by_path(tree: !Buf, meta: &Buf >> _, rows: TreeRows, target: !Buf): TreeSource =
+    tree_row_of_path_m(tree, meta, target, 0, buf_len(target), rows, rows)
+
+(* The open directories the rows do not show, from the line at cur of the n bytes of open_dirs on:
+   each is a line of dirs_unseen (the measure n - cur). *)
+fun dirs_unseen_collect{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
+    s: &App_record >> _,
+    cur: int(c),
+    n: int(n)
+): void =
+    if cur >= n then
+        ()
+    else let
+        val lf = buf_find_byte(s.open_dirs, cur, n, CHAR_LF)
+        val e = (if lf >= 0 then lf else n): [e:int | c <= e; e <= n] int(e)
+        val rows = s.tn
+        val row =
+            tree_row_of_path_m(s.tree, s.tmeta, s.open_dirs, cur, arith_sub(e, cur), rows, rows)
+        val () =
+            if row >= 0 then
+                ()
+            else let
+                val () = buffer_append_range_of(s.dirs_unseen, s.open_dirs, cur, e)
+            in
+                buf_push(s.dirs_unseen, CHAR_LF)
+            end
+    in
+        if e < n then
+            dirs_unseen_collect(s, arith_add(e, 1), n)
+        else
+            ()
+    end
+
+(* The path of the selected row, kept in sel_unseen while the rows are read again; without a
+   selected row the one an earlier cut listing left out stays. *)
+fun tree_selection_keep(s: &App_record >> _): void =
+    if s.sel >= 0 andalso s.sel < s.tn then
+        row_path(s.tree, s.tmeta, s.sel, s.sel_unseen)
+    else
+        ()
+
+fun tree_selection_find(s: &App_record >> _): void =
+    s.sel := (
+        if buf_len(s.sel_unseen) > 0 then
+            find_tree_row_by_path(s.tree, s.tmeta, s.tn, s.sel_unseen)
+        else
+            ~1
+    )
+
+(* What the new rows do not show: gone when the listing was whole, else kept until one is. *)
+fun tree_unseen_settle(s: &App_record >> _, cover: TreeCover): void = let
+    val () = buffer_clear(s.dirs_unseen)
 in
-    find_tree_row_by_path_m(s, target, rows, rows)
+    case+ cover of
+    | ~TreeWhole() => buffer_clear(s.sel_unseen)
+    | ~TreeCut(_) => let
+            val () =
+                if s.sel >= 0 then
+                    buffer_clear(s.sel_unseen)
+                else
+                    ()
+            val n = buf_len(s.open_dirs)
+        in
+            dirs_unseen_collect(s, 0, n)
+        end
 end
 
 (* The tree listed again; the selected row follows its path (rows move when the list or the
    order changes), so a new note still goes where the user last clicked. *)
 fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
     if is_on(s.treedirty) andalso is_side_files(s.side) then let
-        val had_sel = s.sel >= 0 andalso s.sel < s.tn
-        var kept: Buf = buf_make(256)
-        val () =
-            if had_sel then
-                row_path(s.tree, s.tmeta, s.sel, kept)
-            else
-                buffer_preserve(kept)
-        val () =
-            if s.tn > 0 then
-                sync_open_dirs_from_tree(s)
-            else
-                ()
+        val () = tree_selection_keep(s)
+        val () = sync_open_dirs_from_tree(s)
         val () = buffer_clear(s.tree)
         val () = buffer_clear(s.tmeta)
         val () = buffer_clear(s.topen)
         val () = s.tn := 0
-        val () = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn, s.tree_sort)
+        val cover = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn, s.tree_sort)
         val () = tree_open_defaults(s.tree, s.tmeta, s.open_dirs, s.topen, s.tn)
-        val () = s.sel := (
-            if had_sel then
-                find_tree_row_by_path(s, kept)
-            else
-                ~1
-        )
-        val () = buf_free(kept)
+        val () = tree_selection_find(s)
+        val () = tree_unseen_settle(s, cover)
     in
         s.treedirty := Off
     end else

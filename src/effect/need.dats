@@ -160,6 +160,7 @@ implement answer_free(a) =
     | ~AnswerStampedDir(r) => (
             case+ r of
             | ~StampedListed(xs) => stamped_list_free(xs)
+            | ~StampedCut(xs, _) => stamped_list_free(xs)
             | ~StampedMissing() => ()
             | ~StampedRefused(_) => ()
         )

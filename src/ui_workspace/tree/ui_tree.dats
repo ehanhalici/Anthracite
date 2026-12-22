@@ -65,6 +65,16 @@ end
    are capped by MAX_TREE_ITEMS. *)
 macdef MAX_TREE_ENTRIES = 1000000
 
+implement tree_cover_free(cover) =
+    case+ cover of
+    | ~TreeWhole() => ()
+    | ~TreeCut(_) => ()
+
+implement tree_cover_cut(cover, e) =
+    case+ cover of
+    | TreeCut(_) => ()
+    | ~TreeWhole() => cover := TreeCut(e)
+
 fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)):<1> void =
     case+ fs of
     | ~TreeFramesNil() => ()
@@ -101,13 +111,15 @@ fun advance{s,m:nat} .<s,m>. (
     sort: TreeSort,
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &TreeRows >> _
+    n: &TreeRows >> _,
+    cover: &TreeCover >> _
 ):<1> TreeScan =
     case+ fs of
     | ~TreeFramesNil() => TreeScanDone()
     | ~TreeFramesCons(d, path, xs, left, rest) =>
         if left = 0 then let
             val () = stamped_list_free(xs)
+            val () = tree_cover_cut(cover, IngressTooLarge())
         in
             TreeScanCut(path, TreeRestOf(rest, sort))
         end else
@@ -115,7 +127,7 @@ fun advance{s,m:nat} .<s,m>. (
             | ~StampedNil() => let
                     val () = buf_free(path)
                 in
-                    advance(rest, sort, meta, text, n)
+                    advance(rest, sort, meta, text, n, cover)
                 end
             | ~StampedCons(name, kind, _, _, more) => let
                     val skip = scan_skip(name)
@@ -127,7 +139,7 @@ fun advance{s,m:nat} .<s,m>. (
                     if skip then let
                         val () = buf_free(child)
                     in
-                        advance(here, sort, meta, text, n)
+                        advance(here, sort, meta, text, n, cover)
                     end else if k < MAX_TREE_ITEMS then let
                         val () = tree_add(meta, text, n, k, d, mark_of_kind(kind), child)
                         val k2 = n
@@ -143,36 +155,40 @@ fun advance{s,m:nat} .<s,m>. (
                                 else let
                                     val () = buf_free(child)
                                 in
-                                    advance(here, sort, meta, text, n)
+                                    advance(here, sort, meta, text, n, cover)
                                 end
                             ) else let
                                 val () = buf_free(child)
+                                val () = tree_cover_cut(cover, IngressTooLarge())
                             in
-                                advance(here, sort, meta, text, n)
+                                advance(here, sort, meta, text, n, cover)
                             end
                         | KindFile() => let
                                 val () = buf_free(child)
                             in
-                                advance(here, sort, meta, text, n)
+                                advance(here, sort, meta, text, n, cover)
                             end
                     end else let
                         val () = buf_free(child)
+                        val () = tree_cover_cut(cover, IngressTooLarge())
                     in
-                        advance(here, sort, meta, text, n)
+                        advance(here, sort, meta, text, n, cover)
                     end
                 end
 
-implement tree_scan_continue(r, meta, text, n) = let
+implement tree_scan_continue(r, meta, text, n, cover) = let
     val+ ~TreeRestOf(fs, sort) = r
 in
-    advance(fs, sort, meta, text, n)
+    advance(fs, sort, meta, text, n, cover)
 end
 
 (* A table already holding MAX_TREE_ITEMS rows lists nothing. *)
-implement tree_scan_start(path, depth, n, sort) =
-    if n >= MAX_TREE_ITEMS then
+implement tree_scan_start(path, depth, n, sort, cover) =
+    if n >= MAX_TREE_ITEMS then let
+        val () = tree_cover_cut(cover, IngressTooLarge())
+    in
         TreeScanDone()
-    else
+    end else
         (* the walk keeps its own copy of path *)
         TreeScanAsk(
             NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
@@ -181,7 +197,7 @@ implement tree_scan_start(path, depth, n, sort) =
 
 (* A directory that cannot be opened lists nothing. The walk holds the row count; the caller's
    count follows it. *)
-implement tree_scan_resume(w, a, meta, text, n) = let
+implement tree_scan_resume(w, a, meta, text, n, cover) = let
     val+ ~TreeWalkOf(fs, d, path, sort, rows) = w
     var count: TreeRows = rows
     val step = (
@@ -191,18 +207,32 @@ implement tree_scan_resume(w, a, meta, text, n) = let
                 sort,
                 meta,
                 text,
-                count
+                count,
+                cover
             )
+        | ~StampedCut(xs, e) => let
+                val () = tree_cover_cut(cover, e)
+            in
+                advance(
+                    TreeFramesCons(d, path, tree_order_entries(xs, sort), MAX_TREE_ENTRIES, fs),
+                    sort,
+                    meta,
+                    text,
+                    count,
+                    cover
+                )
+            end
         | ~StampedMissing() => let
                 val () = buf_free(path)
             in
-                advance(fs, sort, meta, text, count)
+                advance(fs, sort, meta, text, count, cover)
             end
-        | ~StampedRefused(_) => let
+        | ~StampedRefused(e) => let
                 (* the door logged why; its row stays, with nothing below it *)
                 val () = buf_free(path)
+                val () = tree_cover_cut(cover, e)
             in
-                advance(fs, sort, meta, text, count)
+                advance(fs, sort, meta, text, count, cover)
             end
     ): TreeScan
     val () = n := count

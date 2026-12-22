@@ -67,6 +67,9 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     val () = s.sidew := sidew
     val () = (s.treedirty := On; s.search_catalog_ready := false)
     val () = s.treescroll := 0
+    (* the paths kept for the vault left behind *)
+    val () = buffer_clear(s.sel_unseen)
+    val () = buffer_clear(s.dirs_unseen)
     val () = buffer_clear(s.promptb)
     val () = s.vault_select := Off
     val () = reset_index_state(s)
@@ -199,6 +202,8 @@ in
         search_catalog_ready = false,
         search_layout = search_geometry(18, UI_SIDEBAR_WIDTH, 0),
         sel = ~1,
+        sel_unseen = buf_make(256),
+        dirs_unseen = buf_make(0),
         treedirty = On,
         paste = Off,
         hiti = ~1,

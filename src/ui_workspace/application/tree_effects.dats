@@ -25,7 +25,8 @@ fun scan_run{b:nat} .<b>. (
     step: TreeScan,
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &TreeRows >> _
+    n: &TreeRows >> _,
+    cover: &TreeCover >> _
 ): void =
     case+ step of
     | ~TreeScanDone() => ()
@@ -34,6 +35,7 @@ fun scan_run{b:nat} .<b>. (
             | BudgetExhausted() => let
                     val () = need_free(need)
                     val () = tree_walk_free(w)
+                    val () = tree_cover_cut(cover, IngressTooLarge())
                     val () = println!(
                         "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
                     )
@@ -42,10 +44,11 @@ fun scan_run{b:nat} .<b>. (
                 end
             | BudgetLeft() => scan_run(
                     pf | budget_spend(budget),
-                    tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
+                    tree_scan_resume(w, ingress_answer(pf | need), meta, text, n, cover),
                     meta,
                     text,
-                    n
+                    n,
+                    cover
                 )
         )
     | ~TreeScanCut(path, rest) => let
@@ -59,6 +62,7 @@ fun scan_run{b:nat} .<b>. (
             case+ budget_check(budget) of
             | BudgetExhausted() => let
                     val () = tree_rest_free(rest)
+                    val () = tree_cover_cut(cover, IngressTooLarge())
                     val () = println!(
                         "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
                     )
@@ -67,21 +71,27 @@ fun scan_run{b:nat} .<b>. (
                 end
             | BudgetLeft() => scan_run(
                     pf | budget_spend(budget),
-                    tree_scan_continue(rest, meta, text, n),
+                    tree_scan_continue(rest, meta, text, n, cover),
                     meta,
                     text,
-                    n
+                    n,
+                    cover
                 )
         end
 
-implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
-    scan_run(
+implement app_tree_scan(pf | path, depth, meta, text, n, sort) = let
+    var cover: TreeCover = TreeWhole()
+    val () = scan_run(
         pf | budget_make(TREE_SCAN_BUDGET),
-        tree_scan_start(path, depth, n, sort),
+        tree_scan_start(path, depth, n, sort, cover),
         meta,
         text,
-        n
+        n,
+        cover
     )
+in
+    cover
+end
 
 (* Whether the change took effect; a failure is reported here. *)
 fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool = let

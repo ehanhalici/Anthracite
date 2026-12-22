@@ -631,7 +631,7 @@ fun scan_sorted(pf: !Ingress | v: !Buf, sort: TreeSort): Scanned = let
     var meta: Buf = buf_make(64)
     var text: Buf = buf_make(64)
     var n: int = 0
-    val () = app_tree_scan(pf | v, 0, meta, text, n, sort)
+    val () = tree_cover_free(app_tree_scan(pf | v, 0, meta, text, n, sort))
 in
     ScannedOf(meta, text, n)
 end

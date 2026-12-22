@@ -55,12 +55,13 @@ def path_argument(pid, address):
         return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
 
 
-def fail_calls(pid, under, answered, refusal, listed):
+def fail_calls(pid, under, answered, refusal, listed, switch):
     """Runs the stopped process pid to its end and returns its exit code and the number of calls
     failed. A FAULTY directory in or below under does not open (refusal: the errno), or, when
     refusal is None, answers its first listing calls (answered of them), or, when listed is given,
     tells its entries that many times: they fit one call, and the call that would tell the end
-    answers the length of that one again, whose entries still stand in the reader's buffer."""
+    answers the length of that one again, whose entries still stand in the reader's buffer. With a
+    switch (a path) this is so only while the switch is there."""
     calls, failed, inside, passed = {}, 0, False, 0
     refused = False
     regs = Registers()
@@ -77,6 +78,8 @@ def fail_calls(pid, under, answered, refusal, listed):
             continue
         inside = not inside
         ptrace(GETREGS, pid, ctypes.byref(regs))
+        if switch is not None and not refused and not switch.exists():
+            continue
         if refusal is not None:
             if inside and regs[ORIG_RAX] == OPENAT:
                 path = path_argument(pid, regs[RSI])
@@ -111,11 +114,12 @@ def fail_calls(pid, under, answered, refusal, listed):
             failed += 1
 
 
-def run(exes, which, args, answered=None, refusal=None, listed=None):
+def run(exes, which, args, answered=None, refusal=None, listed=None, switch=None):
     """The lines a runner prints, its Buf balance checked. answered: how many calls a FAULTY
     directory answers before it fails; refusal: the errno opening it answers; listed: how many
-    times it tells its entries (all None: it never fails). It fails only in or below the first path of args: a copy's source, not what the copy
-    makes."""
+    times it tells its entries (all None: it never fails). It fails only in or below the first path
+    of args: a copy's source, not what the copy makes. switch: a path that must be there for it to
+    fail."""
     command = [exes[which], *map(str, args)]
     with tempfile.TemporaryFile("w+") as out:
         if answered is None and refusal is None and listed is None:
@@ -123,7 +127,7 @@ def run(exes, which, args, answered=None, refusal=None, listed=None):
         else:
             under = next(a for a in args if isinstance(a, Path))
             traced = subprocess.Popen(command, stdout=out, preexec_fn=lambda: ptrace(TRACEME, 0))
-            code, failed = fail_calls(traced.pid, under, answered, refusal, listed)
+            code, failed = fail_calls(traced.pid, under, answered, refusal, listed, switch)
             traced.returncode = code
             assert failed > 0, f"no call failed: {command}"
         out.seek(0)

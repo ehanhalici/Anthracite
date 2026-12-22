@@ -64,6 +64,7 @@ fun stamped_at(pf: !Ingress | path: string): void =
         pf | NeedStampedDir(need_path(path), StampModified())
     )) of
     | ~StampedListed(xs) => print_stamped(xs)
+    | ~StampedCut(xs, _) => print_stamped(xs)
     | ~StampedMissing() => println!("event=dir_fault status=missing")
     | ~StampedRefused(e) => print_refused(e)
 

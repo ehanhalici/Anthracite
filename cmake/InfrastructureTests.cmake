@@ -334,6 +334,14 @@ add_test(NAME dir_fault_contracts COMMAND python3
   "$<TARGET_FILE:copy_tree_contracts>" "$<TARGET_FILE:remove_tree_contracts>")
 set_tests_properties(dir_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
+# The file tree over such a directory, and over more entries than it has rows.
+anthracite_contract_test(tree_fault_contracts tests/ingress/tree_fault_contracts.dats)
+target_link_libraries(tree_fault_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME tree_fault_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_tree_fault.py" "$<TARGET_FILE:tree_fault_contracts>")
+set_tests_properties(tree_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
 target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -15,6 +15,18 @@ staload "ui_workspace/common/ui_common.sats"
    subdirectory listed right after its row, down to MAX_TREE_DEPTH (6) levels and at most
    MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedStampedDir; a directory
    with more than MAX_TREE_ENTRIES entries is cut (TreeScanCut: the shell logs it). *)
+
+(* Whether the rows are all there is (below MAX_TREE_DEPTH nothing is listed, whole or not). TreeCut:
+   entries may be missing, with the first reason met: a directory that could not be opened or read to
+   its end (the door's reason), or more entries or rows than the limits (IngressTooLarge). *)
+datavtype TreeCover =
+    | TreeWhole of ()
+    | TreeCut of IngressError
+
+(* The cover of a listing cut now; one already cut keeps its reason. *)
+fun tree_cover_cut(cover: &TreeCover >> _, e: IngressError):<1> void
+fun tree_cover_free(cover: TreeCover):<1> void
+
 datavtype TreeFrames(int,int) =
     | TreeFramesNil(0, 0) of ()
     | {s,m,m2:nat} TreeFramesCons(s + 1, m) of (
@@ -48,26 +60,30 @@ datavtype TreeScan =
     | TreeScanAsk of (Need(nk_stamped), TreeWalk)
     | TreeScanCut of (Buf, TreeRest)
 
-(* The listing of path at depth; n rows are already there (nothing is listed past the limit). *)
+(* The listing of path at depth; n rows are already there (nothing is listed past the limit). cover
+   is cut at the step that leaves something out. *)
 fun tree_scan_start(
     path: !Buf,
     depth: [d:nat | d <= 6] int(d),
     n: TreeRows,
-    sort: TreeSort
+    sort: TreeSort,
+    cover: &TreeCover >> _
 ):<1> TreeScan
 fun tree_scan_resume(
     w: TreeWalk,
     a: Answer(nk_stamped),
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &TreeRows >> _
+    n: &TreeRows >> _,
+    cover: &TreeCover >> _
 ):<1> TreeScan
 fun tree_walk_free(w: TreeWalk):<1> void
 fun tree_scan_continue(
     r: TreeRest,
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &TreeRows >> _
+    n: &TreeRows >> _,
+    cover: &TreeCover >> _
 ):<1> TreeScan
 fun tree_rest_free(r: TreeRest):<1> void
 

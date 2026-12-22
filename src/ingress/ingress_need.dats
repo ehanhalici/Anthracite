@@ -892,9 +892,9 @@ fun stamp_of(dir: !Buf, name: !Buf, kind: StampKind, born: &bool >> _): @(lint, 
             t
         end
 
-fun stamped_reverse{x,y:nat} .<x>. (xs: StampedList(x), acc: StampedList(y)): StampedRead =
+fun stamped_reverse{x,y:nat} .<x>. (xs: StampedList(x), acc: StampedList(y)): StampedList(x + y) =
     case+ xs of
-    | ~StampedNil() => StampedListed(acc)
+    | ~StampedNil() => acc
     | ~StampedCons(name, kind, s, ns, rest) =>
         stamped_reverse(rest, StampedCons(name, kind, s, ns, acc))
 
@@ -905,7 +905,7 @@ fun stamp_entries{l,a:nat} .<l>. (
     kind: StampKind,
     born: &bool >> _,
     acc: StampedList(a)
-): StampedRead =
+): StampedList(l + a) =
     case+ xs of
     | ~DirListNil() => stamped_reverse(acc, StampedNil())
     | ~DirListCons(name, fkind, rest) => let
@@ -914,7 +914,7 @@ fun stamp_entries{l,a:nat} .<l>. (
             stamp_entries(dir, rest, kind, born, StampedCons(name, fkind, t.0, t.1, acc))
         end
 
-fun stamped_of{n:nat}(path: !Buf, xs: DirList(n), kind: StampKind): StampedRead = let
+fun stamped_of{n:nat}(path: !Buf, xs: DirList(n), kind: StampKind): StampedList(n) = let
     var born: bool = true
     val r = stamp_entries(path, xs, kind, born, StampedNil())
     val () =
@@ -930,8 +930,8 @@ fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
     case+ dir_of(pf | buf_cstr(path)) of
     | ~DirMissing() => StampedMissing()
     | ~DirRefused(e) => StampedRefused(e)
-    | ~DirListed(xs) => stamped_of(path, xs, kind)
-    | ~DirCut(xs, _) => stamped_of(path, xs, kind)
+    | ~DirListed(xs) => StampedListed(stamped_of(path, xs, kind))
+    | ~DirCut(xs, e) => StampedCut(stamped_of(path, xs, kind), e)
 
 fun resolve_of(vault: !Buf, rel: !Buf): Answer(nk_resolve) = let
     var dst = buf_make(64)

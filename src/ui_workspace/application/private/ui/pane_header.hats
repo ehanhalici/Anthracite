@@ -866,7 +866,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: TreeSource): void =
     if src_row < 0 then
         ()
     else let
-        val () = s.sel := src_row
+        val () = tree_select(s, src_row)
         val () = s.tree_flash_row := src_row
         val () = s.tree_flash_until_ns := s.now + 1000000000LL
         val vi = tree_view_index_of_source(s, src_row)
@@ -888,6 +888,7 @@ fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefi
     val () = s.side := SideFiles
     val () = s.qfocus := Off
     val () = open_dirs_add_chain_m(s.open_dirs, s.vault, dirs, 0, buf_len(dirs))
+    val () = tree_select(s, ~1)
     val () = s.tn := 0
     val () = s.treedirty := On
     val () = ensure_tree_fresh(pf | s)
@@ -895,7 +896,7 @@ fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefi
     val () = buffer_append_all(target, s.vault)
     val () = push_slash_if_needed(target, s.vault)
     val () = buffer_append_all(target, rel_prefix)
-    val src_row = find_tree_row_by_path(s, target)
+    val src_row = find_tree_row_by_path(s.tree, s.tmeta, s.tn, target)
     val () = buf_free(target)
     val () = tree_reveal_focus_row(s, src_row)
 in
