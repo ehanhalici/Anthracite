@@ -170,7 +170,7 @@ in
         andalso removed
 end
 
-fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
+fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
     var vault = buf_make(cstr_len(root))
     val () = buffer_append_string(vault, root)
     val path = selftest_fixture_path(root, "embed-navigation.md")

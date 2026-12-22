@@ -39,7 +39,7 @@ fun selftest_hold_layout{nD1,tD1:nat}{n:nat} .<n>. (
     d: !DocOf(nD1, tD1),
     s: &App_record >> _,
     r: !Rend
-): int = let
+): WindowY = let
     val height =
         docpx_offset(prepare_document_layout(f, d, s.cache, r, s.vault, 18, 720, ViewRead), 0LL)
 in
@@ -57,7 +57,7 @@ fun selftest_hold_frame{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     s: &App_record >> _,
     r: !Rend
-): int = let
+): WindowY = let
     val () = frame_answers(pf | s)
 in
     selftest_hold_layout(pf | 16, f, d, s, r)
@@ -186,7 +186,7 @@ fun selftest_hold_cut{nD1,tD1:nat}{n:nat} .<n>. (
         selftest_hold_cut(pf | rounds - 1, f, d, s, r, root, sound andalso ok)
     end
 
-fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     var s: App_record = selftest_hold_state(pf | root)
     val () = selftest_hold_watch(pf | s)
     val watched = ingress_watch_complete(s.watch) andalso ingress_watch_complete(s.copies)

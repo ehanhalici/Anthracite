@@ -85,7 +85,7 @@ fun selftest_scroll_reveal(pf: !Ingress | s: &App_record >> _): bool = let
     val fits = ieq(s.treescroll, 0) andalso ige(s.sel, 0)
     val () = s.last_h := selftest_page(s, 5)
     val () = selftest_reveal(pf | s, "big/n08.md")
-    val vi = tree_view_index_of_source(s, s.sel)
+    val vi = tree_view_index_of_source(s, tab_ix(s.sel))
     val shown =
         igt(s.treescroll, 0)
             andalso ile(s.treescroll, vi)
@@ -430,7 +430,7 @@ fun selftest_modal_merge_close(a: !App): void =
             fold@(a)
         end
 
-fun selftest_modal_tree_scroll(a: !App): int =
+fun selftest_modal_tree_scroll(a: !App): TreeRows =
     case+ a of
     | @APP(s) => let
             val v = s.treescroll
@@ -531,7 +531,7 @@ in
     found andalso bar andalso none andalso removed
 end
 
-fun selftest_sidebar_scroll(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_sidebar_scroll(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = selftest_scroll_vault(pf | root)
     var s: App_record = selftest_scroll_state(pf | root)
     val f = font_open()

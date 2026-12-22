@@ -85,7 +85,7 @@ end
 fun selftest_tip_wait(
     pf: !Ingress | state: App_record,
     ahead: [a:int | ~1 <= a; a <= SPAN_MAX] llint(a)
-): @(App_record, bool, int) = let
+): @(App_record, bool, [d:int | ~1 <= d] int(d)) = let
     var app = APP(state)
     val () =
         case+ app of
@@ -118,7 +118,7 @@ in
     )
 end
 
-fun selftest_name_tip(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_name_tip(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     var s: App_record = selftest_name_tip_state(pf | root)
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))

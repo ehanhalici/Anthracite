@@ -73,7 +73,11 @@ fun selftest_search_drain{n:nat} .<n>. (pf: !Ingress | left: int(n), s: &App_rec
         selftest_search_drain(pf | left - 1, s)
     end
 
-fun selftest_search_query(pf: !Ingress | s: &App_record >> _, scope: int, text: string): bool = let
+fun selftest_search_query(
+    pf: !Ingress | s: &App_record >> _,
+    scope: natLte(1),
+    text: string
+): bool = let
     val () = s.qfocus := On
     val () = s.scope := scope
     val () = s.side := SideSearch
@@ -100,8 +104,12 @@ in
     finished andalso ieq(rows, 3) andalso stable andalso raw
 end
 
-(* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000). *)
-fun selftest_px{y:nat | y <= 1000} .<1000-y>. (v: int, y: int(y)): [p:nat | p <= 1000] int(p) =
+(* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000).
+   v itself may lie far below the window. *)
+fun selftest_px{y:nat | y <= 1000} .<1000-y>. (
+    v: intGte(~WINDOW_Y_MAX),
+    y: int(y)
+): [p:nat | p <= 1000] int(p) =
     if y >= 1000 then
         0
     else if ieq(y, v) then
@@ -195,7 +203,7 @@ in
     (s, pending andalso ieq(delay, 0))
 end
 
-fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val before = mem_live()
     var state: App_record = selftest_search_state(pf | root)
     val raw = selftest_search_raw(pf | state)

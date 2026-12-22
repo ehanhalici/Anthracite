@@ -175,7 +175,7 @@ typedef ClickSpan = @{
     left = int,
     right = int,
     y = Px,
-    row = int
+    row = natLt(12)
 }
 
 (* The span of the link to want on row y, from x on. *)
@@ -244,7 +244,7 @@ fun selftest_click_spot_run(
     r: !Rend,
     rel: string,
     at: ClickAt,
-    row: int,
+    row: Nat,
     want: !Buf,
     off: !Buf
 ): bool = let
@@ -276,7 +276,7 @@ fun selftest_click_spot_case(
     rel: string,
     target: string,
     off: string,
-    row: int,
+    row: Nat,
     at: ClickAt
 ): bool = let
     val state = selftest_click_state(pf | root, name, text)
@@ -305,7 +305,7 @@ fun selftest_click_on(
     text: string,
     rel: string,
     target: string,
-    row: int
+    row: Nat
 ): bool = let
     val left =
         selftest_click_spot_case(pf | r, root, label, name, text, rel, target, name, row, ClickLeft)
@@ -347,7 +347,7 @@ fun selftest_click_around(
     rel: string,
     target: string,
     off: string,
-    row: int
+    row: Nat
 ): bool = let
     val on = selftest_click_on(pf | r, root, label, name, text, rel, target, row)
     val before = selftest_click_spot_case(
@@ -807,7 +807,7 @@ in
         andalso image_menu_after_left
 end
 
-fun selftest_reading_click(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_reading_click(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = selftest_click_vault(pf | root)
     val plain = selftest_click_case(
         pf | r,

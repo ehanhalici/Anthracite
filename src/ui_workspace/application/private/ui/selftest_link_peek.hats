@@ -445,7 +445,7 @@ macdef PEEK_LINK_AT = 12
 (* The window point inside the glyph that starts at offset at of the held note, in the box drawn
    last (its text at the box's left plus the embed's inset, below the box's pad of 8, scrolled
    as the box is). *)
-fun peek_point_of(f: !Font, a: !App, at: int): @(Px, Px) =
+fun peek_point_of(f: !Font, a: !App, at: Nat): @(Px, Px) =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.doc_fontpx)
@@ -1221,9 +1221,9 @@ fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a} .<a-b>. (
     d: !DocOf(nD1, tD1),
     first: int(b),
     at: int(a),
-    widest: int,
+    widest: CaretX,
     scratch: &Buf >> _
-): int = let
+): CaretX = let
     val p = visual_offset_point(f, d, at, 0, 0, 0LL, scratch)
     val far = max(widest, p.x)
 in
@@ -1241,7 +1241,7 @@ fun peek_line_shape{nD1,tD1:nat}(
     k: Nat,
     k1: Nat,
     scratch: &Buf >> _
-): @(int, int, int) = let
+): @(WindowY, WindowY, CaretX) = let
     val first = doc_line_start(d, k)
     val next = doc_line_start(d, k1)
 in
@@ -1265,7 +1265,7 @@ fun peek_line_wraps{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     k: Nat,
     k1: Nat,
-    column: int,
+    column: Nat,
     tag: string
 ): bool = let
     var scratch = buf_make(256)
@@ -1432,11 +1432,11 @@ end
 fun peek_row_bottom{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    p: int,
+    p: Nat,
     row: PxNat,
     scroll: DocYD,
     scratch: &Buf >> _
-): int = let
+): WindowY = let
     val point = visual_offset_point(f, d, p, 0, row, scroll, scratch)
 in
     point.y
@@ -1482,11 +1482,11 @@ fun peek_rows_apart{nD1,tD1:nat}{k,n:nat | k <= n; n <= DOC_LINE_MAX} .<n-k>. (
    it is scrolled and the box's inner height. *)
 typedef PeekRowsSeen = @{
     apart = bool,
-    last = int,
-    shown = int,
-    height = int,
-    scroll = int,
-    inner = int
+    last = WindowY,
+    shown = WindowY,
+    height = WindowY,
+    scroll = WindowY,
+    inner = PxSum
 }
 
 fun peek_rows_none(): PeekRowsSeen =
@@ -1597,7 +1597,7 @@ in
     native andalso short andalso long
 end
 
-fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val state = selftest_peek_state(pf | root)
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))

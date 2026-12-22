@@ -34,7 +34,7 @@ fun choices_kept{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (i: int(k), run: RunPre
             false
     end
 
-fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
+fun selftest_prefs_roundtrip(pf: !Ingress | ): natLte(1) = let
     val chosen = choices_set(0, run_prefs_default())
     val () = config_save_prefs(pf | 21, 44, 310, SortModifiedNew, chosen)
     var s = session_missing()
@@ -93,7 +93,7 @@ in
         0
 end
 
-fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
+fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): natLte(1) = let
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
 in
@@ -148,7 +148,7 @@ fun session_fields_ok(s: !Session): bool =
                 andalso panes_ok
         end
 
-fun selftest_session_roundtrip(pf: !Ingress | root: string): int = let
+fun selftest_session_roundtrip(pf: !Ingress | root: string): natLte(1) = let
     var tp = buf_make(8);
     val () = buf_push(tp, 0);
     val () = buf_push(tp, 1)
@@ -173,7 +173,7 @@ fun selftest_session_roundtrip(pf: !Ingress | root: string): int = let
     )
     val () = tabs_free(two)
     val s = config_load_session(pf | root)
-    val ok = (if session_fields_ok(s) then 1 else 0): int
+    val ok = (if session_fields_ok(s) then 1 else 0): natLte(1)
     val () = session_free(s)
     val () = buf_free(tp);
     val () = buf_free(od)
@@ -181,7 +181,7 @@ in
     ok
 end
 
-fun selftest_files(pf: !Ingress | root: string): int = let
+fun selftest_files(pf: !Ingress | root: string): natLte(1) = let
     val sub = selftest_fixture_path(root, "sub")
     val made = effect_took(ingress_mkdir(pf | buffer_c_string(sub)))
     val () =
@@ -276,7 +276,7 @@ fun selftest_draw_doc{nD1,tD1:nat}(
 in
 end
 
-fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
+fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = let
     val track = @{top = UI_DOC_TOP_Y, track_h = 500, total = 2000LL, vis = 500}: ListTrack
     val thumb = scrollbar_thumb(track, 750LL)
     val sc = scrollbar_drag(track, arith_add(UI_DOC_TOP_Y, thumb.off), 0)
@@ -364,7 +364,7 @@ fun selftest_draw(
     cache0: Cache,
     vault: Buf,
     scratch0: Buf
-): int = let
+): natLte(1) = let
     val fnt = font_open()
     val native = engine_ready(workspace_font_start(pf | fnt))
     val () = rend_begin(r, 800, 600)
@@ -512,7 +512,7 @@ in
     rows_ok andalso vp1 andalso vp2 andalso vp3
 end
 
-fun chk_fit_sized(fnt: !Font, r: !Rend, s: string, slen: Sz, max_w: int): bool = let
+fun chk_fit_sized(fnt: !Font, r: !Rend, s: string, slen: Sz, max_w: UiLen): bool = let
     val fit_n = ui_fit_str_bytes(fnt, r, c_str_ptr(s), slen, max_w)
     val fw =
         if igt(fit_n, 0) then
@@ -524,7 +524,7 @@ in
 end
 
 (* A string too long to be a size (os/cstr.sats) fails the check. *)
-fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool =
+fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: UiLen): bool =
     case+ strlen_of(s) of
     | ~StrlenFits(slen) => chk_fit_sized(fnt, r, s, slen, max_w)
     | ~StrlenTooLong() => false
@@ -581,7 +581,7 @@ in
     ige(off, 0) andalso ige(cw, 0) andalso sum_at_most(off, cw, bw) andalso ieq(dx, 0)
 end
 
-fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
+fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: FontPx): bool = let
     val () = font_set_px(fnt, px)
     val v_ok =
         chk_var_one(fnt, r, MenuVarEditText)
@@ -631,7 +631,7 @@ in
         0
 end
 
-fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
+fun selftest_ui_containment(pf: !Ingress | r: !Rend): natLte(1) = let
     val fnt = font_open()
     val native = engine_ready(workspace_font_start(pf | fnt))
 in

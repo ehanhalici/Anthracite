@@ -6,7 +6,7 @@
 #define FIT_FONTS 5
 macdef FIT_MERGE_SCALE_MAX = 300
 
-fun fit_width(i: int): PxPos =
+fun fit_width(i: natLt(FIT_SIZES)): PxPos =
     case+ i of
     | 0 => 800
     | 1 => 1024
@@ -17,7 +17,7 @@ fun fit_width(i: int): PxPos =
     | 6 => 2560
     | _ => 3840
 
-fun fit_height(i: int): PxPos =
+fun fit_height(i: natLt(FIT_SIZES)): PxPos =
     case+ i of
     | 0 => 600
     | 1 => 768
@@ -28,7 +28,7 @@ fun fit_height(i: int): PxPos =
     | 6 => 1440
     | _ => 2160
 
-fun fit_font(i: int): FontPx =
+fun fit_font(i: natLt(FIT_FONTS)): FontPx =
     if ieq(i, 0) then
         UI_FONT_PX_MIN
     else if ieq(i, 1) then
@@ -40,9 +40,9 @@ fun fit_font(i: int): FontPx =
     else
         UI_FONT_PX_MAX
 
-fun fit_text(f: !Font, r: !Rend, text: string): int = label_px(f, r, text)
+fun fit_text(f: !Font, r: !Rend, text: string): PxNat = label_px(f, r, text)
 
-fun fit_check(ok: Toggle, what: string, w: PxPos, h: PxPos, px: int): bool = let
+fun fit_check(ok: Toggle, what: string, w: PxPos, h: PxPos, px: FontPx): bool = let
     val () =
         if is_on(ok) then
             ()
@@ -61,10 +61,16 @@ in
     is_on(ok)
 end
 
-fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
-    ige(x, 0) andalso ige(y, 0) andalso sum_at_most(x, dw, w) andalso sum_at_most(y, dh, h)
+fun fit_inside(
+    x: SettingsPx,
+    y: SettingsPx,
+    dw: SettingsPxNat,
+    dh: SettingsPxNat,
+    w: PxPos,
+    h: PxPos
+): bool = ige(x, 0) andalso ige(y, 0) andalso sum_at_most(x, dw, w) andalso sum_at_most(y, dh, h)
 
-fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: int): bool = let
+fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: FontPx): bool = let
     val right = arith_add(g.mx, g.dw)
     val inside =
         fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "settings_window", w, h, px)
@@ -120,7 +126,7 @@ in
     fit_settings_geo(f, r, g, w, h, font)
 end
 
-fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int): bool = let
+fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: FontPx): bool = let
     val right = arith_add(g.mx, g.dw)
     val inside =
         fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "merge_window", w, h, px)
@@ -204,7 +210,7 @@ fun fit_fonts{k:nat | k <= FIT_FONTS} .<FIT_FONTS-k>. (
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    size: int,
+    size: natLt(FIT_SIZES),
     i: int(k),
     ok: bool
 ): bool =
@@ -236,7 +242,7 @@ fun fit_sizes{k:nat | k <= FIT_SIZES} .<FIT_SIZES-k>. (
         fit_sizes(f, r, s, i + 1, ok andalso here)
     end
 
-fun selftest_dialog_fit(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_dialog_fit(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     var s: App_record = selftest_scroll_state(pf | root)
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))

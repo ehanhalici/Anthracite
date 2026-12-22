@@ -1,4 +1,4 @@
-fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
+fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): natLte(1) = let
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
@@ -26,7 +26,7 @@ in
     ok
 end
 
-fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
+fun selftest_visual_wrap(pf: !Ingress | r: !Rend): natLte(1) = let
     var doc: Doc = doc_open()
     val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
     val () = (
@@ -72,7 +72,7 @@ in
     ok
 end
 
-fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
+fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): natLte(1) = let
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
     var scratch = buf_make(256)
@@ -126,7 +126,7 @@ in
     ok
 end
 
-fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): int = let
+fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): natLte(1) = let
     val n = doc_nnodes(doc)
 in
     if igt(n, 1) andalso iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
@@ -135,7 +135,7 @@ in
         0
 end
 
-fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): int = let
+fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): natLte(1) = let
     var doc: Doc = doc_open()
     val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
     val () = (
@@ -157,7 +157,7 @@ in
         0
 end
 
-fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
+fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): natLte(1) = let
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
     var scratch = buf_make(256)
@@ -211,7 +211,7 @@ in
     ok
 end
 
-fun selftest_math_visualizer(pf: !Ingress | r: !Rend): int = let
+fun selftest_math_visualizer(pf: !Ingress | r: !Rend): natLte(1) = let
     var doc: Doc = doc_open()
     val s =
         "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
@@ -241,13 +241,15 @@ in
 end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
-fun first_three_in{c:nat}(b: &BufN(c) >> BufN(c2)): #[c2:nat] @(int, int, int) = let
+typedef PaneBytes = @(natLt(256), natLt(256), natLt(256))
+
+fun first_three_in{c:nat}(b: &BufN(c) >> BufN(c2)): #[c2:nat] PaneBytes = let
     val () = bufn_reserve(b, 3)
 in
     @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2))
 end
 
-fun first_three(b: &Buf >> _): @(int, int, int) = let
+fun first_three(b: &Buf >> _): PaneBytes = let
     val () = buf_index_var(b)
     val r = first_three_in(b)
     val () = buf_unindex_var(b)
@@ -272,7 +274,7 @@ in
     buf_unindex_var(meta)
 end
 
-fun selftest_tab_drag_split_reorder(): int = let
+fun selftest_tab_drag_split_reorder(): natLte(1) = let
     val ts0 = selftest_named_tab(TNil(), "note1.md", "note1")
     val ts1 = app_tabs_put(tabs_clone_tab(ts0, 0))
     val l1 = tabs_len(ts1)
@@ -295,7 +297,7 @@ in
         0
 end
 
-fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
+fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): natLte(1) = let
     var doc: Doc = doc_open()
     val s =
         "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
@@ -324,7 +326,7 @@ in
         0
 end
 
-fun selftest_flow_checks(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_flow_checks(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val rz_ok = selftest_img_resize(pf | r, root)
     val ext_ok = selftest_external_link()
     val pfx_ok = selftest_quote_prefix()
@@ -350,7 +352,10 @@ in
         0
 end
 
-fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
+fun selftest_flow(
+    pf: !Ingress | r: !Rend,
+    root: string
+): @(natLte(1), int, Doc, Cache, Buf, Buf) = let
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     var doc: Doc = doc_open()
@@ -396,7 +401,7 @@ in
     ieq(first, 1) andalso ieq(last, 1)
 end
 
-fun selftest_tabs(pf: !Ingress | d1: !Buf): int = let
+fun selftest_tabs(pf: !Ingress | d1: !Buf): natLte(1) = let
     var docA: Doc = doc_open()
     val () = doc_insert(docA, c_str_ptr("[[b]]\n"), 6)
     val () = doc_set_caret_move(docA, 2)
@@ -433,7 +438,7 @@ in
     )
 end
 
-fun selftest_move_ops(pf: !Ingress | sub: !Buf, src: !Buf, dstp: !Buf): int = let
+fun selftest_move_ops(pf: !Ingress | sub: !Buf, src: !Buf, dstp: !Buf): natLte(1) = let
     val mv = effect_took(ingress_rename(pf | buffer_c_string(src), buffer_c_string(dstp)))
     val moved = ingress_exists(pf | buffer_c_string(dstp))
     val unlinked = effect_took(ingress_unlink(pf | buffer_c_string(dstp)))
@@ -458,7 +463,7 @@ in
     )
 end
 
-fun selftest_session_check_tree(): int = let
+fun selftest_session_check_tree(): natLte(1) = let
     var meta = buf_make(16)
     var tree = buf_make(16)
     var open_dirs = buf_make(16)
