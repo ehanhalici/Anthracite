@@ -47,9 +47,8 @@ fun search_catalog_prepare(pf: !Ingress | s: &App_record >> _): void =
     else let
         val () = ix_files_clear(s.ixf)
         val () = buffer_clear(s.ixp)
-        var truncated: int = 0
-        val () = app_ix_walk_vault(pf | s.vault, s.ixf, s.ixp, truncated)
-        val () = s.search_skipped := igt(truncated, 0)
+        val reach = app_ix_walk_vault(pf | s.vault, s.ixf, s.ixp)
+        val () = s.search_skipped := is_catalog_cut(reach)
     in
         s.search_catalog_ready := true
     end

@@ -15,13 +15,16 @@ staload "search/parallel/search_parallel.sats"
 fun app_literal_pattern(pf: !Ingress | query: !Buf, map_path: string): Option_vt(LiteralPattern)
 (* The same with the generated case map (ui_search search_case_map_path). *)
 fun app_literal_pattern_default(pf: !Ingress | query: !Buf): Option_vt(LiteralPattern)
-(* The search catalog of the vault (ix_build ix_walk_start); trunc is set when it was cut. *)
-fun app_ix_walk_vault(
-    pf: !Ingress | vault: !Buf,
-    ixf: &IxFiles >> _,
-    ixp: &Buf >> _,
-    trunc: &int >> _
-): void
+
+(* Whether the catalog names every note of the vault, or the walk was cut (a directory too long to
+   list whole, a table that is full, too many requests). *)
+datatype CatalogReach =
+      CatalogWhole
+    | CatalogCut
+
+fun is_catalog_cut(reach: CatalogReach):<> bool
+(* The search catalog of the vault (ix_build ix_walk_start) and how far it reaches. *)
+fun app_ix_walk_vault(pf: !Ingress | vault: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _): CatalogReach
 (* One file searched in its open tab's text, else in its source (the path is consumed). *)
 fun app_search_append_file{n:nat}(
     pf: !Ingress | path: Buf,
