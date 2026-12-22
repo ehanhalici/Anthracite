@@ -43,7 +43,7 @@ in
     errors
 end
 
-fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
+fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: Nat, acc: Nat): Nat =
     if n = 0 then
         acc
     else
@@ -58,7 +58,6 @@ implement ligature_test_errors() = let
         cuts_of(buf_len(b) - 8, b)
             + reject(b, ot_fixture_span(b), 0)
             + reject(b, ot_fixture_span(b), WORD16_MODULUS)
-            + reject(b, @{offset = ~1, length = 40}, 10)
             + reject(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, 10)
     val () = buf_free(b)
 in

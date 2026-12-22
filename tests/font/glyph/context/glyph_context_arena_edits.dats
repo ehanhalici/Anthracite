@@ -1,5 +1,6 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
 #include "support/test_errors.hats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun glyph_window_gather_limits_t_bound{n:nat}{nb:nat}(
     b: !BufN(nb),

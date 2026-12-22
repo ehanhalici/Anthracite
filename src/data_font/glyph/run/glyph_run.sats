@@ -31,14 +31,6 @@ fun glyph_run_multiple{c:nat}{k:int}(
     output: !BufN(c),
     count: int(k)
 ):<1> GlyphRunEdit(1)
-(* Selected nodes are logical-order stable IDs, already filtered by the
-   scheduler. Ignored nodes stay in place. Nested owner components are counted. *)
-fun glyph_run_ligate{c:nat}{k:int}(
-    run: GlyphRun(1),
-    nodes: !BufN(c),
-    count: int(k),
-    glyph: natLte(65535)
-):<1> GlyphRunEdit(1)
 fun glyph_run_bind_mark(
     run: GlyphRun(1),
     node: GlyphLinkId,

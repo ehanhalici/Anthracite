@@ -24,6 +24,7 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 #include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_sequence_lookup_parse_t{kind:int}(
     b: !Buf,
@@ -85,12 +86,7 @@ end
 fun filter_table_failed(): OtSequenceLookup(2) = anth_die_box()
 
 fun table(b: !Buf): OtSequenceLookup(2) =
-    case+ ot_sequence_lookup_parse_t(
-        b,
-        @{offset = 68, length = (buf_len(b) - 68)},
-        128,
-        GsubMultiple()
-    ) of
+    case+ ot_sequence_lookup_parse_t(b, ot_test_span_from(b, 68), 128, GsubMultiple()) of
     | ~SequenceLookupRejected(e) => filter_table_failed()
     | ~SequenceLookupAccepted(t) => t
 

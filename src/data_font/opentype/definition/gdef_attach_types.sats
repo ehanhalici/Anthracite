@@ -51,7 +51,7 @@ datatype GdefCaretKind =
    coordinate plus a packed Device correction span borrowed from the font. *)
 typedef GdefCaretValue = @{
     kind = GdefCaretKind,
-    value = int,
+    value = [v:int | ~32768 <= v; v <= 65535] int(v),
     device = OtSpan
 }
 

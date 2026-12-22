@@ -31,6 +31,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 #include "font/opentype/substitution/gsub_single_holder.hats"
 
 #include "font/glyph/core/glyph_metadata_door.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun gsub_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubSingleRead = let
     val () = buf_index_borrow(b)
@@ -104,7 +105,7 @@ fun subtable(
         | ~FlagsAccepted(f) => let
                 val floor =
                     ((6 + (ot_fixture_word16(b, s, 4) * 2)) + (2 * test_miss(not f.useMarkSet)))
-                val child = ot_optional_child(s, ot_fixture_word16(b, s, 6), floor)
+                val child = ot_test_child(s, ot_fixture_word16(b, s, 6), floor)
             in
                 case+ child.kind of
                 | ChildMissing() => 1

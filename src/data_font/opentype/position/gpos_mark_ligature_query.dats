@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-#include "foundation/mul_wide.hats"
+#include "data_font/opentype/position/gpos_row.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -36,14 +36,12 @@ fn attached{a,t,i:nat | i < a}{r:int}(
     mark: int(i),
     class: natLte(65535),
     components: natLte(65535),
-    row: int(r)
+    row: llint(r)
 ):<> GposMarkLigatureView =
-    if row < 0 then
-        missing()
-    else if row >= ot_anchor_cache_count(targets) then
+    if not(gpos_row_in(row, ot_anchor_cache_count(targets))) then
         missing()
     else let
-        val c = ot_anchor_cache_get(targets, row)
+        val c = ot_anchor_cache_get(targets, int_of_llint(row))
         val found =
             case+ c.kind of
             | AnchorMissing() => false
@@ -58,14 +56,14 @@ fn attached{a,t,i:nat | i < a}{r:int}(
         }
     end
 
-(* start+component*classes+class: the component is below the group's (a uint16), so the sum is
-   exact in 64 bits; it is held to the int range, where a row past it is past every cache: a miss. *)
-fn anchor_row{s:int}{k,c:nat | k <= 65535; c <= 65535}{v:nat | v <= 65535}(
-    start: int(s),
-    component: int(k),
+(* start+component*classes+class. *)
+fn anchor_row{c,v:nat | c <= 65535; v <= 65535}(
+    start: AnchorTotal,
+    component: natLte(65535),
     classes: int(c),
     class: int(v)
-):<> I32 = saturating_sum(saturating_sum(start, mul_wide_clamped(component, classes)), class)
+):<> [r:int] llint(r) =
+    llint_add(llint_of_any_int(start), gpos_row(llint_of_any_int(component), classes, class))
 
 (* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
    of the image the table was bound to: a proven read of any image of at least m bytes. *)

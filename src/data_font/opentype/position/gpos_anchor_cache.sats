@@ -26,7 +26,7 @@ fun ot_anchor_slot_parse_at{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}{r
     presence: OtAnchorPresence
 ):<1> OtAnchorSlotRead
 fun ot_anchor_cache_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> OtAnchorCache(n, 0)
-fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(n)
+fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n, i)):<> [n <= SZ_MAX] int(n)
 fun ot_anchor_cache_filled{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(i)
 fun ot_anchor_cache_append{n,i:nat | i < n}(
     cache: OtAnchorCache(n, i),

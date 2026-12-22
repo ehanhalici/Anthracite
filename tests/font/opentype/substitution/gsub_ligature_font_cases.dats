@@ -21,6 +21,7 @@ staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
 #include "font/opentype/substitution/gsub_ligatures_holder.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun gsub_ligatures_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubLigaturesRead = let
     val () = buf_index_borrow(b)
@@ -89,7 +90,7 @@ in
                 then
                     1
                 else let
-                    val target = ot_optional_child(s, ot_fixture_word16(b, s, 6), 8)
+                    val target = ot_test_child(s, ot_fixture_word16(b, s, 6), 8)
                 in
                     case+ target.kind of
                     | ChildMissing() => 1

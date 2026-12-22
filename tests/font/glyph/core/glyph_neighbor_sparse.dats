@@ -18,6 +18,7 @@ staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun glyph_neighbor_t_bound{phase:int}{nb:nat}(
     b: !BufN(nb),

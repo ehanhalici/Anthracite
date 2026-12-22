@@ -41,7 +41,7 @@ fun reject(b: !Buf, s: OtSpan, mode: OtContextMode, glyphs: int, lookups: int): 
             1
         end
 
-fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, mode: OtContextMode, length: int, acc: Nat): Nat =
+fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, mode: OtContextMode, length: Nat, acc: Nat): Nat =
     if n = 0 then
         acc
     else
@@ -83,7 +83,6 @@ fun domains(): Nat = let
             + reject(b, s, ContextPlain(), WORD16_MODULUS, 3)
             + reject(b, s, ContextPlain(), 10, ~1)
             + reject(b, s, ContextPlain(), 10, WORD16_MODULUS)
-            + reject(b, @{offset = ~1, length = 30}, ContextPlain(), 10, 3)
             + reject(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, ContextPlain(), 10, 3)
     val () = buf_free(b)
 in

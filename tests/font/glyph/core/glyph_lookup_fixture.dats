@@ -19,6 +19,7 @@ staload "font/glyph/core/glyph_lookup_contracts.sats"
 #include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
 #include "font/glyph/core/glyph_metadata_door.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_single_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtSingleLookupRead = let
     val () = buf_index_borrow(b)
@@ -52,7 +53,7 @@ implement lookup_test_metadata(b, font, glyphs) =
     | ~GlyphMetadataAccepted(metadata) => metadata
 
 implement lookup_test_table(b, glyphs) =
-    case+ ot_single_lookup_parse_t(b, @{offset = 68, length = (buf_len(b) - 68)}, glyphs) of
+    case+ ot_single_lookup_parse_t(b, ot_test_span_from(b, 68), glyphs) of
     | ~SingleLookupRejected(e) => lookup_failed()
     | ~SingleLookupAccepted(t) => t
 

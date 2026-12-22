@@ -13,7 +13,7 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fn reject_bounds{n,i:nat | i <= n}{so,sl:int}(
+fn reject_bounds{n,i:nat | i <= n}{so,sl:nat}(
     sp: OtSpanAt(so, sl),
     cache: OtValueCache(n, i)
 ):<1> GposPairPartial(n) = let

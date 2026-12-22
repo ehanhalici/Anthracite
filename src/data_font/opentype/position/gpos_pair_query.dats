@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/mul_wide.hats"
+#include "data_font/opentype/position/gpos_row.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -44,32 +44,29 @@ in
         gpos_pair_missing()
 end
 
-(* (c1*secondCount+c2)*2 of three uint16, exact in 64 bits and held to the int range: a row past it
-   is past every cache: a miss. *)
+(* (c1*secondCount+c2)*2 of three uint16. *)
 fn class_index{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfo(m),
     first: natLte(65535),
     second: natLte(65535)
-):<1> I32 = let
+):<1> [r:int] llint(r) = let
     val a = ot_classdef_value_bound_at{nb,m}(b, info.firstClass, first)
     and c = ot_classdef_value_bound_at{nb,m}(b, info.secondClass, second)
-    val cells = saturating_sum(mul_wide_clamped(a, info.secondCount), c)
+    val cells = gpos_row(llint_of_any_int(a), info.secondCount, c)
 in
-    saturating_sum(cells, cells)
+    llint_add(cells, cells)
 end
 
 (* The row of a class pair is (c1*secondCount+c2)*2, a product of the font's class values; the
    class tables were validated against the counts at parse and the row is checked once per query. *)
-fn classes{n:nat | n <= SZ_MAX}(
+fn classes{n:nat | n <= SZ_MAX}{r:int}(
     cache: !OtValueCache(n, n),
-    row: [i:int] int(i),
+    row: llint(r),
     progress: GposPairProgress
 ):<> GposPairView =
-    if row < 0 then
-        gpos_pair_missing()
-    else if row < arith_sub(ot_value_cache_count(cache), 1) then
-        gpos_pair_view(cache, row, progress)
+    if gpos_row_in(row, max(0, ot_value_cache_count(cache) - 1)) then
+        gpos_pair_view(cache, int_of_llint(row), progress)
     else
         gpos_pair_missing()
 

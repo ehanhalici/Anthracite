@@ -18,7 +18,7 @@ fun{a:t@ype} ot_filled_table_make{n:nat | n <= SZ_MAX}(
     count: int(n),
     zero: a
 ):<1> OtFilledTable(a, n, 0)
-fun{a:t@ype} ot_filled_table_count{n,i:nat}(table: !OtFilledTable(a, n, i)):<> int(n)
+fun{a:t@ype} ot_filled_table_count{n,i:nat}(table: !OtFilledTable(a, n, i)):<> [n <= SZ_MAX] int(n)
 fun{a:t@ype} ot_filled_table_filled{n,i:nat}(table: !OtFilledTable(a, n, i)):<> int(i)
 fun{a:t@ype} ot_filled_table_append{n,i:nat | i < n}(
     table: OtFilledTable(a, n, i),

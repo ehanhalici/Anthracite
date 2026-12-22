@@ -2,19 +2,14 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
-fun ot_rows_fit(span: OtSpan, header: int, count: int, stride: int):<> bool
-fun ot_encoding_of(code: int):<> Option_vt(OtEncoding)
+fun ot_encoding_of(code: natLte(65535)):<> Option_vt(OtEncoding)
 fun ot_error(reason: OtErrorReason, span: OtSpan):<> OtError
-fun ot_optional_child(parent: OtSpan, relative: int, floor: int):<1> OtChild
 fun ot_child_valid(child: OtChild):<> bool
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
-fun ot_span_in{m:nat}{o,l:int}(
-    m: int(m),
-    span: OtSpanAt(o, l)
-):<> bool(o >= 0 && l >= 0 && o <= m && l <= m - o)
-(* A plain span (a public face's argument, a stored descriptor) as its indexed form; the
-   lift carries no fact, ot_span_in establishes the bounds. *)
-fun ot_span_lift(span: OtSpan):<> [o,l:int] OtSpanAt(o, l)
+fun ot_span_in{m:nat}{o,l:nat}(m: int(m), span: OtSpanAt(o, l)):<> bool(o <= m && l <= m - o)
+(* A stored descriptor as its indexed form: one name for its offset and one for its length, so
+   ot_span_in can state its bounds. *)
+fun ot_span_lift(span: OtSpan):<> [o,l:nat] OtSpanAt(o, l)
 (* A word at an offset that is not a static fact of the span (a row of a stride the font fixes, a
    field of a record the caller walks): one comparison against the span, and the caller rejects
    with its OtError when ok is false (the word is then 0, never a sentinel read). *)
@@ -59,6 +54,12 @@ fun ot_child_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r,f:int}(
     relative: int(r),
     floor: int(f)
 ):<> OtChildSzOf(n)
+(* The same child as a stored descriptor: the image is not named. *)
+fun ot_optional_child{o,l:nat | o + l <= SZ_MAX}{r,f:int}(
+    parent: OtSpanAt(o, l),
+    relative: int(r),
+    floor: int(f)
+):<> OtChild
 (* A stored child as a child of the image of n bytes, none when its span is not in the first m. *)
 fun ot_child_bind{n:nat}{m:nat | m <= n}(m: int(m), c: OtChild):<> Option_vt(OtChildOf(n))
 fun ot_midpoint_at{lo,hi:nat | lo < hi; hi <= SZ_MAX}(

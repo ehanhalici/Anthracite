@@ -23,6 +23,7 @@ staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_mark_matrix.hats"
 #include "font/opentype/layout/ot_layout_holder.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun gpos_mark_matrix_parse_t{kind:int}(
     b: !Buf,
@@ -98,7 +99,7 @@ in
     | ChildMissing() => 1
     | ChildInvalid() => 1
     | ChildPresent() => let
-            val child = ot_optional_child(root.span, ot_fixture_word16(b, root.span, 6), 8)
+            val child = ot_test_child(root.span, ot_fixture_word16(b, root.span, 6), 8)
         in
             if ine(ot_fixture_word16(b, root.span, 0), kind)
                 orelse ine(ot_fixture_word16(b, root.span, 4), 1)

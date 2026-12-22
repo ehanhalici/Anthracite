@@ -32,8 +32,6 @@ in
     valid(b, s, header, count, glyphs, 0)
 end
 
-(* The public face: a negative count, a header outside the span or rows past it are a caller's
-   bug (callers bound the rows first): the array is reported invalid, visibly, never read. *)
 fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
@@ -42,7 +40,9 @@ fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2
     glyphs: OtGlyphCount
 ):<1> bool = valid(b, s, header, count, glyphs, 0)
 
-(* The header and count are a parse's numbers with no bound: each is compared once here. *)
+(* The header and count are a parse's numbers with no bound: each is compared once here. A negative
+   count, a header outside the span or rows past it are a caller's bug (callers bound the rows
+   first): the array is reported invalid, visibly, never read. *)
 implement ot_glyph_array_valid_in{n,o,l}{h,c}(b, s, h, c, glyphs) = let
     val cap = bufn_capacity(b)
 in
@@ -58,28 +58,4 @@ in
         false
     else
         rows_in(b, s, h, c, glyphs)
-end
-
-fn valid_bound{n:nat}{h,c:int}(
-    b: !BufN(n),
-    s0: OtSpan,
-    header: int(h),
-    count: int(c),
-    glyphs: OtGlyphCount
-):<1> bool = let
-    val s = ot_span_lift(s0)
-    val m = bufn_len(b)
-in
-    if not(ot_span_in(m, s)) then
-        false
-    else
-        ot_glyph_array_valid_in(b, s, header, count, glyphs)
-end
-
-implement ot_glyph_array_valid(b, s, header, count, glyphs) = let
-    val () = buf_index_borrow(b)
-    val r = valid_bound(b, s, header, count, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
 end

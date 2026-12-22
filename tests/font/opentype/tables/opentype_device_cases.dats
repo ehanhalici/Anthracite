@@ -11,6 +11,14 @@ staload "data_font/opentype/tables/opentype_packing.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
+fn ot_device_pixels(b: !Buf, device: OtDeviceInfo, ppem: int): int = let
+    val () = buf_index_borrow(b)
+    val r = ot_device_pixels_at(b, device, airlock_int(ppem))
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
 (* Independent unsigned bit-operation oracle for the division-based kernel. *)
 fun expected(packing: OtPacking, word: int, index: int): int = let
     val read_bits: int =

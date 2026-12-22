@@ -12,15 +12,17 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 #include "foundation/arith_strict.hats"
 
-fn value{nb,m:nat}{g:int | m <= nb}(
+(* The input glyph is the pattern's word: the glyph itself, or the class it has. *)
+fn atom_met{nb,m:nat | m <= nb}{g:int}(
     b: !BufN(nb),
+    expected: natLte(65535),
     glyph: int(g),
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom
-):<1> int =
+):<1> bool =
     case+ atom of
-    | LiteralGlyph() => glyph
-    | LiteralClass() => ot_classdef_value_bound_at{nb,m}(b, c, glyph)
+    | LiteralGlyph() => expected = glyph
+    | LiteralClass() => expected = ot_classdef_value_bound_at{nb,m}(b, c, glyph)
 
 (* Reads input[s+i] for the n words left, inside the c bytes: 4*(s+i+n) <= c; the pattern holds its
    words (at + 2*(i+n) <= length), so each is a proven read. *)
@@ -49,12 +51,11 @@ fun forward
         true
     else let
         val expected = ot_u16_at(b, ps, at + 2 * i)
-        val actual = value(b, bufn_get32(input, start + i), c, atom)
     in
-        if ine(expected, actual) then
-            false
-        else
+        if atom_met(b, expected, bufn_get32(input, start + i), c, atom) then
             forward(n - 1, b, ps, at, input, start, c, atom, i + 1)
+        else
+            false
     end
 
 (* Reads input[s-1-i] for the n words left, with i+n <= s and 4*s <= c. *)
@@ -84,12 +85,11 @@ fun backtrack
         true
     else let
         val expected = ot_u16_at(b, ps, at + 2 * i)
-        val actual = value(b, bufn_get32(input, start - 1 - i), c, atom)
     in
-        if ine(expected, actual) then
-            false
-        else
+        if atom_met(b, expected, bufn_get32(input, start - 1 - i), c, atom) then
             backtrack(n - 1, b, ps, at, input, start, c, atom, i + 1)
+        else
+            false
     end
 
 (* The pattern's three word runs lie inside its span (its type): the window and the input limit are

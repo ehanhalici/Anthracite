@@ -20,10 +20,12 @@ typedef WorkLeft = [r:nat | r <= OT_WORK_MAX] int(r)
 macdef OT_LIGATURE_MATCH_BUDGET = 268435456
 
 (* Borrowed descriptors refer to an immutable parent font buffer. Owners keep
-   descriptors with that buffer; no subtable bytes are cloned or globally cached. *)
+   descriptors with that buffer; no subtable bytes are cloned or globally cached. A descriptor
+   states where its bytes start and how many they are, both naturals; that they lie inside an image
+   is a fact of the image it is read with (ot_span_in). *)
 typedef OtSpan = @{
-    offset = int,
-    length = int
+    offset = Nat,
+    length = Nat
 }
 
 (* A span of l bytes at offset o; inside the first n bytes of the image it is OtSpanOf(n),
@@ -81,13 +83,7 @@ datatype OtErrorReason =
 
 typedef OtError = @{
     reason = OtErrorReason,
-    offset = int
-}
-
-typedef OtRange = @{
-    first = natLte(65535),
-    last = int,
-    value = int
+    offset = Nat
 }
 
 (* A uint16 read at an offset the type does not fix: ok=false when it lies outside its span (value 0). *)

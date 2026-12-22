@@ -15,6 +15,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 #include "font/glyph/pass/glyph_pass_single_holder.hats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun gsub_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubSingleRead = let
     val () = buf_index_borrow(b)

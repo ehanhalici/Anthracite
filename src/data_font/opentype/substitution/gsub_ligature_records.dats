@@ -38,7 +38,7 @@ in
     else if 2 + 2 * index + 2 > s.length then
         bad_child()
     else
-        ot_optional_child(set, ot_u16_at(b, s, 2 + 2 * index), 2 + ot_u16_at(b, s, 0) * 2)
+        ot_optional_child(s, ot_u16_at(b, s, 2 + 2 * index), 2 + ot_u16_at(b, s, 0) * 2)
 end
 
 fn count_unbound():<1> [r:nat | r <= 65535] int(r) = let

@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun ot_context_parse_t{kind:int}(
     b: !Buf,

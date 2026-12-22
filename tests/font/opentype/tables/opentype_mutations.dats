@@ -10,6 +10,7 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 datatype Check =
       CheckCoverage
@@ -62,13 +63,11 @@ end
 
 fun spans(test: Check): Nat = let
     val b = ot_fixture_words("0001 0001 0001 0000")
-    val a = rejected(b, @{offset = ~1, length = 8}, test, WORD16_MAX_VALUE)
     val c = rejected(b, @{offset = SIGNED_INT_MAX_VALUE, length = 1}, test, WORD16_MAX_VALUE)
     val d = rejected(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, test, WORD16_MAX_VALUE)
-    val e = rejected(b, @{offset = 8, length = ~1}, test, WORD16_MAX_VALUE)
     val () = buf_free(b)
 in
-    a + c + d + e
+    c + d
 end
 
 fun coverage_errors(): Nat =
@@ -98,6 +97,36 @@ fun device_errors(): Nat =
         + invalid("000A 000A 0001 0001", CheckDevice(), WORD16_MAX_VALUE)
         + invalid("000A 000A 0002 0001", CheckDevice(), WORD16_MAX_VALUE)
         + invalid("000A 000A 0003 0001", CheckDevice(), WORD16_MAX_VALUE)
+
+fn array_valid_in{n:nat}(
+    b: !BufN(n),
+    span: OtSpan,
+    header: int,
+    count: int,
+    glyphs: OtGlyphCount
+): bool = let
+    val s = ot_span_lift(span)
+    val m = bufn_len(b)
+in
+    if ot_span_in(m, s) then
+        ot_glyph_array_valid_in(b, s, airlock_int(header), airlock_int(count), glyphs)
+    else
+        false
+end
+
+fn ot_glyph_array_valid(
+    b: !Buf,
+    span: OtSpan,
+    header: int,
+    count: int,
+    glyphs: OtGlyphCount
+): bool = let
+    val () = buf_index_borrow(b)
+    val r = array_valid_in(b, span, header, count, glyphs)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
 
 (* A negative count is rejected as an invalid array (logged), a bounded array is accepted. *)
 fun glyph_array_errors(): Nat = let

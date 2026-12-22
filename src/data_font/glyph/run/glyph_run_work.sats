@@ -82,13 +82,6 @@ fun glyph_run_selection{n,c,k:nat | 4 * k <= c}(
     nodes: !BufN(c),
     count: int(k)
 ):<1> GlyphEditStatus
-fun glyph_run_merge{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    nodes: !BufN(c),
-    count: int(k),
-    glyph: natLte(65535)
-):<1> GlyphMetaOutcome
 
 datatype GlyphMergeKind =
       MergeLigature

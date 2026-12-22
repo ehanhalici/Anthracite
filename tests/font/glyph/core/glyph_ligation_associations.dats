@@ -18,6 +18,7 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun prepared(second: Nat, errors: &Nat >> _): GlyphRun(1) = let
     val nodes = run_test_nodes(0, 2)

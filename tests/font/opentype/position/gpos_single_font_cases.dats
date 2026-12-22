@@ -22,6 +22,7 @@ staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_single.hats"
 #include "font/opentype/layout/ot_layout_holder.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
     test_single_parse(b, span, glyphs)
@@ -66,7 +67,7 @@ in
     | ChildInvalid() => 1
     | ChildPresent() => let
             val s = root.span
-            val child = ot_optional_child(s, ot_fixture_word16(b, s, 6), 8)
+            val child = ot_test_child(s, ot_fixture_word16(b, s, 6), 8)
         in
             if ine(ot_fixture_word16(b, s, 0), 1) orelse ine(ot_fixture_word16(b, s, 4), 1) then
                 1

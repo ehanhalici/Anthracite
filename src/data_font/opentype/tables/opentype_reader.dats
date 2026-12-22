@@ -5,52 +5,11 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-#include "foundation/saturating.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 
-(* ---- the faces that serve callers whose spans and offsets carry no SZ_MAX bound: their sums are
-   taken in 64 bits and held to the int range (foundation/saturating.hats; a span of a real image
-   never reaches an end). They go with those callers; the twins of the strict part below replace
-   them. ---- *)
-
-implement ot_optional_child(parent, relative, floor) =
-    if ieq(relative, 0) then
-        @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
-    else if ilt(relative, floor) orelse ige(relative, parent.length) then
-        @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-    else
-        @{
-            kind = ChildPresent(),
-            span = @{
-                offset = saturating_sum(parent.offset, relative),
-                length = saturating_diff(parent.length, relative)
-            }
-        }
-
-(* count rows of stride bytes after header bytes fit in the span. The numbers are a caller's that
-   holds no bound (a field of a record it walks): widened to 64 bits, the comparisons order the
-   operations, so the difference is a natural and the quotient is by a positive stride (the same
-   value as the 32-bit one). *)
-implement ot_rows_fit(s, header, count, stride) = let
-    val length = llint_of_any_int(s.length)
-    and head = llint_of_any_int(header)
-    and step = llint_of_any_int(stride)
-in
-    if head < 0LL then
-        false
-    else if head > length then
-        false
-    else if count < 0 then
-        false
-    else if step <= 0LL then
-        false
-    else
-        llint_of_any_int(count) <= llint_ndiv(llint_sub(length, head), step)
-end
-
-(* ---- strict from here: every + - * / % below proves that its result fits ---- *)
+(* Every + - * / % below proves that its result fits. *)
 #include "foundation/arith_strict.hats"
 
 implement ot_encoding_of(code) =
@@ -69,18 +28,14 @@ implement ot_child_valid(child) =
 
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 implement ot_span_in(m, s) =
-    if s.offset < 0 then
-        false
-    else if s.length < 0 then
-        false
-    else if s.offset <= m then
+    if s.offset <= m then
         s.length <= m - s.offset
     else
         false
 
 implement ot_span_lift(s) = let
-    val o = airlock_int(s.offset)
-    val l = airlock_int(s.length)
+    val o = s.offset
+    and l = s.length
 in
     @{offset = o, length = l}
 end
@@ -94,7 +49,7 @@ in
         None_vt()
 end
 
-(* ---- the proven twins ---- *)
+(* ---- the proven readers ---- *)
 
 implement ot_u16_at(b, s, relative) = sfnt_u16_at(b, s.offset + relative)
 
@@ -136,6 +91,12 @@ implement ot_child_at(parent, relative, floor) =
             kind = ChildPresent(),
             span = @{offset = parent.offset + relative, length = parent.length - relative}
         }
+
+implement ot_optional_child{o,l}(parent, relative, floor) = let
+    val child = ot_child_at{o + l,o,l}(parent, relative, floor)
+in
+    @{kind = child.kind, span = child.span}
+end
 
 implement ot_midpoint_at(lo, hi) = lo + (hi - lo) / 2
 

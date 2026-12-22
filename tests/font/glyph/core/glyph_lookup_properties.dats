@@ -84,7 +84,7 @@ fun reject(b: !Buf, child: OtChild, font: int, glyphs: int): Nat =
             1
         end
 
-fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
+fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: Nat, acc: Nat): Nat =
     if n = 0 then
         acc
     else

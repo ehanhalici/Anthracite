@@ -20,6 +20,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
 #include "font/glyph/core/glyph_metadata_door.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun position_fixture_failed(): GlyphPositioned(0) = anth_die_box()
 
@@ -53,18 +54,18 @@ end
 
 (* The fixture length word 0 (native little-endian 32-bit, written by put_length), read with the
    total byte peek (the fixture is always longer than 4 bytes). *)
-fun length_word(b: !Buf): int =
-    ((buf_peek(b, 0) + (buf_peek(b, 1) * 256))
+fun length_word(b: !Buf): Nat =
+    ot_test_nat((buf_peek(b, 0) + (buf_peek(b, 1) * 256))
         + ((buf_peek(b, 2) * 65536) + (buf_peek(b, 3) * 16777216)))
 
 implement position_test_span(b) = @{offset = 8, length = length_word(b)}
 
 implement position_test_metadata(b) = let
-    val start = (8 + length_word(b))
+    val start = ot_test_nat(8 + length_word(b))
 in
     case+ glyph_metadata_parse_t(
         b,
-        @{kind = ChildPresent(), span = @{offset = start, length = (buf_len(b) - start)}},
+        @{kind = ChildPresent(), span = ot_test_span_from(b, start)},
         3,
         128
     ) of

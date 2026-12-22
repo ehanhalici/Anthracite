@@ -48,7 +48,7 @@ fun tag_cv0a(): OtTag = layout_tag("cv0A")
 
 fun tag_kern(): OtTag = layout_tag("kern")
 
-fun child_of(b: !Buf, length: int): OtChild = let
+fun child_of(b: !Buf, length: Nat): OtChild = let
     val s = ot_fixture_span(b)
 in
     @{kind = ChildPresent(), span = @{offset = s.offset, length = length}}
@@ -258,7 +258,7 @@ in
 end
 
 (* Every truncation of a valid 20-byte cv01 table: only the full length parses. *)
-fun cut_one(b: !Buf, length: int): Nat =
+fun cut_one(b: !Buf, length: Nat): Nat =
     if ieq(length, 20) then let
         val r = ot_feature_params_parse(b, tag_cv01(), child_of(b, length))
     in

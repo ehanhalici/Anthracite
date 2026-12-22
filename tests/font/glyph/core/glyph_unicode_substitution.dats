@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun table(): Buf =
     substitution_engine_fixture(

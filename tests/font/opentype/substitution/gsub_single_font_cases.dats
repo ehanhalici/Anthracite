@@ -22,6 +22,7 @@ staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)
@@ -45,7 +46,7 @@ in
     if ieq(count, 0) orelse igt(floor, s.length) then
         1
     else let
-        val child = ot_optional_child(s, ot_fixture_word16(b, s, 6), floor)
+        val child = ot_test_child(s, ot_fixture_word16(b, s, 6), floor)
     in
         case+ child.kind of
         | ChildMissing() => 1

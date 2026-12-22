@@ -30,6 +30,7 @@ staload "data_text/arabic/joining/arabic_join.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
 
 #include "font/glyph/core/glyph_metadata_door.hats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)
@@ -66,7 +67,7 @@ fun gsub(b: !Buf, info: SfntInfo): OtSpan =
     | ~NoSfntTable() => let
             val failed = nominal_header_failed()
         in
-            @{offset = failed, length = 0}
+            @{offset = ot_test_nat(failed), length = 0}
         end
 
 implement nominal_test_table(b, info, index) =

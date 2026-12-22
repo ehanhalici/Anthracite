@@ -71,7 +71,7 @@ in
     errors
 end
 
-fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
+fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: Nat, acc: Nat): Nat =
     if n = 0 then
         acc
     else
@@ -94,7 +94,6 @@ fun outside(): Nat = let
     val errors: Nat =
         single_reject(b, s, 0)
             + single_reject(b, s, WORD16_MODULUS)
-            + single_reject(b, @{offset = ~1, length = 12}, 8)
             + single_reject(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, 8)
             + single_reject(b, @{offset = SIGNED_INT_MAX_VALUE, length = 1}, 8)
     val () = buf_free(b)

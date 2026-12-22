@@ -28,7 +28,7 @@ in
         end
 end
 
-fun value(offset: int, length: int, at: Int, floor: Int): Nat = let
+fun value(offset: Nat, length: Nat, at: Int, floor: Int): Nat = let
     val b = ot_fixture_words("0001 0000 0000 0000")
     val errors =
         case+ ot_value_format(16) of
@@ -51,7 +51,6 @@ implement gpos_test_errors() =
         + anchor("0003 0000 0000 0008 0000")
         + anchor("0003 0000 0000 0010 0000")
         + anchor("0003 0000 0000 000A 0000 0005 0006 0004")
-        + value(~1, 8, 0, 2)
         + value(8, SIGNED_INT_MAX_VALUE, 0, 2)
         + value(8, 8, ~1, 2)
         + value(8, 8, 8, 8)

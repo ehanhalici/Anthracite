@@ -105,7 +105,7 @@ in
     end
 end
 
-implement ot_fixture_span(b) = @{offset = 8, length = (buf_len(b) - 8)}
+implement ot_fixture_span(b) = ot_test_span_from(b, 8)
 
 implement ot_fixture_put16(b, p, v) = fixture_put16(b, 8 + p, v)
 

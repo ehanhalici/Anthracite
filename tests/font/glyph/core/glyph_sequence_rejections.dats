@@ -23,6 +23,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 #include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
+#include "font/glyph/run/glyph_run_ligate.hats"
 
 fun glyph_pass_multiple_t_bound{nb:nat}(
     b: !BufN(nb),

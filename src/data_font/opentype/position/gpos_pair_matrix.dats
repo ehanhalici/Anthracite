@@ -13,7 +13,7 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fn reject_bounds{m,c,i:nat | i <= c}{o,l:int}(
+fn reject_bounds{m,c,i:nat | i <= c}{o,l:nat}(
     sp: OtSpanAt(o, l),
     cache: OtValueCache(c, i)
 ):<1> GposPairBoundRead(m) = let

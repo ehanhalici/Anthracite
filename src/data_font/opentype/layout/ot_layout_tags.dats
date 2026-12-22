@@ -26,8 +26,8 @@ implement ot_tag_valid(code) =
 (* A byte of a C string is an unindexed number (os/cstr.sats, no range is trusted): it is typed
    once, as any 32-bit int, and the printable test (byte_valid's) gives the range; any other byte is
    ~1. *)
-fn printable(value: int):<> [v:int | v == ~1 || (32 <= v && v <= 126)] int(v) = let
-    val v = int_of_llint(llint_of_any_int(value))
+fn printable(text: string, at: natLte(3)):<> [v:int | v == ~1 || (32 <= v && v <= 126)] int(v) = let
+    val v = int_of_llint(llint_of_any_int(c_str_byte(text, at)))
 in
     if v < 32 then ~1 else if v > 126 then ~1 else v
 end
@@ -43,10 +43,10 @@ implement ot_tag_of_string(text) =
     if not(four_bytes(text)) then
         None_vt()
     else let
-        val a = printable(c_str_byte(text, 0))
-        and b = printable(c_str_byte(text, 1))
-        val c = printable(c_str_byte(text, 2))
-        and d = printable(c_str_byte(text, 3))
+        val a = printable(text, 0)
+        and b = printable(text, 1)
+        val c = printable(text, 2)
+        and d = printable(text, 3)
     in
         if a < 0 then
             None_vt()

@@ -28,7 +28,7 @@ in
     errors
 end
 
-fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
+fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: Nat, acc: Nat): Nat =
     if n = 0 then
         acc
     else
@@ -49,8 +49,7 @@ in
 end
 
 fun outside(b: !Buf): Nat =
-    layout_reject(b, @{offset = ~1, length = 172}, OtSubstitution(), caps)
-        + layout_reject(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, OtSubstitution(), caps)
+    layout_reject(b, @{offset = 8, length = SIGNED_INT_MAX_VALUE}, OtSubstitution(), caps)
         + layout_reject(b, @{offset = SIGNED_INT_MAX_VALUE, length = 1}, OtSubstitution(), caps)
 
 fun versions(): Nat = let

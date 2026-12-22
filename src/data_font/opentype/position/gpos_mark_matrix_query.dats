@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-#include "foundation/mul_wide.hats"
+#include "data_font/opentype/position/gpos_row.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -27,14 +27,12 @@ fn attached{a,t,i:nat | i < a}{r:int}(
     targets: !OtAnchorCache(t, t),
     mark: int(i),
     class: natLte(65535),
-    row: int(r)
+    row: llint(r)
 ):<> GposMarkMatrixView =
-    if row < 0 then
-        missing()
-    else if row >= ot_anchor_cache_count(targets) then
+    if not(gpos_row_in(row, ot_anchor_cache_count(targets))) then
         missing()
     else let
-        val c = ot_anchor_cache_get(targets, row)
+        val c = ot_anchor_cache_get(targets, int_of_llint(row))
         val found =
             case+ c.kind of
             | AnchorMissing() => false
@@ -42,14 +40,6 @@ fn attached{a,t,i:nat | i < a}{r:int}(
     in
         @{matched = found, mark = ot_anchor_cache_get(marks, mark), target = c, markClass = class}
     end
-
-(* target*classes+class, exact in 64 bits (an int times a uint16 plus a uint16) and held to the int
-   range: a row past it is past every cache: a miss. *)
-fn target_row{c:nat | c <= 65535}{v:nat | v <= 65535}(
-    target: Nat,
-    classes: int(c),
-    class: int(v)
-):<> I32 = saturating_sum(mul_wide_clamped_signed(target, classes), class)
 
 (* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
    of the image the table was bound to: a proven read of any image of at least m bytes. *)
@@ -68,7 +58,13 @@ in
                 val array = info.markArray
                 val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, s.at)))
             in
-                attached(marks, targets, s.at, class, target_row(t.index, info.classes, class))
+                attached(
+                    marks,
+                    targets,
+                    s.at,
+                    class,
+                    gpos_row(llint_of_any_int(t.index), info.classes, class)
+                )
             end else
                 missing()
         end
