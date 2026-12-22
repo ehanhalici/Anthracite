@@ -3,7 +3,8 @@
 Kasa ve belge arama paneli ham kaynak üzerinde büyük/küçük harfe duyarsız
 literal eşleme yapar. Sorgunun tamamı aranır: boşluk, `file:`, `[[` veya `.*`
 operatör/regex değildir. Eşleşme için Doc/AST oluşturulmaz; bir sözcüğün içinde
-geçen alt metin de eşleşir. Harici `rg` süreci veya worker thread kullanılmaz.
+geçen alt metin de eşleşir. Harici `rg` süreci kullanılmaz. Kasa araması işçi
+havuzunda paralel koşar; belge araması ana iş parçacığındadır.
 
 ## Modüller ve veri akışı
 
@@ -11,12 +12,14 @@ geçen alt metin de eşleşir. Harici `rg` süreci veya worker thread kullanılm
 |---|---|
 | [literal](../src/search/literal) | Unicode case haritası, UTF8 ofset eşlemesi, KMP ve özgün byte aralıkları |
 | [results](../src/search/results) | Salt metin/VFS okuma, bounded snippet, dosya grupları, satır/kolon hedefleri |
+| [parallel](../src/search/parallel) | Kasa aramasının işçi işleri: kataloğu parçalara bölme, sonuçları katalog sırasıyla birleştirme, iptal |
 | [UI search](../src/ui_workspace/search) | Ortak boyama/hit geometrisi, varsayılan veri yolu, senkron test/araç yardımcıları |
 | [search job](../src/ui_workspace/application/private/ui/search_job.hats) | App sahipli sorgu ömrü, iptal ve kareler arası ilerleme |
 
 `LiteralPattern` case tablosu, katlanmış sorgu ve KMP failure tablosuna sahiptir;
 yeni sorguda/eski işin iptalinde/kapanışta bırakılır. Kaynak metin ve ofset
-tamponları dosya işinin sonunda serbest bırakılır. KMP eşleşme taraması doğrusal;
+tamponları dosya işinin sonunda serbest bırakılır; işçiler okunan dosya baytlarını
+damgasıyla kendi önbelleklerinde (`search_file_cache`) tutar. KMP eşleşme taraması doğrusal;
 case lookup scalar başına O(log U), U sabit sürümün harita boyutudur. Bütün hat
 keyfî Unicode tablo boyutu için O(N) diye sunulmaz; ek bellek kaynak uzunluğuna bağlıdır.
 
@@ -45,10 +48,18 @@ dosya kataloğunu yeniler. Açık dosyanın kaydedilmemiş metni önceliklidir; 
 dosyalarda Doc yüklemeyle aynı nonempty VFS shadow politikası, ardından fiziksel
 kaynak kullanılır. Katalog taraması sembol/AST indeksleme değildir.
 
+Kasa aramasında katalog, işçi başına en az iki parça düşecek biçimde bölünür. Her
+işçi kendi dosyalarını kendi `WorkerIngress` yetkisiyle okur ve eşler; ana iş
+parçacığı biten parçaları her karede katalog sırasıyla birleştirir ve sonuç sınırını
+sıralı aramadaki gibi uygular. Açık dosyalar ana iş parçacığında, bellekteki metinden
+aranır. `ANTHRACITE_PARALLEL_SEARCH=0` paralel yolu kapatır; sonucun sıralı aramayla
+aynı olduğunu `parallel_search_contracts` sınar.
+
+Belge araması ve paralel yol kapalıyken kasa araması ana iş parçacığında yürür:
 UI işi dosyalar arasında kontrol edilen 4 ms esnek bütçeyle takip karelerine
 ayırır; işler beklerken yeni giriş gerekmez, tamamlanınca olay beklemesine döner.
 Katalog oluşturma, tek dosya okuma/katlama ve GPU/OS çağrıları atomiktir; 4 ms
-kesin kare süresi veya paralel CPU çalışması garanti edilmez. Değişmeyen
+kesin kare süresi garanti edilmez. Değişmeyen
 `EditNone` olayları sorguyu yeniden başlatmaz. Eski sorgu işi yeni metinle karışmaz.
 
 Katalog sınırı 20.000 dosya/12 dizin derinliği, sonuç sınırı dosya başlıkları
@@ -79,8 +90,8 @@ kullanır. Belge içi arama, bellek içi sembol/Bloom indeksi ve yapılandırıl
 sorgu ayrıştırıcısı (eski `ix_fold`, `ix_query`, `ix_match`, `ix_selftest`) kaldırıldı;
 arama yalnız yukarıdaki literal yoldur. Arka planda AST indeksleme adımı çalıştırılmaz.
 
-`literal_search_contracts`, `search_results_contracts`, `search_geometry_contracts`
-ve `search_case_map_compiler_contracts` case ilişkileri, özgün ofsetler, literal
+`literal_search_contracts`, `search_results_contracts`, `search_geometry_contracts`,
+`parallel_search_contracts` ve `search_case_map_compiler_contracts` case ilişkileri, özgün ofsetler, literal
 önekler, çakışmalar, gruplama/hit eşlemesi ve zamanlayıcı sınırlarını denetler.
 Grafik selftest ayrıca query iptali, EditNone kararlılığı, AST'siz tarama, iki
 kapsam, grup tıklaması ve gerçek layout sonrası hedefe kaydırma/flash'ı çalıştırır.

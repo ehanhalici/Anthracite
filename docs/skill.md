@@ -84,8 +84,8 @@ sözleşmesinden okunur.
 - **Hava Kilidi Ön Koşul Koruması:** `airlock_pos` ve `airlock_i32` sözleşme ihlalinde
   `abort()` çağırarak süreci durdurur. Bu nedenle:
   1. Doğal sayı gereken bir değer çalışma zamanında daraltılmaz: indeks baştan taşınır
-     ya da dış değer `Option` döndüren bir ayrıştırıcıdan (`nat_ix`, `text_ix`) geçer;
-     dinamik uzunluk farkları (`isub(b, a)`) açık `ile(a, b)` korumasıyla ele alınır.
+     ya da dış değer `Option` döndüren bir ayrıştırıcıdan (`node_ix`, `text_ix`) geçer;
+     bir uzunluk farkı (`b - a`) ancak `a <= b` dalında hesaplanır, dal koşulu tipte kanıt olur.
   2. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
      parti sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
      metin uzunluğu gibi doğal sayaçlar sıfıra indiğinde `abort()` atmadan
@@ -115,7 +115,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS001 | `$UNSAFE`, `$UN`, `unsafe.sats` |
 | ATS002 | `castfn`, `praxi`, `castvwtp*`, `$solver_assert`, kanıtı (`primplement`) olmayan `prfun` |
 | ATS003 | Onaylı sahipler (`ats_purity.toml [assume]`) dışında `assume`; her biri tam bir kez ve belirlenen dosyada |
-| ATS004 | `g1ofg0`/`g0ofg1`: hiçbir dosyada (`[airlock] files` boş) (yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
+| ATS004 | `g1ofg0`/`g0ofg1`, hiçbir dosyada (`[airlock] files` boş; yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
 | ATS005 | `case`, `case-`, `val-`, `+` olmadan kurucu bağlama, `$showtype` |
 | ATS006 | Datatype üzerinde `\| _ =>`, değişken veya `(_, _)` jokeri; yalnız tüm dalları int/char sabiti olan eşlemede izinli |
 | ATS007 | Boundary dosyaları dışında `%{ %}`; kernel kök hücre birimlerinde yalnız `#include`, `#define X 1`, `ANTH_*()` |
@@ -134,11 +134,12 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
 | ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer kendi modülünün aralık tipini ya da `I32` döner (`foundation/int_kinds.sats` kalktı). `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
+| ATS037 | `src/mem_array.hats` ve `src/mem.dats` dışında prelude'un `arrayptr_*` ayırma/bırakma çağrıları (tipli dizi `mem_array_*` ile yapılır) |
 | ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 
-**Modül başına sayaçlar (ATS024–ATS034, ATS036).** Yalnız `src/` sayılır (yorum ve dizeler
+**Modül başına sayaçlar (ATS024–ATS034, ATS036, ATS038, ATS039).** Yalnız `src/` sayılır (yorum ve dizeler
 boş); sayı modül başına (`ats_modules.module_of`: dizin, `private/`'ta kesilir) toplanır ve
 `ats_purity.toml`'da bugünkü değerinde dondurulur. Sayı tablonun üstündeyse kapı reddeder;
 altındaysa da tablo indirilene kadar reddeder, yani tablo hep ağaca eşittir ve yalnız iner.
@@ -160,14 +161,15 @@ sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
 | ATS032 | `plain_arith_calls` | İndeks düşüren `iadd`/`isub`/`imul`/`idiv`/`imod` |
 | ATS033 | `int_kind_uses` | kalkan `foundation/int_kinds.sats`'taki gibi düz `int` takma adlarının kullanımı (tablo boş; dosya geri gelirse sayar) |
 | ATS034 | `range_copies` | Aralığı C içinde denetlenen kopyalar: `buf_append_at`/`buf_copy_range`/`buf_move_within`/`buf_copy_to_ptr` |
-| ATS036 | `ignored_signals` | Gerekçesiz `val _ =`/`ignoret`, çalışma zamanı abort/daraltma çağrısı (`nat_ix`, `assert*`, `abort`, `exit`, `*_die`, `*_failed(`…), sabite eşlenen hata kurucusu (`XRejected => 0`); `src/airlock.*` hariç |
+| ATS036 | `ignored_signals` | Gerekçesiz `val _ =`/`ignoret`, çalışma zamanı abort/daraltma çağrısı (`nat_ix`, `assert*`, `abort`, `exit`, `*_die`…), sabite eşlenen hata kurucusu (`XRejected => 0`); `src/airlock.*` hariç |
+| ATS038 | `unannotated_effects` | Saf çekirdekte etki açıklaması olmayan `fun`/`fn` bildirimi (tablo boş) |
+| ATS039 | `plain_int_decls` | Bildirilen türlerde düz `int` ya da `I32`: parametre, dönüş, kayıt alanı, kurucu argümanı; C bağlamaları ve `src/airlock.*` hariç. Yerler: `--list-plain-int YOL` |
 
-**Etki açıklamaları (`:<>`).** Saf çekirdeğin fonksiyonları `:<>` taşır (zorunlu, dizin dizin
-kendi aşamasında; henüz sayan bir lint kuralı yok). Derleyici zorlar: `:<>` bir fonksiyon
+**Etki açıklamaları (`:<>`).** Saf çekirdeğin fonksiyonları `:<>` ya da etkilerini adıyla
+(`:<!wrt>` ...) taşır; ATS038 açıklamasız bildirimi reddeder. Derleyici zorlar: `:<>` bir fonksiyon
 açıklamasız ya da etkili bir fonksiyonu çağırırsa `some disallowed effects may be incurred`
-hatası verir. `src/foundation`'da `arith`, `budget` ve `nat_ix` açıklıdır; `airlock_int` (kimlik,
-denetimsiz) de `:<>`'dir. `checked_ix.hats`'ın daraltıcıları günlük yazdığı için açıklanamaz;
-son kullanıcıları kanıta geçince silinirler.
+hatası verir. `airlock_int` (kimlik, denetimsiz) de `:<>`'dir. `foundation/checked_ix.hats`'ta
+kalan tek daraltıcı `checked_or_neg1` günlük yazdığı için `:<1>`'dir.
 
 **ATS035 (tablo büyümesi, yalnız `--staged`):** `ats_purity.toml` ve `ingress.toml`'un
 index kopyası HEAD ile karşılaştırılır; yeni girdi, yeni liste elemanı, büyüyen sayı ya da
@@ -241,7 +243,7 @@ Kabuk yüzleri `os/diag.sats` (günlük yazma) ve `os/selftest_fixture.sats` (se
 fixture dizini) ham yüz değildir; M008 onları kabuğa ve adı yazılı etki dosyalarına
 kapatır. Bugün dışarıda kalan iki dosya (`ui_workspace/application/ui.dats`,
 `ui_workspace/common/ui_common.dats`) dondurulmuş tablodadır. Olay beklemek ve saymak `Ingress` ister (`ingress_wait`, `ingress_pending`).
-Saf C dize/sayı yardımcıları (`c_strlen_size` ve onu sınayıp `StrlenFits`/`StrlenTooLong` veren `strlen_of`, `cstr_is_empty`, `c_strcmp`, `c_str_byte`,
+Saf C dize/sayı yardımcıları (`c_strlen_size` ve onu sınayıp `StrlenFits`/`StrlenTooLong` veren `strlen_of`, `cstr_is_empty`, `cstr_same`, `cstr_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 
@@ -321,7 +323,10 @@ alarm beklenir, ayıklamak insanın işidir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
 bağlamasını clang AST'sindeki gerçek C bildirimiyle karşılaştırır. Şunlar hata
 sayılır: çözülemeyen sembol, parametre sayısı, tip sınıfı veya tamsayı genişliği
-farkı. Aynı genişlikte işaret farkı ve makro bağlamaları not olarak listelenir.
+farkı, izin listesinde (`[[c_macro_bindings]]`) olmayan makro bağlaması. Aynı
+genişlikte işaret farkı not olarak listelenir. `abst@ype T = $extype "tür"` ile
+bildirilen tür (`UniformLoc`) değerle geçtiği her yerde C'deki türle birebir aynı
+olmalıdır; tanınmayan tür de hatadır. Birim testleri `c_bindings_rules`'tur.
 C yalnızca üçüncü taraf (X11, GL), libc ve çekirdek sistem çağrıları için
 kullanılır; proje mantığı ATS2'dedir.
 `tools/lint/c_arith.py` (C-ARITH; CTest `c_arith`, birim testleri `c_arith_rules`) üretilmiş
@@ -381,7 +386,7 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   `src/mem_array.hats`'ı içe alır) ve `mem_live` sayımına girer. Bırakma, dizinin statik
   boyutundaki sayıyı ister; sahip kayıt bu sayıyı (`int(n)`) dizinin yanında tutar. Bayt sayısı
   taşan çarpım kurulmadan kabul edilir (`n` önce `SZ_MAX / sizeof` ile karşılaştırılır); eleman
-  sayısı tipte henüz sınırsızdır (`n <= SZ_MAX` bugün 42 çağıran birimi bozar). Prelude'un
+  sayısı da tipte sınırlıdır (`n <= SZ_MAX`). Prelude'un
   `arrayptr_make_*`/`arrayptr_free`/`array_ptr_alloc`/`array_ptr_free` çağrıları doğrudan
   kullanılmaz.
   `&Buf` tutan kod `buf_index_var(b)` ile değişkeni yerinde `BufN(n)` görünümüne
@@ -393,9 +398,8 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   şablon örneğiyle (`implement tab_at$work<>(...) = ...`) bir sekmeye yerinde,
   ayırmasız ve kuyruk özyinelemeli olarak işlem uygular. Not: yerel şablon
   örnekleri doğrusal (`!Buf`) değer yakalayamaz.
-- **Sonlanma primitifleri:** Tükenmiş yakıt yardımcıları sıradan ATS
-  fonksiyonlarıdır (`fun X_fuel_exhausted(...): T = anth_die_box()`). C'ye bağlı tek bildirim
-  `airlock.sats` içindeki `anth_die_void/int/bool/box` ailesidir.
+- **Sonlanma primitifleri:** Süreci durduran C'ye bağlı tek bildirim
+  `airlock.sats` içindeki `anth_die_void/int/box` ailesidir (ATS008).
 - **Kilitsiz yeniden deneme:** CAS döngüleri (`remote_push`, `job_claim_at`)
   `CAS_RETRY_LIMIT` çekişme sınırıyla kesilir (sonlanma yakıtı ya da kanıt
   değil; sayı diğer iş parçacıklarına bağlıdır). Art arda o kadar başarısız CAS, protokolün
@@ -447,13 +451,14 @@ ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
   grupları sahibinin çeviri birimine aittir; bağımsız bağlanan modüller değildir.
 - Kaynak taşındığında ATS yüklemeleri, C başlıkları, CMake grupları, araçlar,
   negatif derleme testleri ve belge bağlantıları birlikte güncellenir.
-- `!Buf` ödünç verir; `Buf` tüketen arayüz sahipliği aktarır. `buf_get32`/`buf_set32`
-  kelime indeksi, `buf_len`/`buf_ensure` bayt indeksi alır. `buf_zero` uzunluğu
-  sıfırlar; önce `buf_zero`, sonra `buf_set_len` çağrılır.
+- `!Buf` ödünç verir; `Buf` tüketen arayüz sahipliği aktarır. `bufn_get32`/`bufn_set32`
+  kelime indeksi, `bufn_get`/`bufn_set` bayt indeksi alır; `buf_len`/`buf_ensure` bayt
+  sayar. `buf_zero` uzunluğu sıfırlar; önce `buf_zero`, sonra uzunluk verilir
+  (`bufn_set_len`, `buf_extend`).
 - Katlama görünürlüğü görsel izdüşümden önce eşzamanlı güncellenir; satır/AST
   eşleştirmelerinde $O(L+N)$ monotonik imleç veya ikili arama kullanılır.
-- Katlama bölgesi sıralaması 32 bit sahip anahtarında kararlı dört geçişli radix
-  sıralamadır ($O(R)$).
+- Katlama bölgesi sıralaması sahip satırına göre kararlı, aşağıdan yukarı birleştirme
+  sıralamasıdır ($O(R \log R)$).
 - **Derleme Bayrakları:** `-Wall -Wextra -Wshadow -pedantic` zorunludur;
   `-Werror` ve varsayılan `ASan` (GLX bağlam uyumsuzluğu nedeniyle) üretim
   derlemesinde kapalıdır, CPU testleri `ANTHRACITE_SANITIZERS=ON` ile ayrıca
@@ -486,8 +491,7 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
 ## 4. Test kapısı ve belge eşlemesi
 
 - `check-build` bütün yürütücüleri derler, `check` ardından CTest'i çalıştırır.
-- Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`, i3'te
-  3. çalışma alanı), ekran görüntüsü turları `:6.0` ve `:7.0`'da koşar; kullanıcının masaüstü
+- Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`), ekran görüntüsü turları `:6.0` ve `:7.0`'da koşar; kullanıcının masaüstü
   `:0`'da asla koşmaz. Sonlu durum matrislerini tamamen
   tarayın; parametreli/büyük uzaylarda sınır, özellik, uyumluluk ve negatif
   tip testlerini birleştirin.
@@ -496,7 +500,7 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   yapılandırmasını korur.
 - `mem_live` yalnız proje sayacına kaydedilmiş tahsisleri ölçer: `Buf` yükü ve `mem` yüzünden
   ayrılan tipli diziler (`mem_array_*`, `src/mem_array.hats`); X11/GPU/stb tahsisleri ve kutulu
-  ATS kurucuları dışındadır. `live=10340218` Release `--selftest` bütçe satırında (`DISPLAY=:7.0`, tipli diziler
+  ATS kurucuları dışındadır. `live=10904134` Release `--selftest` bütçe satırında (`DISPLAY=:7.0`, tipli diziler
   sayılırken) gözlenen referanstır.
 - Bulunan eski davranış hatalarını [hata listesine](olasi_hatalar.md) kanıt ve
   yeniden üretmeyle yazın. Belgelerde bulunmayan API'ler uygulanmış gibi
@@ -553,7 +557,8 @@ cd build-tsan && ctest -L tsan --output-on-failure
 Etiketli testler: `arena_contracts`, `kernel_stress_{pool,ring,arena,stats}`
 (`tests/runtime/kernel_stress_contracts.c`: havuz başlatma yarışı, dolu sonuç
 halkası, arena başlatma ve iş parçacığı devri, istatistik satırları),
-`closed_tab_contracts`, `parallel_wrap_contracts`, `parallel_search_contracts`.
+`closed_tab_contracts`, `opt_spec_table`, `edit_wrap_contracts`, `caret_follow_contracts`,
+`parallel_wrap_contracts`, `parallel_search_contracts`.
 Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme değişmez.
 
 ## 5. Dürüst Sınırlar (Kanıtlanamayanlar)
@@ -589,8 +594,9 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   `arith_contracts` (uç değerler, UBSan), `arith_{add,div,mul,plain}_type_error`.
 - **Kanıtlanamayanların listesi:** `tools/lint/tcb.toml` (derleyici ve prelude, C `int`
   genişliği, küçük-endian konak (`little_endian_host`: `bufn_get32` yerel yükler, `bufn_set32` ve tablolar küçük-endian), gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).
-- **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumu derleyici tarafından
-  denetlenmez; imza eşlemesi ve tip testleriyle korunur.
+- **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumunu derleyici denetlemez;
+  parametre sayısını, tür sınıfını ve genişliği `c_bindings` karşılaştırır. İmzadaki
+  aralık ve etki bilgisi C tarafında kanıtlanmaz.
 - **Çalışma zamanı çekirdeğinin C sınırı (tek adaptör başlığı):** Ayırıcı
   (`core_runtime/kernel/arena.dats`), işçi havuzu (`kernel/workers.dats`) ve
   iş parçacığı başına sayaçlar (`kernel/thread_stats.dats`) ATS2'dir. Release
@@ -604,7 +610,8 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
     `perf_event_open`, `clock_gettime`);
   - kutu aktarımı: bir ATS kutusu (iş, sonuç) halkaya işaretçi olarak girer ve
     aynı tipte çıkar (`anth_k_submit_box` / `anth_k_take_box`);
-  - bağlantı için zayıf (`weak`) özdeşlik varsayılanları ve sözdizimsel olarak
+  - bağlantı için zayıf (`weak`) varsayılanlar (işçi kancası bağlı değilken iş koşarsa
+    `event=worker_run status=failed` ile durur) ve sözdizimsel olarak
     gereken `pthread_attr`/`perf_event_attr` doldurma.
 
   Her indeks (iş parçacığı satırı, işçi, halka, yuva, CPU, segment, sayfa,
@@ -626,11 +633,10 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   bitmap yedeği silindi. Metin yalnız native motorla çizilir; native oturumu
   olmayan bir Font ile metin çizmek sözleşme ihlalidir
   (`event=font_text status=failed`). Vault yolu çözümü ATS2'dedir
-  (`os/vault_path`). Kalan eski C: `fs.cats` döngüleri ve tanılama halkası. Geliştirici aracı
+  (`os/vault_path`). Kalan eski C döngüleri `fs.cats`'tedir. Geliştirici aracı
   `perf_sampler.c` yalnızca `-DANTHRACITE_PROFILER=ON` ile derlenir (Release'te
-  kapalı). Bu dosyalar saflık kapısında dondurulmuştur: ATS'ye tek girişleri
-  `data_font/legacy/arabic.sats` gibi boundary bildirimleridir ve döngü sayıları
-  yalnız azalabilir (`[legacy_c_loops]`).
+  kapalı). Bu dosyalar saflık kapısında dondurulmuştur: döngü sayıları yalnız
+  azalabilir (`[legacy_c_loops]`).
 - **Sonlanma değil, canlılık:** `[[nonterminating]]` listesindeki fonksiyonlar
   bilerek sonlanmaz (işçi döngüsü) veya başka bir iş parçacığının ilerlemesini
   bekler (başlatma beklemeleri, dolu sonuç halkası). ATS2 yalnız sonlanmayı
@@ -653,7 +659,6 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
 
 ### Dallar
 
-- **Ana geliştirme dalı:** `ats2-purity-gate`.
-- **Saklanan deneme dalları:** `f5-gpos-cov7`, `f5-cov7b`, `wave8-cov`, `wave8-perf`, `wave8b`.
-- **Kullanıcı dalları:** `v2`, `ats2-kernel-parallel`, `dev/elegant-antonelli-eb426a`.
+- **Ana geliştirme dalı:** `master`.
+- **Uzak depodaki eski dallar:** `v2`, `ats2-kernel-parallel`.
 - `.claude/worktrees/` altındaki günlük dosyaları geliştirme için tutulur ve git'e girmez.

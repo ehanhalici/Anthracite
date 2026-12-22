@@ -14,14 +14,15 @@ bellek tükenmesindeki gibi durur. Parametre tipleri (`bufn_make`, `bufn_reserve
 
 ## Birimler ve erişim
 
-`buf_get`/`buf_set` bayt indeksi, `buf_get32`/`buf_set32` 32 bit kelime indeksi
-alır. Kelime i, bayt `WORD32_BYTES*i` konumundadır. K alanlı kayıtta N'inci
+`bufn_get`/`bufn_set` bayt indeksi, `bufn_get32`/`bufn_set32` 32 bit kelime indeksi
+alır; indeksin kapasite içinde olduğu tipte kanıtlanır. Kelime i, bayt `WORD32_BYTES*i` konumundadır. K alanlı kayıtta N'inci
 kaydın F alanı kelime `N*K+F` olur. [Ortak birimler](../src/foundation/units.hats)
 statik ifadelerde de kullanılan temsil sabitlerini tanımlar.
 
-Kelime erişiminde negatif indeks ve kelimeden küçük kapasite reddedilir;
-çarpımdan önce `i <= (capacity-WORD32_BYTES)/WORD32_BYTES` kontrolü yapılır.
-ATS ve C ABI sarmalayıcıları aynı taşmasız reddetme politikasını kullanır.
+C ABI kelime sarmalayıcıları (`mem.cats`) indeksi ayrıca sınar: negatif indeks ve
+kelimeden küçük kapasite reddedilir, çarpımdan önce
+`i <= (capacity-ANTH_WORD_BYTES)/ANTH_WORD_BYTES` kontrolü yapılır. Kanıtlı ATS
+çağrısı için bu ret ulaşılamaz.
 `word_boundary_contracts` bunu `-fno-wrapv` ve UBSan altında sınar.
 Kanıtlı aralık kopyaları (`bufn_copy`, `bufn_move`, `buf_append_range`) kaynak ve hedef
 aralığını tipte ister (`o + k <= kapasite`, `BufN(n)` üzerinde): çalışma zamanı aralık
@@ -32,19 +33,20 @@ sözleşme testinin içinde (`tests/memory/buf_append_at_contracts.dats`), kanı
 üzerine yazılı olarak durur.
 `copy_boundary_contracts` C ABI sınırını UBSan ve aralık matrisiyle sınar.
 
-Mevcut erişim yordamları kapasite dışındaki bazı okumalar için sıfır döndürür,
-bazı yazmaları yok sayar. Sessiz varsayımlarla iş mantığı kurulmaz; arayüzün
-gerçek denetim politikası kaynak üzerinden değerlendirilir.
+Dinamik ofsetli `buf_get`/`buf_set` ailesi yoktur. Konumu tipte bilinmeyen okuma
+tarama ilkelleriyle yapılır; `buf_peek` uzunluk dışında `~1` döndürür ve bu dönüş
+tipinde yazılıdır. C ABI sarmalayıcıları aralık dışında sıfır döndürür ya da yazmaz.
 
 `buf_zero` kapasiteyi sıfırlar ve mantıksal uzunluğu sıfıra çeker. Geçerli
-sıfırlanmış kayıt için `buf_ensure`, `buf_zero`, `buf_set_len` sırası kullanılır.
+sıfırlanmış kayıt için `buf_ensure`, `buf_zero`, ardından uzunluk (`bufn_set_len` ya
+da `buf_extend`) sırası kullanılır.
 `!Buf` ödünçtür; `Buf` alan tüketici sahipliği devralır ve bırakır veya aktarır.
 
 ## Airlock ve sonlanma
 
-[airlock.sats](../src/airlock.sats) `airlock_pos` ve `airlock_i32` imzalarını sunar
-(`airlock_nat` silindi: doğal sayı çalışma zamanında daraltılmaz, indeks taşınır ya da
-`Option` döndüren bir ayrıştırıcıdan geçer); indeks denetimi kapısı (`airlock_below`/`airlock_word`/`airlock_span`) yoktur, her indeks tiple kanıtlanır.
+[airlock.sats](../src/airlock.sats) `airlock_pos` ve `airlock_i32` imzalarını sunar.
+Doğal sayı çalışma zamanında daraltılmaz ve indeks denetimi kapısı yoktur: indeks tiple
+kanıtlanır ya da dış değer `node_ix`/`text_ix` gibi `Option` döndüren bir ayrıştırıcıdan geçer.
 [C sınırı](../src/airlock.cats) çalışma zamanı denetimini yapar. Özyineleme yakıtı
 yoktur; azalan metrik sonlanmayı doğrular. Dış verinin kendi ölçüsü olmayan yürüyüşleri
 (döngü kurabilen ofset zinciri, sınırsız iç içelik) tek yerden,
@@ -67,8 +69,7 @@ ihlallerini kontrol eder.
 ayırma `n * sizeof(eleman)` baytı ayıran iş parçacığına yazar, bırakma aynı baytı geri alır.
 Bayt sayısı taşan bir çarpım kurulmadan kabul edilir: `n` önce `SZ_MAX / sizeof(eleman)` ile
 karşılaştırılır, alınan çarpım en çok `SZ_MAX`'tır (her `n` ve eleman boyu için işaretsiz
-sarma yok). Eleman sayısının kendisi tipte henüz sınırlı değildir: `n <= SZ_MAX` istemek bugün
-42 çağıran birimi bozar; çağıranlar tiplendikçe sıkılaşır.
+sarma yok). Eleman sayısının kendisi de tipte sınırlıdır (`n <= SZ_MAX`).
 Bırakma dizinin kendi statik boyutundaki sayıyı ister; dizi doğrusal olduğundan bırakmayı
 unutan kod derlenmez (`mem_array_leak_type_error`). Sayım `mem_array_contracts` ile sınanır;
 `mem_capacity_abort` `SZ_MAX`'ı aşan isteğin durdurulduğunu gösterir. C çalışma
