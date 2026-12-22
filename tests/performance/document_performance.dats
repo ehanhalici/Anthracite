@@ -503,7 +503,7 @@ end
 
 fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
     if ilt(line + 1, doc_nlines(d)) then
-        doc_line_start(d, line + 1)
+        doc_line_start(d, doc_line_ix(d, line + 1))
     else
         doc_text_len(d)
 
@@ -511,7 +511,8 @@ fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
 fun long_line_from{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int): int =
     if left = 0 then
         line
-    else if igt(line_end(d, line) - doc_line_start(d, line), TYPE_LINE_MIN_BYTES) then
+    else if igt(line_end(d, line) - doc_line_start(d, doc_line_ix(d, line)), TYPE_LINE_MIN_BYTES)
+    then
         line
     else
         long_line_from(left - 1, d, line + 1)
@@ -561,7 +562,7 @@ fun type_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
     val n = doc_nlines(d)
     val line = long_line_from(n, d, n / 2)
     val () = doc_set_cursor_active(d, On)
-    val () = doc_set_caret_move(d, doc_line_start(d, line) + TYPE_CARET_COLUMN)
+    val () = doc_set_caret_move(d, doc_line_start(d, doc_line_ix(d, line)) + TYPE_CARET_COLUMN)
 in
     (* clamp: a caret line within a third of a page of the top scrolls to the top (offset 0) *)
     min(scroll_range(d), max(0, test_line_y(d, line) - (view_height() / 3)))

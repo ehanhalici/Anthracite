@@ -8,7 +8,6 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/layout_inline.sats"
-#include "data_ast/layout/layout_gate.hats"
 
 macdef CHAR_TAB = 9
 macdef CHAR_LF = 10
@@ -30,7 +29,7 @@ macdef CHAR_LOWER_X = 120
 (* The walks below stay inside [0, l) with l <= t (the text length): every position is a
    proven index of the text, every step moves it forward, and the measure l - p is the bytes
    left. The limit l is the line end cut to the text (the bytes past it are not there). *)
-fn is_digit(c: int):<> bool = c >= CHAR_ZERO andalso c <= CHAR_NINE
+fn is_digit(c: DocByte):<> bool = c >= CHAR_ZERO andalso c <= CHAR_NINE
 
 (* The first position at or after p holding no digit, or l. *)
 fun skip_digits{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
@@ -99,7 +98,7 @@ fn ordered_gap{n,t,q,l:nat | q <= l; l <= t; l <= SZ_MAX}(
 fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     d: !DocOf(n, t),
     p: int(p),
-    ns: int,
+    ns: DocPos,
     l: int(l)
 ):<!ntm> [q:nat | p <= q; q <= l] int(q) =
     if p >= l then
@@ -131,7 +130,7 @@ fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
         end
     end
 
-fn is_text_byte(c: int):<> bool =
+fn is_text_byte(c: DocByte):<> bool =
     not(c = CHAR_SPACE orelse c = CHAR_TAB orelse c = CHAR_LF orelse c = CHAR_CR)
 
 (* Is there non-whitespace source in [p, l)? *)
@@ -152,34 +151,27 @@ fun scan_text{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
 fun has_text{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     d: !DocOf(n, t),
     p: int(p),
-    ns: int,
-    ne: int,
+    ns: DocPos,
+    ne: DocPos,
     l: int(l)
 ):<!ntm> bool =
     if p >= l then
         false
-    else if p >= ns andalso p < ne then let
-        val q = index_below(l + 1, ne)
-    in
-        if q >= 0 then scan_text(d, q, l) else false
-    end else if is_text_byte(doc_byte_at(d, p)) then
+    else if p >= ns andalso p < ne then
+        (if ne <= l then scan_text(d, ne, l) else false)
+    else if is_text_byte(doc_byte_at(d, p)) then
         true
     else
         has_text(d, p + 1, ns, ne, l)
 
-(* The limit of the walk: the line end cut to [0, t]. *)
-fn walk_limit{t:nat | t <= SZ_MAX}(t: int(t), en: int):<> [l:nat | l <= t; l <= SZ_MAX] int(l) = let
-    val g = index_below(t + 1, en)
-in
-    if g >= 0 then g else if en < 0 then 0 else t
-end
-
 implement embed_is_inline(d, st, en, ns, ne) = let
-    val l = walk_limit(doc_text_len(d), en)
-    val p = index_below(l + 1, st)
+    prval () = doc_bounds(d)
+    val t = doc_text_len(d)
+    (* the limit of the walk: the line end cut to the text *)
+    val l = min(t, en)
 in
-    if p >= 0 then
-        has_text(d, prefix_end(d, p, ns, l), ns, ne, l)
+    if st <= l then
+        has_text(d, prefix_end(d, st, ns, l), ns, ne, l)
     else
         false
 end

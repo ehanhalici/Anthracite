@@ -345,7 +345,7 @@ fn delim_align{n,t:nat}(d: !DocOf(n, t), s: DocPos, e: DocPos, col: int):<1> int
         )
     | @{found = false, at = _} => 0
 
-fn cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: int):<1> bool = let
+fn cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: DocPos):<1> bool = let
     val line = doc_line_of(d, st)
 in
     ige(line, key.rawStart) andalso ile(line, key.rawFinish)
@@ -916,7 +916,7 @@ fn callout_prefix_at{n,t:nat}{s:nat | s <= t}(
     mask: &Buf >> _,
     p_k: NodeKind,
     s: int(s),
-    line: int
+    line: DocLine
 ):<1> void =
     if is_kind(p_k, KCallout) then let
         val ls = doc_line_start(d, line)
@@ -937,7 +937,7 @@ fn callout_prefix_past{n,t:nat}(
     mask: &Buf >> _,
     p_k: NodeKind,
     st: I32,
-    line: int
+    line: DocLine
 ):<1> void =
     if not(is_kind(p_k, KCallout) andalso ige(st, 0)) then
         ()
@@ -1090,7 +1090,7 @@ fn apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
     i: int(i),
     st: DocPos,
     en: DocPos,
-    line: int
+    line: DocLine
 ):<1> void = let
     val k = doc_node_kind_at(d, i)
     val p_k = parent_kind_of(d, i)
@@ -1110,7 +1110,7 @@ fn apply_node_mask{n,t:nat}{i:nat | i < n}(
     key: &VisualKey,
     mask: &Buf >> _,
     i: int(i),
-    line: int
+    line: DocLine
 ):<1> void = let
     val st = doc_node_start_at(d, i)
     val en = doc_node_end_at(d, i)
@@ -1136,7 +1136,7 @@ fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     key: &VisualKey,
     mask: &Buf >> _,
     i: int(i),
-    line: int
+    line: DocLine
 ):<1> void =
     if i >= n then
         ()

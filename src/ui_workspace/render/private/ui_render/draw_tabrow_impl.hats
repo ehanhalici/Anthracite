@@ -424,7 +424,7 @@ in
             in
                 row.y
             end else
-                doc_line_top(doc, line)
+                doc_line_top(doc, doc_line_ix(doc, line))
         ): DocY
         val centered =
             target_y + llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2))
@@ -616,12 +616,12 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     line: int
 ):<1> WindowH =
     if i >= nn then
-        docpx_height(doc_line_extent(d, line))
+        docpx_height(doc_line_extent(d, doc_line_ix(d, line)))
     else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
-        docpx_height(doc_line_extent(d, line))
+        docpx_height(doc_line_extent(d, doc_line_ix(d, line)))
     else let
         prval () = doc_bounds(d)
-        val below = docpx_offset(doc_node_top_at(d, i), doc_line_top(d, line))
+        val below = docpx_offset(doc_node_top_at(d, i), doc_line_top(d, doc_line_ix(d, line)))
     in
         if below <= 0 then
             line_text_height(d, i + 1, nn, line)

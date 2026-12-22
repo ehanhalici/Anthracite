@@ -211,10 +211,11 @@ in
         pad
 end
 
-implement doc_raw_lines(d, is_read) =
-    if ieq(is_read, 1) orelse not(doc_cursor_active(d)) then
+implement doc_raw_lines(d, read) =
+    if is_on(read) orelse not(doc_cursor_active(d)) then
         @(~1, ~2)
     else let
+        prval () = doc_bounds(d)
         val c = doc_caret(d)
         val a = doc_anchor(d)
         val l0 = doc_line_of(d, min(c, a))
@@ -223,10 +224,10 @@ implement doc_raw_lines(d, is_read) =
         @(l0, l1)
     end
 
-implement doc_line_is_preview(d, is_read, line) = let
-    val @(l0, l1) = doc_raw_lines(d, is_read)
+implement doc_line_is_preview(d, read, line) = let
+    val @(l0, l1) = doc_raw_lines(d, read)
 in
-    ilt(line, l0) orelse igt(line, l1)
+    line < l0 orelse line > l1
 end
 
 fun find_line_heading_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
@@ -276,20 +277,21 @@ implement doc_line_heading_kind(d, line) = let
 in
     if n <= 0 then
         KNone
-    else
-        case+ node_ix(nlines, line) of
-        | @{found = false, at = _} => KNone
-        | @{found = true, at = k} => let
-                val st = doc_line_start(d, k)
-                val en =
-                    if arith_add(k, 1) < nlines then
-                        doc_line_start(d, arith_add(k, 1))
-                    else
-                        doc_text_len(d)
-                val i0 = find_line_first_node(d, 0, n, st)
-            in
-                find_line_heading_scan(d, i0, n, st, en)
-            end
+    else if line >= nlines then
+        KNone
+    else let
+        prval () = doc_bounds(d)
+        val st = doc_line_start(d, line)
+        val en = (
+            if line + 1 < nlines then
+                doc_line_start(d, line + 1)
+            else
+                doc_text_len(d)
+        ): DocPos
+        val i0 = find_line_first_node(d, 0, n, st)
+    in
+        find_line_heading_scan(d, i0, n, st, en)
+    end
 end
 
 primplement doc_bounds(d) =
@@ -387,7 +389,8 @@ end
 implement doc_node_extent_at(d, i) =
     case+ d of
     | @DOC(s) => let
-            val h = layout_node_extent(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+            prval () = nodes_bounds(s.nodes)
+            val h = layout_node_extent(s.lay, i, lines_held(s.lines))
         in
             fold@(d);
             h
@@ -396,7 +399,8 @@ implement doc_node_extent_at(d, i) =
 implement doc_node_top_at(d, i) =
     case+ d of
     | @DOC(s) => let
-            val y = layout_node_top(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+            prval () = nodes_bounds(s.nodes)
+            val y = layout_node_top(s.lay, i, lines_held(s.lines))
         in
             fold@(d);
             y
@@ -414,6 +418,7 @@ in
 end
 
 implement doc_layout_store_node_extent(d, i, height) = let
+    prval () = doc_bounds(d)
     val line_count = d_nlines(d)
     val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
 in
@@ -426,6 +431,7 @@ in
 end
 
 implement doc_layout_store_node_top(d, i, y) = let
+    prval () = doc_bounds(d)
     val line_count = d_nlines(d)
     val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
 in

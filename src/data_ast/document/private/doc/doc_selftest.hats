@@ -86,7 +86,7 @@ fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int):<1> [r:int | r >= ~1
 
 implement doc_line_node_foldable(d, line) = line_node_foldable(d, line)
 
-fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int):<1> void = let
+fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: DocLineCount):<1> void = let
     val st = doc_line_start(d, line)
     val step = doc_line_extent(d, line)
     val ni = line_node_foldable(d, line)
@@ -113,7 +113,7 @@ fun dump_lines_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>
     end else
         ()
 
-fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: [l:nat | l <= DOC_LINE_MAX] int(l)):<1> void =
+fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: DocLine):<1> void =
     case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
     | @{found = false, at = _} => ()
     | @{found = true, at = ni} => let

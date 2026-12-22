@@ -319,7 +319,7 @@ fn prepare_layout_geometry{nD1,tD1:nat}(
         visual_layout_prepare_band(f, r, d, colw, viewmode, lh, scope_viewport(c))
     else let
         val () = visual_layout_prepare(f, r, d, colw, viewmode)
-        val is_read = (if is_view_read(viewmode) then 1 else 0)
+        val is_read = (if is_view_read(viewmode) then On else Off)
     in
         doc_layout_clocked(f, d, lh, is_read, colw)
     end

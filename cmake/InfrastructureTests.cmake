@@ -114,6 +114,7 @@ add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/flag_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/layout_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/ix_store_dats.c")
 anthracite_contract_test(editor_fsm_contracts tests/workspace/editor_fsm_contracts.dats

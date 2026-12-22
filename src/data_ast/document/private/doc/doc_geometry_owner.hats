@@ -163,8 +163,11 @@ implement doc_parse_generation(d) =
             generation
         end
 
-implement doc_get_wrap(d) = let
-    val wrap = doc_layout_cached_wrap(d)
-in
-    if wrap > 0 then wrap else 80
-end
+implement doc_get_wrap(d) =
+    case+ d of
+    | @DOC(s) => let
+            val wrap = layout_wrap(s.lay)
+        in
+            fold@(d);
+            wrap
+        end

@@ -233,7 +233,7 @@ fn work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope):<1> DocView
     if ilt(scope.anchorLine, 0) then
         scope.scroll
     else
-        doc_line_top(d, scope.anchorLine) + scope.scroll
+        doc_line_top(d, doc_line_ix(d, scope.anchorLine)) + scope.scroll
 
 fn work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),

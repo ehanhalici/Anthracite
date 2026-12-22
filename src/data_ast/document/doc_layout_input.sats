@@ -14,7 +14,7 @@ fun doc_layout_ast_prepare_lines{nD1,tD1:nat}(
 (* The stores of the layout, in document coordinates. *)
 fun doc_layout_store_line_px{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: DocLine,
     y: DocPx,
     step: DocPx
 ):<1> void

@@ -20,6 +20,7 @@
 #include "common.hats"
 staload "foundation/pixel.sats"
 staload "mem.sats"
+staload "flag.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
 staload "os/fs.sats"
@@ -186,10 +187,10 @@ fun mode_name(mode: ViewMode): string =
     | ViewRead() => "read"
     | ViewEdit() => "edit"
 
-fun is_read(mode: ViewMode): int =
+fun is_read(mode: ViewMode): Toggle =
     case+ mode of
-    | ViewRead() => 1
-    | ViewEdit() => 0
+    | ViewRead() => On
+    | ViewEdit() => Off
 
 fun layout_full{nD1,tD1:nat}(
     f: !Font,
@@ -197,7 +198,7 @@ fun layout_full{nD1,tD1:nat}(
     lh: PxSumNat,
     mode: ViewMode
 ): void = let
-    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
+    val () = doc_layout_cache_drop(d)
     val height = doc_layout_mode(f, d, lh, is_read(mode), WIDTH_PIXELS)
 in (* height: compared through the node bottoms *)
     seen_int(height)

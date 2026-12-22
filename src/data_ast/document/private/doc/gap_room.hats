@@ -30,21 +30,14 @@ fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)
             end
         end
 
-(* The start of line i. A line that is not in the table (i < 0 or i >= the line
-   count, which is the table's logical length / 4) has no start: 0, as the
-   interface documents. The word is read under 4*i + 4 <= the logical length,
-   which the owner type bounds by the capacity. *)
-fun line_word_in{c:nat}(lines: !BufN(c), i: int):<1> Sz = let
-    val m = bufn_len(lines)
-    val [k:int] k = airlock_int(i)
-in
-    if k < 0 then
-        0
-    else if k < m / 4 then
-        stored_size("line_start", bufn_get32(lines, k))
+(* The start of line i. A line past the table (i >= the line count, which is the table's logical
+   length / 4) has no start: 0, as the interface documents. The word is read under 4*i + 4 <= the
+   logical length, which the owner type bounds by the capacity. *)
+fun line_word_in{c:nat}(lines: !BufN(c), i: Nat):<1> Sz =
+    if i < bufn_len(lines) / 4 then
+        stored_size("line_start", bufn_get32(lines, i))
     else
         0
-end
 
 implement doc_line_start(d, i) =
     case+ d of
@@ -57,13 +50,23 @@ implement doc_line_start(d, i) =
             v
         end
 
+(* The lines of the table: four bytes a line start, in a Buf (at most SZ_MAX bytes). *)
+fn lines_held(lines: !Buf):<> DocLineCount = buf_len(lines) / 4
+
+implement doc_line_ix(d, line) = let
+    val n = d_nlines(d)
+in
+    case+ node_ix(n, line) of
+    | @{found = true, at = l} => l
+    | @{found = false, at = _} => n
+end
+
 implement doc_layout_store_line_px(d, line, y, step) = let
     val () = ensure_layout_capacity(d, layout_line_need(line))
-    val nl = d_nlines(d)
 in
     case+ d of
     | @DOC(s) => let
-            val () = layout_line_store(s.lay, line, y, step, nl)
+            val () = layout_line_store(s.lay, line, y, step)
         in
             fold@(d)
         end
@@ -72,7 +75,12 @@ end
 implement doc_line_top(d, i) =
     case+ d of
     | @DOC(s) => let
-            val v = layout_line_top(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+            val v = (
+                if i < lines_held(s.lines) then
+                    layout_line_top(s.lay, i)
+                else
+                    0LL
+            ): DocPx
         in
             fold@(d);
             v
@@ -81,7 +89,12 @@ implement doc_line_top(d, i) =
 implement doc_line_extent(d, i) =
     case+ d of
     | @DOC(s) => let
-            val v = layout_line_extent(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+            val v = (
+                if i < lines_held(s.lines) then
+                    layout_line_extent(s.lay, i)
+                else
+                    0LL
+            ): DocPx
         in
             fold@(d);
             v
@@ -239,13 +252,13 @@ fun line_forward{nD1,tD1:nat}{l,nl:nat | l < nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     d: !DocOf(nD1, tD1),
     n: int(nl),
     line: int(l),
-    off: int
+    off: DocPos
 ):<1> [r:nat | r < nl] int(r) = let
     val next = arith_add(line, 1)
 in
     if next >= n then
         line
-    else if igt(doc_line_start(d, next), off) then
+    else if doc_line_start(d, next) > off then
         line
     else
         line_forward(d, n, next, off)
@@ -253,20 +266,17 @@ end
 
 implement doc_line_from(d, line, off) = let
     val n = d_nlines(d)
-    val [l:int] l = airlock_int(line)
 in
     if n <= 1 then
         0
-    else if ile(off, 0) then
+    else if off = 0 then
         0
-    else if l < 0 then
+    else if line >= n then
         doc_line_of(d, off)
-    else if l >= n then
-        doc_line_of(d, off)
-    else if igt(doc_line_start(d, l), off) then
+    else if doc_line_start(d, line) > off then
         doc_line_of(d, off)
     else
-        line_forward(d, n, l, off)
+        line_forward(d, n, line, off)
 end
 
 fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: DocLine, off: int):<1> void =

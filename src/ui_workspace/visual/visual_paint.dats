@@ -196,7 +196,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
             else let
                 (* a hidden line (no height) or a row outside the view paints nothing *)
                 val width = (
-                    if doc_line_extent(d, row.line) <= 0LL
+                    if doc_line_extent(d, doc_line_ix(d, row.line)) <= 0LL
                         orelse below + row.height < 0
                         orelse igt(below, place.h)
                     then

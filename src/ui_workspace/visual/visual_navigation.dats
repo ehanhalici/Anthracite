@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+staload "flag.sats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -81,7 +82,7 @@ in
             (* lines shaped: the move only needs the rows to exist, not how many were shaped *)
             val () = seen_int(visual_layout_wrap_range(f, r, d, k.width, mode, near))
             val height =
-                doc_layout_clocked(f, d, lh, if is_view_read(mode) then 1 else 0, k.width + 80)
+                doc_layout_clocked(f, d, lh, if is_view_read(mode) then On else Off, k.width + 80)
         in
             true
         end

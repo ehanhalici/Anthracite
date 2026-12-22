@@ -685,7 +685,11 @@ in
     max(1, min(96, product / den))
 end
 
-fn line_row_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey, line: int):<1> RowStyle = let
+fn line_row_style{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    key: VisualKey,
+    line: DocLine
+):<1> RowStyle = let
     val prev = ilt(line, key.rawStart) orelse igt(line, key.rawFinish)
     val hk =
         if prev then
@@ -889,11 +893,14 @@ in
 end
 
 (* No line shaped: first > last. *)
-fn no_lines():<> VisualWrapped = let
-    val z: [c:nat] int(c) = 0
-in
-    @{count = z, first = 0, last = ~1}
-end
+(* The first shaped line once `line` is shaped too: `line` itself when it is the first. *)
+fn first_shaped{c,l:nat}{f:int | c == 0 || (0 <= f && f <= l)}(
+    count: int(c),
+    first: int(f),
+    line: int(l)
+):<> [r:nat | r <= l] int(r) = if count = 0 then line else first
+
+fn no_lines():<> VisualWrappedOf(0, 0, ~1) = @{count = 0, first = 0, last = ~1}
 
 (* No row could be stored (the row table is full, or a line lies outside the projection map): the
    lines left get no rows (their line records are closed on the current row count), and the event is
@@ -1489,6 +1496,7 @@ fun splice
     {nD1,tD1:nat}
     {N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX}
     {s,o:nat | 40 * o <= s; s <= SZ_MAX}
+    {f,e:int | c == 0 || (0 <= f && f <= e && e < N - l)}
     .<l>.
 (
     left: int(l),
@@ -1506,8 +1514,8 @@ fun splice
     cur: &int >> _,
     scratch: &Buf >> _,
     count: int(c),
-    first: int,
-    last: int,
+    first: int(f),
+    last: int(e),
     full: bool
 ):<1> VisualWrapped =
     if left = 0 then let
@@ -1547,7 +1555,7 @@ fun splice
                 cur,
                 scratch,
                 count + 1,
-                if count = 0 then line else first,
+                first_shaped(count, first, line),
                 line,
                 full_next
             )
@@ -2122,6 +2130,7 @@ end
 fun apply_lines
     {N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX}
     {s,o:nat | 40 * o <= s; s <= SZ_MAX}
+    {f,e:int | c == 0 || (0 <= f && f <= e && e < N - l)}
     .<l>.
 (
     left: int(l),
@@ -2134,8 +2143,8 @@ fun apply_lines
     old_n: int(o),
     shaped: !VisualShaped,
     count: int(c),
-    first: int,
-    last: int
+    first: int(f),
+    last: int(e)
 ):<1> VisualWrapped =
     if left = 0 then let
         val () = close_lines(rows, nlines)
@@ -2161,7 +2170,7 @@ fun apply_lines
                 old_n,
                 shaped,
                 count + 1,
-                if count = 0 then line else first,
+                first_shaped(count, first, line),
                 line
             )
         end else let

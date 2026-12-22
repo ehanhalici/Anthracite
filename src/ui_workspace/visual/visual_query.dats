@@ -43,7 +43,8 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     end
 
 implement visual_row_top(d, row) =
-    doc_line_top(d, row.line) + (llint_of_int(row.top) + docpx_rows(row.ordinal, row.height))
+    doc_line_top(d, doc_line_ix(d, row.line))
+        + (llint_of_int(row.top) + docpx_rows(row.ordinal, row.height))
 
 fn caret{nD1,tD1:nat}(
     f: !Font,

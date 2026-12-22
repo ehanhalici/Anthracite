@@ -1,64 +1,77 @@
 staload "mem.sats"
+staload "flag.sats"
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
+staload "data_ast/document/doc.sats"
+
+(* What a layout was made for besides the text: the line height plus 1000 times the wrap columns. *)
+typedef LayoutKey = [k:nat | k <= PX_SUM_MAX + 120000] int(k)
+
+(* The lines whose visual row count changed since the last layout: first .. last, or none. *)
+typedef DirtyLines =
+    [f,l:int | (f == ~1 && l == ~2) || (0 <= f && f <= l && l < DOC_LINE_MAX)] @(int(f), int(l))
 
 fun layout_open():<1> Buf
 fun layout_dispose(layout: Buf):<1> void
-(* Bytes the record needs; 0 for a negative index (layout_line_put rejects it visibly). *)
-fun layout_line_need(index: int):<1> [n:nat] int(n)
-(* A negative index, line count, y or step is rejected visibly (log line, nothing stored). *)
-fun layout_line_put(layout: &Buf >> _, index: int, y: int, step: int, line_count: int):<1> void
-fun layout_line_y(layout: &Buf >> _, index: int, line_count: int):<1> [y:nat] int(y)
-fun layout_line_step(layout: &Buf >> _, index: int, line_count: int):<1> [s:nat] int(s)
-fun layout_node_need(index: int, line_count: int):<> [n:nat] int(n)
-fun layout_node_put_height(layout: &Buf >> _, index: int, height: int, line_count: int):<1> void
-fun layout_node_height(layout: &Buf >> _, index: int, line_count: int):<1> [h:nat] int(h)
-fun layout_node_put_y(layout: &Buf >> _, index: int, y: int, line_count: int):<1> void
-fun layout_node_y(layout: &Buf >> _, index: int, line_count: int):<1> [y:nat] int(y)
-fun layout_cache_matches(layout: &Buf >> _, version: int, key: int, mode: int):<1> bool
-fun layout_cache_height(layout: &Buf >> _):<1> [h:nat] int(h)
+(* Bytes the record of a line, or of a node behind the records of line_count lines, needs; 0 for a
+   record past the bytes a Buf can hold (its store rejects it visibly). *)
+fun layout_line_need(index: DocLine):<> [n:nat] int(n)
+fun layout_node_need(index: NodeIx(DOC_NODE_MAX), line_count: DocLineCount):<> [n:nat] int(n)
 (* The stored coordinates as document coordinates (foundation/doc_pixel.sats): a y, a line's step or
-   a node's height, the cached document height. A record outside the table reads 0. *)
-fun layout_line_top(layout: &Buf >> _, index: int, line_count: int):<1> DocPx
-fun layout_line_extent(layout: &Buf >> _, index: int, line_count: int):<1> DocPx
-fun layout_node_top(layout: &Buf >> _, index: int, line_count: int):<1> DocPx
-fun layout_node_extent(layout: &Buf >> _, index: int, line_count: int):<1> DocPx
-fun layout_cache_extent(layout: &Buf >> _):<1> DocPx
-(* A document coordinate from the two words docpx_split wrote (a saved copy of a record): words
-   that docpx_split cannot have written are rejected visibly as a stored record is, and read 0. *)
-fun layout_docpx_of_words(what: string, high: I32, low: I32):<1> DocPx
-(* The puts of document coordinates: an index or line count outside the table (or a negative wrap
-   width) is rejected visibly as by the int puts; the values are natural by their type. *)
-fun layout_line_store(
+   a node's height, the cached document height. A record that was never stored reads 0. *)
+fun layout_line_top(layout: &Buf >> _, index: DocLine):<1> DocPx
+fun layout_line_extent(layout: &Buf >> _, index: DocLine):<1> DocPx
+fun layout_node_top(
     layout: &Buf >> _,
-    index: int,
+    index: NodeIx(DOC_NODE_MAX),
+    line_count: DocLineCount
+):<1> DocPx
+fun layout_node_extent(
+    layout: &Buf >> _,
+    index: NodeIx(DOC_NODE_MAX),
+    line_count: DocLineCount
+):<1> DocPx
+fun layout_cache_extent(layout: &Buf >> _):<1> DocPx
+(* A record past the bytes a Buf can hold is rejected visibly (log line, nothing stored). *)
+fun layout_line_store(layout: &Buf >> _, index: DocLine, y: DocPx, step: DocPx):<1> void
+fun layout_node_store_top(
+    layout: &Buf >> _,
+    index: NodeIx(DOC_NODE_MAX),
     y: DocPx,
-    step: DocPx,
-    line_count: int
+    line_count: DocLineCount
 ):<1> void
-fun layout_node_store_top(layout: &Buf >> _, index: int, y: DocPx, line_count: int):<1> void
-fun layout_node_store_extent(layout: &Buf >> _, index: int, height: DocPx, line_count: int):<1> void
+fun layout_node_store_extent(
+    layout: &Buf >> _,
+    index: NodeIx(DOC_NODE_MAX),
+    height: DocPx,
+    line_count: DocLineCount
+):<1> void
+(* read: the layout of the read view. *)
+fun layout_cache_matches(
+    layout: &Buf >> _,
+    version: DocCounter,
+    key: LayoutKey,
+    read: Toggle
+):<1> bool
+(* The dirty lines are cleared: this layout consumed them. *)
 fun layout_cache_keep(
     layout: &Buf >> _,
-    version: int,
-    key: int,
+    version: DocCounter,
+    key: LayoutKey,
     height: DocPx,
-    mode: int,
-    wrap: int
+    read: Toggle,
+    wrap: WrapCols
 ):<1> void
-fun layout_cache_store(
+(* No version matches the cache until the next layout_cache_keep; the wrap columns stay. *)
+fun layout_cache_drop(layout: &Buf >> _):<1> void
+fun layout_wrap(layout: &Buf >> _):<1> WrapCols
+fun layout_raw_matches(layout: &Buf >> _, first: RawFirst, last: RawLast):<1> bool
+fun layout_raw_store(layout: &Buf >> _, first: RawFirst, last: RawLast):<1> void
+fun layout_dirty_lines(layout: &Buf >> _):<1> DirtyLines
+(* The dirty lines grow to hold first .. last. *)
+fun layout_mark_dirty{f,l:nat | f <= l; l < DOC_LINE_MAX}(
     layout: &Buf >> _,
-    version: int,
-    key: int,
-    height: int,
-    mode: int,
-    wrap: int
+    first: int(f),
+    last: int(l)
 ):<1> void
-fun layout_wrap(layout: &Buf >> _):<1> [w:nat] int(w)
-fun layout_raw_matches(layout: &Buf >> _, raw0: int, raw1: int):<1> bool
-fun layout_raw_store(layout: &Buf >> _, raw0: int, raw1: int):<1> void
-(* Dirty line range: first ~1 and last ~2 when empty, else 0 <= first <= last; layout_cache_store clears it.
-   layout_mark_dirty rejects (visibly) a first below 0 or a last below first. *)
-fn layout_dirty_first(layout: &Buf >> _):<1> [r:int | r >= ~1] int(r)
-fn layout_dirty_last(layout: &Buf >> _):<1> [r:int | r >= ~2] int(r)
-fun layout_mark_dirty(layout: &Buf >> _, first: int, last: int):<1> void

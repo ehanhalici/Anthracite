@@ -49,7 +49,7 @@ fn click_doc{nD1,tD1:nat}(
             | ~None_vt() => ~1
     ): int
     val hk = link_kind(d, ni)
-    val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))
+    val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, Off, line))
     val () = hiti := ni
 in
     if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw)
@@ -128,7 +128,7 @@ fn point_is_raw{n,t:nat}(
     else let
         val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     in
-        not(doc_line_is_preview(d, 0, line_at_y_fast(d, docy, lh)))
+        not(doc_line_is_preview(d, Off, line_at_y_fast(d, docy, lh)))
     end
 
 fun point_was_raw_m{i:nat} .<i>. (

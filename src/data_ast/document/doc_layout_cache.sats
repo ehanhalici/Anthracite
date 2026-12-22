@@ -1,25 +1,28 @@
+staload "flag.sats"
+staload "foundation/arith.sats"
 staload "foundation/doc_pixel.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/layout/layout.sats"
 
-fun doc_layout_version{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [v:nat] int(v)
+fun doc_layout_version{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> DocCounter
 fun doc_layout_cache_match{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    version: int,
-    key: int,
-    mode: int
+    version: DocCounter,
+    key: LayoutKey,
+    read: Toggle
 ):<1> bool
-(* The cached pixel height and wrap width, as doc_layout_cache_keep wrote them (0 before the first
-   store). *)
+(* The cached pixel height, as doc_layout_cache_keep wrote it (0 before the first store). *)
 fun doc_layout_cache_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocPx
 fun doc_layout_cache_keep{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    version: int,
-    key: int,
+    version: DocCounter,
+    key: LayoutKey,
     height: DocPx,
-    mode: int,
-    wrap: int
+    read: Toggle,
+    wrap: WrapCols
 ):<1> void
-fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:nat] int(w)
+(* The cached layout describes no version any more: the next layout is built whole. *)
+fun doc_layout_cache_drop{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 
 (* Visual rows of lines [first,last] changed without a document edit: the next
    doc_layout_mode with a matching key re-lays out from there instead of fully. *)
@@ -27,7 +30,7 @@ fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:nat] int(w)
    it does not reach the current version, or when one of its edits changed the line count, the
    node count or the folded lines): every line outside [first, last] keeps its text, its nodes
    (with their indices) and its visibility. *)
-typedef DocLayoutEdited = [b:bool][e:int | ~b || e >= 0] @{
+typedef DocLayoutEdited = [b:bool][e:int | ~b || e >= 0; e <= SZ_MAX] @{
     found = bool(b),
     base = int(e),
     first = DocLine,
@@ -35,5 +38,9 @@ typedef DocLayoutEdited = [b:bool][e:int | ~b || e >= 0] @{
 }
 
 fun doc_layout_edited{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocLayoutEdited
-fun doc_layout_mark_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: int, last: int):<1> void
-fun doc_layout_dirty_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> @(int, int)
+fun doc_layout_mark_rows{nD1,tD1:nat}{f,l:nat | f <= l; l < DOC_LINE_MAX}(
+    d: !DocOf(nD1, tD1),
+    first: int(f),
+    last: int(l)
+):<1> void
+fun doc_layout_dirty_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DirtyLines

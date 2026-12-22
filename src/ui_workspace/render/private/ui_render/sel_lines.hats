@@ -154,8 +154,8 @@ in
     if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
         ()
     else let
-        val fy = docpx_window(view.y, doc_line_top(d, fl), view.scroll)
-        val fh = max(view.lh, docpx_height(doc_line_extent(d, fl)))
+        val fy = docpx_window(view.y, doc_line_top(d, doc_line_ix(d, fl)), view.scroll)
+        val fh = max(view.lh, docpx_height(doc_line_extent(d, doc_line_ix(d, fl))))
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
     in
@@ -343,7 +343,7 @@ fn draw_line_guides{nD1,tD1:nat}(
     scratch: &Buf >> _
 ):<1> void = let
     val t = doc_text_len(d)
-    val s = doc_line_start(d, line)
+    val s = doc_line_start(d, doc_line_ix(d, line))
 in
     if s < t then
         draw_guides_m(f, r, d, s, t, 0, indent, colx, oy, scroll, yy, step, scratch)
@@ -581,7 +581,7 @@ in
             if ilt(line, 0) then
                 scroll
             else
-                scroll - doc_line_top(d, line)
+                scroll - doc_line_top(d, doc_line_ix(d, line))
         ): DocYD,
         height = ph,
         foreground = true,

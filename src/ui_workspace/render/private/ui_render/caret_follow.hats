@@ -55,7 +55,7 @@ fn follow_scope{nD1,tD1:nat}(
 ):<1> EmbedWorkScope = let
     var near: EmbedWorkScope = scope
     val () = near.anchorLine := line
-    val () = near.scroll := top - doc_line_top(d, line)
+    val () = near.scroll := top - doc_line_top(d, doc_line_ix(d, line))
 in
     near
 end

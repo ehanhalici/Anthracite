@@ -133,7 +133,7 @@ implement doc_visual_width(d) =
 fun visual_count{b:bool}(
     slot: !option_vt(VisualRows, b),
     version: DocCounter,
-    line: int
+    line: DocLineCount
 ):<1> [c:nat] int(c) =
     case+ slot of
     | None_vt() => 0

@@ -34,6 +34,16 @@ prfun doc_bounds{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX; n <= DOC_NODE_MA
 (* A line of the table: the lines are fewer than DOC_LINE_MAX. *)
 typedef DocLine = [l:nat | l < DOC_LINE_MAX] int(l)
 
+(* A count of lines, or the place of a line in them: a line, or the one past the last. *)
+typedef DocLineCount = [l:nat | l <= DOC_LINE_MAX] int(l)
+
+(* The lines shown as source, from the caret's to the anchor's, in order, or none (~1, ~2). *)
+typedef RawFirst = [l:int | ~1 <= l; l < DOC_LINE_MAX] int(l)
+typedef RawLast = [l:int | ~2 <= l; l < DOC_LINE_MAX] int(l)
+
+(* The columns a line is counted to wrap at before it is shaped. *)
+typedef WrapCols = [w:int | 25 <= w; w <= 120] int(w)
+
 (* A byte position of a node: a natural number within the text bound. *)
 typedef DocPos = [p:nat | p <= DOC_TEXT_MAX] int(p)
 
@@ -381,9 +391,10 @@ typedef SelSpan(t:int) = [a,b:nat | a <= b; b <= t] @{
 fun doc_selection{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> SelSpan(tD1)
 fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool
 fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: Toggle):<!wrt> void
-fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int):<1> @(int, int)
-fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int, line: int):<1> bool
-fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> NodeKind
+(* read: the read view, which shows no line as source. *)
+fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), read: Toggle):<1> @(RawFirst, RawLast)
+fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), read: Toggle, line: DocLine):<1> bool
+fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine):<1> NodeKind
 
 (* The line height scale of a heading, num / den: at most 2 (H1: 7 / 4). *)
 typedef HeadingScale = [n,d:pos | n <= 2 * d; d <= 20] @(int(n), int(d))
@@ -394,7 +405,7 @@ fun doc_heading_top_pad_of(k: NodeKind):<1> [p:nat | p <= 14] int(p)
 fun doc_heading_bottom_pad_of(k: NodeKind):<1> [p:nat | p <= 10] int(p)
 (* The pad above a heading of kind k on this line: its own top pad, and for every line but the
    first also the gap that separates it from the section before (24). *)
-fun doc_heading_line_top_pad(line: int, k: NodeKind):<1> [p:nat | p <= 38] int(p)
+fun doc_heading_line_top_pad(line: DocLine, k: NodeKind):<1> [p:nat | p <= 38] int(p)
 (* Does a list item holding node i open on the node's own line? *)
 fun doc_node_on_list_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
 fun doc_node_in_quote{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
@@ -489,20 +500,21 @@ fun doc_save_need{nD1,tD1:nat}(
 (* Whether the save a doc_save_need asked for was written. *)
 fun doc_saved(a: Answer(nk_write)):<> Effected
 fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_LINE_MAX] int(n)
-(* Line geometry: the start offset of line i (0 for a line outside the table; a
-   negative stored word is reported and read as 0), its y and its step as document
-   coordinates. doc_line_of is the line holding off (0 before the
-   first newline). *)
-fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> Sz
-fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> DocPx
-fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> DocPx
+(* Line geometry: the start offset of line i, its y and its step as document coordinates, each 0
+   for a line past the table (a negative stored word is reported and read as 0). *)
+fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> Sz
+fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> DocPx
+fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> DocPx
+(* The gate of a line number whose range its holder does not state: the line itself when the table
+   has it, else the line count, whose geometry reads 0. *)
+fun doc_line_ix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<!ntm> DocLineCount
 (* The line holding the byte off: a line of the table, or 0. *)
-fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> [l:nat | l < DOC_LINE_MAX] int(l)
+fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> DocLine
 (* doc_line_of(d, off) found by walking forward from `line`: a sweep over offsets that do not
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
-   search per offset. An offset before the start of `line`, or a line outside the table, is
+   search per offset. An offset before the start of `line`, or a line past the table, is
    answered by doc_line_of itself, so the result never depends on the cursor. *)
-fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int):<1> DocLine
+fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine, off: DocPos):<1> DocLine
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: Nat, until: Deadline):<!wrt> void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
@@ -559,7 +571,10 @@ fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [c:nat] int(c)
 (* 1 when the line is hidden by a fold, else 0. *)
-fun doc_is_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> [h:nat | h <= 1] int(h)
+fun doc_is_line_hidden{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line: DocLineCount
+):<1> [h:nat | h <= 1] int(h)
 (* The number of fold regions of the document. *)
 fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Sz
 fun folds_apply_edit{nD1,tD1:nat}(
@@ -582,8 +597,8 @@ fun lines_apply_edit{n,t:nat}{a,w:nat | a + w <= t}(
     oldlen: Sz,
     newlen: int(w)
 ):<1> void
-(* The wrap width in columns: the cached one, or 80 when none is cached. *)
-fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:pos] int(w)
+(* The wrap columns of the last layout (100 before the first). *)
+fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> WrapCols
 (* The code points in [st, en) (0 for an empty range). *)
 fun doc_codepoints{nD1,tD1:nat}{s,e:nat | s <= tD1; e <= tD1}(
     d: !DocOf(nD1, tD1),

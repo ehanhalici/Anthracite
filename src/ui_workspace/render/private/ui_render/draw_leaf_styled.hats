@@ -26,7 +26,7 @@ fn draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val flags = doc_node_flags_at(d, i)
     val st0 = doc_node_start_at(d, i)
     val is_read =
-        doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, st0))
+        doc_line_is_preview(d, if is_view_read(viewmode) then On else Off, doc_line_of(d, st0))
     val hide_mark =
         is_kind(k, KMark)
             andalso not(is_bullet_mark(d, i))
@@ -185,7 +185,7 @@ fn draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     viewmode: ViewMode
 ):<1> void = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
-    val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
+    val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then On else Off, line)
     val () =
         if not(prev_line) then
             draw_raw_block_prefix(f, r, d, i, k, view, scratch)
@@ -256,7 +256,7 @@ fn draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
         d,
-        if is_view_read(viewmode) then 1 else 0,
+        if is_view_read(viewmode) then On else Off,
         doc_line_of(d, doc_node_start_at(d, i))
     )
     val skip =

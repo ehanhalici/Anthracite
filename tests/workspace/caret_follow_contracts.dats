@@ -325,11 +325,11 @@ fun line_offset{n:nat}(ts: !TabList(n), line: int, column: int): int =
     | TCons(d, _, _, _, _) =>
         if ieq(column, COLUMN_START) orelse ige(line + 1, doc_nlines(d)) then (
             if ieq(column, COLUMN_START) then
-                doc_line_start(d, line)
+                doc_line_start(d, doc_line_ix(d, line))
             else
                 doc_text_len(d)
         ) else
-            (doc_line_start(d, line + 1) - 1)
+            (doc_line_start(d, doc_line_ix(d, line + 1)) - 1)
 
 fun document_height{n:nat}(ts: !TabList(n)): int =
     case+ ts of
@@ -658,7 +658,8 @@ fun node_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun fold_node{n:nat}(ts: !TabList(n), line: int): int =
     case+ ts of
     | TNil() => ~1
-    | TCons(d, _, _, _, _) => node_at(d, 0, doc_node_count(d), doc_line_start(d, line))
+    | TCons(d, _, _, _, _) =>
+        node_at(d, 0, doc_node_count(d), doc_line_start(d, doc_line_ix(d, line)))
 
 fun folded{n:nat}(ts: !TabList(n), line: int): bool =
     case+ ts of

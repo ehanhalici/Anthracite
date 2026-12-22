@@ -9,10 +9,10 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_layout_cache.sats"
 
 fun test_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): WindowH =
-    docpx_height(doc_line_top(d, i))
+    docpx_height(doc_line_top(d, doc_line_ix(d, i)))
 
 fun test_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): WindowH =
-    docpx_height(doc_line_extent(d, i))
+    docpx_height(doc_line_extent(d, doc_line_ix(d, i)))
 
 fun test_node_y{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): WindowH =
     docpx_height(doc_node_top_at(d, i))

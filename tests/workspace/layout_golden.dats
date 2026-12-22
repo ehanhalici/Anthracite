@@ -15,6 +15,7 @@
 #include "common.hats"
 staload "foundation/pixel.sats"
 staload "mem.sats"
+staload "flag.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
 staload "os/fs.sats"
@@ -255,10 +256,10 @@ fun mode_name(mode: ViewMode): string =
     | ViewRead() => "read"
     | ViewEdit() => "edit"
 
-fun is_read(mode: ViewMode): int =
+fun is_read(mode: ViewMode): Toggle =
     case+ mode of
-    | ViewRead() => 1
-    | ViewEdit() => 0
+    | ViewRead() => On
+    | ViewEdit() => Off
 
 (* One fixture at one width and mode, on a fresh document (no cached layout). *)
 fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
@@ -270,8 +271,7 @@ fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
     val () = println!(" loaded=", loaded, " lines=", doc_nlines(d), " nodes=", doc_nnodes(d))
     val rows = built_rows(f, d, width, mode)
     val () = doc_visual_put(d, Some_vt(rows))
-    val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
+    val () = doc_layout_cache_drop(d)
     val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(f, d, lh, is_read(mode), width)
     val () = println!("layout height=", height, " line_height=", lh)
@@ -314,10 +314,9 @@ fun swept(f: !Font, path: string, width: PxNat): void = let
             @(~1, ~1)
     ): @(int, int)
     val () = doc_visual_put(d, Some_vt(rows))
-    val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
+    val () = doc_layout_cache_drop(d)
     val lh = font_document_line_px(f, font_line_h(f))
-    val height = doc_layout_mode(f, d, lh, 1, width)
+    val height = doc_layout_mode(f, d, lh, On, width)
     val () = println!(
         "sweep width=",
         width,

@@ -112,7 +112,7 @@ end
 (* ---- document operations ---- *)
 fun mode_of(read: bool): ViewMode = if read then ViewRead else ViewEdit
 
-fun read_flag(read: bool): int = if read then 1 else 0
+fun read_flag(read: bool): Toggle = if read then On else Off
 
 fun byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): int =
     case+ text_ix(doc_text_len(d), p) of
@@ -128,8 +128,15 @@ fun rights{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1)): void =
         rights(left - 1, d)
     end
 
+(* The start of line `line`, 0 for one outside the table. *)
+fun line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): Nat =
+    doc_line_start(d, doc_line_ix(d, line))
+
+fun line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): bool =
+    ieq(doc_is_line_hidden(d, doc_line_ix(d, line)), 1)
+
 fun caret_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, moves: int): void = let
-    val () = doc_set_caret_move(d, doc_line_start(d, line))
+    val () = doc_set_caret_move(d, line_start(d, line))
     val k = airlock_int(moves)
 in
     if k >= 0 then rights(k, d) else ()
@@ -147,7 +154,7 @@ fun line_starting{nD1,tD1:nat}{k:nat} .<k>. (
 ): int =
     if left = 0 then
         ~1
-    else if ieq(byte_at(d, doc_line_start(d, line)), c) then
+    else if ieq(byte_at(d, line_start(d, line)), c) then
         line
     else
         line_starting(left - 1, d, (line + 1) % max(1, doc_nlines(d)), c)
@@ -174,7 +181,7 @@ in
 end
 
 fun starts_with{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, c: int): bool =
-    ieq(byte_at(d, doc_line_start(d, line)), c)
+    ieq(byte_at(d, line_start(d, line)), c)
 
 fun heading_toggle(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = random_line(d, seed)
@@ -301,7 +308,7 @@ in
         ()
     else let
         val () =
-            if ieq(doc_is_line_hidden(d, body), 1) then
+            if line_hidden(d, body) then
                 ()
             else
                 doc_toggle(d, node)
@@ -334,7 +341,7 @@ end
    not folded is folded instead, for a later step. *)
 fun level_change(d: &Doc >> Doc, line: int): void = let
     val () = caret_at(d, line, 0)
-    val second = doc_line_start(d, line) + 1
+    val second = line_start(d, line) + 1
     val deeper = ieq(byte_at(d, second), BYTE_HASH)
 in
     if deeper then doc_delete(d) else put_text(d, "#")
@@ -353,7 +360,7 @@ fun heading_level(d: &Doc >> Doc, seed: &int >> _): void = let
 in
     if ilt(node, 0) then
         ()
-    else if ieq(doc_is_line_hidden(d, body), 1) then
+    else if line_hidden(d, body) then
         level_change(d, line)
     else
         doc_toggle(d, node)
@@ -412,7 +419,7 @@ end
 fun widget_toggle(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = random_line(d, seed)
     val () = caret_at(d, line, 0)
-    val start = doc_line_start(d, line)
+    val start = line_start(d, line)
     val first = byte_at(d, start)
 in
     if ieq(first, BYTE_BANG) orelse ieq(first, BYTE_DOLLAR) then
@@ -456,12 +463,7 @@ end
 fun math_level(d: &Doc >> Doc, seed: &int >> _): void = let
     val start = random_line(d, seed)
     val line = find_line(d, start, BYTE_Z)
-    val at = (
-        if ilt(line, 0) then
-            0
-        else
-            doc_line_start(d, line)
-    ): int
+    val at = (if ilt(line, 0) then 0 else line_start(d, line)): int
     val single = byte_at(d, at + 3)
     val double = byte_at(d, at + 4)
 in
@@ -917,8 +919,7 @@ fun checkpoint{nD1,tD1:nat}(
     val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val rows = settled_errors(f, r, d, width, read, true, scratch, a, b)
     val before = geometry(d)
-    val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
+    val () = doc_layout_cache_drop(d)
     val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val after = geometry(d)
     val same =
@@ -1112,7 +1113,7 @@ fun cursor_misses{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
-    line: int,
+    line: DocLine,
     acc: int
 ): int =
     if i >= n then
@@ -1144,7 +1145,7 @@ fun layout_fresh_errors{nD1,tD1:nat}(
     val before = layout_state(d)
     val parts_before = layout_parts(d)
     val () = doc_compute_foldability(d)
-    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
+    val () = doc_layout_cache_drop(d)
     val _ = doc_layout_mode(f, d, lh, read_flag(read), width)
     val after = layout_state(d)
     val parts_after = layout_parts(d)

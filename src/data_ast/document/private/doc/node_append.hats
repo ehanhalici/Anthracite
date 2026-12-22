@@ -272,13 +272,13 @@ implement doc_ver(d) = d_ver(d)
 
 implement doc_layout_version(d) = d_ver(d)
 
-implement doc_layout_cache_match(d, version, key, mode) = let
-    val @(r0, r1) = doc_raw_lines(d, mode)
+implement doc_layout_cache_match(d, version, key, read) = let
+    val @(r0, r1) = doc_raw_lines(d, read)
 in
     case+ d of
     | @DOC(s) => let
             val hit =
-                layout_cache_matches(s.lay, version, key, mode)
+                layout_cache_matches(s.lay, version, key, read)
                     andalso layout_raw_matches(s.lay, r0, r1)
         in
             fold@(d);
@@ -296,7 +296,7 @@ implement doc_layout_cache_extent(d) =
         end
 
 (* A layout of the current version consumed the edits recorded so far. *)
-fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool):<1> void =
+fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: DocCounter, visual: bool):<1> void =
     case+ d of
     | @DOC(s) => let
             val () =
@@ -310,13 +310,13 @@ fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool)
             fold@(d)
         end
 
-implement doc_layout_cache_keep(d, version, key, height, mode, wrap) = let
-    val @(r0, r1) = doc_raw_lines(d, mode)
+implement doc_layout_cache_keep(d, version, key, height, read, wrap) = let
+    val @(r0, r1) = doc_raw_lines(d, read)
     val visual = doc_visual_active(d)
     val () =
         case+ d of
         | @DOC(s) => let
-                val () = layout_cache_keep(s.lay, version, key, height, mode, wrap)
+                val () = layout_cache_keep(s.lay, version, key, height, read, wrap)
                 val () = layout_raw_store(s.lay, r0, r1)
             in
                 fold@(d)
@@ -325,13 +325,12 @@ in
     edits_consumed(d, version, visual)
 end
 
-implement doc_layout_cached_wrap(d) =
+implement doc_layout_cache_drop(d) =
     case+ d of
     | @DOC(s) => let
-            val wrap = layout_wrap(s.lay)
+            val () = layout_cache_drop(s.lay)
         in
-            fold@(d);
-            wrap
+            fold@(d)
         end
 
 implement doc_clear_nodes(d) = let
@@ -460,8 +459,8 @@ implement doc_layout_mark_rows(d, first, last) =
 implement doc_layout_dirty_rows(d) =
     case+ d of
     | @DOC(s) => let
-            val range = @(layout_dirty_first(s.lay), layout_dirty_last(s.lay))
+            val lines = layout_dirty_lines(s.lay)
         in
             fold@(d);
-            range
+            lines
         end

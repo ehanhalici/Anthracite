@@ -71,10 +71,10 @@ fun selftest_live_preview_heading_on(f: Font, r: !Rend, native: bool): natLte(1)
     val h = prepare_document_layout(f, d, cache, r, vault, lh, 720, ViewEdit)
     val h_step = doc_line_extent(d, 0)
     val b_step = doc_line_extent(d, 1)
-    val l0_prev = doc_line_is_preview(d, 0, 0)
-    val l1_raw = not(doc_line_is_preview(d, 0, 1))
+    val l0_prev = doc_line_is_preview(d, Off, 0)
+    val l1_raw = not(doc_line_is_preview(d, Off, 1))
     val () = doc_set_cursor_active(d, Off)
-    val blurred_all_prev = doc_line_is_preview(d, 0, 0) andalso doc_line_is_preview(d, 0, 1)
+    val blurred_all_prev = doc_line_is_preview(d, Off, 0) andalso doc_line_is_preview(d, Off, 1)
     val () = cache_free(cache);
     val () = buf_free(vault);
     val () = buf_free(scratch)

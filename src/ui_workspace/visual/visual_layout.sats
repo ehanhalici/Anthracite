@@ -49,11 +49,18 @@ datavtype VisualShaped =
    count = 0. A splice rebuilds the row table only when count > 0, and the rebuilt row data does
    not carry the visual node index kept after the rows (doc_visual_index): whenever count > 0 the
    caller marks first..last (doc_layout_mark_rows), so the next layout rebuilds the index. *)
-typedef VisualWrapped = @{
-    count = [c:nat | c <= DOC_LINE_MAX] int(c),
-    first = int,
-    last = int
+typedef VisualWrappedOf(c:int,f:int,l:int) = @{
+    count = int(c),
+    first = int(f),
+    last = int(l)
 }
+
+typedef VisualWrapped =
+    [c:nat;
+        f,l:int |
+        c <= DOC_LINE_MAX;
+        c == 0 || (0 <= f && f <= l && l < DOC_LINE_MAX)
+    ] VisualWrappedOf(c, f, l)
 
 (* How many lines one splice may shape: its first chosen line always, then while fewer than
    this many were shaped. A frame's background share is a small quota (the shell's frame loop

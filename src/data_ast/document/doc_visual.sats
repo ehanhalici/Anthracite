@@ -5,12 +5,12 @@ staload "data_ast/layout/visual_rows.sats"
 
 fun doc_visual_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!wrt> Option_vt(VisualRows)
 fun doc_visual_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: Option_vt(VisualRows)):<1> void
-fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> [c:nat] int(c)
+fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLineCount):<1> [c:nat] int(c)
 (* The visual rows of a line of most - 1 bytes: a row holds at least one byte and an empty line is
    one row, so a stored count above most is rejected visibly and read as no count (0). *)
 fun doc_visual_line_rows_upto{nD1,tD1:nat}{m:nat}(
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: DocLine,
     most: int(m)
 ):<1> [c:nat | c <= m] int(c)
 fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool

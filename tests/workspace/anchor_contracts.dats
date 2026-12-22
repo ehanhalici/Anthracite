@@ -43,15 +43,15 @@ fun expect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), label: string, first: int, last: in
     val () = buf_free(anchor)
     val finish: int =
         if last < doc_nlines(d) then
-            doc_line_start(d, last)
+            doc_line_start(d, doc_line_ix(d, last))
         else
             doc_text_len(d)
-    val start: int = doc_line_start(d, first)
+    val start: int = doc_line_start(d, doc_line_ix(d, first))
     val correct =
         target.found
             andalso ieq(target.start, start)
             andalso ile(target.finish, finish)
-            andalso igt(target.finish, doc_line_start(d, last - 1))
+            andalso igt(target.finish, doc_line_start(d, doc_line_ix(d, last - 1)))
     val actual_start: int = target.start
     val actual_finish: int = target.finish
     val found: bool = target.found

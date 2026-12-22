@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"
+staload "flag.sats"
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
 staload "foundation/pixel.sats"
@@ -38,8 +39,7 @@ implement visual_layout_key(f, d, width, mode) = let
     val e = font_native_current(f, GlyphEmojiFace())
     val metrics = font_document_metrics(f)
     val range = doc_view_range(d)
-    val is_read = if is_view_read(mode) then 1 else 0
-    val @(r0, r1) = doc_raw_lines(d, is_read)
+    val @(r0, r1) = doc_raw_lines(d, if is_view_read(mode) then On else Off)
 in
     @{
         version = doc_layout_version(d),
@@ -156,7 +156,7 @@ in
     if carried andalso edited.found then
         ()
     else
-        doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
+        doc_layout_cache_drop(d)
 end
 
 (* The reports, in their order, handed to f (each one after those already on it). *)
@@ -255,7 +255,7 @@ in
             prval () = fold@(state)
             val () = doc_visual_put(d, state)
             val () =
-                if igt(wrapped.count, 0) then
+                if wrapped.count > 0 then
                     doc_layout_mark_rows(d, wrapped.first, wrapped.last)
                 else
                     ()
@@ -438,7 +438,7 @@ fn view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport):<1> DocViewY
     if ilt(view.anchorLine, 0) then
         view.offset
     else
-        doc_line_top(d, view.anchorLine) + view.offset
+        doc_line_top(d, doc_line_ix(d, view.anchorLine)) + view.offset
 
 fn view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport):<1> Band = let
     val top = view_top(d, view)
@@ -462,7 +462,7 @@ fn layout_height{nD1,tD1:nat}(
     mode: ViewMode,
     lh: PxSumNat,
     width: PxNat
-):<1> DocPx = doc_layout_clocked(f, d, lh, if is_view_read(mode) then 1 else 0, width)
+):<1> DocPx = doc_layout_clocked(f, d, lh, if is_view_read(mode) then On else Off, width)
 
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
@@ -520,7 +520,7 @@ in
 #endif
             val () = doc_visual_put(d, Some_vt(rows))
         in
-            if igt(wrapped.count, 0) then
+            if wrapped.count > 0 then
                 doc_layout_mark_rows(d, wrapped.first, wrapped.last)
             else
                 ()

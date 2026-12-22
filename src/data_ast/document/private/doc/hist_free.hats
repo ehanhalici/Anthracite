@@ -292,7 +292,7 @@ in
     hist_free(s.rhist)
 end
 
-fn d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [v:nat] int(v) =
+fn d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> DocCounter =
     case+ d of
     | @DOC(s) => let
             val v = s.ver
