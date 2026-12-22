@@ -17,7 +17,7 @@ staload "data_text/bidi/bidi_runs.sats"
 implement bidi_runs_make{n}(capacity) = let
     val none: PosOf(n) = ~1
     val zero: CountOf(n) = 0
-    val ground: BidiLevel = 0
+    val ground: BidiDepth = 0
     val size = i2sz(capacity)
 in
     BidiRuns(
@@ -27,9 +27,9 @@ in
         mem_array_make_elt<CountOf(n)>(size, zero),
         mem_array_make_elt<PosOf(n)>(size, none),
         mem_array_make_elt<bool>(size, false),
-        mem_array_make_elt<BidiLevel>(size, ground),
-        mem_array_make_elt<BidiLevel>(size, ground),
-        mem_array_make_elt<BidiLevel>(size, ground),
+        mem_array_make_elt<BidiDepth>(size, ground),
+        mem_array_make_elt<BidiDepth>(size, ground),
+        mem_array_make_elt<BidiDepth>(size, ground),
         capacity
     )
 end
@@ -123,37 +123,37 @@ end
 implement bidi_run_before(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_get_at_gint<BidiLevel>(before, i)
+    arrayptr_get_at_gint<BidiDepth>(before, i)
 end
 
 implement bidi_run_set_before(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_set_at_gint<BidiLevel>(before, i, value)
+    arrayptr_set_at_gint<BidiDepth>(before, i, value)
 end
 
 implement bidi_run_after(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_get_at_gint<BidiLevel>(after, i)
+    arrayptr_get_at_gint<BidiDepth>(after, i)
 end
 
 implement bidi_run_set_after(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_set_at_gint<BidiLevel>(after, i, value)
+    arrayptr_set_at_gint<BidiDepth>(after, i, value)
 end
 
 implement bidi_run_level(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_get_at_gint<BidiLevel>(levels, i)
+    arrayptr_get_at_gint<BidiDepth>(levels, i)
 end
 
 implement bidi_run_set_level(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    arrayptr_set_at_gint<BidiLevel>(levels, i, value)
+    arrayptr_set_at_gint<BidiDepth>(levels, i, value)
 end
 
 implement bidi_run_incoming(runs, i) = let

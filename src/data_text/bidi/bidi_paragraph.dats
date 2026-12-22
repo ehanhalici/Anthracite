@@ -8,8 +8,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fn next_index{w:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
-    work: !BidiWorkOf(w),
+fn next_index{w,v:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
+    work: !BidiWorkAt(w, v),
     i: int(i),
     finish: int(f)
 ):<!wrt> [j:int | i < j; j <= f] int(j) =
@@ -28,9 +28,9 @@ fn next_index{w:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
             matching + 1
     end
 
-fun strong_index{w:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
+fun strong_index{w,v:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
     finish: int(f),
-    work: !BidiWorkOf(w),
+    work: !BidiWorkAt(w, v),
     i: int(i)
 ):<!wrt> [j:int | i <= j; j <= f] int(j) =
     if i >= finish then
@@ -40,8 +40,8 @@ fun strong_index{w:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
     else
         strong_index(finish, work, next_index(work, i, finish))
 
-fn strong_level{w,f,s:nat | f <= w; w <= SZ_MAX}(
-    work: !BidiWorkOf(w),
+fn strong_level{w,v,f,s:nat | f <= w; w <= SZ_MAX}(
+    work: !BidiWorkAt(w, v),
     start: int(s),
     finish: int(f),
     fallback: BidiBase

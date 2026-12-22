@@ -10,7 +10,6 @@ staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
-#include "data_text/private/buf_slot.hats"
 
 fun fill{t,k,s:nat | s + t <= k; k <= SZ_MAX}{n,i:nat | i + n <= t} .<n>. (
     n: int(n),
@@ -34,16 +33,16 @@ fun fill{t,k,s:nat | s + t <= k; k <= SZ_MAX}{n,i:nat | i + n <= t} .<n>. (
     end
 
 (* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
-fn make_work{k,s,n:nat | s + n <= k}(
+fn make_work{k,s,n,m:nat | s + n <= k}(
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
     start: int(s),
     n: int(n)
-):<1> BidiWorkOf(n) = let
+):<1> BidiWorkAt(n, m) = let
     val count = scalar_count(text) (* its type states the count is a size *)
     val original = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
     val current = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
-    val [c:int] levels = alloc(n)
+    val levels = mem_array_make_elt<natLte(m)>(i2sz(n), 0)
     val none: PosOf(n) = ~1
     val matching = mem_array_make_elt<PosOf(n)>(i2sz(n), none)
     val () = fill(n, map, text, original, current, 0, start, n)
@@ -79,33 +78,25 @@ in
     arrayptr_set_at_gint<BidiClassByte>(current, i, bidi_class_byte(kind))
 end
 
-implement bidi_level_at(work, i) = let
+implement bidi_level_at{n,m}{i}(work, i) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bufn_get(levels, i)
+    arrayptr_get_at_gint<natLte(m)>(levels, i)
 end
 
-implement bidi_set_level_at(work, i, level) = let
+implement bidi_set_level_at{n,m}{i}(work, i, level) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bufn_set(levels, i, level)
+    arrayptr_set_at_gint<natLte(m)>(levels, i, level)
 end
 
-(* The explicit levels are at most 125 (BidiDepth), so a raised one is below 128: a byte. The byte
-   column does not carry that bound, so the store names the low byte it keeps. *)
-implement bidi_raise_level_at(work, i, by) = let
-    val+ BidiWork(original, current, levels, matching, n, start) = work
-in
-    bufn_set(levels, i, byte_nat(byte_of_int(bufn_get(levels, i) + by)))
-end
-
-implement bidi_match_at{n}{i}(work, i) = let
+implement bidi_match_at{n,m}{i}(work, i) = let
     val+ BidiWork(original, current, levels, matching, cnt, start) = work
 in
     arrayptr_get_at_gint<PosOf(n)>(matching, i)
 end
 
-implement bidi_set_match_at{n}{l,r}(work, left, right) = let
+implement bidi_set_match_at{n,m}{l,r}(work, left, right) = let
     val+ BidiWork(original, current, levels, matching, cnt, start) = work
     val l: PosOf(n) = left
     val r: PosOf(n) = right
@@ -118,7 +109,7 @@ implement bidi_dispose(work) = let
     val+ ~BidiWork(original, current, levels, matching, n, start) = work
     val () = mem_array_free<BidiClassByte>(original, i2sz(n))
     val () = mem_array_free<BidiClassByte>(current, i2sz(n))
-    val () = bufn_free(levels)
+    val () = mem_array_free(levels, i2sz(n))
 in
     mem_array_free(matching, i2sz(n))
 end
@@ -128,3 +119,7 @@ implement bidi_source_index(work, i) = let
 in
     start + i
 end
+
+primplement bidi_levels_widen(work) =
+    case+ work of
+    | @BidiWork(_, _, _, _, _, _) => fold@(work)

@@ -60,16 +60,13 @@ fun store_paragraph{k:nat | k <= SZ_MAX}{s,w:nat | s + w <= k}{m,i:nat | i + m <
 (* The end of the paragraph that starts at i, or ~1 when the paragraph was rejected. *)
 typedef Built(i:int,c:int) = [j:int | j == ~1 || (i < j && j <= c)] int(j)
 
-fn resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
+fn stored_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
     document: !BidiDocumentOf(c),
-    text: !ScalarTextOf(c),
-    brackets: !BidiBrackets,
-    direction: ParagraphDirection,
     work: BidiWorkOf(f - i),
+    resolution: BidiResolution,
     start: int(i),
     finish: int(f)
 ):<1> Built(i, c) = let
-    val resolution = bidi_resolve(work, text, brackets, direction)
     val sound = bidi_links_sound(resolution.links)
     val () =
         if sound then
@@ -79,6 +76,20 @@ fn resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
     val () = bidi_dispose(work)
 in
     if sound then finish else ~1
+end
+
+fn resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
+    document: !BidiDocumentOf(c),
+    text: !ScalarTextOf(c),
+    brackets: !BidiBrackets,
+    direction: ParagraphDirection,
+    work: BidiExplicitOf(f - i),
+    start: int(i),
+    finish: int(f)
+):<1> Built(i, c) = let
+    val resolution = bidi_resolve(work, text, brackets, direction)
+in
+    stored_paragraph(document, work, resolution, start, finish)
 end
 
 fn build_paragraph{c,i:nat | i < c; c <= SZ_MAX}(

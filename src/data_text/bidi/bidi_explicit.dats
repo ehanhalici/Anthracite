@@ -12,7 +12,7 @@ staload "data_text/bidi/bidi_event.sats"
 
 (* The end of the isolate opened at i: its matching PDI, or the paragraph end. *)
 fn isolate_end{w:nat | w <= SZ_MAX}{i:nat | i < w}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     i: int(i)
 ):<!wrt> [f:nat | f <= w] int(f) = let
     val matching = bidi_match_at(work, i)
@@ -24,7 +24,7 @@ in
 end
 
 fn isolate_direction{w:nat | w <= SZ_MAX}{i:nat | i < w}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     i: int(i)
 ):<1> EmbeddingDirection = let
     val level = bidi_first_strong_level(work, i + 1, isolate_end(work, i))
@@ -33,13 +33,13 @@ in
 end
 
 fn apply_override{w:nat | w <= SZ_MAX}{i:nat | i < w}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     status: &BidiStatus >> _,
     i: int(i)
 ):<1> void = bidi_set_class_at(work, i, bidi_override_class(status, bidi_original_at(work, i)))
 
 fn close_isolate{w:nat | w <= SZ_MAX}{i:nat | i < w}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i)
@@ -52,7 +52,7 @@ in
 end
 
 fn explicit_command{w:nat | w <= SZ_MAX}{i:nat | i < w}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i),
@@ -94,7 +94,7 @@ fn explicit_command{w:nat | w <= SZ_MAX}{i:nat | i < w}(
 
 fun apply_all{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
     m: int(m),
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w),
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i),

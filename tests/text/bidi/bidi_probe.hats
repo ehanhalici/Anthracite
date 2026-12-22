@@ -7,7 +7,7 @@ staload "data_text/bidi/bidi_document.sats"
 (* Test probes: a position that is data is compared with the count of the owner first; outside it the
    probe answers a value no expectation contains (-99 / false), so the test reports a failure.
    Include after staload "mem.sats", "airlock.sats" and the bidi interfaces. *)
-fun probe_level{w:nat}(work: !BidiWorkOf(w), i: int): int = let
+fun probe_level{w,m:nat}(work: !BidiWorkAt(w, m), i: int): int = let
     val n = bidi_count(work)
     val k = airlock_int(i)
 in
@@ -19,7 +19,7 @@ in
         bidi_level_at(work, k)
 end
 
-fun probe_match{w:nat}(work: !BidiWorkOf(w), i: int): int = let
+fun probe_match{w,m:nat}(work: !BidiWorkAt(w, m), i: int): int = let
     val n = bidi_count(work)
     val k = airlock_int(i)
 in
@@ -31,7 +31,7 @@ in
         bidi_match_at(work, k)
 end
 
-fun probe_is_ltr{w:nat}(work: !BidiWorkOf(w), i: int): bool = let
+fun probe_is_ltr{w,m:nat}(work: !BidiWorkAt(w, m), i: int): bool = let
     val n = bidi_count(work)
     val k = airlock_int(i)
 in
@@ -43,7 +43,7 @@ in
         bidi_class_is_ltr(bidi_current_at(work, k))
 end
 
-fun probe_not_ltr{w:nat}(work: !BidiWorkOf(w), i: int): bool = let
+fun probe_not_ltr{w,m:nat}(work: !BidiWorkAt(w, m), i: int): bool = let
     val n = bidi_count(work)
     val k = airlock_int(i)
 in

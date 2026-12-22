@@ -72,20 +72,24 @@ fun roots{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
 
 (* The links are valid: every run is a root candidate. *)
 fn resolve_linked{w:nat | w <= SZ_MAX}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w) >> BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     runs: !BidiRunsOf(w),
     counts: RunCountsOf(w),
     base: BidiBase
-):<1> bool =
-    if bidi_runs_link(runs, work, counts, base) then
+):<1> bool = let
+    val linked = bidi_runs_link(runs, work, counts, base)
+    prval () = bidi_levels_widen(work)
+in
+    if linked then
         roots(counts.runs, work, text, brackets, runs, 0)
     else
         false
+end
 
 fn resolve_runs{w:nat | w <= SZ_MAX}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w) >> BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     base: BidiBase

@@ -75,14 +75,14 @@ in
         val [k:int] n = airlock_int(count_values(fuel, source, start, finish, 0))
     in
         if n >= 0 then let
-            val [c:int] levels = alloc(n)
-            val levels_capacity = bufn_capacity(levels) (* its type states n <= SZ_MAX *)
+            val values = alloc(4 * n)
+            val _ = bufn_capacity(values) (* its type states n <= SZ_MAX *)
+            val levels = mem_array_make_elt<BidiDepth>(i2sz(n), 0)
             val original = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
             val current = mem_array_make_elt<BidiClassByte>(i2sz(n), bidi_class_byte(BL()))
             val none: PosOf(k) = ~1
             val matching = mem_array_make_elt<PosOf(k)>(i2sz(n), none)
             val () = class_values(n, source, start, finish, original, current, 0)
-            val values = alloc(4 * n)
             val starts = alloc(4 * n)
             val ends = alloc(4 * n)
             val text = scalar_text_of(values, starts, ends, n, 0)

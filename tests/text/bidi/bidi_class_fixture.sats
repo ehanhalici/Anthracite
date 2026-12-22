@@ -4,7 +4,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
 datavtype BidiClassFixture =
-    BidiClassFixture of (ScalarText, BidiWork)
+    {n:nat} BidiClassFixture of (ScalarText, BidiExplicitOf(n))
 
 typedef BidiExpect = @{
     level_start = int,

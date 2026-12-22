@@ -13,7 +13,7 @@ datavtype BidiSequenceOf(n:int,w:int) =
         int(n),
         BidiClass,
         BidiClass,
-        BidiLevel
+        BidiDepth
     )
 
 vtypedef BidiSequence = [n,w:nat] BidiSequenceOf(n, w)
@@ -24,7 +24,7 @@ fn bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> [n <= SZ_MAX] int
 fun bidi_sequence_index{w,n:nat}{i:nat | i < n}(seq: !BidiSequenceOf(n, w), i: int(i)):<> Ix(w)
 fun bidi_sequence_sos{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiClass
 fun bidi_sequence_eos{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiClass
-fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiLevel
+fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiDepth
 fun bidi_sequence_class{w,n:nat}{i:nat | i < n}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(n, w),

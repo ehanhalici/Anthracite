@@ -14,7 +14,7 @@ staload "data_text/bidi/bidi_resolution.sats"
 (* I1 and I2: the level rises for L, R, EN and AN only; the remaining
    classes do not exist after the weak and neutral rules, and the rules give
    them no increment. *)
-fn increment(kind: BidiClass, level: BidiLevel):<> [k:nat | k <= 2] int(k) =
+fn increment(kind: BidiClass, level: BidiDepth):<> [k:nat | k <= 2] int(k) =
     case+ kind of
     | BL() => level % 2
     | BR() => 1 - level % 2
@@ -40,24 +40,26 @@ fn increment(kind: BidiClass, level: BidiLevel):<> [k:nat | k <= 2] int(k) =
     | BRLI() => 0
     | BPDI() => 0
 
+(* All scalars of an isolating run sequence have its level (X10), so the raised level is that one's:
+   at most 127. *)
 fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
+    level: BidiDepth,
     i: int(i)
 ):<!wrt> void =
     if m = 0 then
         ()
     else let
         val cp = bidi_sequence_index(seq, i)
-        val level = bidi_level_at(work, cp)
-        val () = bidi_raise_level_at(work, cp, increment(bidi_current_at(work, cp), level))
+        val () = bidi_set_level_at(work, cp, level + increment(bidi_current_at(work, cp), level))
     in
-        resolve(m - 1, work, seq, i + 1)
+        resolve(m - 1, work, seq, level, i + 1)
     end
 
 implement bidi_implicit_levels(work, seq) = let
     val n = bidi_sequence_count(seq)
 in
-    resolve(n, work, seq, 0)
+    resolve(n, work, seq, bidi_sequence_level(seq), 0)
 end

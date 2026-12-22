@@ -5,7 +5,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 
 (* Nine columns of n entries (the capacity of the paragraph), each typed: active holds positions below
    n, the run of a scalar and the links hold a run below n or ~1, starts and ends hold 0..n, the
-   incoming flags are bools and the before / after / run levels are levels below 256. Each value is
+   incoming flags are bools and the before / after / run levels are explicit levels (BidiDepth). Each value is
    proven where it is written, so every read is already a value of its range. n is the size of a
    work, so a size too (n <= SZ_MAX). *)
 typedef CountOf(n:int) = [k:int | 0 <= k; k <= n] int(k)
@@ -18,9 +18,9 @@ datavtype BidiRunsOf(n:int) =
         arrayptr(CountOf(n), n),
         arrayptr(PosOf(n), n),
         arrayptr(bool, n),
-        arrayptr(BidiLevel, n),
-        arrayptr(BidiLevel, n),
-        arrayptr(BidiLevel, n),
+        arrayptr(BidiDepth, n),
+        arrayptr(BidiDepth, n),
+        arrayptr(BidiDepth, n),
         int(n)
     )
 
@@ -35,12 +35,12 @@ typedef RunCountsOf(n:int) = [a,r:nat | r <= a; a <= n] @{
 fun bidi_runs_make{n:nat | n <= SZ_MAX}(capacity: int(n)):<1> BidiRunsOf(n)
 fun bidi_runs_dispose(runs: BidiRuns):<1> void
 fn bidi_runs_capacity{n:nat}(runs: !BidiRunsOf(n)):<1> [n <= SZ_MAX] int(n)
-fun bidi_runs_build{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n)):<1> RunCountsOf(n)
+fun bidi_runs_build{n:nat}(runs: !BidiRunsOf(n), work: !BidiExplicitOf(n)):<1> RunCountsOf(n)
 (* false when the stored columns break an invariant of the build pass (an empty run, an isolate whose
    matching PDI is in no run); the caller reports the paragraph as rejected. *)
 fun bidi_runs_link{n:nat}(
     runs: !BidiRunsOf(n),
-    work: !BidiWorkOf(n),
+    work: !BidiExplicitOf(n),
     counts: RunCountsOf(n),
     base: BidiBase
 ):<1> bool
@@ -87,21 +87,21 @@ fun bidi_run_set_next{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(
 ):<!wrt> void
 fun bidi_run_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> bool
 fun bidi_run_set_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> void
-fun bidi_run_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiLevel
+fun bidi_run_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiDepth
 fun bidi_run_set_before{n:nat}{i:nat | i < n}(
     runs: !BidiRunsOf(n),
     i: int(i),
-    level: BidiLevel
+    level: BidiDepth
 ):<!wrt> void
-fun bidi_run_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiLevel
+fun bidi_run_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiDepth
 fun bidi_run_set_after{n:nat}{i:nat | i < n}(
     runs: !BidiRunsOf(n),
     i: int(i),
-    level: BidiLevel
+    level: BidiDepth
 ):<!wrt> void
-fun bidi_run_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiLevel
+fun bidi_run_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)):<!wrt> BidiDepth
 fun bidi_run_set_level{n:nat}{i:nat | i < n}(
     runs: !BidiRunsOf(n),
     i: int(i),
-    level: BidiLevel
+    level: BidiDepth
 ):<!wrt> void

@@ -21,7 +21,7 @@ typedef BidiResolution = @{
 fun bidi_links_sound(links: BidiLinks):<> bool
 
 fun bidi_resolve{w:nat}(
-    work: !BidiWorkOf(w),
+    work: !BidiExplicitOf(w) >> BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     direction: ParagraphDirection

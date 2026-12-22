@@ -15,7 +15,7 @@ fn new_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
     runs: !BidiRunsOf(n),
     count: int(k),
     at: int(a),
-    level: BidiLevel
+    level: BidiDepth
 ):<!wrt> void = let
     val () = bidi_run_set_start(runs, count, at)
     val () = bidi_run_set_next(runs, count, ~1)
@@ -28,7 +28,7 @@ fn open_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
     runs: !BidiRunsOf(n),
     count: int(k),
     at: int(a),
-    level: BidiLevel
+    level: BidiDepth
 ):<!wrt> [t:int | 1 <= t; k <= t; t <= k + 1] int(t) =
     if count = 0 then let
         val () = new_run(runs, count, at, level)
@@ -43,7 +43,7 @@ fn open_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
 
 fn add_active{n,i:nat | i < n; n <= SZ_MAX}{a,k:nat | k <= a; a <= i}(
     runs: !BidiRunsOf(n),
-    work: !BidiWorkOf(n),
+    work: !BidiExplicitOf(n),
     cp: int(i),
     active: int(a),
     count: int(k)
@@ -59,7 +59,7 @@ end
 fun build{n:nat | n <= SZ_MAX}{m,i:nat | i + m <= n}{a,k:nat | k <= a; a <= i} .<m>. (
     m: int(m),
     runs: !BidiRunsOf(n),
-    work: !BidiWorkOf(n),
+    work: !BidiExplicitOf(n),
     cp: int(i),
     active: int(a),
     count: int(k)
