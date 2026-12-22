@@ -157,20 +157,21 @@ fun mandatory{m,i,c:nat | i + m <= c; c <= 536870911} .<m>. (
         mandatory(arith_sub(left, 1), flags, arith_add(i, 1))
 
 (* The end of the segment that starts at base: a flat record (no box per segment). When the scan starts inside the
-   table, ended is true and at is the position of the first mandatory break past base (at least base + 1); else ended is false. *)
-typedef SegmentEnd(b:int) = [e:bool][j:int | ~e || b + 1 <= j] @{
+   table, ended is true and at is the position of the first mandatory break past base (at least base + 1), or the end of
+   the source when it holds none (base + r, r the bytes past base); else ended is false. *)
+typedef SegmentEnd(b:int,r:int) = [e:bool][j:int | ~e || (b + 1 <= j && j <= b + r)] @{
     ended = bool(e),
     at = int(j)
 }
 
-(* room is the number of source bytes past base; the scan covers at most that many flags, and at most what the table
-   still holds (its L + 1 flags, by its type). *)
-fn segment_end{L,b,r:nat | L <= 536870910; b + r <= SZ_MAX}(
+(* room is the number of source bytes past base; the scan covers the flags of those before the source's end, and at
+   most what the table still holds (its L + 1 flags, by its type). *)
+fn segment_end{L,b:nat; r:pos | L <= 536870910; b + r <= SZ_MAX}(
     flags: !BufN(L + 1),
     length: int(L),
     room: int(r),
     base: int(b)
-):<1> SegmentEnd(b) = let
+):<1> SegmentEnd(b, r) = let
     val i = arith_add(base, 1)
     val flagged = arith_add(length, 1)
 in
@@ -178,7 +179,7 @@ in
         val avail = arith_sub(flagged, i)
     in
         if room <= avail then let
-            val j = mandatory(room, flags, i)
+            val j = mandatory(arith_sub(room, 1), flags, i)
         in
             @{ended = true, at = j}
         end else let
@@ -260,26 +261,18 @@ fn merge_segment{L,e,g,b,j:nat | b < j; L <= 536870910; j - b + 1 <= e; 4 * (j -
         true
     end
 
-(* The segment's bytes are copied from the source only when they lie inside its capacity (the test the
-   unindexed copy made); a range past it copies nothing, as that copy did. *)
-fn segment_tables{L,s:nat | L <= 536870910; s <= SZ_MAX}(
+(* The segment's bytes lie inside the source: the range is the walk's (segment_end). *)
+fn segment_tables{m:nat | m <= SZ_MAX}{L,s:nat | L <= 536870910; s + L <= m}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
-    source: !Buf,
+    source: !BufN(m),
     start: int(s),
     seg_len: int(L),
     options: FontSpanOptions
 ):<1> WrapTablesOf(L) = let
     var segment: Buf = buf_make(max(1, seg_len))
-    val () = buf_index_borrow(source)
-    val () =
-        if arith_add(start, seg_len) <= bufn_capacity(source) then let
-            val () = buf_append_range(segment, source, start, seg_len)
-        in
-            buf_unindex_borrow(source)
-        end else
-            buf_unindex_borrow(source)
+    val () = buf_append_range(segment, source, start, seg_len)
     val error = font_text_cache_prepare(cache, f, assets, segment, seg_len, options)
     val result = (
         case+ error of
@@ -309,11 +302,11 @@ end
 
 (* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false).
    The segment ends past its start (the scan starts at base + 1), so its length is positive. *)
-fn segment_step{T,b,j:nat | b < j; T <= 536870910; b <= SZ_MAX}(
+fn segment_step{m:nat | m <= SZ_MAX}{T,b,j:nat | b < j; j <= m; T <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
-    source: !Buf,
+    source: !BufN(m),
     flags: !BufN(T + 1),
     advances: !BufN(4 * T + 4),
     length: int(T),
@@ -338,13 +331,13 @@ end
 
 (* left is the number of source bytes past the cursor, which stands at total - left; a segment ends at a mandatory
    break past the cursor, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
-fun segments{T,n,L:nat | n <= T; T <= SZ_MAX; L <= 536870910} .<n>. (
+fun segments{m:nat | m <= SZ_MAX}{T,n,L:nat | n <= T; T <= m; L <= 536870910} .<n>. (
     total: int(T),
     left: int(n),
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
-    source: !Buf,
+    source: !BufN(m),
     flags: !BufN(L + 1),
     advances: !BufN(4 * L + 4),
     length: int(L),
@@ -408,9 +401,12 @@ fn split_walk{L:nat | L <= 536870910}(
     length: int(L),
     options: FontSpanOptions
 ):<1> bool = let
-    val total = buf_len(source)
+    val () = buf_index_borrow(source)
+    val total = bufn_len(source)
+    val whole = segments(total, total, f, assets, cache, source, flags, advances, length, options)
+    val () = buf_unindex_borrow(source)
 in
-    segments(total, total, f, assets, cache, source, flags, advances, length, options)
+    whole
 end
 
 (* The walk's outcome as a nullary datatype: the result is built from it, not from a flag parameter. *)

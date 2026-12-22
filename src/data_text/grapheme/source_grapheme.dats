@@ -60,10 +60,11 @@ fun walk{n,pos:nat | pos <= n; n <= SZ_MAX}{a,l,q:nat | a <= n; l <= n; q <= n} 
             )
     end
 
-implement source_grapheme_query(db, b, length, offset) =
+implement source_grapheme_query(db, b, offset) = let
+    val length = buf_len(b)
+in
     if offset > length then
-        None_vt()
-    else if length > buf_cap(b) then
         None_vt()
     else
         Some_vt(walk(length, db, b, offset, 0, grapheme_initial(), 0, 0))
+end

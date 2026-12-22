@@ -92,28 +92,32 @@ implement doc_line_extent(d, i) =
             v
         end
 
-(* Line start words: word_store grows the table to hold word ln (a no-op when it
-   already does). *)
-fun lines_put(lines: &Buf >> Buf, ln: DocLine, off: DocPos):<1> void = word_store(lines, ln, off)
-
-fun room_for_line(lines: &Buf >> Buf, ln: DocLine):<1> void = let
+(* Room for word ln of the line table: a full table grows to twice what it needs. *)
+fun room_for_line{c,l:nat | c <= SZ_MAX; l < DOC_LINE_MAX}(
+    lines: &BufN(c) >> BufN(c2),
+    ln: int(l)
+):<1> #[c2:nat | c <= c2; 4 * l + 4 <= c2; c2 <= SZ_MAX] void = let
     val need = arith_mul(arith_add(ln, 1), 4)
 in
-    if buf_cap(lines) < need then
-        buf_resize(lines, max(arith_mul(need, 2), 4096))
+    if bufn_capacity(lines) < need then
+        bufn_reserve(lines, max(arith_mul(need, 2), 4096))
     else
         ()
 end
 
-fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: DocPos):<1> void =
+fun store_line_start{c,l:nat | c <= SZ_MAX}(
+    lines: &BufN(c) >> BufN(c2),
+    ln: int(l),
+    off: DocPos
+):<1> #[c2:nat | c <= c2; 4 * l + 4 <= c2; c2 <= SZ_MAX] void =
     if ln < DOC_LINE_LIMIT then let
         val () = room_for_line(lines, ln)
     in
-        lines_put(lines, ln, off)
+        line_word_set(lines, ln, off)
     end else
         (* The table of that many lines is past SZ_MAX bytes: mem refuses the request and ends
            the process. *)
-        buf_resize(lines, 1073741824)
+        bufn_reserve(lines, 1073741824)
 
 (* Line starts of the physical byte range [from, to) of the gap buffer: each
    newline at physical position r starts a line at logical position
@@ -121,9 +125,12 @@ fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: DocPos):<1> voi
    inside the range), so no byte offset is checked here. Every hit moves from past
    itself, so the range still to scan is the measure; the line count grows by at most
    one per byte scanned, so ln + (to - from) bounds every count (at most a size + 1). The range is
-   [from + base, to + base) of the text, so r + base + 1 is a position of it. *)
+   [from + base, to + base) of the text, so r + base + 1 is a position of it. The table holds a word
+   for every line counted. *)
 fun rebuild_phys_left
+    {c:nat | c <= SZ_MAX}
     {f,e,b,ln:int |
+        4 * ln <= c;
         0 <= f;
         f <= e;
         e <= SZ_MAX;
@@ -135,13 +142,13 @@ fun rebuild_phys_left
     }
     .<e-f>.
 (
-    lines: &Buf >> Buf,
+    lines: &BufN(c) >> BufN(c2),
     gap: !Buf,
     from: int(f),
     to: int(e),
     base: int(b),
     ln: int(ln)
-):<1> [r:nat | r <= ln + e - f] int(r) = let
+):<1> #[c2:nat | c2 <= SZ_MAX] [r:nat | r <= ln + e - f; 4 * r <= c2] int(r) = let
     val r = buf_find_byte(gap, from, to, 10)
 in
     if r < 0 then
@@ -155,23 +162,26 @@ end
 
 (* The bytes before the gap are [0, lo), those after it [hi, hi + t - lo) (lo <= hi,
    lo <= t, t + hi - lo is within the capacity, a size: the owner's type). *)
-fun rebuild_scan{lo,hi,t:nat | lo <= hi; lo <= t; t + hi - lo <= SZ_MAX}(
-    lines: &Buf >> Buf,
+fun rebuild_scan
+    {c:nat | 4 <= c; c <= SZ_MAX}
+    {lo,hi,t:nat | lo <= hi; lo <= t; t + hi - lo <= SZ_MAX}
+(
+    lines: &BufN(c) >> BufN(c2),
     gap: !Buf,
     lo: int(lo),
     hi: int(hi),
     n: int(t)
-):<1> [r:nat | r <= SZ_MAX + 1] int(r) = let
+):<1> #[c2:nat | c2 <= SZ_MAX] [r:nat | r <= SZ_MAX + 1; 4 * r <= c2] int(r) = let
     val ln1 = rebuild_phys_left(lines, gap, 0, lo, 0, 1)
     val after = arith_add(hi, arith_sub(n, lo))
 in
     rebuild_phys_left(lines, gap, hi, after, arith_sub(lo, hi), ln1)
 end
 
-fun gap_rebuild_scan{t,lo:nat}(
-    lines: &Buf >> _,
+fun gap_rebuild_scan{c:nat | 4 <= c; c <= SZ_MAX}{t,lo:nat}(
+    lines: &BufN(c) >> BufN(c2),
     g: !GapOf(t, lo)
-):<1> [r:nat | r <= SZ_MAX + 1] int(r) =
+):<1> #[c2:nat | c2 <= SZ_MAX] [r:nat | r <= SZ_MAX + 1; 4 * r <= c2] int(r) =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () = buf_unindex_var(b)
@@ -185,15 +195,13 @@ fun gap_rebuild_scan{t,lo:nat}(
 fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () =
-                if buf_cap(s.lines) < 4096 then
-                    buf_resize(s.lines, 4096)
-                else
-                    ()
-            val () = lines_put(s.lines, 0, 0)
+            val () = buf_index_var(s.lines)
+            val () = bufn_reserve(s.lines, 4096)
+            val () = line_word_set(s.lines, 0, 0)
             val ln = gap_rebuild_scan(s.lines, s.gap)
+            val () = bufn_set_len(s.lines, arith_mul(ln, 4))
+            val () = buf_unindex_var(s.lines)
         in
-            lines_len_set(s.lines, ln);
             fold@(d)
         end
 

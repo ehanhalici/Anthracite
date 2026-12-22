@@ -66,7 +66,7 @@ fun query(
     at: Nat,
     expected: @{previous = int, lower = int, upper = int, next = int}
 ): Nat =
-    case+ font_source_grapheme_query(f, b, buf_len(b), at) of
+    case+ font_source_grapheme_query(f, b, at) of
     | ~None_vt() => 1
     | ~Some_vt(v) => test_miss(ieq(v.previous, expected.previous)
             andalso ieq(v.lower, expected.lower)

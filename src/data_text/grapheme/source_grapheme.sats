@@ -2,7 +2,7 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-(* Offsets inside the queried span, whose length is at most the capacity of its buffer: sizes. *)
+(* Offsets inside the queried text, whose length is a buffer's: sizes. *)
 typedef SourceBoundaries = @{
     previous = Sz,
     lower = Sz,
@@ -10,11 +10,6 @@ typedef SourceBoundaries = @{
     next = Sz
 }
 
-(* None when the arguments do not describe a readable span with
-   offset <= length <= capacity: the caller owns the rejection. *)
-fun source_grapheme_query(
-    db: !UnicodeDb,
-    source: !Buf,
-    length: Nat,
-    offset: Nat
-):<1> Option_vt(SourceBoundaries)
+(* The boundaries around offset in the text source holds (its length); None when offset is past the
+   text: the caller owns the rejection. *)
+fun source_grapheme_query(db: !UnicodeDb, source: !Buf, offset: Nat):<1> Option_vt(SourceBoundaries)

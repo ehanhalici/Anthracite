@@ -56,19 +56,18 @@ fn line_query{nD1,tD1:nat}(
 ):<1> Queried = let
     val start = doc_line_start(d, line)
     val stop = line_stop(d, line)
-    val n = stop - start
     val offset = at - start
     (* The line as the whole of scratch: the bytes doc_slice_buf took for [start, stop), an end
        past the text cut to it and a start past the end leaving it empty. *)
     val e = min(stop, doc_text_len(d))
     val () = doc_text_range(d, min(start, e), e, scratch)
 in
-    if n < 0 then
+    if stop < start then
         NOT_QUERIED
     else if offset < 0 then
         NOT_QUERIED
     else
-        case+ font_source_grapheme_query(f, scratch, n, offset) of
+        case+ font_source_grapheme_query(f, scratch, offset) of
         | ~None_vt() => NOT_QUERIED
         | ~Some_vt(b) => @(true, absolute(b, start))
 end

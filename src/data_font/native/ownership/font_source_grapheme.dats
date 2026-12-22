@@ -8,7 +8,6 @@ staload "data_text/grapheme/source_grapheme.sats"
 fn query{active:bool}(
     state: !option_vt(FontTextSession, active),
     b: !Buf,
-    n: Nat,
     at: Nat
 ):<1> Option_vt(SourceBoundaries) =
     case+ state of
@@ -20,12 +19,12 @@ fn query{active:bool}(
             val+ NativeTextBase(shape, normalization, modifiers) = base
             val+ NativeShapeData(db, category, ignorable, joining) = shape
         in
-            source_grapheme_query(db, b, n, at)
+            source_grapheme_query(db, b, at)
         end
 
-implement font_source_grapheme_query(f, b, n, at) = let
+implement font_source_grapheme_query(f, b, at) = let
     val state = font_text_take(f)
-    val result = query(state, b, n, at)
+    val result = query(state, b, at)
     val () = font_text_put(f, state)
 in
     result

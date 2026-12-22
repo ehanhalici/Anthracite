@@ -74,25 +74,23 @@ fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)):
             fold@(d)
         end
 
-(* Declare that the first v line starts / v nodes are in their table (the words
-   were stored before; the length stays within the capacity). *)
-(* A line count is the table's length / 4: a length outside the capacity is
-   reported, never stored. *)
+(* An edit that would leave more lines than a table holds (DOC_LINE_MAX): reported, the table kept. *)
 fun lines_outside_capacity():<1> void =
     println!("event=lines_length status=failed reason=outside_capacity")
 
-fun lines_len_set{v:nat}(lines: !Buf, v: int(v)):<1> void =
-    if v <= DOC_LINE_LIMIT then let
-        val fitted = buf_set_len_checked(lines, arith_mul(v, 4))
-    in
-        if fitted then () else lines_outside_capacity()
-    end else
-        lines_outside_capacity()
+(* Line start k of a table that has the room for it. *)
+fn line_word_set{c,k:nat | 4 * k + 4 <= c}(lines: !BufN(c), k: int(k), v: LineWord):<!wrt> void =
+    bufn_set32(lines, k, v)
 
-fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)):<1> void =
+(* The table of an empty text: one line, at 0. *)
+fun d_lines_reset{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = lines_len_set(s.lines, v)
+            val () = buf_index_var(s.lines)
+            val () = bufn_reserve(s.lines, 4)
+            val () = line_word_set(s.lines, 0, 0)
+            val () = bufn_set_len(s.lines, 4)
+            val () = buf_unindex_var(s.lines)
         in
             fold@(d)
         end

@@ -47,8 +47,7 @@ fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz):<1> vo
 (* The whole text replaced; the folds and the foldability are left to the caller. *)
 fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val () = doc_gap_reset(d, n)
-    val () = d_set_nlines(d, 1)
-    val () = d_line_set(d, 0, 0)
+    val () = d_lines_reset(d)
     val () = doc_clear_nodes(d)
     val () = doc_visual_put(d, None_vt())
     val () = gap_put(d, src, n)

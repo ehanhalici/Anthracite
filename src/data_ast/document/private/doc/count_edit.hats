@@ -49,9 +49,11 @@ fun shift_lines_inplace{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<n
         shift_lines_inplace(d, arith_add(cur, 1), n, delta)
     end
 
-fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
+(* The rebuilt table dst has the room for its new_n lines (lines_apply_splice), so the walks below
+   store their words proven. *)
+fun copy_keep_lines{nD1,tD1:nat}{m,c,nl:nat | c <= nl; nl <= DOC_LINE_MAX; 4 * nl <= m} .<nl-c>. (
     d: !DocOf(nD1, tD1),
-    dst: &Buf >> _,
+    dst: !BufN(m),
     cur: int(c),
     n: int(nl)
 ):<1> void =
@@ -59,7 +61,7 @@ fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
         ()
     else let
         val st = doc_line_start(d, cur)
-        val () = word_store(dst, cur, st)
+        val () = line_word_set(dst, cur, st)
     in
         copy_keep_lines(d, dst, arith_add(cur, 1), n)
     end
@@ -73,12 +75,13 @@ fun scan_add_edit_nls_in
     {e:nat | e <= t}
     {j,c:nat | j < e}
     {a:pos | c + a <= DOC_LINE_MAX}
+    {m:nat | 4 * (c + a) <= m}
     .<e-j>.
 (
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
-    dst: &Buf >> _,
+    dst: !BufN(m),
     cur_idx: int(c),
     left: int(a)
 ):<1> [r:nat | r <= c + a] int(r) = let
@@ -87,7 +90,7 @@ fun scan_add_edit_nls_in
     val j1 = arith_add(j, 1)
 in
     if b = 10 then let
-        val () = word_store(dst, cur_idx, j1)
+        val () = line_word_set(dst, cur_idx, j1)
         val c1 = arith_add(cur_idx, 1)
         val a1 = arith_sub(left, 1)
     in
@@ -104,11 +107,16 @@ in
         cur_idx
 end
 
-fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c,a:nat | c + a <= DOC_LINE_MAX}(
+fun scan_add_edit_nls
+    {n,t:nat}
+    {e:nat | e <= t}
+    {j,c,a:nat | c + a <= DOC_LINE_MAX}
+    {m:nat | 4 * (c + a) <= m}
+(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
-    dst: &Buf >> _,
+    dst: !BufN(m),
     cur_idx: int(c),
     left: int(a)
 ):<1> [r:nat | r <= c + a] int(r) =
@@ -125,12 +133,13 @@ fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c,a:nat | c + a <= DOC_LINE_MAX
 fun copy_tail_shifted
     {nD1,tD1:nat}
     {c,nl,ci:nat | c <= nl; nl <= DOC_LINE_MAX; ci + nl - c <= DOC_LINE_MAX}
+    {m:nat | 4 * (ci + nl - c) <= m}
     .<nl-c>.
 (
     d: !DocOf(nD1, tD1),
     cur: int(c),
     n: int(nl),
-    dst: &Buf >> _,
+    dst: !BufN(m),
     cur_idx: int(ci),
     delta: DocDelta
 ):<1> void =
@@ -138,7 +147,7 @@ fun copy_tail_shifted
         ()
     else let
         val st = doc_line_start(d, cur)
-        val () = word_store(dst, cur_idx, arith_add(st, delta))
+        val () = line_word_set(dst, cur_idx, arith_add(st, delta))
     in
         copy_tail_shifted(d, arith_add(cur, 1), n, dst, arith_add(cur_idx, 1), delta)
     end
@@ -165,13 +174,13 @@ fun lines_apply_splice
     val new_n = arith_sub(arith_add(old_n, added), deleted)
 in
     if new_n <= DOC_LINE_LIMIT then let
-        var new_b = buf_make(max(4096, arith_mul(arith_add(new_n, 4), 4)))
+        val new_b = bufn_make(max(4096, arith_mul(arith_add(new_n, 4), 4)))
         val () = copy_keep_lines(d, new_b, 0, keep)
         val after_nl = scan_add_edit_nls(d, at, en, new_b, keep, added)
         val () = copy_tail_shifted(d, tail, old_n, new_b, after_nl, delta)
-        val () = d_lines_replace(d, new_b)
+        val () = bufn_set_len(new_b, arith_mul(new_n, 4))
     in
-        d_set_nlines(d, new_n)
+        d_lines_replace(d, buf_index_close(new_b))
     end else
         lines_outside_capacity()
 end
