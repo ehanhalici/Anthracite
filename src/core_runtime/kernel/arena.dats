@@ -110,7 +110,7 @@ extern fun k_seg_magic(s: seg):<!ref> int = "mac#anth_k_seg_magic"
 extern fun k_seg_set_magic(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_magic"
 extern fun k_seg_kind(s: seg):<!ref> int = "mac#anth_k_seg_kind"
 extern fun k_seg_set_kind(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_kind"
-extern fun k_seg_owner(s: seg):<!ref> int = "mac#anth_k_seg_owner"
+extern fun k_seg_owner(s: seg):<!ref> I32 = "mac#anth_k_seg_owner"
 extern fun k_seg_set_owner(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_owner"
 extern fun k_seg_next(s: seg):<!ref> int = "mac#anth_k_seg_next"
 extern fun k_seg_set_next(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_next"
@@ -193,8 +193,9 @@ extern fun k_committed_release(v: Reserve):<!wrt> void = "mac#anth_k_committed_r
 extern fun k_state():<!ref> int = "mac#anth_k_arena_state"
 extern fun k_claim():<!wrt> bool = "mac#anth_k_arena_claim"
 extern fun k_ready():<!wrt> void = "mac#anth_k_arena_ready"
-extern fun k_heap_count_add():<!wrt> int = "mac#anth_k_heap_count_add"
-extern fun k_heap_count():<!ref> int = "mac#anth_k_heap_count"
+(* The heap count is an atomic fetch_add cell: nothing bounds it but its C int width. *)
+extern fun k_heap_count_add():<!wrt> I32 = "mac#anth_k_heap_count_add"
+extern fun k_heap_count():<!ref> I32 = "mac#anth_k_heap_count"
 extern fun k_libc_fallback_add():<!wrt> void = "mac#anth_k_libc_fallback_add"
 extern fun k_libc_fallback():<!ref> llint = "mac#anth_k_libc_fallback"
 extern fun k_lock(i: natLt(3)):<!wrt> void = "mac#anth_k_lock"
@@ -208,7 +209,7 @@ extern fun k_tls_set_freed_slot(
 ):<!wrt> void = "mac#anth_k_tls_set_freed_slot"
 extern fun k_key_create():<!wrt> void = "mac#anth_k_heap_key_create"
 extern fun k_key_set(v: int):<!wrt> void = "mac#anth_k_heap_key_set"
-extern fun k_key_value(p: ptr):<> int = "mac#anth_k_key_value"
+extern fun k_key_value(p: ptr):<> I32 = "mac#anth_k_key_value"
 (* The physical memory sysconf reports: any 64-bit value. *)
 extern fun k_phys_bytes():<!ref> I64 = "mac#anth_k_phys_bytes"
 extern fun k_map_reserve(n: llint):<!wrt> ptr = "mac#anth_k_map_reserve"
@@ -260,20 +261,9 @@ fn llmin(a: llint, b: llint):<> llint = if a < b then a else b
 (* An indexed int as an llint, the same value. *)
 fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
 
-(* The heap an index names; an index outside the heap table names none (~1). A range test, not a
-   clamp. *)
+(* The heap an index names: the heap count's old value, a segment header's owner, a caller's heap
+   index. An index outside the heap table names none (~1). A range test, not a clamp. *)
 fn hid_in{i:int}(i: int i):<> maybe_hid = if i < 0 then ~1 else if i < HEAPS then i else ~1
-
-(* The heap a C int names (c_int_is_32_bits): the heap count's old value, a segment header's owner,
-   a caller's heap index. *)
-fn maybe_hid_of(i: int):<> maybe_hid = hid_in(int_of_llint(llint_of_any_int(i)))
-
-(* The heap a link (heap + 1; 0 or less names none) points at: the thread key's value, a C int. *)
-fn link_hid(v: int):<> maybe_hid = let
-    val v = int_of_llint(llint_of_any_int(v))
-in
-    if v > 0 then hid_in(v - 1) else ~1
-end
 
 (* The segment an index names; an index outside the segment table names none (~1). A range test,
    not a clamp. *)
@@ -348,7 +338,8 @@ fn class_size{c:nat | c < NCLASS}(c: int(c)):<> [v:int | 16 <= v; v <= SMALL_BYT
         doubling_step(doubling_quarter(d / 4), d % 4)
     end
 
-fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int):<> cls =
+(* The first class from c on that holds a small block of size bytes. *)
+fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: natLte(SMALL_BYTES)):<> cls =
     if c >= NCLASS - 1 then
         c
     else if class_size(c) < size then
@@ -775,7 +766,9 @@ end
 (* A finished thread leaves its heap (free lists, segments, pending remote
    frees) to the next thread that starts. *)
 implement arena_heap_abandon(value) = let
-    val h = link_hid(k_key_value(value))
+    (* the key's value is heap + 1; 0 or less names none *)
+    val link = k_key_value(value)
+    val h = (if link > 0 then hid_in(link - 1) else ~1): maybe_hid
 in
     if h < 0 then
         ()
@@ -795,7 +788,7 @@ in
 end
 
 fn fresh_heap():<!wrt> maybe_hid = let
-    val fresh = maybe_hid_of(k_heap_count_add())
+    val fresh = hid_in(k_heap_count_add())
 in
     if fresh >= 0 then let
         val () = k_heap_set_index(fresh, fresh)
@@ -1194,7 +1187,7 @@ fn release(p: ptr):<!ref,!wrt> void =
             val s = seg_at(off)
             val headed = k_seg_magic(s) = SEG_MAGIC
             (* Read next to the magic, in the same header; used only when the magic holds. *)
-            val owner = maybe_hid_of(k_seg_owner(s))
+            val owner = hid_in(k_seg_owner(s))
         in
             if headed andalso k_seg_kind(s) = SEG_LARGE then
                 release_large(s, owner)
@@ -1345,20 +1338,19 @@ fn heap_tally(tally: HeapTally, i: hid):<!ref> Count64 =
 (* Each heap's counter is a Count64, so the first i heaps sum to at most i * COUNT64_MAX. *)
 typedef TallySum(i:int) = [a:nat | a <= i * COUNT64_MAX] llint(a)
 
-fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (
+fun heap_sum{i:nat | i <= HEAPS}{n:int | n <= HEAPS} .<HEAPS-i>. (
     tally: HeapTally,
     i: int i,
-    n: int,
+    n: int n,
     acc: TallySum(i)
 ):<!ref> TallySum(HEAPS) =
-    if i >= HEAPS then
-        acc
-    else if i < n then
+    if i < n then
         heap_sum(tally, i + 1, n, acc + heap_tally(tally, i))
     else
         acc
 
-fn heaps_used():<!ref> int = let
+(* The heaps in use: the count passes the table when more threads asked than it holds. *)
+fn heaps_used():<!ref> [n:int | n <= HEAPS] int(n) = let
     val n = k_heap_count()
 in
     if n > HEAPS then HEAPS else n
@@ -1386,7 +1378,7 @@ in
 end
 
 implement arena_heap_address(heap) = let
-    val h = maybe_hid_of(heap)
+    val h = hid_in(int_of_llint(llint_of_any_int(heap)))
 in
     if h >= 0 then k_heap_address(h) else the_null_ptr
 end

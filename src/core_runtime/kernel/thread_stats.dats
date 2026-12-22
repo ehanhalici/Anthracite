@@ -124,18 +124,16 @@ in
 end
 
 (* ---- rows ---- *)
-fn clamp_slot(i: I32):<> stats_slot =
-    if i < 0 then
-        SHARED_SLOT
-    else if i < STATS_SLOTS then
-        i
-    else
-        SHARED_SLOT
-
 (* Threads beyond the table share the last row; only that row needs atomic
    read-modify-write, every other row has a single writer. *)
 fn claim_slot():<!ntm,!ref,!wrt> stats_slot = let
-    val s = clamp_slot(k_stats_claim())
+    val i = k_stats_claim()
+    val s = (
+        if i >= 0 then
+            (if i < STATS_SLOTS then i else SHARED_SLOT)
+        else
+            SHARED_SLOT
+    ): stats_slot
     val () = k_tls_stats_set_slot(s + 1)
     val () = arena_set_owner_slot(s + 1)
 in
@@ -248,14 +246,8 @@ implement performance_note_total(key, amount) =
         ()
     else if amount = 0u then
         ()
-    else let
-        val k = counter_ix(key)
-    in
-        if k < 0 then
-            ()
-        else
-            row_add(thread_stats_slot(), k, uint_step(amount))
-    end
+    else
+        row_add(thread_stats_slot(), key, uint_step(amount))
 
 implement performance_sum(key) = let
     val k = counter_ix(key)
@@ -332,7 +324,9 @@ implement performance_mark() =
         0LL
 
 (* The phase a number names; ~1 for a number that names none. *)
-fn phase_ix(phase: int):<> [p:int | ~1 <= p; p < PHASE_SLOTS] int(p) = let
+typedef PhaseIx = [p:int | ~1 <= p; p < PERF_PHASE_COUNT] int(p)
+
+fn phase_ix(phase: int):<> PhaseIx = let
     val p = int_of_llint(llint_of_any_int(phase))
 in
     if p < 0 then
@@ -348,31 +342,23 @@ implement performance_mark_end(phase, t0) =
         ()
     else if t0 <= 0LL then
         ()
-    else let
-        val p = phase_ix(phase)
-    in
-        if p < 0 then
-            ()
-        else if thread_is_main() then
-            phase_record(p, t0, kernel_clock_now())
-        else
-            ()
-    end
+    else if thread_is_main() then
+        phase_record(phase, t0, kernel_clock_now())
+    else
+        ()
 
-fn phase_word{t:nat | t < 3}(t: int t, phase: int):<!ref> ullint = let
-    val p = phase_ix(phase)
-in
+(* A word of a phase; 0 for no phase. *)
+fn phase_word{t:nat | t < 3}(t: int t, p: PhaseIx):<!ref> ullint =
     if p < 0 then
         to_ull(0LL)
     else
         to_ull(k_phase_load(t, p))
-end
 
-implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase)
+implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase_ix(phase))
 
-implement performance_phase_count(phase) = phase_word(PHASE_CALLS, phase)
+implement performance_phase_count(phase) = phase_word(PHASE_CALLS, phase_ix(phase))
 
-implement performance_phase_max(phase) = phase_word(PHASE_MAX, phase)
+implement performance_phase_max(phase) = phase_word(PHASE_MAX, phase_ix(phase))
 
 implement performance_set_sample_tag(tag) = k_sample_tag_set(tag)
 

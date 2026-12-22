@@ -95,6 +95,9 @@ ANTH_KERNEL_POOL_ROOTS()
 #define HW_CYCLES 0
 #define HW_INSTRUCTIONS 1
 #define HW_CACHE_MISSES 3
+
+typedef HwConfig = natLte(HW_CACHE_MISSES)
+
 (* A worker's share of its L2 stays below 1 GiB (a chunk is half of it). *)
 #define CHUNK_SHARE_MAX 1073741824
 
@@ -102,6 +105,10 @@ typedef wid = natLt(POOL_MAX)
 typedef rid = natLt(RINGS)
 typedef cpu = natLt(MAX_CPUS)
 typedef setid = natLt(CPU_SETS)
+(* The bytes a file holds in the text buffer, ~1 for a file that could not be opened. *)
+typedef maybe_len = [i:int | i >= ~1; i <= TEXT_BYTES] int i
+(* A character the parsers of the text buffer look for. *)
+typedef Ascii = [c:pos | c < 128] int(c)
 
 (* What each register holds. Every register has one class, so it is written and read through the
    bindings of that class only (k_reg_* below): a read gives back the type of the writes
@@ -394,7 +401,7 @@ extern fun k_worker_index(arg: ptr):<> int = "mac#anth_k_worker_index"
 extern fun k_yield():<!wrt> void = "mac#anth_k_yield"
 extern fun k_pause():<!wrt> void = "mac#anth_k_pause"
 extern fun k_sleep_us(us: llint):<!wrt> void = "mac#anth_k_sleep_us"
-extern fun k_hw_open(config: int):<!wrt> int = "mac#anth_k_hw_open"
+extern fun k_hw_open(config: HwConfig):<!wrt> int = "mac#anth_k_hw_open"
 extern fun k_hw_enable(fd: int):<!wrt> void = "mac#anth_k_hw_enable"
 extern fun k_hw_disable(fd: int):<!wrt> void = "mac#anth_k_hw_disable"
 extern fun k_hw_read(fd: int):<!ref> I64 = "mac#anth_k_hw_read"
@@ -409,7 +416,7 @@ extern fun k_context_open():<1> ptr = "mac#anth_k_context_open"
    the thread runs on. A linear proof, erased at compile time: only the two entries that probe the
    machine open it (pool_start, refresh_load) and close it when they are done, and every read of
    those values asks for it, so no other code of the pool reaches them. Each value is turned into a
-   typed one where it is read (kernel_byte, kernel_read, kernel_cpu, kernel_ticks_per_second,
+   typed one where it is read (kernel_byte, read_path, kernel_cpu, kernel_ticks_per_second,
    kernel_l2_bytes; the cgroup quota once, cgroup_cpus); nothing inside checks it again. *)
 dataview KernelIo =
     | KernelIoOpen of ()
@@ -421,12 +428,12 @@ end
 
 local
     extern fun k_text{i:nat | i < TEXT_BYTES}(i: int i):<!ref> int = "mac#anth_k_text"
-    extern fun k_open_path():<!wrt> int = "mac#anth_k_open_path"
+    extern fun k_open_path():<!wrt> I32 = "mac#anth_k_open_path"
     extern fun k_read_text{o,n:nat | o + n <= TEXT_BYTES}(
         fd: int,
         off: int o,
         n: int n
-    ):<!wrt> int = "mac#anth_k_read_text"
+    ):<!wrt> I32 = "mac#anth_k_read_text"
     extern fun k_close(fd: int):<!wrt> void = "mac#anth_k_close"
     extern fun k_getaffinity{s:nat | s < CPU_SETS}(s: int s):<!wrt> int = "mac#anth_k_getaffinity"
     extern fun k_getcpu():<!ref> int = "mac#anth_k_getcpu"
@@ -437,18 +444,39 @@ in
     fn kernel_byte{i:nat | i < TEXT_BYTES}(pf: !KernelIo | i: int i):<!ref> I32 =
         int_of_llint(llint_of_any_int(k_text(i)))
 
-    (* The file named by the path buffer, opened read-only: its descriptor, or below 0. *)
-    fn kernel_open(pf: !KernelIo | (*none*) ):<!wrt> int = k_open_path()
-
-    fn kernel_close(pf: !KernelIo | fd: int):<!wrt> void = k_close(fd)
-
-    (* What read(2) answered for n bytes at off of the text buffer: a count, 0 at the end, below 0
-       on an error. *)
-    fn kernel_read{o,n:nat | o + n <= TEXT_BYTES}(
-        pf: !KernelIo | fd: int,
-        off: int o,
+    (* What is left of an open file into the text buffer from n on: the bytes the buffer then holds.
+       read(2) answers a count, 0 at the end, below 0 on an error. *)
+    fun read_loop{n:nat | n <= TEXT_BYTES} .<TEXT_BYTES-n>. (
+        pf: !KernelIo | fd: Nat,
         n: int n
-    ):<!wrt> I32 = int_of_llint(llint_of_any_int(k_read_text(fd, off, n)))
+    ):<!wrt> natLte(TEXT_BYTES) =
+        if n >= TEXT_BYTES then
+            n
+        else let
+            val got = k_read_text(fd, n, TEXT_BYTES - n)
+        in
+            if got <= 0 then
+                n
+            else if got <= TEXT_BYTES - n then
+                read_loop(pf | fd, n + got)
+            else
+                n
+        end
+
+    (* Reads the file named by the path buffer into the text buffer: the byte
+       count, or None for a file that cannot be opened (the error stays here). *)
+    fn read_path(pf: !KernelIo | (*none*) ):<!wrt> maybe_len = let
+        val fd = k_open_path()
+    in
+        if fd < 0 then
+            ~1
+        else let
+            val n = read_loop(pf | fd, 0)
+            val () = k_close(fd)
+        in
+            n
+        end
+    end
 
     (* The affinity mask of the thread into set s: true when the call succeeded. *)
     fn kernel_affinity{s:nat | s < CPU_SETS}(pf: !KernelIo | s: int s):<!wrt> bool =
@@ -469,7 +497,7 @@ end
    driver passed above the limit. The reasons are the log lines. *)
 fn contract_halt_die(msg: string):<!wrt> void = k_die(msg)
 
-fn uint_of(i: int):<> uint = g0int2uint_int_uint(i)
+fn uint_of(i: Nat):<> uint = g0int2uint_int_uint(i)
 
 (* An indexed int as an llint, the same value. *)
 fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
@@ -494,7 +522,18 @@ fn ring_index(x: uint):<> natLt(RING_SLOTS) =
 
 fn ring_room(tail: uint, head: uint):<> bool = g0uint_sub_uint(tail, head) < uint_of(RING_SLOTS)
 
-fn result_ring(kind: int):<> rid = if kind = WORKER_JOB_SEARCH then 2 else 1
+(* The kind word of a claimed slot: WORKER_JOB_SEARCH, or else a wrap job. *)
+fn job_kind(word: int):<> WorkerKind =
+    if word = WORKER_JOB_SEARCH then
+        WORKER_JOB_SEARCH
+    else
+        WORKER_JOB_WRAP
+
+(* The ring a kind's results return on, the one after the job ring and the kinds before it. *)
+fn result_ring{k:nat | k < 2}(kind: int(k)):<> int(RING_JOBS + 1 + k) = kind + 1
+
+(* A job taken from a ring: whether there was one, its kind and its payload. *)
+typedef JobClaim = @(bool, WorkerKind, ptr)
 
 (* An int register as the int it holds, and an int the shell hands over stored in one. *)
 fn reg_get{i:int | REG_IS_INT(i)}(i: int i):<!ref> I32 = int_of_llint(k_reg_int(i))
@@ -539,7 +578,6 @@ fn pool_slots():<!ref> natLte(POOL_MAX) = reg_pool(REG_SLOTS)
 (* Unboxed results: ~1 is "none", any other value is in range. *)
 typedef maybe_wid = [i:int | i >= ~1; i < POOL_MAX] int i
 typedef maybe_cpu = [i:int | i >= ~1; i < MAX_CPUS] int i
-typedef maybe_len = [i:int | i >= ~1; i <= TEXT_BYTES] int i
 typedef maybe_chunk = [i:int | i >= ~1; i < SEARCH_CHUNKS] int i
 
 (* A worker index the main thread may address: below the started count. *)
@@ -549,7 +587,12 @@ fn wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: Count64):<!ref,!wrt> void 
     k_wstat_store(w, f, count64_add(k_wstat(w, f), v))
 
 (* ---- rings ---- *)
-fn ring_push{r:nat | r < RINGS}(w: wid, r: int r, kind: int, payload: ptr):<!ref,!wrt> bool = let
+fn ring_push{r:nat | r < RINGS}(
+    w: wid,
+    r: int r,
+    kind: WorkerKind,
+    payload: ptr
+):<!ref,!wrt> bool = let
     val tail = k_tail_relaxed(w, r)
     val room =
         ring_room(tail, k_head_cache(w, r))
@@ -583,11 +626,7 @@ end
    silent result. The decreasing argument only gives the recursion a metric. *)
 macdef CAS_RETRY_LIMIT = 268435456
 
-fun job_claim_at{b:nat} .<b>. (
-    budget: Budget(b),
-    v: wid,
-    head: uint
-):<!ref,!wrt> @(bool, int, ptr) =
+fun job_claim_at{b:nat} .<b>. (budget: Budget(b), v: wid, head: uint):<!ref,!wrt> JobClaim =
     case+ budget_check(budget) of
     | BudgetExhausted() => let
             val () = contract_halt_die("job_claim retry limit")
@@ -605,13 +644,13 @@ fun job_claim_at{b:nat} .<b>. (
                 val payload = k_slot_payload(v, RING_JOBS, s)
             in
                 if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then
-                    @(true, kind, payload)
+                    @(true, job_kind(kind), payload)
                 else
                     job_claim_at(budget_spend(budget), v, k_head_acquire(v, RING_JOBS))
             end
         end
 
-fn job_claim(v: wid):<!ref,!wrt> @(bool, int, ptr) =
+fn job_claim(v: wid):<!ref,!wrt> JobClaim =
     job_claim_at(budget_make(CAS_RETRY_LIMIT), v, k_head_acquire(v, RING_JOBS))
 
 fn job_empty(v: wid):<!ref> bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
@@ -621,7 +660,7 @@ fun steal_from{k,n:nat | k <= n; n <= POOL_MAX} .<n-k>. (
     w: wid,
     k: int k,
     n: int n
-):<!ref,!wrt> @(bool, int, ptr) =
+):<!ref,!wrt> JobClaim =
     if k < n then let
         val v = (w + k) % n
     in
@@ -641,7 +680,7 @@ datatype ClaimedFrom =
     | FromOtherRing of ()
 
 (* (claimed, kind, payload, ring) *)
-fn claim_any(w: wid):<!ref,!wrt> @(bool, int, ptr, ClaimedFrom) = let
+fn claim_any(w: wid):<!ref,!wrt> @(bool, WorkerKind, ptr, ClaimedFrom) = let
     val own = job_claim(w)
 in
     if own.0 then
@@ -704,7 +743,7 @@ fun hw_publish{i:nat | i <= 3} .<3-i>. (w: wid, i: int i):<!ref,!wrt> void =
     end else
         ()
 
-fn hw_config(i: natLt(3)):<> int =
+fn hw_config(i: natLt(3)):<> HwConfig =
     if i = 0 then
         HW_CYCLES
     else if i = 1 then
@@ -745,7 +784,12 @@ fn jitter(w: wid):<!ref,!wrt> void =
     end
 
 (* The main thread drains results every frame; a full ring only waits. *)
-fun push_result{r:nat | r < RINGS}(w: wid, r: int r, kind: int, result: ptr):<!ntm,!ref,!wrt> void =
+fun push_result{r:nat | r < RINGS}(
+    w: wid,
+    r: int r,
+    kind: WorkerKind,
+    result: ptr
+):<!ntm,!ref,!wrt> void =
     if ring_push(w, r, kind, result) then
         ()
     else let
@@ -754,7 +798,7 @@ fun push_result{r:nat | r < RINGS}(w: wid, r: int r, kind: int, result: ptr):<!n
         push_result(w, r, kind, result)
     end
 
-fn run_one(w: wid, kind: int, payload: ptr, from: ClaimedFrom):<1> void = let
+fn run_one(w: wid, kind: WorkerKind, payload: ptr, from: ClaimedFrom):<1> void = let
     val () = jitter(w)
     val t0 = kernel_clock_now()
     val () = hw_each(w, 0, CountersOn())
@@ -905,45 +949,21 @@ in
     path_finish(path_add(o, leaf))
 end
 
-fun read_loop{n:nat | n <= TEXT_BYTES} .<TEXT_BYTES-n>. (
-    pf: !KernelIo | fd: int,
-    n: int n
-):<!wrt> natLte(TEXT_BYTES) =
-    if n >= TEXT_BYTES then
-        n
-    else let
-        val got = kernel_read(pf | fd, n, TEXT_BYTES - n)
-    in
-        if got <= 0 then
-            n
-        else if got <= TEXT_BYTES - n then
-            read_loop(pf | fd, n + got)
-        else
-            n
-    end
-
-(* Reads the file named by the path buffer into the text buffer: the byte
-   count, or None for a file that cannot be opened (the error stays here). *)
-fn read_path(pf: !KernelIo | (*none*) ):<!wrt> maybe_len = let
-    val fd = kernel_open(pf | )
-in
-    if fd < 0 then
-        ~1
-    else let
-        val n = read_loop(pf | fd, 0)
-        val () = kernel_close(pf | fd)
-    in
-        n
-    end
-end
-
-(* The byte at i, 0 past the end of the text. *)
-fn text_at{n:nat | n <= TEXT_BYTES}{i:nat | i <= SZ_MAX}(
+(* Whether the byte at i of the text is c; no byte is past its end. *)
+fn text_is{n:nat | n <= TEXT_BYTES}{i:nat}(
     pf: !KernelIo | len: int n,
-    i: int i
-):<!ref> I32 = if i < len then kernel_byte(pf | i) else 0
+    i: int i,
+    c: Ascii
+):<!ref> bool = if i < len then kernel_byte(pf | i) = c else false
 
-fn is_digit(c: int):<> bool = c >= 48 andalso c <= 57
+(* Whether a number starts at i. *)
+fn digit_here{n:nat | n <= TEXT_BYTES}{i:nat}(pf: !KernelIo | len: int n, i: int i):<!ref> bool =
+    if i < len then let
+        val c = kernel_byte(pf | i)
+    in
+        c >= 48 andalso c <= 57
+    end else
+        false
 
 (* (value, next index): decimal digits from i (none: value 0, next = i), at most 18 of them.
    place is 10 to the power of the digits read so far: the value stays below it, and a digit is
@@ -1136,7 +1156,7 @@ fun parse_list{n:nat | n <= TEXT_BYTES}{i:nat | i <= n}{k:nat} .<k>. (
 ):<!ref,!wrt> void =
     if left = 0 then
         ()
-    else if not(is_digit(text_at(pf | len, i))) then
+    else if not(digit_here(pf | len, i)) then
         ()
     else let
         val @(a, j) = parse_number(pf | len, i)
@@ -1171,25 +1191,41 @@ in
 end
 
 (* ---- topology ---- *)
+(* The unit a cache size is written in: "K" or "k", "M" or "m", anything else plain bytes. *)
+datatype SizeUnit =
+    | UnitByte of ()
+    | UnitKiB of ()
+    | UnitMiB of ()
+
+fn size_unit{n:nat | n <= TEXT_BYTES}{i:nat}(pf: !KernelIo | len: int n, i: int i):<!ref> SizeUnit =
+    if text_is(pf | len, i, 75) orelse text_is(pf | len, i, 107) then
+        UnitKiB()
+    else if text_is(pf | len, i, 77) orelse text_is(pf | len, i, 109) then
+        UnitMiB()
+    else
+        UnitByte()
+
 (* v units of unit bytes, held at L2_BYTES_CAP (clamp, see L2Bytes): units of 1, 1 KiB or 1 MiB. *)
 fn l2_scaled{v:nat | v < PARSED_LIMIT}(
     v: llint(v),
-    unit: I32
+    unit: SizeUnit
 ):<> [b:nat | b <= L2_BYTES_CAP] llint(b) =
-    if unit = 75 orelse unit = 107 then (
+    case+ unit of
+    | UnitKiB() =>
         if v > 1099511627776LL then
             L2_BYTES_CAP_VALUE
         else
             v * 1024LL
-    ) else if unit = 77 orelse unit = 109 then (
+    | UnitMiB() =>
         if v > 1073741824LL then
             L2_BYTES_CAP_VALUE
         else
             v * 1048576LL
-    ) else if v > L2_BYTES_CAP_VALUE then
-        L2_BYTES_CAP_VALUE
-    else
-        v
+    | UnitByte() =>
+        if v > L2_BYTES_CAP_VALUE then
+            L2_BYTES_CAP_VALUE
+        else
+            v
 
 fn l2_size_bytes(pf: !KernelIo | c: cpu):<1> [b:nat | b <= L2_BYTES_CAP] llint(b) = let
     val () = cpu_path(c, "cache/index2/size")
@@ -1200,7 +1236,7 @@ in
     else let
         val @(v, j) = parse_number(pf | len, 0)
     in
-        l2_scaled(v, text_at(pf | len, j))
+        l2_scaled(v, size_unit(pf | len, j))
     end
 end
 
@@ -1310,7 +1346,7 @@ fn cpu_quota(pf: !KernelIo | (*none*) ):<1> natLte(MAX_CPUS) = let
 in
     if qlen < 0 then
         0
-    else if text_at(pf | qlen, 0) = 109 then
+    else if text_is(pf | qlen, 0, 109) then
         0
     else let
         val @(q, j) = parse_number(pf | qlen, 0)
@@ -1333,9 +1369,9 @@ fn cgroup_cpus(pf: !KernelIo | (*none*) ):<1> natLte(MAX_CPUS) = let
 in
     if len < 3 then
         0
-    else if text_at(pf | len, 0) = 48
-        andalso text_at(pf | len, 1) = 58
-        andalso text_at(pf | len, 2) = 58
+    else if text_is(pf | len, 0, 48)
+        andalso text_is(pf | len, 1, 58)
+        andalso text_is(pf | len, 2, 58)
     then let
         val o = path_add(0, "/sys/fs/cgroup")
         val o = copy_cgroup(pf | len, 3, o, len)
@@ -1394,13 +1430,16 @@ fun scan_cores{c:nat | c <= MAX_CPUS} .<MAX_CPUS-c>. (
     end
 
 (* The CPU the main thread runs on: what the system answered, else the first allowed CPU. *)
-fn main_cpu(got: I32):<!wrt> maybe_cpu =
+fn main_cpu(pf: !KernelIo | (*none*) ):<!ref,!wrt> maybe_cpu = let
+    val got = kernel_cpu(pf | )
+in
     if got < 0 then
         set_first(SET_ALLOWED, 0)
     else if got < MAX_CPUS then
         got
     else
         ~1
+end
 
 fn list_cores(pf: !KernelIo | (*none*) ):<1> natLte(POOL_MAX) = let
     val () = set_clear(SET_ALLOWED, 0)
@@ -1411,7 +1450,7 @@ fn list_cores(pf: !KernelIo | (*none*) ):<1> natLte(POOL_MAX) = let
         else
             set_clear(SET_ALLOWED, 0)
     val () = set_clear(SET_SEEN, 0)
-    val self = main_cpu(kernel_cpu(pf | ))
+    val self = main_cpu(pf | )
     val () =
         if self < 0 then
             set_copy(SET_MAIN_L3, SET_ALLOWED, 0)
@@ -1427,17 +1466,15 @@ end
 (* The CPU a worker's cache share is measured on: its own, else CPU 0. *)
 fn cpu_or_first(core: maybe_cpu):<> cpu = if core >= 0 then core else 0
 
-fn worker_core(w: wid, cores: int):<!ref> maybe_cpu =
+fn worker_core(w: wid, cores: natLte(POOL_MAX)):<!ref> maybe_cpu =
     if w < cores then worker_first_cpu(w, 0) else ~1
 
-fun setup_worker{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (
+fun setup_worker{i,n:nat | i <= n; n <= POOL_MAX} .<n-i>. (
     pf: !KernelIo | i: int i,
-    wanted: int,
-    cores: int
+    wanted: int n,
+    cores: natLte(POOL_MAX)
 ):<1> void =
-    if i >= POOL_MAX then
-        ()
-    else if i < wanted then let
+    if i < wanted then let
         (* More workers than free cores (forced by env): unassigned extras. *)
         val core = worker_core(i, cores)
         val () =
@@ -1457,13 +1494,11 @@ fun setup_worker{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (
     end else
         ()
 
-fun start_workers{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (
+fun start_workers{i,n:nat | i <= n; n <= POOL_MAX} .<n-i>. (
     i: int i,
-    wanted: int
-):<!wrt> natLte(POOL_MAX) =
-    if i >= POOL_MAX then
-        i
-    else if i >= wanted then
+    wanted: int n
+):<!wrt> natLte(n) =
+    if i >= wanted then
         i
     else if k_thread_start(i) = 0 then let
         val () = k_thread_clock(i)
@@ -1530,18 +1565,8 @@ in
     end
 end
 
-(* The forced pool size the shell asked for, a C int (c_int_is_32_bits), as REG_FORCED holds it:
-   size + 1, held to POOL_MAX + 1 (the most workers), and 0 (automatic) for a size below 0. *)
-fn forced_of(size: int):<> RegForced = let
-    val n = int_of_llint(llint_of_any_int(size))
-in
-    if n < 0 then
-        0LL
-    else if n > POOL_MAX then
-        llint_of(POOL_MAX + 1)
-    else
-        llint_of(n + 1)
-end
+(* The forced pool size the shell asked for as REG_FORCED holds it: size + 1 (0 is automatic). *)
+fn forced_of(size: natLte(POOL_MAX)):<> RegForced = llint_of(size + 1)
 
 (* The configuration from the shell. Registers in line 0 are written only while no worker
    exists (the pool is not started); the main thread's wrap/search switches any time. *)
@@ -1660,7 +1685,8 @@ fun keep_sample{c:nat | c <= MAX_CPUS} .<MAX_CPUS-c>. (c: int c):<!ref,!wrt> voi
         ()
 
 (* The part of tick field f that counts as busy: all of it but idle (3) and iowait (4). *)
-fn busy_part(field: int, v: Parsed):<> Parsed = if field <> 3 andalso field <> 4 then v else 0LL
+fn busy_part(field: natLt(8), v: Parsed):<> Parsed =
+    if field <> 3 andalso field <> 4 then v else 0LL
 
 (* Eight tick fields after "cpuN": user nice system idle iowait irq softirq steal. `field` is
    how many are read, so field + left stays 8; each field is below PARSED_LIMIT, so the sums of
@@ -1690,7 +1716,7 @@ fun parse_ticks
     else let
         val j = skip_spaces(pf | len, i, 64)
     in
-        if not(is_digit(text_at(pf | len, j))) then
+        if not(digit_here(pf | len, j)) then
             @(field, busy, total, j)
         else let
             val @(v, next) = parse_number(pf | len, j)
@@ -1745,10 +1771,10 @@ fun parse_stat{n:nat | n <= TEXT_BYTES}{i:nat | i <= n}{k:nat} .<k>. (
     else let
         val () =
             if i + 3 < len then (
-                if text_at(pf | len, i) = 99
-                    andalso text_at(pf | len, i + 1) = 112
-                    andalso text_at(pf | len, i + 2) = 117
-                    andalso is_digit(text_at(pf | len, i + 3))
+                if text_is(pf | len, i, 99)
+                    andalso text_is(pf | len, i + 1, 112)
+                    andalso text_is(pf | len, i + 2, 117)
+                    andalso digit_here(pf | len, i + 3)
                 then
                     read_cpu_row(pf | len, i + 3)
                 else
@@ -2100,7 +2126,7 @@ fun pick{i:nat | i <= POOL_MAX}{b:int | b >= ~1; b < POOL_MAX} .<POOL_MAX-i>. (
     n: natLte(POOL_MAX),
     cap: int,
     best: int b,
-    depth: int
+    depth: natLte(RING_SLOTS)
 ):<1> [r:int | r >= ~1; r < POOL_MAX] int(r) =
     if i < n then (
         if not(workers_is_active(i) andalso workers_has_room(i)) then
