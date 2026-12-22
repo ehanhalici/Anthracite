@@ -568,9 +568,7 @@ end
    segment + 1, so the zeroed root table reads as empty; a link is a C int (c_int_is_32_bits) of the
    root table or of a segment header. The header must carry the segment magic and a span the arena
    writes (whole segments up to SPAN_MAX). *)
-fn list_seg(v: int):<!ref,!wrt> @(maybe_seg, Span) = let
-    val v = int_of_llint(llint_of_any_int(v))
-in
+fn list_seg{v:int}(v: int v):<!ref,!wrt> @(maybe_seg, Span) =
     if v = 0 then
         @(~1, 0LL)
     else let
@@ -591,7 +589,6 @@ in
                 @(s, span)
         end
     end
-end
 
 (* (best, its span, its predecessor) among spans of at least `want` bytes. *)
 fun best_span{k:nat} .<k>. (
@@ -610,7 +607,7 @@ fun best_span{k:nat} .<k>. (
         @(best, best_bytes, best_prev)
     else let
         val better = cur_span >= want andalso (best < 0 orelse cur_span < best_bytes)
-        val @(next, next_span) = list_seg(k_seg_next(cur))
+        val @(next, next_span) = list_seg(int_of_llint(llint_of_any_int(k_seg_next(cur))))
     in
         if better then
             best_span(next, next_span, cur, want, cur, cur_span, prev, left - 1)
@@ -619,7 +616,7 @@ fun best_span{k:nat} .<k>. (
     end
 
 fn pop_span(b: bucket, want: llint):<!ref,!wrt> @(maybe_seg, Span) = let
-    val @(head, head_span) = list_seg(k_large_free(b))
+    val @(head, head_span) = list_seg(int_of_llint(llint_of_any_int(k_large_free(b))))
     val @(found, span, prev) = best_span(head, head_span, ~1, want, ~1, 0LL, ~1, SEGS_MAX)
 in
     if found < 0 then

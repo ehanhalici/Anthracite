@@ -200,6 +200,7 @@ fun merge
         4 * (i + m) <= g;
         c <= 536870911
     }
+    {t:int | I32_MIN <= t; t <= I32_MAX}
     .<m>.
 (
     left: int(m),
@@ -208,7 +209,7 @@ fun merge
     local_flags: !BufN(e),
     local_advances: !BufN(g),
     base: int(b),
-    total: int,
+    total: int(t),
     i: int(i)
 ):<1> void =
     if left = 0 then

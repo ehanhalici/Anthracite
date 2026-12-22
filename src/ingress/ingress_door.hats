@@ -2,13 +2,10 @@
 #define ANTHRACITE_INGRESS_DOOR_HATS
 
 (* What the files of src/ingress share. The includer is strict (foundation/arith_strict.hats)
-   and has staloaded mem.sats, airlock.sats and foundation/arith.sats. *)
-
-(* The one door of src/ingress for an int the type does not know: a size, a count, a descriptor
-   or a character the system or a library answered. It is read here, once, where it enters typed
+   and has staloaded mem.sats, airlock.sats and foundation/arith.sats. A size, a count, a descriptor
+   or a character the system or a library answered is read with int_word, once, where it enters typed
    code, and the caller tests the range it needs; nothing below tests it again. *)
-fn ingress_int(x: int):<> [i:int | I32_MIN <= i; i <= I32_MAX] int(i) =
-    int_of_llint(llint_of_any_int(x))
+#include "foundation/checked_ix.hats"
 
 (* Appends every byte of src. *)
 fun append_whole(dst: &Buf >> _, src: !Buf): void = let

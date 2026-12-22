@@ -79,14 +79,14 @@ typedef GlyphLinks = @{
 
 (* parent is the node id of the attachment parent, or -1 when there is none; nothing below -1 exists. *)
 typedef GlyphPosition = @{
-    xAdvance = int,
-    yAdvance = int,
-    xOffset = int,
-    yOffset = int,
+    xAdvance = I32,
+    yAdvance = I32,
+    xOffset = I32,
+    yOffset = I32,
     attachment = GlyphAttachment,
     parent = GlyphLinkId,
-    anchorX = int,
-    anchorY = int
+    anchorX = I32,
+    anchorY = I32
 }
 
 (* sizeof<GlyphPosition>: a byte budget divides by it as a constant (the layout test compares them). *)

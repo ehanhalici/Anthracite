@@ -10,16 +10,12 @@ in
     0
 end
 
-(* The one place the plain length of a slice is parsed, once as a 32-bit int (negative is refused):
-   font_draw_at uses it. *)
-implement font_text_raw_length(n) = let
-    val k = int_of_llint(llint_of_any_int(n))
-in
-    if k >= 0 then
-        @{usable = true, size = k}
+(* The one place the length font_draw_at is asked for is parsed: a negative one is refused. *)
+implement font_text_raw_length(n) =
+    if n >= 0 then
+        @{usable = true, size = n}
     else
         @{usable = false, size = 0}
-end
 
 fn slice_copy{m,s,l:nat | s + l <= m}(
     b: !BufN(m),

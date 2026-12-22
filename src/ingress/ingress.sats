@@ -19,6 +19,7 @@ staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/arith.sats"
 
 (* Capability to touch the outside world. src/main.dats opens it exactly once (ATS023). *)
 absview Ingress
@@ -156,17 +157,73 @@ fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf)
    the X server hands over in one read (2^20 32-bit units), so a paste is never cut. *)
 #define INGRESS_PASTE_MAX_BYTES 4194305
 
-(* The decoders behind ingress_next_event, on the raw fields of one event (contract tests). *)
-fun ingress_mods_of(state: int): Mods
-fun ingress_resize_of(w: int, h: int): Event
-fun ingress_pointer_of(kind: EvKind, button: int, x: int, y: int, state: int): Event
-(* A key press: code from the keysym (anth_ev_keysym), ch its letter (anth_ev_key_char),
-   text the n raw bytes it typed (consumed). *)
-fun ingress_key_of(code: int, ch: int, state: int, text: Buf, n: int): Event
-(* Keeps tab, newline and printable bytes of the first n bytes of b, in place, and
-   returns their count. A text with an escape byte, or an n beyond the capacity or
-   negative, is rejected (logged) and yields 0. *)
-fun ingress_filter_text(b: &Buf >> _, n: int): [w:nat] int(w)
+(* The raw fields of one event, each read once by its gate: the word as it is when it is a value of
+   the field, else the reject value of the field's type, which no decoder below takes for a value. *)
+
+(* A screen coordinate (a window size, a pointer point): within PX_MAX either side of the origin, or
+   PX_REJECTED, below every Px. *)
+stadef PX_REJECTED = ~16777217
+typedef PxRead = [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v)
+
+fun ingress_px_read{v:int}(v: int(v)): [r:int |
+    (~PX_MAX <= v && v <= PX_MAX && r == v) || ((v < ~PX_MAX || v > PX_MAX) && r == PX_REJECTED)
+] int(r)
+
+(* The buttons the C side reports: 1-3 press and release, 4 and 5 turn the wheel. *)
+datatype ButtonRead =
+    | ReadLeft
+    | ReadMiddle
+    | ReadRight
+    | ReadWheelUp
+    | ReadWheelDown
+    | ReadNoButton
+
+fun ingress_button_read{b:int}(button: int(b)): ButtonRead
+
+(* The key id made of the keysym (anth_ev_keysym), or KEY_CODE_REJECTED. *)
+stadef KEY_CODE_REJECTED = ~1
+typedef KeyCodeRead = [k:int | KEY_CODE_REJECTED <= k; k <= 283] int(k)
+
+fun ingress_key_code_read{k:int}(k: int(k)): [r:int |
+    (0 <= k && k <= 283 && r == k) || ((k < 0 || k > 283) && r == KEY_CODE_REJECTED)
+] int(r)
+
+(* The letter of a key (anth_ev_key_char): 0 when it has none, KEY_CHAR_REJECTED outside KeyChar. *)
+stadef KEY_CHAR_REJECTED = ~1
+typedef KeyCharRead = [c:int | KEY_CHAR_REJECTED <= c; c <= 122] int(c)
+
+fun ingress_key_char_read{c:int}(c: int(c)): [r:int |
+    (0 <= c && c <= 122 && r == c) || ((c < 0 || c > 122) && r == KEY_CHAR_REJECTED)
+] int(r)
+
+(* How many of a buffer's m bytes the C side says it wrote: a count in the buffer, TEXT_NEGATIVE, or
+   TEXT_TOO_LARGE for one beyond it. *)
+stadef TEXT_NEGATIVE = ~1
+stadef TEXT_TOO_LARGE = ~2
+typedef TextCount(m:int) = [n:int | TEXT_TOO_LARGE <= n; n <= m] int(n)
+
+fun ingress_text_count{m:nat}{n:int}(cap: int(m), n: int(n)): [r:int |
+    (0 <= n && n <= m && r == n) || (n < 0 && r == TEXT_NEGATIVE) || (n > m && r == TEXT_TOO_LARGE)
+] int(r)
+
+(* The modifiers of the unsigned word X reports the held keys in. *)
+fun ingress_mods_of(state: uint): Mods
+
+(* The decoders behind ingress_next_event, on the fields as their gates read them (contract tests). *)
+fun ingress_resize_of(w: PxRead, h: PxRead): Event
+fun ingress_pointer_of(kind: EvKind, button: ButtonRead, x: PxRead, y: PxRead, mods: Mods): Event
+(* A key press: text holds the n raw bytes it typed (consumed). *)
+fun ingress_key_of{m:nat | m <= SZ_MAX}(
+    code: KeyCodeRead,
+    letter: KeyCharRead,
+    mods: Mods,
+    text: BufN(m),
+    n: TextCount(m)
+): Event
+(* Keeps tab, newline and printable bytes of the first n bytes of b, in place, and returns their
+   count. A text with an escape byte, or an n that is no count in b, is rejected (logged, never a
+   clamped count) and yields 0. *)
+fun ingress_filter_text{m:nat | m <= SZ_MAX}(b: !BufN(m), n: TextCount(m)): [w:nat | w <= m] int(w)
 
 (* ---- Process: arguments, environment, clock, lock, fontconfig (phase 4) ---
 

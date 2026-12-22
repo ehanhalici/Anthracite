@@ -1651,10 +1651,11 @@ implement search_worker_limit() = reg_tally(REG_SEARCH_LIMIT)
 
 implement workers_host_cores() = reg_pool(REG_HOST_CORES)
 
-(* The size the C test driver passed, a C int (c_int_is_32_bits). *)
-fn flat_size(size: int):<!wrt> [n:nat | n <= 32] int(n) = let
-    val n = int_of_llint(llint_of_any_int(size))
-in
+(* The size the C test driver passed: a negative one is the automatic size (size_auto), counted 0. *)
+fn flat_size{n:int}(n: int(n)):<!wrt> [r:nat |
+    r <= 32;
+    (n < 0 && r == 0) || (0 <= n && n <= 32 && r == n) || n > 32
+] int(r) =
     if n >= 0 then (
         if n <= POOL_MAX then
             n
@@ -1665,12 +1666,11 @@ in
         end
     ) else
         0
-end
 
 implement workers_configure_flat(size, jitter, counters, wrap, search) =
     workers_configure(@{
         size_auto = size < 0,
-        size = flat_size(size),
+        size = flat_size(int_of_llint(llint_of_any_int(size))),
         jitter = jitter <> 0,
         counters = counters <> 0,
         wrap = wrap <> 0,

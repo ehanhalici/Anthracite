@@ -13,44 +13,41 @@ staload "effect/need.sats"
 staload "foundation/instant.sats"
 #include "foundation/checked_ix.hats"
 
-(* A status word of a C call (0 or 1): the 32-bit int it is typed here, once; a word outside 0 .. 1
-   is logged under the call's name and read as the near end, never silently. *)
-fn external_flag(site: string, x: int):<1> [r:nat | r <= 1] int(r) = let
-    val word = int_of_llint(llint_of_any_int(x))
-in
+(* The gates of what the C calls of fs.sats answer: each int is read where it is answered
+   (int_word) and one gate states what it may be. *)
+
+(* A status word (0 or 1): a word outside 0 .. 1 is logged under the call's name and read as the near
+   end, never silently. *)
+fn external_flag{v:int}(
+    site: string,
+    word: int(v)
+):<1> [r:nat | r <= 1; r == v || (v < 0 && r == 0) || (v > 1 && r == 1)] int(r) =
     if word < 0 then let
-        val () = int_range_rejected(site, x)
+        val () = int_range_rejected{0,1}(site, word)
     in
         0
     end else if word <= 1 then
         word
     else let
-        val () = int_range_rejected(site, x)
+        val () = int_range_rejected{0,1}(site, word)
     in
         1
     end
-end
 
 (* A size, a descriptor or a count: every negative word is the call's failure, ~1. *)
-fn count_or_none(x: int):<> [r:int | r >= ~1] int(r) = let
-    val v = int_of_llint(llint_of_any_int(x))
-in
+fn count_or_none{v:int}(v: int(v)):<> [r:int | (v >= 0 && r == v) || (v < 0 && r == ~1)] int(r) =
     if v >= 0 then v else ~1
-end
 
 (* The end of a system call that answers 0 when it took effect: why it did not is not known here
    (errno is not read), so a failure is IngressIoFailed. *)
-fn zero_is_done(status: int):<> Effected = let
-    val v = int_of_llint(llint_of_any_int(status))
-in
-    if v = 0 then
+fn zero_is_done{v:int}(status: int(v)):<> EffectEnd(v == 0) =
+    if status = 0 then
         EffectDone()
     else
         EffectFailed(IngressIoFailed())
-end
 
 (* The same for a boundary function that answers 1 when it took effect. *)
-fn one_is_done{r:nat | r <= 1}(status: int(r)):<> Effected =
+fn one_is_done{r:nat | r <= 1}(status: int(r)):<> EffectEnd(r == 1) =
     if status = 1 then
         EffectDone()
     else
@@ -58,41 +55,38 @@ fn one_is_done{r:nat | r <= 1}(status: int(r)):<> Effected =
 
 (* The kernel states the nanoseconds of a file time below one second; a word outside that is a broken
    producer: logged and read as the near end, as external_flag does. *)
-fn sub_second(x: int):<1> SubSecond = let
-    val v = int_of_llint(llint_of_any_int(x))
-in
+fn sub_second{v:int}(v: int(v)):<1> SubSecond =
     if v < 0 then let
-        val () = int_range_rejected("file_time", x)
+        val () = int_range_rejected{0,999999999}("file_time", v)
     in
         0
     end else if v < 1000000000 then
         v
     else let
-        val () = int_range_rejected("file_time", x)
+        val () = int_range_rejected{0,999999999}("file_time", v)
     in
         999999999
     end
-end
 
-implement fs_open_file(path) = count_or_none(fs_open_read(path))
+implement fs_open_file(path) = count_or_none(int_word(fs_open_read(path)))
 
 (* What read(2) answers: at most the n it was given, or ~1 when it failed. Any other word is no
    count of bytes in the buffer: logged, and read as a failed read. *)
 fn read_count{n:nat}{v:int}(v: int(v), n: int(n)):<1> [r:int | ~1 <= r; r <= n] int(r) =
     if v < ~1 then let
-        val () = int_range_rejected("fs_read_buf", v)
+        val () = int_range_rejected{~1,n}("fs_read_buf", v)
     in
         ~1
     end else if v <= n then
         v
     else let
-        val () = int_range_rejected("fs_read_buf", v)
+        val () = int_range_rejected{~1,n}("fs_read_buf", v)
     in
         ~1
     end
 
 implement fs_read_buf(fd, b, n) = let
-    val bytes = read_count(int_of_llint(llint_of_any_int(fs_read(fd, bufn_ptr(b), n))), n)
+    val bytes = read_count(int_word(fs_read(fd, bufn_ptr(b), n)), n)
     val () = performance_note(PERF_FILE_READS, 1)
     val () = performance_note(PERF_READ_BYTES, bytes)
 in
@@ -100,25 +94,28 @@ in
 end
 
 implement fs_write_buf(path, b, n) =
-    external_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
+    external_flag("fs_write_buf", int_word(fs_atomic_write(path, buf_ptr(b), n)))
 
 implement write_file(path, b) = one_is_done(fs_write_buf(path, b, buf_len(b)))
 
 implement create_empty_file(path) =
-    one_is_done(external_flag("create_empty_file", fs_atomic_write(path, the_null_ptr, 0)))
+    one_is_done(external_flag(
+        "create_empty_file",
+        int_word(fs_atomic_write(path, the_null_ptr, 0))
+    ))
 
-implement make_dir(path) = zero_is_done(fs_mkdir(path))
+implement make_dir(path) = zero_is_done(int_word(fs_mkdir(path)))
 
-implement rename_path(src, dst) = zero_is_done(fs_rename(src, dst))
+implement rename_path(src, dst) = zero_is_done(int_word(fs_rename(src, dst)))
 
-implement unlink_file(path) = zero_is_done(fs_unlink(path))
+implement unlink_file(path) = zero_is_done(int_word(fs_unlink(path)))
 
-implement remove_dir(path) = zero_is_done(fs_rmdir(path))
+implement remove_dir(path) = zero_is_done(int_word(fs_rmdir(path)))
 
-implement copy_file(src, dst) = zero_is_done(fs_copy_file(src, dst))
+implement copy_file(src, dst) = zero_is_done(int_word(fs_copy_file(src, dst)))
 
 implement make_temp_dir(dst) = let
-    val made = count_or_none(fs_make_temp_dir(buf_ptr(dst), buf_cap(dst)))
+    val made = count_or_none(int_word(fs_make_temp_dir(buf_ptr(dst), buf_cap(dst))))
 in
     if made = 1 then
         EffectDone()
@@ -139,7 +136,7 @@ in
     got >= g0int2int_int_ssize(0)
 end
 
-implement file_size(path) = count_or_none(fs_size(path))
+implement file_size(path) = count_or_none(int_word(fs_size(path)))
 
 (* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)
 fn note_metadata_call():<!ntm,!ref,!wrt> void = performance_note(PERF_FS_METADATA, 1)
@@ -205,7 +202,7 @@ implement birth_time(path, seconds, nanoseconds) = let
     var nanos: int = 0
 in
     if fs_birth_raw(path, seconds, nanos) > 0 then let
-        val () = nanoseconds := sub_second(nanos)
+        val () = nanoseconds := sub_second(int_word(nanos))
     in
         true
     end else
@@ -217,7 +214,7 @@ implement kept_birth_time(path, seconds, nanoseconds) = let
     val found = fs_birth_attr_get(path, seconds, nanos)
 in
     if found > 0 then let
-        val () = nanoseconds := sub_second(nanos)
+        val () = nanoseconds := sub_second(int_word(nanos))
     in
         BirthKept()
     end else if found = 0 then
@@ -227,7 +224,7 @@ in
 end
 
 implement keep_birth_time(path, seconds, nanoseconds) =
-    zero_is_done(fs_birth_attr_set(path, seconds, nanoseconds))
+    zero_is_done(int_word(fs_birth_attr_set(path, seconds, nanoseconds)))
 
 implement open_dir(path, d) = let
     var absent: int = 0
@@ -235,7 +232,7 @@ implement open_dir(path, d) = let
 in
     if d > the_null_ptr then
         DirIsOpen()
-    else if external_flag("open_dir", absent) = 1 then
+    else if external_flag("open_dir", int_word(absent)) = 1 then
         DirIsAbsent()
     else
         DirNotOpened(IngressIoFailed())
@@ -244,8 +241,7 @@ end
 implement dir_next_entry(d, name, n) = let
     (* written by the listing whenever it reports an entry, the only case it is read *)
     var isdir: int = 0
-    val answer = dir_next(d, bufn_ptr(name), n, isdir)
-    val got = int_of_llint(llint_of_any_int(answer))
+    val got = int_word(dir_next(d, bufn_ptr(name), n, isdir))
 in
     if got = 1 then (
         if isdir = 1 then
@@ -260,7 +256,7 @@ in
         DirNextFailed(IngressIoFailed())
     else let
         (* no answer the listing gives: logged, and never read as the end *)
-        val () = int_range_rejected("dir_next_buf", answer)
+        val () = int_range_rejected{~1,1}("dir_next_buf", got)
     in
         DirNextFailed(IngressOutOfRange())
     end
@@ -285,22 +281,23 @@ end
 (* IN_NONBLOCK and IN_CLOEXEC (sys/inotify.h). *)
 macdef INOTIFY_NONBLOCK_CLOEXEC = 526336
 
-implement inotify_open() = count_or_none(os_inotify_init(INOTIFY_NONBLOCK_CLOEXEC))
+implement inotify_open() = count_or_none(int_word(os_inotify_init(INOTIFY_NONBLOCK_CLOEXEC)))
 
-implement inotify_watch(fd, path, mask) = count_or_none(os_inotify_add_watch(fd, path, mask))
+implement inotify_watch(fd, path, mask) =
+    count_or_none(int_word(os_inotify_add_watch(fd, path, mask)))
 
-implement inotify_unwatch(fd, wd) = zero_is_done(os_inotify_rm_watch(fd, wd))
+implement inotify_unwatch(fd, wd) = zero_is_done(int_word(os_inotify_rm_watch(fd, wd)))
 
 implement inotify_read(fd, b, n) = let
-    val got = count_or_none(fs_read(fd, bufn_ptr(b), n))
+    val got = count_or_none(int_word(fs_read(fd, bufn_ptr(b), n)))
 in
     if got <= n then got else ~1
 end
 
 implement instance_lock(path, owner) = let
     var pid: int = 0
-    val held = int_of_llint(llint_of_any_int(fs_instance_lock(path, pid)))
-    val named = count_or_none(pid)
+    val held = int_word(fs_instance_lock(path, pid))
+    val named = count_or_none(int_word(pid))
     val () = if named > 0 then owner := named else owner := 0
 in
     if held >= ~1 then held else ~2
@@ -308,10 +305,10 @@ end
 
 implement pause_microseconds(us) = if os_pause_microseconds(us) < 0 then ~1 else 0
 
-implement resident_kb() = count_or_none(rss_kb())
+implement resident_kb() = count_or_none(int_word(rss_kb()))
 
 implement argument_count() = let
-    val n = count_or_none(c_argc())
+    val n = count_or_none(int_word(c_argc()))
 in
     if n >= 0 then n else 0
 end
@@ -327,19 +324,20 @@ in
     @{
         exists = exists > 0,
         seconds = seconds,
-        nanoseconds = sub_second(nanos),
+        nanoseconds = sub_second(int_word(nanos)),
         length = length,
         device = device,
         inode = inode
     }
 end
 
-implement c_cwd_buf(dst, n) = external_flag("c_cwd_buf", c_cwd(bufn_ptr(dst), n)) = 1
+implement c_cwd_buf(dst, n) = external_flag("c_cwd_buf", int_word(c_cwd(bufn_ptr(dst), n))) = 1
 
-implement c_fc_font_buf(dst, n) = external_flag("c_fc_font_buf", c_fc_font(bufn_ptr(dst), n)) = 1
+implement c_fc_font_buf(dst, n) =
+    external_flag("c_fc_font_buf", int_word(c_fc_font(bufn_ptr(dst), n))) = 1
 
 implement c_fc_arabic_font_buf(dst, n) =
-    external_flag("c_fc_arabic_font_buf", c_fc_arabic_font(bufn_ptr(dst), n)) = 1
+    external_flag("c_fc_arabic_font_buf", int_word(c_fc_arabic_font(bufn_ptr(dst), n))) = 1
 
 (* The buffer with its length set to n (n bytes of it are the contents). *)
 fn with_length{c,k:nat | k <= c}(b: BufN(c), n: int(k)):<1> Buf = let

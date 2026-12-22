@@ -19,14 +19,14 @@ fun font_draw_buf(
 ):<1> PxNat
 (* The n bytes of b at i. A slice that is not inside b is refused (logged, 0); n is the plain length
    the caller asks for, parsed there: a negative one is such a slice. *)
-fun font_draw_at(
+fun font_draw_at{n:int}(
     f: !Font,
     r: !Rend,
     x: DrawPlace,
     y: DrawPlace,
     b: !Buf,
     i: Nat,
-    n: int,
+    n: int(n),
     c: uint
 ):<1> PxNat
 fun font_draw_scaled_buf(

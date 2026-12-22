@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -26,7 +27,7 @@ fun glyph_position_cursive_main(
     entry: GlyphAnchorOffset
 ):<1> GlyphCursiveChange
 fun glyph_position_cursive_detached(p: GlyphPosition):<> GlyphPosition
-fun glyph_position_cursive_attached(p: GlyphPosition, parent: GlyphLinkId, y: int):<> GlyphPosition
+fun glyph_position_cursive_attached(p: GlyphPosition, parent: GlyphLinkId, y: I32):<> GlyphPosition
 fun glyph_position_cursive_reverse{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

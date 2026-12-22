@@ -14,7 +14,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 
-fn cross(flags: OtLookupFlags, delta: int):<1> GlyphCoordinate =
+fn cross(flags: OtLookupFlags, delta: I32):<1> GlyphCoordinate =
     if flags.rtl then
         glyph_position_checked(llint_of_any_int(delta))
     else

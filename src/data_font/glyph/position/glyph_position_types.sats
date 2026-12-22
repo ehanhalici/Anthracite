@@ -42,7 +42,7 @@ typedef GlyphWalkSum(k:int) = [t:int | ~GLYPH_WALK_SUM(k) <= t; t <= GLYPH_WALK_
 
 typedef GlyphCoordinate = @{
     status = GlyphPositionStatus,
-    value = int
+    value = I32
 }
 
 typedef GlyphPositionChange = @{

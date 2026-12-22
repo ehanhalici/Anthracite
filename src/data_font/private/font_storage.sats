@@ -13,7 +13,7 @@ staload "data_font/raster/font_decompose.sats"
 (* A 16.16 number of a Type 2 charstring (an operand, a coordinate): every 32-bit word is one, and
    the record keeps it apart from font units and pixels. *)
 typedef Cff16 = @{
-    fx = int
+    fx = I32
 }
 
 (* The flag byte of an outline point: the glyf flags while the glyph is read, FreeType's curve tag

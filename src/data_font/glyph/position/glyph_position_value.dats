@@ -19,7 +19,7 @@ fn field{nb:nat}(
     ppem: GlyphPpem,
     design: GlyphDesign,
     device: OtAdjustment,
-    old: int
+    old: I32
 ):<1> GlyphCoordinate = let
     val sample = ot_adjustment_sample_n(b, device, ppem)
 in

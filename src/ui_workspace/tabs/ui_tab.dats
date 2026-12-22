@@ -16,7 +16,6 @@ staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
 #include "common.hats"
-#include "foundation/checked_ix.hats"
 staload "foundation/arith.sats"
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a tab

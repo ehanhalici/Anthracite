@@ -49,6 +49,8 @@ staload "foundation/instant.sats"
 staload "support/test_os_airlock.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
+staload "airlock.sats"
+#include "support/test_events.hats"
 
 fun path_in(dir: string, name: string): Buf = let
     var b = buf_make(256)
@@ -437,10 +439,10 @@ in
 end
 
 fun resize_cases(): Nat = let
-    val zero = is_seen(ingress_resize_of(0, 0), 13, 1, 0, 0, 0, 0)
-    val flat = is_seen(ingress_resize_of(640, 0), 13, 1, 0, 0, 0, 0)
-    val negative = is_seen(ingress_resize_of(~5, 480), 13, 1, 0, 0, 0, 0)
-    val good = is_seen(ingress_resize_of(800, 600), 3, 800, 600, 0, 0, 0)
+    val zero = is_seen(resize_of_words(0, 0), 13, 1, 0, 0, 0, 0)
+    val flat = is_seen(resize_of_words(640, 0), 13, 1, 0, 0, 0, 0)
+    val negative = is_seen(resize_of_words(~5, 480), 13, 1, 0, 0, 0, 0)
+    val good = is_seen(resize_of_words(800, 600), 3, 800, 600, 0, 0, 0)
     val errors = zero + flat + negative + good
     val () = println!("event=ingress_contract case=resize errors=", errors)
 in
@@ -448,23 +450,22 @@ in
 end
 
 fun pointer_cases(): Nat = let
-    val m0 = ingress_mods_of(0)
-    val m1 = ingress_mods_of(X_CTRL + X_SHIFT + X_ALT)
+    val m0 = mods_of_word(0)
+    val m1 = mods_of_word(X_CTRL + X_SHIFT + X_ALT)
     val mods = test_miss(ieq(mods_bits(m0), 0)
         andalso ieq(mods_bits(m1), 7)
-        andalso ieq(mods_bits(ingress_mods_of(X_CTRL)), 1)
-        andalso ieq(mods_bits(ingress_mods_of(X_SHIFT)), 4))
+        andalso ieq(mods_bits(mods_of_word(X_CTRL)), 1)
+        andalso ieq(mods_bits(mods_of_word(X_SHIFT)), 4))
     val down =
-        is_seen(ingress_pointer_of(KindDown(), 1, 10, 20, X_CTRL + X_SHIFT), 6, 1, 1, 10, 20, 5)
-    val up = is_seen(ingress_pointer_of(KindUp(), 3, ~4, 7, 0), 6, 0, 3, ~4, 7, 0)
-    val middle = is_seen(ingress_pointer_of(KindDown(), 2, 0, 0, X_ALT), 6, 1, 2, 0, 0, 2)
-    val bad_button = is_seen(ingress_pointer_of(KindDown(), 7, 0, 0, 0), 13, 1, 0, 0, 0, 0)
-    val wheel_up = is_seen(ingress_pointer_of(KindWheel(), 4, 5, 6, X_CTRL), 8, 0, 4, 5, 6, 1)
-    val wheel_down = is_seen(ingress_pointer_of(KindWheel(), 5, 5, 6, 0), 8, 0, 5, 5, 6, 0)
-    val bad_wheel = is_seen(ingress_pointer_of(KindWheel(), 6, 0, 0, 0), 13, 1, 0, 0, 0, 0)
-    val motion =
-        is_seen(ingress_pointer_of(KindMotion(), 0, 300, 200, X_SHIFT), 7, 0, 0, 300, 200, 4)
-    val not_pointer = is_seen(ingress_pointer_of(KindKey(), 1, 0, 0, 0), 13, 2, 0, 0, 0, 0)
+        is_seen(pointer_of_words(KindDown(), 1, 10, 20, X_CTRL + X_SHIFT), 6, 1, 1, 10, 20, 5)
+    val up = is_seen(pointer_of_words(KindUp(), 3, ~4, 7, 0), 6, 0, 3, ~4, 7, 0)
+    val middle = is_seen(pointer_of_words(KindDown(), 2, 0, 0, X_ALT), 6, 1, 2, 0, 0, 2)
+    val bad_button = is_seen(pointer_of_words(KindDown(), 7, 0, 0, 0), 13, 1, 0, 0, 0, 0)
+    val wheel_up = is_seen(pointer_of_words(KindWheel(), 4, 5, 6, X_CTRL), 8, 0, 4, 5, 6, 1)
+    val wheel_down = is_seen(pointer_of_words(KindWheel(), 5, 5, 6, 0), 8, 0, 5, 5, 6, 0)
+    val bad_wheel = is_seen(pointer_of_words(KindWheel(), 6, 0, 0, 0), 13, 1, 0, 0, 0, 0)
+    val motion = is_seen(pointer_of_words(KindMotion(), 0, 300, 200, X_SHIFT), 7, 0, 0, 300, 200, 4)
+    val not_pointer = is_seen(pointer_of_words(KindKey(), 1, 0, 0, 0), 13, 2, 0, 0, 0, 0)
     val errors =
         mods
             + down
@@ -482,17 +483,17 @@ in
 end
 
 fun key_cases(): Nat = let
-    val typed = is_seen(ingress_key_of(97, 97, X_SHIFT, text_of("A"), 1), 5, 97, 97, 4, 1, 65)
-    val escape = is_seen(ingress_key_of(267, 0, 0, esc_text(), 1), 4, 267, 0, 0, 0, ~1)
-    val ctrl_a = is_seen(ingress_key_of(97, 97, X_CTRL, ctrl_a_text(), 1), 4, 97, 97, 1, 0, ~1)
-    val tab = is_seen(ingress_key_of(266, 0, 0, bytes2(9, 0), 1), 5, 266, 0, 0, 1, 9)
-    val utf8 = is_seen(ingress_key_of(0, 0, 0, bytes2(197, 159), 2), 5, 0, 0, 0, 2, 197)
-    val mixed = is_seen(ingress_key_of(97, 97, 0, mixed_esc_text(), 3), 4, 97, 97, 0, 0, ~1)
-    val beyond = is_seen(ingress_key_of(97, 97, 0, text_of("a"), 1000), 4, 97, 97, 0, 0, ~1)
-    val big_code = is_seen(ingress_key_of(284, 0, 0, text_of(""), 0), 13, 1, 0, 0, 0, 0)
-    val neg_code = is_seen(ingress_key_of(~1, 0, 0, text_of(""), 0), 13, 1, 0, 0, 0, 0)
-    val big_char = is_seen(ingress_key_of(97, 123, 0, text_of("a"), 1), 13, 1, 0, 0, 0, 0)
-    val f12 = is_seen(ingress_key_of(283, 0, 0, text_of(""), 0), 4, 283, 0, 0, 0, ~1)
+    val typed = is_seen(key_of_words(97, 97, X_SHIFT, text_of("A"), 1), 5, 97, 97, 4, 1, 65)
+    val escape = is_seen(key_of_words(267, 0, 0, esc_text(), 1), 4, 267, 0, 0, 0, ~1)
+    val ctrl_a = is_seen(key_of_words(97, 97, X_CTRL, ctrl_a_text(), 1), 4, 97, 97, 1, 0, ~1)
+    val tab = is_seen(key_of_words(266, 0, 0, bytes2(9, 0), 1), 5, 266, 0, 0, 1, 9)
+    val utf8 = is_seen(key_of_words(0, 0, 0, bytes2(197, 159), 2), 5, 0, 0, 0, 2, 197)
+    val mixed = is_seen(key_of_words(97, 97, 0, mixed_esc_text(), 3), 4, 97, 97, 0, 0, ~1)
+    val beyond = is_seen(key_of_words(97, 97, 0, text_of("a"), 1000), 4, 97, 97, 0, 0, ~1)
+    val big_code = is_seen(key_of_words(284, 0, 0, text_of(""), 0), 13, 1, 0, 0, 0, 0)
+    val neg_code = is_seen(key_of_words(~1, 0, 0, text_of(""), 0), 13, 1, 0, 0, 0, 0)
+    val big_char = is_seen(key_of_words(97, 123, 0, text_of("a"), 1), 13, 1, 0, 0, 0, 0)
+    val f12 = is_seen(key_of_words(283, 0, 0, text_of(""), 0), 4, 283, 0, 0, 0, ~1)
     val errors =
         typed + escape + ctrl_a + tab + utf8 + mixed + beyond + big_code + neg_code + big_char + f12
     val () = println!("event=ingress_contract case=key errors=", errors)
@@ -502,7 +503,7 @@ end
 
 fun filter_cases(): Nat = let
     var b = filter_text_case()
-    val n = ingress_filter_text(b, 5)
+    val n = filter_text_of(b, 5)
     val kept = test_miss(ieq(n, 4))
     val () = buf_free(b)
     val () = println!("event=ingress_contract case=filter errors=", kept)

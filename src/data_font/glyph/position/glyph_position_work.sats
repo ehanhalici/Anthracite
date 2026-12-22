@@ -10,9 +10,9 @@ fun glyph_position_ready(status: GlyphPositionStatus):<> bool
 (* A 64-bit coordinate inside the int range is ready, one past either end is an overflow. *)
 fun glyph_position_checked{v:int | I64_MIN <= v; v <= I64_MAX}(value: llint(v)):<1> GlyphCoordinate
 (* first + second, first - second and -first of two ints, exact in 64 bits, then checked. *)
-fun glyph_position_sum(first: int, second: int):<1> GlyphCoordinate
-fun glyph_position_difference(first: int, second: int):<1> GlyphCoordinate
-fun glyph_position_negated(first: int):<1> GlyphCoordinate
+fun glyph_position_sum(first: I32, second: I32):<1> GlyphCoordinate
+fun glyph_position_difference(first: I32, second: I32):<1> GlyphCoordinate
+fun glyph_position_negated(first: I32):<1> GlyphCoordinate
 fun glyph_position_change(
     xa: GlyphCoordinate,
     ya: GlyphCoordinate,

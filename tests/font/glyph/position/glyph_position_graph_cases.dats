@@ -11,8 +11,9 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+staload "foundation/arith.sats"
 
-fun cursive(parent: GlyphLinkId, y: int): GlyphPosition =
+fun cursive(parent: GlyphLinkId, y: I32): GlyphPosition =
     @{
         xAdvance = 0,
         yAdvance = 0,

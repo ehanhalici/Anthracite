@@ -311,7 +311,7 @@ fun bytes_scan{n:nat}{i:nat | i <= n} .<n-i>. (
     acc: ByteCount
 ): BytesScan =
     if i < n then let
-        val c = ingress_int(char2int0(string_get_at(s, i)))
+        val c = int_word(char2int0(string_get_at(s, i)))
     in
         if c < 48 then
             no_count(ScanNotDigits())

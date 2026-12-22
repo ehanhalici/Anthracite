@@ -78,7 +78,7 @@ fun count_keys{n,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; c < w; o + r <= t} .<r
             false
     end
 
-fun prefixes{n:nat}{i:nat | i + n <= 256}{t:int} .<n>. (
+fun prefixes{n:nat}{i:nat | i + n <= 256}{t:int | I32_MIN <= t; t <= I32_MAX} .<n>. (
     n: int(n),
     counters: !Counters,
     i: int(i),

@@ -17,8 +17,9 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+staload "foundation/arith.sats"
 
-fun position(advance: int): GlyphPosition =
+fun position(advance: I32): GlyphPosition =
     @{
         xAdvance = advance,
         yAdvance = 0,

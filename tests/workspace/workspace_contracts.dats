@@ -35,6 +35,8 @@ staload "ui_workspace/commands/ui_menu.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
 staload "ui_workspace/merge/merge3.sats"
+staload "core_platform/input.sats"
+#include "support/test_events.hats"
 
 macdef TEST_BUFFER_BYTES = 1024
 macdef SESSION_FONT_PIXELS = 18
@@ -1341,7 +1343,7 @@ fun filter_case(first: natLt(256), second: natLt(256), n: int): Nat = let
     val () = buffer_push_byte(b, first)
     val () = buffer_push_byte(b, second)
     val () = buffer_push_byte(b, 98)
-    val w = ingress_filter_text(b, n)
+    val w = filter_text_of(b, n)
     val () = buf_free(b)
 in
     w

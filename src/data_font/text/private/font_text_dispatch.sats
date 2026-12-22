@@ -20,12 +20,14 @@ datavtype FontTextSource =
     | FontTextSourceRejected of ()
 
 (* The byte length a slice is asked for with (font_draw_at), parsed once: usable means 0 <= size (a rejected length answers size 0). *)
-typedef FontTextRawLength = [v:bool][m:int | ~v || m >= 0] @{
+typedef FontTextRawLength(n:int) = [v:bool][m:nat |
+    (v && n >= 0 && m == n) || (~v && n < 0 && m == 0)
+] @{
     usable = bool(v),
     size = int(m)
 }
 
-fun font_text_raw_length(n: int):<> FontTextRawLength
+fun font_text_raw_length{n:int}(n: int(n)):<> FontTextRawLength(n)
 (* Raw text drawn or measured through the session's spare buffer (no copy buffer per call). *)
 fun font_text_draw_raw{n:nat}(
     f: !Font,

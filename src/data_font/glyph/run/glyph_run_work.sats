@@ -5,7 +5,12 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 (* The sum of two counts, held at SZ_MAX. *)
 fun glyph_count_sum(a: Sz, b: Sz):<> Sz
 (* A component count read from a table of weights, held to 0 .. GLYPH_COMPONENT_LIMIT. *)
-fun glyph_components_of(v: I32):<> GlyphComponents
+fun glyph_components_of{v:int}(v: int(v)):<> [r:nat |
+    r <= GLYPH_COMPONENT_MAX;
+    (v < 0 && r == 0)
+    || (0 <= v && v <= GLYPH_COMPONENT_MAX && r == v)
+    || (v > GLYPH_COMPONENT_MAX && r == GLYPH_COMPONENT_MAX)
+] int(r)
 (* The components a node weighs in a ligature: its own count when it owns one, else one. *)
 fun glyph_component_weight(core: GlyphCore):<> GlyphComponents
 (* The sum of two component counts, held at GLYPH_COMPONENT_LIMIT. *)

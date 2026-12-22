@@ -46,12 +46,13 @@ in
 end
 
 (* Slot w of the table: slot < 4*b and field < 13 give word 13*slot+field < 52*b. *)
-fn word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
+fn word_is{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}{v:int}(
     t: !BufN(208 * b),
     nb: int(b),
     slot: int(s),
-    field: int(f)
-):<> I32 = bufn_get32(t, 13 * slot + field)
+    field: int(f),
+    v: int(v)
+):<> bool = bufn_get32(t, 13 * slot + field) = v
 
 fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     left: int(n),
@@ -77,7 +78,7 @@ fn arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     length: Sz,
     slot: natLt(4 * b)
 ):<1> bool = let
-    val offset = word(t, nb, slot, 1)
+    val offset = bufn_get32(t, 13 * slot + 1)
 in
     if offset < 0 then
         false
@@ -90,15 +91,15 @@ in
 end
 
 implement font_text_metric_matches(t, nb, arena, na, b, k, slot) =
-    word(t, nb, slot, 0) = 1
-        andalso word(t, nb, slot, 2) = k.length
-        andalso word(t, nb, slot, 3) = k.px
-        andalso word(t, nb, slot, 4) = k.primaryGeneration
-        andalso word(t, nb, slot, 5) = k.fallbackGeneration
-        andalso word(t, nb, slot, 6) = k.primary
-        andalso word(t, nb, slot, 7) = k.fallback
-        andalso word(t, nb, slot, 9) = k.symbol
-        andalso word(t, nb, slot, 10) = k.symbolGeneration
-        andalso word(t, nb, slot, 11) = k.emoji
-        andalso word(t, nb, slot, 12) = k.emojiGeneration
+    word_is(t, nb, slot, 0, 1)
+        andalso word_is(t, nb, slot, 2, k.length)
+        andalso word_is(t, nb, slot, 3, k.px)
+        andalso word_is(t, nb, slot, 4, k.primaryGeneration)
+        andalso word_is(t, nb, slot, 5, k.fallbackGeneration)
+        andalso word_is(t, nb, slot, 6, k.primary)
+        andalso word_is(t, nb, slot, 7, k.fallback)
+        andalso word_is(t, nb, slot, 9, k.symbol)
+        andalso word_is(t, nb, slot, 10, k.symbolGeneration)
+        andalso word_is(t, nb, slot, 11, k.emoji)
+        andalso word_is(t, nb, slot, 12, k.emojiGeneration)
         andalso arena_match(t, nb, arena, na, b, k.length, slot)

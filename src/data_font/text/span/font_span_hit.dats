@@ -8,15 +8,15 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 #include "foundation/checked_ix.hats"
 #include "foundation/saturating.hats"
 
-(* The value of a hit is a plain int on the record: read once against 0 <= x; a negative one is
+(* The value of a hit is a pixel or a source byte, any int: read once against 0 <= x; a negative one is
    logged under the site name and read as 0. *)
 fn hit_value(hit: TextHit):<1> [r:nat] int(r) = let
-    val i = int_of_llint(llint_of_any_int(hit.value))
+    val i = int_word(hit.value)
 in
     if i >= 0 then
         i
     else let
-        val () = int_range_rejected("font_span_hit", hit.value)
+        val () = int_range_rejected{0,I32_MAX}("font_span_hit", i)
     in
         0
     end

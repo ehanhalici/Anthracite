@@ -46,13 +46,6 @@ in
     bufn_free(table)
 end
 
-fn word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
-    t: !BufN(208 * b),
-    nb: int(b),
-    slot: int(s),
-    field: int(f)
-):<> I32 = bufn_get32(t, 13 * slot + field)
-
 (* The recorded pixel width of a slot: it is written as the word at field 8 and is below 2^24, so on the little-endian
    host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0. Read byte by byte, the
    value is below 2^24 by the type of a byte: no run-time test. *)
@@ -186,7 +179,7 @@ fun vacant{b:pos | 208 * b <= SZ_MAX}{n,i:nat | i + n <= 4 * b} .<n>. (
 ):<> natLt(4 * b) =
     if left = 0 then
         victim
-    else if word(table, nb, i, 0) = 0 then
+    else if bufn_get32(table, 13 * i) = 0 then
         i
     else
         vacant(left - 1, table, nb, i + 1, victim)

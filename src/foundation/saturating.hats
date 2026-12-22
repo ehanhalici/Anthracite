@@ -8,8 +8,14 @@
 
 staload "airlock.sats"
 
+(* What holding the exact value t to the int range answers: t itself inside it, else its near end. *)
+stadef HELD(t:int,r:int) =
+    (I32_MIN <= t && t <= I32_MAX && r == t)
+        || (t < I32_MIN && r == I32_MIN)
+        || (t > I32_MAX && r == I32_MAX)
+
 (* An llint held to the int range. *)
-fn i32_clamped{t:int}(total: llint(t)):<> I32 = let
+fn i32_clamped{t:int}(total: llint(t)):<> [r:int | HELD(t,r)] int(r) = let
     val lowest = llint_sub(0LL, 2147483648LL)
 in
     if total < lowest then
@@ -20,10 +26,16 @@ in
         int_of_llint(total)
 end
 
-fn saturating_sum(a: int, b: int):<> I32 =
-    i32_clamped(llint_add(llint_of_any_int(a), llint_of_any_int(b)))
+fn saturating_sum{a,b:int | I32_MIN <= a; a <= I32_MAX; I32_MIN <= b; b <= I32_MAX}(
+    a: int(a),
+    b: int(b)
+):<> [r:int | HELD(a + b,r)] int(r) =
+    i32_clamped(llint_add(g1int2int_int_llint(a), g1int2int_int_llint(b)))
 
-fn saturating_diff(a: int, b: int):<> I32 =
-    i32_clamped(llint_sub(llint_of_any_int(a), llint_of_any_int(b)))
+fn saturating_diff{a,b:int | I32_MIN <= a; a <= I32_MAX; I32_MIN <= b; b <= I32_MAX}(
+    a: int(a),
+    b: int(b)
+):<> [r:int | HELD(a - b,r)] int(r) =
+    i32_clamped(llint_sub(g1int2int_int_llint(a), g1int2int_int_llint(b)))
 
 #endif

@@ -1,13 +1,14 @@
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 
 typedef GlyphAnchorOffset = @{
     status = GlyphPositionStatus,
-    x = int,
-    y = int
+    x = I32,
+    y = I32
 }
 
 (* Native unhinted static outlines: format 2 uses its design coordinates.

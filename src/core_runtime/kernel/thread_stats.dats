@@ -216,16 +216,15 @@ fn perf_on():<!ref> bool = k_perf_enabled() <> 0
 implement performance_enable(enabled) = k_perf_set_enabled(enabled)
 
 (* The counter a C caller's key names; ~1 for a key that names none. *)
-fn counter_ix(key: int):<> [k:int | ~1 <= k; k < WORD_LIVE] int(k) = let
-    val k = int_of_llint(llint_of_any_int(key))
-in
+fn counter_ix{k:int}(k: int(k)):<> [r:int |
+    (0 <= k && k < WORD_LIVE && r == k) || ((k < 0 || k >= WORD_LIVE) && r == ~1)
+] int(r) =
     if k < 0 then
         ~1
     else if k >= PERF_COUNTER_COUNT then
         ~1
     else
         k
-end
 
 implement performance_note(key, amount) =
     if not(perf_on()) then
@@ -236,7 +235,7 @@ implement performance_note(key, amount) =
         row_add(thread_stats_slot(), key, llint_of_any_int(amount))
 
 implement performance_note_flat(key, amount) = let
-    val k = counter_ix(key)
+    val k = counter_ix(int_of_llint(llint_of_any_int(key)))
     val n = int_of_llint(llint_of_any_int(amount))
 in
     if k < 0 then
@@ -260,7 +259,7 @@ implement performance_value(key) = to_ull(sum_rows(key, 0, thread_stats_claimed(
 implement performance_sum(key) = performance_value(key)
 
 implement performance_value_flat(key) = let
-    val k = counter_ix(key)
+    val k = counter_ix(int_of_llint(llint_of_any_int(key)))
 in
     if k < 0 then
         to_ull(0LL)

@@ -142,9 +142,12 @@ fn digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)):<1> b
 fn past_colon{m,c:nat | c <= m; m <= SZ_MAX}(m: int(m), c: int(c)):<> [q:nat | q <= m] int(q) =
     if c < m then c + 1 else c
 
+(* A number of the file: digits up to the int limit, and a sign. *)
+typedef ConfNumber = [v:int | ~I32_MAX <= v; v <= I32_MAX] int(v)
+
 (* A number field: its value, absent, or why it cannot be read. *)
 datavtype ConfInt =
-      IntAt of (I32)
+      IntAt of (ConfNumber)
     | IntBad of (ConfReason)
 
 fn signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(

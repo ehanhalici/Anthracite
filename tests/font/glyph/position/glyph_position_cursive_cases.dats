@@ -17,7 +17,9 @@ fun fixture(root: CursiveTestRoot): Buf =
             TestBaseClasses()
         )
 
-fun cursive(parent: GlyphLinkId, y: int): GlyphPosition =
+staload "foundation/arith.sats"
+
+fun cursive(parent: GlyphLinkId, y: I32): GlyphPosition =
     @{
         xAdvance = 0,
         yAdvance = 0,

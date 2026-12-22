@@ -88,7 +88,7 @@ fn rebased(site: string, offset: SourceOffset, origin: SourceOffset):<1> SourceO
     if offset >= origin then
         offset - origin
     else let
-        val () = int_range_rejected(site, offset - origin)
+        val () = int_range_rejected{0,SZ_MAX}(site, offset - origin)
     in
         0
     end

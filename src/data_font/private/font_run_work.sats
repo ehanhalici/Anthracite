@@ -4,10 +4,11 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "core_render/render.sats"
+staload "foundation/arith.sats"
 
 typedef FontRunPen = @{
-    x = int,
-    y = int
+    x = I32,
+    y = I32
 }
 
 typedef FontRunQuad = @{
