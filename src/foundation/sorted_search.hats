@@ -21,8 +21,11 @@ datatype SortedOrder =
 dataprop ROWS_HELD(int,int) =
     {need,have:int | need <= have} ROWS_HELD(need, have)
 
-(* The order of x against a row of one key. *)
-fn sorted_order_key(x: int, key: int):<> SortedOrder =
+(* A key, as the searched tables hold it: a code point, or a scalar's first and last row. *)
+typedef SortedKey = Nat
+
+(* The order of x against a row of one key (as its table stores it: some keep raw words). *)
+fn sorted_order_key(x: SortedKey, key: int):<> SortedOrder =
     if x < key then
         SortedBefore()
     else if x > key then
@@ -31,7 +34,7 @@ fn sorted_order_key(x: int, key: int):<> SortedOrder =
         SortedHere()
 
 (* The order of x against a row of the keys first .. last. *)
-fn sorted_order_span(x: int, first: int, last: int):<> SortedOrder =
+fn sorted_order_span(x: SortedKey, first: SortedKey, last: SortedKey):<> SortedOrder =
     if x < first then
         SortedBefore()
     else if x > last then
@@ -43,7 +46,7 @@ extern fun{env,aux:vt@ype}{fit:int -> prop} bsearch_rows$order{n,i:nat | i < n}(
     pf: fit(n) | env: !env,
     aux: !aux,
     i: int(i),
-    x: int
+    x: SortedKey
 ):<1> SortedOrder
 
 (* The row of [lo, hi) that holds x, ~1 when none does (a table holds at most SZ_MAX rows). *)
@@ -54,7 +57,7 @@ fun{env,aux:vt@ype}{fit:int -> prop} bsearch_rows
 (
     pf: fit(n) | env: !env,
     aux: !aux,
-    x: int,
+    x: SortedKey,
     lo: int(lo),
     hi: int(hi)
 ):<1> [k:int | ~1 <= k; k < n] int(k) =

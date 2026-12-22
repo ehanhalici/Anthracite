@@ -41,7 +41,7 @@ fn amount_place(k: WorkAmount):<> natLt(11) =
     | AmountShapeHeapAllocs() => 7
 
 (* c, the field at place at, with d more when at is the counted place p. *)
-fn place_more(c: uint, p: int, at: int, d: uint):<> uint = if p = at then c + d else c
+fn place_more(c: uint, p: natLt(11), at: natLt(11), d: uint):<> uint = if p = at then c + d else c
 
 (* The tally with n more in the field at place p, the others copied. *)
 fn tally_more{n:int}(t: WorkTally, p: natLt(11), n: int(n)):<> WorkTally = let

@@ -11,20 +11,22 @@ staload "foundation/mem_bytes.sats"
 
 implement{} mem_bytes_of_size{n}(n) = g1int2int_int_llint(n)
 
-(* clamp: a count or an element size is never negative; one that were counts as 0 bytes *)
-fn{} natural(v: int):<> [r:nat | r <= I32_MAX] llint(r) = let
-    val w = llint_of_any_int(v)
+(* clamp: an element is a record of a few fields; one of more than SZ_MAX bytes counts as SZ_MAX *)
+fn{} element_bytes{e:int}(element: size_t(e)):<> [b:nat | b <= SZ_MAX] llint(b) = let
+    prval () = lemma_g1uint_param(element)
 in
-    if w < 0LL then 0LL else w
+    if element <= i2sz(SZ_MAX_VALUE) then
+        g1int2int_int_llint(g1uint2int_size_int(element))
+    else
+        1073741823LL
 end
 
-implement{} mem_bytes_array(count, element) = let
-    val [a:int] a = natural(count)
-    val [b:int] b = natural(g0uint2int_size_int(element))
-    prval pf = mul_make{a,b}()
-    prval () = arith_mul_nat_bound{I32_MAX,I32_MAX}(pf)
+implement{} mem_bytes_array{n}{e}(count, element) = let
+    val [b:int] b = element_bytes(element)
+    prval pf = mul_make{n,b}()
+    prval () = arith_mul_nat_bound{SZ_MAX,SZ_MAX}(pf)
 in
-    llint_mul(a, b)
+    llint_mul(g1int2int_int_llint(count), b)
 end
 
 (* clamp: past 2^62 bytes every budget is spent *)

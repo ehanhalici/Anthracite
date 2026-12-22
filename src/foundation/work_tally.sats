@@ -45,6 +45,9 @@ datatype WorkAmount =
 (* The tally with n more of k; an n of 0 or less adds nothing, as performance_note adds nothing. *)
 fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
 
+(* A stored word read below 0 where only naturals are written. *)
+typedef NegativeWord = [v:int | v < 0] int(v)
+
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
    the text the module logged itself before. *)
@@ -52,19 +55,21 @@ datavtype WorkReport =
     | ReportWrapKeptOneRow of ()
     | ReportWrapStoredUnwrapped of ()
     | ReportRowsFull of ()
-    | ReportBrokenRow of (int)
+    (* a stored word that is no position: a negative value *)
+    | ReportBrokenRow of (NegativeWord)
+    (* the reason and the line as the worker's record holds it (a negative line is one of the reasons) *)
     | ReportShapedRefused of (string, int)
     (* a line the row tables do not hold, met while looking for a pending line *)
-    | ReportLineOutsideTable of (int)
+    | ReportLineOutsideTable of (Nat)
     (* the stored start line of parallel wrapping, rejected as negative (its value) *)
     | ReportWrapStartNegative of (int)
     (* a position the projection read as negative: which read, and the value *)
-    | ReportNegativePosition of (string, int)
+    | ReportNegativePosition of (string, NegativeWord)
     (* Shaping a span: a part the face could not shape
        (reason code, detail, source start, source end, script code); the first scalar of a part no
        face covers, or none when the part starts past the text. *)
-    | ReportSpanShaping of (int, int, int, int, int)
-    | ReportSpanCoverage of (int)
+    | ReportSpanShaping of ([k:pos | k <= 6] int(k), int, Nat, Nat, Nat)
+    | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
 
 datavtype WorkReportList(int) =

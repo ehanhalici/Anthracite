@@ -26,14 +26,4 @@ fn saturating_sum(a: int, b: int):<> I32 =
 fn saturating_diff(a: int, b: int):<> I32 =
     i32_clamped(llint_sub(llint_of_any_int(a), llint_of_any_int(b)))
 
-(* Half of a + b rounded toward zero, as C divides: exact, the sum never leaves 64 bits. *)
-fn half_sum_toward_zero(a: int, b: int):<> I32 = let
-    val total = llint_add(llint_of_any_int(a), llint_of_any_int(b))
-in
-    if total >= 0LL then
-        int_of_llint(llint_ndiv(total, 2LL))
-    else
-        int_of_llint(llint_sub(0LL, llint_ndiv(llint_sub(0LL, total), 2LL)))
-end
-
 #endif
