@@ -1478,6 +1478,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Yerleşim önbelleğini düşürmenin kendi yüzü vardır (`doc_layout_cache_drop`); sahte sürümle saklama kalktı.
   - Sarma işçisinin sonucu yalnız `add_record`'da ayrıştırılır; reddin nedenleri ve sırası eskisi gibidir.
 
+- **Uygulamanın çizim tarafı tipli (kullanıcı kararı 2026-12-22, K12).**
+  - Bölme `PaneIx` (0 ya da 1), şeridin gösterdiği bölme `PaneFilter` (`~1`: hepsi), gezinme yönü `NavWay`, birleştirme
+    penceresinin sütunu `MergePlace`'tir. Saklanan bölme baytı `pane_ix`'te okunur.
+  - Üst veri tablosunun satırı `MetaRow`'dur: tablonun sonu yalnız okunduğu yerde (`meta_words`) sınanır, `~1` bulunamadı
+    demektir.
+  - Tablodan okunan ham sözcükler (`MetaWords`, `TreeRow`, `SearchRow`) düz kaldı: aralık kapısı kare başına dal eklerdi.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
