@@ -8,13 +8,13 @@ staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/utf8/utf8.sats"
 
 (* left counts the scalars still to visit; the scalar at hand is total - left, so no index is incremented. *)
-fun snap{n,m:nat | m <= n}{l:int} .<m>. (
+fun snap{n,m:nat | m <= n} .<m>. (
     left: int(m),
     a: !NativeTextAnalysisOf(n),
-    source: int,
-    length: int(l),
+    source: Nat,
+    length: Nat,
     total: int(n)
-):<1> [h:int | h == l || h >= 0] int(h) =
+):<1> Nat =
     if left = 0 then
         length
     else let
@@ -28,11 +28,7 @@ fun snap{n,m:nat | m <= n}{l:int} .<m>. (
             snap(left - 1, a, source, length, total)
     end
 
-fn click_offset{n:nat}{l:int}(
-    layout: !FontSpanLayoutOf(n),
-    source: int,
-    length: int(l)
-):<1> [h:int | h == l || h >= 0] int(h) = let
+fn click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: Nat, length: Nat):<1> Nat = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
     val count = native_text_analysis_count(a)
 in
@@ -52,16 +48,18 @@ in
         whole
 end
 
-fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int):<> TextQuery =
+fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: Sz):<> TextQuery =
     @{
         caret = query.caret,
         value = min(
-            if query.caret then
-                length
-            else
-                font_span_width(layout),
-            (* clamp: the query offset is clipped to the text window [0, length] (or the layout width) *)
-            max(0, query.value)
+            (
+                if query.caret then
+                    length
+                else
+                    font_span_width(layout)
+            ): Nat,
+            (* clamp: the query offset is clipped to the text's length (or the layout width) *)
+            query.value
         )
     }
 
@@ -71,23 +69,19 @@ in
     0
 end
 
-(* The hit offsets and widths come from layout rows, so the logged branches are a defensive fallback only. *)
-fn hit_size{v:int}(v: int(v)):<1> [h:nat | h <= SZ_MAX] int(h) =
-    if v < 0 then
-        hit_rejected("negative_hit")
-    else if v <= SZ_MAX_VALUE then
+(* The hit offsets and widths come from layout rows, so the logged branch is a defensive fallback only. *)
+fn hit_size{v:nat}(v: int(v)):<1> [h:nat | h <= SZ_MAX] int(h) =
+    if v <= SZ_MAX_VALUE then
         v
     else
         hit_rejected("hit_past_sizes")
 
-(* The caller's plain length is read once as a 32-bit int. *)
-implement font_span_text_hit(layout, query, length0) = let
-    val length = int_of_llint(llint_of_any_int(length0))
+implement font_span_text_hit(layout, query, length) = let
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
     if query.caret then
         hit_size(rounded(raw))
     else
-        (* clamp: the hit offset is clipped to the text window [0, length] *)
-        hit_size(click_offset(layout, min(length, max(0, raw)), length))
+        (* clamp: the hit offset is clipped to the text's length *)
+        hit_size(click_offset(layout, min(length, raw), length))
 end

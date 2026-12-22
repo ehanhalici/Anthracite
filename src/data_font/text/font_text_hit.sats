@@ -10,5 +10,5 @@ staload "data_font/text/span/font_span_types.sats"
 fun font_span_text_hit{n:nat}(
     layout: !FontSpanLayoutOf(n),
     query: TextQuery,
-    length: int
+    length: Sz
 ):<1> [h:nat | h <= SZ_MAX] int(h)

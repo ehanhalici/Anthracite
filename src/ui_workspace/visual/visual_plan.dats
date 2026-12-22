@@ -118,8 +118,8 @@ fn base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: ColX):<1>
 typedef ClickUnits = [u:nat | u <= 2147483584] int(u)
 
 (* A click at x in the units of a row whose text starts at base. *)
-fn click_units(x: int, base: BaseX):<> ClickUnits = let
-    val off = llint_of_any_int(x) - llint_of_any_int(base)
+fn click_units{x:int | x >= COLX_MIN}(x: int(x), base: BaseX):<> ClickUnits = let
+    val off = llint_of_any_int(x) - llint_of_int(base)
 in
     if off <= 0LL then
         (* clamp: a click left of the text origin hits the row start *)
@@ -187,21 +187,30 @@ in
     end
 end
 
-fn queried(
+(* What is asked of the row's layout: a caret's byte as it is, a click in the layout's units. *)
+fn row_query{b:bool}{v:int | v >= COLX_MIN; ~b || v >= 0}(
+    caret: bool(b),
+    value: int(v),
+    base: BaseX
+):<> TextQuery =
+    if caret then
+        QueryCaret(value)
+    else
+        QueryClick(click_units(value, base))
+
+fn queried{b:bool}{v:int | v >= COLX_MIN; ~b || v >= 0}(
     rows: !VisualRows,
     row: VisualRow,
     layout: !FontSpanLayout,
     colx: ColX,
-    query: TextQuery
+    query: @{caret = bool(b), value = int(v)}
 ):<1> VisualHit = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val base = base_x(layout, row, key.width, colx)
-    val local_query: TextQuery =
-        if query.caret then
-            query
-        else
-            QueryClick(click_units(query.value, base))
-    val value = font_span_text_hit(layout, local_query, row.finish - row.start)
+    val asked = row_query(query.caret, query.value, base)
+    (* a row ends at or after its start *)
+    val length = max(0, row.finish - row.start)
+    val value = font_span_text_hit(layout, asked, length)
 in
     @{base = base, value = value}
 end

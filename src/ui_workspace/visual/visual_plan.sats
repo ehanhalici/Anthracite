@@ -34,6 +34,13 @@ fun visual_plan_paint(
     scratch: &Buf >> _
 ):<1> [w:nat] int(w)
 
+(* What is asked of a row: the caret at a byte of it, or the byte under a click at x (QueryCaret,
+   QueryClick of font_hit.sats). A click may be left of the column. *)
+typedef VisualQuery = [b:bool][v:int | v >= COLX_MIN; ~b || v >= 0] @{
+    caret = bool(b),
+    value = int(v)
+}
+
 (* The start of the row's text and, from it, the caret's pixels or, for a click, the byte offset
    in the row. *)
 typedef VisualHit = @{
@@ -46,6 +53,6 @@ fun visual_plan_query(
     rows: !VisualRows,
     index: RowIndex,
     colx: ColX,
-    query: TextQuery,
+    query: VisualQuery,
     scratch: &Buf >> _
 ):<1> VisualHit

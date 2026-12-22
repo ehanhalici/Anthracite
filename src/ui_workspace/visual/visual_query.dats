@@ -192,7 +192,7 @@ fn click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    at: TextQuery,
+    at: VisualQuery,
     yy: DocViewY,
     colx: ColX,
     scratch: &Buf >> _
@@ -225,7 +225,7 @@ fn fixed_click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    at: TextQuery,
+    at: VisualQuery,
     yy: DocViewY,
     colx: ColX,
     scratch: &Buf >> _
