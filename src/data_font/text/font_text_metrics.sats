@@ -53,17 +53,17 @@ typedef FontTextMetricRead = [f:bool][v:nat | v <= SPAN_PX_MAX; f || v == 0] @{
     value = int(v)
 }
 
-(* A length outside 0 .. buf_len(b) is a miss. *)
-fun font_text_metrics_lookup{n:int}(
+(* A length past buf_len(b) is a miss. *)
+fun font_text_metrics_lookup{n:nat}(
     m: !FontTextMetrics,
     f: !Font,
     b: !Buf,
     n: int(n),
     px: FontPx
 ):<1> FontTextMetricRead
-(* The measured width of the engine, a pixel width by its type; a length outside 0 .. buf_len(b) is
-   not recorded. *)
-fun font_text_metrics_insert_width{n:int}(
+(* The measured width of the engine, a pixel width by its type; a length past buf_len(b) is not
+   recorded. *)
+fun font_text_metrics_insert_width{n:nat}(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     b: !Buf,

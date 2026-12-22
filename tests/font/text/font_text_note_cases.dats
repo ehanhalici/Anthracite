@@ -17,7 +17,7 @@ in
     | FontTextFailed() => 1
 end
 
-fun line_checked(f: !Font, r: !Rend, b: Buf, n: int, index: int): Nat = let
+fun line_checked(f: !Font, r: !Rend, b: Buf, n: Nat, index: int): Nat = let
     val measured = font_text_open(font_text_width(f, b, n))
     val errors = (
         case+ measured.issue of
@@ -36,11 +36,17 @@ in
 end
 
 fun line(f: !Font, r: !Rend, source: !Buf, start: int, finish: int, index: int): Nat = let
-    val n = (finish - start)
+    val from = airlock_int(start)
+    val n = airlock_int(finish - start)
 in
-    case+ font_text_slice_source(source, start, n) of
-    | ~FontTextSourceRejected() => 1
-    | ~FontTextSourceReady(b) => line_checked(f, r, b, n, index)
+    if from < 0 then
+        1
+    else if n < 0 then
+        1
+    else
+        case+ font_text_slice_source(source, from, n) of
+        | ~FontTextSourceRejected() => 1
+        | ~FontTextSourceReady(b) => line_checked(f, r, b, n, index)
 end
 
 fun lines{fuel:nat} .<fuel>. (

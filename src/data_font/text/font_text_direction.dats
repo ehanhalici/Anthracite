@@ -5,7 +5,6 @@
 implement font_text_frame$body<FontTextResultOf(1),FontTextNone,FontTextNone> (
     f,
     cache,
-    n,
     env,
     extra
 ) = let

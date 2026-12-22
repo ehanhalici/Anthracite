@@ -13,7 +13,7 @@ fun absent(result: FontTextMetricRead): bool = not(result.found)
 
 (* A width the test records: the values here are pixel widths; one outside the table's range would
    not be recorded. *)
-fun metrics_insert{n:int}(
+fun metrics_insert{n:nat}(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     b: !Buf,

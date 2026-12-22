@@ -35,7 +35,7 @@ typedef NativeAssetLocation = @{
 typedef NativeAssetError = @{
     asset = NativeAssetKind,
     reason = NativeAssetFailure,
-    detail = int
+    detail = Nat
 }
 
 datavtype NativeTextBase =

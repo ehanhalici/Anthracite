@@ -12,7 +12,7 @@ typedef FontTextDrawAt = @{
     color = uint
 }
 
-implement font_text_frame$body<FontTextPixels,Rend,FontTextDrawAt> (f, cache, n, r, at) = let
+implement font_text_frame$body<FontTextPixels,Rend,FontTextDrawAt> (f, cache, r, at) = let
     val+ FontTextCache(key, layout, px, tail) = cache
     val outcome = font_span_paint(f, r, layout, PaintWhole, at.x, at.y, at.color)
 in

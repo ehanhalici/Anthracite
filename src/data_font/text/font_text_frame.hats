@@ -1,10 +1,9 @@
 (* The frame every shaped text query shares: take the session, prepare the layout, run the body on it, put the
    cache and the session back. The body is the template font_text_frame$body, given for the result type, the
-   renderer slot r and the extra values p of each query (FontTextNone when it has none); n is the source length. *)
+   renderer slot r and the extra values p of each query (FontTextNone when it has none). *)
 extern fun{a,r,p:vt@ype} font_text_frame$body(
     f: !Font,
     cache: !FontTextCache,
-    n: int,
     env: !r,
     extra: !p
 ): a
@@ -22,15 +21,14 @@ implement font_text_frame$failed<FontTextResultOf(1)> (error) = font_text_layout
 fun{a,r,p:vt@ype} font_text_cached{b:bool}(
     f: !Font,
     slot: !option_vt(FontTextCache, b),
-    n: int,
     env: !r,
     extra: !p
 ):<1> a =
     case+ slot of
     | None_vt() => font_text_frame$failed<a>(SpanShaping())
-    | Some_vt(cache) => font_text_frame$body<a,r,p>(f, cache, n, env, extra)
+    | Some_vt(cache) => font_text_frame$body<a,r,p>(f, cache, env, extra)
 
-fun{a,r,p:vt@ype} font_text_shaped{k:int}(
+fun{a,r,p:vt@ype} font_text_shaped{k:nat}(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
@@ -51,14 +49,14 @@ fun{a,r,p:vt@ype} font_text_shaped{k:int}(
     val result = (
         case+ font_text_cache_prepare(cache, f, assets, b, n, options) of
         | ~Some_vt(error) => font_text_frame$failed<a>(error)
-        | ~None_vt() => font_text_cached<a,r,p>(f, cache, n, env, extra)
+        | ~None_vt() => font_text_cached<a,r,p>(f, cache, env, extra)
     ): a
     val () = held := cache
 in
     result
 end
 
-fun{a,r,p:vt@ype} font_text_session{b:bool}{k:int}(
+fun{a,r,p:vt@ype} font_text_session{b:bool}{k:nat}(
     f: !Font,
     state: &option_vt(FontTextSession, b) >> option_vt(FontTextSession, b),
     source: !Buf,
@@ -82,11 +80,9 @@ fun{a,r,p:vt@ype} font_text_session{b:bool}{k:int}(
             result
         end
 
-(* The caller's plain length is read once, as a 32-bit int (as font_text_measure reads it). *)
-fun{a,r,p:vt@ype} font_text_frame(f: !Font, b: !Buf, n: int, env: !r, extra: !p):<1> a = let
+fun{a,r,p:vt@ype} font_text_frame(f: !Font, b: !Buf, n: Nat, env: !r, extra: !p):<1> a = let
     var state = font_text_take(f)
-    val k = int_of_llint(llint_of_any_int(n))
-    val result = font_text_session<a,r,p>(f, state, b, k, env, extra)
+    val result = font_text_session<a,r,p>(f, state, b, n, env, extra)
     val () = font_text_put(f, state)
 in
     result

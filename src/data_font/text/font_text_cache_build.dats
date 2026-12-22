@@ -54,7 +54,7 @@ fn promote{n:nat}(
     size: &FontPx >> FontPx,
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> bool = let
     val node = font_text_chain_unlink(chain, f, b, length, px)
@@ -120,19 +120,16 @@ fn head{a:bool}(
     slot: !option_vt(FontTextCache, a),
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> bool =
     case+ slot of
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
 
-(* The length is indexed: a negative one is refused, and one past the buffer's capacity is refused by fresh before
-   any shaping (no cached key can match it: a key matches only bytes inside the buffer's length). *)
+(* A length past the buffer's capacity is refused by fresh before any shaping (no cached key can match it: a key matches only bytes inside the buffer's length). *)
 implement font_text_cache_prepare(slot, f, assets, b, length, options) =
-    if length < 0 then
-        Some_vt(SpanAnalysis())
-    else if head(slot, f, b, length, options.scale.yPpem) then
+    if head(slot, f, b, length, options.scale.yPpem) then
         None_vt()
     else
         selected(slot, f, assets, b, length, options)

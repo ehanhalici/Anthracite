@@ -64,11 +64,16 @@ fn classes{n:nat | n <= SZ_MAX}{r:int}(
     cache: !OtValueCache(n, n),
     row: llint(r),
     progress: GposPairProgress
-):<> GposPairView =
-    if gpos_row_in(row, max(0, ot_value_cache_count(cache) - 1)) then
+):<> GposPairView = let
+    val held = ot_value_cache_count(cache)
+in
+    if held < 1 then
+        gpos_pair_missing()
+    else if gpos_row_in(row, held - 1) then
         gpos_pair_view(cache, int_of_llint(row), progress)
     else
         gpos_pair_missing()
+end
 
 fn query{nb,m:nat | m <= nb}(
     b: !BufN(nb),

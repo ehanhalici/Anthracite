@@ -6,7 +6,7 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "mem.sats"
 
 fun font_text_cache_release(slot: Option_vt(FontTextCache)):<1> void
-fun font_text_cache_prepare{n:int}(
+fun font_text_cache_prepare{n:nat}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
@@ -18,7 +18,7 @@ fun font_text_cache_matches(
     cache: !FontTextCache,
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> bool
 fun font_text_entry_matches{n:nat}(
@@ -27,7 +27,7 @@ fun font_text_entry_matches{n:nat}(
     size: FontPx,
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> bool
 fun font_text_chain_release{n:nat}(chain: FontTextChain(n)):<1> void
@@ -37,7 +37,7 @@ fun font_text_cache_select(
     slot: Option_vt(FontTextCache),
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> @(Option_vt(FontTextCache), FontTextChainAny)
 (* In place: unlinks the box of the first matching entry and returns it, its tail emptied
@@ -46,6 +46,6 @@ fun font_text_chain_unlink{n:nat}(
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> FontTextChainAny

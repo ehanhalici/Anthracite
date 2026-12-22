@@ -100,16 +100,19 @@ fun chk_cmp_ci
             chk_cmp_ci(b, o1, l1, o2, l2, k + 1)
     end
 
-(* The listing records give the name spans, read from the meta table as words; a span outside
-   the names table is a broken listing. A span o + l reaches past the table when o is past it,
-   or l is past what is left after o (o + l itself is never formed). *)
-fn chk_names_ordered{cn:nat | cn <= SZ_MAX}(
+(* Record i of the listing comes after record i - 1 by name. The records give the name spans, read
+   from the meta table as words; a span outside the names table is a broken listing. A span o + l
+   reaches past the table when o is past it, or l is past what is left after o (o + l itself is
+   never formed). *)
+fn chk_names_ordered{cn,cm:nat | cn <= SZ_MAX; cm <= SZ_MAX}{i:pos | 16 * i + 16 <= cm}(
     names: !BufN(cn),
-    pno: I32,
-    pnl: I32,
-    no: I32,
-    nl: I32
+    meta: !BufN(cm),
+    i: int(i)
 ):<> bool = let
+    val pno = bufn_get32(meta, 4 * (i - 1) + 2)
+    val pnl = bufn_get32(meta, 4 * (i - 1) + 3)
+    val no = bufn_get32(meta, 4 * i + 2)
+    val nl = bufn_get32(meta, 4 * i + 3)
     val cap = bufn_capacity(names)
 in
     if pno < 0 then
@@ -141,17 +144,14 @@ fun chk_entries_m
         true
     else let
         val pl = bufn_get32(meta, 4 * i + 1)
-        val no = bufn_get32(meta, 4 * i + 2)
         val nl = bufn_get32(meta, 4 * i + 3)
         val entry_ok = nl > 0 andalso pl > nl
-        val order_ok =
-            if i > 0 then let
-                val pno = bufn_get32(meta, 4 * (i - 1) + 2)
-                val pnl = bufn_get32(meta, 4 * (i - 1) + 3)
-            in
-                chk_names_ordered(names, pno, pnl, no, nl)
-            end else
+        val order_ok = (
+            if i > 0 then
+                chk_names_ordered(names, meta, i)
+            else
                 true
+        ): bool
     in
         if entry_ok andalso order_ok then
             chk_entries_m(rem - 1, names, meta, i + 1, cnt)
@@ -180,7 +180,7 @@ fn embedded_listing_selftest():<1> natLte(1) = let
     var paths = buf_make(1024)
     var names = buf_make(512)
     var meta = buf_make(256)
-    var cnt: int = 0
+    var cnt: int?
     val () = font_list_embedded(paths, names, meta, cnt)
     val ok = embedded_entries_ok(names, meta, cnt)
     val () = buf_free(paths)

@@ -105,12 +105,10 @@ fn base_of{b:pos | 208 * b <= SZ_MAX}(
 (* A miss: the flag is false and the value is 0, as the record type states. *)
 fn absent():<> FontTextMetricRead = @{found = false, value = 0}
 
-(* The length is compared once against the source: 0 <= n <= buf_len(b), so it is a size and the key is built
-   from a natural. A length outside that range is a miss (and is not traced: no key exists for it). *)
+(* The length is compared once against the source: n <= buf_len(b), so it is a size. A length past it
+   is a miss (and is not traced: no key exists for it). *)
 implement font_text_metrics_lookup(m, f, b, n, px) =
-    if n < 0 then
-        absent()
-    else if n <= buf_len(b) then let
+    if n <= buf_len(b) then let
         val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
         val k = font_text_metric_key(f, b, n, px)
     in
@@ -235,7 +233,7 @@ fn cursor_after{a:pos | a <= SZ_MAX}{n,s:nat | s + n <= a}(
     | Stopped() => start
 
 (* In place: the owner keeps its box; the table is zeroed when the arena wraps. *)
-fn insert_at{n:int}(
+fn insert_at{n:nat}(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     b: !Buf,
@@ -245,30 +243,24 @@ fn insert_at{n:int}(
 ):<1> void = let
     val+ @FontTextMetrics(table, arena, nb, na, cursor, on) = m
 in
-    if n >= 0 then (
-        if n <= na then let
-            val () = if cursor > na - n then bufn_zero(table) else ()
-            val start = start_of(cursor, n, na)
-            val k = font_text_metric_key(f, b, n, px)
-            val copied = copy(n, arena, b, start, 0)
-            val () =
-                case+ copied of
-                | Copied() => let
-                        val target = admission(table, arena, na, nb, b, k, start)
-                    in
-                        record(table, nb, target, k, start, value)
-                    end
-                | Stopped() => ()
-            val () = cursor := cursor_after(copied, start, n, na)
-            prval () = fold@(m)
-        in
-            ()
-        end else let
-            prval () = fold@(m)
-        in
-            ()
-        end
-    ) else let
+    if n <= na then let
+        val () = if cursor > na - n then bufn_zero(table) else ()
+        val start = start_of(cursor, n, na)
+        val k = font_text_metric_key(f, b, n, px)
+        val copied = copy(n, arena, b, start, 0)
+        val () =
+            case+ copied of
+            | Copied() => let
+                    val target = admission(table, arena, na, nb, b, k, start)
+                in
+                    record(table, nb, target, k, start, value)
+                end
+            | Stopped() => ()
+        val () = cursor := cursor_after(copied, start, n, na)
+        prval () = fold@(m)
+    in
+        ()
+    end else let
         prval () = fold@(m)
     in
         ()
@@ -276,7 +268,7 @@ in
 end
 
 implement font_text_metrics_insert_width(m, f, b, n, px, value) =
-    if n >= 0 andalso n <= buf_len(b) then
+    if n <= buf_len(b) then
         insert_at(m, f, b, n, px, value)
     else
         ()

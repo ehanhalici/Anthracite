@@ -159,7 +159,7 @@ fun font_list_embedded(
     paths: &Buf >> _,
     names: &Buf >> _,
     meta: &Buf >> BufN(m),
-    cnt: &int >> int(n)
+    cnt: &int? >> int(n)
 ):<1> #[n,m:nat | n <= EMBEDDED_FONTS_MAX; 16 * n <= m; m <= SZ_MAX] void
 (* 1 when every self check passed, 0 otherwise. *)
 fun font_selftest(r: !Rend):<1> [r:int | r >= 0; r <= 1] int(r)

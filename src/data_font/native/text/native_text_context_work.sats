@@ -27,4 +27,4 @@ fun native_context_set_after{n,i:nat | i < n}(
     index: int(i),
     value: ArabicBoundary
 ):<!wrt> void
-fun native_context_next(map: !PropertyMap(3), cp: int, current: ArabicBoundary):<1> ArabicBoundary
+fun native_context_next(map: !PropertyMap(3), cp: Nat, current: ArabicBoundary):<1> ArabicBoundary

@@ -8,15 +8,15 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 #include "foundation/checked_ix.hats"
 #include "foundation/saturating.hats"
 
-(* The hit value is a plain int on the hit record: read once against 0 <= x; a negative one is
+(* The value of a hit is a plain int on the record: read once against 0 <= x; a negative one is
    logged under the site name and read as 0. *)
-fn hit_nat(x: int):<1> [r:nat] int(r) = let
-    val i = int_of_llint(llint_of_any_int(x))
+fn hit_value(hit: TextHit):<1> [r:nat] int(r) = let
+    val i = int_of_llint(llint_of_any_int(hit.value))
 in
     if i >= 0 then
         i
     else let
-        val () = int_range_rejected("font_span_hit", x)
+        val () = int_range_rejected("font_span_hit", hit.value)
     in
         0
     end
@@ -96,5 +96,5 @@ implement font_span_hit(layout, query) = let
         @{distance = 2147483647LL, value = 0}
     )
 in
-    hit_nat(result.value)
+    hit_value(result)
 end

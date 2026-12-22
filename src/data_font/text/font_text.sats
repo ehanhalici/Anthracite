@@ -33,14 +33,14 @@ fun font_text_enable_traced(
     trace: Toggle
 ):<1> FontTextEnable
 fun font_text_active(f: !Font):<1> bool
-fun font_text_width(f: !Font, b: !Buf, length: int):<1> FontTextPixels
+fun font_text_width(f: !Font, b: !Buf, length: Nat):<1> FontTextPixels
 (* Serialized paragraph base direction: value is 0 (LTR) or 1 (RTL). *)
-fun font_text_direction_code(f: !Font, b: !Buf, length: int):<1> FontTextResultOf(1)
+fun font_text_direction_code(f: !Font, b: !Buf, length: Nat):<1> FontTextResultOf(1)
 fun font_text_draw(
     f: !Font,
     r: !Rend,
     b: !Buf,
-    length: int,
+    length: Nat,
     x: int,
     y: int,
     color: uint

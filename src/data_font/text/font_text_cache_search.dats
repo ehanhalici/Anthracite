@@ -6,7 +6,7 @@ fun select{n:nat} .<n>. (
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> Option_vt(FontTextCache) =
     case+ chain of
@@ -40,7 +40,7 @@ fun unlink{n:nat} .<n>. (
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     f: !Font,
     b: !Buf,
-    length: int,
+    length: Nat,
     px: FontPx
 ):<1> FontTextChainAny =
     case+ chain of

@@ -7,7 +7,7 @@ staload "data_font/resources/face_id.sats"
 
 (* The width of the prepared layout in pixels; it is recorded in the metrics table as it is answered, so only a ready
    width is ever recorded (a failed layout answers its error and records nothing). *)
-fn measured{b:bool}{n:int}(
+fn measured{b:bool}{n:nat}(
     slot: !option_vt(FontTextCache, b),
     metrics: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
@@ -25,7 +25,7 @@ fn measured{b:bool}{n:int}(
             font_text_valued(width)
         end
 
-fn miss{n:int}(
+fn miss{n:nat}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -38,7 +38,7 @@ fn miss{n:int}(
     | ~Some_vt(error) => font_text_layout_error(error)
     | ~None_vt() => measured(cache, metrics, f, b, length, options.scale.yPpem)
 
-fn width_with{n:int}(
+fn width_with{n:nat}(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
@@ -67,17 +67,16 @@ in
     result
 end
 
-(* The session is read in place (no unbox and rebox per query). The caller's plain length is read once
-   as a 32-bit int; the metrics table and the layout cache compare it with the buffer. *)
+(* The session is read in place (no unbox and rebox per query). The metrics table and the layout cache
+   compare the length with the buffer. *)
 fn active(
     f: !Font,
     session: &FontTextSession >> FontTextSession,
     b: !Buf,
-    length: int
+    length: Nat
 ):<1> FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
-    val n = int_of_llint(llint_of_any_int(length))
-    val result = width_with(f, assets, held, primary, fallback, metrics, b, n)
+    val result = width_with(f, assets, held, primary, fallback, metrics, b, length)
     prval () = fold@(session)
 in
     result
@@ -131,7 +130,7 @@ fn session_width(
     f: !Font,
     state: &Option_vt(FontTextSession) >> _,
     b: !Buf,
-    length: int
+    length: Nat
 ):<1> FontTextPixels =
     case+ state of
     | @None_vt() => let

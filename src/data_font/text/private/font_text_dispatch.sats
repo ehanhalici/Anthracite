@@ -13,7 +13,7 @@ fun font_text_raster_pixels{w:nat | w <= SPAN_PX_MAX}(
     width: int(w)
 ):<1> FontTextPixels
 
-(* A source copy for a draw or width request: a negative length, or a slice outside the buffer, is rejected
+(* A source copy for a draw or width request: a slice outside the buffer is rejected
    (reported and answered as a failed request), never a clamped or empty source. *)
 datavtype FontTextSource =
       FontTextSourceReady of Buf
@@ -37,13 +37,13 @@ fun font_text_draw_raw{n:nat}(
     color: uint
 ):<1> FontTextPixels
 fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)):<1> FontTextPixels
-fun font_text_slice_source(b: !Buf, start: int, length: int):<1> FontTextSource
+fun font_text_slice_source(b: !Buf, start: Nat, length: Nat):<1> FontTextSource
 fun font_text_source_rejected():<1> int(0)
 fun font_text_draw_baseline(
     f: !Font,
     r: !Rend,
     b: !Buf,
-    length: int,
+    length: Nat,
     x: double,
     baseline: double,
     color: uint
@@ -54,7 +54,7 @@ fun font_text_scaled_buffer(
     x: int,
     y: int,
     b: !Buf,
-    n: int,
+    n: Nat,
     color: uint,
     num: [k:pos] int(k),
     den: [k:pos] int(k)
