@@ -127,7 +127,8 @@ fn head{a:bool}(
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
 
-(* A length past the buffer's capacity is refused by fresh before any shaping (no cached key can match it: a key matches only bytes inside the buffer's length). *)
+(* A length past the buffer's capacity is refused by fresh before any shaping (no cached key can match it: a key
+   matches only bytes inside the buffer's length). *)
 implement font_text_cache_prepare(slot, f, assets, b, length, options) =
     if head(slot, f, b, length, options.scale.yPpem) then
         None_vt()

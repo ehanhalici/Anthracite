@@ -1463,6 +1463,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     Başarısızlık günlüğe yazılır (eskiden hep başarı dönüyordu). İçerideki sembolik bağ izlenmez, kendisi silinir.
     C gövdesini yalnız öz sınamanın geçici klasör temizliği kullanır.
 
+- **Yazı tipi yüzleri ve tabloları tipli (kullanıcı kararı 2026-12-22, K9).**
+  - Bir yüzün neden alınmadığı `FaceVerdict`'tir (okunamadı, boyu uygun değil, yazı tipi değil, stil yüzü uyuşmuyor);
+    başarısız `FaceLoad` bu kaydı taşır. Yüz kimliği `FaceId`'nin kendi yaprağı vardır (`resources/face_id.sats`).
+  - Glif sayısı tek yerde, `native_shape_cache_parse`'ta `OtGlyphCount` olur. `OtSpan`'ın iki alanı doğal sayıdır.
+  - GPOS satır numarası 64 bitte tam hesaplanır ve önbelleğin satır sayısıyla bir kez karşılaştırılır (`gpos_row.hats`).
+  - Metin uzunluğu `Nat`'tır; düz int yalnız `font_draw`/`font_width` yüzlerinde, tek kapıda ayrıştırılır.
+  - 26.6 kalem koordinatları (`FontRunPen`, `FontRunExtent`) ve `Cff16` bilerek düz kaldı: 32 bitin tamamı geçerlidir.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
