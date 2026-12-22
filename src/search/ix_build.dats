@@ -340,27 +340,22 @@ fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
         end
     | None_vt() => SizeUnknown()
 
-(* An empty name, or one whose first byte (inside its length) is a dot. *)
-fn empty_or_dot{c:nat}(name: !BufN(c)):<1> bool =
-    if bufn_len(name) = 0 then
-        true
-    else
-        bufn_get(name, 0) = CHAR_DOT
-
-fn is_dot_or_empty(name: &Buf >> _):<1> bool = let
-    val () = buf_index_var(name)
-    val r = empty_or_dot(name)
-    val () = buf_unindex_var(name)
-in
-    r
-end
+fun entries_free{m,k:nat} .<m>. (xs: IxEntries(m, k)):<1> void =
+    case+ xs of
+    | ~IxEntriesNil() => ()
+    | ~IxEntriesDir(name, rest) => let
+            val () = buf_free(name)
+        in
+            entries_free(rest)
+        end
+    | ~IxEntriesNote(rest) => entries_free(rest)
 
 fun frames_free{s,m:nat} .<s>. (fs: IxFrames(s, m)):<1> void =
     case+ fs of
     | ~IxFramesNil() => ()
-    | ~IxFramesCons(d, path, xs, e, st, rest) => let
+    | ~IxFramesCons(d, path, xs, st, rest) => let
             val () = buf_free(path)
-            val () = dir_list_free(xs)
+            val () = entries_free(xs)
             val () = answers_free(st)
         in
             frames_free(rest)
@@ -373,75 +368,91 @@ in
     frames_free(fs)
 end
 
-(* The notes among the first e entries of a listing (the entries the walk visits), each
-   asked for its stamp, in listing order. *)
-fun note_stamps{m,e,k:nat} .<m>. (
-    xs: !DirList(m),
+implement ix_stamp_walk_free(w) = let
+    val+ ~IxStampWalkOf(d, path, xs, fs, table) = w
+    val () = buf_free(path)
+    val () = entries_free(xs)
+    val () = buf_free(table)
+in
+    frames_free(fs)
+end
+
+(* The first e entries of the listing of the directory parent, split: what the walk visits (entries),
+   and a request for the stamp of each note among them (needs), both in listing order. A dot name and
+   a file that is not a note are passed over. A listing of e entries or more is taken as one with more
+   than the budget: the catalog is cut. *)
+fun listing_split{n,e:nat} .<n>. (
+    xs: DirList(n),
     e: int(e),
     parent: !Buf,
-    acc: Needs(nk_stamp, k)
-):<1> [j:nat] Needs(nk_stamp, j) =
-    if e = 0 then
-        needs_reverse(acc)
-    else
+    entries: &(IxEntries(0, 0))? >> IxEntries(m, k),
+    needs: &(Needs(nk_stamp, 0))? >> Needs(nk_stamp, k),
+    cover: &IxCover >> _
+):<1> #[m,k:nat] void =
+    if e = 0 then let
+        val () = cover := IxCoverCut()
+        val () = dir_list_free(xs)
+        val () = entries := IxEntriesNil()
+    in
+        needs := NeedsNil()
+    end else
         case+ xs of
-        | DirListNil() => needs_reverse(acc)
-        | DirListCons(name, kind, rest) =>
-            if scan_skip(name) then
-                note_stamps(rest, e - 1, parent, acc)
-            else
+        | ~DirListNil() => let
+                val () = entries := IxEntriesNil()
+            in
+                needs := NeedsNil()
+            end
+        | ~DirListCons(name, kind, rest) =>
+            if scan_skip(name) then let
+                val () = buf_free(name)
+            in
+                listing_split(rest, e - 1, parent, entries, needs, cover)
+            end else
                 case+ kind of
-                | KindDir() => note_stamps(rest, e - 1, parent, acc)
+                | KindDir() => let
+                        val () = entries := IxEntriesDir{0,0}(name, _)
+                        val+ IxEntriesDir(_, entries_rest) = entries
+                        val () = listing_split(rest, e - 1, parent, entries_rest, needs, cover)
+                    in
+                        fold@(entries)
+                    end
                 | KindFile() =>
-                    if ends(name, ".md") then
-                        note_stamps(
-                            rest,
-                            e - 1,
-                            parent,
-                            NeedsCons(NeedStamp(join2(parent, name)), acc)
-                        )
-                    else
-                        note_stamps(rest, e - 1, parent, acc)
+                    if ends(name, ".md") then let
+                        val () = needs := NeedsCons{nk_stamp}{0}(NeedStamp(join2(parent, name)), _)
+                        val () = buf_free(name)
+                        val () = entries := IxEntriesNote{0,0}(_)
+                        val+ IxEntriesNote(entries_rest) = entries
+                        val+ NeedsCons(_, needs_rest) = needs
+                        val () = listing_split(rest, e - 1, parent, entries_rest, needs_rest, cover)
+                        prval () = fold@(needs)
+                    in
+                        fold@(entries)
+                    end else let
+                        val () = buf_free(name)
+                    in
+                        listing_split(rest, e - 1, parent, entries, needs, cover)
+                    end
 
-(* An entry the walk does not visit: a dot name, or a file that is not a note. *)
-fn passed_over(name: &Buf >> _, kind: FileKind):<1> bool =
-    if is_dot_or_empty(name) then
-        true
-    else
-        case+ kind of
-        | KindDir() => false
-        | KindFile() => not(ends(name, ".md"))
-
-(* Registers the next visited note with its stamp answer: whether the catalog took it, and the
-   answers that are left. *)
-fn register_note{k:nat}(
+(* Registers a note with its stamp answer: whether the catalog took it. *)
+fn register_note(
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
     table: &Buf >> _,
-    answers: Answers(nk_stamp, k)
-):<1> [j:nat] @(bool, Answers(nk_stamp, j)) =
-    case+ answers of
-    | ~AnswersCons(a, later) => let
-            val @(stamp, child) = answer_stamp_at(a)
-            val sz = stamp_size(stamp)
-            val () = (
-                case+ stamp of
-                | ~Some_vt(_) => ()
-                | ~None_vt() => ()
-            )
-            var path = child
-            val taken = register_file(ixf, ixp, table, path, sz)
-            val () = buf_free(path)
-        in
-            @(taken, later)
-        end
-    | ~AnswersNil() => let
-            (* every visited note was asked for: a missing answer is a fault, logged *)
-            val () =
-                println!("event=ix_walk status=rejected reason=missing_stamp fallback=note_skipped")
-        in
-            @(true, AnswersNil())
-        end
+    a: Answer(nk_stamp)
+):<1> bool = let
+    val @(stamp, child) = answer_stamp_at(a)
+    val sz = stamp_size(stamp)
+    val () = (
+        case+ stamp of
+        | ~Some_vt(_) => ()
+        | ~None_vt() => ()
+    )
+    var path = child
+    val taken = register_file(ixf, ixp, table, path, sz)
+    val () = buf_free(path)
+in
+    taken
+end
 
 (* One step of the walk: the next entry of the top frame (a note registered with its stamp
    answer, a subdirectory listed in turn), or the frame done. *)
@@ -458,67 +469,36 @@ fun advance{s,m:nat} .<s,m>. (
         in
             IxWalkDone()
         end
-    | ~IxFramesCons(dl, parent, xs, e, st, rest) =>
-        if e = 0 then let
-            (* more entries than the budget: the rest of this directory is not walked *)
-            val () = cover := IxCoverCut()
-            val () = buf_free(parent)
-            val () = dir_list_free(xs)
-            val () = answers_free(st)
-        in
-            advance(rest, table, ixf, ixp, cover)
-        end else
-            case+ xs of
-            | ~DirListNil() => let
-                    val () = buf_free(parent)
-                    val () = answers_free(st)
+    | ~IxFramesCons(dl, parent, xs, st, rest) =>
+        case+ xs of
+        | ~IxEntriesNil() => let
+                val () = buf_free(parent)
+                val () = answers_free(st)
+            in
+                advance(rest, table, ixf, ixp, cover)
+            end
+        | ~IxEntriesDir(name, more) => let
+                val child = join2(parent, name)
+                val () = buf_free(name)
+                val here = IxFramesCons(dl, parent, more, st, rest)
+            in
+                if dl > 0 then
+                    IxWalkDir(NeedDir(child), IxWalkOf(here, table, dl - 1))
+                else let
+                    val () = cover := IxCoverCut()
+                    val () = buf_free(child)
                 in
-                    advance(rest, table, ixf, ixp, cover)
+                    advance(here, table, ixf, ixp, cover)
                 end
-            | ~DirListCons(name, kind, more) => let
-                    var nm = name
-                in
-                    if passed_over(nm, kind) then let
-                        val () = buf_free(nm)
-                    in
-                        advance(
-                            IxFramesCons(dl, parent, more, e - 1, st, rest),
-                            table,
-                            ixf,
-                            ixp,
-                            cover
-                        )
-                    end else
-                        case+ kind of
-                        | KindDir() => let
-                                val child = join2(parent, nm)
-                                val () = buf_free(nm)
-                                val here = IxFramesCons(dl, parent, more, e - 1, st, rest)
-                            in
-                                if dl > 0 then
-                                    IxWalkDir(NeedDir(child), IxWalkOf(here, table, dl - 1))
-                                else let
-                                    val () = cover := IxCoverCut()
-                                    val () = buf_free(child)
-                                in
-                                    advance(here, table, ixf, ixp, cover)
-                                end
-                            end
-                        | KindFile() => let
-                                val () = buf_free(nm)
-                                var tb = table
-                                val @(taken, later) = register_note(ixf, ixp, tb, st)
-                                val () = if taken then () else cover := IxCoverCut()
-                            in
-                                advance(
-                                    IxFramesCons(dl, parent, more, e - 1, later, rest),
-                                    tb,
-                                    ixf,
-                                    ixp,
-                                    cover
-                                )
-                            end
-                end
+            end
+        | ~IxEntriesNote(more) => let
+                val+ ~AnswersCons(a, later) = st
+                var tb = table
+                val taken = register_note(ixf, ixp, tb, a)
+                val () = if taken then () else cover := IxCoverCut()
+            in
+                advance(IxFramesCons(dl, parent, more, later, rest), tb, ixf, ixp, cover)
+            end
 
 implement ix_walk_start(vault, ixf, ixp) = let
     val table = table_make(ixf, ixp)
@@ -538,12 +518,14 @@ fn walk_listed{s,m,n:nat}(
     ixp: &Buf >> _,
     cover: &IxCover >> _
 ):<1> IxWalkStep = let
-    val stamps = note_stamps(xs, MAX_INDEX_FILES + 1, path, NeedsNil())
-    val here = IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs)
+    var entries: ptr
+    var needs: ptr
+    val () = listing_split(xs, MAX_INDEX_FILES + 1, path, entries, needs, cover)
 in
-    case+ stamps of
-    | ~NeedsNil() => advance(here, table, ixf, ixp, cover)
-    | NeedsCons(_, _) => IxWalkStamps(stamps, IxWalkOf(here, table, 0))
+    case+ needs of
+    | ~NeedsNil() =>
+        advance(IxFramesCons(dl, path, entries, AnswersNil(), fs), table, ixf, ixp, cover)
+    | NeedsCons(_, _) => IxWalkStamps(needs, IxStampWalkOf(dl, path, entries, fs, table))
 end
 
 (* A directory with nothing to list: the walk goes on without it. *)
@@ -582,20 +564,9 @@ in
         end
 end
 
-(* The stamps of the top frame's notes arrive: the walk goes on through that directory. *)
+(* The stamps of the listed directory's notes arrive: the walk goes on through it. *)
 implement ix_walk_stamped(w, a, ixf, ixp, cover) = let
-    val+ ~IxWalkOf(fs, table, dl) = w
+    val+ ~IxStampWalkOf(dl, path, xs, fs, table) = w
 in
-    case+ fs of
-    | ~IxFramesCons(d, parent, xs, e, st, rest) => let
-            val () = answers_free(st)
-        in
-            advance(IxFramesCons(d, parent, xs, e, a, rest), table, ixf, ixp, cover)
-        end
-    | ~IxFramesNil() => let
-            val () = answers_free(a)
-            val () = buf_free(table)
-        in
-            IxWalkDone()
-        end
+    advance(IxFramesCons(dl, path, xs, a, fs), table, ixf, ixp, cover)
 end

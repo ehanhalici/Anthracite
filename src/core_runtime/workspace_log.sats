@@ -1,3 +1,5 @@
+staload "search/literal/literal_search.sats"
+
 (* The log of the workspace (ui_workspace/application): its files say what happened, the line is
    written here, at once. *)
 
@@ -13,6 +15,8 @@ datatype NoteFault =
     | NoteNotCopied
 
 fun note_fault_log(what: NoteFault, path: string):<!wrt> void
+(* The line of a case map that is none; nothing for a sound one. Workers call it too. *)
+fun case_map_log(state: CaseMapState): void
 (* The vault about to be opened. *)
 fun vault_switch_log(vault: string):<!wrt> void
 (* The state the editor goes to (editor_fsm_name). *)

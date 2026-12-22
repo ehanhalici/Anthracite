@@ -867,7 +867,7 @@ in
 end
 
 fun word(g: &Buf >> Buf, v: int): void = let
-    val () = buffer_append_integer(g, v)
+    val () = buffer_append_integer(g, airlock_int(v))
 in
     buf_push(g, BYTE_COMMA)
 end

@@ -33,6 +33,8 @@ fun app_search_append_file{n:nat}(
     jumps: &Buf >> _,
     rows: &SearchRows >> _
 ): SearchAppendResult
+(* Starts a parallel search over files (search_parallel_begin), the sizes it does not know logged. *)
+fun app_search_begin(files: !IxFiles): void
 (* One step of a parallel search (search_parallel_step), its requests answered. *)
 fun app_search_parallel_step(
     pf: !Ingress | files: !IxFiles,

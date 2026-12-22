@@ -1329,7 +1329,7 @@ in
     check(ok)
 end
 
-fun int_text_is(n: int, expected: string): bool = let
+fun int_text_is{v:int}(n: int(v), expected: string): bool = let
     var b = buf_make(32)
     val () = buffer_append_integer(b, n)
     val ok = ieq(c_strcmp(buffer_c_string(b), expected), 0)

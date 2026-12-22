@@ -8,6 +8,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/work_publish.sats"
+staload "core_runtime/workspace_log.sats"
 staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
@@ -109,7 +110,9 @@ fun run_files{b:bool}{r:nat} .<r>. (
 fun run_search(context: !WorkerContext, job: SearchJob): SearchResult = let
     val+ @WorkerContext(w | font, source, pattern, query, files) = context
     val map = pattern_map(w | search_job_pattern_need(query, job))
-    val () = pattern := search_job_pattern(pattern, query, job, map)
+    val @(made, case_map) = search_job_pattern(pattern, query, job, map)
+    val () = pattern := made
+    val () = case_map_log(case_map)
     val result = run_files(w | pattern, files, search_job_start(job))
     prval () = fold@(context)
 in

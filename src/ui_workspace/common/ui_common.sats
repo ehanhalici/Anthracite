@@ -19,7 +19,7 @@ fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: i
 fun buffer_append_sized{o,l:int}(dst: &Buf >> Buf, src: !Buf, off: int(o), len: int(l)):<1> void
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf):<1> void
 (* The decimal digits of n, any int. *)
-fun buffer_append_integer(b: &Buf >> Buf, n: int):<1> void
+fun buffer_append_integer{v:int}(b: &Buf >> Buf, n: int(v)):<1> void
 fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)):<1> bool
 fun buffer_clone(src: !Buf):<1> Buf
 fun buffer_c_string(b: !Buf):<!wrt> string

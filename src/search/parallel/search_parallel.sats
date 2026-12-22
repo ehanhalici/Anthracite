@@ -98,7 +98,7 @@ fun search_job_pattern(
     key: &Buf >> _,
     job: !SearchJob,
     map: PatternMap
-):<1> Option_vt(LiteralPattern)
+):<1> PatternMade
 
 (* A job runs file by file and reads nothing itself: each file's source stamp is asked
    (NeedSourceStamp), the worker's cache answers it or the source is asked (NeedSourceFile),
@@ -156,6 +156,8 @@ typedef SearchMerged = @{
 }
 
 fun search_parallel_available():<1> bool
+(* Plans the chunks of a new run over files. A file whose size is not known counts as no bytes; the
+   caller logs them (app_search_begin). *)
 fun search_parallel_begin(files: !IxFiles):<1> void
 
 (* One step merges the chunks that arrived, in catalog order. A file a worker could not

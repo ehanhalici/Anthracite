@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 
 staload "os/diag.sats"
+staload "search/literal/literal_search.sats"
 staload "core_runtime/workspace_log.sats"
 
 fn note_fault_name(what: NoteFault):<> string =
@@ -15,6 +16,11 @@ fn note_fault_name(what: NoteFault):<> string =
     | NoteNotCopied() => "note_copy"
 
 implement note_fault_log(what, path) = report_failure(note_fault_name(what), path)
+
+implement case_map_log(state) =
+    case+ state of
+    | CaseMapSound() => ()
+    | CaseMapBroken() => println!("event=literal_case_open status=rejected reason=invalid_table")
 
 implement vault_switch_log(vault) = log_info("APP", "switch_to_vault", vault)
 

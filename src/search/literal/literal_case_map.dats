@@ -119,7 +119,6 @@ in
 end
 
 fn table_reject{t:nat}(table: BufN(t)):<1> Option_vt(LiteralTable) = let
-    val () = println!("event=literal_case_open status=rejected reason=invalid_table")
     val () = bufn_free(table)
 in
     None_vt()

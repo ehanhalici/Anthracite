@@ -48,14 +48,14 @@ implement search_job_pattern(slot, key, job, map) = let
     val+ SearchJob(stamp, query, map_path, paths, records, count) = job
 in
     case+ map of
-    | ~MapKeep() => slot
+    | ~MapKeep() => @(slot, CaseMapSound())
     | ~MapNew(answer) => let
             val () = literal_pattern_release(slot)
             val () = buf_clear(key)
             val () = append_whole(key, query)
         in
             case+ answer of
-            | ~None_vt() => None_vt()
+            | ~None_vt() => @(None_vt(), CaseMapSound())
             | ~Some_vt(a) => literal_pattern_from(query, a)
         end
 end
@@ -275,20 +275,12 @@ in
 end
 
 (* ---- main side: planning ---- *)
-(* A catalog size is a byte count; an unknown one (the stat failed) is logged and
-   counts as no bytes for the plan. *)
+(* A catalog size is a byte count; an unknown one (the stat failed) counts as no bytes for the
+   plan. *)
 fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> Nat =
     case+ ix_file_size(files, i) of
     | ~SizeKnown(bytes) => bytes
-    | ~SizeUnknown() => let
-            val () = println!(
-                "event=search_parallel status=rejected reason=negative_file_size file=",
-                i,
-                " value=-1"
-            )
-        in
-            0
-        end
+    | ~SizeUnknown() => 0
 
 (* clamp: a sum of file sizes or a count past the int range stays at its end; only the spread of
    the chunks and the logged counts are computed from it. *)

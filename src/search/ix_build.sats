@@ -17,24 +17,38 @@ datatype IxCover =
     | IxCoverWhole
     | IxCoverCut
 
+(* What the walk visits of one directory's listing, in its order: m entries, k of them notes. A
+   subdirectory carries its name; a note's path comes back with its stamp. *)
+datavtype IxEntries(int,int) =
+    | IxEntriesNil(0, 0) of ()
+    | {m,k:nat} IxEntriesDir(m + 1, k) of (Buf, IxEntries(m, k))
+    | {m,k:nat} IxEntriesNote(m + 1, k + 1) of (IxEntries(m, k))
+
+(* A frame: the levels left below the directory, its path, its entries left and the answers of
+   their notes, one for each. *)
 datavtype IxFrames(int,int) =
     | IxFramesNil(0, 0) of ()
     | {s,m,m2,k:nat} IxFramesCons(s + 1, m) of (
           [d:nat] int(d),
           Buf,
-          DirList(m),
-          [e:nat] int(e),
+          IxEntries(m, k),
           Answers(nk_stamp, k),
           IxFrames(s, m2)
       )
 
+(* The walk while a directory is listed: the frames above it, the path table, its levels left. *)
 datavtype IxWalk =
     {s,m:nat} IxWalkOf of (IxFrames(s, m), Buf, [d:nat] int(d))
+
+(* The walk while the stamps of k notes are asked: the frame they belong to, without them, and what
+   IxWalkOf holds. *)
+datavtype IxStampWalk(int) =
+    {s,m,m2,k:nat} IxStampWalkOf(k) of ([d:nat] int(d), Buf, IxEntries(m, k), IxFrames(s, m2), Buf)
 
 datavtype IxWalkStep =
     | IxWalkDone of ()
     | IxWalkDir of (Need(nk_dir), IxWalk)
-    | {k:nat} IxWalkStamps of (Needs(nk_stamp, k), IxWalk)
+    | {k:nat} IxWalkStamps of (Needs(nk_stamp, k), IxStampWalk(k))
 
 fun ix_walk_start(vault: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _):<1> IxWalkStep
 fun ix_walk_resume(
@@ -45,10 +59,11 @@ fun ix_walk_resume(
     cover: &IxCover >> _
 ):<1> IxWalkStep
 fun ix_walk_stamped{k:nat}(
-    w: IxWalk,
+    w: IxStampWalk(k),
     a: Answers(nk_stamp, k),
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
     cover: &IxCover >> _
 ):<1> IxWalkStep
 fun ix_walk_free(w: IxWalk):<1> void
+fun ix_stamp_walk_free{k:nat}(w: IxStampWalk(k)):<1> void

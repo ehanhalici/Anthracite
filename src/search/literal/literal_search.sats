@@ -37,12 +37,20 @@ datavtype LiteralPattern =
         BufN(f)
     )
 
+(* CaseMapBroken: the bytes that were read are no case map (the caller logs it: case_map_log);
+   CaseMapSound: they are one, or none were read. *)
+datatype CaseMapState =
+    | CaseMapSound
+    | CaseMapBroken
+
+vtypedef PatternMade = @(Option_vt(LiteralPattern), CaseMapState)
+
 (* A pattern is compiled from the query and the case map the shell read: the request for
    the map (at most SEARCH_CASE_LIMIT_BYTES), none for a query above LITERAL_QUERY_LIMIT_BYTES
    (no pattern); a query whose fold passes LITERAL_FOLDED_QUERY_LIMIT_BYTES gives no pattern
    either (never the case for a query the request accepted). A map that is missing, too large or not a case map gives no pattern. *)
 fun literal_pattern_need(query: !Buf, case_map_path: string):<1> Option_vt(Need(nk_file))
-fun literal_pattern_from(query: !Buf, map: Answer(nk_file)):<1> Option_vt(LiteralPattern)
+fun literal_pattern_from(query: !Buf, map: Answer(nk_file)):<1> PatternMade
 fun literal_pattern_free(pattern: LiteralPattern):<1> void
 fun literal_pattern_release(pattern: Option_vt(LiteralPattern)):<1> void
 (* Clears ranges. Returns the match count (0..4096, the LITERAL_MATCH_LIMIT), or

@@ -18,6 +18,7 @@ staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/parallel/search_parallel.sats"
 staload "core_runtime/workers.sats"
+staload "core_runtime/workspace_log.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "ui_workspace/application/search_effects.sats"
@@ -25,7 +26,12 @@ staload "ui_workspace/application/search_effects.sats"
 implement app_literal_pattern(pf | query, map_path) =
     case+ literal_pattern_need(query, map_path) of
     | ~None_vt() => None_vt()
-    | ~Some_vt(n) => literal_pattern_from(query, ingress_answer(pf | n))
+    | ~Some_vt(n) => let
+            val @(pattern, case_map) = literal_pattern_from(query, ingress_answer(pf | n))
+            val () = case_map_log(case_map)
+        in
+            pattern
+        end
 
 implement app_literal_pattern_default(pf | query) = let
     var path = buf_make(0)
@@ -81,7 +87,7 @@ fun walk_run{b:nat} .<b>. (
         case+ budget_check(budget) of
         | BudgetExhausted() => let
                 val () = needs_free(ns)
-                val () = ix_walk_free(w)
+                val () = ix_stamp_walk_free(w)
             in
                 walk_cut(cover)
             end
@@ -117,6 +123,40 @@ implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata,
         in
             r
         end
+
+(* The files from record n - left on (the measure left) whose size is not known. *)
+fun sizes_unknown_log{n,k:nat | k <= n; n <= SZ_MAX} .<k>. (
+    files: !IxFilesOf(n),
+    n: int(n),
+    left: int(k)
+): void =
+    if left = 0 then
+        ()
+    else let
+        val i = n - left
+        val row = ix_file_row(files, i)
+        val () =
+            if row.size >= 0 then
+                ()
+            else
+                println!(
+                    "event=search_parallel status=rejected reason=negative_file_size file=",
+                    i,
+                    " value=-1"
+                )
+    in
+        sizes_unknown_log(files, n, left - 1)
+    end
+
+(* The plan reads the sizes twice, to add them up and to cut the chunks: each unknown one is told
+   once per reading. *)
+implement app_search_begin(files) = let
+    val () = search_parallel_begin(files)
+    val n = ix_file_count(files)
+    val () = sizes_unknown_log(files, n, n)
+in
+    sizes_unknown_log(files, n, n)
+end
 
 (* Each resumption of the merge passes one file of a result. SearchStep carries no count of
    the files left (search_parallel.sats), so the merge spends a work budget; an exhausted
@@ -307,7 +347,7 @@ fun refresh_all{nf:nat}(
     if search_parallel_available() then let
         var map = buf_make(0)
         val () = search_case_map_path((workspace_text_location(pf | )).generated, map)
-        val () = search_parallel_begin(files)
+        val () = app_search_begin(files)
         val () = refresh_parallel(
             pf | SEARCH_PARALLEL_POLL_LIMIT,
             files,

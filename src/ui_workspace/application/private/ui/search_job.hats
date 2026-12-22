@@ -82,7 +82,7 @@ in
        in catalog order as workers finish (search_parallel_frame). *)
                 val () =
                     if is_scope_vault(s.scope) andalso search_parallel_available() then
-                        search_parallel_begin(s.ixf)
+                        app_search_begin(s.ixf)
                     else
                         ()
             in
