@@ -15,6 +15,9 @@ datavtype FaceLoad =
     | FaceLoaded of ()
     | FaceLoadFailed of FaceUse
 
+(* The answer of a use, after the log lines of what the parse noticed and of a face bound to other
+   bytes than its own (it draws as the empty face): every load below goes through it. *)
+fun face_load(use: FaceUse):<1> FaceLoad
 fun face_load_free(load: FaceLoad):<> void
 fun font_load_file(pf: !Ingress | f: !Font, path: string):<1> FaceLoad
 fun font_load_fallback_file(pf: !Ingress | f: !Font, path: string):<1> FaceLoad

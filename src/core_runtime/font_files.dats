@@ -51,7 +51,7 @@ implement face_load_free(load) =
     | ~FaceLoaded() => ()
     | ~FaceLoadFailed(_) => ()
 
-fn face_loaded(use: FaceUse):<1> FaceLoad = let
+implement face_load(use) = let
     val () = note_face(use.note)
     val () = note_bind(use.bind)
 in
@@ -62,28 +62,28 @@ in
 end
 
 implement font_load_file(pf | f, path) =
-    face_loaded(font_use_face(f, path, face(pf | font_face_need_primary(path))))
+    face_load(font_use_face(f, path, face(pf | font_face_need_primary(path))))
 
 implement font_load_fallback_file(pf | f, path) =
-    face_loaded(font_use_fallback_face(f, path, face(pf | font_face_need_fallback(path))))
+    face_load(font_use_fallback_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_load_symbol_file(pf | f, path) =
-    face_loaded(font_use_symbol_face(f, path, face(pf | font_face_need_fallback(path))))
+    face_load(font_use_symbol_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_load_emoji_file(pf | f, path) =
-    face_loaded(font_use_emoji_face(f, path, face(pf | font_face_need_fallback(path))))
+    face_load(font_use_emoji_face(f, path, face(pf | font_face_need_fallback(path))))
 
 implement font_worker_load_file(w | f, path) =
-    face_loaded(font_use_face(f, path, worker_face(w | font_face_need_primary(path))))
+    face_load(font_use_face(f, path, worker_face(w | font_face_need_primary(path))))
 
 implement font_worker_load_fallback_file(w | f, path) =
-    face_loaded(font_use_fallback_face(f, path, worker_face(w | font_face_need_fallback(path))))
+    face_load(font_use_fallback_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 implement font_worker_load_symbol_file(w | f, path) =
-    face_loaded(font_use_symbol_face(f, path, worker_face(w | font_face_need_fallback(path))))
+    face_load(font_use_symbol_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 implement font_worker_load_emoji_file(w | f, path) =
-    face_loaded(font_use_emoji_face(f, path, worker_face(w | font_face_need_fallback(path))))
+    face_load(font_use_emoji_face(f, path, worker_face(w | font_face_need_fallback(path))))
 
 (* The log line of a style face of the loaded default face that is not there: its style is
    drawn from the regular face. *)
@@ -94,7 +94,7 @@ fn style_noted(f: !Font, face: StyleFace, name: string):<1> void =
         println!("event=font_style face=", name, " status=unavailable")
 
 implement font_load_default(pf | f) =
-    case+ face_loaded(font_load_embedded_default(f)) of
+    case+ face_load(font_load_embedded_default(f)) of
     | ~FaceLoadFailed(use) => FaceLoadFailed(use)
     | ~FaceLoaded() => let
             val () = style_noted(f, StyleFaceStrong(), "strong")

@@ -126,6 +126,25 @@ target_compile_definitions(glyph_style_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(glyph_style_contracts PRIVATE anthracite_host native_text_engine m
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME glyph_style_contracts COMMAND glyph_style_contracts)
+# The shell's log line of a face bound to other bytes than its own: none for the same image, the line
+# for one byte more, and no line besides them.
+set(SFNT_BIND_LOG_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/sfnt_bind_log_contracts_dats.c")
+add_custom_command(OUTPUT "${SFNT_BIND_LOG_GENERATED}"
+  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -d "${ANTHRACITE_TEST_sfnt_bind_log_contracts}"
+  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -o "${SFNT_BIND_LOG_GENERATED}" -d "${ANTHRACITE_TEST_sfnt_bind_log_contracts}"
+  DEPENDS "${ANTHRACITE_TEST_sfnt_bind_log_contracts}" tests/support/test_errors.hats
+    tests/font/resources/font_fixture.sats ${ATS_INTERFACES})
+add_executable(sfnt_bind_log_contracts EXCLUDE_FROM_ALL "${SFNT_BIND_LOG_GENERATED}"
+  "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c")
+add_dependencies(sfnt_bind_log_contracts unicode_data unicode_properties normalization_data script_data)
+target_compile_definitions(sfnt_bind_log_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(sfnt_bind_log_contracts PRIVATE anthracite_host native_text_engine m
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME sfnt_bind_log_contracts COMMAND sfnt_bind_log_contracts)
+set_tests_properties(sfnt_bind_log_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "image=same\nevent=sfnt_bind_log image=longer\nevent=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face\nevent=sfnt_bind_log_contracts errors=0")
 # FreeType's fixed-point arithmetic (font_fixed): FT_MulFix, FT_DivFix, FT_MulDiv and the 26.6 pixel
 # floor, ceiling and rounding against values from FreeType's formulas (half-way cases, negatives,
 # zero divisors, range ends).
