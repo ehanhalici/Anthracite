@@ -6,9 +6,11 @@
    with the indices it protects. Shared-state budget per job: the lock of the
    job ring once by the main thread and once by the worker that claims it, the
    lock of the result ring once by each, and a wake only when the worker sleeps.
-   Lock order: a thread holds at most one ring lock at a time (a thief lets go
-   of its own ring first), and none while it runs a job, waits for room, logs,
-   makes a system call other than the wait itself, or stops the process. *)
+   Lock order: a thread holds at most one lock at a time, a ring's (a thief lets
+   go of its own ring first) or the one of the pool's start, and none while it
+   runs a job, waits for room, logs or stops the process. No system call is made
+   under a ring's lock but the wait itself; the start reads the machine and
+   creates the threads under its own, where a second starter waits for it. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -182,8 +184,13 @@ typedef TickSum = [v:int | ~TICK_SUM_CAP <= v; v <= TICK_SUM_CAP] llint(v)
 local
     dataview RingLocked(w:int,r:int) =
         | {w,r:int} RingLockedIntro(w, r) of ()
+
+    dataview PoolStartLocked =
+        | PoolStartLockedIntro of ()
 in
     viewdef RingHeld(w:int,r:int) = RingLocked(w, r)
+    (* The same for the pool's start: whether the pool runs. *)
+    viewdef PoolStartHeld = PoolStartLocked
 end
 
 (* Taking and releasing a ring's lock leaves every cell of the program as it was: a look into a
@@ -299,9 +306,12 @@ extern fun k_set_active{w:nat | w < POOL_MAX}(
     w: int w,
     v: int
 ):<!wrt> void = "mac#anth_k_set_active"
-extern fun k_pool_state():<!ref> int = "mac#anth_k_pool_state"
-extern fun k_pool_claim():<!wrt> bool = "mac#anth_k_pool_claim"
-extern fun k_pool_ready():<!wrt> void = "mac#anth_k_pool_ready"
+extern fun k_pool_lock():<!wrt>(PoolStartHeld | void) = "mac#anth_k_pool_lock"
+extern fun k_pool_unlock(pf: PoolStartHeld | (*none*) ):<!wrt> void = "mac#anth_k_pool_unlock"
+extern fun k_pool_started(pf: !PoolStartHeld | (*none*) ):<!ref> int = "mac#anth_k_pool_started"
+extern fun k_pool_set_started(
+    pf: !PoolStartHeld | v: int
+):<!wrt> void = "mac#anth_k_pool_set_started"
 extern fun k_visual_next_build():<!wrt> int = "mac#anth_k_visual_next_build"
 (* The registers, one pair of bindings per class (see REG_IS_FLAG). *)
 extern fun k_reg_flag{i:int | REG_IS_FLAG(i)}(i: int i):<!ref> RegFlag = "mac#anth_k_reg"
@@ -1328,44 +1338,50 @@ in
         int_of_llint(cpus)
 end
 
-fn quota_rejected():<1> natLte(MAX_CPUS) = let
-    val () = println!("event=cgroup_quota status=rejected reason=malformed fallback=no_limit")
-in
-    0
-end
+(* What the cgroup file held: a quota, none, or something that is neither. The pool starts under a
+   lock, and nothing is logged under a lock: the answer goes out with pool_start (quota_log). *)
+datatype QuotaAnswer =
+    | QuotaRead of ()
+    | QuotaMalformed of ()
+
+fn quota_log(answer: QuotaAnswer):<1> void =
+    case+ answer of
+    | QuotaRead() => ()
+    | QuotaMalformed() =>
+        println!("event=cgroup_quota status=rejected reason=malformed fallback=no_limit")
 
 (* CPUs the cgroup quota allows (cgroup v2 cpu.max "quota period"), or 0 = no limit. A quota
    above the CPU table is read as MAX_CPUS: no pool of at most POOL_MAX workers sees a difference
    (quota_cores). A file that names neither "max" nor a positive quota and period is no limit,
    rejected visibly. *)
-fn cpu_quota(pf: !KernelIo | (*none*) ):<1> natLte(MAX_CPUS) = let
+fn cpu_quota(pf: !KernelIo | (*none*) ):<1> @(natLte(MAX_CPUS), QuotaAnswer) = let
     val qlen = read_path(pf | )
 in
     if qlen < 0 then
-        0
+        @(0, QuotaRead())
     else if text_is(pf | qlen, 0, 109) then
-        0
+        @(0, QuotaRead())
     else let
         val @(q, j) = parse_number(pf | qlen, 0)
         val @(period, _) = parse_number(pf | qlen, skip_spaces(pf | qlen, j, 8))
     in
         if q > 0LL then (
             if period > 0LL then
-                quota_cpus(q, period)
+                @(quota_cpus(q, period), QuotaRead())
             else
-                quota_rejected()
+                @(0, QuotaMalformed())
         ) else
-            quota_rejected()
+            @(0, QuotaMalformed())
     end
 end
 
 (* The one place the cgroup quota enters the pool. *)
-fn cgroup_cpus(pf: !KernelIo | (*none*) ):<1> natLte(MAX_CPUS) = let
+fn cgroup_cpus(pf: !KernelIo | (*none*) ):<1> @(natLte(MAX_CPUS), QuotaAnswer) = let
     val () = path_finish(path_add(0, "/proc/self/cgroup"))
     val len = read_path(pf | )
 in
     if len < 3 then
-        0
+        @(0, QuotaRead())
     else if text_is(pf | len, 0, 48)
         andalso text_is(pf | len, 1, 58)
         andalso text_is(pf | len, 2, 58)
@@ -1376,7 +1392,7 @@ in
     in
         cpu_quota(pf | )
     end else
-        0
+        @(0, QuotaRead())
 end
 
 (* Which cores a scan visits: those in the main thread's L3 domain first, then the rest. *)
@@ -1535,11 +1551,13 @@ fn tick_ns(ticks: I64):<> RegTick =
     else
         10000000LL
 
-fn pool_start():<1> void = let
+(* Starts the workers, under the lock of the pool's start; the answer is for quota_log. *)
+fn pool_start(lock: !PoolStartHeld | (*none*) ):<1> QuotaAnswer = let
     prval pf = KernelIoOpen()
     val cores = list_cores(pf | )
     val () = set_reg_pool(REG_HOST_CORES, cores)
-    val n = quota_cores(cores, cgroup_cpus(pf | ))
+    val @(quota, answer) = cgroup_cpus(pf | )
+    val n = quota_cores(cores, quota)
     val wanted = wanted_workers(n, int_of_llint(k_reg_forced(REG_FORCED)))
     val () = k_set_reg_tick(REG_TICK_NS, tick_ns(kernel_ticks_per_second(pf | )))
     val () =
@@ -1551,15 +1569,18 @@ fn pool_start():<1> void = let
             setup_worker(pf | 0, wanted, cores)
         end
     prval () = kernel_io_close(pf)
+    val () =
+        if wanted < 1 then
+            ()
+        else let
+            (* The main thread is claimed before any worker can ask. *)
+            val _ = thread_is_main()
+        in
+            set_reg_pool(REG_COUNT, start_workers(0, wanted))
+        end
+    val () = k_pool_set_started(lock | 1)
 in
-    if wanted < 1 then
-        ()
-    else let
-        (* The main thread is claimed before any worker can ask. *)
-        val _ = thread_is_main()
-    in
-        set_reg_pool(REG_COUNT, start_workers(0, wanted))
-    end
+    answer
 end
 
 (* The forced pool size the shell asked for as REG_FORCED holds it: size + 1 (0 is automatic). *)
@@ -1568,8 +1589,12 @@ fn forced_of(size: natLte(POOL_MAX)):<> RegForced = llint_of(size + 1)
 (* The configuration from the shell. Registers in line 0 are written only while no worker
    exists (the pool is not started); the main thread's wrap/search switches any time. *)
 implement workers_configure(config) = let
+    val (pf | ()) = k_pool_lock()
+    val started = k_pool_started(pf | ) <> 0
     val () =
-        if k_pool_state() = 0 then let
+        if started then
+            ()
+        else let
             val () = k_set_reg_forced(
                 REG_FORCED,
                 if config.size_auto then
@@ -1580,10 +1605,15 @@ implement workers_configure(config) = let
             val () = k_set_reg_flag(REG_JITTER, if config.jitter then 1LL else 0LL)
         in
             k_set_reg_flag(REG_COUNTERS, if config.counters then 1LL else 0LL)
-        end else
+        end
+    val () = k_pool_unlock(pf | )
+    val () =
+        if started then
             println!(
                 "event=workers_configure status=rejected reason=pool_started fallback=running_pool"
             )
+        else
+            ()
     val () = k_set_reg_flag(REG_WRAP_OFF, if config.wrap then 0LL else 1LL)
 in
     k_set_reg_flag(REG_SEARCH_OFF, if config.search then 0LL else 1LL)
@@ -1637,28 +1667,22 @@ implement workers_configure_flat(size, jitter, counters, wrap, search) =
         search = search <> 0
     })
 
-fun await_pool():<!ntm,!ref,!wrt> void =
-    if k_pool_state() = 2 then
-        ()
-    else let
-        val () = k_yield()
-    in
-        await_pool()
-    end
-
-implement workers_ensure() =
-    if k_pool_state() = 2 then
-        pool_count()
-    else if k_pool_claim() then let
-        val () = pool_start()
-        val () = k_pool_ready()
-    in
-        pool_count()
-    end else let
-        val () = await_pool()
-    in
-        pool_count()
-    end
+(* Starts the pool on the first call. The starter holds the lock until the workers run, so a thread
+   that comes meanwhile waits for it there and then sees what it wrote (REG_COUNT and the rest). A
+   worker needs no lock for the registers it reads: they are written before its pthread_create. *)
+implement workers_ensure() = let
+    val (pf | ()) = k_pool_lock()
+    val answer = (
+        if k_pool_started(pf | ) <> 0 then
+            QuotaRead()
+        else
+            pool_start(pf | )
+    ): QuotaAnswer
+    val () = k_pool_unlock(pf | )
+    val () = quota_log(answer)
+in
+    pool_count()
+end
 
 implement workers_count() = pool_count()
 

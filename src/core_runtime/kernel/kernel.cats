@@ -130,7 +130,10 @@ typedef struct {
 } AnthWorkerRoot;
 _Static_assert(sizeof(AnthRing) % 64 == 0 && sizeof(AnthWorkerRoot) % 64 == 0, "pool state fills whole cache lines");
 extern AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX];
-extern alignas(64) _Atomic int anth_root_pool_state;        /* 0 none, 1 starting, 2 ready */
+/* The start of the pool: the lock its starter holds until the workers run, and whether they do. */
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int started; } AnthPoolStartLine;
+_Static_assert(sizeof(AnthPoolStartLine) == ANTH_CACHE_LINE, "the pool start lock and its cell fill one cache line");
+extern AnthPoolStartLine anth_root_pool_start;
 extern alignas(64) _Atomic int anth_root_visual_build;
 extern alignas(64) int64_t anth_root_reg[ANTH_REGS];
 extern void *anth_root_wrap_document;
@@ -162,7 +165,7 @@ static inline _Noreturn void anth_k_runtime_missing(void) {
     .ring = {[0 ... ANTH_RINGS - 1] = {.line = {.lock = PTHREAD_MUTEX_INITIALIZER}}}, \
     .wake = {.cond = PTHREAD_COND_INITIALIZER}}}; \
   _Pragma("clang diagnostic pop") \
-  alignas(64) _Atomic int anth_root_pool_state; \
+  AnthPoolStartLine anth_root_pool_start = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
   alignas(64) _Atomic int anth_root_visual_build; alignas(64) int64_t anth_root_reg[ANTH_REGS]; \
   void *anth_root_wrap_document; unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS]; \
   int64_t anth_root_cpu_busy[2][ANTH_MAX_CPUS], anth_root_cpu_total[2][ANTH_MAX_CPUS]; \
@@ -202,9 +205,10 @@ static inline long anth_k_cpu_ns_seen(int w) { return ((long)anth_root_pool[(w)]
 static inline void anth_k_set_cpu_ns_seen(int w, long v) { ((void)(anth_root_pool[(w)].cpu_ns_seen = (v))); }
 static inline int anth_k_active(int w) { return (anth_root_pool[(w)].active); }
 static inline void anth_k_set_active(int w, int v) { ((void)(anth_root_pool[(w)].active = (v))); }
-static inline int anth_k_pool_state(void) { return atomic_load_explicit(&anth_root_pool_state, memory_order_acquire); }
-static inline int anth_k_pool_claim(void) { return __extension__({ int anth_k_expected = 0; atomic_compare_exchange_strong(&anth_root_pool_state, &anth_k_expected, 1); }); }
-static inline void anth_k_pool_ready(void) { atomic_store_explicit(&anth_root_pool_state, 2, memory_order_release); }
+static inline void anth_k_pool_lock(void) { ((void)pthread_mutex_lock(&anth_root_pool_start.lock)); }
+static inline void anth_k_pool_unlock(void) { ((void)pthread_mutex_unlock(&anth_root_pool_start.lock)); }
+static inline int anth_k_pool_started(void) { return (anth_root_pool_start.started); }
+static inline void anth_k_pool_set_started(int v) { ((void)(anth_root_pool_start.started = (v))); }
 static inline int anth_k_visual_next_build(void) { return (atomic_fetch_add_explicit(&anth_root_visual_build, 1, memory_order_relaxed) + 1); }
 static inline long anth_k_reg(int i) { return ((long)anth_root_reg[(i)]); }
 static inline void anth_k_set_reg(int i, long v) { ((void)(anth_root_reg[(i)] = (int64_t)(v))); }
@@ -287,7 +291,7 @@ typedef struct {
 } AnthHeapRoot;
 _Static_assert(sizeof(AnthHeapRoot) % ANTH_CACHE_LINE == 0 && offsetof(AnthHeapRoot, others) % ANTH_CACHE_LINE == 0, "a heap fills whole cache lines, its lock line last");
 /* The arena's three locks, each on its own line with the cells it protects (ArenaHeld, arena.dats). */
-typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int64_t committed; } AnthCommitLine;
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int64_t committed; int opened; } AnthCommitLine;
 typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int free[ANTH_LARGE_BUCKETS + 1]; } AnthLargeRoot;
 typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int count; int heap[ANTH_ARENA_HEAPS]; } AnthAbandonedRoot;
 _Static_assert(sizeof(AnthCommitLine) == ANTH_CACHE_LINE, "the commit lock and its cells fill one cache line");
@@ -300,7 +304,6 @@ extern AnthHeapRoot anth_root_heaps[ANTH_ARENA_HEAPS];
 extern AnthArenaOpened anth_root_arena;
 extern void *anth_root_arena_raw;
 extern AnthCommitLine anth_root_commit;
-extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_arena_state;      /* 0 none, 1 starting, 2 ready */
 extern AnthLargeRoot anth_root_large;
 extern AnthAbandonedRoot anth_root_abandoned;
 extern alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next;
@@ -323,7 +326,6 @@ __attribute__((cold, noinline)) int anth_arena_first_heap(void);
   AnthCommitLine anth_root_commit = {.lock = PTHREAD_MUTEX_INITIALIZER}; AnthLargeRoot anth_root_large = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
   AnthAbandonedRoot anth_root_abandoned = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
   AnthArenaOpened anth_root_arena; void *anth_root_arena_raw; alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next; \
-  alignas(ANTH_CACHE_LINE) _Atomic int anth_root_arena_state; \
   _Atomic int anth_root_heap_count; _Atomic uint64_t anth_root_libc_fallback; uint16_t anth_root_class_size[ANTH_NCLASS]; \
   _Thread_local int anth_tls_heap; _Thread_local int anth_tls_freed_slot;
 
@@ -388,9 +390,8 @@ static inline void anth_k_arena_set_reserve(long v) { ((void)(anth_root_arena.re
 static inline long anth_k_arena_next_add(long n) { return ((long)atomic_fetch_add_explicit(&anth_root_arena_next, (n), memory_order_relaxed)); }
 static inline long anth_k_committed(void) { return ((long)anth_root_commit.committed); }
 static inline void anth_k_set_committed(long v) { ((void)(anth_root_commit.committed = (v))); }
-static inline int anth_k_arena_state(void) { return atomic_load_explicit(&anth_root_arena_state, memory_order_acquire); }
-static inline int anth_k_arena_claim(void) { return __extension__({ int anth_k_expected = 0; atomic_compare_exchange_strong(&anth_root_arena_state, &anth_k_expected, 1); }); }
-static inline void anth_k_arena_ready(void) { atomic_store_explicit(&anth_root_arena_state, 2, memory_order_release); }
+static inline int anth_k_arena_opened(void) { return (anth_root_commit.opened); }
+static inline void anth_k_arena_set_opened(int v) { ((void)(anth_root_commit.opened = (v))); }
 static inline int anth_k_heap_count_add(void) { return atomic_fetch_add_explicit(&anth_root_heap_count, 1, memory_order_relaxed); }
 static inline int anth_k_heap_count(void) { return atomic_load_explicit(&anth_root_heap_count, memory_order_relaxed); }
 static inline void anth_k_libc_fallback_add(void) { ((void)atomic_fetch_add_explicit(&anth_root_libc_fallback, 1, memory_order_relaxed)); }

@@ -433,9 +433,10 @@ function(anthracite_lock_type_error name expect)
     -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_lock_error.cmake")
   set_tests_properties(lock_${name}_type_error PROPERTIES LABELS negative)
 endfunction()
-# A heap's remote list and the commit level without their lock.
+# A heap's remote list, the commit level and the pool's start without their lock.
 anthracite_lock_type_error(heap_unlocked "proof arity mismatch: the function requires 1 proof arguments")
 anthracite_lock_type_error(commit_wrong "unsolved constraint: [^\n]*S2Eeqeq\\(S2Eintinf\\(1\\), S2Eintinf\\(0\\)\\)")
+anthracite_lock_type_error(pool_unlocked "proof arity mismatch: the function requires 1 proof arguments")
 # No lock taken, another ring's lock, a lock not released, a permission made up.
 anthracite_lock_type_error(ring_unlocked "proof arity mismatch: the function requires 1 proof arguments")
 anthracite_lock_type_error(ring_other "unsolved constraint: [^\n]*S2Eeqeq\\(S2Eintinf\\(0\\), S2Eintinf\\(1\\)\\)")

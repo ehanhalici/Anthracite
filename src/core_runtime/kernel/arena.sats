@@ -50,15 +50,15 @@ typedef ArenaConfig = @{
 fun arena_config_default():<> ArenaConfig
 
 (* Opens the arena with config when this call is the one that opens it: true. False when
-   the arena was already open (or is being opened by another thread): config is not used.
+   the arena was already open (a thread that is opening it is waited for): config is not used.
    A reserve_cap below ARENA_RESERVE_MIN is not one the shell hands over (it rejects such
    values): the arena takes the automatic size. Its type keeps it at most the limit. It
    allocates nothing. *)
 fun arena_configure(config: ArenaConfig):<!ref,!wrt> bool
 
-fun arena_malloc(size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_malloc"
-fun arena_calloc(count: size_t, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_calloc"
-fun arena_realloc(p: ptr, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#anth_arena_realloc"
+fun arena_malloc(size: size_t):<!ref,!wrt> ptr = "ext#anth_arena_malloc"
+fun arena_calloc(count: size_t, size: size_t):<!ref,!wrt> ptr = "ext#anth_arena_calloc"
+fun arena_realloc(p: ptr, size: size_t):<!ref,!wrt> ptr = "ext#anth_arena_realloc"
 fun arena_free(p: ptr):<!ref,!wrt> void = "ext#anth_arena_free"
 fun arena_usable(p: ptr):<!ref,!wrt> size_t = "ext#anth_arena_usable"
 (* For the block the calling thread freed last: the statistics slot + 1 of
@@ -70,14 +70,14 @@ fun arena_freed_slot():<!ref> natLte(STATS_SLOTS) = "ext#anth_arena_freed_slot"
 (* The calling thread's statistics slot + 1 (thread_stats.dats, when it claims its row). *)
 fun arena_set_owner_slot(
     slot: natLte(STATS_SLOTS)
-):<!ntm,!ref,!wrt> void = "ext#anth_arena_set_owner_slot"
+):<!ref,!wrt> void = "ext#anth_arena_set_owner_slot"
 (* 0 reserved, 1 committed, 2 segments, 3 heaps, 4 remote frees, 5 libc fallbacks, 6 enabled. *)
-fun arena_stat(field: int):<!ntm,!ref,!wrt> llint = "ext#anth_arena_stat"
+fun arena_stat(field: int):<!ref,!wrt> llint = "ext#anth_arena_stat"
 fun arena_heap_address(heap: int):<> ptr = "ext#anth_arena_heap_address"
 fun arena_heap_size():<> lint = "ext#anth_arena_heap_size"
 (* Cold slow paths of the allocation fast path (first call, first use in a
    thread); kernel.cats declares them cold and out of line. *)
-fun arena_start_init():<!ntm,!ref,!wrt> void = "ext#anth_arena_start_init"
+fun arena_start_init():<!ref,!wrt> void = "ext#anth_arena_start_init"
 fun arena_first_heap():<!ref,!wrt> int = "ext#anth_arena_first_heap"
 (* pthread key destructor and prefault thread (C start routines). *)
 fun arena_heap_abandon(value: ptr):<!ref,!wrt> void = "ext#anth_arena_heap_abandon"
@@ -88,5 +88,5 @@ fun arena_hook_calloc(
     count: size_t,
     size: size_t
 ):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_calloc_user"
-fun arena_hook_realloc(p: ptr, size: size_t):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_realloc_user"
+fun arena_hook_realloc(p: ptr, size: size_t):<!ref,!wrt> ptr = "ext#atsruntime_realloc_user"
 fun arena_hook_free(p: ptr):<!ref,!wrt> void = "ext#atsruntime_mfree_user"

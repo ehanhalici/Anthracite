@@ -108,19 +108,9 @@ name = "worker_loop"
 reason = "Pool worker serves jobs until process exit; liveness is tested by pool_scaling_contracts and parallel_*_contracts."
 
 [[nonterminating]]
-file = "src/core_runtime/kernel/arena.dats"
-name = "await_init"
-reason = "Spin-waits for the thread that claimed arena initialisation; that thread finishes arena_init without waiting on anyone."
-
-[[nonterminating]]
 file = "src/core_runtime/kernel/workers.dats"
 name = "push_result"
 reason = "Waits for the main thread to drain the result ring, which it does every frame; a bounded retry would drop a result."
-
-[[nonterminating]]
-file = "src/core_runtime/kernel/workers.dats"
-name = "await_pool"
-reason = "Spin-waits for the thread that claimed pool start; that thread finishes pool_start without waiting on anyone."
 
 [[nonterminating]]
 file = "src/core_runtime/event_loop.dats"

@@ -53,7 +53,7 @@ macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
 #define COMMIT_STEP 67108864LL
 macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
 
-(* What each lock protects: the commit level; the span cache; the
+(* What each lock protects: the commit level and whether the arena is open; the span cache; the
    abandoned heaps. *)
 #define LOCK_COMMIT 0
 #define LOCK_LARGE 1
@@ -244,9 +244,11 @@ extern fun k_committed(pf: !ArenaHeld(LOCK_COMMIT) | (*none*) ):<!ref> Reserve =
 extern fun k_set_committed(
     pf: !ArenaHeld(LOCK_COMMIT) | v: Reserve
 ):<!wrt> void = "mac#anth_k_set_committed"
-extern fun k_state():<!ref> int = "mac#anth_k_arena_state"
-extern fun k_claim():<!wrt> bool = "mac#anth_k_arena_claim"
-extern fun k_ready():<!wrt> void = "mac#anth_k_arena_ready"
+(* Whether the arena is open: 0 until open_once has run arena_init. *)
+extern fun k_opened(pf: !ArenaHeld(LOCK_COMMIT) | (*none*) ):<!ref> int = "mac#anth_k_arena_opened"
+extern fun k_set_opened(
+    pf: !ArenaHeld(LOCK_COMMIT) | v: int
+):<!wrt> void = "mac#anth_k_arena_set_opened"
 (* The heap count is an atomic fetch_add cell: nothing bounds it but its C int width. *)
 extern fun k_heap_count_add():<!wrt> I32 = "mac#anth_k_heap_count_add"
 extern fun k_heap_count():<!ref> I32 = "mac#anth_k_heap_count"
@@ -457,14 +459,8 @@ fn reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)):<!ref> Reserve =
 
 fn enabled():<!ref> bool = k_enabled() <> 0
 
-fn first_commit():<!wrt> void = let
-    val (pf | ()) = k_commit_lock()
-    val () = k_set_committed(pf | INITIAL_COMMIT)
-in
-    k_commit_unlock(pf | )
-end
-
-fn arena_init(c: ArenaConfig):<!ref,!wrt> void = let
+fn arena_init(pf: !ArenaHeld(LOCK_COMMIT) | c: ArenaConfig):<!ref,!wrt> void = let
+    val () = k_set_opened(pf | 1)
     val () = build_classes()
     val () = k_key_create()
 in
@@ -489,7 +485,7 @@ in
                 else let
                     val () = k_hugepage(0LL, INITIAL_COMMIT)
                     val () = k_set_reserve(reserve)
-                    val () = first_commit()
+                    val () = k_set_committed(pf | INITIAL_COMMIT)
                 in
                     k_set_enabled(1)
                 end
@@ -514,31 +510,39 @@ fn prefault_start(c: ArenaConfig):<!ref,!wrt> void =
     else
         ()
 
-fun await_init():<!ntm,!ref> void = if k_state() = 2 then () else await_init()
-
-(* Only the thread that won the claim opens the arena; the others wait for it. *)
-fn open_claimed(c: ArenaConfig):<!ref,!wrt> void = let
-    val () = arena_init(c)
-    val () = prefault_start(c)
+(* Opens the arena with c unless it is open; whether this call opened it. The opener works under
+   LOCK_COMMIT, so a thread that comes meanwhile waits for it there, and a thread that has been
+   through here once sees everything the opening wrote (AnthArenaOpened in kernel.cats, never written
+   again): the lock orders it. *)
+fn open_once(c: ArenaConfig):<!ref,!wrt> bool = let
+    val (pf | ()) = k_commit_lock()
+    val first = k_opened(pf | ) = 0
+    val () = if first then arena_init(pf | c) else ()
+    val () = k_commit_unlock(pf | )
+    val () = if first then prefault_start(c) else ()
 in
-    k_ready()
+    first
 end
 
+(* Whether this call opened it or another one did, it is open now. *)
 implement arena_start_init() =
-    if k_claim() then
-        open_claimed(arena_config_default())
+    if open_once(arena_config_default()) then
+        ()
     else
-        await_init()
+        ()
 
-implement arena_configure(c) =
-    if k_claim() then let
-        val () = open_claimed(c)
-    in
-        true
-    end else
-        false
+implement arena_configure(c) = open_once(c)
 
-fn ensure_init():<!ntm,!ref,!wrt> void = if k_state() = 2 then () else arena_start_init()
+(* The calling thread may read what the opening wrote. Its own heap index is the evidence: a thread
+   gets a heap (first_heap) only after it has been through open_once, so with one no shared cell is
+   read here. Without one it goes through the lock. A block's address needs no such step (release,
+   usable, resize): the thread that got the block has been through, and handing the block over orders
+   the two threads. *)
+fn ensure_init():<!ref,!wrt> void =
+    if k_tls_heap() > 0 then
+        ()
+    else
+        arena_start_init()
 
 fn in_arena(p: ptr):<!ref> bool = ptr_off(p) >= 0LL
 
@@ -1150,7 +1154,7 @@ fn alloc_in(h: maybe_hid, size: ArenaSize):<!ref,!wrt> ptr =
 
 (* A size below 0 (a size_t from 2^63 up) or above the table span is no block any reservation holds:
    libc answers it, as it answers a request the arena cannot meet. *)
-fn alloc(size: I64):<!ntm,!ref,!wrt> ptr = let
+fn alloc(size: I64):<!ref,!wrt> ptr = let
     val () = ensure_init()
 in
     if not(enabled()) then
@@ -1274,7 +1278,7 @@ fn keeps(size: I64, have: I64):<> bool =
     else
         size <= have andalso size > have / 2LL
 
-fn resize(p: ptr, size: I64):<!ntm,!ref,!wrt> ptr =
+fn resize(p: ptr, size: I64):<!ref,!wrt> ptr =
     if ptr_is_null(p) then
         alloc(size)
     else if not(in_arena(p)) then
@@ -1301,7 +1305,7 @@ fn resize(p: ptr, size: I64):<!ntm,!ref,!wrt> ptr =
 (* ---- exported API ---- *)
 implement arena_malloc(size) = alloc(k_size_lint(size))
 
-fn zeroed_block(n: [v:nat | v <= SIZE_LIMIT] llint(v)):<!ntm,!ref,!wrt> ptr = let
+fn zeroed_block(n: [v:nat | v <= SIZE_LIMIT] llint(v)):<!ref,!wrt> ptr = let
     val p = alloc(n)
 in
     if ptr_isnot_null(p) then let
@@ -1333,7 +1337,7 @@ end
 
 (* A zeroed block of count * size bytes; no block when the product passes PTRDIFF_MAX. A count or
    size from 2^63 up (below 0 as a long) has such a product with any other factor but 0. *)
-fn zeroed(n: I64, each: I64):<!ntm,!ref,!wrt> ptr =
+fn zeroed(n: I64, each: I64):<!ref,!wrt> ptr =
     if n < 0LL then
         the_null_ptr
     else if each < 0LL then
