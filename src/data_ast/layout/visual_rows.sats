@@ -198,6 +198,7 @@ fun visual_paragraphs_put(
 fun visual_paragraph_take(plans: !VisualPlans, line: DocLine):<1> Option_vt(VisualParagraph)
 fun visual_paragraph_put(plans: !VisualPlans, line: DocLine, paragraph: VisualParagraph):<1> void
 fun visual_paragraph_dispose(paragraph: VisualParagraph):<1> void
+fun visual_paragraph_drop(paragraph: Option_vt(VisualParagraph)):<1> void
 fun visual_rows_dispose(rows: VisualRows):<1> void
 fun visual_rows_matches(rows: !VisualRows, key: VisualKey):<1> bool
 fun visual_key_context_matches(a: VisualKey, b: VisualKey):<1> bool

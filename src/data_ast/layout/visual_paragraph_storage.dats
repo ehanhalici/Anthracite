@@ -50,10 +50,10 @@ in
     native_text_analysis_dispose(analysis)
 end
 
-fn release(slot: VisualParagraphSlot):<1> void =
-    case+ slot of
+implement visual_paragraph_drop(paragraph) =
+    case+ paragraph of
     | ~None_vt() => ()
-    | ~Some_vt(paragraph) => visual_paragraph_dispose(paragraph)
+    | ~Some_vt(p) => visual_paragraph_dispose(p)
 
 fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualParagraphSlot?, l, i), rest: array_v(
@@ -71,7 +71,7 @@ fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     end else let
         prval (head, tail) = array_v_uncons(rest)
         val slot = ptr_get<VisualParagraphSlot>(head | p)
-        val () = release(slot)
+        val () = visual_paragraph_drop(slot)
         prval done = array_v_extend(done, head)
     in
         dispose(done, tail | ptr_add<VisualParagraphSlot>(p, 1), i + 1, n)
@@ -134,7 +134,7 @@ fn put_slot(
 ):<1> void = let
     val old = slot
     val () = bytes := mem_bytes_less(bytes, slot_bytes(old))
-    val () = release(old)
+    val () = visual_paragraph_drop(old)
     val+ VisualParagraph(a, b, n, charge) = paragraph
     val () = bytes := mem_bytes_add(bytes, charge)
 in

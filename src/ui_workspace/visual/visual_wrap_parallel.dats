@@ -230,22 +230,14 @@ implement wrap_job_run(slot, job) =
     | None_vt() => failed_job(job)
 
 (* ---- main side: collect ---- *)
-fn paragraph_drop(paragraph: Option_vt(VisualParagraph)):<1> void =
-    case+ paragraph of
-    | ~None_vt() => ()
-    | ~Some_vt(p) => visual_paragraph_dispose(p)
-
 fun paragraphs_dispose{n:nat} .<n>. (list: WrapParagraphList(n)):<1> void =
     case+ list of
     | ~WrapParagraphsNil() => ()
     | ~WrapParagraphsCons(head, rest) => let
-            val () = paragraph_drop(head)
+            val () = visual_paragraph_drop(head)
         in
             paragraphs_dispose(rest)
         end
-
-(* The first value past the document lines (DocLine). *)
-macdef WRAP_LINE_BOUND = 268435455
 
 (* Record i of the n the table holds (16 * n <= c): its four words are parsed here, once. A
    negative count: the worker's row table filled up, so the line has no result. *)
@@ -263,10 +255,10 @@ fn add_record{c,i:nat | 16 * (i + 1) <= c; c <= SZ_MAX}(
     val count = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + WRAP_RESULT_COUNT)
 in
     if count < 0 then
-        paragraph_drop(paragraph)
+        visual_paragraph_drop(paragraph)
     else if line < 0 then
         visual_shaped_reject(f, "negative_line", line, paragraph)
-    else if line >= WRAP_LINE_BOUND then
+    else if line >= DOC_LINE_LIMIT then
         visual_shaped_reject(f, "beyond_lines", line, paragraph)
     else if a < 0 then
         visual_shaped_reject(f, "negative_position", line, paragraph)

@@ -1471,6 +1471,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Metin uzunluğu `Nat`'tır; düz int yalnız `font_draw`/`font_width` yüzlerinde, tek kapıda ayrıştırılır.
   - 26.6 kalem koordinatları (`FontRunPen`, `FontRunExtent`) ve `Cff16` bilerek düz kaldı: 32 bitin tamamı geçerlidir.
 
+- **Yerleşim ve görsel satırlar tipli (kullanıcı kararı 2026-12-22, K8).**
+  - Satır numarası `DocLine`, satır sayısı ya da sonrası `DocLineCount`, görsel satır `RowIndex`'tir. Aralığını söylemeyen
+    bir satır numarası tek kapıdan geçer: `doc_line_ix` (tabloda yoksa satır sayısını döner, geometrisi 0 okunur).
+  - Okuma görünümü `Toggle`'dır; kirli satırlar (`DirtyLines`) ve ham satırlar (`RawFirst`, `RawLast`) sıralı ya da boştur.
+  - Yerleşim önbelleğini düşürmenin kendi yüzü vardır (`doc_layout_cache_drop`); sahte sürümle saklama kalktı.
+  - Sarma işçisinin sonucu yalnız `add_record`'da ayrıştırılır; reddin nedenleri ve sırası eskisi gibidir.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

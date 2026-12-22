@@ -17,8 +17,7 @@ macdef SIZE_BOUND = 1073741824
 macdef ROW_EXTENT_BOUND = 134217729
 (* The first value past the widths (ROW_WIDTH_MAX). *)
 macdef ROW_WIDTH_BOUND = 33554433
-(* The first value past the lines (DocLine), past the font sizes (ROW_PX_MAX). *)
-macdef LINE_BOUND = 268435455
+(* The first value past the font sizes (ROW_PX_MAX). *)
 macdef ROW_PX_BOUND = 97
 
 implement visual_rows_dispose(rows) = let
@@ -125,7 +124,7 @@ fn row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     val ordinal = index_below(SIZE_BOUND, row_word(d, b, 4))
     val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
     val indent = index_below(ROW_WIDTH_BOUND, row_word(d, b, 9))
-    val line = index_below(LINE_BOUND, row_word(d, b, 3))
+    val line = index_below(DOC_LINE_LIMIT, row_word(d, b, 3))
     val px = index_below(ROW_PX_BOUND, row_word(d, b, 5))
 
     fn broken(word: Nat):<1> @(bool(false), VisualRow) = let

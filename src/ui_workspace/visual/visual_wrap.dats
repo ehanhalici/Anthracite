@@ -868,7 +868,6 @@ in
     lines
 end
 
-(* No line shaped: first > last. *)
 (* The first shaped line once `line` is shaped too: `line` itself when it is the first. *)
 fn first_shaped{c,l:nat}{f:int | c == 0 || (0 <= f && f <= l)}(
     count: int(c),
@@ -876,6 +875,7 @@ fn first_shaped{c,l:nat}{f:int | c == 0 || (0 <= f && f <= l)}(
     line: int(l)
 ):<> [r:nat | r <= l] int(r) = if count = 0 then line else first
 
+(* No line shaped: first > last. *)
 fn no_lines():<> VisualWrappedOf(0, 0, ~1) = @{count = 0, first = 0, last = ~1}
 
 (* No row could be stored (the row table is full, or a line lies outside the projection map): the
@@ -1942,11 +1942,6 @@ fn shaped_paragraph(
         | ~None_vt() => ()
         | ~Some_vt(moved) => visual_paragraphs_put(paragraphs, line, moved)
 
-fn paragraph_drop(paragraph: Option_vt(VisualParagraph)):<1> void =
-    case+ paragraph of
-    | ~None_vt() => ()
-    | ~Some_vt(p) => visual_paragraph_dispose(p)
-
 (* The n-th line added with rows is word n of the order. The order holds n words (4 * n <= SZ_MAX),
    so its new length fits an int; the reserve that holds it states 4 * n + 4 <= SZ_MAX for the
    caller. *)
@@ -2012,12 +2007,12 @@ end
 implement visual_shaped_reject(f, reason, line, paragraph) = let
     val () = font_report(f, ReportShapedRefused(reason, line))
 in
-    paragraph_drop(paragraph)
+    visual_paragraph_drop(paragraph)
 end
 
 implement visual_shaped_add(f, shaped, line, a, source, first, count, paragraph) =
     if count < 0 then
-        paragraph_drop(paragraph)
+        visual_paragraph_drop(paragraph)
     else let
         val span = row_range(first, count)
     in

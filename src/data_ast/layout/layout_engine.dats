@@ -42,7 +42,6 @@ stadef WALK(b:int,k:int) = ROW * b + (ROW + LINE) * (DOC_LINE_MAX - k)
 macdef ROW_VALUE = 536870912
 macdef LINE_VALUE = 1073741824
 macdef ROW_LINE_VALUE = 1610612736
-macdef DOC_LINE_MAX_VALUE = 268435455
 macdef LAYOUT_INT_MAX = 2147483647
 
 (* A widget's stored height: a block (PX_SUM_MAX) and the math block pad. *)
@@ -832,7 +831,7 @@ in
             llint_mul(llint_of_int(ROW_VALUE), llint_of_int(b)),
             llint_mul(
                 llint_of_int(ROW_LINE_VALUE),
-                llint_of_int(arith_add(arith_sub(DOC_LINE_MAX_VALUE, nlines), a))
+                llint_of_int(arith_add(arith_sub(DOC_LINE_LIMIT, nlines), a))
             )
         )
     in
