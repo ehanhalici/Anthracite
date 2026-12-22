@@ -471,52 +471,83 @@ in
         ()
 end
 
+(* A row of the search table: where the match begins in its text (~1: the header of a file), where
+   the text lies in the hits, and the length of the match (of a header: the matches of its file). *)
 typedef SearchRow = @{
-    match_at = I32,
-    text_off = I32,
-    length = I32,
-    match_length = I32
+    match_at = [m:int | ~1 <= m] int(m),
+    text_off = Nat,
+    length = Nat,
+    match_length = Nat
 }
 
-(* One checked row (SEARCH_RESULT_WORDS words), then four proven reads; None when
-   the table holds no such row. *)
-fun search_result_row(hmeta: &Buf >> _, row: MetaRow): Option_vt(SearchRow) = let
-    fun pick(q: MetaWords, k: natLt(4)): I32 =
-        if ieq(k, 0) then
-            q.w0
-        else if ieq(k, 1) then
-            q.w1
-        else if ieq(k, 2) then
-            q.w2
-        else
-            q.w3
+(* The report of a match row that cannot be drawn: one of its fields is negative. *)
+fun search_match_rejected{m,l,k:int}(
+    row: MetaRow,
+    match_at: int(m),
+    length: int(l),
+    match_length: int(k)
+): void =
+    println!(
+        "event=search_match status=rejected reason=negative_row_field row=",
+        row,
+        " match_at=",
+        match_at,
+        " length=",
+        length,
+        " match_length=",
+        match_length
+    )
 
+(* The report of a row whose words are no such values; no writer of the table makes one. *)
+fun search_row_broken(row: MetaRow, q: MetaWords): void =
+    if q.w0 = ~1 then (
+        if q.w3 < 0 then
+            println!(
+                "event=search_header status=rejected reason=negative_match_count row=",
+                row,
+                " value=",
+                q.w3
+            )
+        else
+            println!("event=search_header status=rejected reason=range_outside_limit")
+    ) else
+        search_match_rejected(row, q.w0, q.w2, q.w3)
+
+(* The one gate of a stored search row: its four words (SEARCH_RESULT_MATCH, _TEXT, _LENGTH and
+   _MATCH_LENGTH, in that order) parsed once. None when the table holds no such row, or holds a
+   broken one, which is reported. *)
+fun search_result_row(hmeta: &Buf >> _, row: MetaRow): Option_vt(SearchRow) = let
     val q = meta_words(hmeta, row)
+    val match_at = q.w0
+    val text_off = q.w1
+    val length = q.w2
+    val match_length = q.w3
 in
-    if q.found then
-        Some_vt(@{
-            match_at = pick(q, SEARCH_RESULT_MATCH),
-            text_off = pick(q, SEARCH_RESULT_TEXT),
-            length = pick(q, SEARCH_RESULT_LENGTH),
-            match_length = pick(q, SEARCH_RESULT_MATCH_LENGTH)
-        })
-    else
+    if not(q.found) then
         None_vt()
+    else if (match_at >= ~1) * (text_off >= 0) * (length >= 0) * (match_length >= 0) then
+        Some_vt(@{
+            match_at = match_at,
+            text_off = text_off,
+            length = length,
+            match_length = match_length
+        })
+    else let
+        val () = search_row_broken(row, q)
+    in
+        None_vt()
+    end
 end
 
 (* The name a file header shows: its path inside the vault. *)
-fun search_header_label(s: &App_record, off: I32, length: I32, label: &Buf >> _): void = let
+fun search_header_label(s: &App_record, off: Nat, length: Nat, label: &Buf >> _): void = let
     val root = buf_len(s.vault)
     val relative = igt(length, root) andalso buf_range_eq(s.hits, off, s.vault, 0, root)
     val skip = (if relative then arith_add(root, 1) else 0): [k:nat | k <= SZ_MAX + 1] int(k)
     val () = buffer_clear(label)
-    (* the range is a place in the hits: both words lie in 0..SZ_MAX, or no range is read *)
+    (* the range is a place in the hits: both words are at most SZ_MAX, or no range is read *)
     val () =
-        if off < 0 then
-            println!("event=search_header status=rejected reason=range_outside_limit")
-        else if off > SZ_MAX_VALUE then
-            println!("event=search_header status=rejected reason=range_outside_limit")
-        else if length < 0 then
+        if off > SZ_MAX_VALUE then
             println!("event=search_header status=rejected reason=range_outside_limit")
         else if length > SZ_MAX_VALUE then
             println!("event=search_header status=rejected reason=range_outside_limit")
@@ -574,16 +605,7 @@ end
 
 fun draw_search_header{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
-    | ~Some_vt(hit) =>
-        if ilt(hit.match_length, 0) then
-            println!(
-                "event=search_header status=rejected reason=negative_match_count row=",
-                row,
-                " value=",
-                hit.match_length
-            )
-        else
-            draw_search_header_row(f, r, s, row, y, hit)
+    | ~Some_vt(hit) => draw_search_header_row(f, r, s, row, y, hit)
     | ~None_vt() => ()
 
 fun draw_search_card_box(
@@ -728,18 +750,6 @@ in
     buf_free(norm)
 end
 
-fun search_match_rejected(row: Nat, hit: SearchRow): void =
-    println!(
-        "event=search_match status=rejected reason=negative_row_field row=",
-        row,
-        " match_at=",
-        hit.match_at,
-        " length=",
-        hit.length,
-        " match_length=",
-        hit.match_length
-    )
-
 (* The text range of a row is a place in the hits, whose size is at most SZ_MAX. *)
 fun search_match_out_of_range(row: Nat, hit: SearchRow): void =
     println!(
@@ -760,13 +770,7 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: Nat, y: SearchPx)
             val text_off = hit.text_off
         in
             if match_at < 0 then
-                search_match_rejected(row, hit)
-            else if length < 0 then
-                search_match_rejected(row, hit)
-            else if match_length < 0 then
-                search_match_rejected(row, hit)
-            else if text_off < 0 then
-                search_match_rejected(row, hit)
+                search_match_rejected(row, match_at, length, match_length)
             else if text_off > SZ_MAX_VALUE then
                 search_match_out_of_range(row, hit)
             else if length > SZ_MAX_VALUE then
@@ -983,7 +987,7 @@ fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
     end
 
 (* The name a tree row shows: the last part of its path, a note without ".md". *)
-fun tree_row_label(tree: !Buf, off: I32, n: I32, mark: DirMark, dst: &Buf >> _): void = let
+fun tree_row_label(tree: !Buf, off: Sz, n: Sz, mark: DirMark, dst: &Buf >> _): void = let
     var base = buf_make(DRAW_TREE_ROW_BASE_INITIAL_BYTES)
     val () = buffer_append_sized(base, tree, off, n)
     val () = base_name(base, dst)

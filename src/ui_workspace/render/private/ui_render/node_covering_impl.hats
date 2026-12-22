@@ -49,13 +49,17 @@ fn click_doc{nD1,tD1:nat}(
     val hk = link_kind(d, ni)
     val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, Off, line))
     val () = hiti := ni
+    (* the picture or embed under the pointer, shown as such: the caret goes to its start *)
+    val framed = (
+        if (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw) then
+            ni
+        else
+            ~1
+    ): NodeRefOf(nD1)
 in
-    if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw)
-    then (
-        case+ node_ix(doc_node_count(d), ni) of
-        | @{found = true, at = x} => doc_set_caret_move(d, doc_node_start_at(d, x))
-        | @{found = false, at = _} => ()
-    ) else if visual_layout_refresh(f, r, d) then let
+    if framed >= 0 then
+        doc_set_caret_move(d, doc_node_start_at(d, framed))
+    else if visual_layout_refresh(f, r, d) then let
         val target = visual_click_source(f, d, x, y, colx, oy, scroll, scratch)
     in
         if is_on(keep) then

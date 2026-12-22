@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
+#include "support/test_nat.hats"
 
 fun bytes(s: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
@@ -35,10 +36,10 @@ end
 fun cps{n,t:nat}(d: !DocOf(n, t), st: int, en: int): int = let
     val t1 = doc_text_len(d) + 1
 in
-    case+ text_ix(t1, st) of
+    case+ text_ix(t1, airlock_int(st)) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = s} =>
-        case+ text_ix(t1, en) of
+        case+ text_ix(t1, airlock_int(en)) of
         | @{found = false, at = _} => ~1
         | @{found = true, at = e} => doc_codepoints(d, s, e)
 end
@@ -46,12 +47,12 @@ end
 fun after_cps{n,t:nat}(d: !DocOf(n, t), st: int, en: int, k: int): int = let
     val t1 = doc_text_len(d) + 1
 in
-    case+ text_ix(t1, st) of
+    case+ text_ix(t1, airlock_int(st)) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = s} =>
-        case+ text_ix(t1, en) of
+        case+ text_ix(t1, airlock_int(en)) of
         | @{found = false, at = _} => ~1
-        | @{found = true, at = e} => doc_advance_cps(d, s, e, k)
+        | @{found = true, at = e} => doc_advance_cps(d, s, e, test_nat(k))
 end
 
 fun valid(): Nat = let
@@ -97,12 +98,12 @@ end
    byte is one byte (the old Doc step took every lead below 0xE0 as two bytes and swallowed the
    next byte after a stray 0x80). Text: A 0x80 B, then 0xE2 A. *)
 fun cp_next_at{n,t:nat}(d: !DocOf(n, t), at: int): int =
-    case+ text_ix(doc_text_len(d) + 1, at) of
+    case+ text_ix(doc_text_len(d) + 1, airlock_int(at)) of
     | @{found = true, at = p} => doc_cp_next(d, p)
     | @{found = false, at = _} => ~1
 
 fun cp_prev_at{n,t:nat}(d: !DocOf(n, t), at: int): int =
-    case+ text_ix(doc_text_len(d) + 1, at) of
+    case+ text_ix(doc_text_len(d) + 1, airlock_int(at)) of
     | @{found = true, at = p} => doc_cp_prev(d, p)
     | @{found = false, at = _} => ~1
 
@@ -147,14 +148,14 @@ in
 end
 
 fun para_down_at(d: &Doc >> Doc, from: int): int = let
-    val () = doc_set_caret_move(d, from)
+    val () = doc_set_caret_move(d, test_nat(from))
     val () = doc_para_down_move(d)
 in
     doc_caret(d)
 end
 
 fun para_up_at(d: &Doc >> Doc, from: int): int = let
-    val () = doc_set_caret_move(d, from)
+    val () = doc_set_caret_move(d, test_nat(from))
     val () = doc_para_up_move(d)
 in
     doc_caret(d)

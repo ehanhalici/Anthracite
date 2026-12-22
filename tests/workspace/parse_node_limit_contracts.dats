@@ -9,6 +9,7 @@ staload "os/cstr.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/parser/block/blk_parse.sats"
+#include "support/test_nat.hats"
 
 (* Every "#\n" line parses to two nodes (the heading and its marker), so a
    document of MAX_NODES / 2 + 1 such lines needs one node more than the table
@@ -26,7 +27,7 @@ fun fill{n:nat} .<n>. (left: int(n), b: &Buf >> _): void =
         ()
 
 fun is_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, v: int): bool =
-    case+ doc_byte_in(d, i, e) of
+    case+ doc_byte_in(d, test_nat(i), test_nat(e)) of
     | @{found = true, at = b} => ieq(b, v)
     | @{found = false, at = _} => false
 

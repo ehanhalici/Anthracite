@@ -13,6 +13,7 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/syntax/ast_verify.sats"
+#include "support/test_nat.hats"
 
 datatype EditCase =
       InsertText
@@ -95,10 +96,10 @@ fun node_pair_equal{nD1,tD1,nD2,tD2:nat}{ia,ib:nat | ia < nD1; ib < nD2}(
 
 (* A node index outside either table is a mismatch. *)
 fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
-    case+ node_ix(doc_node_count(a), index) of
+    case+ node_ix(doc_node_count(a), airlock_int(index)) of
     | @{found = false, at = _} => false
     | @{found = true, at = ia} => (
-            case+ node_ix(doc_node_count(b), index) of
+            case+ node_ix(doc_node_count(b), airlock_int(index)) of
             | @{found = false, at = _} => false
             | @{found = true, at = ib} => node_pair_equal(a, b, ia, ib, index)
         )
@@ -188,14 +189,14 @@ in
 end
 
 fun apply_edit(d: &Doc >> Doc, position: int, mode: EditCase): void = let
-    val () = doc_set_caret_move(d, position)
+    val () = doc_set_caret_move(d, test_nat(position))
 in
     case+ mode of
     | InsertText() => doc_insert(d, c_str_ptr("x"), 1)
     | InsertLine() => doc_insert(d, c_str_ptr("\n"), 1)
-    | DeleteByte() => doc_delete_range(d, position, position + 1)
+    | DeleteByte() => doc_delete_range(d, test_nat(position), test_nat(position + 1))
     | ReplaceByte() => let
-            val () = doc_set_caret_extend(d, position + 1)
+            val () = doc_set_caret_extend(d, test_nat(position + 1))
         in
             doc_insert(d, c_str_ptr("x"), 1)
         end

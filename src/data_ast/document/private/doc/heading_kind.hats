@@ -57,9 +57,6 @@ fun style_bit(k: NodeKind):<1> StyleBits =
     else
         0
 
-fn lor_int(a: StyleBits, b: StyleBits):<> int =
-    g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
-
 (* Is the flag among the flags? *)
 fun has_flag(flags: NodeFlags, flag: NodeFlags):<1> bool = anth_iand(flags, flag) != 0
 
@@ -74,7 +71,8 @@ typedef StyleOr = [b:bool][v:nat | v < STYLE_BITS_LIMIT; b || v == 0] @{
    two sets below STYLE_BITS_LIMIT (a power of two) stays below it, so the check returns the
    outside case as an error the caller handles. *)
 fn bits_or(a: StyleBits, b: StyleBits):<> StyleOr = let
-    val r = int_of_llint(llint_of_any_int(lor_int(a, b)))
+    val either = g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b))
+    val r = int_of_llint(llint_of_any_int(g0uint2int_uint_int(either)))
 in
     if r >= 0 then
         if r < 8192 then
@@ -137,27 +135,20 @@ in
         n_acc
 end
 
-(* A node outside the table has no style bits. *)
 implement ast_style(d, i) = let
-    val nn = doc_node_count(d)
+    val self_fl = doc_node_flags_at(d, i)
+    val init = style_join(
+        flag_error_style(self_fl),
+        style_join(flag_style(self_fl), style_bit(doc_node_kind_at(d, i)))
+    )
+    val p = doc_node_parent_at(d, i)
 in
-    case+ node_ix(nn, i) of
-    | @{found = false, at = _} => 0
-    | @{found = true, at = k} => let
-            val self_fl = doc_node_flags_at(d, k)
-            val init = style_join(
-                flag_error_style(self_fl),
-                style_join(flag_style(self_fl), style_bit(doc_node_kind_at(d, k)))
-            )
-            val p = doc_node_parent_at(d, k)
-        in
-            if p < 0 then
-                init
-            else if p < k then
-                ast_style_up(d, p, init)
-            else
-                init
-        end
+    if p < 0 then
+        init
+    else if p < i then
+        ast_style_up(d, p, init)
+    else
+        init
 end
 
 implement doc_heading_scale_of(k) =
@@ -322,27 +313,21 @@ implement doc_text_len(d) =
             t
         end
 
-implement node_ix(n, i) = let
-    val [k:int] k = airlock_int(i)
-in
-    if k < 0 then
+implement node_ix(n, i) =
+    if i < 0 then
         @{found = false, at = 0}
-    else if k < n then
-        @{found = true, at = k}
+    else if i < n then
+        @{found = true, at = i}
     else
         @{found = false, at = 0}
-end
 
-implement text_ix(t, p) = let
-    val [k:int] k = airlock_int(p)
-in
-    if k < 0 then
+implement text_ix(t, p) =
+    if p < 0 then
         @{found = false, at = 0}
-    else if k < t then
-        @{found = true, at = k}
+    else if p < t then
+        @{found = true, at = p}
     else
         @{found = false, at = 0}
-end
 
 implement doc_node_kind_at(d, i) = kind_of((node_get(d, i)).kind)
 

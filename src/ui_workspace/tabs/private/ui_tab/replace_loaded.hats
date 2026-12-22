@@ -213,7 +213,7 @@ fn doc_jump_at{nD1,tD1:nat}{t,n:nat | t < n; n <= DOC_LINE_MAX}(
             doc_line_start(d, target + 1)
         else
             doc_text_len(d)
-    ): [s:nat] int(s)
+    ): DocPos
     val room = finish - ls
 in
     if room < 0 then

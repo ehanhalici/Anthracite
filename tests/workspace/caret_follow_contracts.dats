@@ -60,6 +60,7 @@ staload "support/test_os_airlock.sats"
 #include "support/test_clock.hats"
 #include "support/test_frame.hats"
 #include "support/test_font_start.hats"
+#include "support/test_nat.hats"
 
 macdef FRAME_WIDTH = 1000
 macdef FRAME_HEIGHT = 800
@@ -367,7 +368,7 @@ fun bottom_fit{k:nat} .<k>. (
     left: int(k)
 ): Tabs = let
     val offset = line_offset(ts, line, column)
-    val drawn = frame(f, r, tabs_set_caret(ts, 0, tab_ix(offset)), e)
+    val drawn = frame(f, r, tabs_set_caret(ts, 0, test_nat(offset)), e)
     val p = probe(f, drawn, e)
 in
     if left = 0 then
@@ -389,7 +390,7 @@ in
     else let
         val offset = line_offset(ts1, line, column)
     in
-        frame(f, r, tabs_set_caret(ts1, 0, tab_ix(offset)), e)
+        frame(f, r, tabs_set_caret(ts1, 0, test_nat(offset)), e)
     end
 end
 
@@ -574,7 +575,7 @@ fun edit_matrix(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat =
 (* ---- Rows: wrapped paragraph, heading pad, image ---- *)
 (* The caret at `offset` and the view's top at document y `top`. *)
 fun view_on_row(f: !Font, r: !Rend, ts: Tabs, e: &Env, offset: int, top: int): Tabs = let
-    val placed = tabs_set_caret(ts, 0, tab_ix(offset))
+    val placed = tabs_set_caret(ts, 0, test_nat(offset))
     val drawn = frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(top)), e)
 in
     drawn

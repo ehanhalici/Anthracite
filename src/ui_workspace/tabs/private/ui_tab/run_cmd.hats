@@ -366,7 +366,7 @@ typedef MdPrefix(ls:int,n:int) = [r:nat | r <= 10; r == 0 || ls + r <= n] int(r)
 
 (* The digits of a numbered item from i (cnt of them so far, rem steps left): its prefix length
    (digits, the dot and the blank), 0 when it is not one. *)
-fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
+fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= tD1; c + rem == 8} .<rem>. (
     d: !DocOf(nD1, tD1),
     i: int(i),
     n: int(n),
@@ -379,24 +379,22 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
         0
     else if cnt > 5 then
         0
-    else
-        case+ text_ix(doc_text_len(d), i) of
-        | @{found = false, at = _} => 0
-        | @{found = true, at = p} => let
-                val c = doc_byte_at(d, p)
-            in
-                if ige(c, 48) andalso ile(c, 57) then
-                    md_digit_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
-                else if i + 1 >= n then
-                    0
-                else if cnt > 0 andalso ieq(c, 46) andalso byte_is(d, i + 1, 32) then
-                    cnt + 2
-                else
-                    0
-            end
+    else let
+        prval () = doc_bounds(d)
+        val c = doc_byte_at(d, i)
+    in
+        if ige(c, 48) andalso ile(c, 57) then
+            md_digit_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
+        else if i + 1 >= n then
+            0
+        else if cnt > 0 andalso ieq(c, 46) andalso byte_is(d, i + 1, 32) then
+            cnt + 2
+        else
+            0
+    end
 
 (* The hashes of a heading from i: its prefix length (hashes and the blank), 0 when it is not one. *)
-fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
+fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= tD1; c + rem == 8} .<rem>. (
     d: !DocOf(nD1, tD1),
     i: int(i),
     n: int(n),
@@ -409,19 +407,17 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
         0
     else if cnt > 6 then
         0
-    else
-        case+ text_ix(doc_text_len(d), i) of
-        | @{found = false, at = _} => 0
-        | @{found = true, at = p} => let
-                val c = doc_byte_at(d, p)
-            in
-                if ieq(c, 35) then
-                    md_hash_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
-                else if cnt > 0 andalso ieq(c, 32) then
-                    cnt + 1
-                else
-                    0
-            end
+    else let
+        prval () = doc_bounds(d)
+        val c = doc_byte_at(d, i)
+    in
+        if ieq(c, 35) then
+            md_hash_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
+        else if cnt > 0 andalso ieq(c, 32) then
+            cnt + 1
+        else
+            0
+    end
 
 (* The prefix "- [x] " of a task whose dash is at ls (any status byte), 0 when it is not one. *)
 fn md_task_prefix{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
@@ -456,35 +452,33 @@ fn md_mark_prefix{nD1,tD1:nat}{ls,n:nat | ls < n; n <= SZ_MAX}(
     else
         0
 
-fn md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
+fn md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= tD1}(
     d: !DocOf(nD1, tD1),
     ls: int(ls),
     n: int(n)
 ):<1> MdPrefix(ls, n) =
     if ls >= n then
         0
-    else
-        case+ text_ix(doc_text_len(d), ls) of
-        | @{found = false, at = _} => 0
-        | @{found = true, at = p0} => let
-                val b0 = doc_byte_at(d, p0)
-            in
-                if ieq(b0, 35) then
-                    md_hash_prefix_m(d, ls, n, 0, 8)
-                else if ieq(b0, 45) then let
-                    val task = md_task_prefix(d, ls, n)
-                in
-                    if task > 0 then
-                        task
-                    else
-                        md_mark_prefix(d, ls, n)
-                end else if ieq(b0, 42) orelse ieq(b0, 62) then
-                    md_mark_prefix(d, ls, n)
-                else if ige(b0, 48) andalso ile(b0, 57) then
-                    md_digit_prefix_m(d, ls, n, 0, 8)
-                else
-                    0
-            end
+    else let
+        prval () = doc_bounds(d)
+        val b0 = doc_byte_at(d, ls)
+    in
+        if ieq(b0, 35) then
+            md_hash_prefix_m(d, ls, n, 0, 8)
+        else if ieq(b0, 45) then let
+            val task = md_task_prefix(d, ls, n)
+        in
+            if task > 0 then
+                task
+            else
+                md_mark_prefix(d, ls, n)
+        end else if ieq(b0, 42) orelse ieq(b0, 62) then
+            md_mark_prefix(d, ls, n)
+        else if ige(b0, 48) andalso ile(b0, 57) then
+            md_digit_prefix_m(d, ls, n, 0, 8)
+        else
+            0
+    end
 
 (* The caret after a prefix of plen bytes replaced the old one, ls..body, of its line: it keeps its
    place in the body (or sits after the new prefix), never past the text end dl. *)

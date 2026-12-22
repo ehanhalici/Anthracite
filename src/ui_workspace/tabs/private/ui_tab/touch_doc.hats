@@ -257,13 +257,17 @@ fn doc_kill_line(d: &Doc >> Doc):<1> void = let
             doc_line_start(d, line + 1)
         else
             doc_text_len(d)
-    ): [s:nat] int(s)
-    val text_end =
-        if igt(line_end, c) andalso byte_is(d, line_end - 1, CHAR_LF) then
-            line_end - 1
-        else
+    ): DocPos
+    val text_end = (
+        if line_end > c then (
+            if byte_is(d, line_end - 1, CHAR_LF) then
+                line_end - 1
+            else
+                line_end
+        ) else
             line_end
-    val stop = if igt(text_end, c) then text_end else line_end
+    ): DocPos
+    val stop = if text_end > c then text_end else line_end
 in
     if igt(stop, c) then
         doc_delete_range(d, c, stop)

@@ -256,29 +256,27 @@ fun para_find_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
    text when the lines run out. *)
 fun para_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
-    val line = doc_line_of(d, d_caret(d))
+    val line = doc_line_of(d, doc_caret(d))
 in
-    case+ node_ix(n, line) of
-    | @{found = true, at = k} => let
-            val j = para_find_down(d, n, para_skip_down(d, n, k))
-        in
-            if j < n then line_pos(d, j) else d_len(d)
-        end
-    | @{found = false, at = _} => d_len(d)
+    if line < n then let
+        val j = para_find_down(d, n, para_skip_down(d, n, line))
+    in
+        if j < n then line_pos(d, j) else d_len(d)
+    end else
+        d_len(d)
 end
 
 (* The same upward; the start of the text when the lines run out. *)
 fun para_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
-    val line = doc_line_of(d, d_caret(d))
+    val line = doc_line_of(d, doc_caret(d))
 in
-    case+ node_ix(n, line) of
-    | @{found = true, at = k} => let
-            val r = para_find_up(d, n, para_skip_up(d, n, arith_add(k, 1)))
-        in
-            if r > 0 then line_pos(d, arith_sub(r, 1)) else 0
-        end
-    | @{found = false, at = _} => 0
+    if line < n then let
+        val r = para_find_up(d, n, para_skip_up(d, n, arith_add(line, 1)))
+    in
+        if r > 0 then line_pos(d, arith_sub(r, 1)) else 0
+    end else
+        0
 end
 
 implement doc_para_up_move(d) = caret_move_to(d, para_up_target(d))

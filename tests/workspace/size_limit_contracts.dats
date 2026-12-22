@@ -117,7 +117,7 @@ in
     if same then 0 else 1
 end
 
-fun insert_past_limit(n: int): void = let
+fun insert_past_limit(n: Nat): void = let
     var d: Doc = doc_open()
     val () = doc_insert(d, the_null_ptr, n)
     val () = println!("event=size_limit_contracts not_stopped length=", n)

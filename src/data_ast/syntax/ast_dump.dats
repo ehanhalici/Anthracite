@@ -151,7 +151,7 @@ end
 (* Pre-order over the subtree of root without a stack, through the parent links:
    going down to a first child writes "(", across to a sibling " ", back up ")".
    dump_down: i is still to be written; dump_up: its subtree is done. A link read
-   from a node is parsed with node_ix before it is followed.
+   from a node names a node of the table, or none.
    left bounds the steps still allowed: a pre-order walk of a tree of n nodes
    takes at most two steps per node (down to it, back up from it), so
    2n + 2 steps cover every subtree of the document. *)
@@ -169,13 +169,12 @@ fun dump_down{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
         val () = dump_label(d, i, dst)
         val fc = doc_node_first_child_at(d, i)
     in
-        case+ node_ix(n, fc) of
-        | @{found = true, at = f} => let
-                val () = dump_char(dst, 40)
-            in
-                dump_down(left - 1, d, n, root, f, dst)
-            end
-        | @{found = false, at = _} => dump_up(left - 1, d, n, root, i, dst)
+        if fc >= 0 then let
+            val () = dump_char(dst, 40)
+        in
+            dump_down(left - 1, d, n, root, fc, dst)
+        end else
+            dump_up(left - 1, d, n, root, i, dst)
     end
 
 and dump_up{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
@@ -193,20 +192,19 @@ and dump_up{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
     else let
         val s = doc_node_next_sib_at(d, i)
     in
-        case+ node_ix(n, s) of
-        | @{found = true, at = si} => let
-                val () = dump_char(dst, 32)
-            in
-                dump_down(left - 1, d, n, root, si, dst)
-            end
-        | @{found = false, at = _} => let
-                val p = doc_node_parent_at(d, i)
-                val () = dump_char(dst, 41)
-            in
-                case+ node_ix(n, p) of
-                | @{found = true, at = pi} => dump_up(left - 1, d, n, root, pi, dst)
-                | @{found = false, at = _} => ()
-            end
+        if s >= 0 then let
+            val () = dump_char(dst, 32)
+        in
+            dump_down(left - 1, d, n, root, s, dst)
+        end else let
+            val p = doc_node_parent_at(d, i)
+            val () = dump_char(dst, 41)
+        in
+            if p >= 0 then
+                dump_up(left - 1, d, n, root, p, dst)
+            else
+                ()
+        end
     end
 
 fn dump_node{n,t:nat}{i:nat | i < n}(

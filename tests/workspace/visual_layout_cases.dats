@@ -44,6 +44,7 @@ staload "data_image/img_png.sats"
 staload "data_image/img_common.sats"
 #include "support/test_frame.hats"
 #include "support/test_text_scan.hats"
+#include "support/test_nat.hats"
 
 (* Where these cases paint: the text at (20, 20) of a view 440 high. *)
 fun test_place(): PaintPlace = @{x = 20, y = 20, scroll = 0LL, h = 440}
@@ -152,7 +153,7 @@ fun selection{nD1,tD1:nat}(
     endpos: int
 ): Nat = let
     val () = doc_set_caret_move(d, 0)
-    val () = doc_set_caret_extend(d, endpos)
+    val () = doc_set_caret_extend(d, test_nat(endpos))
     val () = rend_begin(r, 640, 480)
     var scratch = buf_make(256)
     val () = visual_draw_selection(f, r, d, 20, 20, 0LL, scratch)
@@ -380,17 +381,17 @@ end
 
 (* A node index outside the table is not a node of that kind. *)
 fun node_is_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind): bool =
-    case+ node_ix(doc_node_count(d), i) of
+    case+ node_ix(doc_node_count(d), airlock_int(i)) of
     | @{found = false, at = _} => false
     | @{found = true, at = ix} => is_kind(doc_node_kind_at(d, ix), k)
 
 fun node_is_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool =
-    case+ node_ix(doc_node_count(d), i) of
+    case+ node_ix(doc_node_count(d), airlock_int(i)) of
     | @{found = false, at = _} => false
     | @{found = true, at = ix} => is_heading(doc_node_kind_at(d, ix))
 
 fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
-    case+ text_ix(doc_text_len(d), p) of
+    case+ text_ix(doc_text_len(d), airlock_int(p)) of
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
 
@@ -415,7 +416,7 @@ in
 end
 
 fun node_ref{n,t:nat}(d: !DocOf(n, t), i: int): NodeRef =
-    case+ node_ix(doc_node_count(d), i) of
+    case+ node_ix(doc_node_count(d), airlock_int(i)) of
     | @{found = true, at = k} => k
     | @{found = false, at = _} => ~1
 
@@ -2147,10 +2148,10 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(
     b: !DocOf(nD2, tD2),
     i: int
 ): Nat =
-    case+ node_ix(doc_node_count(a), i) of
+    case+ node_ix(doc_node_count(a), airlock_int(i)) of
     | @{found = false, at = _} => 1
     | @{found = true, at = ia} => (
-            case+ node_ix(doc_node_count(b), i) of
+            case+ node_ix(doc_node_count(b), airlock_int(i)) of
             | @{found = false, at = _} => 1
             | @{found = true, at = ib} => test_miss(ieq(test_node_y(a, ia), test_node_y(b, ib))
                     andalso ieq(test_node_height(a, ia), test_node_height(b, ib)))

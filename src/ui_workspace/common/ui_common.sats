@@ -16,8 +16,9 @@ fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string):<1> void
    appends nothing, a range outside the source capacity appends nothing and is logged. *)
 fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)):<1> void
 (* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
-fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32):<1> void
+fun buffer_append_sized{o,l:int}(dst: &Buf >> Buf, src: !Buf, off: int(o), len: int(l)):<1> void
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf):<1> void
+(* The decimal digits of n, any int. *)
 fun buffer_append_integer(b: &Buf >> Buf, n: int):<1> void
 fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)):<1> bool
 fun buffer_clone(src: !Buf):<1> Buf
@@ -66,24 +67,25 @@ fun scan_skip(name: !Buf):<1> bool
 stadef TREE_DEPTH_MAX = 6
 typedef TreeDepth = [d:nat | d <= TREE_DEPTH_MAX] int(d)
 
-(* The words of a metadata row are 32-bit words as stored: I32, so a caller that proves with them
-   needs no lift. A depth is in its range, or the table holds no such row. *)
+(* A row of the tree table: its depth, its kind and where its path lies in the names. A row whose
+   words are no such values is no tree row. *)
 typedef TreeRow = @{
     depth = TreeDepth,
     dir = DirMark,
-    text_off = I32,
-    text_len = I32
+    text_off = Sz,
+    text_len = Sz
 }
 
+(* A row of the vault table: where its path and its name lie in their texts. *)
 typedef PathRow = @{
-    path_off = I32,
-    path_len = I32,
-    name_off = I32,
-    name_len = I32
+    path_off = Sz,
+    path_len = Sz,
+    name_off = Sz,
+    name_len = Sz
 }
 
 (* A metadata row read without a box: found tells whether the table holds the row; the words are
-   0 when it does not. *)
+   0 when it does not. They are the 32-bit words as stored: the caller parses the ones it uses. *)
 typedef MetaWords = [b:bool] @{
     found = bool(b),
     w0 = I32,
@@ -386,7 +388,7 @@ fun view_mode_code(v: ViewMode):<> [c:nat | c <= 1] int(c)
 (* The sort menu row and the preferences file code, 0..5 in the order of the datatype. *)
 fun tree_sort_code(s: TreeSort):<> [c:nat | c <= 5] int(c)
 (* A code outside 0..5 is the first order. *)
-fun tree_sort_of_code(n: int):<> TreeSort
+fun tree_sort_of_code{n:int}(n: int(n)):<> TreeSort
 
 (* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT; line_h is the font's line height (font_line_h), a
    screen coordinate, so the bars are too. *)

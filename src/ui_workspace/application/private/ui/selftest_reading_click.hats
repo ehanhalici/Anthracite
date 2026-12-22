@@ -139,11 +139,11 @@ fun click_at_opens(at: ClickAt): bool =
 (* The first coordinate from x on that is at least v (1000 at most). *)
 fun selftest_click_reach{x:nat | x <= 1000} .<1000-x>. (
     x: int(x),
-    v: int
+    v: CaretX
 ): [r:nat | x <= r; r <= 1000] int(r) =
     if x >= 1000 then
         x
-    else if ige(x, v) then
+    else if x >= v then
         x
     else
         selftest_click_reach(arith_add(x, 1), v)
@@ -159,7 +159,7 @@ fun selftest_click_mid{a,b:nat | a <= b; b <= 1000} .<b-a>. (
         selftest_click_mid(arith_add(a, 1), arith_sub(b, 1))
 
 (* The x pressed for `at` on the span [left, right). *)
-fun selftest_click_x(at: ClickAt, left: int, right: int): Px = let
+fun selftest_click_x(at: ClickAt, left: CaretX, right: CaretX): Px = let
     val l = selftest_click_reach(0, left)
     val e = selftest_click_reach(l, right)
 in
@@ -172,8 +172,8 @@ in
 end
 
 typedef ClickSpan = @{
-    left = int,
-    right = int,
+    left = CaretX,
+    right = CaretX,
     y = Px,
     row = natLt(12)
 }
@@ -186,7 +186,7 @@ fun selftest_click_scan{x:nat | x <= 1000} .<1000-x>. (
     x: int(x),
     y: Px,
     want: string
-): Option_vt(@(int, int)) =
+): Option_vt(@(CaretX, CaretX)) =
     if x >= 1000 then
         None_vt()
     else let

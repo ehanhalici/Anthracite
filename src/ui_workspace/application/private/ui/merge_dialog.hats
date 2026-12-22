@@ -16,7 +16,6 @@ macdef MERGE_BLOCK_PAD = 6
 macdef MERGE_SCROLL_STEP = 90
 macdef MERGE_HEADER_Y = 12
 macdef MERGE_BAR_W = 21
-macdef MERGE_ROW_WORDS = 2
 macdef MERGE_WRAP_FUEL = 4096
 
 (* Screen coordinates from the window size (PxPos), the line height (PxNat) and the label widths
@@ -312,13 +311,13 @@ in
 end
 
 (* The y (from the top of the body) and height of every chunk, then the total. *)
-fun merge_layout_from{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
+fun merge_layout_from{k,c,n:nat | k + c <= n; n <= MERGE_CHUNKS}{l:addr} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    rows: &Buf >> _,
+    rows: !arrayptr(ChunkPlace, l, n),
     c: int(c),
     y: WindowH
 ): WindowH =
@@ -326,9 +325,7 @@ fun merge_layout_from{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
         y
     else let
         val h = merge_chunk_height(f, r, g, m, c)
-        val at = arith_mul(c, MERGE_ROW_WORDS)
-        val () = merge_word_set(rows, at, y)
-        val () = merge_word_set(rows, arith_add(at, 1), h)
+        val () = arrayptr_set_at_gint<ChunkPlace>(rows, c, @{top = y, height = h})
     in
         merge_layout_from(left - 1, f, r, g, m, rows, arith_add(c, 1), merge_place_after(y, h))
     end
@@ -351,8 +348,9 @@ fun merge_open_window(
 ): void = let
     val () = merge_close(s)
     val m = merge_open(base, ours, theirs)
+    val places = merge_places_make(merge_chunks(m))
     val old = s.merge
-    val () = s.merge := MergeShown(buffer_clone(path), m, 0, buf_make(64), ~1, 0)
+    val () = s.merge := MergeShown(buffer_clone(path), m, 0, places, ~1, 0)
 in
     merge_slot_free(old)
 end
@@ -363,9 +361,11 @@ fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
     | MergeClosed() => ()
     | @MergeShown(_, m, scroll, rows, width, total) => let
             val laid = (
-                if ine(width, g.col_w) then
-                    merge_layout_from(merge_chunks(m), f, r, g, m, rows, 0, 0)
-                else
+                if ine(width, g.col_w) then let
+                    val+ MergePlaces(places, n) = rows
+                in
+                    merge_layout_from(n, f, r, g, m, places, 0, 0)
+                end else
                     total
             ): WindowH
             val () = total := laid
@@ -713,13 +713,13 @@ fun merge_draw_chunk(
     m: !Merge >> _,
     c: Nat,
     y: WindowY,
-    h: int,
+    h: WindowH,
     hx: Px,
     hy: PxSum
 ): void = let
     val k = merge_chunk(m, c)
     val ty = docpx_window(y, llint_of_int(MERGE_BLOCK_PAD), 0LL)
-    val () = merge_draw_tints(r, g, m, c, k.kind, y, docpx_offset(llint_of_any_int(h), 2LL))
+    val () = merge_draw_tints(r, g, m, c, k.kind, y, docpx_offset(llint_of_int(h), 2LL))
     val color = (
         case+ k.kind of
         | ChunkSame() => col_muted()
@@ -763,25 +763,17 @@ in
     merge_draw_choice(f, r, g, m, c, k.kind, MergeTheirs, ty, hx, hy)
 end
 
-(* The top of chunk c in the window: its stored place in the body, scrolled up. *)
-fun merge_chunk_y{c:nat | c < MERGE_CHUNKS}(
-    g: MergeGeo,
-    rows: &Buf >> _,
-    c: int(c),
-    scroll: WindowH
-): WindowY = let
-    val stored = merge_word_get(rows, arith_mul(c, MERGE_ROW_WORDS))
-in
-    docpx_window(g.body_y, llint_of_any_int(stored), llint_of_int(scroll))
-end
+(* The top of a chunk in the window: its place in the body, scrolled up. *)
+fun merge_chunk_y(g: MergeGeo, place: ChunkPlace, scroll: WindowH): WindowY =
+    docpx_window(g.body_y, llint_of_int(place.top), llint_of_int(scroll))
 
-fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
+fun merge_draw_chunks{k,c,n:nat | k + c <= n; n <= MERGE_CHUNKS}{l:addr} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    rows: &Buf >> _,
+    rows: !arrayptr(ChunkPlace, l, n),
     c: int(c),
     scroll: WindowH,
     hx: Px,
@@ -790,11 +782,11 @@ fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     if left = 0 then
         ()
     else let
-        val at = arith_mul(c, MERGE_ROW_WORDS)
-        val y = merge_chunk_y(g, rows, c, scroll)
-        val h = merge_word_get(rows, arith_add(at, 1))
+        val place = arrayptr_get_at_gint<ChunkPlace>(rows, c)
+        val y = merge_chunk_y(g, place, scroll)
+        val h = place.height
         val () =
-            if llint_of_int(y) + llint_of_any_int(h) > llint_of_int(g.body_y)
+            if llint_of_int(y) + llint_of_int(h) > llint_of_int(g.body_y)
                 andalso ilt(y, arith_add(g.body_y, g.body_h))
             then
                 merge_draw_chunk(f, r, g, m, c, y, h, hx, hy)
@@ -970,8 +962,11 @@ in
             )
             val () = ui_divider(r, g.mx, arith_sub(g.body_y, 6), g.dw, Horizontal)
             val () = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
-            val n = merge_chunks(m)
-            val () = merge_draw_chunks(n, f, r, g, m, rows, 0, scroll, hx, hy)
+            val () = let
+                val+ MergePlaces(places, n) = rows
+            in
+                merge_draw_chunks(n, f, r, g, m, places, 0, scroll, hx, hy)
+            end
             val () = rend_clip_pop(r)
             val () =
                 if igt(total, g.body_h) then

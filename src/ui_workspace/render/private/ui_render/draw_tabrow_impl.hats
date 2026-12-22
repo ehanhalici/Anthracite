@@ -402,7 +402,7 @@ fn pending_anchor_scroll{nD1,tD1:nat}(
 ):<1> DocY = let
     val line = doc_take_jump(doc)
 in
-    if ilt(line, 0) then
+    if line < 0 then
         scroll
     else let
         val width = editor_colw(f, r, ox, pw, cols)
@@ -413,7 +413,8 @@ in
         val scope: EmbedWorkScope = @{
             active = state.enabled,
             document = doc_identity(doc),
-            anchorLine = doc_line_ix(doc, line),
+            (* clamp: a line past the table is the line count, whose geometry reads 0 *)
+            anchorLine = min(line, doc_nlines(doc)),
             scroll = llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2)),
             height = ph,
             foreground = true,
@@ -429,7 +430,7 @@ in
             in
                 row.y
             end else
-                doc_line_top(doc, doc_line_ix(doc, line))
+                doc_line_top(doc, line)
         ): DocY
         val centered =
             target_y + llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2))

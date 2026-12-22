@@ -43,18 +43,16 @@ fn take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
     dst: &Buf >> _
 ):<1> void = let
     val kd = doc_find_child(d, i, KLinkDest)
-    val kw = (
-        if ilt(kd, 0) then
+    val target = (
+        if kd < 0 then
             doc_find_child(d, i, KWikiTarget)
         else
-            ~1
-    )
-    val target = (if ige(kd, 0) then kd else kw)
+            kd
+    ): NodeRefOf(nD1)
 in
-    case+ node_ix(doc_node_count(d), target) of
-    | @{found = true, at = x} =>
-        doc_buf_push_range(d, doc_node_start_at(d, x), doc_node_end_at(d, x), dst)
-    | @{found = false, at = _} =>
+    if target >= 0 then
+        doc_buf_push_range(d, doc_node_start_at(d, target), doc_node_end_at(d, target), dst)
+    else
         take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
 end
 
@@ -72,36 +70,34 @@ fn take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
     dst: &Buf >> _
 ):<1> void = let
     val kb = doc_find_child(d, i, KWikiBlock)
-    val kh = (
-        if ilt(kb, 0) then
+    val target = (
+        if kb < 0 then
             doc_find_child(d, i, KWikiHeading)
         else
-            ~1
-    )
-    val target = (if ige(kb, 0) then kb else kh)
+            kb
+    ): NodeRefOf(nD1)
 in
-    case+ node_ix(doc_node_count(d), target) of
-    | @{found = true, at = x} => let
-            val cs0 = doc_node_start_at(d, x)
-            val ce = doc_node_end_at(d, x)
-            val cs = (
-                if ilt(cs0, ce) then (
-                    case+ text_ix(doc_text_len(d), cs0) of
-                    | @{found = true, at = q} =>
-                        if doc_byte_at(d, q) = CHAR_HASH then let
-                            prval () = doc_bounds(d)
-                        in
-                            q + 1
-                        end else
-                            cs0
-                    | @{found = false, at = _} => cs0
-                ) else
-                    cs0
-            ): I32
-        in
-            doc_buf_push_range(d, cs, ce, dst)
-        end
-    | @{found = false, at = _} => ()
+    if target >= 0 then let
+        val cs0 = doc_node_start_at(d, target)
+        val ce = doc_node_end_at(d, target)
+        val cs = (
+            if cs0 < ce then (
+                case+ text_ix(doc_text_len(d), cs0) of
+                | @{found = true, at = q} =>
+                    if doc_byte_at(d, q) = CHAR_HASH then let
+                        prval () = doc_bounds(d)
+                    in
+                        q + 1
+                    end else
+                        cs0
+                | @{found = false, at = _} => cs0
+            ) else
+                cs0
+        ): DocPos
+    in
+        doc_buf_push_range(d, cs, ce, dst)
+    end else
+        ()
 end
 
 implement take_anchor(d, i, dst) = let

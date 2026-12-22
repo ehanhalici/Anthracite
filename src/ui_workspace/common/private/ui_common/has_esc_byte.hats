@@ -41,21 +41,53 @@ in
         @{found = false, depth = 0}
 end
 
+(* Where a part of a text lies: two words that are both sizes, or no part (found is false). *)
+typedef PartRead = [b:bool] @{
+    found = bool(b),
+    off = Sz,
+    len = Sz
+}
+
+fn part_read{o,l:int}(off: int(o), len: int(l)):<> PartRead =
+    if off < 0 then
+        @{found = false, off = 0, len = 0}
+    else if len < 0 then
+        @{found = false, off = 0, len = 0}
+    else if off > SZ_MAX_VALUE then
+        @{found = false, off = 0, len = 0}
+    else if len > SZ_MAX_VALUE then
+        @{found = false, off = 0, len = 0}
+    else
+        @{found = true, off = off, len = len}
+
 implement tree_meta_row(meta, row) = let
     val q = meta_words(meta, row)
     val d = depth_read(q)
+    val text = part_read(q.w2, q.w3)
 in
-    if d.found then
-        Some_vt(@{depth = d.depth, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
+    if d.found andalso text.found then
+        Some_vt(@{
+            depth = d.depth,
+            dir = dir_mark_of(q.w1),
+            text_off = text.off,
+            text_len = text.len
+        })
     else
         None_vt()
 end
 
 implement path_meta_row(meta, row) = let
     val q = meta_words(meta, row)
+    val path = part_read(q.w0, q.w1)
+    val name = part_read(q.w2, q.w3)
 in
-    if q.found then
-        Some_vt(@{path_off = q.w0, path_len = q.w1, name_off = q.w2, name_len = q.w3})
+    if q.found andalso path.found andalso name.found then
+        Some_vt(@{
+            path_off = path.off,
+            path_len = path.len,
+            name_off = name.off,
+            name_len = name.len
+        })
     else
         None_vt()
 end

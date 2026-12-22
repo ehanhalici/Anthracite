@@ -287,24 +287,39 @@ fun press_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k
             press_items_from(pf | left - 1, s, f, r, g, arith_add(i, 1), at + llint_of_int(h), x, y)
     end
 
+(* The row of the left column a place below its top lies in: above the end of the last row. *)
+fn nav_row_at{b:nat}{h:pos | b < SETTINGS_TABS * h}(
+    below: int(b),
+    row_h: int(h)
+): SettingsTabIx = let
+    prval () = quotient_le{b,h}()
+    prval () = quotient_lt{b}{h}{SETTINGS_TABS,SETTINGS_TABS * h}(mul_make{SETTINGS_TABS,h}())
+in
+    arith_ndiv(below, row_h)
+end
+
 (* The category of the left column under (x, y), ~1 when none. *)
-fun settings_nav_at(g: SettingsGeo, x: SettingsSum, y: DragPos): intGte(~1) = let
+fun settings_nav_at(
+    g: SettingsGeo,
+    x: SettingsSum,
+    y: DragPos
+): [t:int | ~1 <= t; t < SETTINGS_TABS] int(t) = let
     val left = arith_add(g.mx, 8)
     (* how far y is below the column's top *)
     val below = arith_sub(y, g.cy)
+    val row_h = g.row_h
 in
     if below < 0 then
         arith_neg(1)
-    else if ige(x, left)
-        andalso ilt(x, arith_add(left, arith_sub(g.nav_w, 16)))
-        andalso ilt(below, arith_mul(g.row_h, SETTINGS_TABS))
-    then
-        quotient(below, g.row_h)
+    else if below >= arith_mul(row_h, SETTINGS_TABS) then
+        arith_neg(1)
+    else if ige(x, left) andalso ilt(x, arith_add(left, arith_sub(g.nav_w, 16))) then
+        nav_row_at(below, row_h)
     else
         arith_neg(1)
 end
 
-fun settings_select_tab(s: &App_record >> _, i: Nat): void = let
+fun settings_select_tab(s: &App_record >> _, i: SettingsTabIx): void = let
     val () = s.settings_tab := settings_tab_at(i)
 in
     s.settings_scroll := 0

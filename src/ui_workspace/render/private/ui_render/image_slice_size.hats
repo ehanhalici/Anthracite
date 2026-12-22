@@ -81,18 +81,18 @@ fn image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
 ):<1> ImageRequest = let
-    val nn = doc_node_count(d)
     val ka = doc_find_child(d, i, KWikiAlias)
 in
-    case+ node_ix(nn, ka) of
-    | @{found = true, at = xa} => image_node_text_size(d, xa)
-    | @{found = false, at = _} => let
-            val kt = doc_find_child(d, i, KText)
-        in
-            case+ node_ix(nn, kt) of
-            | @{found = true, at = xt} => image_node_text_size(d, xt)
-            | @{found = false, at = _} => image_node_size_fallback(d, i)
-        end
+    if ka >= 0 then
+        image_node_text_size(d, ka)
+    else let
+        val kt = doc_find_child(d, i, KText)
+    in
+        if kt >= 0 then
+            image_node_text_size(d, kt)
+        else
+            image_node_size_fallback(d, i)
+    end
 end
 
 (* A side of an image scaled as the other side is, by part / whole.
@@ -260,20 +260,20 @@ in
 end
 
 (* The line of the last byte of [start, finish), or of start when that is empty. *)
-fn target_last_line{nD1,tD1:nat}{s,f:nat}(
+fn target_last_line{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    start: int(s),
-    finish: int(f)
+    start: DocPos,
+    finish: DocPos
 ):<1> [l:nat | l < DOC_LINE_MAX] int(l) =
     if finish > start then
         doc_line_of(d, finish - 1)
     else
         doc_line_of(d, start)
 
-fn target_height{nD1,tD1:nat}{s,f:nat}(
+fn target_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    start: int(s),
-    finish: int(f),
+    start: DocPos,
+    finish: DocPos,
     lh: PxSumNat
 ):<1> WindowH = let
     val first = doc_line_of(d, start)

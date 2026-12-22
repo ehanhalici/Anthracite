@@ -8,6 +8,7 @@ staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
+#include "support/test_line_ix.hats"
 
 fun bytes(text: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)

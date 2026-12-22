@@ -13,6 +13,7 @@ staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
+#include "support/test_nat.hats"
 
 fun failed(): int = anth_die_int()
 
@@ -132,7 +133,7 @@ fun steps{fuel:nat} .<fuel>. (
         case+ positions of
         | ~list_vt_nil() => acc
         | ~list_vt_cons(stop, tail) => let
-                val () = doc_set_caret_move(d, start)
+                val () = doc_set_caret_move(d, test_nat(start))
                 val () = edit(f, d, SourceRight(), scratch)
                 val right = caret(d, stop, stop)
                 val () = edit(f, d, SourceLeft(), scratch)
@@ -206,7 +207,7 @@ fun erased(f: !Font, s: string, at: int, e: SourceEdit, start: int, stop: int): 
     var d: Doc = doc_open()
     var scratch = buf_make(1)
     val () = doc_insert_buf(d, b, buf_len(b))
-    val () = doc_set_caret_move(d, at)
+    val () = doc_set_caret_move(d, test_nat(at))
     val () = edit(f, d, e, scratch)
     val deleted = caret(d, start, start) + score(ieq(doc_text_len(d), buf_len(b) - (stop - start)))
     val () = doc_undo(d)
@@ -231,7 +232,7 @@ fun deletions(f: !Font): Nat =
         + erased(f, "a\r\nb", 2, SourceBackspace(), 1, 3)
 
 fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
-    case+ text_ix(doc_text_len(d), p) of
+    case+ text_ix(doc_text_len(d), airlock_int(p)) of
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
 
@@ -240,8 +241,8 @@ fun selection(f: !Font, a: int, c: int, e: SourceEdit): Nat = let
     var d: Doc = doc_open()
     var scratch = buf_make(1)
     val () = doc_insert_buf(d, b, 7)
-    val () = doc_set_caret_move(d, a)
-    val () = doc_set_caret_extend(d, c)
+    val () = doc_set_caret_move(d, test_nat(a))
+    val () = doc_set_caret_extend(d, test_nat(c))
     val () = edit(f, d, e, scratch)
     val deleted = caret(d, 0, 0) + score(ieq(doc_text_len(d), 1) andalso byte_at_is(d, 0, 90))
     val () = doc_undo(d)

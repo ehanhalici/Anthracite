@@ -9,7 +9,7 @@ typedef Place = [v:int | ~PLACE_MAX <= v; v <= PLACE_MAX] int(v)
 fun before_edge(p: Place, a: Place, w: Place): bool =
     llint_of_int(p) < llint_of_int(a) + llint_of_int(w)
 
-(* a + b < c, a + b <= c, a - b >= c and a - b = c (of a flash span's plain ints). *)
+(* a + b < c, a + b <= c, a - b >= c. *)
 fun sum_below(a: Place, b: Place, c: Place): bool =
     llint_of_int(a) + llint_of_int(b) < llint_of_int(c)
 
@@ -19,8 +19,8 @@ fun sum_at_most(a: Place, b: Place, c: Place): bool =
 fun gap_at_least(a: Place, b: Place, c: Place): bool =
     llint_of_int(a) - llint_of_int(b) >= llint_of_int(c)
 
-fun gap_is(a: int, b: int, c: int): bool =
-    llint_sub(llint_of_any_int(a), llint_of_any_int(b)) = llint_of_any_int(c)
+(* The byte position a lies c bytes after b. *)
+fun gap_is(a: Nat, b: Nat, c: Nat): bool = a - b = c
 
 (* The steps of a cycle over n tabs: x + 1 when there is such a tab, else the first; x - 1 when it is
    not negative, else the last. *)
@@ -57,12 +57,31 @@ datatype SettingsTab =
     | SetAdvanced
     | SetShortcuts
 
-(* The merge window: the note's path, the merge, its scroll, each chunk's place (words, see
-   merge_dialog.hats), the width they were laid out for (~1 to lay out again) and the
-   height of them all, cut at WINDOW_Y_MAX (2^30 pixels: the scroll goes no further). *)
+(* Where a chunk of the merge lies in the window's body: its top and its height. *)
+typedef ChunkPlace = @{
+    top = WindowH,
+    height = WindowH
+}
+
+(* The places of the n chunks of a merge; merge_dialog.hats lays them out. *)
+datavtype MergePlaces =
+    | {n:nat | n <= MERGE_CHUNKS}{l:addr} MergePlaces of (arrayptr(ChunkPlace, l, n), int(n))
+
+fun merge_places_make{n:nat | n <= MERGE_CHUNKS}(n: int(n)): MergePlaces =
+    MergePlaces(mem_array_make_elt<ChunkPlace>(i2sz(n), @{top = 0, height = 0}), n)
+
+fun merge_places_free(places: MergePlaces): void = let
+    val+ ~MergePlaces(rows, n) = places
+in
+    mem_array_free<ChunkPlace>(rows, i2sz(n))
+end
+
+(* The merge window: the note's path, the merge, its scroll, each chunk's place, the width
+   they were laid out for (~1 to lay out again) and the height of them all, cut at WINDOW_Y_MAX
+   (2^30 pixels: the scroll goes no further). *)
 datavtype MergeSlot =
     | MergeClosed of ()
-    | MergeShown of (Buf, Merge, WindowH, Buf, intGte(~1), WindowH)
+    | MergeShown of (Buf, Merge, WindowH, MergePlaces, intGte(~1), WindowH)
 
 fun merge_slot_open(slot: !MergeSlot): bool =
     case+ slot of
@@ -76,7 +95,7 @@ fun merge_slot_free(slot: MergeSlot): void =
             val () = buf_free(path)
             val () = merge_free(m)
         in
-            buf_free(rows)
+            merge_places_free(rows)
         end
 
 datatype DownZone =

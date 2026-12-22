@@ -299,11 +299,11 @@ in
         none
 end
 
-fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
+fun merge_hit_chunks{k,c,n:nat | k + c <= n; n <= MERGE_CHUNKS}{l:addr} .<k>. (
     left: int(k),
     g: MergeGeo,
     m: !Merge >> _,
-    rows: &Buf >> _,
+    rows: !arrayptr(ChunkPlace, l, n),
     c: int(c),
     scroll: WindowH,
     x: Px,
@@ -312,8 +312,8 @@ fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     if left = 0 then
         @{chunk = ~1, side = MergeBase, take = false}
     else let
-        val top =
-            docpx_window(merge_chunk_y(g, rows, c, scroll), llint_of_int(MERGE_BLOCK_PAD), 0LL)
+        val place = arrayptr_get_at_gint<ChunkPlace>(rows, c)
+        val top = docpx_window(merge_chunk_y(g, place, scroll), llint_of_int(MERGE_BLOCK_PAD), 0LL)
         val k = merge_chunk(m, c)
         val a = merge_side_hit(g, k.kind, c, MergeOurs, top, x, y)
         val b = merge_side_hit(g, k.kind, c, MergeTheirs, top, x, y)
@@ -330,14 +330,16 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: Px, y: Px): MergeHit =
     case+ s.merge of
     | MergeClosed() => @{chunk = ~1, side = MergeBase, take = false}
     | @MergeShown(_, m, scroll, rows, _, _) => let
-            val n = merge_chunks(m)
             val inside = ige(y, g.body_y) andalso ilt(y, arith_add(g.body_y, g.body_h))
             val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
             val hit = (
                 if not(inside) then
                     none
-                else
-                    merge_hit_chunks(n, g, m, rows, 0, scroll, x, y)
+                else let
+                    val+ MergePlaces(places, n) = rows
+                in
+                    merge_hit_chunks(n, g, m, places, 0, scroll, x, y)
+                end
             ): MergeHit
             prval () = fold@(s.merge)
         in

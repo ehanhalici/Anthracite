@@ -142,24 +142,17 @@ fun slice_capped{nD1,tD1,a,b:nat | a <= b; b <= tD1}{c:int}(
     else
         0
 
-(* The bytes copied: none for an empty range or a capacity below one. A start past the text and an
-   end before it leave an empty range; a start before the text is the text start and an end past it
-   the text end. *)
+(* The bytes copied: none for an empty range (a start past the text leaves one) or a capacity below
+   one. An end past the text is the text end. *)
 implement doc_slice_buf(d, a0, b0, dst, cap) = let
     val len = doc_text_len(d)
-    prval () = doc_bounds(d)
-    val t1 = arith_add(len, 1)
+    (* clamp: the end of the range is cut at the end of the text *)
+    val b = min(b0, len)
 in
-    case+ text_ix(t1, if a0 < 0 then 0 else a0) of
-    | @{found = false, at = _} => 0
-    | @{found = true, at = a} =>
-        case+ text_ix(t1, if b0 > len then len else b0) of
-        | @{found = false, at = _} => 0
-        | @{found = true, at = b} =>
-            if a >= b then
-                0
-            else
-                slice_capped(d, a, b, dst, cap)
+    if a0 >= b then
+        0
+    else
+        slice_capped(d, a0, b, dst, cap)
 end
 
 (* The bytes [a, e) as the whole of dst: its capacity only grows (bufn_reserve), its length is

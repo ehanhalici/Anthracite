@@ -114,7 +114,7 @@ datavtype Doc_(int,int) =
         flash_start = Nat,
         flash_end = Nat,
         flash_time = Deadline,
-        embed_level = int,
+        embed_level = Nat,
         pending_jump = LineMark,
         (* a keyboard caret motion or text edit asks the next drawn frame to bring the caret
            row into view (doc_request_follow) *)
@@ -243,7 +243,7 @@ implement doc_set_md(d, v) =
 implement doc_embed_level(d) =
     case+ d of
     | @DOC(s) => let
-            val level = stored_nat("embed_level", s.embed_level)
+            val level = s.embed_level
         in
             fold@(d);
             level

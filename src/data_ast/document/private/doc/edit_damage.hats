@@ -29,9 +29,13 @@ fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf):<1> bool =
    reparse starts one top-level block before the edit (step_back_top, for setext underlines) and
    stops at a top-level block boundary, so no node reaches across either end of the span. *)
 fun edit_parsed_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> @(DocLine, DocLine) = let
+    prval () = doc_bounds(d)
     val from = doc_span_from(d)
+    (* clamp: the parsed span ends inside the text; no line starts past its end, so an end cut
+       there names the same line *)
+    val finish = min(arith_add(from, doc_span(d)), doc_text_len(d))
 in
-    @(doc_line_of(d, from), doc_line_of(d, arith_add(from, doc_span(d))))
+    @(doc_line_of(d, from), doc_line_of(d, finish))
 end
 
 (* The edit made version ver of ver - 1: it extends the run that ended at ver - 1, or starts one. *)

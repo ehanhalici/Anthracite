@@ -67,29 +67,21 @@ end
 
 (* Room for the k bytes and a terminator. k = I32_MAX is past SZ_MAX, so buf_make refuses that
    capacity whether or not the terminator is counted. *)
-fn ptr_buf_room{k:nat}(k: int(k)):<> [c:int] int(c) = if k < 2147483647 then arith_add(k, 1) else k
+fn ptr_buf_room{k:nat}(k: int(k)):<> [c:nat | k <= c] int(c) =
+    if k < 2147483647 then arith_add(k, 1) else k
 
-fun doc_fill_ptr_buf{k:int}(tmp: &Buf >> _, p: ptr, k: int(k)):<1> void =
+fun doc_fill_ptr_buf(tmp: &Buf >> _, p: ptr, k: Nat):<1> void =
     if k > 0 then buf_append(tmp, p, k) else ()
 
 (* A C address range is copied into an owned Buf once at the boundary: its length is then the
-   Buf's, a size (buf_make stops the process for a range past SZ_MAX). A negative length inserts
-   nothing and is reported. *)
+   Buf's, a size (buf_make stops the process for a range past SZ_MAX). *)
 implement doc_insert(d, p, n) = let
-    val k = airlock_int(n)
+    var tmp = buf_make(ptr_buf_room(n))
+    val () = doc_fill_ptr_buf(tmp, p, n)
+    val l = buf_len(tmp)
+    val () = doc_insert_buf(d, tmp, l)
 in
-    if k >= 0 then let
-        var tmp = buf_make(ptr_buf_room(k))
-        val () = doc_fill_ptr_buf(tmp, p, k)
-        val l = buf_len(tmp)
-        val () = doc_insert_buf(d, tmp, l)
-    in
-        buf_free(tmp)
-    end else let
-        val () = doc_record(d, OpBreak)
-    in
-        println!("event=doc_insert status=rejected reason=negative_length length=", n)
-    end
+    buf_free(tmp)
 end
 
 (* The first n bytes of s replace the selection. *)
@@ -109,13 +101,7 @@ fun byte_is{n,t:nat}(d: !DocOf(n, t), p: DocPos, b: DocByte):<1> bool =
         false
 
 (* The position of the text nearest to i. *)
-fn text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int):<> [c:nat | c <= t] int(c) =
-    if i < 0 then
-        0
-    else
-        case+ text_ix(len + 1, i) of
-        | @{found = true, at = c} => c
-        | @{found = false, at = _} => len
+fn text_pos{t:nat}(len: int(t), i: Nat):<> [c:nat | c <= t] int(c) = if i <= len then i else len
 
 implement doc_delete_range(d, start, finish) = let
     prval () = doc_bounds(d)
@@ -246,11 +232,11 @@ implement doc_backspace(d) = doc_cut_step(d, StepLeft)
 implement doc_delete(d) = doc_cut_step(d, StepRight)
 
 fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) =
-    line_pos(d, doc_line_of(d, d_caret(d)))
+    line_pos(d, doc_line_of(d, doc_caret(d)))
 
 fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
-    val line = doc_line_of(d, d_caret(d))
+    val line = doc_line_of(d, doc_caret(d))
 in
     drop_last(d, 0, line_finish(d, n, line), CHAR_LF)
 end

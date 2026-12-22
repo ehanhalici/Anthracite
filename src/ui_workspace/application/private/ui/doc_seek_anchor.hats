@@ -9,9 +9,9 @@ in
         cur_sc
     else let
         val target = doc_resolve_anchor(d, anchor)
-        val pos = if target.found then target.start else ~1
+        val pos = target.start
     in
-        if ige(pos, 0) then let
+        if target.found then let
             val () = doc_reveal(d, pos)
             val () = doc_set_caret_move(d, pos)
             val line = doc_line_of(d, pos)

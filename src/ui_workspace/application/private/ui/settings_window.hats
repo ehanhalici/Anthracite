@@ -197,7 +197,7 @@ end
 
 (* ---- The categories and their items --------------------------------------------- *)
 
-fun settings_tab_at(i: int): SettingsTab =
+fun settings_tab_at(i: SettingsTabIx): SettingsTab =
     case+ i of
     | 1 => SetAppearance
     | 2 => SetEditor

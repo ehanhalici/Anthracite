@@ -117,9 +117,9 @@ in
 end
 
 fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): natLte(1) = let
-    val n = doc_nnodes(doc)
+    val n = doc_node_count(doc)
 in
-    if igt(n, 1) andalso anth_iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
+    if n > 1 andalso anth_iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
         1
     else
         0
@@ -339,7 +339,7 @@ end
 fun selftest_flow(
     pf: !Ingress | r: !Rend,
     root: string
-): @(natLte(1), int, Doc, Cache, Buf, Buf) = let
+): @(natLte(1), WindowH, Doc, Cache, Buf, Buf) = let
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     var doc: Doc = doc_open()

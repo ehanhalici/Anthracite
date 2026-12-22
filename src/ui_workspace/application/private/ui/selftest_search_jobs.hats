@@ -136,13 +136,14 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
         case+ s.tabs of
         | TNil() => false
         | TCons(doc, path, title, scroll, rest) => let
-                var fst: int = 0
-                var fen: int = 0
+                var fst: Nat
+                var fen: Nat
                 val f_line = doc_get_flash_span(doc, ingress_now(pf | ), fst, fen)
+                val caret_line = doc_line_of(doc, doc_caret(doc))
             in
                 scroll > 0LL
-                    andalso ieq(doc_line_of(doc, doc_caret(doc)), line)
-                    andalso gap_is(doc_caret(doc), doc_line_start(doc, doc_line_ix(doc, line)), col)
+                    andalso ieq(caret_line, line)
+                    andalso gap_is(doc_caret(doc), doc_line_start(doc, caret_line), col)
                     andalso ieq(f_line, line)
                     andalso gap_is(fen, fst, 6)
             end

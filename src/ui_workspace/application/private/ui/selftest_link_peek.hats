@@ -911,13 +911,13 @@ datatype PeekShows =
 
 typedef PeekSeen = @{
     shows = PeekShows,
-    image = int,
+    image = WindowH,
     laid = Nat,
     w = PxNat,
     h = PxSumNat
 }
 
-fun peek_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+fun peek_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): WindowH = let
     val @(_, ih) = node_y_height(d, find_img(d, 0))
 in
     ih
@@ -1292,7 +1292,7 @@ typedef PeekWrapSeen = @{
     word = bool,
     table = bool,
     code = bool,
-    image = int,
+    image = WindowH,
     laid = Nat
 }
 

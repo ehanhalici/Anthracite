@@ -120,9 +120,17 @@ fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz):<!ntm,!wrt> void =
 (* doc_touch only borrows the owner: the length it reads carries no meaning. *)
 implement doc_touch(d) = seen_int(doc_text_len(d))
 
-implement doc_caret(d) = d_caret(d)
+implement doc_caret(d) = let
+    prval () = doc_bounds(d)
+in
+    d_caret(d)
+end
 
-implement doc_anchor(d) = d_anchor(d)
+implement doc_anchor(d) = let
+    prval () = doc_bounds(d)
+in
+    d_anchor(d)
+end
 
 implement doc_nlines(d) = d_nlines(d)
 
@@ -196,7 +204,7 @@ implement doc_byte_in(d, i, e) = let
 in
     case+ text_ix(t, i) of
     | @{found = true, at = k} =>
-        if ilt(k, e) then let
+        if k < e then let
             val v = doc_byte_at(d, k)
         in
             @{found = true, at = v}

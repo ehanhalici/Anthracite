@@ -258,14 +258,12 @@ fun doc_find_child_at{n,t:nat}{c:nat | c < n} .<n-c>. (
     end
 
 implement doc_find_child(d, i, kind) = let
-    val n = doc_node_count(d)
+    val c = doc_node_first_child_at(d, i)
 in
-    case+ node_ix(n, i) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = k} =>
-        case+ node_ix(n, doc_node_first_child_at(d, k)) of
-        | @{found = false, at = _} => ~1
-        | @{found = true, at = c} => doc_find_child_at(d, n, c, kind)
+    if c < 0 then
+        ~1
+    else
+        doc_find_child_at(d, doc_node_count(d), c, kind)
 end
 
 implement doc_ver(d) = d_ver(d)

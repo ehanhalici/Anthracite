@@ -119,10 +119,10 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(
     b: !DocOf(nD2, tD2),
     i: int
 ): Nat =
-    case+ node_ix(doc_node_count(a), i) of
+    case+ node_ix(doc_node_count(a), airlock_int(i)) of
     | @{found = false, at = _} => 1
     | @{found = true, at = ia} => (
-            case+ node_ix(doc_node_count(b), i) of
+            case+ node_ix(doc_node_count(b), airlock_int(i)) of
             | @{found = false, at = _} => 1
             | @{found = true, at = ib} => test_miss(ieq(test_node_y(a, ia), test_node_y(b, ib))
                     andalso ieq(test_node_height(a, ia), test_node_height(b, ib)))

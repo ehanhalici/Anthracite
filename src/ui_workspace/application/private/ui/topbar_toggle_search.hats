@@ -233,11 +233,8 @@ in
 end
 
 fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: TabIx, cur_pos: Nat): Tabs = let
-    val target_pos =
-        if ige(s.last_click_pos, 0) then
-            s.last_click_pos
-        else
-            cur_pos
+    val last_pos = s.last_click_pos
+    val target_pos = (if last_pos >= 0 then last_pos else cur_pos): Nat
     val ts1 = tabs_select_word_at(ts, idx, target_pos)
     val ts2 = (
         if ieq(tabs_caret(ts1, idx), tabs_anchor(ts1, idx)) then

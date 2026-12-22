@@ -116,7 +116,7 @@ fun mode_of(read: bool): ViewMode = if read then ViewRead else ViewEdit
 fun read_flag(read: bool): Toggle = if read then On else Off
 
 fun byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): int =
-    case+ text_ix(doc_text_len(d), p) of
+    case+ text_ix(doc_text_len(d), airlock_int(p)) of
     | @{found = true, at = q} => doc_byte_at(d, q)
     | @{found = false, at = _} => ~1
 

@@ -84,17 +84,17 @@ implement doc_cp_prev(d, i) =
 
 (* Each step consumes at least one byte, so the bytes left (l - p) bound the steps; the
    steps taken k are at most the bytes walked, so k + 1 fits. The walk stops after count
-   steps (count <= 0: none) or at the limit. *)
+   steps or at the limit. *)
 fun advance{n,t:nat}{l,p,k:nat | p <= l; l <= t; k <= p} .<l-p>. (
     d: !DocOf(n, t),
     l: int(l),
     p: int(p),
     k: int(k),
-    count: int
+    count: Nat
 ):<1> [r:nat | p <= r; r <= l] int(r) = let
     prval () = doc_bounds(d)
 in
-    if ige(k, count) then
+    if k >= count then
         p
     else if p < l then
         advance(d, l, next(d, p, l), k + 1, count)
@@ -120,7 +120,7 @@ in
 end
 
 implement doc_advance_cps(d, st, en, k) =
-    if k <= 0 then
+    if k = 0 then
         st
     else if st < en then
         advance(d, en, st, 0, k)
@@ -140,7 +140,7 @@ fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
-    off: int
+    off: DocPos
 ):<1> void =
     if i >= n then
         ()
@@ -148,8 +148,8 @@ fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (
         prval () = doc_bounds(d)
         val () =
             if is_on(doc_node_collapsed_at(d, i))
-                andalso ige(off, doc_node_fold_body_start_at(d, i))
-                andalso ilt(off, doc_node_fold_end_at(d, i))
+                andalso off >= doc_node_fold_body_start_at(d, i)
+                andalso off < doc_node_fold_end_at(d, i)
             then
                 doc_toggle(d, i)
             else

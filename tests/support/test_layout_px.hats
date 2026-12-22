@@ -7,6 +7,7 @@ staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_line_ix.hats"
 
 fun test_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): WindowH =
     docpx_height(doc_line_top(d, doc_line_ix(d, i)))

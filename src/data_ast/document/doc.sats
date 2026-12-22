@@ -56,13 +56,21 @@ typedef DocDelta = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
 typedef DocCounter = [c:nat | c <= SZ_MAX] int(c)
 
 (* A node index below the count n / a byte position below the text length t:
-   parsed once from a stored or external int by node_ix / text_ix (a plain
-   branch), then used by the typed readers with no further check. *)
+   parsed once from a stored word, or from an index another table gave, by node_ix / text_ix (a
+   plain branch), then used by the typed readers with no further check. *)
 typedef NodeIx(n:int) = [k:nat | k < n] int(k)
 typedef TextIx(t:int) = [p:nat | p < t] int(p)
 
 (* Flat results (no box; these run per node and per byte): found => 0 <= at < bound. A case on
-   @{found=true,at=k} / @{found=false,at=_} proves k below the bound in the found branch. *)
+   @{found=true,at=k} / @{found=false,at=_} proves k below the bound in the found branch. IxRead
+   is what parsing i against the bound n gives: found exactly when i is an index, and then i. *)
+typedef IxRead(n:int,i:int) = [b:bool][k:int |
+    (b && 0 <= i && i < n && k == i) || (~b && (i < 0 || i >= n) && k == 0)
+] @{
+    found = bool(b),
+    at = int(k)
+}
+
 typedef NodeIxRead(n:int) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{
     found = bool(b),
     at = int(k)
@@ -79,8 +87,8 @@ typedef DocByteRead = [b:bool][v:nat | v < 256; b || v == 0] @{
     at = int(v)
 }
 
-fun node_ix{n:nat}(n: int(n), i: int):<> NodeIxRead(n)
-fun text_ix{t:nat}(t: int(t), p: int):<> TextIxRead(t)
+fun node_ix{n:nat}{i:int}(n: int(n), i: int(i)):<> IxRead(n, i)
+fun text_ix{t:nat}{p:int}(t: int(t), p: int(p)):<> IxRead(t, p)
 
 datatype NodeKind =
     | KNone
@@ -167,9 +175,8 @@ fun is_inline(k: NodeKind):<> bool
 stadef STYLE_BITS_LIMIT = 8192
 typedef StyleBits = [s:nat | s < STYLE_BITS_LIMIT] int(s)
 
-(* The style bits of node i (0 for an index outside the table); the bits mean what the STYLE_ masks
-   of the caller say. *)
-fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> StyleBits
+(* The style bits of node i; the bits mean what the STYLE_ masks of the caller say. *)
+fun ast_style{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> StyleBits
 
 datatype TaskMark =
       TaskTodo
@@ -273,13 +280,12 @@ fun doc_node_close{n,t:nat}(
     cs: DocPos,
     ce: DocPos
 ):<!ntm,!wrt> void
-(* The first child of node i of the given kind, or ~1 when there is none (or i
-   is not a node). *)
-fun doc_find_child{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    i: int,
+(* The first child of node i of the given kind, or ~1 when there is none. *)
+fun doc_find_child{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
     kind: NodeKind
-):<1> [r:int | r >= ~1; r < nD1] int(r)
+):<1> NodeRefOf(n)
 fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [v:nat] int(v)
 fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void
 fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)):<1> void
@@ -378,8 +384,8 @@ fun doc_free(d: Doc):<1> void
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 (* The caret and the anchor are byte positions of the text: doc_set_caret_* clamp into it and
    every edit keeps them inside. *)
-fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [c:nat | c <= tD1] int(c)
-fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [a:nat | a <= tD1] int(a)
+fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [c:nat | c <= tD1; c <= DOC_TEXT_MAX] int(c)
+fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [a:nat | a <= tD1; a <= DOC_TEXT_MAX] int(a)
 
 (* The selection: the bytes between the caret and the anchor, in order. *)
 typedef SelSpan(t:int) = [a,b:nat | a <= b; b <= t] @{
@@ -406,11 +412,14 @@ fun doc_heading_bottom_pad_of(k: NodeKind):<1> [p:nat | p <= 10] int(p)
    first also the gap that separates it from the section before (24). *)
 fun doc_heading_line_top_pad(line: DocLine, k: NodeKind):<1> [p:nat | p <= 38] int(p)
 (* Does a list item holding node i open on the node's own line? *)
-fun doc_node_on_list_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
-fun doc_node_in_quote{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
-fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<!ntm,!wrt> void
-fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<!ntm,!wrt> void
-fun doc_insert(d: &Doc >> Doc, p: ptr, n: int):<1> void
+fun doc_node_on_list_line{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool
+fun doc_node_in_quote{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool
+(* The caret to position i, or to the end of a text shorter than that (the position may come from
+   another text: the one before an edit, a restored session). *)
+fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<!ntm,!wrt> void
+fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<!ntm,!wrt> void
+(* The n bytes at the C address p, copied once; a range past SZ_MAX stops the process (mem). *)
+fun doc_insert(d: &Doc >> Doc, p: ptr, n: Nat):<1> void
 fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: Sz):<1> void
 (* The caret motions and the delete keys a note shares with the one-line boxes: the rules are
    caret_step.sats's. A cut records an undo step. *)
@@ -420,7 +429,9 @@ fun doc_step_on_screen{nD1,tD1:nat}(d: !DocOf(nD1, tD1), step: CaretStep):<1> Ca
 fun doc_cut_step(d: &Doc >> Doc, step: CaretStep):<1> void
 fun doc_backspace(d: &Doc >> Doc):<1> void
 fun doc_delete(d: &Doc >> Doc):<1> void
-fun doc_delete_range(d: &Doc >> Doc, start: int, finish: int):<1> void
+(* The bytes [start, finish) of the text, as one undo step; what lies past the text is not there to
+   delete. *)
+fun doc_delete_range(d: &Doc >> Doc, start: Nat, finish: Nat):<1> void
 fun doc_undo(d: &Doc >> Doc):<1> void
 fun doc_redo(d: &Doc >> Doc):<1> void
 fun doc_wrap(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz):<1> void
@@ -432,7 +443,7 @@ fun doc_home_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_home_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
-fun doc_select_word_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pos: int):<1> bool
+fun doc_select_word_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pos: Nat):<1> bool
 (* The caret to the start of the nearest blank (empty or whitespace-only) line above / below
    the caret line, skipping the blank run it stands in (paragraph motion); the start / end of
    the text when there is none. *)
@@ -495,11 +506,8 @@ fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_LINE_M
 fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> Sz
 fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> DocPx
 fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> DocPx
-(* The gate of a line number whose range its holder does not state: the line itself when the table
-   has it, else the line count, whose geometry reads 0. *)
-fun doc_line_ix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<!ntm> DocLineCount
 (* The line holding the byte off: a line of the table, or 0. *)
-fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> DocLine
+fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> DocLine
 (* doc_line_of(d, off) found by walking forward from `line`: a sweep over offsets that do not
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
    search per offset. An offset before the start of `line`, or a line past the table, is
@@ -516,8 +524,8 @@ fun doc_set_flash_span{nD1,tD1:nat}(
 fun doc_get_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     now: Instant,
-    out_st: &int? >> Nat,
-    out_en: &int? >> Nat
+    out_st: &Nat? >> Nat,
+    out_en: &Nat? >> Nat
 ):<1> NodeRef
 fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_NODE_MAX] int(n)
 (* The counts as static indices: the node count n and the text length t. *)
@@ -525,8 +533,8 @@ fun doc_node_count{n,t:nat}(d: !DocOf(n, t)):<!ntm> [n <= DOC_NODE_MAX] int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)):<!ntm> [t <= DOC_TEXT_MAX] int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> DocByte
-(* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
-fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int):<1> DocByteRead
+(* The byte at i when i < e and i < t, else none. *)
+fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: Nat, e: Nat):<1> DocByteRead
 
 (* The parse status of the node table: ParseOk, or the first reason a parse could not complete (the
    node limit, a start position outside the text). doc_clear_nodes resets it; a parse that sees it
@@ -555,7 +563,7 @@ fun doc_toggle_task(d: &Doc >> Doc, i: NodeRef):<1> void
 fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
 fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
 (* Unfolds every collapsed fold whose body holds the byte offset off. *)
-fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void
+fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> bool
 fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
@@ -601,13 +609,13 @@ fun doc_codepoints_span{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
     st: int(s),
     en: int(e)
 ):<!ntm> [c:nat | c <= e - s] int(c)
-(* The position k code points after st, stopping at en; st itself when k <= 0 or en is not
-   after it. *)
+(* The position k code points after st, stopping at en; st itself when k is 0 or en is not after
+   it. *)
 fun doc_advance_cps{nD1,tD1:nat}{s,e:nat | s <= tD1; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e),
-    k: int
+    k: Nat
 ):<1> [r:nat | s <= r; r <= tD1] int(r)
 (* The end of the character at p inside [p, e): a sequence cut by e ends there. *)
 fun doc_cp_end{nD1,tD1:nat}{p,e:nat | p < e; e <= tD1}(

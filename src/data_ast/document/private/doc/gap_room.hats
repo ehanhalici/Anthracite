@@ -53,14 +53,6 @@ implement doc_line_start(d, i) =
 (* The lines of the table: four bytes a line start, in a Buf (at most SZ_MAX bytes). *)
 fn lines_held(lines: !Buf):<> DocLineCount = buf_len(lines) / 4
 
-implement doc_line_ix(d, line) = let
-    val n = d_nlines(d)
-in
-    case+ node_ix(n, line) of
-    | @{found = true, at = l} => l
-    | @{found = false, at = _} => n
-end
-
 implement doc_layout_store_line_px(d, line, y, step) = let
     val () = ensure_layout_capacity(d, layout_line_need(line))
 in
@@ -102,7 +94,7 @@ implement doc_line_extent(d, i) =
 
 (* Line start words: word_store grows the table to hold word ln (a no-op when it
    already does). *)
-fun lines_put(lines: &Buf >> Buf, ln: DocLine, off: int):<1> void = word_store(lines, ln, off)
+fun lines_put(lines: &Buf >> Buf, ln: DocLine, off: DocPos):<1> void = word_store(lines, ln, off)
 
 fun room_for_line(lines: &Buf >> Buf, ln: DocLine):<1> void = let
     val need = arith_mul(arith_add(ln, 1), 4)
@@ -113,7 +105,7 @@ in
         ()
 end
 
-fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int):<1> void =
+fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: DocPos):<1> void =
     if ln < DOC_LINE_LIMIT then let
         val () = room_for_line(lines, ln)
     in
@@ -128,15 +120,16 @@ fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int):<1> void =
    r + base + 1. buf_find_byte is the total scan (its result is ~1 or an index
    inside the range), so no byte offset is checked here. Every hit moves from past
    itself, so the range still to scan is the measure; the line count grows by at most
-   one per byte scanned, so ln + (to - from) bounds every count (at most a size + 1),
-   and r + base + 1 is a logical position (from and base are sizes in magnitude). *)
+   one per byte scanned, so ln + (to - from) bounds every count (at most a size + 1). The range is
+   [from + base, to + base) of the text, so r + base + 1 is a position of it. *)
 fun rebuild_phys_left
     {f,e,b,ln:int |
         0 <= f;
         f <= e;
         e <= SZ_MAX;
         ~SZ_MAX <= b;
-        b <= SZ_MAX;
+        b <= 0;
+        0 <= f + b;
         0 <= ln;
         ln + e - f <= SZ_MAX + 1
     }
@@ -214,7 +207,7 @@ fun line_bsearch_left
     .<hi+1-lo>.
 (
     d: !DocOf(nD1, tD1),
-    off: int,
+    off: DocPos,
     lo: int(lo),
     hi: int(hi),
     best: int(b)
@@ -225,7 +218,7 @@ fun line_bsearch_left
         val mid = arith_add(lo, arith_ndiv(arith_sub(hi, lo), 2))
         val st = doc_line_start(d, mid)
     in
-        if ile(st, off) then
+        if st <= off then
             line_bsearch_left(d, off, arith_add(mid, 1), hi, mid)
         else
             line_bsearch_left(d, off, lo, arith_sub(mid, 1), best)
@@ -236,11 +229,11 @@ fun line_bsearch_left
 fun line_of_n{nD1,tD1:nat}{nl:nat | nl <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     n: int(nl),
-    off: int
+    off: DocPos
 ):<1> [l:nat | l == 0 || l < nl] int(l) =
     if n <= 1 then
         0
-    else if ile(off, 0) then
+    else if off = 0 then
         0
     else
         line_bsearch_left(d, off, 0, arith_sub(n, 1), 0)
@@ -279,7 +272,7 @@ in
         line_forward(d, n, line, off)
 end
 
-fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: DocLine, off: int):<1> void =
+fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: DocLine, off: LineWord):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = word_store(s.lines, i, off)

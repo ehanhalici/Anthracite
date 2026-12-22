@@ -118,9 +118,9 @@ fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
     end
 
 implement first_vis_node(d, scroll) = let
-    val n = doc_nnodes(d)
+    val n = doc_node_count(d)
 in
-    if ile(n, 0) then
+    if n <= 0 then
         0
     else if scroll <= 0LL then
         0
@@ -130,10 +130,7 @@ in
         if raw_idx >= n then
             raw_idx
         else
-            case+ node_ix(doc_node_count(d), raw_idx) of
-            | @{found = true, at = x} =>
-                rewind_line_start_m(d, x, doc_line_of(d, doc_node_start_at(d, x)))
-            | @{found = false, at = _} => raw_idx
+            rewind_line_start_m(d, raw_idx, doc_line_of(d, doc_node_start_at(d, raw_idx)))
     end
 end
 
@@ -145,15 +142,17 @@ fn draw_flash_line{nD1,tD1:nat}(
     scratch: &Buf >> _,
     now: Instant
 ):<1> void = let
-    var f_st: int
-    var f_en: int
+    var f_st: Nat
+    var f_en: Nat
     val fl = doc_get_flash_span(d, now, f_st, f_en)
 in
-    if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
+    if fl < 0 then
+        ()
+    else if fl >= doc_nlines(d) then
         ()
     else let
-        val fy = docpx_window(view.y, doc_line_top(d, doc_line_ix(d, fl)), view.scroll)
-        val fh = max(view.lh, docpx_height(doc_line_extent(d, doc_line_ix(d, fl))))
+        val fy = docpx_window(view.y, doc_line_top(d, fl), view.scroll)
+        val fh = max(view.lh, docpx_height(doc_line_extent(d, fl)))
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
     in

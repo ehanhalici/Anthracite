@@ -51,7 +51,7 @@ fn line_query{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     line: Nat,
-    at: Nat,
+    at: DocPos,
     scratch: &Buf >> _
 ):<1> Queried = let
     val start = doc_line_start(d, line)
@@ -76,7 +76,7 @@ end
 fn boundaries{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    at: Nat,
+    at: DocPos,
     scratch: &Buf >> _
 ):<1> Queried = let
     val line = doc_line_of(d, at)

@@ -56,6 +56,7 @@ macdef MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES = 8
 macdef MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES = 8
 
 staload "mem.sats"
+#include "mem_array.hats"
 staload "foundation/instant.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
@@ -134,7 +135,6 @@ staload "core_runtime/workers.sats"
 #include "ui_workspace/application/private/ui/drag_helpers.hats"
 #include "ui_workspace/application/private/ui/name_tip.hats"
 #include "ui_workspace/application/private/ui/link_peek.hats"
-#include "ui_workspace/application/private/ui/merge_words.hats"
 #include "ui_workspace/application/private/ui/merge_dialog.hats"
 #include "ui_workspace/application/private/ui/merge_events.hats"
 #include "ui_workspace/application/private/ui/settings_window.hats"

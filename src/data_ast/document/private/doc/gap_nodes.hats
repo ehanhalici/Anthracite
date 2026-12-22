@@ -2,10 +2,16 @@
    (foundation/arith_strict.hats). *)
 #include "foundation/arith_strict.hats"
 
+(* A word of a line table: where the line starts, or such a place moved by an edit. The start of a
+   line after the edit moves inside the text; the table does not prove that its lines are in order,
+   so the range is that of the sum, and a word that is no size is reported when it is read
+   (stored_size). *)
+typedef LineWord = [v:int | ~SZ_MAX <= v; v <= 2 * SZ_MAX] int(v)
+
 (* Store word i of a line table: the table is grown to hold it first (the capacity is then a
    static index), so the store is proven. The index is a line (below DOC_LINE_MAX = 2^28 - 1), so
    the room 4 * i + 4 is at most 2^30 - 4, a size. *)
-fun word_store(b: &Buf >> _, i: DocLine, v: int):<1> void = let
+fun word_store(b: &Buf >> _, i: DocLine, v: LineWord):<1> void = let
     val () = buf_index_var(b)
     val () = bufn_reserve(b, 4 * i + 4)
     val () = bufn_set32(b, i, v)
@@ -87,20 +93,20 @@ fn clamp_le{t,a:nat}(top: int(t), a: int(a)):<> [r:nat | r <= t; r <= a; r == a 
 fun stored_rejected(reason: string, what: string, v: int):<1> void =
     println!("event=stored_value status=rejected reason=", reason, " field=", what, " value=", v)
 
-fun stored_nat(what: string, v: int):<1> [n:nat] int(n) = let
-    val k = airlock_int(v)
-in
-    if k >= 0 then
-        k
+fun stored_nat{v:int}(what: string, v: int(v)):<1> [n:nat | n == max(v,0)] int(n) =
+    if v >= 0 then
+        v
     else let
         val () = stored_rejected("negative", what, v)
     in
         0
     end
-end
 
 (* A stored word read back as a size: a word outside 0 .. SZ_MAX is reported and read as 0. *)
-fun stored_size(what: string, v: I32):<1> Sz =
+fun stored_size{v:int}(
+    what: string,
+    v: int(v)
+):<1> [s:nat | (s == v && s <= SZ_MAX) || (s == 0 && (v < 0 || v > SZ_MAX))] int(s) =
     if v < 0 then let
         val () = stored_rejected("negative", what, v)
     in

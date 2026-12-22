@@ -93,12 +93,14 @@ end
    buf_unindex_var switch them in place); the row data is indexed by its capacity, which holds
    the n records (40 * n <= c). Row records (VISUAL_ROW_WORDS words)
    are parsed once per record: the row index against the row count, the word
-   indices inside a record are then proven from that single parse. *)
-fn row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
+   indices inside a record are then proven from that single parse. A field is parsed as it is read,
+   against the bound n of its kind (~1: the word is no such value). *)
+fn row_field{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{n:nat}{f:nat | f < 10}(
+    n: int(n),
     d: !BufN(c),
     b: int(b),
     f: int(f)
-):<> I32 = bufn_get32(d, b + f)
+):<> [k:int | ~1 <= k; k < n] int(k) = index_below(n, bufn_get32(d, b + f))
 
 (* The row that stands for no row. *)
 fn no_row():<> VisualRow =
@@ -122,15 +124,15 @@ fn row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
     b: int(b)
 ):<1> [k:bool] @(bool(k), VisualRow) = let
-    val start = index_below(SIZE_BOUND, row_word(d, b, 0))
-    val finish = index_below(SIZE_BOUND, row_word(d, b, 1))
-    val height = index_below(ROW_EXTENT_BOUND, row_word(d, b, 6))
-    val ascent = index_below(ROW_EXTENT_BOUND, row_word(d, b, 7))
-    val ordinal = index_below(SIZE_BOUND, row_word(d, b, 4))
-    val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
-    val indent = index_below(ROW_WIDTH_BOUND, row_word(d, b, 9))
-    val line = index_below(DOC_LINE_LIMIT, row_word(d, b, 3))
-    val px = index_below(ROW_PX_BOUND, row_word(d, b, 5))
+    val start = row_field(SIZE_BOUND, d, b, 0)
+    val finish = row_field(SIZE_BOUND, d, b, 1)
+    val height = row_field(ROW_EXTENT_BOUND, d, b, 6)
+    val ascent = row_field(ROW_EXTENT_BOUND, d, b, 7)
+    val ordinal = row_field(SIZE_BOUND, d, b, 4)
+    val top = row_field(ROW_EXTENT_BOUND, d, b, 8)
+    val indent = row_field(ROW_WIDTH_BOUND, d, b, 9)
+    val line = row_field(DOC_LINE_LIMIT, d, b, 3)
+    val px = row_field(ROW_PX_BOUND, d, b, 5)
 
     fn broken(word: Nat):<1> @(bool(false), VisualRow) = let
         val () = println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
@@ -162,7 +164,7 @@ in
             start = start,
             finish = finish,
             (* A width outside the widths is the pending one (VISUAL_ROW_PENDING_WIDTH). *)
-            width = index_below(ROW_WIDTH_BOUND, row_word(d, b, 2)),
+            width = row_field(ROW_WIDTH_BOUND, d, b, 2),
             line = line,
             ordinal = ordinal,
             px = px,

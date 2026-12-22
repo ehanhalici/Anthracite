@@ -379,7 +379,7 @@ end
 fun selftest_report(
     search_ok: Toggle,
     flow_ok: Toggle,
-    ih: int,
+    ih: WindowH,
     chrome_ok: Toggle,
     files_ok: Toggle
 ): [r:nat | r <= 1] int(r) = let

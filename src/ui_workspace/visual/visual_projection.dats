@@ -832,8 +832,7 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
         table_pads(notes, d, n, key, mask, pad, i + 1)
     end
 
-(* The node under a parent link read from node i: None when there is no parent
-   (~1) or the link leaves the table. *)
+(* The node under the parent link of node i, or none (~1). *)
 fn parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeIxRead(n) =
     node_ix(doc_node_count(d), doc_node_parent_at(d, i))
 

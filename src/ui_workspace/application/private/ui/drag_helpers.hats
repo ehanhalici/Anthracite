@@ -117,11 +117,8 @@ fun list_drag{t:int | t <= I32_MAX}(
 ): [s:nat | s == 0 || s <= t] int(s) = int_of_llint(scrollbar_drag(t, y, grab))
 
 (* The pixels of a document one page shows, one at least (a pane shorter than its header). *)
-fun doc_page(h: int): [p:pos | p <= I32_MAX] llint(p) = let
-    val page = llint_of_any_int(h)
-in
-    if page > 1LL then page else 1LL
-end
+fun doc_page(h: WindowY): [p:pos | p <= WINDOW_Y_MAX] llint(p) =
+    if h > 1 then llint_of_int(h) else 1LL
 
 fun doc_pane_total_h(s: &App_record, pane: PaneIx): DocY =
     if ieq(pane, 1) then

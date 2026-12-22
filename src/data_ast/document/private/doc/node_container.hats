@@ -32,15 +32,6 @@ in
 end
 
 implement doc_node_on_list_line(d, i) =
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = nx} => let
-            val line = doc_line_of(d, doc_node_start_at(d, nx))
-        in
-            ancestor_list_line(d, nx, line)
-        end
+    ancestor_list_line(d, i, doc_line_of(d, doc_node_start_at(d, i)))
 
-implement doc_node_in_quote(d, i) =
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = nx} => ancestor_quoted(d, nx)
+implement doc_node_in_quote(d, i) = ancestor_quoted(d, i)

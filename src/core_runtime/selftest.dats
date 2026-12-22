@@ -51,13 +51,13 @@ fun selftest_big_load(pf: !Ingress | ):<1> void = let
     val big_lines = doc_nlines(d_big)
     val big_h = doc_layout(d_big, 18)
     val big_len = doc_text_len(d_big)
-    (* the last 10 bytes; a shorter text starts at 0 (doc_line_of answers 0 for 0 and below) *)
+    (* the last 10 bytes; a shorter text starts at 0 (doc_line_of answers 0 for 0) *)
     val big_tail = (
         if big_len >= 10 then
             arith_sub(big_len, 10)
         else
             0
-    ): int
+    ): DocPos
     val big_c_line = doc_line_of(d_big, big_tail)
     val () = doc_free(d_big)
     val big_digit = (if big_ok then 1 else 0): int
