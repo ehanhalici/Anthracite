@@ -1386,7 +1386,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   güvenilmez yerleri sarıyoruz ve hata tipi dönüyoruz".
   - Yazma, yeniden adlandırma, silme ve klasör açma `Effected` döner (`EffectDone` | `EffectFailed of IngressError`,
     `effect/need.sats`). Değer doğrusaldır: çağıran, hatayı görmeden geçemez. Başarı kutusuzdur; hata bir hücredir.
-  - `errno` okunmadığı için sistem çağrısının nedeni yalnız `IngressIoFailed`'dir; daha ince bir neden uydurulmaz.
+  - `errno` yalnız klasör açma ve okumada okunur (BUG-053, BUG-058); öbür çağrıların nedeni yalnız `IngressIoFailed`'dir, daha ince bir neden uydurulmaz.
   - C'nin ham `int` yanıtı yalnız `os/fs_buf.dats` içinde, bir kez ayrıştırılır (`count_or_none`, `zero_is_done`,
     `sub_second`); `src`'nin öbür dosyaları `os/fs.sats`'ın `int` dönen bağlarını çağırmaz.
   - Yapılandırma okuması yokluğun nedenini taşır (`ConfigLack`: klasör yok, dosya yok, boş, reddedildi); etkin kasa
@@ -1547,6 +1547,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     satırların katlaması görüntüden eklenir, ötekilerde kullanıcının bugünkü seçimi kalır. Aralığın hemen ardındaki satır,
     önceden satır başı değilse geri gelen satırdır.
   - `doc_wrap` seçili baytlara dokunmaz, yalnız imleri ekler.
+- **Açılamayan ve eksik okunan klasör (kullanıcı kararı 2026-12-22, BUG-056, BUG-057, BUG-058).**
+  - Klasör açmanın nedeni çağrının içinde `errno`'dan bir kez okunur: ENOENT ve ENOTDIR "yok", öbürleri `IngressIoFailed`.
+    `DirOpening(l)` tutamacın boş olup olmadığını tipte söyler.
+  - Kesilen ya da açılamayan klasör arama kataloğunu `IxCoverCut` yapar; okunan notlar kalır.
+  - Kesilen aramada bulunamayan bağ yol vermez (`AnswerResolveUntold`): not açılmaz, neden bildirim satırında söylenir. Not
+    bulunduysa arama kesik olsa da açılır.
+  - Kesilen bağ aramasının günlük satırını kapı değil soran yazar; çizim aynı bağ için onu yalnız ilk kesilişte yazar.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
