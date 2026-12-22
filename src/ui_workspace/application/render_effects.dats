@@ -68,14 +68,15 @@ in
     SlotNote(answer_note(r))
 end
 
-fun answer_file_slot{l:int}(pf: !Ingress | a: !Buf, limit: int(l)): MemoSlot = let
-    val r = ingress_answer(pf | NeedFile(need_path_of(a), limit))
+fun answer_file_slot(pf: !Ingress | a: !Buf): MemoSlot = let
+    val r = ingress_answer(pf | NeedFile(need_path_of(a), IMAGE_MAX_FILE_BYTES))
 in
     SlotFile(answer_file(r))
 end
 
-fun answer_head_slot{k:int}(pf: !Ingress | a: !Buf, count: int(k)): MemoSlot = let
-    val r = ingress_answer(pf | NeedHead(need_path_of(a), count))
+(* The first four bytes tell an image. *)
+fun answer_head_slot(pf: !Ingress | a: !Buf): MemoSlot = let
+    val r = ingress_answer(pf | NeedHead(need_path_of(a), 4))
 in
     SlotFlat(flag_stamp(head_is_image(answer_head(r))))
 end
@@ -92,29 +93,25 @@ in
     SlotPath(Some_vt(answer_resolved(r)))
 end
 
-fun answer_media_slot(pf: !Ingress | a: !Buf, b: !Buf, folder: int): MemoSlot = let
-    val r = ingress_answer(pf | NeedMedia(need_path_of(a), memo_media_sub(folder), need_path_of(b)))
+fun answer_media_slot(pf: !Ingress | a: !Buf, b: !Buf, folder: string): MemoSlot = let
+    val r = ingress_answer(pf | NeedMedia(need_path_of(a), folder, need_path_of(b)))
 in
     SlotPath(answer_media(r))
 end
 
 fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot =
     case+ key of
-    | MemoKey(kind, a, b, arg) =>
-        if ieq(kind, MEMO_STAMP) then
-            answer_stamp_slot(pf | a)
-        else if ieq(kind, MEMO_NOTE) then
-            answer_note_slot(pf | a)
-        else if ieq(kind, MEMO_FILE) then
-            answer_file_slot(pf | a, int_of_llint(llint_of_any_int(arg)))
-        else if ieq(kind, MEMO_HEAD) then
-            answer_head_slot(pf | a, int_of_llint(llint_of_any_int(arg)))
-        else if ieq(kind, MEMO_STAT) then
-            answer_stat_slot(pf | a)
-        else if ieq(kind, MEMO_RESOLVE) then
-            answer_resolve_slot(pf | a, b)
-        else
-            answer_media_slot(pf | a, b, arg)
+    | MemoKey(kind, a, b) =>
+        case+ kind of
+        | MemoStamp() => answer_stamp_slot(pf | a)
+        | MemoNote() => answer_note_slot(pf | a)
+        | MemoFile() => answer_file_slot(pf | a)
+        | MemoHead() => answer_head_slot(pf | a)
+        | MemoStat() => answer_stat_slot(pf | a)
+        | MemoResolve() => answer_resolve_slot(pf | a, b)
+        | MemoInAttachments() => answer_media_slot(pf | a, b, "attachments/")
+        | MemoInAssets() => answer_media_slot(pf | a, b, "assets/")
+        | MemoInImages() => answer_media_slot(pf | a, b, "images/")
 
 fun answer_into(pf: !Ingress | key: !MemoKey, slot: &MemoSlot >> _): void = let
     val fresh = answer_key(pf | key)
@@ -124,11 +121,24 @@ in
     slot := fresh
 end
 
-(* A note or a file is read once and taken: it is not asked again while it is held. *)
+(* A note or a file is read once and taken. *)
+fun is_taken_kind(kind: MemoKind): bool =
+    case+ kind of
+    | MemoNote() => true
+    | MemoFile() => true
+    | MemoStamp() => false
+    | MemoHead() => false
+    | MemoStat() => false
+    | MemoResolve() => false
+    | MemoInAttachments() => false
+    | MemoInAssets() => false
+    | MemoInImages() => false
+
+(* A taken kind is not asked again while its answer is held. *)
 fun held(key: !MemoKey, slot: !MemoSlot): bool =
     case+ key of
-    | MemoKey(kind, a, b, arg) =>
-        (ieq(kind, MEMO_NOTE) orelse ieq(kind, MEMO_FILE))
+    | MemoKey(kind, a, b) =>
+        is_taken_kind(kind)
             andalso (
                 case+ slot of
                 | SlotNote(note) => true
@@ -207,12 +217,17 @@ implement render_refresh_changed(pf | cache) = refresh_memo(pf | cache, true)
 
 (* The kinds whose answer comes from the note or file at the key's path: its unsaved copy
    stands for it (the resolution kinds look at names only). *)
-fun reads_a_note(kind: int): bool =
-    ieq(kind, MEMO_STAMP)
-        orelse ieq(kind, MEMO_NOTE)
-        orelse ieq(kind, MEMO_FILE)
-        orelse ieq(kind, MEMO_HEAD)
-        orelse ieq(kind, MEMO_STAT)
+fun reads_a_note(kind: MemoKind): bool =
+    case+ kind of
+    | MemoStamp() => true
+    | MemoNote() => true
+    | MemoFile() => true
+    | MemoHead() => true
+    | MemoStat() => true
+    | MemoResolve() => false
+    | MemoInAttachments() => false
+    | MemoInAssets() => false
+    | MemoInImages() => false
 
 fun copy_changed{n:nat} .<n>. (path: !Buf, xs: !Changes(n)): bool =
     case+ xs of
@@ -230,7 +245,7 @@ fun copies_walk{m,n,a:nat | a + m <= MEMO_MAX} .<m>. (
     | @MemoCons(key, slot, used, rest) => let
             val hit = (
                 case+ key of
-                | MemoKey(kind, a, b, arg) =>
+                | MemoKey(kind, a, b) =>
                     reads_a_note(kind) andalso (lost orelse copy_changed(a, xs))
             ): bool
             val () = if hit then answer_into(pf | key, slot) else ()

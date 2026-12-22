@@ -125,17 +125,25 @@ vtypedef EmbedPinsAll = [n:nat] EmbedPins(n)
    passes (a request the frame made unanswered is answered and the frame is drawn again).
    Until it is answered a request reads as the absent thing (no stamp, no media), and the
    frame that made it is not left on the screen. *)
-#define MEMO_STAMP 0
-#define MEMO_NOTE 1
-#define MEMO_FILE 2
-#define MEMO_HEAD 3
-#define MEMO_STAT 4
-#define MEMO_RESOLVE 5
-#define MEMO_MEDIA 6
-(* kind, the path (the vault of a resolve or a media), the link (empty when the kind has none),
-   the byte limit of a file or the folder of a media (memo_media_sub). *)
+(* The index says whether the kind looks for a media file in one of the folders searched for it
+   (in this order). *)
+datatype MemoKindOf(media:bool) =
+    | MemoStamp(false)
+    | MemoNote(false)
+    | MemoFile(false)
+    | MemoHead(false)
+    | MemoStat(false)
+    | MemoResolve(false)
+    | MemoInAttachments(true)
+    | MemoInAssets(true)
+    | MemoInImages(true)
+
+typedef MemoKind = [m:bool] MemoKindOf(m)
+typedef MediaFolder = MemoKindOf(true)
+
+(* kind, the path (the vault of a resolve or a media), the link (empty when the kind has none). *)
 datavtype MemoKey =
-    MemoKey of (int, Buf, Buf, int)
+    MemoKey of (MemoKind, Buf, Buf)
 
 datavtype MemoSlot =
     | SlotAsked of ()
@@ -162,8 +170,6 @@ fun memo_bounded{n:nat}(m: !MemoList(n)):<> [n <= MEMO_MAX] void
 fun memo_count{n:nat}(m: !MemoList(n)):<> [n <= MEMO_MAX] int(n)
 fun memo_key_free(key: MemoKey):<1> void
 fun memo_slot_free(slot: MemoSlot):<1> void
-(* The folders searched for a media file, in order (index 0..2). *)
-fun memo_media_sub(index: int):<1> string
 
 (* A side of a loaded image in pixels: 0 of a failed load, ~1 while its file is not read yet. *)
 typedef ImagePx = [v:int | ~1 <= v; v <= IMAGE_SIDE_MAX] int(v)

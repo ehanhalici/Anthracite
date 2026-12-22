@@ -178,7 +178,7 @@ fn ensure_tex_miss(
     w: &ImagePx >> _,
     h: &ImagePx >> _
 ):<1> uint =
-    case+ memo_take_file(c, path, IMAGE_MAX_FILE_BYTES) of
+    case+ memo_take_file(c, path) of
     | ~None_vt() => let
             val () = w := ~1
             val () = h := ~1

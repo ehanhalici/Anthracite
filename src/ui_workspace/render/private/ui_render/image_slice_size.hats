@@ -486,9 +486,17 @@ end
 
 #define MEDIA_FOLDER_COUNT 3
 
-(* The folders of memo_media_sub in order (the one tried is MEDIA_FOLDER_COUNT - left), the first
-   that holds the file wins
-   (shown becomes it); false while one asked of them is unanswered. *)
+(* The folder tried when n folders are left. *)
+fn media_folder{n:pos | n <= MEDIA_FOLDER_COUNT}(left: int(n)):<> MediaFolder =
+    if left = 3 then
+        MemoInAttachments()
+    else if left = 2 then
+        MemoInAssets()
+    else
+        MemoInImages()
+
+(* The media folders in order (media_folder), the first that holds the file wins (shown becomes
+   it); false while one asked of them is unanswered. *)
 fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
     left: int(n),
     c: &Cache >> _,
@@ -500,7 +508,7 @@ fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
         true
     else let
         var found = buf_make(0)
-        val hit = memo_media(c, vault, MEDIA_FOLDER_COUNT - left, rel, found)
+        val hit = memo_media(c, vault, media_folder(left), rel, found)
     in
         case+ hit of
         | MemoUnknown() => let
