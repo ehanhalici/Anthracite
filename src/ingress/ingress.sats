@@ -297,7 +297,8 @@ fun ingress_open_url(pf: !Ingress | url: string): void
 fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
 
 (* The single-instance lock: held (its file descriptor, released exactly once), held by
-   another running instance (its pid when the lock file names one), or not available and why (there is
+   another running instance (its pid when the lock file names one; a lock found held is asked for once
+   more, 50 ms later, when its holder has written it), or not available and why (there is
    no configuration directory, or the lock file cannot be opened: the session runs without it). *)
 datavtype InstanceLock =
     | LockHeld of ([d:nat] int(d))

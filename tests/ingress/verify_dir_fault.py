@@ -225,8 +225,8 @@ def watcher_is_not_complete(exes, root):
 
 
 def watcher_limit_is_told(exes, root):
-    """The watcher watches WATCH_LIMIT directories; one more is not watched, and told. The files of a
-    directory do not count: one with more of them than that is whole."""
+    """The watcher watches WATCH_LIMIT directories; those after them are not watched, told once however
+    many they are. The files of a directory do not count: one with more of them than that is whole."""
     tree = root / "izlenen"
     crowd = tree / "kalabalık"
     crowd.mkdir(parents=True)
@@ -238,10 +238,12 @@ def watcher_limit_is_told(exes, root):
     for i in range(WATCH_LIMIT - 3):
         (many / f"{i}").mkdir(parents=True)
     expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
+    cut = [TOO_LARGE.format("watch", "watch_incomplete"), "complete=false"]
     (many / "fazla").mkdir()
-    refused, complete = run(exes, READER, ["watch", tree, ""])
-    assert refused.startswith(f"event=watch status=failed path={tree}/"), refused
-    assert complete == "complete=false", complete
+    expect(run(exes, READER, ["watch", tree, ""]), cut)
+    for i in range(20):
+        (many / f"fazla{i}" / "alt").mkdir(parents=True)
+    expect(run(exes, READER, ["watch", tree, ""]), cut)
 
 
 def long_listing_is_told(exes, root):

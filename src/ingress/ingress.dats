@@ -438,9 +438,22 @@ in
     end
 end
 
+(* The holder of the instance lock has written its pid by then. *)
+macdef LOCK_NAMED_MICROSECONDS = 50000
+
 implement ingress_instance_lock(pf | path) = let
     var pid: Nat = 0
-    val fd = instance_lock(path, pid)
+    val asked = instance_lock(path, pid)
+    (* the file names its holder just after the lock is taken: a pid read at once may be that of the
+       holder before, or none *)
+    val fd = (
+        if asked = ~1 then let
+            val () = ingress_pause(pf | LOCK_NAMED_MICROSECONDS)
+        in
+            instance_lock(path, pid)
+        end else
+            asked
+    ): [r:int | r >= ~2] int(r)
 in
     if fd >= 0 then
         LockHeld(fd)

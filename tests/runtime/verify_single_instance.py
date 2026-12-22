@@ -2,6 +2,7 @@
 import errno
 import fcntl
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,37 @@ def is_locked(lock_path):
     return False
 
 
+SLEEPS = ("35 ", "230 ")  # nanosleep, clock_nanosleep (x86-64)
+
+
+def is_asleep(proc):
+    try:
+        return Path(f"/proc/{proc.pid}/syscall").read_text().startswith(SLEEPS)
+    except OSError:
+        return False
+
+
+def late_pid_is_told(exe, env, lock_path):
+    """A holder that has the lock and not yet written its pid: the file names the holder before it, and
+    the new pid is written while the second instance waits. Whether that wait was seen in time."""
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, b"111111\n", 0)
+        proc = subprocess.Popen([exe], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        seen = False
+        while not seen and proc.poll() is None:
+            seen = is_asleep(proc)
+        os.pwrite(fd, b"424242\n", 0)
+        out, err = proc.communicate(timeout=15)
+    finally:
+        os.close(fd)
+    if seen:
+        assert_blocked(subprocess.CompletedProcess([exe], proc.returncode, out, err), 424242)
+    return seen
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: verify_single_instance.py <executable>", file=sys.stderr)
@@ -84,6 +116,13 @@ def main():
         finally:
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)
+
+        # The pid of a holder that writes it a moment after it took the lock. The wait is 50 ms long: a
+        # busy machine may let it pass unseen, so it is looked for again.
+        if platform.machine() == "x86_64":
+            assert any(late_pid_is_told(exe, headless_env, lock_path) for _ in range(10)), (
+                "the second instance never waited for the holder's pid"
+            )
 
         # 2. Stale instance.lock file after unlock/crash must not block next launch.
         assert lock_path.exists()

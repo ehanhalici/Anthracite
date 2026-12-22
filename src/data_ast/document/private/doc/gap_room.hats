@@ -92,26 +92,15 @@ implement doc_line_extent(d, i) =
             v
         end
 
-(* Room for word ln of the line table: a full table grows to twice what it needs. *)
-fun room_for_line{c,l:nat | c <= SZ_MAX; l < DOC_LINE_MAX}(
-    lines: &BufN(c) >> BufN(c2),
-    ln: int(l)
-):<1> #[c2:nat | c <= c2; 4 * l + 4 <= c2; c2 <= SZ_MAX] void = let
-    val need = arith_mul(arith_add(ln, 1), 4)
-in
-    if bufn_capacity(lines) < need then
-        bufn_reserve(lines, max(arith_mul(need, 2), 4096))
-    else
-        ()
-end
-
+(* The start of line ln, in a table with room for its word: a full table at least doubles, up to the
+   SZ_MAX bytes that hold every line there may be (bufn_reserve). *)
 fun store_line_start{c,l:nat | c <= SZ_MAX}(
     lines: &BufN(c) >> BufN(c2),
     ln: int(l),
     off: DocPos
 ):<1> #[c2:nat | c <= c2; 4 * l + 4 <= c2; c2 <= SZ_MAX] void =
     if ln < DOC_LINE_LIMIT then let
-        val () = room_for_line(lines, ln)
+        val () = bufn_reserve(lines, arith_mul(arith_add(ln, 1), 4))
     in
         line_word_set(lines, ln, off)
     end else

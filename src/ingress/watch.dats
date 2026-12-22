@@ -161,10 +161,17 @@ fun entry_of{c:nat | c <= WATCH_LIMIT}(
     wd: WatchId
 ): [r:int | ~1 <= r; r < c] int(r) = find_watch(table_count(table), table, wd, 0)
 
+(* What a watcher that covered cover still covers once something escaped it. *)
+fun cover_missed(cover: WatchCover): WatchCover =
+    case+ cover of
+    | WatchAll() => WatchMissedSome()
+    | WatchMissedSome() => WatchMissedSome()
+    | WatchTableFull() => WatchTableFull()
+
 (* Something escapes this watcher from now on. *)
 fun watch_missed(w: !Watcher >> _): void = let
     val+ @WatcherOf(_, _, _, missed) = w
-    val () = missed := WatchMissedSome()
+    val () = missed := cover_missed(missed)
     prval () = fold@(w)
 in
 end
@@ -174,6 +181,19 @@ fun watch_cut(w: !Watcher >> _, e: IngressError): void = let
     val () = ingress_reject("watch", e, "watch_incomplete")
 in
     watch_missed(w)
+end
+
+(* The table takes no directory more: logged when it is met first, not for each directory left out. *)
+fun watch_full(w: !Watcher >> _): void = let
+    val+ @WatcherOf(_, _, _, missed) = w
+    val before = missed
+    val () = missed := WatchTableFull()
+    prval () = fold@(w)
+in
+    case+ before of
+    | WatchAll() => ingress_reject("watch", IngressTooLarge(), "watch_incomplete")
+    | WatchMissedSome() => ingress_reject("watch", IngressTooLarge(), "watch_incomplete")
+    | WatchTableFull() => ()
 end
 
 (* The entry of wd (a new one when the table has none) records dir as its path. *)
@@ -195,10 +215,12 @@ in
         table_push(table, e)
 end
 
-(* Whether the kernel watches a directory and the table knows it. *)
+(* Whether the kernel watches a directory and the table knows it: it does not when the kernel refused
+   the watch, or when the table has no room. *)
 datatype WatchAdded =
     | WatchTaken
     | WatchNotTaken
+    | WatchNoRoom
 
 (* The watch of dir, noted in the table. *)
 fun add_watch{c:nat | c < WATCH_LIMIT}(
@@ -229,23 +251,33 @@ fun try_watch{c:nat | c <= WATCH_LIMIT}(
     else if table_count(table) < WATCH_LIMIT then
         add_watch(fd, table, paths, dir)
     else
-        @(table, WatchNotTaken())
+        @(table, WatchNoRoom())
+
+(* Whether the directories after this one may be watched too. *)
+datatype WatchNext =
+    | WatchOn
+    | WatchStop
 
 (* Watches the directory dir (a terminated path); a wd already known gets its new path. *)
-fun watch_one(w: !Watcher >> _, dir: !Buf): void = let
-    val+ @WatcherOf(fd, table, paths, missed) = w
+fun watch_one(w: !Watcher >> _, dir: !Buf): WatchNext = let
+    val+ @WatcherOf(fd, table, paths, _) = w
     val @(noted, added) = try_watch(fd, table, paths, dir)
     val () = table := noted
-    val () = (
-        case+ added of
-        | WatchTaken() => ()
-        | WatchNotTaken() => missed := WatchMissedSome()
-    )
     prval () = fold@(w)
 in
     case+ added of
-    | WatchTaken() => ()
-    | WatchNotTaken() => println!("event=watch status=failed path=", buf_cstr(dir))
+    | WatchTaken() => WatchOn()
+    | WatchNotTaken() => let
+            val () = watch_missed(w)
+            val () = println!("event=watch status=failed path=", buf_cstr(dir))
+        in
+            WatchOn()
+        end
+    | WatchNoRoom() => let
+            val () = watch_full(w)
+        in
+            WatchStop()
+        end
 end
 
 datavtype Pending(int) =
@@ -322,6 +354,33 @@ fun push_subdirs{k,n:nat} .<k>. (
             end
     end
 
+(* The stack with the subdirectories of dir on it. *)
+fun subdirs_after{n:nat}(
+    pf: !Ingress | w: !Watcher >> _,
+    dir: Buf,
+    stack: Pending(n)
+): [m:nat] Pending(m) =
+    case+ ingress_dir_open(pf | buf_cstr(dir)) of
+    | ~IngressDirAbsent() => let
+            val () = buf_free(dir)
+        in
+            stack
+        end
+    | ~IngressDirRefused(e) => let
+            (* what is below it stays unwatched *)
+            val () = watch_cut(w, e)
+            val () = buf_free(dir)
+        in
+            stack
+        end
+    | ~IngressDirOpened(d) => let
+            val more = push_subdirs(pf | DIR_ENTRIES_MAX, w, d, dir, stack)
+            val () = ingress_dir_close(pf | d)
+            val () = buf_free(dir)
+        in
+            more
+        end
+
 (* Watches every directory on the stack and below; the budget bounds the walk (a tree that
    loops through links has no end of its own). *)
 fun walk_tree{b,n:nat} .<b>. (
@@ -339,30 +398,18 @@ fun walk_tree{b,n:nat} .<b>. (
                 in
                     pending_free(rest)
                 end
-            | BudgetLeft() => let
-                    val () = watch_one(w, dir)
-                in
-                    case+ ingress_dir_open(pf | buf_cstr(dir)) of
-                    | ~IngressDirAbsent() => let
-                            val () = buf_free(dir)
-                        in
-                            walk_tree(pf | budget_spend(budget), w, rest)
-                        end
-                    | ~IngressDirRefused(e) => let
-                            (* what is below it stays unwatched *)
-                            val () = watch_cut(w, e)
-                            val () = buf_free(dir)
-                        in
-                            walk_tree(pf | budget_spend(budget), w, rest)
-                        end
-                    | ~IngressDirOpened(d) => let
-                            val more = push_subdirs(pf | DIR_ENTRIES_MAX, w, d, dir, rest)
-                            val () = ingress_dir_close(pf | d)
-                            val () = buf_free(dir)
-                        in
-                            walk_tree(pf | budget_spend(budget), w, more)
-                        end
-                end
+            | BudgetLeft() =>
+                case+ watch_one(w, dir) of
+                | WatchOn() => let
+                        val more = subdirs_after(pf | w, dir, rest)
+                    in
+                        walk_tree(pf | budget_spend(budget), w, more)
+                    end
+                | WatchStop() => let
+                        val () = buf_free(dir)
+                    in
+                        pending_free(rest)
+                    end
         )
 
 fun watch_below(pf: !Ingress | w: !Watcher >> _, dir: !Buf): void =
@@ -401,6 +448,7 @@ in
     case+ missed of
     | WatchAll() => fd >= 0 andalso table_count(table) > 0
     | WatchMissedSome() => false
+    | WatchTableFull() => false
 end
 
 (* The watches are removed one by one: the descriptor stays, as the event loop sleeps on
@@ -512,7 +560,11 @@ fun forget_watch(w: !Watcher >> _, wd: WatchId): void = let
     val+ @WatcherOf(_, table, _, missed) = w
     val i = entry_of(table, wd)
     val () = if i >= 0 then table_forget(table, i) else ()
-    val () = if i = 0 then missed := WatchMissedSome() else ()
+    val () =
+        if i = 0 then
+            missed := cover_missed(missed)
+        else
+            ()
     prval () = fold@(w)
 in
 end

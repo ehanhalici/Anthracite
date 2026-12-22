@@ -1104,7 +1104,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 
 - **`data_ast/document` ve `data_ast/layout` C-ARITH 0 (A9, 2026-12-19):** `word_store` strict bölgeye
   girdi ve indisi `DocLine` (`< DOC_LINE_MAX`) aldı; `4k + 4` oda hesabı kanıtlı (en çok 2^30 - 4).
-  `lines_put`, `d_line_set`, `room_for_line` de `DocLine` alıyor. `store_line_start` `DOC_LINE_LIMIT`
+  `lines_put`, `d_line_set` de `DocLine` alıyor. `store_line_start` `DOC_LINE_LIMIT`
   ötesi satırda eskisi gibi `buf_resize(2^30)` ile süreci durduruyor, yalnız sözcük yazımı artık bu dalın
   içinde değil (zaten ulaşılmıyordu). `scan_add_edit_nls` `count_edit_nls`'in aynı aralıkta saydığı yeni
   satır sayısını (`left`) taşıyor ve sonuncuyu yerleştirince duruyor (aynı sözcükler, kalan baytları
@@ -1567,7 +1567,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `airlock_int_calls` ve `checked_narrowing` 1 → 0 (`a6bd7498` ve `a180cfc5` iletilerindeki 62 ve 101 → 91 yanlıştır).
 - **Kalan işler dalgası (kullanıcı kararı 2026-12-22, d1–d5).**
   - İzleyici bir klasörde 1.000.000 girdi okur (`DIR_ENTRIES_MAX`, bağ aramasıyla ortak), en çok 20.000 klasör izler. Yukarıdaki
-    "klasörde 20.000 girdi" geçersizdir. Tabloya sığmayan her klasör kendi günlük satırını yazar.
+    "klasörde 20.000 girdi" geçersizdir. Tablo dolunca yürüyüş biter ve bu bir kez söylenir (`WatchTableFull`,
+    `too_large`): sığmayan klasörler tek tek yazılmaz.
+  - Satır tablosu kendi büyütme kuralını taşımaz: `bufn_reserve` iki katına, en çok `SZ_MAX`'a büyütür.
+  - Meşgul bulunan örnek kilidi 50 ms sonra bir kez daha sorulur: sahibi pid'ini kilidi aldıktan sonra yazar.
   - C dizesi boyunca yürüyen döngü `airlock_string` ile `string(n)` alır ve `str_byte` ile okur; `cstr_byte` yalnız sabit
     sayıda okuma içindir, her çağrıda dizeyi baştan yürür.
   - `anth_die_*` satır basmaz, nedeni çağıran yazar. `log_*_at` makrodur: kaynak konumu işlevden geçmez.
@@ -1589,7 +1592,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Yapılmayanlar: gömülü not günlüğü çizimde kalır (kabuğa çıkarsa basılma anı ve sırası değişir). `clips_push` derinliği
     (en derin zincir 9, ilk boy 16) `Rend`'in indekslenmesini, `PadEntry` hücre başına ayırmayı ister. 2^30 satır sınırı
     testsizdir (M004 özel dosyayı teste kapatır).
-  - Sayaçlar: `plain_int_decls` 65 → 59, `pure_effect_calls` 89 → 79, `ignored_signals` 20 → 19.
+  - Sayaçlar: `plain_int_decls` 65 → 59, `pure_effect_calls` 89 → 79, `ignored_signals` 20 → 19, `capacity_branches` 7 → 6.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

@@ -30,9 +30,11 @@ datavtype WatchTable(c:int) =
         int(c)
     )
 
+(* WatchTableFull: no directory more is watched; told once. *)
 datatype WatchCover =
     | WatchAll
     | WatchMissedSome
+    | WatchTableFull
 
 datavtype Watcher =
     {c:nat | c <= WATCH_LIMIT} WatcherOf of (FdRead, WatchTable(c), Buf, WatchCover)
