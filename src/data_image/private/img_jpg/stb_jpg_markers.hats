@@ -353,7 +353,7 @@ in
         false
     else let
         val () =
-            if ieq(marker, JPG_MARK_APP0)
+            if marker = JPG_MARK_APP0
                 andalso payload_bytes >= JPG_JFIF_TAG_BYTES
                 andalso jpeg_is_jfif(src, payload)
             then
@@ -361,7 +361,7 @@ in
             else
                 ()
         val () =
-            if ieq(marker, JPG_MARK_APP14)
+            if marker = JPG_MARK_APP14
                 andalso payload_bytes >= JPG_ADOBE_PAYLOAD_BYTES
                 andalso jpeg_is_adobe(src, payload)
             then
@@ -995,7 +995,7 @@ fun find_comp_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{k,i:nat | i <= k; k <= 4} .<k-i>. (
 ):<1> [r:int | ~1 <= r; r < k] int(r) =
     if i >= ncomp then
         ~1
-    else if ieq((jpg_comp(hdr, i)).id, cid) then
+    else if (jpg_comp(hdr, i)).id = cid then
         i
     else
         find_comp_loop(hdr, ncomp, cid, i + 1)

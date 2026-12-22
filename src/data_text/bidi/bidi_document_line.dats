@@ -59,7 +59,7 @@ fn in_paragraph{k,s,f:nat | s <= f; f <= k}(
     if start = finish then
         true
     else if start < finish then
-        ile(finish, bidi_document_paragraph_end_at(document, start))
+        finish <= bidi_document_paragraph_end_at(document, start)
     else
         false
 

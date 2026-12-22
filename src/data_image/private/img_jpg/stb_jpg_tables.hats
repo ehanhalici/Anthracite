@@ -69,7 +69,7 @@ fun dezigzag(k: JpgByte):<1> [z:nat | z < 64] int(z) =
     | 61 => 55
     | 62 => 62
     | 63 => 63
-    | _ => if ilt(k, 0) then 0 else 63
+    | _ => 63
 
 (* The quantization tables: four tables of 64 entries (table t at 64 * t),
    each entry one or two bytes of a DQT segment; a table no DQT defined reads

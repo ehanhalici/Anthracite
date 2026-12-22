@@ -160,9 +160,7 @@ fun lengths_valid{n,i:nat | i <= n; 36 * n <= SZ_MAX} .<n-i>. (
     else let
         val row = normalization_draft_row(draft, i)
     in
-        igt(row.canonical, 0)
-            andalso igt(row.compatibility, 0)
-            andalso lengths_valid(n, draft, i + 1)
+        row.canonical > 0 andalso row.compatibility > 0 andalso lengths_valid(n, draft, i + 1)
     end
 
 implement normalization_draft_graph(draft) = let

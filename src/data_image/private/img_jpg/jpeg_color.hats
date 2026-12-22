@@ -19,14 +19,13 @@ in
     if count = 1 then
         JpegGray()
     else if count = JPG_MAX_COMPONENTS then (
-        if ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) then
+        if adobe = JPG_ADOBE_CMYK_OR_RGB then
             JpegCMYK()
-        else if ieq(adobe, JPG_ADOBE_YCCK) then
+        else if adobe = JPG_ADOBE_YCCK then
             JpegYCCK()
         else
             JpegYCbCr()
-    ) else if jpeg_has_rgb_ids(hdr) orelse (ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) andalso not(jfif))
-    then
+    ) else if jpeg_has_rgb_ids(hdr) orelse (adobe = JPG_ADOBE_CMYK_OR_RGB andalso not(jfif)) then
         JpegRGB()
     else
         JpegYCbCr()

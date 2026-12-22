@@ -3,6 +3,7 @@
 %}
 
 staload "foundation/arith.sats"
+staload "mem.sats"
 
 (* Pure C helpers on strings and numbers: no file system, no process state, no
    outside input. Split from os/fs.sats so the M005 wall (tools/lint/ats_modules.py)
@@ -38,9 +39,18 @@ fun c_strcmp(a: string, b: string):<> int = "mac#strcmp"
 fun c_str_byte(s: string, i: int):<> int = "mac#anth_str_byte"
 fun c_str_ptr(s: string):<> ptr = "mac#anth_str_ptr"
 
+(* Whether two C strings hold the same bytes. Only the sign of strcmp means anything, so its
+   int is read here and becomes the answer; no caller holds the number. *)
+macdef cstr_same(a, b) = (c_strcmp(,(a), ,(b)) = 0)
+
+(* The byte of a C string at i, 0 at its NUL and past it. The C function returns the character as
+   an unsigned char widened to int (no range is trusted in its type), so taking it as the byte it
+   is changes no value and gives the range 0..255 to the caller. *)
+macdef cstr_byte(s, i) = byte_nat(byte_of_int(c_str_byte(,(s), ,(i))))
+
 (* Whether a C string is empty: its first byte is the NUL. No length is measured, so a caller
    that only asks this has no too-long case. *)
-macdef cstr_is_empty(s) = (c_str_byte(,(s), 0) = 0)
+macdef cstr_is_empty(s) = (cstr_byte(,(s), 0) = 0)
 
 fun n_i2d(i: int):<> double = "mac#anth_i2d"
 fun n_d2i(d: double):<> int = "mac#anth_d2i"

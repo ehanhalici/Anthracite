@@ -14,7 +14,7 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_pairs.sats"
 
 fn composable(row: NormalizationRow):<1> bool =
-    normalization_is_canonical(row.kind) andalso ieq(row.count, 2) andalso not(row.excluded)
+    normalization_is_canonical(row.kind) andalso row.count = 2 andalso not(row.excluded)
 
 (* The second mapping word of the row's span (offset + 1; the offset is below SZ_MAX); a word
    outside the mappings reads 0 and sets the draft's invalid flag. *)

@@ -91,11 +91,12 @@ in
     bufn_set(levels, i, level)
 end
 
-(* The explicit levels are at most 125 (BidiDepth), so a raised one is below 128: a byte. *)
+(* The explicit levels are at most 125 (BidiDepth), so a raised one is below 128: a byte. The byte
+   column does not carry that bound, so the store names the low byte it keeps. *)
 implement bidi_raise_level_at(work, i, by) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in
-    bufn_set(levels, i, bufn_get(levels, i) + by)
+    bufn_set(levels, i, byte_nat(byte_of_int(bufn_get(levels, i) + by)))
 end
 
 implement bidi_match_at{n}{i}(work, i) = let

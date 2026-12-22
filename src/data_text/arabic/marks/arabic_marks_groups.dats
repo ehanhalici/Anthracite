@@ -13,7 +13,7 @@ fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     else let
         val info = normalization_info_of(data, scalar_value_at(source, index))
     in
-        if ieq(info.ccc, 0) then
+        if info.ccc = 0 then
             index
         else
             end_of(count, data, source, index + 1)
@@ -70,7 +70,7 @@ fun walk{m,c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     else let
         val info = normalization_info_of(data, scalar_value_at(source, index))
     in
-        if ieq(info.ccc, 0) then
+        if info.ccc = 0 then
             walk(data, mcm, source, scratch, index + 1, count)
         else let
             val finish = end_of(count, data, source, index + 1)

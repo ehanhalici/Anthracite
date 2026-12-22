@@ -1195,13 +1195,13 @@ fun process_marker{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     fac: &FastAcTab,
     m: JpgByte
 ):<1> bool =
-    if ieq(m, JPG_MARK_DQT) then
+    if m = JPG_MARK_DQT then
         parse_dqt(src, nsrc, bst, dqt)
-    else if ieq(m, JPG_MARK_DHT) then
+    else if m = JPG_MARK_DHT then
         parse_dht(src, nsrc, bst, hf, hs, hl, fac)
-    else if ieq(m, JPG_MARK_DRI) then
+    else if m = JPG_MARK_DRI then
         parse_dri(src, nsrc, bst, hdr)
-    else if ieq(m, JPG_MARK_APP0) orelse ieq(m, JPG_MARK_APP14) then
+    else if m = JPG_MARK_APP0 orelse m = JPG_MARK_APP14 then
         parse_color_marker(src, nsrc, bst, hdr, m)
     else
         skip_marker_segment(src, nsrc, bst)
@@ -1229,11 +1229,11 @@ fun find_sof_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{p:nat | p <= n} .<
 ] bool = let
     val m = get_marker(src, nsrc, bst)
 in
-    if ieq(m, JPG_MARK_SOF0) orelse ieq(m, JPG_MARK_SOF1) then
+    if m = JPG_MARK_SOF0 orelse m = JPG_MARK_SOF1 then
         parse_sof(src, nsrc, bst, hdr, JpgSequential())
-    else if ieq(m, JPG_MARK_SOF2) then
+    else if m = JPG_MARK_SOF2 then
         parse_sof(src, nsrc, bst, hdr, JpgProgressive())
-    else if ieq(m, JPG_MARK_EOI) orelse ieq(m, JPG_MARK_NONE) then
+    else if m = JPG_MARK_EOI orelse m = JPG_MARK_NONE then
         false
     else let
         val ok = process_marker(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, m)
@@ -1285,13 +1285,13 @@ fun skip_jpeg_junk_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
     end else let
         val x = byte_or_zero(src, pos)
     in
-        if ine(x, 255) then
+        if x <> 255 then
             skip_jpeg_junk_loop(src, nsrc, pos + 1, bst)
         else let
             val res = skip_ff_bytes(src, nsrc, pos + 1)
             val rp = res.pos
         in
-            if ine(res.mark, 0) andalso ine(res.mark, JPG_MARK_NONE) then let
+            if res.mark <> 0 andalso res.mark <> JPG_MARK_NONE then let
                 val () = bst.src_pos := rp
             in
                 res.mark
@@ -1540,7 +1540,7 @@ fun prog_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{nk:nat | nk == 4 
     m: JpgByte,
     m_next: &JpgByte >> _
 ):<1> bool =
-    if ieq(m, JPG_MARK_SOS) then let
+    if m = JPG_MARK_SOS then let
         val ok_sos = parse_sos(src, nsrc, bst, hdr)
     in
         if not(ok_sos) then
@@ -1582,7 +1582,7 @@ fun prog_scans_loop
     coeffs: !BufN(nk),
     m: JpgByte
 ):<1> bool =
-    if ieq(m, JPG_MARK_EOI) orelse ieq(m, JPG_MARK_NONE) then
+    if m = JPG_MARK_EOI orelse m = JPG_MARK_NONE then
         true
     else let
         var m_next: JpgByte = JPG_MARK_NONE
@@ -1797,7 +1797,7 @@ end
 fun stbi_jpeg_decode_entry{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n)):<1> Decoded =
     if nsrc <= 3 then
         jpg_rejected()
-    else if ieq(byte_or_zero(src, 0), 255) andalso ieq(byte_or_zero(src, 1), 216) then
+    else if byte_or_zero(src, 0) = 255 andalso byte_or_zero(src, 1) = 216 then
         alloc_and_decode_jpg(src, nsrc)
     else
         jpg_rejected()

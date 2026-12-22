@@ -68,7 +68,7 @@ fn exists(path: &Buf >> _):<1> bool = path_exists(cstring(path))
 fn join(dst: &Buf >> _, dir: !Buf, rel: !Buf):<1> void = let
     val () = buf_clear(dst)
     val () =
-        if igt(buf_len(dir), 0) then
+        if buf_len(dir) > 0 then
             append_from(dst, dir, 0)
         else
             buf_push(dst, CHAR_DOT)
@@ -84,7 +84,7 @@ fun entry_length{i:nat | i <= NAME_BYTES} .<NAME_BYTES-i>. (
     i: int(i)
 ):<1> EntryLength =
     if i < NAME_BYTES then (
-        if ieq(bufn_get(name, i), 0) then
+        if bufn_get(name, i) = 0 then
             i
         else
             entry_length(name, i + 1)
@@ -130,16 +130,16 @@ fun same_prefix{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
     k: int(k)
 ):<1> bool =
     if i < k then
-        ieq(lower(bufn_get(name, i)), lower(buf_peek(target, i)))
+        lower(bufn_get(name, i)) = lower(buf_peek(target, i))
             andalso same_prefix(name, target, i + 1, k)
     else
         true
 
 (* name[t, t+3) = ".md": the length check t + 3 = length <= NAME_BYTES proves the reads. *)
 fn md_suffix{t:nat | t + 3 <= NAME_BYTES}(name: !BufN(NAME_BYTES), t: int(t)):<1> bool =
-    ieq(bufn_get(name, t), CHAR_DOT)
-        andalso ieq(lower(bufn_get(name, t + 1)), 109)
-        andalso ieq(lower(bufn_get(name, t + 2)), 100)
+    bufn_get(name, t) = CHAR_DOT
+        andalso lower(bufn_get(name, t + 1)) = 109
+        andalso lower(bufn_get(name, t + 2)) = 100
 
 fn name_matches(name: !BufN(NAME_BYTES), length: EntryLength, target: !Buf):<1> bool = let
     val t = buf_len(target)
@@ -182,7 +182,7 @@ fn keep_subdir(
     | DirNextUnknown() => count
     | DirNextEnd() => count
 
-fn hidden(name: !BufN(NAME_BYTES)):<1> bool = ieq(bufn_get(name, 0), CHAR_DOT)
+fn hidden(name: !BufN(NAME_BYTES)):<1> bool = bufn_get(name, 0) = CHAR_DOT
 
 (* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
    counter, not a fuel budget); a larger directory is not searched past that. *)
@@ -430,7 +430,7 @@ fun same_start{k,i:nat | i + k <= SZ_MAX} .<k>. (
 ):<1> bool =
     if left = 0 then
         true
-    else if ieq(buf_peek(rel, i), buf_peek(vault, i)) then
+    else if buf_peek(rel, i) = buf_peek(vault, i) then
         same_start(left - 1, rel, vault, i + 1)
     else
         false
@@ -476,9 +476,9 @@ fn resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _):<1> void =
         join(dst, vault, link)
 
 implement vault_resolve(vault, rel, dst) =
-    if ieq(buf_len(rel), 0) then
+    if buf_len(rel) = 0 then
         buf_clear(dst)
-    else if ieq(buf_len(vault), 0) then (
+    else if buf_len(vault) = 0 then (
         if copy_rel(rel, dst) then
             ()
         else
@@ -505,5 +505,5 @@ implement vault_media_file(vault, sub, rel, dst) = let
     val () = append_from(dst, rel, lead_slash(rel))
     val allowed = link_allowed(rel)
 in
-    igt(buf_len(vault), 0) andalso allowed andalso exists(dst)
+    buf_len(vault) > 0 andalso allowed andalso exists(dst)
 end

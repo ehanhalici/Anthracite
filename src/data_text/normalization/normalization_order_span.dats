@@ -25,7 +25,7 @@ fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= SCALAR_TEXT_LIMIT} .<t-i>
         if current = 0 then
             @(i, ordered)
         else
-            span_end(classes, t, s, i + 1, current, ordered andalso ile(previous, current))
+            span_end(classes, t, s, i + 1, current, ordered andalso previous <= current)
     end
 
 implement normalization_order_span(classes, t, s) =

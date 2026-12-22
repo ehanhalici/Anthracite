@@ -612,10 +612,11 @@ in
     if p <> 0 then let
         val b = get_bit(src, nsrc, bst)
     in
+        (* The coefficient can be negative, so its bit is read from its two's complement word. *)
         (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
        further (repeated refinement scans could otherwise walk it to INT_MAX);
        the end-of-image dequantization rejects it. bit <= 2^13. *)
-        if not(b = 1 andalso anth_iand(p, bit) = 0) then
+        if not(b = 1 andalso g0uint_land(g0int2uint_int_uint(p), u_of(bit)) = 0u) then
             ()
         else if coef_fits(p) then (
             if p > 0 then

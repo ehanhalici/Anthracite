@@ -1,7 +1,7 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
 
 fn mark_prefix(previous: ArabicMarkState, ccc: NormCcc):<1> ArabicMarkPrefix =
-    if ine(previous.ccc, ccc) then
+    if previous.ccc <> ccc then
         MarkPrefixOpen()
     else
         previous.gate
@@ -18,7 +18,7 @@ fn open_role(ccc: NormCcc, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
     | MarkNotModifier() => MarkOther()
 
 fn role(state: ArabicMarkPrefix, ccc: NormCcc, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
-    if ieq(ccc, 33) then
+    if ccc = 33 then
         MarkShadda()
     else
         case+ state of

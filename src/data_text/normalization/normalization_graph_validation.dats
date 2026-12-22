@@ -51,9 +51,9 @@ fun children{m:nat | m <= SZ_MAX}{n,i:nat | i + n <= m} .<n>. (
 fn final_matches(row: NormalizationRow, value: NormalizationRow):<1> bool = let
     val final = normalization_graph_finish(value)
 in
-    ieq(row.depth, final.depth)
-        andalso ieq(row.canonical, final.canonical)
-        andalso ieq(row.compatibility, final.compatibility)
+    row.depth = final.depth
+        andalso row.canonical = final.canonical
+        andalso row.compatibility = final.compatibility
 end
 
 fn graph_row_valid{m:nat | m <= SZ_MAX}(

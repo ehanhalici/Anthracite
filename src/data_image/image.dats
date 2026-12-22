@@ -517,12 +517,7 @@ fn selftest_png_ok(
     val () = img_free(missing)
 in
     (
-        if ieq(pn, 1)
-            andalso ieq(bad, 0)
-            andalso ieq(pr, 10)
-            andalso ieq(pg, 20)
-            andalso ieq(pb2, 30)
-        then
+        if pn = 1 andalso bad = 0 andalso pr = 10 andalso pg = 20 andalso pb2 = 30 then
             1
         else
             0
@@ -541,12 +536,7 @@ fn selftest_bmp_ok(bmp_load: &ImageOutcome? >> ImageOutcome):<1> SelftestCheck =
     val () = img_free(im)
 in
     (
-        if ieq(bn, 1)
-            andalso ieq(bw, 2)
-            andalso ieq(bh, 1)
-            andalso ieq(br, 10)
-            andalso ieq(bg, 20)
-            andalso ieq(bb2, 30)
+        if bn = 1 andalso bw = 2 andalso bh = 1 andalso br = 10 andalso bg = 20 andalso bb2 = 30
         then
             1
         else
@@ -569,9 +559,9 @@ fn selftest_jpg(
     val jg = pix(im, 1)
     val jbl = pix(im, 2)
     val jok = (
-        if ieq(jn, 1)
-            andalso ieq(image_width(im), 8)
-            andalso ieq(image_height(im), 8)
+        if jn = 1
+            andalso image_width(im) = 8
+            andalso image_height(im) = 8
             andalso near(jr, 40)
             andalso near(jg, 90)
             andalso near(jbl, 140)
@@ -585,7 +575,7 @@ fn selftest_jpg(
     val r_h = image_height(im)
     val () = img_free(im)
     val resize_ok = (
-        if ieq(rok, 1) andalso ieq(r_w, 4) andalso ieq(r_h, 4) then
+        if rok = 1 andalso r_w = 4 andalso r_h = 4 then
             1
         else
             0

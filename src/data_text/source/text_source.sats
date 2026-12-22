@@ -35,12 +35,11 @@ fn text_skip_span{len,p:nat | p <= len}(
     endpos: int(len)
 ):<1> [q:int | p <= q; q <= len] int(q)
 (* Hex scalar value and the position after it, both within [p, endpos]; no digit gives 0 at p, a
-   value past 2^31 - 1 gives ~1. *)
-fn text_hex_span{len,p:nat | p <= len}(
-    b: !Buf,
-    p: int(p),
-    endpos: int(len)
-):<1> [q:int | p <= q; q <= len] @([r:int | r + 1 >= 0] int(r), int(q))
+   value past 2^31 - 1 gives ~1. Two characters hold a byte. *)
+fn text_hex_span{len,p:nat | p <= len}(b: !Buf, p: int(p), endpos: int(len)):<1> [q:int |
+    p <= q;
+    q <= len
+] @([r:int | r + 1 >= 0; len - p != 2 || (0 <= r && r <= 255)] int(r), int(q))
 (* True iff the bytes at start are the whole token, inside [start, endpos], and the token ends
    at endpos or before a delimiter (blank, '#', ';'). *)
 fun text_token_is{len,p:nat | p <= len}(

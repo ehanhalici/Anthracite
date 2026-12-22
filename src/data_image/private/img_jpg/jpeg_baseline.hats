@@ -254,7 +254,7 @@ fun baseline_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np =
     marker: JpgByte,
     next_marker: &JpgByte >> _
 ):<1> bool =
-    if ieq(marker, JPG_MARK_SOS) then let
+    if marker = JPG_MARK_SOS then let
         val header_ok = parse_sos(src, nsrc, bits, hdr)
         val ok =
             if header_ok then
@@ -315,9 +315,9 @@ fun baseline_scans_loop
     block: &JpgDeqBlock,
     marker: JpgByte
 ):<1> bool =
-    if ieq(marker, JPG_MARK_EOI) then
+    if marker = JPG_MARK_EOI then
         hdr.decoded = comp_set_full(hdr.ncomp)
-    else if ieq(marker, JPG_MARK_NONE) then
+    else if marker = JPG_MARK_NONE then
         false
     else let
         var next_marker: JpgByte = JPG_MARK_NONE

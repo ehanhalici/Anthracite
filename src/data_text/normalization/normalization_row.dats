@@ -153,8 +153,10 @@ implement normalization_row_search{c,n}(rows, n, cp) = let
 
     implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
         prval ROWS_HELD() = pf
+        val key = bufn_get32(rows, 9 * i)
     in
-        sorted_order_key(x, bufn_get32(rows, 9 * i))
+        (* a word below 0 is no scalar: every key lies after it *)
+        if key >= 0 then sorted_order_key(x, key) else SortedAfter()
     end
 in
     bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, n, cp, 0, n)

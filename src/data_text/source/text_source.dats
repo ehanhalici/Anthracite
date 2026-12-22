@@ -25,7 +25,7 @@ fun find_byte{n,p:nat} .<n>. (
 ):<1> [q:int | p <= q; q <= p + n] int(q) =
     if n = 0 then
         p
-    else if ieq(buf_peek(b, p), ch) then
+    else if buf_peek(b, p) = ch then
         p
     else
         find_byte(n - 1, b, e - (n - 1), e, ch)
@@ -45,7 +45,7 @@ fun skip_blank{n,p:nat} .<n>. (
     else let
         val c = buf_peek(b, p)
     in
-        if ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) then
+        if c = 32 orelse c = 9 orelse c = 13 then
             skip_blank(n - 1, b, e - (n - 1), e)
         else
             p
@@ -70,13 +70,20 @@ fn hex_digit{c:int}(c: int(c)):<> [d:int | ~1 <= d; d <= 15] int(d) =
     else
         ~1
 
+(* What a run of n characters after the value v can give when n is at most 2: v itself, v and one
+   digit, v and two digits; none of them reaches the bound that gives ~1. *)
+stadef HEX_SHORT(n:int,v:int,r:int) =
+    (n != 0 || r == v)
+        && (n != 1 || v > 134217727 || (0 <= r && r <= 16 * v + 15))
+        && (n != 2 || v > 8388607 || (0 <= r && r <= 256 * v + 255))
+
 fun hex_run{n,p,v:nat} .<n>. (
     n: int(n),
     b: !Buf,
     p: int(p),
     e: int(p + n),
     value: int(v)
-):<1> [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
+):<1> [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r; HEX_SHORT(n,v,r)] int(r), int(q)) =
     if n = 0 then
         @(value, p)
     else let
@@ -93,7 +100,7 @@ fun hex_run{n,p,v:nat} .<n>. (
 implement text_hex_span(b, p, endpos) = hex_run(endpos - p, b, p, endpos, 0)
 
 fn token_delimiter(c: [v:int | ~1 <= v; v < 256] int(v)):<1> bool =
-    ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) orelse ieq(c, 35) orelse ieq(c, 59)
+    c = 32 orelse c = 9 orelse c = 13 orelse c = 35 orelse c = 59
 
 (* The token byte k = q - start is read only while the bytes before it were not NUL, so the scan
    never reads past the token's terminator; it stops at the terminator, at endpos or at a
@@ -105,13 +112,13 @@ fun token_from{len,p,q:nat | p <= q; q <= len} .<len-q>. (
     endpos: int(len),
     token: string
 ):<1> bool = let
-    val t = c_str_byte(token, q - start)
+    val t = cstr_byte(token, q - start)
 in
-    if ieq(t, 0) then
+    if t = 0 then
         q = endpos orelse token_delimiter(buf_peek(b, q))
     else if q >= endpos then
         false
-    else if ine(buf_peek(b, q), t) then
+    else if buf_peek(b, q) <> t then
         false
     else
         token_from(b, start, endpos - ((endpos - q) - 1), endpos, token)
