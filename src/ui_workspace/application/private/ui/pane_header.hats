@@ -20,22 +20,22 @@ in
     app_put_tab_hists(s, tab_hist_sync(hl, ts))
 end
 
-fun app_drop_tab_hist(s: &App_record >> _, idx: int): void = let
+fun app_drop_tab_hist(s: &App_record >> _, idx: TabIx): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_drop(hl, tab_ix(idx)))
+    app_put_tab_hists(s, tab_hist_drop(hl, idx))
 end
 
-fun app_move_tab_hist(s: &App_record >> _, from_i: int, to_i: int): void = let
+fun app_move_tab_hist(s: &App_record >> _, from_i: TabIx, to_i: TabIx): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_move(hl, tab_ix(from_i), tab_ix(to_i)))
+    app_put_tab_hists(s, tab_hist_move(hl, from_i, to_i))
 end
 
-fun app_clone_tab_hist(s: &App_record >> _, idx: int): void = let
+fun app_clone_tab_hist(s: &App_record >> _, idx: TabIx): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_clone(hl, tab_ix(idx)))
+    app_put_tab_hists(s, tab_hist_clone(hl, idx))
 end
 
 fun app_rename_tab_hists(s: &App_record >> _, old_p: !Buf, new_p: !Buf): void = let
@@ -44,7 +44,7 @@ in
     app_put_tab_hists(s, tab_hist_rename_prefix(hl, old_p, new_p))
 end
 
-fun validate_pane_left(s: &App_record >> _, n: int): void = let
+fun validate_pane_left(s: &App_record >> _, n: TabCount): void = let
     val act_ok =
         ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(tab_pane_at(s.tab_pane, s.active), 0)
 in
@@ -56,7 +56,7 @@ in
         ()
 end
 
-fun validate_pane_right(s: &App_record >> _, n: int): void = let
+fun validate_pane_right(s: &App_record >> _, n: TabCount): void = let
     val right_ok =
         ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(tab_pane_at(s.tab_pane, s.righti), 1)
 in
@@ -72,7 +72,7 @@ in
         ()
 end
 
-fun validate_panes_len(s: &App_record >> _, n: int): void = let
+fun validate_panes_len(s: &App_record >> _, n: TabCount): void = let
     val () =
         if buf_len(s.tab_pane) < n then
             sync_tab_pane(s.tab_pane, n)
@@ -129,7 +129,7 @@ in
     save_app_session(pf | s)
 end
 
-fun split_pane_multi(pf: !Ingress | s: &App_record >> _, ti: int): void = let
+fun split_pane_multi(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
     val n = tabs_len(s.tabs)
     val () = tab_pane_init_split(s.tab_pane, n, ti)
     val () = s.split := On
@@ -276,10 +276,10 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     n: int(n),
     cur_x: PenPos,
     ty: PxSum,
-    tb_h: int,
-    doc_top: int,
-    hx: int,
-    hy: int
+    tb_h: ChromeTopH,
+    doc_top: PxSumNat,
+    hx: Px,
+    hy: PxSum
 ): void =
     if i >= n then
         ()
@@ -338,7 +338,7 @@ fun draw_pane_nav_buttons(
     r: !Rend,
     s: &App_record,
     ox: PxSumNat,
-    tab_idx: int
+    tab_idx: TabIx
 ): void = let
     val bw = nav_btn_w(s.hdr_h)
     val asz = nav_arrow_sz(s.hdr_h)
@@ -346,8 +346,8 @@ fun draw_pane_nav_buttons(
     val fx = nav_btn_x_fwd(ox, s.hdr_h)
     val by = arith_add(s.tb_h, 3)
     val bh = arith_sub(s.hdr_h, 6)
-    val can_b = tab_hist_can_back(s.tab_hists, tab_ix(tab_idx))
-    val can_f = tab_hist_can_forward(s.tab_hists, tab_ix(tab_idx))
+    val can_b = tab_hist_can_back(s.tab_hists, tab_idx)
+    val can_f = tab_hist_can_forward(s.tab_hists, tab_idx)
     val hb = in_rect(s.hoverx, s.hovery, bx, by, bw, bh)
     val hf = in_rect(s.hoverx, s.hovery, fx, by, bw, bh)
     val cb =
@@ -449,7 +449,7 @@ fun draw_pane_header(
     ts: !Tabs,
     ox: PxSumNat,
     pw: Px,
-    tab_idx: int,
+    tab_idx: TabIx,
     is_active_pane: Toggle
 ): void = let
     val hy = s.tb_h
@@ -464,7 +464,7 @@ fun draw_pane_header(
     val () = draw_pane_split_button(r, s, ox, pw)
     var pbuf = buf_make(256)
     var rel = buf_make(256)
-    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
+    val () = tabs_get_path(ts, tab_idx, pbuf)
     val () = pane_rel_path(s.vault, pbuf, rel)
     val () = draw_crumb_rel(f, r, s, ox, pw, rel)
     val () = buf_free(pbuf)
@@ -508,7 +508,7 @@ fun doc_title_fits{s,e:nat | s <= e}(
     t: !Buf,
     st: int(s),
     en: int(e),
-    max_w: int,
+    max_w: PxNat,
     tmp: &Buf >> _
 ): bool = let
     val () = doc_title_slice(t, st, en, tmp)
@@ -536,7 +536,7 @@ fun doc_title_word_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n; n <= SZ_MAX
     st: int(s),
     p: int(p),
     n: int(n),
-    max_w: int,
+    max_w: PxNat,
     best: int(b),
     tmp: &Buf >> _
 ): [e:nat | s <= e; e <= n] int(e) =
@@ -561,7 +561,7 @@ fun doc_title_cp_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n; n <= SZ_MAX} 
     st: int(s),
     p: int(p),
     n: int(n),
-    max_w: int,
+    max_w: PxNat,
     best: int(b),
     tmp: &Buf >> _
 ): [e:nat | s <= e; e <= n] int(e) =
@@ -599,7 +599,7 @@ fun doc_title_row_end{s,n:nat | s < n; n <= SZ_MAX}(
     t: !Buf,
     st: int(s),
     n: int(n),
-    max_w: int,
+    max_w: PxNat,
     tmp: &Buf >> _
 ): [e:nat | s < e; e <= n] int(e) = let
     val word = doc_title_word_end(f, r, t, st, st, n, max_w, st, tmp)
@@ -637,7 +637,7 @@ fun doc_title_count{s,n,k:nat | s < n; k <= s; n <= SZ_MAX} .<n-s>. (
     t: !Buf,
     st: int(s),
     n: int(n),
-    max_w: int,
+    max_w: PxNat,
     rows: int(k),
     tmp: &Buf >> _
 ): [c:nat | c > k; c <= k + n - s] int(c) = let
@@ -650,7 +650,7 @@ in
 end
 
 (* Rows the title takes in a column max_w wide; an untitled note keeps one empty row. *)
-fun doc_title_rows(f: !Font, r: !Rend, t: !Buf, max_w: int): TitleRows = let
+fun doc_title_rows(f: !Font, r: !Rend, t: !Buf, max_w: PxNat): TitleRows = let
     val n = buf_len(t)
 in
     if n > 0 then let
@@ -671,8 +671,8 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
     t: !Buf,
     st: int(s),
     n: int(n),
-    max_w: int,
-    x: int,
+    max_w: PxNat,
+    x: TextX,
     y: PenPos,
     row_h: PxSumNat,
     tmp: &Buf >> _
@@ -713,20 +713,20 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
         )
     end
 
-fun resolve_doc_name_step(ts: !Tabs, tab_idx: int, pbuf: !Buf, tbuf: &Buf >> Buf): void = let
+fun resolve_doc_name_step(ts: !Tabs, tab_idx: TabIx, pbuf: !Buf, tbuf: &Buf >> Buf): void = let
     val plen = buf_len(pbuf)
 in
     if igt(plen, 0) then
         base_name_no_md(pbuf, tbuf)
     else (
-        tabs_get_title(ts, tab_ix(tab_idx), tbuf);
+        tabs_get_title(ts, tab_idx, tbuf);
         strip_md_ext(tbuf)
     )
 end
 
-fun resolve_doc_header_name(ts: !Tabs, tab_idx: int, tbuf: &Buf >> Buf): void = let
+fun resolve_doc_header_name(ts: !Tabs, tab_idx: TabIx, tbuf: &Buf >> Buf): void = let
     var pbuf = buf_make(256)
-    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
+    val () = tabs_get_path(ts, tab_idx, pbuf)
     val () = resolve_doc_name_step(ts, tab_idx, pbuf, tbuf)
 in
     buf_free(pbuf)
@@ -737,7 +737,7 @@ fun pane_title_rows(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
-    tab_idx: int,
+    tab_idx: TabIx,
     ox: PxSumNat,
     pw: Px
 ): TitleRows = let
@@ -755,7 +755,7 @@ fun pane_content_top_y{t:nat | t <= PX_SUM_MAX}(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
-    tab_idx: int,
+    tab_idx: TabIx,
     ox: PxSumNat,
     pw: Px,
     doc_top: int(t),
@@ -769,7 +769,7 @@ fun draw_pane_doc_title(
     ts: !Tabs,
     ox: PxSumNat,
     pw: Px,
-    tab_idx: int,
+    tab_idx: TabIx,
     doc_lh: PxNat
 ): void = let
     val doc_top = doc_top_y_of(s)
@@ -850,7 +850,7 @@ fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
     left: int(left),
     k: int(k),
     s: &App_record,
-    wanted_src: int
+    wanted_src: MetaRow
 ): [r:int | ~1 <= r; r < k] int(r) =
     if left = 0 then
         ~1
@@ -868,14 +868,14 @@ fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
 
 fun tree_view_index_of_source(
     s: &App_record,
-    wanted_src: int
+    wanted_src: MetaRow
 ): [r:int | ~1 <= r; r <= TREE_ROWS_MAX] int(r) = let
     val k = tree_visible_count(s)
 in
     tree_view_index_of_source_m(k, k, s, wanted_src)
 end
 
-fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
+fun tree_reveal_focus_row(s: &App_record >> _, src_row: MetaRow): void =
     if ilt(src_row, 0) then
         ()
     else let
@@ -946,7 +946,7 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     i: int(i),
     n: int(n),
     cur_x: PenPos,
-    click_x: int
+    click_x: Px
 ): [e:int | ~1 <= e; e <= n] int(e) =
     if i >= n then
         ~1
@@ -964,10 +964,15 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
             ~1
     end
 
+(* A step in a tab's history: to the note before, or to the one after. *)
+datatype NavWay =
+    | NavBack
+    | NavForward
+
 fun run_nav_step(
     s: &App_record >> _,
-    idx: int,
-    dir: int,
+    idx: TabIx,
+    way: NavWay,
     cp: !Buf,
     csc: DocY,
     cc: Nat,
@@ -976,18 +981,14 @@ fun run_nav_step(
     nc: &Nat >> _
 ): bool = let
     val hl = app_take_tab_hists(s)
+    val @(hl2, ok) = (
+        case+ way of
+        | NavBack() => tab_hist_back(hl, idx, cp, csc, cc, np, nsc, nc)
+        | NavForward() => tab_hist_forward(hl, idx, cp, csc, cc, np, nsc, nc)
+    ): @(TabHistList, bool)
+    val () = app_put_tab_hists(s, hl2)
 in
-    if ilt(dir, 0) then let
-        val @(hl2, ok) = tab_hist_back(hl, tab_ix(idx), cp, csc, cc, np, nsc, nc)
-        val () = app_put_tab_hists(s, hl2)
-    in
-        ok
-    end else let
-        val @(hl2, ok) = tab_hist_forward(hl, tab_ix(idx), cp, csc, cc, np, nsc, nc)
-        val () = app_put_tab_hists(s, hl2)
-    in
-        ok
-    end
+    ok
 end
 
 (* The history step's note np opened in tab idx at its scroll and caret (nothing for an
@@ -995,33 +996,41 @@ end
 fun nav_open(
     pf: !Ingress | notice: &Buf >> _,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     np: Buf,
     nsc: DocY,
     nc: Nat
 ): Tabs =
     if igt(buf_len(np), 0) then let
         val ts2 = app_open_note_at(pf | notice, ts, idx, np)
-        val ts3 = tabs_set_scroll(ts2, tab_ix(idx), nsc)
+        val ts3 = tabs_set_scroll(ts2, idx, nsc)
     in
-        tabs_set_caret(ts3, tab_ix(idx), nc)
+        tabs_set_caret(ts3, idx, nc)
     end else
         (buf_free(np); ts)
 
-fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: int): Tabs = let
-    val idx =
-        if ieq(pane, 1) andalso is_on(s.split) then
-            s.righti
-        else
-            s.active
+(* The tab a pane shows; without a split the left one's stands for both. *)
+fun pane_tab_ix(s: &App_record, pane: int): TabIx =
+    if ieq(pane, 1) andalso is_on(s.split) then
+        tab_ix(s.righti)
+    else
+        tab_ix(s.active)
+
+fun tabs_nav_step(
+    pf: !Ingress | s: &App_record >> _,
+    ts: Tabs,
+    pane: PaneIx,
+    way: NavWay
+): Tabs = let
+    val idx = pane_tab_ix(s, pane)
     var cp = buf_make(256)
     var np = buf_make(256)
-    val () = tabs_get_path(ts, tab_ix(idx), cp)
-    val csc = tabs_get_scroll(ts, tab_ix(idx))
-    val cc = tabs_caret(ts, tab_ix(idx))
+    val () = tabs_get_path(ts, idx, cp)
+    val csc = tabs_get_scroll(ts, idx)
+    val cc = tabs_caret(ts, idx)
     var nsc: DocY = 0LL
     var nc: Nat = 0
-    val ok = run_nav_step(s, idx, dir, cp, csc, cc, np, nsc, nc)
+    val ok = run_nav_step(s, idx, way, cp, csc, cc, np, nsc, nc)
     val () = buf_free(cp)
 in
     if ok then
@@ -1049,7 +1058,7 @@ fun click_crumb_rel(
     s: &App_record >> _,
     pane_ox: PxSumNat,
     pw: Px,
-    click_x: int,
+    click_x: Px,
     rel: !Buf,
     rel_file: !Buf
 ): void = let
@@ -1081,12 +1090,12 @@ fun handle_crumb_click(
     ts: !Tabs,
     pane_ox: PxSumNat,
     pw: Px,
-    tab_idx: int,
-    click_x: int
+    tab_idx: TabIx,
+    click_x: Px
 ): void = let
     var pbuf = buf_make(256)
     var rel = buf_make(256)
-    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
+    val () = tabs_get_path(ts, tab_idx, pbuf)
     var rel_file = buf_make(256)
     val () = pane_rel_path(s.vault, pbuf, rel)
     val () = pane_rel_file(s.vault, pbuf, rel_file)
@@ -1102,8 +1111,8 @@ fun handle_pane_header_click(
     r: !Rend,
     s: &App_record >> _,
     ts: Tabs,
-    pane: int,
-    x: int,
+    pane: PaneIx,
+    x: Px,
     pane_ox: PxSumNat,
     pw: Px
 ): Tabs = let
@@ -1114,16 +1123,12 @@ fun handle_pane_header_click(
     val fx = nav_btn_x_fwd(pane_ox, s.hdr_h)
     val sbx = split_btn_x(pane_ox, pw, s.hdr_h)
     val sbw = split_btn_w(s.hdr_h)
-    val tab_idx =
-        if ieq(pane, 1) andalso is_on(s.split) then
-            s.righti
-        else
-            s.active
+    val tab_idx = pane_tab_ix(s, pane)
 in
     if ige(x, bx) andalso ilt(x, arith_add(bx, bw)) then
-        tabs_nav_step(pf | s, ts, pane, ~1)
+        tabs_nav_step(pf | s, ts, pane, NavBack)
     else if ige(x, fx) andalso ilt(x, arith_add(fx, bw)) then
-        tabs_nav_step(pf | s, ts, pane, 1)
+        tabs_nav_step(pf | s, ts, pane, NavForward)
     else if ige(x, sbx) andalso ilt(x, arith_add(sbx, sbw)) then
         (toggle_split_pane(pf | s); ts)
     else (

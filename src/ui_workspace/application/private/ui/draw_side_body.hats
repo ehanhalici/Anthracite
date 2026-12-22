@@ -148,7 +148,7 @@ fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
 in
 end
 
-fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: int): void = let
+fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val th = s.tb_h
     val () = rend_rect(r, 0, 0, w, th, col_bar())
     val () = ui_divider(r, 0, arith_sub(th, 1), w, Horizontal)
@@ -247,9 +247,9 @@ fun report_tab_jump(j: TabJump): void =
     | ~TabJumpLineEndBeforeStart(line) =>
         println!("event=tab_jump status=rejected reason=line_end_before_start line=", line)
 
-fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
+fun apply_jump_if(ts: Tabs, act: TabIx, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
     if ige(jline, 0) then let
-        val () = report_tab_jump(tabs_jump_span(ts, tab_ix(act), jline, jcol, jlen, now))
+        val () = report_tab_jump(tabs_jump_span(ts, act, jline, jcol, jlen, now))
     in
         ts
     end else
@@ -296,8 +296,8 @@ fun draw_pane_strip(
     s: &App_record,
     st: TabStrip,
     m: TabStripMemo,
-    act: int,
-    filter: int
+    act: TabIx,
+    filter: PaneFilter
 ): Tabs = let
     val run = tab_strip_run(st, m.scroll)
     val left = run.left
@@ -335,11 +335,20 @@ fun choose_tabrow(
     st_r: TabStrip
 ): Tabs =
     if is_on(s.split) then let
-        val ts_l = draw_pane_strip(f, r, ts, s, st_l, s.strip_l, s.active, 0)
+        val ts_l = draw_pane_strip(f, r, ts, s, st_l, s.strip_l, tab_ix(s.active), 0)
     in
-        draw_pane_strip(f, r, ts_l, s, st_r, s.strip_r, s.righti, 1)
+        draw_pane_strip(f, r, ts_l, s, st_r, s.strip_r, tab_ix(s.righti), 1)
     end else
-        draw_pane_strip(f, r, ts, s, st_l, s.strip_l, pane_of(s.focus, s.active, s.righti), ~1)
+        draw_pane_strip(
+            f,
+            r,
+            ts,
+            s,
+            st_l,
+            s.strip_l,
+            tab_ix(pane_of(s.focus, s.active, s.righti)),
+            ~1
+        )
 
 fun draw_pane_scroll_hover(s: &App_record, ox: PxSumNat, pw: Px): bool =
     ige(s.hoverx, arith_sub(arith_add(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
@@ -363,12 +372,13 @@ fun draw_editor_right_pane(
 ): Tabs =
     if is_on(s.split) then let
         val () = font_set_px(f, s.fontpx)
-        val () = draw_pane_header(f, r, s, ts, mid, rw, s.righti, s.focus)
+        val shown = tab_ix(s.righti)
+        val () = draw_pane_header(f, r, s, ts, mid, rw, shown, s.focus)
         val () = font_set_px(f, s.doc_fontpx)
         val doc_lh = font_line_h(f)
-        val doc_oy = pane_content_top_y(f, r, ts, s.righti, mid, rw, doc_top_y_of(s), doc_lh)
+        val doc_oy = pane_content_top_y(f, r, ts, shown, mid, rw, doc_top_y_of(s), doc_lh)
         val doc_ph = pane_body_h(h, doc_oy)
-        val () = draw_pane_doc_title(f, r, s, ts, mid, rw, s.righti, doc_lh)
+        val () = draw_pane_doc_title(f, r, s, ts, mid, rw, shown, doc_lh)
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
         val r_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 1)
         val r_hy = pane_hover_y(s, mid, rw)
@@ -377,7 +387,7 @@ fun draw_editor_right_pane(
             f,
             r,
             ts,
-            s.righti,
+            shown,
             mid,
             doc_oy,
             rw,
@@ -410,14 +420,15 @@ fun draw_editor_left_pane(
 ): Tabs = let
     val active_left = toggle_of(not(is_on(s.split)) orelse is_off(s.focus))
     val () = font_set_px(f, s.fontpx)
-    val () = draw_pane_header(f, r, s, ts2, ox, half, s.active, active_left)
+    val shown = tab_ix(s.active)
+    val () = draw_pane_header(f, r, s, ts2, ox, half, shown, active_left)
     val () = font_set_px(f, s.doc_fontpx)
     val doc_lh = font_line_h(f)
-    val doc_oy = pane_content_top_y(f, r, ts2, s.active, ox, half, doc_top_y_of(s), doc_lh)
+    val doc_oy = pane_content_top_y(f, r, ts2, shown, ox, half, doc_top_y_of(s), doc_lh)
     val doc_ph = pane_body_h(h, doc_oy)
     val () = s.doc_top_y := doc_oy
     val () = s.doc_vh := doc_ph
-    val () = draw_pane_doc_title(f, r, s, ts2, ox, half, s.active, doc_lh)
+    val () = draw_pane_doc_title(f, r, s, ts2, ox, half, shown, doc_lh)
     val l_hov = draw_pane_scroll_hover(s, ox, half)
     val l_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 0)
     val l_hy = pane_hover_y(s, ox, half)
@@ -426,7 +437,7 @@ fun draw_editor_left_pane(
         f,
         r,
         ts2,
-        s.active,
+        shown,
         ox,
         doc_oy,
         half,
@@ -448,7 +459,7 @@ in
 end
 
 fun search_jump_match_len(s: &App_record): int = let
-    val r = s.selected_search_row
+    val r = tab_ix(s.selected_search_row)
 in
     if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
         (* a row the table does not hold has no match: its words read as 0 *)
@@ -467,7 +478,7 @@ fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
             0
     val ts = apply_jump_if(
         ts0,
-        pane_of(s.focus, s.active, s.righti),
+        tab_ix(pane_of(s.focus, s.active, s.righti)),
         s.jump_line,
         s.jump_col,
         mlen,

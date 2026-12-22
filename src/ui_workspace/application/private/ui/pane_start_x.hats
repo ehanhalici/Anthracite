@@ -3,7 +3,7 @@ fun pane_count_in{n,l:nat | l <= n; l <= SZ_MAX}{i,a:nat | i <= l; a <= i} .<l-i
     tp: !BufN(n),
     l: int(l),
     i: int(i),
-    pane: int,
+    pane: PaneIx,
     acc: int(a)
 ): [c:nat | c <= l] int(c) =
     if i >= l then
@@ -22,7 +22,7 @@ fun pane_count_in{n,l:nat | l <= n; l <= SZ_MAX}{i,a:nat | i <= l; a <= i} .<l-i
             ): [c:nat | c <= i + 1] int(c)
         )
 
-fun tab_pane_count(tp: &Buf >> _, pane: int): [c:nat] int(c) = let
+fun tab_pane_count(tp: &Buf >> _, pane: PaneIx): [c:nat] int(c) = let
     val () = buf_index_var(tp)
     val l = bufn_len(tp)
     val r = pane_count_in(tp, l, 0, pane, 0)
@@ -35,7 +35,7 @@ fun pane_last_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     tp: !BufN(n),
     l: int(l),
     i: int(i),
-    pane: int,
+    pane: PaneIx,
     best: [b:int | ~1 <= b; b < l] int(b)
 ): [r:int | ~1 <= r; r < l] int(r) =
     if i >= l then
@@ -49,7 +49,7 @@ fun pane_last_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
             (if ieq(bufn_get(tp, i), pane) then i else best): [b:int | ~1 <= b; b < l] int(b)
         )
 
-fun tab_pane_find_last(tp: &Buf >> _, pane: int): [r:int | ~1 <= r] int(r) = let
+fun tab_pane_find_last(tp: &Buf >> _, pane: PaneIx): [r:int | ~1 <= r] int(r) = let
     val () = buf_index_var(tp)
     val l = bufn_len(tp)
     val r = pane_last_in(tp, l, 0, pane, ~1)
@@ -72,7 +72,7 @@ in
         ()
 end
 
-fun transfer_dragged_tab_pane(s: &App_record >> _, target_pane: int): void = let
+fun transfer_dragged_tab_pane(s: &App_record >> _, target_pane: PaneIx): void = let
     val ti = s.dragi
     val () = tab_pane_put(s.tab_pane, ti, target_pane)
     val () = s.focus := toggle_of(ieq(target_pane, 1))
@@ -98,13 +98,13 @@ in
     )
 end
 
-fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: int, w: PxPos): void =
+fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w: PxPos): void =
     if not(ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs))) then
         ()
     else let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
-        val p0 = tab_pane_at(s.tab_pane, s.dragi)
+        val p0 = pane_ix(tab_pane_at(s.tab_pane, s.dragi))
         val want_p =
             if is_on(s.split) then
                 (if ige(x, mid) then 1 else 0)
@@ -117,8 +117,8 @@ fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: int, w: PxP
                 transfer_dragged_tab_pane(s, want_p)
             else
                 ()
-        val p = tab_pane_at(s.tab_pane, s.dragi)
-        val flt = if is_on(s.split) then p else ~1
+        val p = pane_ix(tab_pane_at(s.tab_pane, s.dragi))
+        val flt = (if is_on(s.split) then p else ~1): PaneFilter
         val total = tabs_len(s.tabs)
         val @(st, _) = pane_strip(s, w, mid, p, total)
         val run = tab_strip_run(st, (strip_memo(s, p)).scroll)
@@ -157,7 +157,7 @@ fun motion_editor_drag(
         else
             sidew
     ): PxSumNat
-    val idx = pane_of(s.focus, s.active, s.righti)
+    val idx = tab_ix(pane_of(s.focus, s.active, s.righti))
     val lh = font_line_h(f)
     val doc_top = doc_top_y_of(s)
     val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
@@ -165,7 +165,7 @@ fun motion_editor_drag(
     var hiti: int = 0
     val embedded = cache_embed_selection_active(s.cache)
     val moved = ige(px_apart(x, s.downx), 5) orelse ige(px_apart(y, s.downy), 5)
-    val rel_y = arith_sub(y, arith_sub(doc_oy, px_nat_of_any(s.tb_h)))
+    val rel_y = arith_sub(y, arith_sub(doc_oy, s.tb_h))
     val selected =
         if embedded andalso moved then
             tabs_embed_select(
@@ -374,7 +374,7 @@ implement app_motion_changes(a, ev) =
     | EvSelLost() => false
     | EvSignalExit() => false
 
-fun on_up_move_to_right(pf: !Ingress | s: &App_record >> _, ti: int): void = let
+fun on_up_move_to_right(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
     val n = tabs_len(s.tabs)
     val () = tab_pane_put(s.tab_pane, ti, 1)
     val () = s.righti := ti
@@ -400,7 +400,7 @@ in
     save_app_session(pf | s)
 end
 
-fun on_up_move_to_left(pf: !Ingress | s: &App_record >> _, ti: int): void = let
+fun on_up_move_to_left(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
     val n = tabs_len(s.tabs)
     val () = tab_pane_put(s.tab_pane, ti, 0)
     val () = s.active := ti
@@ -430,7 +430,12 @@ datatype TabDrop =
     | DropLeft
     | DropElsewhere
 
-fun apply_tab_drop(pf: !Ingress | s: &App_record >> _, tab: int, count: int, drop: TabDrop): void =
+fun apply_tab_drop(
+    pf: !Ingress | s: &App_record >> _,
+    tab: TabIx,
+    count: TabCount,
+    drop: TabDrop
+): void =
     if ige(tab, 0) andalso ilt(tab, count) then let
         val pane = tab_pane_at(s.tab_pane, tab)
     in
@@ -454,10 +459,10 @@ fun apply_tab_drop(pf: !Ingress | s: &App_record >> _, tab: int, count: int, dro
     end else
         ()
 
-fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: PxPos, x: int, y: int): void = let
+fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px, y: Px): void = let
     val sidew = side_open_w(s)
     val mid = pane_mid(sidew, w)
-    val ti = s.dragi
+    val ti = tab_ix(s.dragi)
     val n = tabs_len(s.tabs)
     val drop_x = if ige(x, 0) then x else s.hoverx
     val drop_y = if ige(y, 0) then y else s.hovery
@@ -482,12 +487,6 @@ in
         ): TabDrop
     )
 end
-
-fun report_move_failure(rn: int, src: !Buf): void =
-    if ieq(rn, 0) then
-        ()
-    else
-        report_failure("tree_move", buffer_c_string(src))
 
 fun drag_buf_eq(a: !Buf, b: !Buf): bool = let
     val la = buf_len(a)
@@ -548,7 +547,7 @@ in
             s.treedirty := On;
             s.search_catalog_ready := false
         end
-    | ~EffectFailed(_) => report_move_failure(~1, srcp)
+    | ~EffectFailed(_) => report_failure("tree_move", buffer_c_string(srcp))
 end
 
 fun try_finish_move(
@@ -569,7 +568,7 @@ fun move_dragged_file_to_dir(pf: !Ingress | s: &App_record >> _, dstp: !Buf): vo
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
     var name = buf_make(MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES)
     var final = buf_make(MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
+    val () = row_path(s.tree, s.tmeta, tab_ix(s.dragi), srcp)
     val () = base_name(srcp, name)
     val () = child_path(dstp, name, final)
     val () = try_finish_move(pf | s, dstp, srcp, final)
@@ -579,9 +578,9 @@ in
     buf_free(final)
 end
 
-fun open_dropped_file_in_pane(pf: !Ingress | s: &App_record >> _, target_pane: int): void = let
+fun open_dropped_file_in_pane(pf: !Ingress | s: &App_record >> _, target_pane: PaneIx): void = let
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
+    val () = row_path(s.tree, s.tmeta, tab_ix(s.dragi), srcp)
     val ex = tabs_find_path(s.tabs, srcp)
 in
     if ige(ex, 0) then (
@@ -623,13 +622,13 @@ fun move_dragged_sidebar_buf(
     else
         ()
 
-fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: DragPos, w: PxPos): void =
+fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
     in
         if ige(x, sidew) then (
-            if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then
+            if is_dir_mark(meta_dir(s.tmeta, tab_ix(s.dragi)), DirNo) then
                 open_dropped_file_in_pane(
                     pf | s,
                     if is_on(s.split) andalso ige(x, mid) then
@@ -662,7 +661,7 @@ fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos): void = 
     val () = s.click_ctrl := Off
 in
     if clicked_no_drag andalso can_nav then let
-        val idx = pane_of(s.focus, s.active, s.righti)
+        val idx = tab_ix(pane_of(s.focus, s.active, s.righti))
         val origin_pane =
             if is_on(s.split) andalso is_on(s.focus) then
                 1
@@ -674,21 +673,22 @@ in
         val ts0 = s.tabs
         val () = s.tabs := TNil()
         (* what opens is found from the caret: it goes to the start of what was pressed *)
-        val ts1 = tabs_set_caret(ts0, tab_ix(idx), tab_ix(s.press_on.at))
+        val ts1 = tabs_set_caret(ts0, idx, tab_ix(s.press_on.at))
         val ts2 = app_wiki_go(pf | s, ts1, idx, use_new, target_act)
         val () = cache_clear_embed_selection(s.cache)
         val ph = s.tabs
         val () = s.tabs := ts2
         val () = tabs_free(ph)
         val cur_len = tabs_len(s.tabs)
+        val target = tab_ix(target_act)
         val () =
-            if ige(target_act, 0) then (
+            if ige(target, 0) then (
                 s.editor_focused := Off;
                 s.last_click_ns := 0LL;
                 s.last_click_pos := ~1;
-                editor_wiki_focus_act(s, cur_len, target_act);
-                assign_new_tab_pane(s, origin_pane, old_len, cur_len, target_act);
-                editor_wiki_focus_act(s, cur_len, target_act);
+                editor_wiki_focus_act(s, cur_len, target);
+                assign_new_tab_pane(s, origin_pane, old_len, cur_len, target);
+                editor_wiki_focus_act(s, cur_len, target);
                 s.cursor_pane := (
                     if is_on(s.split) andalso is_on(s.focus) then
                         1

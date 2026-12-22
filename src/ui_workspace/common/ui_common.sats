@@ -52,6 +52,11 @@ fun base_name(path: !Buf, dst: &Buf >> Buf):<1> void
 fun base_name_no_md(path: !Buf, dst: &Buf >> Buf):<1> void
 fun dirname_of(path: !Buf, dst: &Buf >> Buf):<1> void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
+
+(* A row of a metadata table, or ~1 when a caller has none. The table's end is tested where the row
+   is read (meta_words): a row at or past it is not found. *)
+typedef MetaRow = [r:int | ~1 <= r] int(r)
+
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf):<1> void
 fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<> bool
 fun texture_is_valid(t: uint):<> bool

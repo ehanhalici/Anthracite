@@ -23,9 +23,8 @@ in
         ()
 end
 
-fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
+fun tab_pane_del_at(b: &Buf >> _, t: TabIx): void = let
     val n = buf_len(b)
-    val t = tab_ix(ti)
 in
     if t < 0 then
         ()
@@ -40,7 +39,7 @@ in
     end
 end
 
-fun down_menu_close(pf: !Ingress | s: &App_record >> _, ts2: !Tabs, ti: int): void = let
+fun down_menu_close(pf: !Ingress | s: &App_record >> _, ts2: !Tabs, ti: TabIx): void = let
     val () = tab_pane_del_at(s.tab_pane, ti)
     val () = app_drop_tab_hist(s, ti)
     val n = tabs_len(ts2)
@@ -62,7 +61,7 @@ end
 fun close_clicked_tab_step(
     pf: !Ingress | s: &App_record >> _,
     ts0: Tabs,
-    ti: int,
+    ti: TabIx,
     close: Toggle
 ): Tabs = let
     val () =
@@ -81,7 +80,7 @@ in
     ts2
 end
 
-fun down_select_tree_row(s: &App_record >> _, row: int, valid_row: Toggle): void = let
+fun down_select_tree_row(s: &App_record >> _, row: TreeSource, valid_row: Toggle): void = let
     val () = s.sel := (if is_on(valid_row) then row else ~1)
     val () = s.drag := DragNone
     val () = s.tree_drag_pending := valid_row
@@ -96,7 +95,7 @@ in
     s.dragi := ~1
 end
 
-fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: int): Tabs = let
+fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: Nat): Tabs = let
     val pane = tab_pane_at(s.tab_pane, existing)
     val () =
         if ieq(pane, 1) then (
@@ -131,7 +130,7 @@ end
 
 fun push_replaced_step(
     s: &App_record >> _,
-    target: int,
+    target: Nat,
     old_p: !Buf,
     old_sc: DocY,
     old_c: Nat,
@@ -144,7 +143,7 @@ in
     if changed then let
         val hl = app_take_tab_hists(s)
     in
-        app_put_tab_hists(s, tab_hist_push(hl, tab_ix(target), old_p, old_sc, old_c, new_p, 0LL, 0))
+        app_put_tab_hists(s, tab_hist_push(hl, target, old_p, old_sc, old_c, new_p, 0LL, 0))
     end else
         ()
 end
@@ -167,7 +166,7 @@ fun push_replaced_history{k:int | ~1 <= k}(
     end else
         ()
 
-fun preview_focus_pane(s: &App_record >> _, act: int): void = let
+fun preview_focus_pane(s: &App_record >> _, act: TabIx): void = let
     val pane = tab_pane_at(s.tab_pane, act)
     val () =
         if ieq(pane, 1) then
@@ -194,7 +193,7 @@ fun capture_old_preview{k:int | ~1 <= k}(
     end else
         buffer_clear(old_p)
 
-fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act: int): void = let
+fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act: TabIx): void = let
     val () = app_sync_tab_hists(s, res)
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, tabs_len(res))
@@ -283,7 +282,12 @@ in
 end
 
 (* A file row clicked: with ctrl in a new tab, else in the tab it is open in or the active one. *)
-fun tree_open_file(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, mods: Mods): Tabs = let
+fun tree_open_file(
+    pf: !Ingress | s: &App_record >> _,
+    ts: Tabs,
+    row: TreeSource,
+    mods: Mods
+): Tabs = let
     var cur = buf_make(TREE_OPEN_FILE_CUR_INITIAL_BYTES)
     val () = row_path(s.tree, s.tmeta, row, cur)
 in
@@ -292,7 +296,7 @@ in
     else let
         val existing = tabs_find_path(ts, cur)
     in
-        if ige(existing, 0) then let
+        if existing >= 0 then let
             val () = buf_free(cur)
         in
             tree_open_existing(pf | s, ts, existing)
@@ -305,7 +309,7 @@ fun handle_tree_click(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
     mods: Mods,
-    x: int,
+    x: Px,
     y: DragPos
 ): Tabs = let
     val () = s.editor_focused := Off
@@ -388,7 +392,7 @@ fun handle_files_click(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
     mods: Mods,
-    x: int,
+    x: Px,
     y: DragPos
 ): Tabs = let
     val top_y = tree_top_y_of(s)

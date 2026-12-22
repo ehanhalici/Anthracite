@@ -16,7 +16,7 @@ in
     save_app_session(pf | s)
 end
 
-fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: PxPos, x: int): void = let
+fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px): void = let
     val bw = s.btnw
     val x1 = topbar_btn_x(0)
     val x2 = topbar_btn_x(1)
@@ -36,7 +36,7 @@ in
         ()
 end
 
-fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): void = let
+fun editor_wiki_focus_act(s: &App_record >> _, cur_len: TabCount, target_act: TabIx): void = let
     val () = s.flash_until_ns := s.now + UI_NAVIGATION_FLASH_NS
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, cur_len)
@@ -85,12 +85,12 @@ fun editor_click_hit(
     s: &App_record >> _,
     ts: Tabs,
     mods: Mods,
-    x: int,
-    y: int,
+    x: Px,
+    y: Px,
     ox: PxSumNat,
     oy: WindowY,
     half: Px,
-    idx2: int,
+    idx2: TabIx,
     editor: Toggle
 ): Tabs = let
     val keep = mods.shift
@@ -130,7 +130,7 @@ end
 fun app_wiki_go(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     new_tab: Toggle,
     target_act: &int >> _
 ): Tabs =
@@ -140,10 +140,10 @@ fun app_wiki_go(
 
 fun assign_new_tab_pane(
     s: &App_record >> _,
-    origin_pane: int,
-    old_len: int,
-    cur_len: int,
-    target_act: int
+    origin_pane: PaneIx,
+    old_len: TabCount,
+    cur_len: TabCount,
+    target_act: TabIx
 ): void =
     if igt(cur_len, old_len) andalso ige(target_act, old_len) then
         tab_pane_put(s.tab_pane, target_act, origin_pane)
@@ -154,7 +154,7 @@ fun assign_new_tab_pane(
 fun editor_post_click(
     s: &App_record >> _,
     ts4: Tabs,
-    idx: int,
+    idx: TabIx,
     imgdel: Toggle,
     clear: Toggle
 ): Tabs = let
@@ -179,31 +179,18 @@ fun is_zone_topbar(z: DownZone): bool =
     | DownSidebar() => false
     | DownEditor() => false
 
-(* A stored pixel size as the natural number it is: (clamp: a height below 0 or past PX_MAX, 2^24
-   pixels, is no height the window has; the plain value passes unchanged inside). *)
-fun px_nat_of_any(v: int): PxNat = let
-    val wide = llint_of_any_int(v)
-in
-    if wide < 0LL then
-        0
-    else if wide > 16777216LL then
-        PX_MAX_VALUE
-    else
-        int_of_llint(wide)
-end
-
 fun begin_embedded_selection(
     s: &App_record >> _,
     f: !Font,
     r: !Rend,
     tabs: !Tabs,
-    index: int,
+    index: TabIx,
     hit: DownHit,
     ox: PxSumNat,
     oy: WindowY,
     width: Px
 ): void = let
-    val rel_y = arith_sub(hit.y, arith_sub(oy, px_nat_of_any(s.tb_h)))
+    val rel_y = arith_sub(hit.y, arith_sub(oy, s.tb_h))
     val selected = tabs_embed_select(
         f,
         r,
@@ -231,10 +218,10 @@ end
 
 fun record_single_click(
     s: &App_record >> _,
-    idx: int,
+    idx: TabIx,
     x: DragPos,
     y: DragPos,
-    pos: int,
+    pos: TabIx,
     now: Instant
 ): void = let
     val () = s.last_click_ns := now
@@ -245,16 +232,16 @@ fun record_single_click(
 in
 end
 
-fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: int, cur_pos: int): Tabs = let
+fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: TabIx, cur_pos: Nat): Tabs = let
     val target_pos =
         if ige(s.last_click_pos, 0) then
             s.last_click_pos
         else
             cur_pos
-    val ts1 = tabs_select_word_at(ts, tab_ix(idx), tab_ix(target_pos))
+    val ts1 = tabs_select_word_at(ts, idx, tab_ix(target_pos))
     val ts2 = (
-        if ieq(tabs_caret(ts1, tab_ix(idx)), tabs_anchor(ts1, tab_ix(idx))) then
-            tabs_select_word_at(ts1, tab_ix(idx), tab_ix(cur_pos))
+        if ieq(tabs_caret(ts1, idx), tabs_anchor(ts1, idx)) then
+            tabs_select_word_at(ts1, idx, cur_pos)
         else
             ts1
     ): Tabs
@@ -270,12 +257,12 @@ end
 fun apply_editor_double_click(
     s: &App_record >> _,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     x: DragPos,
     y: DragPos
 ): Tabs = let
     val now = s.now
-    val cur_pos = tabs_caret(ts, tab_ix(idx))
+    val cur_pos = tabs_caret(ts, idx)
     val is_dbl =
         ieq(idx, s.last_click_tab)
             andalso click_is_double(
@@ -303,7 +290,7 @@ fun handle_editor_normal_click(
     r: !Rend,
     ts: Tabs,
     hit: DownHit,
-    idx: int,
+    idx: TabIx,
     ox: PxSumNat,
     oy: WindowY,
     half: Px,
@@ -319,7 +306,7 @@ fun handle_editor_normal_click(
         ) else
             ()
     val keep = hit.mods.shift
-    val idx2 = pane_of(s.focus, s.active, s.righti)
+    val idx2 = tab_ix(pane_of(s.focus, s.active, s.righti))
     val ts4 = editor_click_hit(pf | f, r, s, ts, hit.mods, hit.x, hit.y, ox, oy, half, idx2, editor)
     val () =
         if is_on(editor) andalso point_is_embed(s.press_on) then
@@ -337,8 +324,8 @@ end
 fun begin_editor_body_click(
     s: &App_record >> _,
     ts: !Tabs,
-    idx2: int,
-    pane: int,
+    idx2: TabIx,
+    pane: PaneIx,
     doc_oy: WindowY,
     doc_lh: PxSumNat,
     hit: DownHit
@@ -350,7 +337,7 @@ fun begin_editor_body_click(
     val () = s.editor_focused := On
     val () = s.cursor_pane := pane
 in
-    tabs_sync_cursor_focus(ts, true, tab_ix(idx2))
+    tabs_sync_cursor_focus(ts, true, idx2)
 end
 
 (* A left press (it opens, ticks or selects) or a right one (the menu) on the page itself. *)
@@ -365,10 +352,10 @@ fun handle_editor_body_click(
     r: !Rend,
     ts: Tabs,
     hit: DownHit,
-    idx: int,
+    idx: TabIx,
     ox: PxSumNat,
     half: Px,
-    pane: int,
+    pane: PaneIx,
     is_left: Toggle,
     is_pan: Toggle,
     imgdel: Toggle,
@@ -380,7 +367,7 @@ fun handle_editor_body_click(
         f,
         r,
         ts,
-        pane_of(s.focus, s.active, s.righti),
+        tab_ix(pane_of(s.focus, s.active, s.righti)),
         ox,
         half,
         doc_top_y_of(s),
@@ -392,7 +379,7 @@ fun handle_editor_body_click(
             andalso ige(hit.y, doc_oy)
             andalso ige(hit.x, arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH))
             andalso doc_pane_total_h(s, pane) > llint_of_any_int(s.doc_vh)
-    val idx2 = pane_of(s.focus, s.active, s.righti)
+    val idx2 = tab_ix(pane_of(s.focus, s.active, s.righti))
 in
     if is_on(is_left) andalso ilt(hit.y, doc_oy) then
         (s.editor_focused := Off; ts)
@@ -453,7 +440,7 @@ fun handle_editor_click(
     ts: Tabs,
     w: PxPos,
     hit: DownHit,
-    idx: int,
+    idx: TabIx,
     imgdel: Toggle,
     clear: Toggle
 ): Tabs = let
@@ -505,7 +492,7 @@ in
         )
 end
 
-fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: Px, ti: int, pane: int): void = let
+fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: Px, ti: TabIx, pane: PaneIx): void = let
     val () = s.drag := DragNone
     val () = s.dragi := ti
     val () = s.downx := x
@@ -525,8 +512,8 @@ fun handle_down_tab_bar_selection{n:nat}(
     pf: !Ingress | s: &App_record >> _,
     ts: !TabList(n),
     hit: DownHit,
-    tab_x0: int,
-    bx: int,
+    tab_x0: PxNat,
+    bx: TopbarX,
     w: PxPos,
     ti: &intGte(~1) >> _,
     close: &bool >> _
@@ -534,7 +521,7 @@ fun handle_down_tab_bar_selection{n:nat}(
     val onbar = is_zone_topbar(hit.zone)
     val mid = pane_mid(side_open_w(s), w)
     val pane = strip_pane_at(s, mid, hit.x)
-    val filter = (if is_on(s.split) then pane else ~1)
+    val filter = (if is_on(s.split) then pane else ~1): PaneFilter
     val ntabs = tabs_len(ts)
     (* the arrows of a strip that overflows were taken by the press (press_strip_arrows) *)
     val () =

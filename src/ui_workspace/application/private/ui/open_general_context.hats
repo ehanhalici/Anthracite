@@ -94,7 +94,7 @@ fun on_down_tabs(
     val mode_bx = topbar_mode_btn_x(w, s.modew)
     val () = handle_down_tab_bar_selection(pf | s, ts0, hit, tx0, mode_bx, w, ti, close)
     val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
-    val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, idx, Off, Off)
+    val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, tab_ix(idx), Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts2
@@ -139,7 +139,7 @@ fun press_sidebar_measured(
             open_sort_menu(s, f, r)
         else
             ()
-    val ts1 = handle_editor_click(pf | s, f, r, ts0, w, hit, idx, Off, Off)
+    val ts1 = handle_editor_click(pf | s, f, r, ts0, w, hit, tab_ix(idx), Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts1
@@ -467,7 +467,7 @@ fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int):
     val () = s.tabs := ts2
     val () = tabs_free(ph)
     val () = tab_pane_move(s.tab_pane, from_i, to_i)
-    val () = app_move_tab_hist(s, from_i, to_i)
+    val () = app_move_tab_hist(s, tab_ix(from_i), tab_ix(to_i))
     val () = s.active := reorder_index(s.active, from_i, to_i)
     val () = s.righti := reorder_index(s.righti, from_i, to_i)
     val () = s.dragi := to_i

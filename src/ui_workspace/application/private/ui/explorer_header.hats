@@ -24,7 +24,7 @@ end
 fun explorer_button_y(s: &App_record): PxSum =
     arith_add(s.tb_h, arith_ndiv(arith_sub(s.hdr_h, EXPLORER_BTN_SIZE), 2))
 
-fun explorer_button_has{i:nat | i <= 2}(s: &App_record, i: int(i), x: int, y: int): bool = let
+fun explorer_button_has{i:nat | i <= 2}(s: &App_record, i: int(i), x: Px, y: PxSum): bool = let
     val bx = explorer_button_x(s, i)
     val by = explorer_button_y(s)
 in
@@ -34,7 +34,7 @@ in
         andalso ilt(y, arith_add(by, EXPLORER_BTN_SIZE))
 end
 
-fun explorer_button_at(s: &App_record, x: int, y: int): ExplorerButton =
+fun explorer_button_at(s: &App_record, x: Px, y: PxSum): ExplorerButton =
     if not(is_side_files(s.side)) then
         ExplorerNone
     else if explorer_button_has(s, 0, x, y) then

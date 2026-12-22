@@ -140,7 +140,7 @@ fun link_peek_go(
             val count = tabs_len(s.tabs)
             val () =
                 if ige(target, 0) then
-                    editor_wiki_focus_act(s, count, target)
+                    editor_wiki_focus_act(s, count, tab_ix(target))
                 else
                     ()
         in

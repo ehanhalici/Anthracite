@@ -96,9 +96,9 @@ fun embedded_key_command(s: &App_record >> _, fx: &KeyEffects >> _, cmd: Cmd): C
 
 fun apply_nav_history_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts: Tabs): Tabs =
     if is_cmd(cmd, CMD_NAV_BACK) then
-        tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, ~1)
+        tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, NavBack)
     else if is_cmd(cmd, CMD_NAV_FORWARD) then
-        tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, 1)
+        tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, NavForward)
     else
         ts
 
@@ -260,7 +260,7 @@ fun on_key{n:nat}(
 
 fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: int): void =
     if ige(vi, 0) andalso ilt(vi, s.vcnt) then (
-        case+ path_meta_row(s.vmeta, vi) of
+        case+ path_meta_row(s.vmeta, tab_ix(vi)) of
         | ~Some_vt(row) => let
                 val poff = row.path_off
                 val plen = row.path_len

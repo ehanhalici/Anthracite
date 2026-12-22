@@ -23,7 +23,7 @@ fun link_peek_screen(s: &App_record): bool =
         andalso no_modal_open(s)
 
 (* The point is on the notes: right of the sidebar, below the tab bar and the title. *)
-fun link_peek_over_notes(s: &App_record, x: int, y: int): bool =
+fun link_peek_over_notes(s: &App_record, x: Px, y: PxSum): bool =
     link_peek_screen(s) andalso ige(x, side_open_w(s)) andalso ige(y, s.doc_top_y)
 
 (* A box is shown: the pointer is on the link or the box, or it left them and the box closes
@@ -56,7 +56,7 @@ fun peek_box_drawn(p: LinkPeek): bool =
     | PeekNothing() => false
 
 (* The point is on the box drawn last. *)
-fun peek_on_box(p: LinkPeek, x: int, y: int): bool =
+fun peek_on_box(p: LinkPeek, x: Px, y: PxSum): bool =
     peek_box_drawn(p)
         andalso ige(x, p.box.x)
         andalso ilt(x, arith_add(p.box.x, p.box.w))
@@ -66,7 +66,7 @@ fun peek_on_box(p: LinkPeek, x: int, y: int): bool =
 (* The point is on the link: in its span on the row it was found on. Below the link the band
    reaches the box (whose top is row_hi); with the box above the link, from the box's bottom
    (row_lo) down, so the way from the link to its box never leaves both. *)
-fun peek_on_link(p: LinkPeek, x: int, y: int): bool = let
+fun peek_on_link(p: LinkPeek, x: Px, y: PxSum): bool = let
     val above = peek_box_drawn(p) andalso ilt(p.box.y, p.at_y)
 in
     ige(x, p.left)
@@ -75,7 +75,7 @@ in
         andalso (if above then ige(y, p.row_lo) else ige(y, p.top))
 end
 
-fun peek_keeps(p: LinkPeek, x: int, y: int): bool =
+fun peek_keeps(p: LinkPeek, x: Px, y: PxSum): bool =
     peek_on_link(p, x, y) orelse peek_on_box(p, x, y)
 
 (* When a wait or a closing that begins now ends. *)
@@ -184,7 +184,7 @@ fun app_link_peek_wheel(a: !App, b: Pointer): bool =
 (* ---- The link under a point ------------------------------------------------------ *)
 
 typedef PeekPane = @{
-    tab = int,
+    tab = TabIx,
     ox = PxSumNat,
     pw = PxNat
 }
@@ -197,9 +197,9 @@ fun link_peek_pane(s: &App_record, w: PxPos, x: Px): PeekPane = let
     val mid = arith_add(sidew, half)
 in
     if is_on(s.split) andalso ige(x, mid) then
-        @{tab = s.righti, ox = mid, pw = max(1, arith_sub(w, mid))}
+        @{tab = tab_ix(s.righti), ox = mid, pw = max(1, arith_sub(w, mid))}
     else
-        @{tab = s.active, ox = sidew, pw = half}
+        @{tab = tab_ix(s.active), ox = sidew, pw = half}
 end
 
 (* The link under (x, y) in the document of the pane there, its target as written left in
@@ -211,7 +211,7 @@ fun link_peek_find(
     w: PxPos,
     x: Px,
     y: PxSum
-): @(int, LinkSpot) = let
+): @(TabIx, LinkSpot) = let
     val pane = link_peek_pane(s, w, x)
     val () = font_set_px(f, s.doc_fontpx)
     val lh = font_line_h(f)
