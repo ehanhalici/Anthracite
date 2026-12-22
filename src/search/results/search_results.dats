@@ -5,8 +5,10 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 #include "foundation/utf8_encoding.hats"
+#include "foundation/saturating.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "mem_array.hats"
 staload "foundation/arith.sats"
 staload "search/results/search_results.sats"
 staload "search/literal/literal_search.sats"
@@ -20,103 +22,108 @@ macdef SEARCH_VFS_PATH_CAPACITY_BYTES = 512
 
 (* The match word of a file header row: the proven negation of the literal. *)
 macdef HEADER_MATCH = arith_neg(1)
+macdef STORE_FIRST_SLOTS = 8
+macdef STORE_ROWS_VALUE = 33554432
 
-(* The scan over a source of m bytes: o bytes are passed, ln newlines were seen and the last
-   line starts at ls; all of them lie inside the source. *)
-typedef ResultCursorOf(m:int) = [o,ln,ls:nat | ls <= o; ln <= o; o <= m] @{
+macdef EMPTY_ROW = @{
+    match = 0,
+    text_offset = 0,
+    text_length = 0,
+    match_length = 0,
+    line = 0,
+    column = 0
+}
+
+implement search_store_make() =
+    SearchStoreOf(
+        mem_array_make_elt<SearchRow>(i2sz(STORE_FIRST_SLOTS), EMPTY_ROW),
+        STORE_FIRST_SLOTS,
+        0
+    )
+
+implement search_store_free(store) = let
+    val+ ~SearchStoreOf(rows, slots, count) = store
+in
+    mem_array_free<SearchRow>(rows, i2sz(slots))
+end
+
+implement search_store_count(store) = let
+    val+ SearchStoreOf(rows, slots, count) = store
+in
+    count
+end
+
+implement search_store_row(store, row) = let
+    val+ SearchStoreOf(rows, slots, count) = store
+in
+    arrayptr_get_at_gint<SearchRow>(rows, row)
+end
+
+(* The slots after a full store of m: twice as many, up to STORE_ROWS. *)
+fn more_slots{m:nat | m < STORE_ROWS}(m: int(m)):<> [k:int | m < k; k <= STORE_ROWS] int(k) =
+    if 2 * m + 1 <= STORE_ROWS_VALUE then
+        2 * m + 1
+    else
+        STORE_ROWS_VALUE
+
+fn store_push{r:nat | r < STORE_ROWS}(
+    store: SearchStoreOf(r),
+    row: SearchRow
+):<1> SearchStoreOf(r + 1) = let
+    val+ ~SearchStoreOf(rows, slots, count) = store
+in
+    if count < slots then let
+        val () = arrayptr_set_at_gint<SearchRow>(rows, count, row)
+    in
+        SearchStoreOf(rows, slots, count + 1)
+    end else let
+        val more = more_slots(slots)
+        val grown = mem_array_grow<SearchRow>(rows, i2sz(slots), i2sz(more), EMPTY_ROW)
+        val () = arrayptr_set_at_gint<SearchRow>(grown, count, row)
+    in
+        SearchStoreOf(grown, more, count + 1)
+    end
+end
+
+(* The scan over a source: o bytes are passed, ln newlines were seen and the last line starts at
+   ls; both lie inside the bytes passed. *)
+typedef ResultCursorAt(o:int) = [ln,ls:nat | ls <= o; ln <= o] @{
     offset = int(o),
     line = int(ln),
     lineStart = int(ls)
 }
 
-(* Result words are written into buffers grown to hold them (bufn_reserve proves
-   the capacity in the type): the row is data, the word offsets follow from it,
-   and no write carries a run-time index check. *)
-fn append_jump{r:nat | r <= RESULT_ROWS}(
-    jumps: &Buf >> _,
-    row: int(r),
-    file: int,
-    line: int,
-    column: int
-):<1> void = let
-    val () = buf_index_var(jumps)
-    val () = bufn_reserve(jumps, WORD32_BYTES * (SEARCH_JUMP_WORDS * (row + 1)))
-    val () = bufn_set32(jumps, SEARCH_JUMP_WORDS * row + SEARCH_JUMP_FILE, file)
-    val () = bufn_set32(jumps, SEARCH_JUMP_WORDS * row + SEARCH_JUMP_LINE, line)
-    val () = bufn_set32(jumps, SEARCH_JUMP_WORDS * row + SEARCH_JUMP_COLUMN, column)
-    val () = bufn_set_len(jumps, WORD32_BYTES * (SEARCH_JUMP_WORDS * (row + 1)))
-in
-    buf_unindex_var(jumps)
-end
-
-(* The row's words, then the bytes [start, stop) of source behind the text. *)
-fn append_row{c,s,f,r:nat | f <= c; r <= RESULT_ROWS}(
+(* The bytes [start, stop) of source behind the text; the offset they start at. *)
+fn text_append{c,s,f:nat | s <= f; f <= c}(
     source: !BufN(c),
     start: int(s),
     stop: int(f),
-    match: int,
-    length: int,
-    text: &Buf >> _,
-    metadata: &Buf >> _,
-    row: int(r)
-):<1> void = let
+    text: &Buf >> _
+):<1> Sz = let
     val offset = buf_len(text)
-    val () = buf_index_var(metadata)
-    val () = bufn_reserve(metadata, WORD32_BYTES * (SEARCH_RESULT_WORDS * (row + 1)))
-    val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_MATCH, match)
-    val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_TEXT, offset)
-    val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_LENGTH, stop - start)
-    val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_MATCH_LENGTH, length)
-    val () = bufn_set_len(metadata, WORD32_BYTES * (SEARCH_RESULT_WORDS * (row + 1)))
-    val () = buf_unindex_var(metadata)
+    val () =
+        if start < stop then
+            buf_append_range(text, source, start, stop - start)
+        else
+            ()
 in
-    if start < stop then
-        buf_append_range(text, source, start, stop - start)
-    else
-        ()
-end
-
-fn set_header_count{r:nat | r <= RESULT_ROWS}(
-    metadata: &Buf >> _,
-    row: int(r),
-    n: int
-):<1> void = let
-    val () = buf_index_var(metadata)
-    val () = bufn_reserve(metadata, WORD32_BYTES * (SEARCH_RESULT_WORDS * (row + 1)))
-    val () = bufn_set32(metadata, SEARCH_RESULT_WORDS * row + SEARCH_RESULT_MATCH_LENGTH, n)
-in
-    buf_unindex_var(metadata)
+    offset
 end
 
 (* A scan over the source: o + k <= m <= c, so every byte read is in range. *)
-fun cursor{c,m:nat | m <= c; c <= SZ_MAX}{o,k,ln,ls:nat | o + k <= m; ls <= o; ln <= o} .<k>. (
+fun cursor{c:nat | c <= SZ_MAX}{o,k,ln,ls:nat | o + k <= c; ls <= o; ln <= o} .<k>. (
     left: int(k),
     source: !BufN(c),
     o: int(o),
     line: int(ln),
     line_start: int(ls)
-):<> ResultCursorOf(m) =
+):<> ResultCursorAt(o + k) =
     if left = 0 then
         @{offset = o, line = line, lineStart = line_start}
     else if bufn_get(source, o) = CHAR_LF then
-        cursor{c,m}(left - 1, source, o + 1, line + 1, o + 1)
+        cursor(left - 1, source, o + 1, line + 1, o + 1)
     else
-        cursor{c,m}(left - 1, source, o + 1, line, line_start)
-
-(* The cursor moved forward to the stored offset at; an offset before the cursor or past the
-   source (not one a collected range holds) leaves it where it is. *)
-fn cursor_to{c,m:nat | m <= c; c <= SZ_MAX}(
-    source: !BufN(c),
-    limit: int(m),
-    state: ResultCursorOf(m),
-    at: I32
-):<> ResultCursorOf(m) =
-    if at < state.offset then
-        state
-    else if at > limit then
-        state
-    else
-        cursor{c,m}(at - state.offset, source, state.offset, state.line, state.lineStart)
+        cursor(left - 1, source, o + 1, line, line_start)
 
 (* Up to k continuation bytes (0x80..0xBF) from at, never past limit: the start of a snippet
    moves left over none, its end moves right over them. *)
@@ -149,42 +156,61 @@ fn lead_in{o:nat}(o: int(o)):<> [s:nat | s <= o] int(s) =
     else
         0
 
-(* The snippet window around a match that ends at finish: it starts at most 80 bytes before the
-   match and ends at most 240 bytes after it, both moved off the middle of a UTF-8 sequence. *)
-fn snippet{c,m,f,r:nat | m <= c; c <= SZ_MAX; f <= m; r <= RESULT_ROWS}(
+(* The end of the window before it is aligned: at most 240 bytes after the match. *)
+fn lead_out{f,m:nat | f <= m; m <= SZ_MAX}(
+    finish: int(f),
+    length: int(m)
+):<> [e:nat | f <= e; e <= m] int(e) =
+    if finish <= length - SEARCH_SNIPPET_AFTER_BYTES then
+        finish + SEARCH_SNIPPET_AFTER_BYTES
+    else
+        length
+
+(* The row of the match [state.offset, finish) of the source: its snippet starts at
+   most 80 bytes before the match and ends at most 240 bytes after it, both moved off the middle
+   of a UTF-8 sequence. *)
+fn snippet_row{c,m,o,f:nat | m <= c; c <= SZ_MAX; o <= f; f <= m}(
     indexed: !BufN(c),
     length: int(m),
-    state: ResultCursorOf(m),
+    state: ResultCursorAt(o),
     finish: int(f),
-    text: &Buf >> _,
-    metadata: &Buf >> _,
-    row: int(r)
-):<1> void = let
-    val start = aligned_run(UTF8_MAX_SEQUENCE_BYTES, indexed, lead_in(state.offset), state.offset)
-    val raw_en = min_nat(length, finish + SEARCH_SNIPPET_AFTER_BYTES)
+    text: &Buf >> _
+):<1> SearchRow = let
+    val at = state.offset
+    val [ln:int,ls:int] (line, line_start) =
+        (@(state.line, state.lineStart): [ln,ls:nat | ls <= o; ln <= o] @(int(ln), int(ls)))
+    val start = aligned_run(UTF8_MAX_SEQUENCE_BYTES, indexed, lead_in(at), at)
+    val raw_en = lead_out(finish, length)
     val stop = aligned_run(
         UTF8_MAX_SEQUENCE_BYTES,
         indexed,
         raw_en,
         min_nat(length, raw_en + UTF8_MAX_SEQUENCE_BYTES)
     )
-    val seen = min_nat(finish, stop)
+    val offset = text_append(indexed, start, stop, text)
 in
-    append_row(indexed, start, stop, state.offset - start, seen - state.offset, text, metadata, row)
+    @{
+        match = at - start,
+        text_offset = offset,
+        text_length = stop - start,
+        match_length = finish - at,
+        line = line,
+        column = at - line_start
+    }
 end
 
-(* A collected range is a match inside the source: 0 <= at <= finish <= m. The ranges buffer holds
-   words 2i and 2i + 1 for i < n (8*n <= rc). The rows shown never pass RESULT_ROWS, and the
-   emitted count is what this call added, so the rows after it are rw + emitted - e. *)
+(* The ranges buffer holds words 2i and 2i + 1 for i < n (8*n <= rc): a match inside the source,
+   in the order of their starts. A range that is not one (none the collector writes) ends the
+   file's rows. *)
 fun emit_ranges
-    {c,m,rc,n,i,rw,e:nat |
+    {c,m,rc,n,i,o,r,p:nat |
         m <= c;
         c <= SZ_MAX;
         rc <= SZ_MAX;
         8 * n <= rc;
         i <= n;
-        e <= i;
-        rw <= RESULT_ROWS
+        o <= m;
+        r + p <= STORE_ROWS
     }
     .<n-i>.
 (
@@ -193,32 +219,28 @@ fun emit_ranges
     ranges: !BufN(rc),
     n: int(n),
     i: int(i),
-    file: int,
-    state: ResultCursorOf(m),
+    state: ResultCursorAt(o),
     text: &Buf >> _,
-    metadata: &Buf >> _,
-    jumps: &Buf >> _,
-    rows: int(rw),
-    emitted: int(e)
-):<1> [x:nat | e <= x; rw + x - e <= RESULT_ROWS] int(x) =
+    store: SearchStoreOf(r),
+    room: int(p)
+):<1> [q:int | r <= q; q <= r + p] SearchStoreOf(q) =
     if i >= n then
-        emitted
-    else if rows >= SEARCH_RESULT_LIMIT then
-        emitted
+        store
+    else if room = 0 then
+        store
     else let
         val at = bufn_get32(ranges, 2 * i + LITERAL_RANGE_START)
         val finish = bufn_get32(ranges, 2 * i + LITERAL_RANGE_FINISH)
     in
-        if at < 0 then
-            emitted
+        if at < state.offset then
+            store
         else if finish < at then
-            emitted
+            store
         else if finish > length then
-            emitted
+            store
         else let
-            val next = cursor_to(indexed, length, state, at)
-            val () = snippet(indexed, length, next, finish, text, metadata, rows)
-            val () = append_jump(jumps, rows, file, next.line, at - next.lineStart)
+            val next = cursor(at - state.offset, indexed, state.offset, state.line, state.lineStart)
+            val row = snippet_row(indexed, length, next, finish, text)
         in
             emit_ranges(
                 indexed,
@@ -226,135 +248,207 @@ fun emit_ranges
                 ranges,
                 n,
                 i + 1,
-                file,
                 next,
                 text,
-                metadata,
-                jumps,
-                rows + 1,
-                emitted + 1
+                store_push(store, row),
+                room - 1
             )
         end
     end
 
-(* The ranges buffer holds at least count ranges (the collector reserved them);
-   the emitted prefix is bounded by both. *)
-fn emit_checked{c,m,rc,k,rw:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; rw <= RESULT_ROWS}(
+(* The rows of the count ranges the buffer holds (the collector reserved them); the emitted
+   prefix is bounded by both. *)
+fn emit_checked{c,m,rc,k,r,p:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; r + p <= STORE_ROWS}(
     indexed: !BufN(c),
     length: int(m),
     ranges: !BufN(rc),
     count: int(k),
-    file: int,
     text: &Buf >> _,
-    metadata: &Buf >> _,
-    jumps: &Buf >> _,
-    rows: int(rw)
-):<1> [x:nat | rw + x <= RESULT_ROWS] int(x) =
+    store: SearchStoreOf(r),
+    room: int(p)
+):<1> [q:int | r <= q; q <= r + p] SearchStoreOf(q) =
     emit_ranges(
         indexed,
         length,
         ranges,
         min_nat(count, bufn_capacity(ranges) / 8),
         0,
-        file,
         @{offset = 0, line = 0, lineStart = 0},
         text,
-        metadata,
-        jumps,
-        rows,
-        0
+        store,
+        room
     )
 
-(* The file header row at r, then the rows of its matches: rows r + 1 .. r + 1 + n, and the
-   header carries the count n. *)
-fn append_collected
-    {c,m,pc,rc,k,r:nat | m <= c; c <= SZ_MAX; pc <= SZ_MAX; rc <= SZ_MAX; r < RESULT_ROWS - 1}
+(* The file header row at r, then the rows of its matches. The header's count of them is written
+   where the rows are published. *)
+fn store_file
+    {c,m,pc,rc,k,r,p:nat |
+        m <= c;
+        c <= SZ_MAX;
+        pc <= SZ_MAX;
+        rc <= SZ_MAX;
+        p >= 2;
+        p <= RESULT_ROWS;
+        r + p <= STORE_ROWS
+    }
 (
     indexed: !BufN(c),
     length: int(m),
     path: !BufN(pc),
     ranges: !BufN(rc),
     count: int(k),
-    file: int,
+    room: int(p),
     text: &Buf >> _,
-    metadata: &Buf >> _,
-    jumps: &Buf >> _,
-    row: int(r),
-    rows: &SearchRows >> _
-):<1> SearchAppendResult = let
-    val () = append_row(path, 0, bufn_len(path), HEADER_MATCH, 0, text, metadata, row)
-    val () = append_jump(jumps, row, file, 0, 0)
-    val n = emit_checked(indexed, length, ranges, count, file, text, metadata, jumps, row + 1)
-    val () = rows := row + 1 + n
-    val () = set_header_count(metadata, row, n)
+    store: SearchStoreOf(r)
+):<1> SearchStored(r, p) = let
+    val before = search_store_count(store)
+    val path_length = bufn_len(path)
+    val offset = text_append(path, 0, path_length, text)
+    val header: SearchRow = @{
+        match = HEADER_MATCH,
+        text_offset = offset,
+        text_length = path_length,
+        match_length = 0,
+        line = 0,
+        column = 0
+    }
+    val after =
+        emit_checked(indexed, length, ranges, count, text, store_push(store, header), room - 1)
+    val n = search_store_count(after) - before - 1
 in
-    @{matches = n, truncated = n < count}
+    @(n + 1, after, @{matches = n, truncated = n < count})
 end
 
-(* A count of 0 is no match and a negative one a rejected search (a truncated result). The row
-   the matches start at is the caller's counter (a row count, never past the limit); a counter
-   near the limit is a truncated result. *)
-fn append_rows{k:int | k >= 1}(
+(* A count of 0 is no match and a negative one a rejected search (a truncated result); without
+   room for a header and a match the result is truncated. *)
+fn store_counted{k:int}{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
     source: !Buf,
     path: !Buf,
     count: int(k),
-    file: int,
+    room: int(p),
     ranges: &Buf >> _,
     text: &Buf >> _,
-    metadata: &Buf >> _,
-    jumps: &Buf >> _,
-    rows: &SearchRows >> _
-):<1> SearchAppendResult = let
-    val row = rows
-in
-    if row >= SEARCH_RESULT_LIMIT - 1 then
-        @{matches = 0, truncated = true}
+    store: SearchStoreOf(r)
+):<1> SearchStored(r, p) =
+    if count <= 0 then
+        @(0, store, @{matches = 0, truncated = count < 0})
+    else if room < 2 then
+        @(0, store, @{matches = 0, truncated = true})
     else let
         val () = buf_index_borrow(source)
         val () = buf_index_borrow(path)
         val () = buf_index_var(ranges)
-        val result = append_collected(
-            source,
-            bufn_len(source),
-            path,
-            ranges,
-            count,
-            file,
-            text,
-            metadata,
-            jumps,
-            row,
-            rows
-        )
+        val stored = store_file(source, bufn_len(source), path, ranges, count, room, text, store)
         val () = buf_unindex_var(ranges)
         val () = buf_unindex_borrow(path)
         val () = buf_unindex_borrow(source)
     in
-        result
+        stored
     end
-end
 
-fn append_counted{k:int}(
-    source: !Buf,
-    path: !Buf,
-    count: int(k),
-    file: int,
-    ranges: &Buf >> _,
-    text: &Buf >> _,
-    metadata: &Buf >> _,
-    jumps: &Buf >> _,
-    rows: &SearchRows >> _
-):<1> SearchAppendResult =
-    if count <= 0 then
-        @{matches = 0, truncated = count < 0}
-    else
-        append_rows(source, path, count, file, ranges, text, metadata, jumps, rows)
-
-implement search_append_matches(source, path, pattern, file, text, metadata, jumps, rows) = let
+implement search_store_matches(source, path, pattern, room, text, store) = let
     var ranges = buf_make(0)
     val count = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
-    val result = append_counted(source, path, count, file, ranges, text, metadata, jumps, rows)
+    val stored = store_counted(source, path, count, room, ranges, text, store)
     val () = buf_free(ranges)
+in
+    stored
+end
+
+(* The words of a row in the metadata table. *)
+fn meta_words_put{c,a:nat | 16 * a + 16 <= c; c <= SZ_MAX}(
+    metadata: !BufN(c),
+    at: int(a),
+    row: SearchRow,
+    shift: SearchShift,
+    match_length: Nat
+):<!wrt> void = let
+    val () = bufn_set32(metadata, 4 * at + SEARCH_RESULT_MATCH, row.match)
+    val () =
+        bufn_set32(metadata, 4 * at + SEARCH_RESULT_TEXT, saturating_sum(row.text_offset, shift))
+    val () = bufn_set32(metadata, 4 * at + SEARCH_RESULT_LENGTH, row.text_length)
+in
+    bufn_set32(metadata, 4 * at + SEARCH_RESULT_MATCH_LENGTH, match_length)
+end
+
+(* The words of a row in the jump table. *)
+fn jump_words_put{c,a:nat | 12 * a + 12 <= c; c <= SZ_MAX}(
+    jumps: !BufN(c),
+    at: int(a),
+    file: int,
+    row: SearchRow
+):<!wrt> void = let
+    val () = bufn_set32(jumps, 3 * at + SEARCH_JUMP_FILE, file)
+    val () = bufn_set32(jumps, 3 * at + SEARCH_JUMP_LINE, row.line)
+in
+    bufn_set32(jumps, 3 * at + SEARCH_JUMP_COLUMN, row.column)
+end
+
+(* The match rows left: store row i goes to table row a. *)
+fun rows_put
+    {r,i,k,a,cm,cj:nat |
+        i + k <= r;
+        r <= STORE_ROWS;
+        16 * (a + k) <= cm;
+        12 * (a + k) <= cj;
+        cm <= SZ_MAX;
+        cj <= SZ_MAX
+    }
+    .<k>.
+(
+    left: int(k),
+    store: !SearchStoreOf(r),
+    i: int(i),
+    file: int,
+    shift: SearchShift,
+    metadata: !BufN(cm),
+    jumps: !BufN(cj),
+    at: int(a)
+):<!wrt> void =
+    if left = 0 then
+        ()
+    else let
+        val row = search_store_row(store, i)
+        val () = meta_words_put(metadata, at, row, shift, row.match_length)
+        val () = jump_words_put(jumps, at, file, row)
+    in
+        rows_put(left - 1, store, i + 1, file, shift, metadata, jumps, at + 1)
+    end
+
+implement search_rows_publish(store, first, count, file, shift, metadata, jumps, at) = let
+    val () = buf_index_var(metadata)
+    val () = buf_index_var(jumps)
+    val () = bufn_reserve(metadata, 16 * (at + count))
+    val () = bufn_reserve(jumps, 12 * (at + count))
+    val header = search_store_row(store, first)
+    val () = meta_words_put(metadata, at, header, shift, count - 1)
+    val () = jump_words_put(jumps, at, file, header)
+    val () = rows_put(count - 1, store, first + 1, file, shift, metadata, jumps, at + 1)
+    val () = bufn_set_len(metadata, 16 * (at + count))
+    val () = bufn_set_len(jumps, 12 * (at + count))
+    val () = buf_unindex_var(jumps)
+in
+    buf_unindex_var(metadata)
+end
+
+(* The rows of a file searched on the main thread go to the panel's tables at once. *)
+implement search_append_matches(source, path, pattern, file, text, metadata, jumps, rows) = let
+    val used = rows
+    val @(k, store, result) = search_store_matches(
+        source,
+        path,
+        pattern,
+        SEARCH_RESULT_LIMIT - used,
+        text,
+        search_store_make()
+    )
+    val () =
+        if k >= 1 then
+            search_rows_publish(store, 0, k, file, 0, metadata, jumps, used)
+        else
+            ()
+    val () = rows := used + k
+    val () = search_store_free(store)
 in
     result
 end

@@ -24,9 +24,71 @@ macdef SEARCH_JUMP_LINE = 1
 macdef SEARCH_JUMP_COLUMN = 2
 
 typedef SearchAppendResult = @{
-    matches = int,
+    matches = Nat,
     truncated = bool
 }
+
+(* One result row as the search holds it: where the match starts in the row's text
+   (SEARCH_RESULT_FILE_HEADER for a file header row), its text (text_length bytes at text_offset of the text beside it),
+   the length of the match (of a header: the count of its matches), and where it is in the file. *)
+typedef SearchRow = @{
+    match = [m:int | m >= ~1] int(m),
+    text_offset = Sz,
+    text_length = Sz,
+    match_length = Nat,
+    line = Nat,
+    column = Nat
+}
+
+(* The most rows a store holds: their bytes fit a size. *)
+stadef STORE_ROWS = 33554432
+
+(* r rows in an array of m slots, which grows by doubling. Rows are only added, so a row number
+   below r stays one. *)
+datavtype SearchStoreOf(r:int) =
+    {l:addr}{m:nat | r <= m; m <= STORE_ROWS} SearchStoreOf(r) of (
+        arrayptr(SearchRow, l, m),
+        int(m),
+        int(r)
+    )
+
+vtypedef SearchStore = [r:nat] SearchStoreOf(r)
+
+fun search_store_make():<1> SearchStoreOf(0)
+fun search_store_free{r:nat}(store: SearchStoreOf(r)):<1> void
+fn search_store_count{r:nat}(store: !SearchStoreOf(r)):<> [r <= STORE_ROWS] int(r)
+fun search_store_row{r,i:nat | i < r}(store: !SearchStoreOf(r), row: int(i)):<> SearchRow
+
+(* The k rows a file adds, at most the p the caller had room for, and the store after them. *)
+vtypedef SearchStored(r:int,p:int) =
+    [k:nat | k <= p] @(int(k), SearchStoreOf(r + k), SearchAppendResult)
+
+(* The rows of one file (its header, then its matches; none without a match), at most room of
+   them; their text goes behind text. *)
+fn search_store_matches{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
+    source: !Buf,
+    path: !Buf,
+    pattern: !LiteralPattern,
+    room: int(p),
+    text: &Buf >> _,
+    store: SearchStoreOf(r)
+):<1> SearchStored(r, p)
+
+(* A distance between two text offsets. *)
+typedef SearchShift = [s:int | ~SZ_MAX <= s; s <= SZ_MAX] int(s)
+
+(* The k rows of store from first on, a file's header and its matches, written as the words of
+   the panel's tables from row at on: the text offsets moved by shift, the header's count k - 1. *)
+fn search_rows_publish{r,f,k,a:nat | f + k <= r; r <= STORE_ROWS; k >= 1; a + k <= RESULT_ROWS}(
+    store: !SearchStoreOf(r),
+    first: int(f),
+    count: int(k),
+    file: int,
+    shift: SearchShift,
+    metadata: &Buf >> _,
+    jumps: &Buf >> _,
+    at: int(a)
+):<1> void
 
 fun search_append_matches(
     source: !Buf,
@@ -62,10 +124,10 @@ fun search_append_read(
 (* Rows currently shown (headers and the matches of expanded groups). *)
 fun search_visible_count(metadata: !Buf, collapsed: !Buf):<1> Sz
 (* The metadata row shown at position visible; ~1 when there is none. *)
-fn search_source_row(
+fn search_source_row{v:int | v >= ~1}(
     metadata: !Buf,
     collapsed: !Buf,
-    visible: int
+    visible: int(v)
 ):<1> [r:int | ~1 <= r; r <= SZ_MAX] int(r)
 fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: int):<1> bool
 fun search_row_is_header(metadata: !Buf, row: int):<1> bool

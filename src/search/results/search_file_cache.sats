@@ -51,7 +51,7 @@ fun search_file_cache_lookup(
     cache: &FileCache >> _,
     path: string,
     stamp: SourceStamp,
-    limit: int
+    limit: Nat
 ):<1> CacheLookup
 fun search_file_cache_keep(
     cache: &FileCache >> _,

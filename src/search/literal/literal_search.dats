@@ -86,31 +86,18 @@ in
     if m <= LITERAL_FOLDED_QUERY_LIMIT_BYTES then
         Some_vt(pattern_built(table, query, m))
     else let
-        val+ ~LiteralTable(tb, e) = table
-        val () = bufn_free(tb)
+        val () = literal_case_free(table)
     in
         bufn_free(query);
         None_vt()
     end
 end
 
-fn fold_query(
-    table: !LiteralTable,
-    source: !Buf,
-    query: &Buf >> _,
-    starts: &Buf >> _,
-    ends: &Buf >> _
-):<1> void = let
-    val+ LiteralTable(tb, e) = table
-in
-    literal_fold(tb, e, source, query, starts, ends)
-end
-
 fn pattern(table: LiteralTable, source: !Buf):<1> Option_vt(LiteralPattern) = let
     var query = buf_make(0)
     var starts = buf_make(0)
     var ends = buf_make(0)
-    val () = fold_query(table, source, query, starts, ends)
+    val () = literal_fold(table, source, query, starts, ends)
     val () = buf_free(starts)
     val () = buf_free(ends)
 in
@@ -134,8 +121,7 @@ implement literal_pattern_from(query, map) =
 
 implement literal_pattern_free(p) = let
     val+ ~LiteralPattern(table, query, m, failure) = p
-    val+ ~LiteralTable(tb, e) = table
-    val () = bufn_free(tb)
+    val () = literal_case_free(table)
     val () = bufn_free(query)
 in
     bufn_free(failure)
@@ -308,7 +294,7 @@ fn collect_folded{l:nat | l <= 4096}(
     var text = buf_make(0)
     var starts = buf_make(0)
     var ends = buf_make(0)
-    val () = fold_query(table, source, text, starts, ends)
+    val () = literal_fold(table, source, text, starts, ends)
     val () = buf_ensure(ranges, limit * LITERAL_RANGE_WORDS * WORD32_BYTES)
     val count = collect_any(query, failure, m, text, starts, ends, ranges, limit)
     val () = buf_free(text)

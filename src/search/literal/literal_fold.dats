@@ -9,6 +9,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 
@@ -23,9 +24,9 @@ fn append_byte(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _,
-    byte: int,
-    start: int,
-    finish: int
+    byte: natLt(256),
+    start: Sz,
+    finish: Sz
 ):<1> void = let
     val () = buf_push(text, byte)
     val () = ix_push32(starts, start)
@@ -46,13 +47,13 @@ fn continuation_high{c:nat}(cp: int(c)):<> [b:int | 128 <= b; b <= 191] int(b) =
 
 (* The UTF-8 bytes of a scalar, each carrying the source span [start, finish). The lead byte is
    the class base plus the high part of the scalar; one to three continuation bytes follow. *)
-fn append_scalar{c:nat | c <= I32_MAX}(
+fn append_scalar(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _,
-    cp: int(c),
-    start: int,
-    finish: int
+    cp: UnicodeScalar,
+    start: Sz,
+    finish: Sz
 ):<1> void =
     if cp < ASCII_LIMIT then
         append_byte(text, starts, ends, cp, start, finish)
@@ -76,10 +77,8 @@ fn append_scalar{c:nat | c <= I32_MAX}(
         append_byte(text, starts, ends, continuation_low(cp), start, finish)
     end
 
-(* The decoder yields a scalar below 2^21 (Utf8Value), so the case table is asked for a
-   natural number. *)
-fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; p <= l} .<l-p>. (
-    table: !BufN(t),
+fun fold{a:addr}{e,l,p:nat | e <= SZ_MAX; p <= l; l <= SZ_MAX} .<l-p>. (
+    table: !arrayptr(CaseRow, a, e),
     count: int(e),
     source: !Buf,
     p: int(p),
@@ -104,5 +103,8 @@ fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; p <= l} .<l-p>. (
         fold(table, count, source, unit.next, length, text, starts, ends)
     end
 
-implement literal_fold(table, count, source, text, starts, ends) =
-    fold(table, count, source, 0, buf_len(source), text, starts, ends)
+implement literal_fold(table, source, text, starts, ends) = let
+    val+ LiteralTable(rows, count) = table
+in
+    fold(rows, count, source, 0, buf_len(source), text, starts, ends)
+end

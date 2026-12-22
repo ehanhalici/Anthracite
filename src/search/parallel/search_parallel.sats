@@ -26,40 +26,53 @@ staload "ui_workspace/tabs/ui_tab.sats"
 
 typedef SearchStamp = @{
     generation = int,
-    chunk = int
+    chunk = Nat
 }
 
-(* Query, case-map path, concatenated paths, n file records (SEARCH_JOB_FILE_WORDS = 3
-   words, 12 bytes each, inside the capacity c: checked where the job is made), n. The
-   files are a range of the catalog (32 bytes a record inside a size), so the job's
-   done table (20 bytes a file) is a size too. *)
+(* One file of a job: its catalog record and its path (path_length bytes at path_offset of the
+   job's paths). *)
+typedef SearchJobFile = @{
+    file = Nat,
+    path_offset = Sz,
+    path_length = Sz
+}
+
+(* Query, case-map path, concatenated paths, the n files. They are a range of the catalog
+   (32 bytes a record inside a size). *)
 datavtype SearchJobOf(n:int) =
-    {c:nat | 12 * n <= c; c <= SZ_MAX; 20 * n <= SZ_MAX} SearchJob(n) of (
+    {l:addr | 32 * n <= SZ_MAX} SearchJob(n) of (
         SearchStamp,
         Buf,
         Buf,
         Buf,
-        BufN(c),
+        arrayptr(SearchJobFile, l, n),
         int(n)
     )
 
 vtypedef SearchJob = [n:nat] SearchJobOf(n)
 
-(* Text, then the metadata (SEARCH_RESULT_WORDS = 4 words, 16 bytes per row) and the
-   jumps (SEARCH_JUMP_WORDS = 3 words, 12 bytes per row) of r rows (row indices and
-   text offsets relative to this result), then n file records (SEARCH_DONE_WORDS = 5
-   words, 20 bytes each), n and r. The capacities (sizes) hold the rows and records,
-   checked once where the worker seals its result; a record's row range is
-   validated against r once, when the main thread merges the record. *)
+(* What a worker did with one file: its rows are the rows of the result from first on (the file
+   header, then the matches), none for a file without a match, ~1 for a file not searched (no
+   pattern on the worker). *)
+typedef SearchDone = @{
+    file = Nat,
+    first = Nat,
+    rows = [r:int | r >= ~1] int(r),
+    matches = Nat,
+    truncated = bool
+}
+
+(* Text, then the r rows (row numbers and text offsets relative to this result), then the
+   n file records. A record's row range is validated against r once, when the main thread merges
+   the record. *)
 datavtype SearchResultOf(n:int,r:int) =
-    {cd,cm,cj:nat |
-        20 * n <= cd;
-        16 * r <= cm;
-        12 * r <= cj;
-        cd <= SZ_MAX;
-        cm <= SZ_MAX;
-        cj <= SZ_MAX
-    } SearchResult(n, r) of (SearchStamp, Buf, BufN(cm), BufN(cj), BufN(cd), int(n), int(r))
+    {l:addr | 32 * n <= SZ_MAX} SearchResult(n, r) of (
+        SearchStamp,
+        Buf,
+        SearchStoreOf(r),
+        arrayptr(SearchDone, l, n),
+        int(n)
+    )
 
 vtypedef SearchResult = [n,r:nat] SearchResultOf(n, r)
 
@@ -91,20 +104,17 @@ fun search_job_pattern(
    and the file is matched. The worker shell (ui_workspace/workers) fulfils the requests under
    its thread's capability. The index of SearchRun(r) is the files left. *)
 datavtype SearchRun(int) =
-    | {n,c,cd,i:nat | 12 * n <= c; 20 * n <= cd; i <= n; c <= SZ_MAX; cd <= SZ_MAX} SearchRunOf(n
-          - i) of (
+    | {l,d:addr}{n,i:nat | i <= n; 32 * n <= SZ_MAX} SearchRunOf(n - i) of (
           SearchStamp,
           Buf,
           Buf,
           Buf,
-          BufN(c),
+          arrayptr(SearchJobFile, l, n),
           int(n),
           int(i),
           Buf,
-          Buf,
-          Buf,
-          BufN(cd),
-          int
+          SearchStore,
+          arrayptr(SearchDone, d, n)
       )
 
 datavtype SearchNext(int) =
@@ -138,8 +148,8 @@ fun search_job_read{b:bool}{r:pos}(
 (* Main side. files: files merged this step; matched: of those, files with
    matches; truncated: some file was cut short; done: search finished. *)
 typedef SearchMerged = @{
-    files = int,
-    matched = int,
+    files = Nat,
+    matched = Nat,
     truncated = bool,
     done = bool
 }
@@ -151,7 +161,7 @@ fun search_parallel_begin(files: !IxFiles):<1> void
    search (it had no pattern) is searched here, from its source: the merge then stops with
    the request for it (SearchStepRead) and resumes from the answer (search_parallel_resume). *)
 datavtype SearchMergeCursor =
-    {n,r,i:nat | i < n} SearchMergeCursorOf of (SearchResultOf(n, r), int(i), int, SearchMerged)
+    {n,r,i:nat | i < n} SearchMergeCursorOf of (SearchResultOf(n, r), int(i), Nat, SearchMerged)
 
 datavtype SearchStep =
     | SearchStepDone of (SearchMerged)

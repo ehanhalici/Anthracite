@@ -9,6 +9,7 @@ staload _ = "foundation/doc_pixel.dats"
 #include "foundation/quotient.hats"
 #include "foundation/saturating.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
@@ -20,36 +21,12 @@ staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/common/ui_common.sats"
 
-fn iand(a: int, n: int):<1> int = anth_iand(a, n)
-
-#include "search/private/ix_words/ix_push32.hats"
-
-(* Job file record. *)
-macdef SEARCH_JOB_FILE_WORDS = 3
-macdef SEARCH_JOB_FILE = 0
-macdef SEARCH_JOB_PATH = 1
-macdef SEARCH_JOB_PATH_LENGTH = 2
-(* Result file record; rows ~1 = not searched (no pattern on the worker). *)
-macdef SEARCH_DONE_WORDS = 5
-macdef SEARCH_DONE_FILE = 0
-macdef SEARCH_DONE_FIRST = 1
-macdef SEARCH_DONE_ROWS = 2
-macdef SEARCH_DONE_MATCHES = 3
-macdef SEARCH_DONE_TRUNCATED = 4
-macdef SEARCH_NOT_SEARCHED = ~1
+(* The rows of a file record the worker did not search (no pattern). *)
+macdef SEARCH_NOT_SEARCHED = arith_neg(1)
 macdef SEARCH_JOBS_PER_WORKER = 2
-macdef SEARCH_CHUNKS_PER_WORKER = 2LL
+macdef SEARCH_CHUNKS_PER_WORKER = 2
 macdef SEARCH_RESULTS_PER_STEP = 256
 macdef SEARCH_INITIAL_BYTES = 256
-
-(* A table of at least k bytes; the owner states the capacity c >= k, a size. *)
-fn table_alloc{k:nat | k <= SZ_MAX}(bytes: int(k)):<1> [c:nat | k <= c; c <= SZ_MAX] BufN(c) =
-    if bytes > 0 then
-        bufn_make(bytes)
-    else
-        bufn_make(1)
-
-fn word_append(b: &Buf >> _, value: int):<1> void = ix_push32(b, value)
 
 (* A count from the worker runtime (workers, chunks) is never negative; the test
    is the proof, and the logged fallback 0 (no work) is never reached by a
@@ -69,59 +46,6 @@ in
     in
         0
     end
-end
-
-(* Field f of row r in a table of SEARCH_RESULT_WORDS-word rows: the table grows to hold
-   the row (bufn_reserve proves it in the type), then the write is proven. *)
-fn meta_put{r,f:nat | f < 4; 16 * r + 16 <= SZ_MAX}(
-    b: &Buf >> _,
-    row: int(r),
-    field: int(f),
-    value: int
-):<1> void = let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, WORD32_BYTES * (4 * (row + 1)))
-    val () = bufn_set32(b, 4 * row + field, value)
-in
-    buf_unindex_var(b)
-end
-
-(* Row r of a meta table written whole; the table then ends after it. *)
-fn meta_row_put{r:nat | 16 * r + 16 <= SZ_MAX}(
-    b: &Buf >> _,
-    row: int(r),
-    match: int,
-    text: int,
-    length: int,
-    match_length: int
-):<1> void = let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, WORD32_BYTES * (4 * (row + 1)))
-    val () = bufn_set32(b, 4 * row + SEARCH_RESULT_MATCH, match)
-    val () = bufn_set32(b, 4 * row + SEARCH_RESULT_TEXT, text)
-    val () = bufn_set32(b, 4 * row + SEARCH_RESULT_LENGTH, length)
-    val () = bufn_set32(b, 4 * row + SEARCH_RESULT_MATCH_LENGTH, match_length)
-    val () = bufn_set_len(b, WORD32_BYTES * (4 * (row + 1)))
-in
-    buf_unindex_var(b)
-end
-
-(* Row r of a jump table (SEARCH_JUMP_WORDS words) written whole; the table then ends after it. *)
-fn jump_row_put{r:nat | 12 * r + 12 <= SZ_MAX}(
-    b: &Buf >> _,
-    row: int(r),
-    file: int,
-    line: int,
-    column: int
-):<1> void = let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, WORD32_BYTES * (3 * (row + 1)))
-    val () = bufn_set32(b, 3 * row + SEARCH_JUMP_FILE, file)
-    val () = bufn_set32(b, 3 * row + SEARCH_JUMP_LINE, line)
-    val () = bufn_set32(b, 3 * row + SEARCH_JUMP_COLUMN, column)
-    val () = bufn_set_len(b, WORD32_BYTES * (3 * (row + 1)))
-in
-    buf_unindex_var(b)
 end
 
 fn append_whole(dst: &Buf >> _, src: !Buf):<1> void = let
@@ -157,172 +81,85 @@ in
         end
 end
 
-(* Job record i of n: words 3*i .. 3*i+2, proven by 12*(i+1) <= c. *)
-fn job_get{c,i,f:nat | 12 * i + 12 <= c; c <= SZ_MAX; f < 3}(
-    records: !BufN(c),
-    i: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(records, SEARCH_JOB_FILE_WORDS * i + field)
-
-(* Done record i: words 5*i .. 5*i+4, proven by 20*(i+1) <= cd. *)
-fn done_put{cd,i:nat | 20 * i + 20 <= cd; cd <= SZ_MAX}(
-    done: !BufN(cd),
-    i: int(i),
-    file: int,
-    first: int,
-    rows: int,
-    matches: int,
-    truncated: int
-):<!wrt> void = let
-    val () = bufn_set32(done, SEARCH_DONE_WORDS * i + SEARCH_DONE_FILE, file)
-    val () = bufn_set32(done, SEARCH_DONE_WORDS * i + SEARCH_DONE_FIRST, first)
-    val () = bufn_set32(done, SEARCH_DONE_WORDS * i + SEARCH_DONE_ROWS, rows)
-    val () = bufn_set32(done, SEARCH_DONE_WORDS * i + SEARCH_DONE_MATCHES, matches)
-in
-    bufn_set32(done, SEARCH_DONE_WORDS * i + SEARCH_DONE_TRUNCATED, truncated)
-end
-
-(* Appends one file's rows (searched from row 0) after the rows already held.
-   The local tables hold their words inside the capacity (c) and the words read
-   are n <= len / 4, so every read is proven. *)
-fun append_meta{c,n,i:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
-    left: int(n),
-    meta: &Buf >> _,
-    own: !BufN(c),
-    word: int(i),
-    text_base: int
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val value = bufn_get32(own, word)
-        val field = word % SEARCH_RESULT_WORDS
-        val () = word_append(
-            meta,
-            if field = SEARCH_RESULT_TEXT then
-                saturating_sum(value, text_base)
-            else
-                value
-        )
-    in
-        append_meta(left - 1, meta, own, word + 1, text_base)
-    end
-
-fun append_words{c,n,i:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
-    left: int(n),
-    out: &Buf >> _,
-    own: !BufN(c),
-    word: int(i)
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val () = word_append(out, bufn_get32(own, word))
-    in
-        append_words(left - 1, out, own, word + 1)
-    end
-
-(* min(4 * r, w): the words of r rows held in a table of w words. 4 * r is formed only for
-   r <= w / 4, where it is at most w (past it, 4 * r > w). *)
-fn meta_words{r,w:nat | w <= SZ_MAX}(rows: int(r), words: int(w)):<> [c:nat | c <= w] int(c) =
-    if rows <= words / SEARCH_RESULT_WORDS then
-        SEARCH_RESULT_WORDS * rows
-    else
-        words
-
-(* min(3 * r, w), the same for the jump table. *)
-fn jump_words{r,w:nat | w <= SZ_MAX}(rows: int(r), words: int(w)):<> [c:nat | c <= w] int(c) =
-    if rows <= words / SEARCH_JUMP_WORDS then
-        SEARCH_JUMP_WORDS * rows
-    else
-        words
-
 fn min_nat{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= a; c <= b] int(c) =
     if a < b then a else b
 
-fn min_pos{a,b:pos}(a: int(a), b: int(b)):<> [c:pos | c <= a; c <= b] int(c) =
-    if a < b then a else b
+macdef SEARCH_STORE_ROWS = 33554432
 
-fn append_local(
-    text: &Buf >> _,
-    meta: &Buf >> _,
-    jumps: &Buf >> _,
-    lt: !Buf,
-    lm: &Buf >> _,
-    lj: &Buf >> _,
-    rows: SearchRows
-):<1> void = let
-    val base = buf_len(text)
-    val () = append_whole(text, lt)
-    val () = buf_index_var(lm)
-    val () = append_meta(meta_words(rows, bufn_len(lm) / WORD32_BYTES), meta, lm, 0, base)
-    val () = buf_unindex_var(lm)
-    val () = buf_index_var(lj)
-    val () = append_words(jump_words(rows, bufn_len(lj) / WORD32_BYTES), jumps, lj, 0)
-in
-    buf_unindex_var(lj)
-end
+(* The rows a file may add to a store of r: the panel's limit, less when the store is nearly full
+   (the file is then cut short). *)
+fn file_room{r:nat | r <= STORE_ROWS}(
+    rows: int(r)
+):<> [p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS] int(p) =
+    min_nat(SEARCH_RESULT_LIMIT, SEARCH_STORE_ROWS - rows)
 
-fn search_source{cd,i:nat | 20 * i + 20 <= cd; cd <= SZ_MAX}(
+(* The file searched as if it were the first one: its rows go behind the rows already held. *)
+fn search_source{r:nat}(
     pattern: !LiteralPattern,
     source: !Buf,
     path: !Buf,
-    file: int,
-    i: int(i),
+    file: Nat,
     text: &Buf >> _,
-    meta: &Buf >> _,
-    jumps: &Buf >> _,
-    done: !BufN(cd),
-    rows: &int >> _
-):<1> void = let
-    var lt = buf_make(SEARCH_INITIAL_BYTES)
-    var lm = buf_make(SEARCH_INITIAL_BYTES)
-    var lj = buf_make(SEARCH_INITIAL_BYTES)
-    var own: SearchRows = 0
-    val result = search_append_matches(source, path, pattern, file, lt, lm, lj, own)
-    val () = append_local(text, meta, jumps, lt, lm, lj, own)
-    val () = done_put(done, i, file, rows, own, result.matches, bool2int0(result.truncated))
-    val () = rows := saturating_sum(rows, own)
-    val () = buf_free(lt)
-    val () = buf_free(lm)
+    store: SearchStoreOf(r)
+):<1> @(SearchDone, SearchStore) = let
+    val first = search_store_count(store)
+    val @(k, after, result) =
+        search_store_matches(source, path, pattern, file_room(first), text, store)
 in
-    buf_free(lj)
+    @(
+        @{
+            file = file,
+            first = first,
+            rows = k,
+            matches = result.matches,
+            truncated = result.truncated
+        },
+        after
+    )
 end
 
-fn job_path{c,i:nat | 12 * i + 12 <= c; c <= SZ_MAX}(
+(* A file recorded without rows: not searched (~1), or searched without a source to read (0). *)
+fn done_without{r:nat}(
+    file: Nat,
+    store: !SearchStoreOf(r),
+    rows: [x:int | ~1 <= x; x <= 0] int(x),
+    truncated: bool
+):<> SearchDone =
+    @{
+        file = file,
+        first = search_store_count(store),
+        rows = rows,
+        matches = 0,
+        truncated = truncated
+    }
+
+fn job_path{l:addr}{n,i:nat | i < n}(
     paths: !Buf,
-    records: !BufN(c),
+    records: !arrayptr(SearchJobFile, l, n),
     i: int(i)
 ):<1> Buf = let
-    val length = job_get(records, i, SEARCH_JOB_PATH_LENGTH)
-    var path = buf_make(max(1, length))
-    val () = buffer_append_sized(path, paths, job_get(records, i, SEARCH_JOB_PATH), length)
+    val at = arrayptr_get_at_gint<SearchJobFile>(records, i)
+    var path = buf_make(max(1, at.path_length))
+    val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
 in
     path
 end
 
-(* The worker seals its result: the row count r is the whole rows both tables
-   hold (the one place the capacities are measured), so readers below r are proven. *)
-fn seal_result{n,cd:nat | 20 * n <= cd; cd <= SZ_MAX}(
-    stamp: SearchStamp,
-    text: Buf,
-    meta: Buf,
-    jumps: Buf,
-    done: BufN(cd),
-    n: int(n)
-):<> [r:nat] SearchResultOf(n, r) = let
-    val meta_n = buf_index_open(meta)
-    val jumps_n = buf_index_open(jumps)
-    val rm = bufn_len(meta_n) / 16
-    val rj = bufn_len(jumps_n) / 12
+fn job_file{l:addr}{n,i:nat | i < n}(
+    records: !arrayptr(SearchJobFile, l, n),
+    i: int(i)
+):<!wrt> Nat = let
+    val at = arrayptr_get_at_gint<SearchJobFile>(records, i)
 in
-    SearchResult(stamp, text, meta_n, jumps_n, done, n, min_nat(rm, rj))
+    at.file
 end
 
 implement search_job_start(job) = let
     val+ ~SearchJob(stamp, query, map, paths, records, count) = job
-    val done = table_alloc(20 * count)
-    val () = bufn_set_len(done, 20 * count)
+    val done = mem_array_make_elt<SearchDone>(
+        i2sz(count),
+        @{file = 0, first = 0, rows = SEARCH_NOT_SEARCHED, matches = 0, truncated = false}
+    )
 in
     SearchRunOf(
         stamp,
@@ -333,32 +170,28 @@ in
         count,
         0,
         buf_make(SEARCH_INITIAL_BYTES),
-        buf_make(SEARCH_INITIAL_BYTES),
-        buf_make(SEARCH_INITIAL_BYTES),
-        done,
-        0
+        search_store_make(),
+        done
     )
 end
 
 fn run_sealed{r:nat}(run: SearchRun(r)):<1> SearchResult = let
-    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, meta, jumps, done, rows) =
-        run
+    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
     val () = buf_free(query)
     val () = buf_free(map)
     val () = buf_free(paths)
-    val () = bufn_free(records)
+    val () = mem_array_free<SearchJobFile>(records, i2sz(count))
 in
-    seal_result(stamp, text, meta, jumps, done, count)
+    SearchResult(stamp, text, store, done, count)
 end
 
 (* Without a pattern the files left are recorded as not searched. *)
 fun run_unsearched{r:nat} .<r>. (run: SearchRun(r)):<1> SearchResult = let
-    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, meta, jumps, done, rows) =
-        run
+    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
 in
     if i < count then let
-        val () =
-            done_put(done, i, job_get(records, i, SEARCH_JOB_FILE), rows, SEARCH_NOT_SEARCHED, 0, 0)
+        val row = done_without(job_file(records, i), store, SEARCH_NOT_SEARCHED, false)
+        val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
     in
         run_unsearched(SearchRunOf(
             stamp,
@@ -369,46 +202,18 @@ in
             count,
             i + 1,
             text,
-            meta,
-            jumps,
-            done,
-            rows
+            store,
+            done
         ))
     end else
-        run_sealed(SearchRunOf(
-            stamp,
-            query,
-            map,
-            paths,
-            records,
-            count,
-            i,
-            text,
-            meta,
-            jumps,
-            done,
-            rows
-        ))
+        run_sealed(SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done))
 end
 
 implement search_job_next(slot, run) =
     case+ slot of
     | None_vt() => SearchNextDone(run_unsearched(run))
     | Some_vt(pattern) => let
-            val+ @SearchRunOf(
-                stamp,
-                query,
-                map,
-                paths,
-                records,
-                count,
-                i,
-                text,
-                meta,
-                jumps,
-                done,
-                rows
-            ) = run
+            val+ @SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
         in
             if i < count then let
                 val need = search_source_stamp_need(job_path(paths, records, i))
@@ -429,29 +234,26 @@ fn run_matched{b:bool}{r:pos}(
     path: !Buf,
     source: Option_vt(Buf)
 ):<1> SearchRun(r - 1) = let
-    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, meta, jumps, done, rows) =
-        run
+    val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
     var t: Buf = text
-    var m: Buf = meta
-    var j: Buf = jumps
-    var rw: int = rows
-    val file = job_get(records, i, SEARCH_JOB_FILE)
-    val () = (
+    val file = job_file(records, i)
+    val @(row, after) = (
         case+ source of
-        | ~None_vt() => done_put(done, i, file, rw, 0, 0, 1)
+        | ~None_vt() => @(done_without(file, store, 0, true), store)
         | ~Some_vt(src) => let
-                val () = (
+                val found = (
                     case+ slot of
-                    | None_vt() => done_put(done, i, file, rw, SEARCH_NOT_SEARCHED, 0, 0)
-                    | Some_vt(pattern) =>
-                        search_source(pattern, src, path, file, i, t, m, j, done, rw)
-                )
+                    | None_vt() => @(done_without(file, store, SEARCH_NOT_SEARCHED, false), store)
+                    | Some_vt(pattern) => search_source(pattern, src, path, file, t, store)
+                ): @(SearchDone, SearchStore)
+                val () = buf_free(src)
             in
-                buf_free(src)
+                found
             end
-    ): void
+    ): @(SearchDone, SearchStore)
+    val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
 in
-    SearchRunOf(stamp, query, map, paths, records, count, i + 1, t, m, j, done, rw)
+    SearchRunOf(stamp, query, map, paths, records, count, i + 1, t, after, done)
 end
 
 implement search_job_stamped(slot, cache, run, a) = let
@@ -497,9 +299,9 @@ in
 end
 
 (* ---- main side: planning ---- *)
-(* A catalog size is a byte count; a negative one (the stat failed) is logged and
+(* A catalog size is a byte count; an unknown one (the stat failed) is logged and
    counts as no bytes for the plan. *)
-fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> int =
+fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> Nat =
     case+ ix_file_size(files, i) of
     | ~SizeKnown(bytes) => bytes
     | ~SizeUnknown() => let
@@ -512,48 +314,52 @@ fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> int =
             0
         end
 
+(* clamp: a sum of file sizes past the int range stays at its end; only the spread of the
+   chunks is computed from it. *)
+fn bytes_sum(a: Nat, b: Nat):<> Nat = if a <= 2147483647 - b then a + b else 2147483647
+
 (* left files remain from i on, i + left <= n: every id is a catalog record. *)
 fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     left: int(k),
     files: !IxFilesOf(n),
     i: int(i),
-    sum: I32
-):<1> I32 =
+    sum: Nat
+):<1> Nat =
     if left = 0 then
         sum
     else
-        total_bytes(left - 1, files, i + 1, saturating_sum(sum, file_bytes(files, i)))
+        total_bytes(left - 1, files, i + 1, bytes_sum(sum, file_bytes(files, i)))
 
 (* Chunks never split a file; a file bigger than the target is its own chunk. *)
 fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     left: int(k),
     files: !IxFilesOf(n),
     i: int(i),
-    used: int,
-    target: int
+    used: Nat,
+    target: Nat
 ):<1> void =
     if left = 0 then
         ()
     else let
         val size = file_bytes(files, i)
-        val fresh = (i = 0) orelse (igt(used, 0) andalso igt(saturating_sum(used, size), target))
+        val fresh = (i = 0) orelse (used > 0 andalso bytes_sum(used, size) > target)
         val () = if fresh then search_plan_push(i) else ()
+        val before = (if fresh then 0 else used): Nat
     in
-        plan(left - 1, files, i + 1, saturating_sum(if fresh then 0 else used, size), target)
+        plan(left - 1, files, i + 1, bytes_sum(before, size), target)
     end
 
 implement search_parallel_available() = search_parallel_enabled()
 
 (* The chunks the active workers are given in all. *)
-fn chunks_wanted(workers: int):<> I32 =
-    i32_clamped(llint_mul(llint_of_any_int(workers), SEARCH_CHUNKS_PER_WORKER))
+fn chunks_wanted(workers: Nat):<> Nat =
+    (* clamp: twice a count past half of the int range stays at its end *)
+    if workers <= 1073741823 then SEARCH_CHUNKS_PER_WORKER * workers else 2147483647
 
 (* The bytes of one chunk when the total is spread over the wanted chunks (a count below one
-   is one chunk); a total below zero is no bytes. *)
-fn chunk_spread(total: I32, wanted: I32):<> I32 =
-    if total < 0 then
-        0
-    else if wanted < 1 then
+   is one chunk). *)
+fn chunk_spread(total: Nat, wanted: Nat):<> Nat =
+    if wanted < 1 then
         total
     else
         quotient(total, wanted)
@@ -563,8 +369,17 @@ fn begin_in{n:nat}(files: !IxFilesOf(n)):<1> void = let
     (* the new generation: chunk_job reads it again with search_generation() *)
     val _ = search_begin(count)
     val total = total_bytes(count, files, 0, 0)
-    val spread = chunk_spread(total, chunks_wanted(workers_active()))
-    val target = max(1, min(workers_chunk_bytes(), spread))
+    val spread =
+        chunk_spread(total, chunks_wanted(runtime_count("active_workers", workers_active())))
+    val chunk = workers_chunk_bytes()
+    val target = (
+        if spread < 1 then
+            1
+        else if spread < chunk then
+            spread
+        else
+            chunk
+    ): Nat
     val () = plan(count, files, 0, 0, target)
 in
     search_plan_close(count)
@@ -574,35 +389,33 @@ implement search_parallel_begin(files) = begin_in(files)
 
 (* ---- main side: dispatch ---- *)
 (* Job record j of the chunk starting at catalog record first: first + j is a
-   catalog record (f + j < nf) and the job record lies inside the capacity. *)
-fn add_file{nf,c,f,j:nat | f + j < nf; nf <= SZ_MAX; 12 * j + 12 <= c; c <= SZ_MAX}(
+   catalog record (f + j < nf). *)
+fn add_file{l:addr}{nf,n,f,j:nat | f + j < nf; nf <= SZ_MAX; j < n}(
     files: !IxFilesOf(nf),
     paths: !Buf,
     first: int(f),
     j: int(j),
-    records: !BufN(c),
+    records: !arrayptr(SearchJobFile, l, n),
     text: &Buf >> _
 ):<1> void = let
     val fid = first + j
-    val offset = ix_file_get(files, fid, IX_F_PATHOFF)
-    val length = ix_file_get(files, fid, IX_F_PATHLEN)
-    val () = bufn_set32(records, SEARCH_JOB_FILE_WORDS * j + SEARCH_JOB_FILE, fid)
-    val () = bufn_set32(records, SEARCH_JOB_FILE_WORDS * j + SEARCH_JOB_PATH, buf_len(text))
-    val () = bufn_set32(records, SEARCH_JOB_FILE_WORDS * j + SEARCH_JOB_PATH_LENGTH, length)
+    val at = ix_file_row(files, fid)
+    val () = arrayptr_set_at_gint<SearchJobFile>(
+        records,
+        j,
+        @{file = fid, path_offset = buf_len(text), path_length = at.path_length}
+    )
 in
-    buffer_append_sized(text, paths, offset, length)
+    buffer_append_sized(text, paths, at.path_offset, at.path_length)
 end
 
-fun add_files
-    {nf,c,f,k,j:nat | f + j + k <= nf; nf <= SZ_MAX; 12 * (j + k) <= c; c <= SZ_MAX}
-    .<k>.
-(
+fun add_files{l:addr}{nf,n,f,k,j:nat | f + j + k <= nf; nf <= SZ_MAX; j + k <= n} .<k>. (
     left: int(k),
     files: !IxFilesOf(nf),
     paths: !Buf,
     first: int(f),
     j: int(j),
-    records: !BufN(c),
+    records: !arrayptr(SearchJobFile, l, n),
     text: &Buf >> _
 ):<1> void =
     if left = 0 then
@@ -627,7 +440,7 @@ fn chunk_job{nf:nat}(
     paths: !Buf,
     query: !Buf,
     map: !Buf,
-    chunk: int
+    chunk: Nat
 ):<1> Option_vt(SearchJob) = let
     val first = int_of_llint(llint_of_any_int(search_first(chunk)))
     val last = int_of_llint(llint_of_any_int(search_first(saturating_sum(chunk, 1))))
@@ -641,7 +454,10 @@ in
         None_vt()
     else let
         val n = last - first
-        val records = table_alloc(12 * n)
+        val records = mem_array_make_elt<SearchJobFile>(
+            i2sz(n),
+            @{file = 0, path_offset = 0, path_length = 0}
+        )
         var text = buf_make(SEARCH_INITIAL_BYTES)
         val () = add_files(n, files, paths, first, 0, records, text)
         val stamp: SearchStamp = @{generation = search_generation(), chunk = chunk}
@@ -653,13 +469,10 @@ end
 (* Chunk c goes to worker c mod count when that worker can take it, so the
    same files meet the same worker's file cache on every search; otherwise any
    available worker (idle workers steal queued chunks anyway). *)
-fn home_worker{n:nat | n <= 32}(chunk: int, count: int(n)):<1> [h:nat | h < 32] int(h) = let
-    val c = runtime_count("dispatched", chunk)
-in
-    if count > 0 then arith_nmod(c, count) else 0
-end
+fn home_worker{n:nat | n <= 32}(chunk: Nat, count: int(n)):<> [h:nat | h < 32] int(h) =
+    if count > 0 then arith_nmod(chunk, count) else 0
 
-fn sticky_worker(chunk: int):<1> int = let
+fn sticky_worker(chunk: Nat):<1> [w:int | ~1 <= w; w < 32] int(w) = let
     val count = workers_count()
     val home = home_worker(chunk, count)
 in
@@ -701,13 +514,12 @@ fun dispatch{m,n,w,nf:nat} .<m,n>. (
     else if at_limit() then
         true
     else let
-        val worker = sticky_worker(search_dispatched())
+        val chunk = runtime_count("dispatched", search_dispatched())
+        val worker = sticky_worker(chunk)
     in
-        if ilt(worker, 0) then
+        if worker < 0 then
             true
-        else let
-            val chunk = search_dispatched()
-        in
+        else
             case+ chunk_job(files, paths, query, map, chunk) of
             | ~None_vt() => false
             | ~Some_vt(job) => let
@@ -717,21 +529,19 @@ fun dispatch{m,n,w,nf:nat} .<m,n>. (
                 in
                     dispatch(rounds, left - 1, workers, files, paths, query, map)
                 end
-        end
     end
 
 (* ---- main side: collect ---- *)
 fn result_dispose(result: SearchResult):<1> void = let
-    val+ ~SearchResult(stamp, text, meta, jumps, done, count, rcount) = result
+    val+ ~SearchResult(stamp, text, store, done, count) = result
     val () = buf_free(text)
-    val () = bufn_free(meta)
-    val () = bufn_free(jumps)
+    val () = search_store_free(store)
 in
-    bufn_free(done)
+    mem_array_free<SearchDone>(done, i2sz(count))
 end
 
 fn result_stamp(result: !SearchResult):<> SearchStamp = let
-    val+ SearchResult(stamp, t, m, j, d, c, r) = result
+    val+ SearchResult(stamp, text, store, done, count) = result
 in
     stamp
 end
@@ -748,7 +558,7 @@ in
         result_dispose(result)
 end
 
-fun collect_worker{n:nat} .<n>. (left: int(n), worker: int):<1> void =
+fun collect_worker{n,w:nat} .<n>. (left: int(n), worker: int(w)):<1> void =
     if left = 0 then
         ()
     else if not(workers_has_result(worker, WORKER_JOB_SEARCH)) then
@@ -772,254 +582,140 @@ fun collect{n,k:nat | k <= n} .<k>. (count: int(n), left: int(k)):<1> void =
     end
 
 (* ---- main side: merge (same limits as the sequential search) ---- *)
-fn done_get{cd,i,f:nat | 20 * i + 20 <= cd; cd <= SZ_MAX; f < 5}(
-    done: !BufN(cd),
-    i: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(done, SEARCH_DONE_WORDS * i + field)
-
-fn meta_get{cm,i,f:nat | 16 * i + 16 <= cm; cm <= SZ_MAX; f < 4}(
-    meta: !BufN(cm),
-    row: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(meta, SEARCH_RESULT_WORDS * row + field)
-
-fn jump_get{cj,i,f:nat | 12 * i + 12 <= cj; cj <= SZ_MAX; f < 3}(
-    jumps: !BufN(cj),
-    row: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(jumps, SEARCH_JUMP_WORDS * row + field)
-
-(* The bytes from start to the end of a row's text (at + length): the three are words of a row,
-   so the 64-bit sum and difference cannot overflow. A span that is no natural number within an
-   int is no span of any buffer (a row lies inside the text it was cut from), so it copies
-   nothing (clamp: 0). *)
-fn span_length(start: I32, at: I32, length: I32):<> I32 = let
-    val d = llint_sub(llint_add(llint_of_int(at), llint_of_int(length)), llint_of_int(start))
-in
-    if d < 0LL then
-        0
-    else if d > 2147483647LL then
-        0
+(* The bytes from start to the end of a row's text (at + length). A span that is no natural number
+   within an int is no span of any buffer (a row lies inside the text it was cut from), so it
+   copies nothing (clamp: 0). *)
+fn span_length(start: Sz, at: Sz, length: Sz):<> natLte(I32_MAX) =
+    if at < start then (
+        if length <= start - at then
+            0
+        else
+            length - (start - at)
+    ) else if length <= 2147483647 - (at - start) then
+        at - start + length
     else
-        int_of_llint(d)
-end
+        0
 
-(* left rows remain from row on, row + left <= r; they are written from row at on, below
-   SEARCH_RESULT_LIMIT (200). *)
-fun copy_meta{cm,k,i,a:nat | 16 * (i + k) <= cm; cm <= SZ_MAX; a + k <= 200} .<k>. (
-    left: int(k),
-    source: !BufN(cm),
-    row: int(i),
-    shift: int,
-    meta: &Buf >> _,
-    at: int(a)
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val () = meta_row_put(
-            meta,
-            at,
-            meta_get(source, row, SEARCH_RESULT_MATCH),
-            saturating_sum(meta_get(source, row, SEARCH_RESULT_TEXT), shift),
-            meta_get(source, row, SEARCH_RESULT_LENGTH),
-            meta_get(source, row, SEARCH_RESULT_MATCH_LENGTH)
-        )
-    in
-        copy_meta(left - 1, source, row + 1, shift, meta, at + 1)
-    end
-
-fun copy_jumps{cj,k,i,a:nat | 12 * (i + k) <= cj; cj <= SZ_MAX; a + k <= 200} .<k>. (
-    left: int(k),
-    source: !BufN(cj),
-    row: int(i),
-    jumps: &Buf >> _,
-    at: int(a)
-):<1> void =
-    if left = 0 then
-        ()
-    else let
-        val () = jump_row_put(
-            jumps,
-            at,
-            jump_get(source, row, SEARCH_JUMP_FILE),
-            jump_get(source, row, SEARCH_JUMP_LINE),
-            jump_get(source, row, SEARCH_JUMP_COLUMN)
-        )
-    in
-        copy_jumps(left - 1, source, row + 1, jumps, at + 1)
-    end
-
-(* 200 is SEARCH_RESULT_LIMIT: the arithmetic below fails to typecheck if the macro differs.
-   Rows [f, f+c) of the r rows the worker sealed, c >= 1: taking min(c, room) of them,
+(* The rows [f, f+c) of the r rows the worker sealed, c >= 1: taking min(c, room) of them,
    room = LIMIT - rows >= 2, reproduces the sequential output. *)
-fn take_checked
-    {cm,cj,f,c,rw:nat |
-        16 * (f + c) <= cm;
-        12 * (f + c) <= cj;
-        cm <= SZ_MAX;
-        cj <= SZ_MAX;
-        c >= 1;
-        rw + 1 < 200
-    }
-(
+fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESULT_ROWS}(
     text: !Buf,
-    meta: !BufN(cm),
-    jumps: !BufN(cj),
+    store: !SearchStoreOf(r),
     first: int(f),
     count: int(c),
-    used: int(rw),
-    matches: int,
-    truncated: bool,
+    used: int(u),
+    done: SearchDone,
     hits: &Buf >> _,
     hmeta: &Buf >> _,
     hjumps: &Buf >> _,
     rows: &SearchRows >> _
 ):<1> SearchAppendResult = let
-    val k = min_pos(count, SEARCH_RESULT_LIMIT - used)
-    val start = meta_get(meta, first, SEARCH_RESULT_TEXT)
-    val last = first + (k - 1)
-    val at = meta_get(meta, last, SEARCH_RESULT_TEXT)
-    val length = meta_get(meta, last, SEARCH_RESULT_LENGTH)
-    val shift = saturating_diff(buf_len(hits), start)
-    val () = buffer_append_sized(hits, text, start, span_length(start, at, length))
-    val () = copy_meta(k, meta, first, shift, hmeta, used)
+    val room = SEARCH_RESULT_LIMIT - used
+    val k = (if count < room then count else room): [k:pos | k <= c; u + k <= RESULT_ROWS] int(k)
+    val head = search_store_row(store, first)
+    val last = search_store_row(store, first + (k - 1))
+    val start = head.text_offset
+    val shift = buf_len(hits) - start
+    val () = buffer_append_sized(
+        hits,
+        text,
+        start,
+        span_length(start, last.text_offset, last.text_length)
+    )
+    val () = search_rows_publish(store, first, k, done.file, shift, hmeta, hjumps, used)
     val taken = k - 1
-    val () = meta_put(hmeta, used, SEARCH_RESULT_MATCH_LENGTH, taken)
-    val () = copy_jumps(k, jumps, first, hjumps, used)
     val () = rows := used + k
 in
-    @{matches = taken, truncated = ilt(taken, matches) orelse truncated}
+    @{matches = taken, truncated = ilt(taken, done.matches) orelse done.truncated}
 end
 
-(* The record's row range is validated against the sealed rows once; a range the tables do
+(* The record's row range is validated against the sealed rows once; a range the store does
    not hold is a rejected record: the file counts as cut short. *)
-fn take_rows{cm,cj,r:nat | 16 * r <= cm; 12 * r <= cj; cm <= SZ_MAX; cj <= SZ_MAX}(
+fn take_rows{r:nat}(
     text: !Buf,
-    meta: !BufN(cm),
-    jumps: !BufN(cj),
-    r: int(r),
-    first: I32,
-    count: I32,
-    matches: int,
-    truncated: bool,
+    store: !SearchStoreOf(r),
+    done: SearchDone,
     hits: &Buf >> _,
     hmeta: &Buf >> _,
     hjumps: &Buf >> _,
     rows: &SearchRows >> _
-):<1> SearchAppendResult =
+):<1> SearchAppendResult = let
+    val held = search_store_count(store)
+    val first = done.first
+    val count = done.rows
+    val used = rows
+in
     if count <= 0 then
-        @{matches = matches, truncated = truncated}
-    else let
-        val rw = rows
-    in
-        if rw >= SEARCH_RESULT_LIMIT - 1 then
-            @{matches = 0, truncated = true}
-        else if first < 0 then
-            @{matches = 0, truncated = true}
-        else if first > r - count then
-            @{matches = 0, truncated = true}
-        else
-            take_checked(
-                text,
-                meta,
-                jumps,
-                first,
-                count,
-                rw,
-                matches,
-                truncated,
-                hits,
-                hmeta,
-                hjumps,
-                rows
-            )
-    end
+        @{matches = done.matches, truncated = done.truncated}
+    else if used >= SEARCH_RESULT_LIMIT - 1 then
+        @{matches = 0, truncated = true}
+    else if first > held - count then
+        @{matches = 0, truncated = true}
+    else
+        take_checked(text, store, first, count, used, done, hits, hmeta, hjumps, rows)
+end
 
 (* The path of catalog record file, or None when the catalog holds no such record. *)
 fn catalog_path{n:nat}{f:int}(files: !IxFilesOf(n), paths: !Buf, file: int(f)):<1> Option_vt(Buf) =
     case+ ix_file_ix(files, file) of
     | ~Some_vt(i) => let
-            val offset = ix_file_get(files, i, IX_F_PATHOFF)
-            val length = ix_file_get(files, i, IX_F_PATHLEN)
-            var path = buf_make(max(1, length))
-            val () = buffer_append_sized(path, paths, offset, length)
+            val at = ix_file_row(files, i)
+            var path = buf_make(max(1, at.path_length))
+            val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
         in
             Some_vt(path)
         end
     | ~None_vt() => None_vt()
 
-(* The open tab's buffer, if the file is open (found > 0). *)
-fn tab_text{n:nat}(tabs: !TabList(n), path: !Buf):<1>(int, Buf) = let
-    var text = buf_make(0)
-    val found = tabs_copy_doc_text(tabs, path, text)
+fn record_at{n,r,i:nat | i < n}(result: !SearchResultOf(n, r), i: int(i)):<!wrt> SearchDone = let
+    val+ SearchResult(stamp, text, store, done, count) = result
 in
-    (found, text)
-end
-
-fn record_file{n,r,i:nat | i < n}(result: !SearchResultOf(n, r), i: int(i)):<1> I32 = let
-    val+ SearchResult(stamp, text, rmeta, rjumps, done, count, rcount) = result
-in
-    done_get(done, i, SEARCH_DONE_FILE)
-end
-
-fn record_unsearched{n,r,i:nat | i < n}(result: !SearchResultOf(n, r), i: int(i)):<1> bool = let
-    val+ SearchResult(stamp, text, rmeta, rjumps, done, count, rcount) = result
-in
-    ilt(done_get(done, i, SEARCH_DONE_ROWS), 0)
+    arrayptr_get_at_gint<SearchDone>(done, i)
 end
 
 (* A file open in a tab is searched in its text; a file the worker searched takes its rows. *)
-fn merge_path{tn,n,r,i:nat | i < n}(
+fn merge_path{tn,n,r:nat}(
     result: !SearchResultOf(n, r),
-    i: int(i),
+    record: SearchDone,
     path: !Buf,
-    file: int,
     tabs: !TabList(tn),
     pattern: !LiteralPattern,
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
     rows: &SearchRows >> _
-):<1> SearchAppendResult = let
-    val+ SearchResult(stamp, text, rmeta, rjumps, done, count, rcount) = result
-    val (found, opened) = tab_text(tabs, path)
-    val out = (
-        if igt(found, 0) then
-            search_append_matches(opened, path, pattern, file, hits, meta, jumps, rows)
-        else
-            take_rows(
-                text,
-                rmeta,
-                rjumps,
-                rcount,
-                done_get(done, i, SEARCH_DONE_FIRST),
-                done_get(done, i, SEARCH_DONE_ROWS),
-                done_get(done, i, SEARCH_DONE_MATCHES),
-                igt(done_get(done, i, SEARCH_DONE_TRUNCATED), 0),
-                hits,
-                meta,
-                jumps,
-                rows
-            )
-    ): SearchAppendResult
-    val () = buf_free(opened)
-in
-    out
-end
+):<1> SearchAppendResult =
+    case+ search_tab_text(path, tabs) of
+    | ~Some_vt(opened) => let
+            val out =
+                search_append_matches(opened, path, pattern, record.file, hits, meta, jumps, rows)
+            val () = buf_free(opened)
+        in
+            out
+        end
+    | ~None_vt() => let
+            val+ SearchResult(stamp, text, store, done, count) = result
+        in
+            take_rows(text, store, record, hits, meta, jumps, rows)
+        end
+
+(* clamp: a count at the end of the int range stays there. *)
+fn count_up(n: Nat):<> Nat = if n < 2147483647 then n + 1 else n
 
 fn merged_add(acc: SearchMerged, out: SearchAppendResult):<1> SearchMerged =
     @{
-        files = saturating_sum(acc.files, 1),
-        matched = saturating_sum(acc.matched, if igt(out.matches, 0) then 1 else 0),
+        files = count_up(acc.files),
+        matched =
+            if out.matches > 0 then
+                count_up(acc.matched)
+            else
+                acc.matched,
         truncated = acc.truncated orelse out.truncated,
         done = acc.done
     }
 
-(* n records of 20 bytes inside a size: 20 * n <= SZ_MAX. *)
-fn result_count{n,r:nat}(result: !SearchResultOf(n, r)):<1> [20 * n <= SZ_MAX] int(n) = let
-    val+ SearchResult(stamp, t, m, j, d, count, rcount) = result
+fn result_count{n,r:nat}(result: !SearchResultOf(n, r)):<1> [32 * n <= SZ_MAX] int(n) = let
+    val+ SearchResult(stamp, text, store, done, count) = result
 in
     count
 end
@@ -1030,7 +726,7 @@ datavtype FilesMerged =
     | FilesDone of (SearchMerged)
     | FilesAsk of (Need(nk_srcfile), SearchMergeCursor)
 
-fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 20 * n <= SZ_MAX} .<k>. (
+fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 32 * n <= SZ_MAX} .<k>. (
     left: int(k),
     result: SearchResultOf(n, r),
     i: int(i),
@@ -1053,7 +749,8 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 20 * n <= SZ_MAX} .<k>. (
     in
         FilesDone(acc)
     end else let
-        val file = record_file(result, i)
+        val record = record_at(result, i)
+        val file = record.file
     in
         case+ catalog_path(files, paths, file) of
         (* A record naming a file the catalog does not hold is a file that was not searched. *)
@@ -1072,7 +769,7 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 20 * n <= SZ_MAX} .<k>. (
                 merged_add(acc, @{matches = 0, truncated = true})
             )
         | ~Some_vt(path) =>
-            if record_unsearched(result, i) then (
+            if record.rows < 0 then (
                 case+ search_tab_text(path, tabs) of
                 | ~Some_vt(opened) => let
                         val out = search_append_matches(
@@ -1106,7 +803,7 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 20 * n <= SZ_MAX} .<k>. (
                 | ~None_vt() =>
                     FilesAsk(search_source_need(path), SearchMergeCursorOf(result, i, file, acc))
             ) else let
-                val out = merge_path(result, i, path, file, tabs, pattern, hits, meta, jumps, rows)
+                val out = merge_path(result, record, path, tabs, pattern, hits, meta, jumps, rows)
                 val () = buf_free(path)
             in
                 merge_files(
@@ -1193,7 +890,7 @@ in
 end
 
 (* The end of a step: a finished run is cancelled (a broken chunk plan ends it as cut short). *)
-fn step_end(merged: SearchMerged, rows: int, planned: bool):<1> SearchMerged = let
+fn step_end(merged: SearchMerged, rows: SearchRows, planned: bool):<1> SearchMerged = let
     val finished =
         ige(search_merged(), search_chunks())
             orelse ige(rows, SEARCH_RESULT_LIMIT)
@@ -1208,7 +905,7 @@ in
     }
 end
 
-fn step_merged(m: FilesMerged, rows: int, planned: bool):<1> SearchStep =
+fn step_merged(m: FilesMerged, rows: SearchRows, planned: bool):<1> SearchStep =
     case+ m of
     | ~FilesDone(merged) => SearchStepDone(step_end(merged, rows, planned))
     | ~FilesAsk(need, cursor) => SearchStepRead(need, cursor, planned)

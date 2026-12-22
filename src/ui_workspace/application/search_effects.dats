@@ -209,10 +209,9 @@ fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     else if ige(rows, SEARCH_RESULT_LIMIT) then
         ()
     else let
-        val off = ix_file_get(files, file, IX_F_PATHOFF)
-        val length = ix_file_get(files, file, IX_F_PATHLEN)
-        var path = buffer_make_spare(length, 1, 1)
-        val () = buffer_append_sized(path, paths, off, length)
+        val at = ix_file_row(files, file)
+        var path = buffer_make_spare(at.path_length, 1, 1)
+        val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
         val result = app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
     in
         refresh_files(pf | left - 1, files, paths, pattern, tabs, file + 1, hits, meta, jumps, rows)

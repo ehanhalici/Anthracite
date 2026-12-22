@@ -131,29 +131,40 @@ in
 end
 
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
-fun file_word{n:nat}{f:int}(files: !IxFilesOf(n), fid: int(f), field: natLt(8)): int =
+datatype FileField =
+    | FieldPathOffset
+    | FieldState
+    | FieldSymbolCount
+
+fun file_word{n:nat}{f:int}(files: !IxFilesOf(n), fid: int(f), field: FileField): int =
     case+ ix_file_ix(files, fid) of
-    | ~Some_vt(i) => ix_file_get(files, i, field)
+    | ~Some_vt(i) => let
+            val row = ix_file_row(files, i)
+        in
+            case+ field of
+            | FieldPathOffset() => row.path_offset
+            | FieldState() => row.state
+            | FieldSymbolCount() => row.symbol_count
+        end
     | ~None_vt() => ~1
 
+fun index_records_kept{n:nat}(files: !IxFilesOf(n)): bool =
+    ieq(ix_file_count(files), 2)
+        andalso ieq(file_word(files, 0, FieldSymbolCount()), 23)
+        andalso ieq(file_word(files, 1, FieldPathOffset()), 29)
+        andalso ieq(file_word(files, 2, FieldPathOffset()), ~1)
+
+fun index_states_apart{n:nat}(files: !IxFilesOf(n)): bool =
+    ieq(file_word(files, 0, FieldState()), 13) andalso ieq(file_word(files, 1, FieldState()), 61)
+
 fun test_index_records(): int = let
-    var files: IxFiles = ix_files_make()
+    var files = ix_files_make()
     val first = ix_file_add(files, 3, 5, SizeKnown(7), 11LL, 13, 17, 19, 23)
     val second = ix_file_add(files, 29, 31, SizeKnown(37), 41LL, 43, 47, 53, 59)
-    val ok =
-        ieq(first, 0)
-            andalso ieq(second, 1)
-            andalso ieq(ix_file_count(files), 2)
-            andalso ieq(file_word(files, 0, IX_F_SYMCOUNT), 23)
-            andalso ieq(file_word(files, 1, IX_F_PATHOFF), 29)
-            andalso ieq(file_word(files, 2, IX_F_PATHOFF), ~1)
-    val () = (
-        case+ ix_file_ix(files, 1) of
-        | ~Some_vt(i) => ix_file_set(files, i, IX_F_STATE, 61)
-        | ~None_vt() => ()
-    )
-    val isolated =
-        ieq(file_word(files, 0, IX_F_STATE), 13) andalso ieq(file_word(files, 1, IX_F_STATE), 61)
+    val kept = index_records_kept(files)
+    val ok = ieq(first, 0) andalso ieq(second, 1) andalso kept
+    val () = ix_file_set_state(files, 1, 61)
+    val isolated = index_states_apart(files)
     val () = ix_files_free(files)
 in
     check(ok andalso isolated)

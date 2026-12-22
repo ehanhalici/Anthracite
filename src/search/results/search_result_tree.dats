@@ -84,11 +84,11 @@ fun count_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .
         | GroupHidden() => count_walk{r}(left - 1, meta, collapsed, i + 1, visible, state)
         | GroupShown() => count_walk{r}(left - 1, meta, collapsed, i + 1, visible + 1, state)
 
-fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<n>. (
+fun find_walk{r:nat}{n,i,v,t:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<n>. (
     left: int(n),
     meta: !Buf,
     collapsed: !Buf,
-    target: int,
+    target: int(t),
     i: int(i),
     visible: int(v),
     state: GroupState
@@ -96,7 +96,7 @@ fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<
     if left = 0 then
         NO_ROW
     else if header_at(meta, i) then (
-        if ieq(visible, target) then
+        if visible = target then
             i
         else
             find_walk{r}(
@@ -112,7 +112,7 @@ fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<
         case+ state of
         | GroupHidden() => find_walk{r}(left - 1, meta, collapsed, target, i + 1, visible, state)
         | GroupShown() =>
-            if ieq(visible, target) then
+            if visible = target then
                 i
             else
                 find_walk{r}(left - 1, meta, collapsed, target, i + 1, visible + 1, state)

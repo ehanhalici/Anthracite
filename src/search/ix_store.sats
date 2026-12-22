@@ -4,33 +4,31 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 #include "foundation/units.hats"
 
-macdef IX_FILE_STRIDE = 8
-(* IX_FILE_STRIDE words of WORD32_BYTES: a literal, so a strict unit expands no checked product. *)
-macdef IX_FILE_BYTES = 32
-macdef IX_F_PATHOFF = 0
-macdef IX_F_PATHLEN = 1
-macdef IX_F_SIZE = 2
-(* Word 3 is unused: the modification time is the 64-bit column beside the words. *)
-macdef IX_F_STATE = 4
-macdef IX_F_DOCVER = 5
-macdef IX_F_SYMFIRST = 6
-macdef IX_F_SYMCOUNT = 7
-
 macdef MAX_INDEX_FILES = 20000
 macdef MAX_INDEX_DEPTH = 12
 
-(* The file catalog: n records of IX_FILE_STRIDE = 8 words (32 bytes) inside the
-   capacity c, checked once where the table grows. A record id below n makes
-   every field read and write a proven access. The capacity is a size (c <= SZ_MAX, the
-   bound bufn_reserve states where the table grows), so the record count n is below
-   SZ_MAX / 32 and the word number 8 * i + f of a field fits an int. Beside the words, the
-   modification time of every record is an llint (the stat seconds as the system reports
-   them, so a time past 2038 is kept whole), in an array of m >= n slots. *)
+(* What the catalog holds of a file: its path (path_length bytes at path_offset of the path pool),
+   its size (~1 when unknown), its state and the document version and symbol range it was read
+   with. *)
+typedef IxFileRow = @{
+    path_offset = Sz,
+    path_length = Sz,
+    size = [s:int | s >= ~1] int(s),
+    state = Nat,
+    doc_version = Nat,
+    symbol_first = Nat,
+    symbol_count = Nat
+}
+
+(* The file catalog: n records in arrays of m >= n slots. The modification time of every record
+   is an llint beside the rows (the stat seconds as the system reports them, so a time past 2038
+   is kept whole). A record id below n is a slot of both arrays. The bytes of the records stay a
+   size (32 * n <= SZ_MAX), so a count of files fits every int computed from it. *)
 datavtype IxFilesOf(n:int) =
-    {c,m:nat | 32 * n <= c; c <= SZ_MAX; n <= m}{l:addr} IxFiles(n) of (
-        BufN(c),
+    {m:nat | n <= m; 32 * n <= SZ_MAX}{l,t:addr} IxFiles(n) of (
+        arrayptr(IxFileRow, l, m),
+        arrayptr(llint, t, m),
         int(n),
-        arrayptr(llint, l, m),
         int(m)
     )
 
@@ -40,7 +38,7 @@ vtypedef IxFiles = [n:nat] IxFilesOf(n)
    unknown (the file is gone, or larger than that). Borrowed by the readers
    and writers below; ix_file_size_free and ix_file_add consume it. *)
 datavtype FileSize =
-    | SizeKnown of int
+    | SizeKnown of Nat
     | SizeUnknown of ()
 
 fun ix_files_make():<1> IxFilesOf(0)
@@ -53,21 +51,10 @@ fun ix_file_total(ixf: &IxFiles >> _):<1> [n:nat] int(n)
 (* A record id read from stored data (any int, negative included): None when the catalog
    holds no such record, so the caller owns the miss. *)
 fun ix_file_ix{n:nat}{f:int}(ixf: !IxFilesOf(n), fid: int(f)):<1> Option_vt(Ix(n))
-(* A stored word as it was written (a size, a time, an offset, a state): no range is claimed
-   beyond the 32-bit word itself. *)
-fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(
-    ixf: !IxFilesOf(n),
-    fid: int(i),
-    field: int(f)
-):<!wrt> I32
-fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(
-    ixf: !IxFilesOf(n),
-    fid: int(i),
-    field: int(f),
-    v: int
-):<!wrt> void
+fun ix_file_row{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<!wrt> IxFileRow
+fun ix_file_set_state{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i), state: Nat):<!wrt> void
 fun ix_file_size_free(sz: FileSize):<> void
-(* The size of record fid as it was written: a negative word reads as unknown. *)
+(* The size of record fid as it was written. *)
 fun ix_file_size{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<!wrt> FileSize
 fun ix_file_set_size{n:nat}{i:nat | i < n}(
     ixf: !IxFilesOf(n),
@@ -83,15 +70,17 @@ fun ix_file_size_is{n:nat}{i:nat | i < n}(
 (* The modification time of record fid as it was written. *)
 fun ix_file_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<> llint
 fun ix_file_set_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i), mt: llint):<!wrt> void
+(* Whether the catalog has room for one more record (its bytes stay a size). *)
+fn ix_files_room{n:nat}(ixf: !IxFilesOf(n)):<!wrt> bool(32 * n + 32 <= SZ_MAX)
 (* Appends a record and returns its id (the previous count). *)
-fn ix_file_add(
-    ixf: &IxFiles >> _,
-    poff: int,
-    plen: int,
+fn ix_file_add{n:nat | 32 * n + 32 <= SZ_MAX}(
+    ixf: &IxFilesOf(n) >> IxFilesOf(n + 1),
+    poff: Sz,
+    plen: Sz,
     sz: FileSize,
     mt: llint,
-    st: int,
-    dver: int,
-    sfirst: int,
-    scnt: int
-):<1> [id:nat | 32 * id + 32 <= SZ_MAX] int(id)
+    st: Nat,
+    dver: Nat,
+    sfirst: Nat,
+    scnt: Nat
+):<1> int(n)

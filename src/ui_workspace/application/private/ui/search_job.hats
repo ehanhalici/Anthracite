@@ -137,10 +137,9 @@ fun append_search_file{n:nat}(
 ): SearchAppendResult =
     case+ ix_file_ix(files, file) of
     | ~Some_vt(i) => let
-            val offset = ix_file_get(files, i, IX_F_PATHOFF)
-            val length = ix_file_get(files, i, IX_F_PATHLEN)
-            var path = buffer_make_spare(length, 1, 1)
-            val () = buffer_append_sized(path, paths, offset, length)
+            val at = ix_file_row(files, i)
+            var path = buffer_make_spare(at.path_length, 1, 1)
+            val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
             val result =
                 app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
         in

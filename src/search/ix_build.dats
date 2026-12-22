@@ -47,14 +47,11 @@ fn path_range{n,c:nat | c <= SZ_MAX}{i:nat | i < n}(
     ixp: !BufN(c),
     fid: int(i)
 ):<!wrt> [o,l:int | (0 <= o && 0 <= l && o + l <= c) || (o == ~1 && l == 0)] @(int(o), int(l)) = let
-    val o = ix_file_get(ixf, fid, IX_F_PATHOFF)
-    val l = ix_file_get(ixf, fid, IX_F_PATHLEN)
+    val r = ix_file_row(ixf, fid)
+    val o = r.path_offset
+    val l = r.path_length
 in
-    if o < 0 then
-        @(~1, 0)
-    else if l < 0 then
-        @(~1, 0)
-    else if l <= bufn_len(ixp) - o then
+    if l <= bufn_len(ixp) - o then
         @(o, l)
     else
         @(~1, 0)
@@ -153,7 +150,7 @@ fun free_slot{n,tc,k:nat | 4 * k + 4 <= tc; tc <= SZ_MAX} .<n>. (
     else
         free_slot(left - 1, table, next_slot(bufn_capacity(table), slot))
 
-fn put_hashed{tc,h:nat | tc <= SZ_MAX}(table: !BufN(tc), h: int(h), v: int):<1> void = let
+fn put_hashed{tc,h:nat | tc <= SZ_MAX}{v:pos}(table: !BufN(tc), h: int(h), v: int(v)):<1> void = let
     val slots = bufn_capacity(table) / WORD32_BYTES
 in
     if slots > 0 then
@@ -282,7 +279,7 @@ fn refresh_known{n:nat}{i:nat | i < n}(
     val changed = not(same_sz) orelse prev_mt != mt
     val () =
         if changed then
-            ix_file_set(ixf, i, IX_F_STATE, 1)
+            ix_file_set_state(ixf, i, 1)
         else
             ()
     val () = ix_file_set_size(ixf, i, sz)
@@ -307,6 +304,36 @@ in
         false
 end
 
+(* A new file is appended; a catalog of 2^26 - 1 records takes no more: false, and the
+   walk marks the catalog cut. *)
+fn register_in{n:nat}(
+    ixf: &IxFilesOf(n) >> IxFiles,
+    ixp: &Buf >> _,
+    table: &Buf >> _,
+    path: &Buf >> _,
+    sz: FileSize,
+    mt: llint
+):<1> bool =
+    if refresh_if_known(ixf, ixp, table, path, sz, mt) then
+        (ix_file_size_free(sz); true)
+    else let
+        val poff = buf_len(ixp)
+        val plen = buf_len(path)
+    in
+        if ix_files_room(ixf) then let
+            val () = buffer_append_range_of(ixp, path, 0, plen)
+            val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
+            val () = table_reserve(table, ixf, ixp)
+            val () = table_put_path(table, path, fid)
+        in
+            true
+        end else let
+            val () = ix_file_size_free(sz)
+        in
+            false
+        end
+    end
+
 fn register_file(
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
@@ -314,18 +341,7 @@ fn register_file(
     path: &Buf >> _,
     sz: FileSize,
     mt: llint
-):<1> void =
-    if refresh_if_known(ixf, ixp, table, path, sz, mt) then
-        ix_file_size_free(sz)
-    else let
-        val poff = buf_len(ixp)
-        val plen = buf_len(path)
-        val () = buffer_append_range_of(ixp, path, 0, plen)
-        val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
-        val () = table_reserve(table, ixf, ixp)
-    in
-        table_put_path(table, path, fid)
-    end
+):<1> bool = register_in(ixf, ixp, table, path, sz, mt)
 
 (* A note's size and mtime as the walk registers them: size unknown and mtime -1 for a
    file that is gone, size unknown above 2 GiB. The mtime is the stat seconds whole (64 bits). *)
@@ -334,8 +350,14 @@ fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
     | Some_vt(x) =>
         if x.length > 2147483647L then
             SizeUnknown()
-        else
-            SizeKnown(g0int2int_lint_int(x.length))
+        else let
+            val bytes = int_of_llint(llint_of_any_int(g0int2int_lint_int(x.length)))
+        in
+            if bytes >= 0 then
+                SizeKnown(bytes)
+            else
+                SizeUnknown()
+        end
     | None_vt() => SizeUnknown()
 
 fn stamp_mtime(st: !Option_vt(FileStamp)):<> llint =
@@ -415,13 +437,14 @@ fn passed_over(name: &Buf >> _, kind: FileKind):<1> bool =
         | KindDir() => false
         | KindFile() => not(ends(name, ".md"))
 
-(* Registers the next visited note with its stamp answer; the answers that are left. *)
+(* Registers the next visited note with its stamp answer: whether the catalog took it, and the
+   answers that are left. *)
 fn register_note{k:nat}(
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
     table: &Buf >> _,
     answers: Answers(nk_stamp, k)
-):<1> [j:nat] Answers(nk_stamp, j) =
+):<1> [j:nat] @(bool, Answers(nk_stamp, j)) =
     case+ answers of
     | ~AnswersCons(a, later) => let
             val @(stamp, child) = answer_stamp_at(a)
@@ -433,17 +456,17 @@ fn register_note{k:nat}(
                 | ~None_vt() => ()
             )
             var path = child
-            val () = register_file(ixf, ixp, table, path, sz, mt)
+            val taken = register_file(ixf, ixp, table, path, sz, mt)
             val () = buf_free(path)
         in
-            later
+            @(taken, later)
         end
     | ~AnswersNil() => let
             (* every visited note was asked for: a missing answer is a fault, logged *)
             val () =
                 println!("event=ix_walk status=rejected reason=missing_stamp fallback=note_skipped")
         in
-            AnswersNil()
+            @(true, AnswersNil())
         end
 
 (* One step of the walk: the next entry of the top frame (a note registered with its stamp
@@ -510,7 +533,8 @@ fun advance{s,m:nat} .<s,m>. (
                         | KindFile() => let
                                 val () = buf_free(nm)
                                 var tb = table
-                                val later = register_note(ixf, ixp, tb, st)
+                                val @(taken, later) = register_note(ixf, ixp, tb, st)
+                                val () = if taken then () else trunc := 1
                             in
                                 advance(
                                     IxFramesCons(dl, parent, more, e - 1, later, rest),
