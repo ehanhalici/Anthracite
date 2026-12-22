@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "ingress/ingress.sats"
 staload "os/fs_buf.sats"
+staload "foundation/arith.sats"
 
 (* ---- A watched directory tree ---------------------------------------------------
 
@@ -8,20 +9,33 @@ staload "os/fs_buf.sats"
    decodes the changes since the last one, without waiting, and watches the directories that
    appeared. Nothing here reads a file: the shell asks for what it needs.
 
-   The watcher owns its descriptor, a table of the watched directories (wd and path) and
-   their paths. The last field says whether something escaped it (a directory it could not
-   watch, or changes the kernel dropped). *)
+   The watcher owns its descriptor, a table of the watched directories and the bytes of their
+   paths. The last field says whether something escaped it (a directory it could not watch, or
+   changes the kernel dropped). *)
 stadef WATCH_LIMIT = 20000
 
-(* How many directories the table holds: at most WATCH_LIMIT. *)
-typedef WatchCount = [c:nat | c <= WATCH_LIMIT] int(c)
+(* A watched directory: the number the kernel gave its watch (~1 once the kernel dropped it), and
+   where its path lies among the bytes of the paths. *)
+typedef WatchEntry = @{
+    wd = [w:int | w >= ~1] int(w),
+    offset = Sz,
+    length = Sz
+}
+
+(* c directories in an array of m slots, which grows by doubling. *)
+datavtype WatchTable(c:int) =
+    {l:addr}{m:nat | c <= m; m <= WATCH_LIMIT} WatchTableOf(c) of (
+        arrayptr(WatchEntry, l, m),
+        int(m),
+        int(c)
+    )
 
 datatype WatchCover =
     | WatchAll
     | WatchMissedSome
 
 datavtype Watcher =
-    WatcherOf of (FdRead, Buf, Buf, WatchCount, WatchCover)
+    {c:nat | c <= WATCH_LIMIT} WatcherOf of (FdRead, WatchTable(c), Buf, WatchCover)
 
 (* The changed paths of one poll (the entry that was written, created, removed or moved),
    and whether the kernel dropped changes (then anything may have changed). *)
@@ -34,6 +48,8 @@ datavtype WatchRead =
 
 fun changes_free{n:nat}(xs: Changes(n)): void
 
+(* A watcher without a descriptor: it watches nothing and cannot tell of a change. *)
+fun watcher_idle(): Watcher
 (* A watcher of nothing; its descriptor is ~1 when inotify is not available (logged). *)
 fun ingress_watch_open(pf: !Ingress | ): Watcher
 fun ingress_watch_close(w: Watcher): void

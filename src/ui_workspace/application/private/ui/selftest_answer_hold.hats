@@ -95,7 +95,7 @@ end
 (* The vault is watched no more: a watcher that cannot tell. *)
 fun selftest_hold_unwatch(s: &App_record >> _): void = let
     val old = s.watch
-    val () = s.watch := WatcherOf(~1, buf_make(1), buf_make(1), 0, WatchAll())
+    val () = s.watch := watcher_idle()
 in
     ingress_watch_close(old)
 end

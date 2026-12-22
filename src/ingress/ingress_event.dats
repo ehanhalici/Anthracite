@@ -246,21 +246,18 @@ fun typed_text_in{m:nat}(b: !BufN(m), n: TextCount(m)): [w:nat | w <= m] int(w) 
     else
         compact_in(b, n)
 
-fun typed_text(b: &Buf >> _, n: int): [w:nat] int(w) = let
-    val () = buf_index_var(b)
-    val count = text_count(bufn_capacity(b), n)
-    val w = typed_text_in(b, count)
+fun typed_text{m:nat}(b: !BufN(m), n: TextCount(m)): [w:nat | w <= m] int(w) = let
+    val w = typed_text_in(b, n)
     val () = bufn_set_len(b, w)
-    val () = buf_unindex_var(b)
 in
     w
 end
 
-fun key_event(k: KeyPress, b: Buf, n: Nat): Event =
+fun key_event{m:nat}(k: KeyPress, b: BufN(m), n: Nat): Event =
     if n > 0 then
-        EvText(k, buf_index_open(b))
+        EvText(k, b)
     else let
-        val () = buf_free(b)
+        val () = bufn_free(b)
     in
         EvKey(k)
     end
@@ -275,32 +272,33 @@ in
     if c < 0 then ~1 else if c <= 122 then c else ~1
 end
 
-fun key_with(key: KeyId, c: KeyCharRead, mods: Mods, text: Buf, n: int): Event =
+fun key_with{m:nat}(key: KeyId, c: KeyCharRead, mods: Mods, text: BufN(m), n: TextCount(m)): Event =
     if c >= 0 then let
-        var b = text
-        val w = typed_text(b, n)
+        val w = typed_text(text, n)
         val k = KeyPressOf(key, (if c > 0 then Some_vt(c) else None_vt()): Option_vt(KeyChar), mods)
     in
-        key_event(k, b, w)
+        key_event(k, text, w)
     end else let
-        val () = buf_free(text)
+        val () = bufn_free(text)
     in
         dropped("x11.key_char", IngressOutOfRange())
     end
 
 implement ingress_key_of(code, ch, state, text, n) = let
     val k = ingress_int(code)
+    val b = buf_index_open(text)
+    val count = text_count(bufn_capacity(b), n)
 in
     if k >= 0 then (
         if k <= 283 then
-            key_with(k, key_char_read(ch), ingress_mods_of(state), text, n)
+            key_with(k, key_char_read(ch), ingress_mods_of(state), b, count)
         else let
-            val () = buf_free(text)
+            val () = bufn_free(b)
         in
             dropped("x11.key", IngressOutOfRange())
         end
     ) else let
-        val () = buf_free(text)
+        val () = bufn_free(b)
     in
         dropped("x11.key", IngressOutOfRange())
     end

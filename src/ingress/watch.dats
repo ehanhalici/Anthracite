@@ -19,6 +19,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ingress/watch.sats"
 #include "ingress/ingress_door.hats"
+#include "mem_array.hats"
 
 (* Linux ABI values (sys/inotify.h). *)
 (* close_write, moved_from, moved_to, create, delete; only directories are watched. *)
@@ -58,127 +59,182 @@ in
     walk(xs)
 end
 
-(* ---- The table: three words per watch (wd, offset, length of its path) ---------- *)
+(* ---- The table of the watched directories ------------------------------------------ *)
 
 (* A watch the kernel numbered. *)
 typedef WatchId = [w:nat] int(w)
 
-(* The word p (0 wd, 1 offset, 2 length) of entry i. *)
-fun table_get{i,p:nat | i < WATCH_LIMIT; p < 3}(t: &Buf >> _, i: int(i), p: int(p)): I32 = let
-    val () = buf_index_var(t)
-    val k = 3 * i + p
-    val () = bufn_reserve(t, 4 * k + 4)
-    val v = bufn_get32(t, k)
-    val () = buf_unindex_var(t)
+macdef FIRST_SLOTS = 8
+macdef NO_ENTRY = @{wd = ~1, offset = 0, length = 0}
+
+fun table_make(slots: natLte(WATCH_LIMIT)): WatchTable(0) =
+    WatchTableOf(mem_array_make_elt<WatchEntry>(i2sz(slots), NO_ENTRY), slots, 0)
+
+fun table_free{c:nat}(t: WatchTable(c)): void = let
+    val+ ~WatchTableOf(entries, slots, _) = t
 in
-    v
+    mem_array_free<WatchEntry>(entries, i2sz(slots))
 end
 
-fun table_set{i,p:nat | i < WATCH_LIMIT; p < 3}(
-    t: &Buf >> _,
-    i: int(i),
-    p: int(p),
-    v: [v:int | v >= ~1] int(v)
-): void = let
-    val () = buf_index_var(t)
-    val k = 3 * i + p
-    val () = bufn_reserve(t, 4 * k + 4)
-    val () = bufn_set32(t, k, v)
+fun table_count{c:nat}(t: !WatchTable(c)): [c <= WATCH_LIMIT] int(c) = let
+    val+ WatchTableOf(_, _, count) = t
 in
-    buf_unindex_var(t)
+    count
 end
 
-(* The entry of wd among the first count entries from i on, or ~1. *)
+fun table_entry{c,i:nat | i < c}(t: !WatchTable(c), i: int(i)): WatchEntry = let
+    val+ WatchTableOf(entries, _, _) = t
+in
+    arrayptr_get_at_gint<WatchEntry>(entries, i)
+end
+
+fun table_set{c,i:nat | i < c}(t: !WatchTable(c), i: int(i), e: WatchEntry): void = let
+    val+ WatchTableOf(entries, _, _) = t
+in
+    arrayptr_set_at_gint<WatchEntry>(entries, i, e)
+end
+
+(* The watch of entry i is gone. *)
+fun table_forget{c,i:nat | i < c}(t: !WatchTable(c), i: int(i)): void = let
+    val e = table_entry(t, i)
+in
+    table_set(t, i, @{wd = ~1, offset = e.offset, length = e.length})
+end
+
+(* The slots after a full table of m: twice as many, up to WATCH_LIMIT. *)
+fun more_slots{m:nat | m < WATCH_LIMIT}(m: int(m)): [k:int | m < k; k <= WATCH_LIMIT] int(k) =
+    if m < FIRST_SLOTS then
+        FIRST_SLOTS
+    else if 2 * m <= WATCH_LIMIT then
+        2 * m
+    else
+        WATCH_LIMIT
+
+(* The table with e behind its c entries. *)
+fun table_push{c:nat | c < WATCH_LIMIT}(t: WatchTable(c), e: WatchEntry): WatchTable(c + 1) = let
+    val+ ~WatchTableOf(entries, slots, count) = t
+in
+    if count < slots then let
+        val () = arrayptr_set_at_gint<WatchEntry>(entries, count, e)
+    in
+        WatchTableOf(entries, slots, count + 1)
+    end else let
+        val more = more_slots(slots)
+        val grown = mem_array_grow<WatchEntry>(entries, i2sz(slots), i2sz(more), NO_ENTRY)
+        val () = arrayptr_set_at_gint<WatchEntry>(grown, count, e)
+    in
+        WatchTableOf(grown, more, count + 1)
+    end
+end
+
+(* The table without its entries; the slots stay. *)
+fun table_clear{c:nat}(t: WatchTable(c)): WatchTable(0) = let
+    val+ ~WatchTableOf(entries, slots, _) = t
+in
+    WatchTableOf(entries, slots, 0)
+end
+
+(* The entry of wd among the entries from i on, or ~1. *)
 fun find_watch{c,i:nat | i <= c; c <= WATCH_LIMIT} .<c-i>. (
     count: int(c),
-    table: &Buf >> _,
+    table: !WatchTable(c),
     wd: WatchId,
     i: int(i)
 ): [r:int | ~1 <= r; r < c] int(r) =
     if i >= count then
         ~1
-    else if ieq(table_get(table, i, 0), wd) then
-        i
-    else
-        find_watch(count, table, wd, i + 1)
+    else let
+        val e = table_entry(table, i)
+    in
+        if e.wd = wd then
+            i
+        else
+            find_watch(count, table, wd, i + 1)
+    end
 
 fun entry_of{c:nat | c <= WATCH_LIMIT}(
-    table: &Buf >> _,
-    count: int(c),
+    table: !WatchTable(c),
     wd: WatchId
-): [r:int | ~1 <= r; r < c] int(r) = find_watch(count, table, wd, 0)
+): [r:int | ~1 <= r; r < c] int(r) = find_watch(table_count(table), table, wd, 0)
 
 (* Something escapes this watcher from now on. *)
 fun watch_missed(w: !Watcher >> _): void = let
-    val+ @WatcherOf(_, _, _, _, missed) = w
+    val+ @WatcherOf(_, _, _, missed) = w
     val () = missed := WatchMissedSome()
     prval () = fold@(w)
 in
 end
 
-(* The entry of wd (the n-th when it is new) records dir as its path. *)
-fun note_entry{n:nat | n < WATCH_LIMIT}(
-    table: &Buf >> _,
+(* The entry of wd (a new one when the table has none) records dir as its path. *)
+fun note_entry{c:nat | c < WATCH_LIMIT}(
+    table: WatchTable(c),
     paths: &Buf >> _,
-    count: &WatchCount >> _,
-    n: int(n),
     wd: WatchId,
     dir: !Buf
-): void = let
-    val found = entry_of(table, n, wd)
-    val i = (if found >= 0 then found else n): [i:nat | i < WATCH_LIMIT] int(i)
-    val () = table_set(table, i, 0, wd)
-    val () = table_set(table, i, 1, buf_len(paths))
-    val () = table_set(table, i, 2, buf_len(dir))
+): [d:nat | d <= WATCH_LIMIT] WatchTable(d) = let
+    val found = entry_of(table, wd)
+    val e: WatchEntry = @{wd = wd, offset = buf_len(paths), length = buf_len(dir)}
     val () = append_whole(paths, dir)
 in
-    if found < 0 then count := n + 1 else ()
+    if found >= 0 then let
+        val () = table_set(table, found, e)
+    in
+        table
+    end else
+        table_push(table, e)
 end
 
-(* true when the kernel watches dir and the table knows it. *)
-fun add_watch{n:nat | n < WATCH_LIMIT}(
+(* Whether the kernel watches a directory and the table knows it. *)
+datatype WatchAdded =
+    | WatchTaken
+    | WatchNotTaken
+
+(* The watch of dir, noted in the table. *)
+fun add_watch{c:nat | c < WATCH_LIMIT}(
     fd: Fd,
-    table: &Buf >> _,
+    table: WatchTable(c),
     paths: &Buf >> _,
-    count: &WatchCount >> _,
-    n: int(n),
     dir: !Buf
-): bool = let
+): [d:nat | d <= WATCH_LIMIT] @(WatchTable(d), WatchAdded) = let
     val wd = inotify_watch(fd, buf_cstr(dir), i2u(WATCH_MASK))
 in
     if wd >= 0 then let
-        val () = note_entry(table, paths, count, n, wd, dir)
+        val noted = note_entry(table, paths, wd, dir)
     in
-        true
+        @(noted, WatchTaken())
     end else
-        false
+        @(table, WatchNotTaken())
 end
+
+(* The same for a watcher that may have no descriptor and a table that may be full. *)
+fun try_watch{c:nat | c <= WATCH_LIMIT}(
+    fd: FdRead,
+    table: WatchTable(c),
+    paths: &Buf >> _,
+    dir: !Buf
+): [d:nat | d <= WATCH_LIMIT] @(WatchTable(d), WatchAdded) =
+    if fd < 0 then
+        @(table, WatchNotTaken())
+    else if table_count(table) < WATCH_LIMIT then
+        add_watch(fd, table, paths, dir)
+    else
+        @(table, WatchNotTaken())
 
 (* Watches the directory dir (a terminated path); a wd already known gets its new path. *)
 fun watch_one(w: !Watcher >> _, dir: !Buf): void = let
-    val+ @WatcherOf(fd, table, paths, count, missed) = w
-    val n = count
-    var held: WatchCount = n
-    val added = (
-        if fd >= 0 then (
-            if n < WATCH_LIMIT then
-                add_watch(fd, table, paths, held, n, dir)
-            else
-                false
-        ) else
-            false
-    ): bool
-    val () =
-        if added then
-            ()
-        else let
-            val () = missed := WatchMissedSome()
-        in
-            println!("event=watch status=failed path=", buf_cstr(dir))
-        end
-    val () = count := held
+    val+ @WatcherOf(fd, table, paths, missed) = w
+    val @(noted, added) = try_watch(fd, table, paths, dir)
+    val () = table := noted
+    val () = (
+        case+ added of
+        | WatchTaken() => ()
+        | WatchNotTaken() => missed := WatchMissedSome()
+    )
     prval () = fold@(w)
 in
+    case+ added of
+    | WatchTaken() => ()
+    | WatchNotTaken() => println!("event=watch status=failed path=", buf_cstr(dir))
 end
 
 datavtype Pending(int) =
@@ -278,28 +334,30 @@ implement ingress_watch_open(pf | ) = let
         else
             ()
 in
-    WatcherOf(fd, buf_make(64), buf_make(256), 0, WatchAll())
+    WatcherOf(fd, table_make(FIRST_SLOTS), buf_make(256), WatchAll())
 end
 
+implement watcher_idle() = WatcherOf(~1, table_make(0), buf_make(1), WatchAll())
+
 implement ingress_watch_close(w) = let
-    val+ ~WatcherOf(fd, table, paths, _, _) = w
+    val+ ~WatcherOf(fd, table, paths, _) = w
     val () = if fd >= 0 then fs_close(fd) else ()
-    val () = buf_free(table)
+    val () = table_free(table)
 in
     buf_free(paths)
 end
 
 implement ingress_watch_fd(w) = let
-    val+ WatcherOf(fd, _, _, _, _) = w
+    val+ WatcherOf(fd, _, _, _) = w
 in
     fd
 end
 
 implement ingress_watch_complete(w) = let
-    val+ WatcherOf(fd, _, _, count, missed) = w
+    val+ WatcherOf(fd, table, _, missed) = w
 in
     case+ missed of
-    | WatchAll() => fd >= 0 andalso count > 0
+    | WatchAll() => fd >= 0 andalso table_count(table) > 0
     | WatchMissedSome() => false
 end
 
@@ -308,13 +366,14 @@ end
 fun drop_watches{c,i:nat | i <= c; c <= WATCH_LIMIT} .<c-i>. (
     count: int(c),
     fd: Fd,
-    table: &Buf >> _,
+    table: !WatchTable(c),
     i: int(i)
 ): void =
     if i >= count then
         ()
     else let
-        val wd = table_get(table, i, 0)
+        val e = table_entry(table, i)
+        val wd = e.wd
         val () =
             if wd < 0 then
                 ()
@@ -345,16 +404,15 @@ in
 end
 
 implement ingress_watch_tree(pf | w, root) = let
-    val+ @WatcherOf(fd, table, paths, count, missed) = w
-    val n = count
+    val+ @WatcherOf(fd, table, paths, missed) = w
     (* a watcher without a descriptor never watched a directory *)
     val () =
         if fd >= 0 then
-            drop_watches(n, fd, table, 0)
+            drop_watches(table_count(table), fd, table, 0)
         else
             ()
+    val () = table := table_clear(table)
     val () = buf_clear(paths)
-    val () = count := 0
     val () = missed := WatchAll()
     prval () = fold@(w)
     var clean: Buf = without_slash(root)
@@ -373,63 +431,45 @@ end
 fun span_path{m:nat | m <= SZ_MAX}{h:nat | h <= m}(
     paths: !BufN(m),
     held: int(h),
-    off: I32,
-    len: I32
+    off: Sz,
+    len: Sz
 ): Option_vt(Buf) =
-    if off >= 0 then (
-        if len >= 0 then (
-            if len <= held - off then let
-                var p: Buf = buf_make(len + 1)
-                val () = buf_append_range(p, paths, off, len)
-                val () = buf_terminate(p)
-            in
-                Some_vt(p)
-            end else
-                None_vt()
-        ) else
-            None_vt()
-    ) else
+    if off + len <= held then let
+        var p: Buf = buf_make(len + 1)
+        val () = buf_append_range(p, paths, off, len)
+        val () = buf_terminate(p)
+    in
+        Some_vt(p)
+    end else
         None_vt()
 
-(* The path of entry i, from the bytes of paths its table words name. Words the table never
-   wrote (outside what paths holds: the Watcher face keeps them as plain words) name no path. *)
-fun stored_path{i:nat | i < WATCH_LIMIT}(
-    table: &Buf >> _,
-    paths: !Buf,
-    i: int(i)
-): Option_vt(Buf) = let
-    val off = table_get(table, i, 1)
-    val len = table_get(table, i, 2)
+(* The path of an entry, from the bytes of paths it names. Bytes outside what paths holds (the
+   table's type does not tie the two together) name no path. *)
+fun stored_path(e: WatchEntry, paths: !Buf): Option_vt(Buf) = let
     val () = buf_index_borrow(paths)
-    val r = span_path(paths, bufn_len(paths), off, len)
+    val r = span_path(paths, bufn_len(paths), e.offset, e.length)
     val () = buf_unindex_borrow(paths)
 in
     r
 end
 
 (* The directory of wd as a new terminated path, or None for an unknown or dropped wd. *)
-fun dir_of_watch(w: !Watcher >> _, wd: WatchId): Option_vt(Buf) = let
-    val+ @WatcherOf(_, table, paths, count, _) = w
-    val n = count
-    val i = entry_of(table, n, wd)
-    val r = (
-        if i >= 0 then
-            stored_path(table, paths, i)
-        else
-            None_vt()
-    ): Option_vt(Buf)
-    prval () = fold@(w)
+fun dir_of_watch(w: !Watcher, wd: WatchId): Option_vt(Buf) = let
+    val+ WatcherOf(_, table, paths, _) = w
+    val i = entry_of(table, wd)
 in
-    r
+    if i >= 0 then
+        stored_path(table_entry(table, i), paths)
+    else
+        None_vt()
 end
 
 (* The kernel removed the watch: its entry is forgotten. The first entry is the root of
    the tree: without it nothing more would be told. *)
 fun forget_watch(w: !Watcher >> _, wd: WatchId): void = let
-    val+ @WatcherOf(_, table, _, count, missed) = w
-    val n = count
-    val i = entry_of(table, n, wd)
-    val () = if i >= 0 then table_set(table, i, 0, ~1) else ()
+    val+ @WatcherOf(_, table, _, missed) = w
+    val i = entry_of(table, wd)
+    val () = if i >= 0 then table_forget(table, i) else ()
     val () = if i = 0 then missed := WatchMissedSome() else ()
     prval () = fold@(w)
 in
