@@ -59,20 +59,33 @@ fun search_store_free{r:nat}(store: SearchStoreOf(r)):<1> void
 fn search_store_count{r:nat}(store: !SearchStoreOf(r)):<> [r <= STORE_ROWS] int(r)
 fun search_store_row{r,i:nat | i < r}(store: !SearchStoreOf(r), row: int(i)):<> SearchRow
 
-(* The k rows a file adds, at most the p the caller had room for, and the store after them. *)
-vtypedef SearchStored(r:int,p:int) =
-    [k:nat | k <= p] @(int(k), SearchStoreOf(r + k), SearchAppendResult)
+(* What a file added to a store: k rows (its header, then its matches; none without a match). *)
+typedef SearchStored(k:int) = @{
+    rows = int(k),
+    result = SearchAppendResult
+}
 
-(* The rows of one file (its header, then its matches; none without a match), at most room of
-   them; their text goes behind text. *)
+(* The rows of one file behind the r rows held, at most room of them; their text goes behind
+   text. *)
 fn search_store_matches{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
     source: !Buf,
     path: !Buf,
     pattern: !LiteralPattern,
     room: int(p),
     text: &Buf >> _,
-    store: SearchStoreOf(r)
-):<1> SearchStored(r, p)
+    store: !SearchStoreOf(r) >> SearchStoreOf(r + k)
+):<1> #[k:nat | k <= p] SearchStored(k)
+(* The same from the count >= 1 ranges literal_collect found; without room for a header and a
+   match the result is truncated. *)
+fn search_ranges_store{c:pos}{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
+    source: !Buf,
+    path: !Buf,
+    ranges: &Buf >> _,
+    count: int(c),
+    room: int(p),
+    text: &Buf >> _,
+    store: !SearchStoreOf(r) >> SearchStoreOf(r + k)
+):<1> #[k:nat | k <= p] SearchStored(k)
 
 (* A distance between two text offsets. *)
 typedef SearchShift = [s:int | ~SZ_MAX <= s; s <= SZ_MAX] int(s)

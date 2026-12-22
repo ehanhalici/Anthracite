@@ -94,34 +94,31 @@ fn file_room{r:nat | r <= STORE_ROWS}(
     min_nat(SEARCH_RESULT_LIMIT, SEARCH_STORE_ROWS - rows)
 
 (* The file searched as if it were the first one: its rows go behind the rows already held. *)
-fn search_source{r:nat}(
+fn search_source(
     pattern: !LiteralPattern,
     source: !Buf,
     path: !Buf,
     file: Nat,
     text: &Buf >> _,
-    store: SearchStoreOf(r)
-):<1> @(SearchDone, SearchStore) = let
+    store: !SearchStore >> _
+):<1> SearchDone = let
     val first = search_store_count(store)
-    val @(k, after, result) =
-        search_store_matches(source, path, pattern, file_room(first), text, store)
+    val stored = search_store_matches(source, path, pattern, file_room(first), text, store)
+    val result = stored.result
 in
-    @(
-        @{
-            file = file,
-            first = first,
-            rows = k,
-            matches = result.matches,
-            truncated = result.truncated
-        },
-        after
-    )
+    @{
+        file = file,
+        first = first,
+        rows = stored.rows,
+        matches = result.matches,
+        truncated = result.truncated
+    }
 end
 
 (* A file recorded without rows: not searched (~1), or searched without a source to read (0). *)
-fn done_without{r:nat}(
+fn done_without(
     file: Nat,
-    store: !SearchStoreOf(r),
+    store: !SearchStore,
     rows: [x:int | ~1 <= x; x <= 0] int(x),
     truncated: bool
 ):<> SearchDone =
@@ -237,23 +234,23 @@ fn run_matched{b:bool}{r:pos}(
     val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
     var t: Buf = text
     val file = job_file(records, i)
-    val @(row, after) = (
+    val row = (
         case+ source of
-        | ~None_vt() => @(done_without(file, store, 0, true), store)
+        | ~None_vt() => done_without(file, store, 0, true)
         | ~Some_vt(src) => let
                 val found = (
                     case+ slot of
-                    | None_vt() => @(done_without(file, store, SEARCH_NOT_SEARCHED, false), store)
+                    | None_vt() => done_without(file, store, SEARCH_NOT_SEARCHED, false)
                     | Some_vt(pattern) => search_source(pattern, src, path, file, t, store)
-                ): @(SearchDone, SearchStore)
+                ): SearchDone
                 val () = buf_free(src)
             in
                 found
             end
-    ): @(SearchDone, SearchStore)
+    ): SearchDone
     val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
 in
-    SearchRunOf(stamp, query, map, paths, records, count, i + 1, t, after, done)
+    SearchRunOf(stamp, query, map, paths, records, count, i + 1, t, store, done)
 end
 
 implement search_job_stamped(slot, cache, run, a) = let

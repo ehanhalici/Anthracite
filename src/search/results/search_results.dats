@@ -66,22 +66,27 @@ fn more_slots{m:nat | m < STORE_ROWS}(m: int(m)):<> [k:int | m < k; k <= STORE_R
     else
         STORE_ROWS_VALUE
 
+(* The row behind the r rows held: written in place, so a row allocates nothing while a slot is
+   free. *)
 fn store_push{r:nat | r < STORE_ROWS}(
-    store: SearchStoreOf(r),
+    store: !SearchStoreOf(r) >> SearchStoreOf(r + 1),
     row: SearchRow
-):<1> SearchStoreOf(r + 1) = let
-    val+ ~SearchStoreOf(rows, slots, count) = store
+):<1> void = let
+    val+ @SearchStoreOf(rows, slots, count) = store
 in
     if count < slots then let
         val () = arrayptr_set_at_gint<SearchRow>(rows, count, row)
+        val () = count := count + 1
+        prval () = fold@(store)
     in
-        SearchStoreOf(rows, slots, count + 1)
     end else let
         val more = more_slots(slots)
-        val grown = mem_array_grow<SearchRow>(rows, i2sz(slots), i2sz(more), EMPTY_ROW)
-        val () = arrayptr_set_at_gint<SearchRow>(grown, count, row)
+        val () = rows := mem_array_grow<SearchRow>(rows, i2sz(slots), i2sz(more), EMPTY_ROW)
+        val () = arrayptr_set_at_gint<SearchRow>(rows, count, row)
+        val () = slots := more
+        val () = count := count + 1
+        prval () = fold@(store)
     in
-        SearchStoreOf(grown, more, count + 1)
     end
 end
 
@@ -221,38 +226,29 @@ fun emit_ranges
     i: int(i),
     state: ResultCursorAt(o),
     text: &Buf >> _,
-    store: SearchStoreOf(r),
+    store: !SearchStoreOf(r) >> SearchStoreOf(q),
     room: int(p)
-):<1> [q:int | r <= q; q <= r + p] SearchStoreOf(q) =
+):<1> #[q:int | r <= q; q <= r + p] void =
     if i >= n then
-        store
+        ()
     else if room = 0 then
-        store
+        ()
     else let
         val at = bufn_get32(ranges, 2 * i + LITERAL_RANGE_START)
         val finish = bufn_get32(ranges, 2 * i + LITERAL_RANGE_FINISH)
     in
         if at < state.offset then
-            store
+            ()
         else if finish < at then
-            store
+            ()
         else if finish > length then
-            store
+            ()
         else let
             val next = cursor(at - state.offset, indexed, state.offset, state.line, state.lineStart)
             val row = snippet_row(indexed, length, next, finish, text)
+            val () = store_push(store, row)
         in
-            emit_ranges(
-                indexed,
-                length,
-                ranges,
-                n,
-                i + 1,
-                next,
-                text,
-                store_push(store, row),
-                room - 1
-            )
+            emit_ranges(indexed, length, ranges, n, i + 1, next, text, store, room - 1)
         end
     end
 
@@ -264,9 +260,9 @@ fn emit_checked{c,m,rc,k,r,p:nat | m <= c; c <= SZ_MAX; rc <= SZ_MAX; r + p <= S
     ranges: !BufN(rc),
     count: int(k),
     text: &Buf >> _,
-    store: SearchStoreOf(r),
+    store: !SearchStoreOf(r) >> SearchStoreOf(q),
     room: int(p)
-):<1> [q:int | r <= q; q <= r + p] SearchStoreOf(q) =
+):<1> #[q:int | r <= q; q <= r + p] void =
     emit_ranges(
         indexed,
         length,
@@ -299,8 +295,8 @@ fn store_file
     count: int(k),
     room: int(p),
     text: &Buf >> _,
-    store: SearchStoreOf(r)
-):<1> SearchStored(r, p) = let
+    store: !SearchStoreOf(r) >> SearchStoreOf(r + e)
+):<1> #[e:nat | e <= p] SearchStored(e) = let
     val before = search_store_count(store)
     val path_length = bufn_len(path)
     val offset = text_append(path, 0, path_length, text)
@@ -312,28 +308,16 @@ fn store_file
         line = 0,
         column = 0
     }
-    val after =
-        emit_checked(indexed, length, ranges, count, text, store_push(store, header), room - 1)
-    val n = search_store_count(after) - before - 1
+    val () = store_push(store, header)
+    val () = emit_checked(indexed, length, ranges, count, text, store, room - 1)
+    val n = search_store_count(store) - before - 1
 in
-    @(n + 1, after, @{matches = n, truncated = n < count})
+    @{rows = n + 1, result = @{matches = n, truncated = n < count}}
 end
 
-(* A count of 0 is no match and a negative one a rejected search (a truncated result); without
-   room for a header and a match the result is truncated. *)
-fn store_counted{k:int}{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
-    source: !Buf,
-    path: !Buf,
-    count: int(k),
-    room: int(p),
-    ranges: &Buf >> _,
-    text: &Buf >> _,
-    store: SearchStoreOf(r)
-):<1> SearchStored(r, p) =
-    if count <= 0 then
-        @(0, store, @{matches = 0, truncated = count < 0})
-    else if room < 2 then
-        @(0, store, @{matches = 0, truncated = true})
+implement search_ranges_store(source, path, ranges, count, room, text, store) =
+    if room < 2 then
+        @{rows = 0, result = @{matches = 0, truncated = true}}
     else let
         val () = buf_index_borrow(source)
         val () = buf_index_borrow(path)
@@ -346,13 +330,24 @@ fn store_counted{k:int}{r,p:nat | p <= RESULT_ROWS; r + p <= STORE_ROWS}(
         stored
     end
 
+(* A count of 0 is no match and a negative one a rejected search (a truncated result). *)
+fn unmatched{k:int | k <= 0}(count: int(k)):<> SearchAppendResult =
+    @{matches = 0, truncated = count < 0}
+
 implement search_store_matches(source, path, pattern, room, text, store) = let
     var ranges = buf_make(0)
     val count = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
-    val stored = store_counted(source, path, count, room, ranges, text, store)
-    val () = buf_free(ranges)
 in
-    stored
+    if count <= 0 then let
+        val () = buf_free(ranges)
+    in
+        @{rows = 0, result = unmatched(count)}
+    end else let
+        val stored = search_ranges_store(source, path, ranges, count, room, text, store)
+        val () = buf_free(ranges)
+    in
+        stored
+    end
 end
 
 (* The words of a row in the metadata table. *)
@@ -431,24 +426,46 @@ in
     buf_unindex_var(metadata)
 end
 
-(* The rows of a file searched on the main thread go to the panel's tables at once. *)
+(* The matches of one file in a store of their own, at most room rows. *)
+fn matches_stored{c:pos}{p:nat | p <= RESULT_ROWS}(
+    source: !Buf,
+    path: !Buf,
+    ranges: &Buf >> _,
+    count: int(c),
+    room: int(p),
+    text: &Buf >> _
+):<1> [k:nat | k <= p] @(SearchStored(k), SearchStoreOf(k)) = let
+    val store = search_store_make()
+    val stored = search_ranges_store(source, path, ranges, count, room, text, store)
+in
+    @(stored, store)
+end
+
+(* The matches of a file searched on the main thread go to the panel's tables at once; the store
+   they pass through is made only for a file that has some. *)
 implement search_append_matches(source, path, pattern, file, text, metadata, jumps, rows) = let
     val used = rows
-    val @(k, store, result) = search_store_matches(
-        source,
-        path,
-        pattern,
-        SEARCH_RESULT_LIMIT - used,
-        text,
-        search_store_make()
-    )
-    val () =
-        if k >= 1 then
-            search_rows_publish(store, 0, k, file, 0, metadata, jumps, used)
-        else
-            ()
-    val () = rows := used + k
-    val () = search_store_free(store)
+    var ranges: Buf = buf_make(0)
+    val count = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
+    val result = (
+        if count <= 0 then
+            unmatched(count)
+        else let
+            val @(stored, store) =
+                matches_stored(source, path, ranges, count, SEARCH_RESULT_LIMIT - used, text)
+            val k = stored.rows
+            val () =
+                if k >= 1 then
+                    search_rows_publish(store, 0, k, file, 0, metadata, jumps, used)
+                else
+                    ()
+            val () = rows := used + k
+            val () = search_store_free(store)
+        in
+            stored.result
+        end
+    ): SearchAppendResult
+    val () = buf_free(ranges)
 in
     result
 end
