@@ -169,7 +169,7 @@ sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
 (`:<!wrt>` ...) taşır; ATS038 açıklamasız bildirimi reddeder. Derleyici zorlar: `:<>` bir fonksiyon
 açıklamasız ya da etkili bir fonksiyonu çağırırsa `some disallowed effects may be incurred`
 hatası verir. `airlock_int` (kimlik, denetimsiz) de `:<>`'dir. `foundation/checked_ix.hats`'ta
-kalan tek daraltıcı `checked_or_neg1` günlük yazdığı için `:<1>`'dir.
+ham `int`'i okuyan `int_word` `:<>`, aralık dışı değeri günlüğe yazan `int_range_rejected` `:<1>`'dir.
 
 **ATS035 (tablo büyümesi, yalnız `--staged`):** `ats_purity.toml` ve `ingress.toml`'un
 index kopyası HEAD ile karşılaştırılır; yeni girdi, yeni liste elemanı, büyüyen sayı ya da

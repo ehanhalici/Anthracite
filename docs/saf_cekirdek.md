@@ -1554,6 +1554,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Kesilen aramada bulunamayan bağ yol vermez (`AnswerResolveUntold`): not açılmaz, neden bildirim satırında söylenir. Not
     bulunduysa arama kesik olsa da açılır.
   - Kesilen bağ aramasının günlük satırını kapı değil soran yazar; çizim aynı bağ için onu yalnız ilk kesilişte yazar.
+- **Ham sözcük, kapasite ve sınırlar (kullanıcı kararı 2026-12-22, İlke bölümü, BUG-059, BUG-060).**
+  - C'nin verdiği `int` çağrıldığı satırda `int_word` ile bir kez okunur; kapılar indeksli değer alır, sonucu girdiyle ilişkili
+    döner (`checked_ix.hats`). Doymalı toplama kesin toplamı ya da ucu tipte söyler (`HELD`).
+  - `StatRead` yolda ne olduğunu söyler: `StatDir`, `StatFile`, `StatFileUnsized` (boyu okunamadı, nedeniyle), `StatMissing`.
+  - Satır tablosu yeniden kurulurken `BufN`'dir: her satırın yeri ve tablonun boyu kanıtlıdır.
+  - `--fold-dump` çıktısını kabuk basar (`core_runtime/fold_dump`).
+  - İzleyici (klasörde 20.000 girdi, yürüyüşte 1.000.000 klasör) ve bağ araması (12 düzey, klasörde 1.000.000 girdi)
+    sınırda bir şey atladıysa `IngressTooLarge` ile kesik sayılır; tam sınırda biten bütündür. Klasör başına 64 alt klasör
+    sınırı kalktı.
+  - Sayaçlar: `plain_int_decls` 113 → 65, `pure_effect_calls` 99 → 89, `ignored_signals` 23 → 20, `capacity_branches` 11 → 7,
+    `airlock_int_calls` ve `checked_narrowing` 1 → 0 (`a6bd7498` ve `a180cfc5` iletilerindeki 62 ve 101 → 91 yanlıştır).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
