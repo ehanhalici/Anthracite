@@ -60,7 +60,7 @@ fun walk_run{b:nat} .<b>. (
     cover: &IxCover >> _
 ): void =
     case+ step of
-    | ~IxWalkDone() => reach
+    | ~IxWalkDone() => ()
     | ~IxWalkDir(n, w) => (
             case+ budget_check(budget) of
             | BudgetExhausted() => let

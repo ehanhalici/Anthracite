@@ -21,7 +21,7 @@ staload "ui_workspace/visual/visual_layout.sats"
 (* source: Font source id; workers reopen their font when it changes. *)
 typedef WrapStamp = @{
     document = ptr,
-    build = int,
+    build = Nat,
     px = RowFontPx,
     source = [s:nat] int(s)
 }

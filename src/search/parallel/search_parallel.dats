@@ -419,7 +419,9 @@ fn chunk_job{nf:nat}(
     val last = search_first(chunk + 1)
     val count = ix_file_count(files)
 in
-    if last < first then
+    if first < 0 then
+        None_vt()
+    else if last < first then
         None_vt()
     else if last > count then
         None_vt()

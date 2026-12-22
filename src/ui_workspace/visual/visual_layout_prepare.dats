@@ -79,7 +79,7 @@ macdef BAND_SETTLE_STEPS = 4
 macdef next_build() = visual_next_build()
 
 (* Copies every field (record updates through `var` miscompile in patsopt). *)
-fn with_build(k: VisualKey, build: int):<> VisualKey =
+fn with_build(k: VisualKey, build: Nat):<> VisualKey =
     @{
         version = k.version,
         width = k.width,
@@ -107,7 +107,7 @@ fn built_key{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: PxNat,
     mode: ViewMode,
-    build: int
+    build: Nat
 ):<1> VisualKey = with_build(visual_layout_key(f, d, width, mode), build)
 
 (* A deferred rebuild may reuse the previous rows when they were built under the same width,

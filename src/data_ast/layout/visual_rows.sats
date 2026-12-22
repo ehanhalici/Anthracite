@@ -101,7 +101,7 @@ typedef VisualKey = @{
     sourceFinish = DocPos,
     rawStart = RawFirst,
     rawFinish = RawLast,
-    build = int
+    build = Nat
 }
 
 (* The pixels of a run of text, rounded up: a run measures an int of 26.6 units. *)

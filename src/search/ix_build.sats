@@ -8,7 +8,9 @@ staload "effect/need.sats"
    one NeedDir, then one batch of NeedStamp for its notes (the .md files) among the entries the walk
    will visit; the notes are registered with their sizes in listing order, subdirectories
    below MAX_INDEX_DEPTH are listed in turn; deeper ones and entries past MAX_INDEX_FILES per
-   directory are passed over and make the catalog IxCoverCut. The shell answers each request (ix_walk_resume / ix_walk_stamped). *)
+   directory are passed over and make the catalog IxCoverCut. The shell answers each request
+   (ix_walk_resume / ix_walk_stamped). *)
+
 (* Whether the catalog holds every note of the vault. *)
 datatype IxCover =
     | IxCoverWhole

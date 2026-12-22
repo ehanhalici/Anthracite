@@ -118,7 +118,7 @@ fun visual_next_build():<!wrt> Nat = "ext#anth_visual_next_build"
 (* Background line-shaping dispatch record (main thread only): the build being shaped, the line its
    sweep starts at and how many lines of the sweep were visited (the cursor). wrap_plan starts the
    record over for a build it does not hold and answers its cursor. *)
-fun wrap_plan(document: ptr, build: int, start: Sz):<!ref,!wrt> Sz = "ext#anth_wrap_plan"
+fun wrap_plan(document: ptr, build: Nat, start: Sz):<!ref,!wrt> Sz = "ext#anth_wrap_plan"
 fun wrap_set_cursor(cursor: Sz):<!wrt> void = "ext#anth_wrap_set_cursor"
 fun wrap_start():<!ref> Sz = "ext#anth_wrap_start"
 (* An active worker with ring room and fewer than `cap` queued jobs (0..31), or ~1 when none qualifies. *)
@@ -144,8 +144,11 @@ fun search_generation():<!ref> Nat = "ext#anth_search_generation"
 fun search_active():<!ref> bool = "ext#anth_search_active"
 fun search_finish():<!wrt> void = "ext#anth_search_finish"
 fun search_chunks():<!ref> SearchChunkCount = "ext#anth_search_chunks"
-(* The first file of a chunk; of the chunk after the last one, the file count. *)
-fun search_first(chunk: SearchChunkCount):<!ref> Sz = "ext#anth_search_first"
+(* The first file of a chunk; of the chunk after the last one, the file count. ~1 when the plan holds
+   no file number there. *)
+fun search_first(
+    chunk: SearchChunkCount
+):<!ref> [f:int | ~1 <= f; f <= SZ_MAX] int(f) = "ext#anth_search_first"
 fun search_dispatched():<!ref> SearchChunkCount = "ext#anth_search_dispatched"
 fun search_set_dispatched(n: SearchChunkCount):<!wrt> void = "ext#anth_search_set_dispatched"
 fun search_merged():<!ref> SearchChunkCount = "ext#anth_search_merged"

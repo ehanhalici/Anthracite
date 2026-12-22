@@ -1513,7 +1513,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `doc_line_of` ve `doc_reveal` `DocPos` alır.
   - Tablo satırının sözcükleri tek kapıda ayrıştırılır (`TreeRow`, `PathRow`, `SearchRow`); bozuk satır "satır yok"tur.
   - Birleştirme penceresinin yerleri parça sayısına indeksli `ChunkPlace` dizisidir, pencere açılırken bir kez ayrılır.
-  - Kataloğun kesildiğini `CatalogReach` söyler, sayı bayrağı değil.
+- **İşçi çekirdeği, arama ve dış kapılar tipli (2026-12-22, K16).**
+  - C'den çağrılan sayaç yüzleri ayrı `_flat` adlarıyla durur ve `counter_ix`'ten geçer; ATS içi yüzler tiplidir.
+  - Çekirdek yazmaçları değer sınıfına göre ayrılır (satır, sayım, parça, yapı numarası). `c_cells_hold_their_writes`
+    varsayımı yeni hücreye genişletilmedi: yuvanın iş türü ve parçanın ilk dosyası okunduğu yerde ayrıştırılır.
+  - Kataloğun kesildiğini `IxCover` söyler. İzleyici tablosu sözcük tamponu değil, tipli dizidir (`WatchTable`).
+  - `LockUnavailable` nedenini (`IngressError`) taşır. Açılamayan ayar klasörü ve alınamayan kilit günlüğe yazılır.
+  - `tab_ix` kapısı kalktı: sekme numarası, yapı numarası ve satır kaynağında tiplidir.
 
 
 ## 10. Ortaklaştırmada ayrı kalanlar

@@ -224,12 +224,12 @@ extern fun k_set_tail_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
     r: int r,
     v: uint
 ):<!wrt> void = "mac#anth_k_ring_set_tail_cache"
-(* The kind word of a slot, written only as a WorkerKind (ring_push). *)
+(* The kind word of a slot: parsed where a job is claimed (job_claim_at). *)
 extern fun k_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
     w: int w,
     r: int r,
     s: int s
-):<!ref> WorkerKind = "mac#anth_k_ring_kind"
+):<!ref> int = "mac#anth_k_ring_kind"
 extern fun k_set_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
     w: int w,
     r: int r,
@@ -385,10 +385,10 @@ extern fun k_set_cpu_total{t,c:nat | t < 2; c < MAX_CPUS}(
     c: int c,
     v: Count64
 ):<!wrt> void = "mac#anth_k_set_cpu_total"
-(* The first file of each chunk, written only as a size (search_plan_push, search_plan_close). *)
+(* The first file of each chunk: parsed where it is read (search_first). *)
 extern fun k_search_first{i:nat | i <= SEARCH_CHUNKS}(
     i: int i
-):<!ref> Sz = "mac#anth_k_search_first"
+):<!ref> int = "mac#anth_k_search_first"
 extern fun k_set_search_first{i:nat | i <= SEARCH_CHUNKS}(
     i: int i,
     v: Sz
@@ -659,7 +659,13 @@ fun job_claim_at{b:nat} .<b>. (budget: Budget(b), v: wid, head: uint):<!ref,!wrt
                 @(false, 0, the_null_ptr)
             else let
                 val s = ring_index(head)
-                val kind = k_slot_kind(v, RING_JOBS, s)
+                (* WORKER_JOB_SEARCH, or else a wrap job *)
+                val kind = (
+                    if k_slot_kind(v, RING_JOBS, s) = WORKER_JOB_SEARCH then
+                        WORKER_JOB_SEARCH
+                    else
+                        WORKER_JOB_WRAP
+                ): WorkerKind
                 val payload = k_slot_payload(v, RING_JOBS, s)
             in
                 if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then
@@ -2257,9 +2263,16 @@ implement search_finish() = k_set_reg_flag(REG_SEARCH_ACTIVE, 0LL)
 implement search_chunks() = search_chunk_count()
 
 implement search_first(chunk) =
-    if chunk <= search_chunk_count() then
-        k_search_first(chunk)
-    else
+    if chunk <= search_chunk_count() then let
+        val file = int_of_llint(llint_of_any_int(k_search_first(chunk)))
+    in
+        if file < 0 then
+            ~1
+        else if file > SZ_MAX_VALUE then
+            ~1
+        else
+            file
+    end else
         0
 
 implement search_dispatched() = reg_chunks(REG_SEARCH_DISPATCHED)

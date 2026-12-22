@@ -12,6 +12,7 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "mem.sats"
+#include "support/test_nat.hats"
 staload "flag.sats"
 staload "os/fs_buf.sats"
 staload "os/fs.sats"
@@ -315,10 +316,10 @@ implement main0() = let
     val @(loads3, id3, len3) = cycle(pf | path, kept)
     val reloaded = ieq(loads3, 1) andalso igt(len3, len2)
     val charge = len3 * 16
-    val fits = trim_left(pf | path, kept, 1, tab_ix(charge))
-    val over = trim_left(pf | path, kept, 1, tab_ix(charge - 1))
+    val fits = trim_left(pf | path, kept, 1, test_nat(charge))
+    val over = trim_left(pf | path, kept, 1, test_nat(charge - 1))
     val negative = trim_left(pf | path, kept, 1, ~1)
-    val none = trim_left(pf | path, kept, 0, tab_ix(charge))
+    val none = trim_left(pf | path, kept, 0, test_nat(charge))
     val trimmed = ieq(fits, 1) andalso ieq(over, 0) andalso ieq(negative, 0) andalso ieq(none, 0)
     val prefixes = line_prefixes_ok()
     val jumps = jumps_ok()

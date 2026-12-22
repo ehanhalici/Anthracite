@@ -23,10 +23,6 @@ vtypedef Tabs = [n:nat] TabList(n)
 (* A tab number, node or byte offset, or ~1 when it names nothing. *)
 typedef TabIx = [k:int | ~1 <= k] int(k)
 
-(* The one gate of a plain int a caller holds: itself when it is not negative, ~1 otherwise.
-   Every walk below counts a parsed number down. *)
-fun tab_ix(x: int):<> TabIx
-
 (* Documents of closed tabs, kept whole (text, AST, rows, layout), newest first.
    A tab is saved before it closes, so the file stamp taken right after closing
    identifies the kept content exactly; a reopen of the unchanged file reuses

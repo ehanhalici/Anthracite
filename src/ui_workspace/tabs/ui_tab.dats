@@ -25,15 +25,6 @@ staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"
 
-(* The parse of a tab number or byte offset a caller holds: the one place a plain int becomes
-   a proven one, indexed as the 32-bit int it is (llint_of_any_int); a negative int names
-   nothing (~1). *)
-implement tab_ix(x) = let
-    val k = int_of_llint(llint_of_any_int(x))
-in
-    if k >= 0 then k else ~1
-end
-
 (* The count is at most TABS_MAX (the bound of TCons), so it is counted up in strict
    arithmetic: acc + n stays the count of the whole list. *)
 fun tabs_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (ts: !TabList(n), acc: int(a)):<1> int(n + a) =

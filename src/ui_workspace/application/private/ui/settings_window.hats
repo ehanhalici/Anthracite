@@ -447,7 +447,7 @@ fun caret_word(v: OptValue): string = if ine(v, 0) then "Blok" else "Çizgi"
 
 (* The most threads a setting can choose: the machine's cores once the pool counted them. *)
 fun thread_limit(): OptValue = let
-    val cores = tab_ix(workers_host_cores())
+    val cores = workers_host_cores()
 in
     if cores > 0 then
         min(cores, THREAD_SETTING_MAX)

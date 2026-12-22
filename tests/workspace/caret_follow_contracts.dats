@@ -1042,7 +1042,7 @@ end
 
 fun folded_runs(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, fold_line: int): Nat = let
     val node = fold_node(ts, fold_line)
-    val () = ts := frame(f, r, tabs_toggle(ts, 0, tab_ix(node)), e)
+    val () = ts := frame(f, r, tabs_toggle(ts, 0, test_nat(node)), e)
     val hidden = folded(ts, fold_line)
     val () =
         if hidden then
