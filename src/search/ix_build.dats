@@ -450,7 +450,7 @@ fun advance{s,m:nat} .<s,m>. (
     table: Buf,
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
-    trunc: &int >> _
+    cover: &IxCover >> _
 ):<1> IxWalkStep =
     case+ fs of
     | ~IxFramesNil() => let
@@ -461,19 +461,19 @@ fun advance{s,m:nat} .<s,m>. (
     | ~IxFramesCons(dl, parent, xs, e, st, rest) =>
         if e = 0 then let
             (* more entries than the budget: the rest of this directory is not walked *)
-            val () = trunc := 1
+            val () = cover := IxCoverCut()
             val () = buf_free(parent)
             val () = dir_list_free(xs)
             val () = answers_free(st)
         in
-            advance(rest, table, ixf, ixp, trunc)
+            advance(rest, table, ixf, ixp, cover)
         end else
             case+ xs of
             | ~DirListNil() => let
                     val () = buf_free(parent)
                     val () = answers_free(st)
                 in
-                    advance(rest, table, ixf, ixp, trunc)
+                    advance(rest, table, ixf, ixp, cover)
                 end
             | ~DirListCons(name, kind, more) => let
                     var nm = name
@@ -486,7 +486,7 @@ fun advance{s,m:nat} .<s,m>. (
                             table,
                             ixf,
                             ixp,
-                            trunc
+                            cover
                         )
                     end else
                         case+ kind of
@@ -498,24 +498,24 @@ fun advance{s,m:nat} .<s,m>. (
                                 if dl > 0 then
                                     IxWalkDir(NeedDir(child), IxWalkOf(here, table, dl - 1))
                                 else let
-                                    val () = trunc := 1
+                                    val () = cover := IxCoverCut()
                                     val () = buf_free(child)
                                 in
-                                    advance(here, table, ixf, ixp, trunc)
+                                    advance(here, table, ixf, ixp, cover)
                                 end
                             end
                         | KindFile() => let
                                 val () = buf_free(nm)
                                 var tb = table
                                 val @(taken, later) = register_note(ixf, ixp, tb, st)
-                                val () = if taken then () else trunc := 1
+                                val () = if taken then () else cover := IxCoverCut()
                             in
                                 advance(
                                     IxFramesCons(dl, parent, more, e - 1, later, rest),
                                     tb,
                                     ixf,
                                     ixp,
-                                    trunc
+                                    cover
                                 )
                             end
                 end
@@ -528,7 +528,7 @@ end
 
 (* A listing arrives: its notes are asked for their stamps (nothing to ask: the walk goes on);
    a directory that cannot be opened is skipped. *)
-implement ix_walk_resume(w, a, ixf, ixp, trunc) = let
+implement ix_walk_resume(w, a, ixf, ixp, cover) = let
     val+ ~IxWalkOf(fs, table, dl) = w
     val @(r, path) = answer_dir_at(a)
 in
@@ -542,7 +542,7 @@ in
                     table,
                     ixf,
                     ixp,
-                    trunc
+                    cover
                 )
             | NeedsCons(_, _) => IxWalkStamps(
                     stamps,
@@ -556,19 +556,19 @@ in
     | ~DirMissing() => let
             val () = buf_free(path)
         in
-            advance(fs, table, ixf, ixp, trunc)
+            advance(fs, table, ixf, ixp, cover)
         end
 end
 
 (* The stamps of the top frame's notes arrive: the walk goes on through that directory. *)
-implement ix_walk_stamped(w, a, ixf, ixp, trunc) = let
+implement ix_walk_stamped(w, a, ixf, ixp, cover) = let
     val+ ~IxWalkOf(fs, table, dl) = w
 in
     case+ fs of
     | ~IxFramesCons(d, parent, xs, e, st, rest) => let
             val () = answers_free(st)
         in
-            advance(IxFramesCons(d, parent, xs, e, a, rest), table, ixf, ixp, trunc)
+            advance(IxFramesCons(d, parent, xs, e, a, rest), table, ixf, ixp, cover)
         end
     | ~IxFramesNil() => let
             val () = answers_free(a)

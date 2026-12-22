@@ -125,15 +125,15 @@ fun session_missing():<1> Session
 fun session_none():<1> Session
 
 (* What a session writes besides its tabs. The sizes are ones the parser takes back. active and
-   righti are the application's tab indices as it holds them (plain ints there), written as they
-   are; the parser checks them against the tabs. *)
+   righti are the application's tab indices as it holds them (~1 for none), written as they are; the
+   parser checks them against the tabs. *)
 typedef SessionView = @{
     font_px = FontPx,
     doc_font_px = FontPx,
     viewmode = ViewMode,
     split = Toggle,
-    active = int,
-    righti = int,
+    active = TabIx,
+    righti = TabIx,
     side_open = Toggle,
     sidew = PxNat
 }

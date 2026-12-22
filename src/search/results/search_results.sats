@@ -96,7 +96,7 @@ fn search_rows_publish{r,f,k,a:nat | f + k <= r; r <= STORE_ROWS; k >= 1; a + k 
     store: !SearchStoreOf(r),
     first: int(f),
     count: int(k),
-    file: int,
+    file: Nat,
     shift: SearchShift,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
@@ -107,7 +107,7 @@ fun search_append_matches(
     source: !Buf,
     path: !Buf,
     pattern: !LiteralPattern,
-    file: int,
+    file: Nat,
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
@@ -127,7 +127,7 @@ fun search_source_read_need(path: Buf, stamp: SourceStamp):<1> Need(nk_srcfile)
 fun search_append_read(
     path: !Buf,
     pattern: !LiteralPattern,
-    file: int,
+    file: Nat,
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
@@ -142,7 +142,16 @@ fn search_source_row{v:int | v >= ~1}(
     collapsed: !Buf,
     visible: int(v)
 ):<1> [r:int | ~1 <= r; r <= SZ_MAX] int(r)
-fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: int):<1> bool
-fun search_row_is_header(metadata: !Buf, row: int):<1> bool
-(* The next (direction >= 0) or previous match row, skipping headers; ~1 when there is none. *)
-fn search_next_result(metadata: !Buf, current: int, direction: int):<1> [r:int | r >= ~1] int(r)
+
+(* A row a caller points at, ~1 for none; it may lie past a table that was made anew. *)
+typedef SearchRowAt = [r:int | r >= ~1] int(r)
+
+fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: SearchRowAt):<1> bool
+fun search_row_is_header(metadata: !Buf, row: SearchRowAt):<1> bool
+(* The next (direction 0 or 1) or previous (~1) match row, skipping headers; ~1 when there is
+   none. *)
+fn search_next_result(
+    metadata: !Buf,
+    current: SearchRowAt,
+    direction: intBtwe(~1, 1)
+):<1> SearchRowAt

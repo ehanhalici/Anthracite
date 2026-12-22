@@ -30,19 +30,11 @@ fn word_is_all_ones{a:nat | a + 4 <= SZ_MAX}(meta: !Buf, at: int(a)):<1> bool =
 fn row_count(meta: !Buf):<1> [n:nat | ROW_BYTES * n <= SZ_MAX] int(n) =
     buf_len(meta) / (SEARCH_RESULT_WORDS * WORD32_BYTES)
 
-(* The one gate of the row tables: a caller's int parsed against the row count n. The result
-   is the row itself when 0 <= row < n and the typed sentinel ~1 otherwise, so a reader below
-   it holds a proven row and tests nothing more. *)
-fn row_ix{n:nat}(n: int(n), row: int):<> [k:int | ~1 <= k; k < n] int(k) = let
-    val r = int_of_llint(llint_of_any_int(row))
-in
-    if r < 0 then
-        NO_ROW
-    else if r < n then
-        r
-    else
-        NO_ROW
-end
+(* The one gate of the row tables: a caller's row against the row count n. The result is the row
+   itself when it is one of the n and ~1 otherwise, so a reader below it holds a proven row and
+   tests nothing more. *)
+fn row_ix{n:nat}(n: int(n), row: SearchRowAt):<> [k:int | ~1 <= k; k < n] int(k) =
+    if row < n then row else NO_ROW
 
 (* The match word of row r is all ones: the row is a file header. *)
 fn header_at{r:nat | ROW_BYTES * r + ROW_BYTES <= SZ_MAX}(meta: !Buf, row: int(r)):<1> bool =
@@ -198,21 +190,18 @@ fun next_result
         row
 
 (* The first candidate for a current row: current + step, read as a row; the sum is not formed
-   (current is any int) but compared as current < ~step, current >= count - step. *)
+   (current has no upper bound) but compared as current < ~step, current >= count - step. *)
 fn first_row{rows,s:int | 0 < rows; ROW_BYTES * rows <= SZ_MAX; s == 1 || s == ~1}(
     count: int(rows),
-    current: int,
+    current: SearchRowAt,
     step: int(s)
-):<> [k:int | 0 <= k; k < rows] int(k) = let
-    val c = int_of_llint(llint_of_any_int(current))
-in
-    if c < ~step then
+):<> [k:int | 0 <= k; k < rows] int(k) =
+    if current < ~step then
         count - 1
-    else if c >= count - step then
+    else if current >= count - step then
         0
     else
-        c + step
-end
+        current + step
 
 implement search_next_result(meta, current, direction) = let
     val rows = row_count(meta)

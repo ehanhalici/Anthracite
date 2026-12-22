@@ -41,25 +41,24 @@ end
    work budget of requests; an exhausted budget is logged and marks the catalog cut. *)
 macdef IX_WALK_BUDGET = 16777216
 
-fun walk_cut(): CatalogReach = let
+fun walk_cut(cover: &IxCover >> _): void = let
     val () = println!("event=ix_walk status=rejected reason=too_many_requests fallback=catalog_cut")
 in
-    CatalogCut()
+    cover := IxCoverCut()
 end
 
-implement is_catalog_cut(reach) =
-    case+ reach of
-    | CatalogCut() => true
-    | CatalogWhole() => false
+implement is_catalog_cut(cover) =
+    case+ cover of
+    | IxCoverCut() => true
+    | IxCoverWhole() => false
 
-(* A step raises its mark above 0 when it cut the catalog; a cut catalog stays cut. *)
 fun walk_run{b:nat} .<b>. (
     pf: !Ingress | budget: Budget(b),
     step: IxWalkStep,
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
-    reach: CatalogReach
-): CatalogReach =
+    cover: &IxCover >> _
+): void =
     case+ step of
     | ~IxWalkDone() => reach
     | ~IxWalkDir(n, w) => (
@@ -68,15 +67,15 @@ fun walk_run{b:nat} .<b>. (
                     val () = need_free(n)
                     val () = ix_walk_free(w)
                 in
-                    walk_cut()
+                    walk_cut(cover)
                 end
-            | BudgetLeft() => let
-                    var cut: int = 0
-                    val next = ix_walk_resume(w, ingress_answer(pf | n), ixf, ixp, cut)
-                    val met = (if igt(cut, 0) then CatalogCut() else reach): CatalogReach
-                in
-                    walk_run(pf | budget_spend(budget), next, ixf, ixp, met)
-                end
+            | BudgetLeft() => walk_run(
+                    pf | budget_spend(budget),
+                    ix_walk_resume(w, ingress_answer(pf | n), ixf, ixp, cover),
+                    ixf,
+                    ixp,
+                    cover
+                )
         )
     | ~IxWalkStamps(ns, w) =>
         case+ budget_check(budget) of
@@ -84,24 +83,23 @@ fun walk_run{b:nat} .<b>. (
                 val () = needs_free(ns)
                 val () = ix_walk_free(w)
             in
-                walk_cut()
+                walk_cut(cover)
             end
-        | BudgetLeft() => let
-                var cut: int = 0
-                val next = ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, cut)
-                val met = (if igt(cut, 0) then CatalogCut() else reach): CatalogReach
-            in
-                walk_run(pf | budget_spend(budget), next, ixf, ixp, met)
-            end
+        | BudgetLeft() => walk_run(
+                pf | budget_spend(budget),
+                ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, cover),
+                ixf,
+                ixp,
+                cover
+            )
 
-implement app_ix_walk_vault(pf | vault, ixf, ixp) =
-    walk_run(
-        pf | budget_make(IX_WALK_BUDGET),
-        ix_walk_start(vault, ixf, ixp),
-        ixf,
-        ixp,
-        CatalogWhole()
-    )
+implement app_ix_walk_vault(pf | vault, ixf, ixp) = let
+    var cover: IxCover = IxCoverWhole()
+    val () =
+        walk_run(pf | budget_make(IX_WALK_BUDGET), ix_walk_start(vault, ixf, ixp), ixf, ixp, cover)
+in
+    cover
+end
 
 implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata, jumps, rows) =
     case+ search_tab_text(path, tabs) of

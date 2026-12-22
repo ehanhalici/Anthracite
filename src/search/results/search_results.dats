@@ -370,7 +370,7 @@ end
 fn jump_words_put{c,a:nat | 12 * a + 12 <= c; c <= SZ_MAX}(
     jumps: !BufN(c),
     at: int(a),
-    file: int,
+    file: Nat,
     row: SearchRow
 ):<!wrt> void = let
     val () = bufn_set32(jumps, 3 * at + SEARCH_JUMP_FILE, file)
@@ -394,7 +394,7 @@ fun rows_put
     left: int(k),
     store: !SearchStoreOf(r),
     i: int(i),
-    file: int,
+    file: Nat,
     shift: SearchShift,
     metadata: !BufN(cm),
     jumps: !BufN(cj),
