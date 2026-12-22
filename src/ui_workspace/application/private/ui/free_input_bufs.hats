@@ -146,7 +146,7 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
 
 fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
-fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): natLte(1) =
+fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: MetaRow): natLte(1) =
     if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0)) then
         0
     else let
@@ -224,13 +224,13 @@ in
     buf_unindex_var(s.topen)
 end
 
-fun tree_row_is_open(s: &App_record, row: int): bool =
+fun tree_row_is_open(s: &App_record, row: MetaRow): bool =
     is_dir_mark(meta_dir(s.tmeta, row), DirYes) andalso is_on(tree_row_open_state(s, row))
 
 fun tree_row_hidden(depth: int, hidden_depth: int): bool =
     ige(hidden_depth, 0) andalso igt(depth, hidden_depth)
 
-fun tree_next_hidden(s: &App_record, row: int, depth: int, hidden_depth: int): int =
+fun tree_next_hidden(s: &App_record, row: MetaRow, depth: int, hidden_depth: int): int =
     if tree_row_is_open(s, row) then
         hidden_depth
     else if is_dir_mark(meta_dir(s.tmeta, row), DirYes) then
@@ -449,7 +449,7 @@ end
 
 fun tree_source_at_y(s: &App_record, y: DragPos): TreeSource = (tree_hit_at_y(s, y)).source
 
-fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: int): void =
+fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: MetaRow): void =
     if ige(source, 0) andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let
         val current = tree_row_open_state(s, source)
         val next =

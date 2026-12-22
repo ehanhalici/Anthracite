@@ -443,7 +443,7 @@ fun key_dispatch{n:nat}(
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
     if is_on(go) then
-        row_path(tree, meta, sel, cur)
+        row_path(tree, meta, tab_ix(sel), cur)
     else
         buffer_preserve(cur)
 

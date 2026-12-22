@@ -11,19 +11,16 @@ in
     width
 end
 
-fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
-    if ilt(source, 0) then
-        false
-    else
-        case+ tree_meta_row(s.tmeta, source) of
-        | ~Some_vt(row) => let
-                val expander_x = arith_add(14, tree_indent_w(row.depth, s.run.tree_indent))
-            in
-                is_dir_mark(row.dir, DirYes)
-                    andalso ige(x, expander_x)
-                    andalso ilt(x, arith_add(expander_x, 18))
-            end
-        | ~None_vt() => false
+fun tree_expander_hit(s: &App_record, source: TreeSource, x: Px): bool =
+    case+ tree_meta_row(s.tmeta, source) of
+    | ~Some_vt(row) => let
+            val expander_x = arith_add(14, tree_indent_w(row.depth, s.run.tree_indent))
+        in
+            is_dir_mark(row.dir, DirYes)
+                andalso ige(x, expander_x)
+                andalso ilt(x, arith_add(expander_x, 18))
+        end
+    | ~None_vt() => false
 
 (* The row n - left and the rows after it compared in order (the measure left); ~1 when none
    matches. *)
@@ -48,7 +45,7 @@ fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
             find_tree_row_by_path_m(s, target, arith_sub(left, 1), n)
     end
 
-fun find_tree_row_by_path(s: &App_record, target: !Buf): [r:int | ~1 <= r] int(r) = let
+fun find_tree_row_by_path(s: &App_record, target: !Buf): TreeSource = let
     val rows = s.tn
 in
     find_tree_row_by_path_m(s, target, rows, rows)
@@ -62,7 +59,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
         var kept: Buf = buf_make(256)
         val () =
             if had_sel then
-                row_path(s.tree, s.tmeta, s.sel, kept)
+                row_path(s.tree, s.tmeta, tab_ix(s.sel), kept)
             else
                 buffer_preserve(kept)
         val () =
@@ -91,7 +88,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
 macdef SEARCH_LEFT_PIXELS = 8
 macdef SEARCH_CHILD_INDENT_PIXELS = 20
 
-fun norm_search_char(b: int): int =
+fun norm_search_char(b: natLt(256)): natLt(256) =
     if ieq(b, 9) orelse ieq(b, 10) orelse ieq(b, 13) then
         32
     else
@@ -315,7 +312,7 @@ fun fit_suffix_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
     b: &Buf >> _,
     i: int(i),
     en: int(e),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _
 ): [k:int | i <= k; k <= e] int(k) =
     if i >= en then
@@ -334,7 +331,7 @@ fun fit_suffix_start{s,e:nat | e <= SZ_MAX}(
     b: &Buf >> _,
     st: int(s),
     en: int(e),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _
 ): [k:nat | k <= e] int(k) =
     if st >= en then
@@ -350,7 +347,7 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
     b: &Buf >> _,
     st: int(s),
     en: int(e),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _
 ): [k:nat | k == s || k <= e] int(k) =
     if st >= en then
@@ -381,8 +378,8 @@ fun draw_buf_range{s,e:int}(
     b: !Buf,
     st: int(s),
     en: int(e),
-    x: int,
-    y: int,
+    x: DrawPlace,
+    y: DrawPlace,
     col: uint,
     seg: &Buf >> _
 ): void =
@@ -400,14 +397,17 @@ fun draw_buf_range{s,e:int}(
 typedef CardX = [v:nat | v <= 2 * PX_MAX] int(v)
 typedef CardW = [v:int | 24 <= v; v <= PX_MAX] int(v)
 
+(* The top of a line of a card: the card's own top and at most two text lines on. *)
+typedef CardY = [v:nat | v <= SEARCH_PX_MAX + 3 * PX_MAX] int(v)
+
 fun draw_match_pre{m:nat | m <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     norm: &Buf >> _,
     m_st: int(m),
     tx: CardX,
-    ty0: int,
-    ty1: int,
+    ty0: CardY,
+    ty1: CardY,
     tw: CardW,
     mx: CardX,
     seg: &Buf >> _
@@ -442,8 +442,8 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
     m_en: int(m),
     nlen: int(n),
     tx: CardX,
-    ty1: int,
-    ty2: int,
+    ty1: CardY,
+    ty2: CardY,
     tw: CardW,
     rx: PxSumNat,
     seg: &Buf >> _
@@ -480,8 +480,8 @@ typedef SearchRow = @{
 
 (* One checked row (SEARCH_RESULT_WORDS words), then four proven reads; None when
    the table holds no such row. *)
-fun search_result_row(hmeta: &Buf >> _, row: int): Option_vt(SearchRow) = let
-    fun pick(q: MetaWords, k: int): I32 =
+fun search_result_row(hmeta: &Buf >> _, row: MetaRow): Option_vt(SearchRow) = let
+    fun pick(q: MetaWords, k: natLt(4)): I32 =
         if ieq(k, 0) then
             q.w0
         else if ieq(k, 1) then
@@ -586,7 +586,14 @@ fun draw_search_header{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y
             draw_search_header_row(f, r, s, row, y, hit)
     | ~None_vt() => ()
 
-fun draw_search_card_box(r: !Rend, cx: int, cy: int, cw: int, ch: int, sel: Toggle): void = let
+fun draw_search_card_box(
+    r: !Rend,
+    cx: CardX,
+    cy: CardY,
+    cw: PxNat,
+    ch: SearchPx,
+    sel: Toggle
+): void = let
     val bg = (
         case+ sel of
         | On() => col_surface()
@@ -605,11 +612,11 @@ fun draw_search_card_keyword(
     f: !Font,
     r: !Rend,
     kbuf: !Buf,
-    klen: int,
+    klen: Sz,
     tx: CardX,
-    ty1: int,
+    ty1: CardY,
     tw: CardW,
-    lh: int,
+    lh: PxPos,
     mx: CardX,
     kw_w: PxNat
 ): void =
@@ -635,7 +642,7 @@ fun fit_keyword_end{e:int}(
     b: !Buf,
     st: Sz,
     en: int(e),
-    mw: int,
+    mw: CardW,
     seg: &Buf >> _
 ): Nat =
     if ige(st, en) then
@@ -657,7 +664,7 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     tx: [v:nat | v <= 20] int(v),
     cy: [v:nat | v <= SEARCH_PX_MAX + 2] int(v),
     tw: CardW,
-    text_lh: [v:pos | v <= SEARCH_PX_MAX] int(v),
+    text_lh: PxPos,
     seg: &Buf >> _
 ): void = let
     val kfit = fit_keyword_end(f, r, norm, m_st, m_en, tw, seg)
@@ -685,7 +692,7 @@ fun draw_search_match_row(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    row: int,
+    row: Nat,
     y: SearchPx,
     off: Sz,
     length: Sz,
@@ -721,7 +728,7 @@ in
     buf_free(norm)
 end
 
-fun search_match_rejected(row: int, hit: SearchRow): void =
+fun search_match_rejected(row: Nat, hit: SearchRow): void =
     println!(
         "event=search_match status=rejected reason=negative_row_field row=",
         row,
@@ -734,7 +741,7 @@ fun search_match_rejected(row: int, hit: SearchRow): void =
     )
 
 (* The text range of a row is a place in the hits, whose size is at most SZ_MAX. *)
-fun search_match_out_of_range(row: int, hit: SearchRow): void =
+fun search_match_out_of_range(row: Nat, hit: SearchRow): void =
     println!(
         "event=search_match status=rejected reason=range_outside_limit row=",
         row,
@@ -744,7 +751,7 @@ fun search_match_out_of_range(row: int, hit: SearchRow): void =
         hit.length
     )
 
-fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
+fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: Nat, y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
     | ~Some_vt(hit) => let
             val match_at = hit.match_at
@@ -820,7 +827,7 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
             )
     end
 
-fun search_status_text(state: int, hn: int, qlen: int, scope: int): string =
+fun search_status_text(state: int, hn: natLte(200), qlen: Sz, scope: int): string =
     if ieq(qlen, 0) then
         ""
     else if ieq(state, SEARCH_RUNNING) then
@@ -837,7 +844,7 @@ fun search_status_text(state: int, hn: int, qlen: int, scope: int): string =
         "Arama tamamlandı"
 
 (* A bar beside the results only when they do not all fit, as the file tree's. *)
-fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: int, sidew: PxPos, h: PxPos): void = let
+fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: Sz, sidew: PxPos, h: PxPos): void = let
     val g = s.search_layout
     val hover =
         ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
@@ -853,7 +860,7 @@ in
             8,
             arith_sub(h, g.resultsTop),
             Vertical,
-            llint_of_any_int(total),
+            llint_of_int(total),
             g.rows,
             llint_of_int(s.hscroll),
             toggle_of(hover),
@@ -952,12 +959,17 @@ in
     draw_search_scroll_bar(r, s, total, sidew, h)
 end
 
+(* The top of a drawn row. The rows drawn are a page and one more; they end a page and two rows
+   below the tree's top at most. *)
+stadef TREE_ROWS_END = PX_SUM_MAX + 2 * PX_MAX + 30 + 2 * OPT_VALUE_MAX
+typedef TreeRowY = [y:nat | y <= TREE_ROWS_END] int(y)
+
 (* left = guides still to draw (depth - d). *)
 fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
     left: int(n),
     r: !Rend,
-    y: int,
-    h: int,
+    y: TreeRowY,
+    h: PxNat,
     d: int(d),
     indent: OptValue
 ): void =
@@ -984,16 +996,11 @@ in
     buf_free(base)
 end
 
-(* The top of a drawn row. The rows drawn are a page and one more; they end a page and two rows
-   below the tree's top at most. *)
-stadef TREE_ROWS_END = PX_SUM_MAX + 2 * PX_MAX + 30 + 2 * OPT_VALUE_MAX
-typedef TreeRowY = [y:nat | y <= TREE_ROWS_END] int(y)
-
 fun draw_tree_row_at(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    source: int,
+    source: TreeSource,
     row_y: TreeRowY,
     sidew: PxPos,
     row: TreeRow
@@ -1095,7 +1102,7 @@ fun draw_tree_row(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    source: int,
+    source: TreeSource,
     row_y: TreeRowY,
     sidew: PxPos
 ): void =
@@ -1166,7 +1173,7 @@ in
             8,
             visible_h,
             Vertical,
-            llint_of_any_int(total),
+            llint_of_int(total),
             rows,
             llint_of_int(s.treescroll),
             toggle_of(shover),

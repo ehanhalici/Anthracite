@@ -63,7 +63,7 @@ fun open_hit_jump(s: &App_record >> _, srow: int): void = let
     val nwords = arith_ndiv(buf_len(s.hjump), WORD32_BYTES)
 in
     if jump_row_inside(srow, nwords) then (
-        case+ meta_triple(s.hjump, srow) of
+        case+ meta_triple(s.hjump, tab_ix(srow)) of
         | ~Some_vt(j) => let
                 val () = s.jump_fid := (
                     if ieq(SEARCH_JUMP_FILE, 0) then
@@ -202,7 +202,7 @@ end
 fun prompt_fill_paths(pf: !Ingress | s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = let
     val sel_valid = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
     val () = row_if(s.tree, s.tmeta, s.sel, cur, toggle_of(sel_valid))
-    val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, s.sel), DirYes)
+    val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, tab_ix(s.sel)), DirYes)
     val () = fill_dir(pf | dir, cur, s.vault, toggle_of(use_dir), if sel_valid then s.sel else ~1)
 in
 end

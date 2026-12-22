@@ -163,7 +163,7 @@ fun exec_clip_action(
     | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
 fun prefill_rename_prompt(s: &App_record >> _): void = let
-    val row = s.menu_tree_idx
+    val row = tab_ix(s.menu_tree_idx)
     val () = s.side := SideFiles
     val () = s.qfocus := Off
     val () = s.editor_focused := Off
@@ -199,7 +199,7 @@ implement app_tree_rename_begin(pf | a, row) =
         end
 
 fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
-    val row = s.menu_tree_idx
+    val row = tab_ix(s.menu_tree_idx)
 in
     if ige(row, 0) andalso ilt(row, s.tn) then let
         var cur = buf_make(256)
@@ -221,7 +221,7 @@ in
 end
 
 fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
-    val row = s.menu_tree_idx
+    val row = tab_ix(s.menu_tree_idx)
 in
     if ige(row, 0) andalso ilt(row, s.tn) then let
         var cur = buf_make(256)
