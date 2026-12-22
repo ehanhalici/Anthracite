@@ -45,14 +45,11 @@ static inline int anth_airlock_pos(int n)
    llint -> int conversion, and its untyped macro cannot be checked by tools/lint/c_bindings.py. */
 static inline int anth_int_of_llint(long long v) { return (int)v; }
 
-/* The only way out of an exhausted budget. _Noreturn is what makes the
+/* Ends the process and prints nothing: only the caller knows the reason, and
+   logs it first (mem.dats, capacity_refused). _Noreturn is what makes the
    polymorphic ATS primitive (anth_die_box{a}(): a) sound: no
    call ever produces the value its type claims. */
-static inline _Noreturn void anth_die_abort(void)
-{
-  fprintf(stderr, "event=recursion_fuel status=failed\n");
-  abort();
-}
+static inline _Noreturn void anth_die_abort(void) { abort(); }
 
 static inline int anth_airlock_i32(long long value)
 {

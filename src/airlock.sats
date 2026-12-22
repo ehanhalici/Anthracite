@@ -16,9 +16,9 @@ fun airlock_pos(n: int): [m:pos] int(m) = "mac#anth_airlock_pos"
 fun airlock_i32(value: llint): int = "mac#anth_airlock_i32"
 
 (* Termination primitives: the only declarations bound to anth_die_* (ATS008).
-   Each one prints event=recursion_fuel status=failed and calls abort(), so it
-   never returns; a result type is only what the call site needs to type-check.
-   Exhausted-budget helpers are ordinary ATS functions over these. *)
+   Each one calls abort(), so it never returns; a result type is only what the
+   call site needs to type-check. Nothing is printed here: the caller logs the
+   reason before the call. *)
 fun anth_die_void(): void = "mac#anth_die_void"
 fun anth_die_int(): int = "mac#anth_die_int"
 fun anth_die_box{a:vtype}():<!wrt> a = "mac#anth_die_box"
@@ -28,7 +28,8 @@ fun anth_die_box{a:vtype}():<!wrt> a = "mac#anth_die_box"
    identity (no check, no effect), so a pure function may call it. *)
 fun airlock_int(x: int):<> [i:int] int(i) = "mac#anth_airlock_int"
 fun airlock_int0{i:int}(x: int(i)): int = "mac#anth_airlock_int"
-fun airlock_string(s: string): [n:nat] string(n) = "mac#anth_airlock_int"
+(* The same for a C string: the identity, and its length n is a fact no value states. *)
+fun airlock_string(s: string):<> [n:nat] string(n) = "mac#anth_airlock_int"
 
 (* Proven int arithmetic (foundation/arith.sats): the type is the no-overflow
    proof, so each operation is the compiler's unchecked int32 instruction of
