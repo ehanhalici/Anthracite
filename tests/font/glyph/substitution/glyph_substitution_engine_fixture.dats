@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
+#include "./../../../support/test_compare.hats"
 
 fun substitution_engine_parse_failed(): OtSubstitutionGraph = anth_die_box()
 

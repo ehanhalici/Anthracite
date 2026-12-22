@@ -1,3 +1,4 @@
+#include "./../../../support/test_compare.hats"
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "airlock.sats"

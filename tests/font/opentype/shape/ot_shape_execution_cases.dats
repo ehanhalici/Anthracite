@@ -1,4 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun ready(status: GlyphPassStatus): bool =

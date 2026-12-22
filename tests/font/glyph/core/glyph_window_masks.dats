@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"

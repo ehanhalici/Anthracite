@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun glyph_metadata_allows_core_t_bound{nb:nat}(

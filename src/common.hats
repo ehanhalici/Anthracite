@@ -4,18 +4,6 @@
 #include "foundation/units.hats"
 staload "airlock.sats"
 
-fun ieq(a: int, b: int): bool = a = b
-
-fun ine(a: int, b: int): bool = a <> b
-
-fun ilt(a: int, b: int): bool = a < b
-
-fun igt(a: int, b: int): bool = a > b
-
-fun ile(a: int, b: int): bool = a <= b
-
-fun ige(a: int, b: int): bool = a >= b
-
 macdef CHAR_TAB = 9
 macdef CHAR_LF = 10
 macdef CHAR_CR = 13

@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"

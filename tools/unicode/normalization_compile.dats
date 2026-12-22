@@ -25,7 +25,7 @@ fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
             val written = fs_write_buf(path, b, n)
             val () = buf_free(b)
         in
-            ieq(written, 1)
+            written = 1
         end
 
 fun exclusions(draft: !NormalizationDraft): bool =
@@ -66,7 +66,7 @@ fun run(): bool =
         end
 
 implement main0() =
-    if ine(c_argc(), 4) then
+    if c_argc() <> 4 then
         exit(2)
     else if run() then
         ()

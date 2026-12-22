@@ -1,5 +1,6 @@
 staload "os/fs.sats"
 #include "data_font/private/native_text_assets_internal.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_asset_files.hats"
 
 fun good(location: NativeAssetLocation): int =

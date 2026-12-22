@@ -1,9 +1,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 #include "./../support/test_decoded.hats"
 
 staload "mem.sats"
+#include "./../support/test_bytes.hats"
 
 (* Corrupt headers are rejected at the decoder entry: both dimensions come back
    zero, no pixels are produced and nothing leaks. The ctest entry fails when
@@ -11,21 +13,21 @@ staload "mem.sats"
    defensive clamp inside the loops. *)
 
 fun push_le32(b: &Buf >> _, v: int): void = let
-    val () = buf_push(b, v % 256)
-    val () = buf_push(b, (v / 256) % 256)
-    val () = buf_push(b, (v / 65536) % 256)
+    val () = buf_push(b, test_byte(v % 256))
+    val () = buf_push(b, test_byte((v / 256) % 256))
+    val () = buf_push(b, test_byte((v / 65536) % 256))
 in
-    buf_push(b, (v / 16777216) % 256)
+    buf_push(b, test_byte((v / 16777216) % 256))
 end
 
 fun push_le32_neg(b: &Buf >> _, v: int): void = let
     (* v < 0: two's complement as four little-endian bytes *)
     val u = v + 2147483647
-    val () = buf_push(b, (u + 1) % 256)
-    val () = buf_push(b, ((u + 1) / 256) % 256)
-    val () = buf_push(b, ((u + 1) / 65536) % 256)
+    val () = buf_push(b, test_byte((u + 1) % 256))
+    val () = buf_push(b, test_byte(((u + 1) / 256) % 256))
+    val () = buf_push(b, test_byte(((u + 1) / 65536) % 256))
 in
-    buf_push(b, (((u + 1) / 16777216) % 128) + 128)
+    buf_push(b, test_byte((((u + 1) / 16777216) % 128) + 128))
 end
 
 fun push_signed(b: &Buf >> _, v: int): void =
@@ -56,7 +58,7 @@ fun make_bmp_with(w: int, h: int, off: int, bpp: int): Buf = let
     val () = push_signed(b, h)
     val () = buf_push(b, 1)
     val () = buf_push(b, 0)
-    val () = buf_push(b, bpp % 256)
+    val () = buf_push(b, test_byte(bpp % 256))
     val () = buf_push(b, 0)
     val () = push_zero_pad(b, 24)
     val () = push_zero_pad(b, 16)
@@ -134,7 +136,7 @@ fun make_bmp_truncated(): Buf = let
         if k >= n then
             ()
         else let
-            val () = buf_push(b, k + 1)
+            val () = buf_push(b, test_byte(k + 1))
         in
             push_from(b, k + 1, n)
         end
@@ -183,7 +185,7 @@ fun expect_truncated_bmp(): int = let
         if i >= 256 then
             true
         else
-            buf_byte_is(px, i, want(i)) andalso same(px, i + 1)
+            buf_byte_is(px, i, test_byte(want(i))) andalso same(px, i + 1)
 
     val ok =
         cap_fixed

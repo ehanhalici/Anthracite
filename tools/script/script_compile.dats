@@ -1,7 +1,7 @@
 #include "script_compile_internal.hats"
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if c_argc() <> 6 then
         exit(2)
     else
         case+ script_aliases_read(c_argv(1)) of

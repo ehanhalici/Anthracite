@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -24,7 +25,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): v
     if n = 0 then
         ()
     else if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, c_str_byte(source, i))
+        val () = bufn_set(b, i, cstr_byte(source, i))
     in
         copy(n - 1, source, b, i + 1)
     end else

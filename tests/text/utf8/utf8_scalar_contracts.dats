@@ -2,8 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+#include "./../../support/test_bytes.hats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "os/fs.sats"
@@ -53,7 +55,7 @@ fun first_bytes{n:nat} .<n>. (n: int(n), b: &Buf >> _, byte: int, total: Nat): N
         val () = buf_index_var(b)
         val written = (
             if bufn_capacity(b) >= 1 then
-                (bufn_set(b, 0, byte); 1)
+                (bufn_set(b, 0, test_byte(byte)); 1)
             else
                 0
         ): [w:nat | w <= 1] int(w)
@@ -84,20 +86,20 @@ end
    sequence is cut short ends where its valid bytes end. *)
 fun raw3(a: int, b: int, c: int): Buf = let
     var buf: Buf = buf_make(4)
-    val () = buf_push(buf, a)
-    val () = buf_push(buf, b)
-    val () = buf_push(buf, c)
+    val () = buf_push(buf, test_byte(a))
+    val () = buf_push(buf, test_byte(b))
+    val () = buf_push(buf, test_byte(c))
 in
     buf
 end
 
 fun raw5(a: int, b: int, c: int, d: int, e: int): Buf = let
     var buf: Buf = buf_make(8)
-    val () = buf_push(buf, a)
-    val () = buf_push(buf, b)
-    val () = buf_push(buf, c)
-    val () = buf_push(buf, d)
-    val () = buf_push(buf, e)
+    val () = buf_push(buf, test_byte(a))
+    val () = buf_push(buf, test_byte(b))
+    val () = buf_push(buf, test_byte(c))
+    val () = buf_push(buf, test_byte(d))
+    val () = buf_push(buf, test_byte(e))
 in
     buf
 end
@@ -207,7 +209,7 @@ fun draw{n:nat} .<n>. (n: int(n), b: &Buf >> _, seed: int): int =
         seed
     else let
         val next = (seed * 75 + 74) % 65537
-        val () = buf_push(b, pick(next % 16))
+        val () = buf_push(b, test_byte(pick(next % 16)))
     in
         draw(n - 1, b, next)
     end

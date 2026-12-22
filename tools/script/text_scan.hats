@@ -11,7 +11,7 @@ fun scan_find{n,m,p:nat | p <= m; m <= n} .<m-p>. (
     ch: int
 ): [q:nat | p <= q; q <= m] int(q) =
     if p < m then (
-        if ieq(bufn_get(b, p), ch) then
+        if bufn_get(b, p) = ch then
             p
         else
             scan_find(b, m, p + 1, ch)
@@ -26,7 +26,7 @@ fun scan_blank{n,m,p:nat | p <= m; m <= n} .<m-p>. (
     if p < m then (let
         val c = bufn_get(b, p)
     in
-        if ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) then
+        if c = 32 orelse c = 9 orelse c = 13 then
             scan_blank(b, m, p + 1)
         else
             p
@@ -34,11 +34,11 @@ fun scan_blank{n,m,p:nat | p <= m; m <= n} .<m-p>. (
         p
 
 fun hex_digit(c: int): int =
-    if ige(c, 48) andalso ile(c, 57) then
+    if c >= 48 andalso c <= 57 then
         (c - 48)
-    else if ige(c, 65) andalso ile(c, 70) then
+    else if c >= 65 andalso c <= 70 then
         (c - 55)
-    else if ige(c, 97) andalso ile(c, 102) then
+    else if c >= 97 andalso c <= 102 then
         (c - 87)
     else
         ~1
@@ -52,9 +52,9 @@ fun scan_hex{n,m,p:nat | p <= m; m <= n} .<m-p>. (
     if p < m then let
         val digit = hex_digit(bufn_get(b, p))
     in
-        if ilt(digit, 0) then
+        if digit < 0 then
             @(value, p)
-        else if igt(value, 134217727) then
+        else if value > 134217727 then
             @(~1, p)
         else
             scan_hex(b, m, p + 1, (value * 16) + digit)
@@ -65,8 +65,7 @@ fun scan_hex{n,m,p:nat | p <= m; m <= n} .<m-p>. (
 fun scan_byte{n,m,p:nat | m <= n}(b: !BufN(n), m: int(m), p: int(p)): int =
     if p < m then bufn_get(b, p) else 0
 
-fun token_delim(c: int): bool =
-    ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) orelse ieq(c, 35) orelse ieq(c, 59)
+fun token_delim(c: int): bool = c = 32 orelse c = 9 orelse c = 13 orelse c = 35 orelse c = 59
 
 fun token_match{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
     b: !BufN(n),
@@ -76,7 +75,7 @@ fun token_match{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
     k: int(k)
 ): bool =
     if i < k then (
-        if ieq(bufn_get(b, p + i), c_str_byte(token, i)) then
+        if bufn_get(b, p + i) = c_str_byte(token, i) then
             token_match(b, p, token, i + 1, k)
         else
             false

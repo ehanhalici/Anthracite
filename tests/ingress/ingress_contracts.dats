@@ -27,6 +27,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
+#include "./../support/test_bytes.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/fs.sats"
@@ -410,8 +412,8 @@ end
 
 fun bytes2(a: int, b: int): Buf = let
     var t = buf_make(64)
-    val () = buf_push(t, a)
-    val () = buf_push(t, b)
+    val () = buf_push(t, test_byte(a))
+    val () = buf_push(t, test_byte(b))
 in
     t
 end

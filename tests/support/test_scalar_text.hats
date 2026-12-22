@@ -1,6 +1,7 @@
 #ifndef ANTHRACITE_TEST_SCALAR_TEXT_HATS
 #define ANTHRACITE_TEST_SCALAR_TEXT_HATS
 
+#include "./../support/test_compare.hats"
 (* Fixture texts and probes over the typed ScalarText. A fixture fills word columns (scalars, source
    starts, source ends) and scalar_text_of moves them into a text: a word that is no scalar or no
    source offset is a broken fixture and stops the test. The probes take any index and answer false

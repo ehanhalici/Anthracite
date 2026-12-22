@@ -1,4 +1,5 @@
 #include "font/native/shape/native_shape_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "data_text/script/script_types.sats"
 staload "data_font/native/shape/native_shape_script.sats"

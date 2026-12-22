@@ -1,3 +1,4 @@
+#include "./../../../support/test_compare.hats"
 staload "data_text/bidi/bidi_line.sats"
 #include "text/bidi/bidi_probe.hats"
 

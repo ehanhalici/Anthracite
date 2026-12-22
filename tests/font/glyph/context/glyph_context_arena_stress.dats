@@ -1,4 +1,5 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
+#include "./../../../support/test_compare.hats"
 
 fun append{n:nat} .<n>. (
     left: int(n),

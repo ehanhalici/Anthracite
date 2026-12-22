@@ -20,7 +20,7 @@ fun source_tail{n,e,p:nat | p <= e; e <= n}(
     p: int(p),
     first: int
 ): SourcePart(e) =
-    if not(ieq(scan_byte(b, e, p), 46)) then
+    if not(scan_byte(b, e, p) = 46) then
         @{last = first, next = p, valid = true}
     else if p + 2 <= e then let
         val @(last, q) = scan_hex(b, e, p + 2, 0)
@@ -31,7 +31,7 @@ fun source_tail{n,e,p:nat | p <= e; e <= n}(
             next = q,
             valid = (
                 if grown then
-                    ieq(scan_byte(b, e, p + 1), 46)
+                    scan_byte(b, e, p + 1) = 46
                 else
                     false
             )
@@ -51,10 +51,10 @@ fun source_range_after{n,e,s:nat | s <= e; e <= n}(
         val field = scan_blank(b, e, sep + 1)
         val valid =
             ok
-                andalso ieq(scan_byte(b, e, sep), 59)
-                andalso ige(first, 0)
-                andalso ige(last, first)
-                andalso ilt(last, 1114112)
+                andalso scan_byte(b, e, sep) = 59
+                andalso first >= 0
+                andalso last >= first
+                andalso last < 1114112
     in
         @{first = first, last = last, field = field, valid = valid}
     end else
@@ -70,11 +70,11 @@ in
     source_range_after(b, e, sep, first, part.last, (if grown then part.valid else false))
 end
 
-fun lower_letter(c: int): bool = ige(c, 97) andalso ile(c, 122)
+fun lower_letter(c: int): bool = c >= 97 andalso c <= 122
 
 fun tag_bytes{n,p:nat | p + 4 <= n}(b: !BufN(n), p: int(p)): bool =
-    ige(bufn_get(b, p), 65)
-        andalso ile(bufn_get(b, p), 90)
+    bufn_get(b, p) >= 65
+        andalso bufn_get(b, p) <= 90
         andalso lower_letter(bufn_get(b, p + 1))
         andalso lower_letter(bufn_get(b, p + 2))
         andalso lower_letter(bufn_get(b, p + 3))

@@ -1,4 +1,5 @@
 (* Test holder of a bound mark-attachment table (see gpos_test_single.hats). *)
+#include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"

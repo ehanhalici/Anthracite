@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "./../support/test_bytes.hats"
 staload "core_runtime/kernel/arena.sats"
 
 (* The proven range copies of mem.sats (bufn_copy, bufn_move, buf_append_range): the bytes of
@@ -37,7 +38,7 @@ fun expect(name: string, got: int, want: int): Errors(1) =
 (* Byte i holds i + 1, for every i of the capacity. *)
 fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
     if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, i + 1)
+        val () = bufn_set(b, i, test_byte(i + 1))
     in
         fill(b, i + 1)
     end else

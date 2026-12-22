@@ -31,7 +31,7 @@ fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
             val written = fs_write_buf(path, b, n)
             val () = buf_free(b)
         in
-            ieq(written, 1)
+            written = 1
         end
 
 fun assign{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
@@ -75,13 +75,13 @@ fun row{n,e,p,c:nat | p <= e; e <= n; 4456448 <= c}(
 ): bool =
     if p >= e then
         true
-    else if ieq(bufn_get(b, p), 35) then
+    else if bufn_get(b, p) = 35 then
         true
     else let
         val r = source_range(b, e, p)
         val code = script_aliases_find_at(aliases, b, e, r.field)
     in
-        if r.valid andalso igt(code, 0) then
+        if r.valid andalso code > 0 then
             fill_span(dense, r.first, r.last, code)
         else
             false

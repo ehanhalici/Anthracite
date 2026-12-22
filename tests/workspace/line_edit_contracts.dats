@@ -8,6 +8,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
 staload "core_platform/input.sats"

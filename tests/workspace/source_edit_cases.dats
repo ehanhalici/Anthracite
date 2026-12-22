@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "./../support/test_compare.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 #include "support/test_nat.hats"
@@ -30,7 +31,7 @@ fun bytes(s: string): Buf = let
         if left = 0 then
             ()
         else if i < bufn_capacity(b) then let
-            val () = bufn_set(b, i, c_str_byte(s, i))
+            val () = bufn_set(b, i, cstr_byte(s, i))
         in
             copy(left - 1, i + 1, b, s)
         end else

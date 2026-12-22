@@ -6,7 +6,7 @@ in
     if finish >= e then
         true
     else
-        ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 35)
+        c = 32 orelse c = 9 orelse c = 35
 end
 
 (* Each tag consumes four bytes, so the unread span e - p is the measure. *)
@@ -22,7 +22,7 @@ fun tags{n,e,p:nat | p <= e; e <= n} .<e-p>. (
     val at = scan_blank(b, e, p)
 in
     if at < e then (
-        if ieq(bufn_get(b, at), 35) then
+        if bufn_get(b, at) = 35 then
             total
         else if at + 4 <= e then let
             val code = source_tag(b, e, at)
@@ -69,7 +69,7 @@ fun row_tags{n,e,f:nat | f <= e; e <= n}(
     total: int
 ): ScriptSourceCounts = let
     val finish = tags(aliases, b, e, field, output, first, total)
-    val ok = igt(finish, total)
+    val ok = finish > total
     val () =
         if ok then
             append(rows, first, last, count, total, finish - total)
@@ -91,7 +91,7 @@ fun row{n,e,p:nat | p <= e; e <= n}(
 ): ScriptSourceCounts =
     if p >= e then
         @{valid = true, rows = count, total = total}
-    else if ieq(bufn_get(b, p), 35) then
+    else if bufn_get(b, p) = 35 then
         @{valid = true, rows = count, total = total}
     else let
         val r = source_range(b, e, p)

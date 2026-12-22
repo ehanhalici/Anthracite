@@ -1,4 +1,6 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "./../../support/test_compare.hats"
+#include "./../../support/test_bytes.hats"
 #include "support/test_errors.hats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
@@ -38,9 +40,10 @@ in
 end
 
 fun put_pair{n:nat}(b: !BufN(n), x: int, y: int): void =
-    if bufn_capacity(b) >= 2 then
-        (bufn_set(b, 0, x); bufn_set(b, 1, y))
-    else
+    if bufn_capacity(b) >= 2 then (
+        bufn_set(b, 0, test_byte(x));
+        bufn_set(b, 1, test_byte(y))
+    ) else
         ()
 
 fun fill{n:nat} .<n>. (left: int(n), f: !Font, b: &Buf >> _, i: int): void =

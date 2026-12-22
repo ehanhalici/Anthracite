@@ -67,9 +67,9 @@ fun run(path: string): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 2) then
+    if c_argc() <> 2 then
         exit(2)
-    else if igt(run(c_argv(1)), 0) then
+    else if run(c_argv(1)) > 0 then
         exit(1)
     else
         ()

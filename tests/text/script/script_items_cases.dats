@@ -1,4 +1,5 @@
 #include "text/script/script_items_test.hats"
+#include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun compare{n:nat} .<n>. (

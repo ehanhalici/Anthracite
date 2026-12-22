@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"

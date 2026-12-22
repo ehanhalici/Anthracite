@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun multiple(m: !GlyphMetadata): Nat = let

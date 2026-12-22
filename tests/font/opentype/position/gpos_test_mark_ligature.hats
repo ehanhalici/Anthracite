@@ -1,4 +1,5 @@
 (* Test holder of a bound mark-to-ligature table (see gpos_test_single.hats). *)
+#include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"

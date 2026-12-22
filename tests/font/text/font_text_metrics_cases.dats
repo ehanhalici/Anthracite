@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 staload "flag.sats"

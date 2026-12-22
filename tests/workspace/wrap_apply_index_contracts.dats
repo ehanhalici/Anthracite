@@ -18,6 +18,7 @@
 #include "share/atspre_staload.hats"
 #include "support/test_errors.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "flag.sats"

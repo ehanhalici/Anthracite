@@ -131,7 +131,7 @@ end
 fun read_range{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p)): CodeRange(e) = let
     val @(first, q) = scan_hex(b, e, p, 0)
 in
-    if ieq(scan_byte(b, e, q), 46) then (
+    if scan_byte(b, e, q) = 46 then (
         if q + 2 <= e then let
             val @(last, r) = scan_hex(b, e, q + 2, 0)
         in
@@ -188,8 +188,8 @@ fun parse_ranged{n,e,f,c:nat | f <= e; e <= n; 4456448 <= c}(
 in
     if not(code.valid) then
         false
-    else if ilt(code.value, 0) then (
-        if ige(first, 0) andalso ige(last, first) andalso ile(last, UNICODE_MAX_SCALAR) then
+    else if code.value < 0 then (
+        if first >= 0 andalso last >= first andalso last <= UNICODE_MAX_SCALAR then
             true
         else
             false
@@ -206,7 +206,7 @@ fun parse_row{n,e,p,c:nat | p <= e; e <= n; 4456448 <= c}(
 ): bool =
     if p >= e then
         true
-    else if ieq(bufn_get(b, p), 35) then
+    else if bufn_get(b, p) = 35 then
         true
     else let
         val r = read_range(b, e, p)
@@ -286,7 +286,7 @@ fun compress{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
     end else let
         val value = bufn_get32(dense, cp)
     in
-        if ieq(value, previous) then
+        if value = previous then
             compress(n - 1, dense, cp + 1, start, previous, output, count)
         else let
             val () = emit_range(output, start, cp - 1, previous, count)
@@ -312,12 +312,12 @@ fun save_database{c:nat | 4456448 <= c}(dense: !BufN(c), path: string): bool = l
         if sized then let
             val length = buf_len(output)
         in
-            fs_write_buf(path, output, length)
+            fs_write_buf(path, output, length) = 1
         end else
-            0
+            false
     val () = buf_free(output)
 in
-    ieq(written, 1)
+    written
 end
 
 fun compile_indexed{c:nat | 4456448 <= c}(dense: !BufN(c)): bool = let
@@ -340,7 +340,7 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 5) then
+    if c_argc() <> 5 then
         exit(2)
     else if compile_database() then
         ()

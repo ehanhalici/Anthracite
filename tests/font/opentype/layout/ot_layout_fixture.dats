@@ -23,7 +23,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), s: string, b: !BufN(c), i: int(i)): void =
     if n = 0 then
         ()
     else if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, c_str_byte(s, i))
+        val () = bufn_set(b, i, cstr_byte(s, i))
     in
         copy(n - 1, s, b, i + 1)
     end else

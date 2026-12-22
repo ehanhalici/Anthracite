@@ -14,6 +14,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
+#include "./../support/test_bytes.hats"
 staload "mem.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
@@ -373,8 +375,8 @@ fun write_fillers{n:nat} .<n>. (vault: !Buf, left: int(n), k: int, failed: int):
     else let
         var name = buf_make(8)
         val () = buffer_append_string(name, "n")
-        val () = buf_push(name, 48 + (k / 10))
-        val () = buf_push(name, 48 + (k % 10))
+        val () = buf_push(name, test_byte(48 + (k / 10)))
+        val () = buf_push(name, test_byte(48 + (k % 10)))
         val () = buffer_append_string(name, ".md")
         val missed = write_note(vault, buffer_c_string(name), "filler\n")
         val () = buf_free(name)

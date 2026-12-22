@@ -16,8 +16,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+#include "./../support/test_bytes.hats"
 staload "core_runtime/kernel/arena.sats"
 
 #define SOURCE_CAPACITY 16
@@ -85,7 +87,7 @@ fn buf_append_at{s,k:int}(dst: &Buf >> _, src: !Buf, st: int(s), n: int(k)): voi
 (* src: capacity SOURCE_CAPACITY, length len, bytes 'A', 'B', ... *)
 fun push_letters{k:nat} .<k>. (b: &Buf >> _, c: int, k: int(k)): void =
     if k > 0 then let
-        val () = buf_push(b, c)
+        val () = buf_push(b, test_byte(c))
     in
         push_letters(b, c + 1, k - 1)
     end else
@@ -109,7 +111,8 @@ end
 (* The prefix "xy" is still at the start of the destination. *)
 fun prefix_from{k:nat} .<k>. (dst: !Buf, at: int, c: int, k: int(k)): bool =
     if k > 0 then
-        buf_byte_is(dst, airlock_int(at), c) andalso prefix_from(dst, at + 1, c + 1, k - 1)
+        buf_byte_is(dst, airlock_int(at), test_byte(c))
+            andalso prefix_from(dst, at + 1, c + 1, k - 1)
     else
         true
 
@@ -122,7 +125,7 @@ fun source_byte(len: int, i: int): int = if ilt(i, len) then (LETTER_A + i) else
 (* The destination holds source bytes i, i+1, ... from at on. *)
 fun copied_from{k:nat} .<k>. (dst: !Buf, at: int, len: int, i: int, k: int(k)): bool =
     if k > 0 then
-        buf_byte_is(dst, airlock_int(at), source_byte(len, i))
+        buf_byte_is(dst, airlock_int(at), test_byte(source_byte(len, i)))
             andalso copied_from(dst, at + 1, len, i + 1, k - 1)
     else
         true

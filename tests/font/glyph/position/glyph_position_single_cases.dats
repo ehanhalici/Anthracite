@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun basic(): Nat = let

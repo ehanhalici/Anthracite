@@ -1,4 +1,5 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun expected{c,n,i:nat} .<n>. (left: int(n), values: !BufN(c), cp: int, index: int(i)): int =

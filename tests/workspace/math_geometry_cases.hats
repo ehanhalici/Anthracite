@@ -1,3 +1,4 @@
+#include "./../support/test_compare.hats"
 #include "foundation/quotient.hats"
 
 fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (

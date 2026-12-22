@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
+#include "./../../../support/test_compare.hats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/resources/face_id.sats"

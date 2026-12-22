@@ -1,4 +1,5 @@
 #include "font/native/shape/native_shape_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun native_shape_run_t(

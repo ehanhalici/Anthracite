@@ -7,6 +7,8 @@ staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "core_runtime/workers.sats"
 #include "font/native/ownership/font_native_test.hats"
+#include "./../support/test_compare.hats"
+#include "./../support/test_bytes.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 staload "data_text/source/text_source.sats"
@@ -77,7 +79,7 @@ fun bytes(s: string): Buf = let
         if left = 0 then
             ()
         else if i < bufn_capacity(b) then let
-            val () = bufn_set(b, i, c_str_byte(s, i))
+            val () = bufn_set(b, i, cstr_byte(s, i))
         in
             copy(left - 1, s, b, i + 1)
         end else
@@ -613,8 +615,8 @@ fun evict_font_cache{n:nat} .<n>. (left: int(n), f: !Font, i: int): void =
     else let
         var source = buf_make(32)
         val () = buffer_append_string(source, "eviction ")
-        val () = buf_push(source, CHAR_UPPER_A + (i / 16))
-        val () = buf_push(source, CHAR_UPPER_A + (i % 16))
+        val () = buf_push(source, test_byte(CHAR_UPPER_A + (i / 16)))
+        val () = buf_push(source, test_byte(CHAR_UPPER_A + (i % 16)))
         val length = buf_len(source)
         val read = font_text_open(font_text_width(f, source, length))
         val width =
@@ -919,10 +921,10 @@ fun embed_fixture_fill{n:nat} .<n>. (
     else let
         val () = repeat_words_checked((i + 1) * 4, child)
         val () = buffer_append_string(child, " ^")
-        val () = buf_push(child, CHAR_LOWER_A + i)
+        val () = buf_push(child, test_byte(CHAR_LOWER_A + i))
         val () = buffer_append_string(child, "\n\n")
         val () = buffer_append_string(parent, "![[child#^")
-        val () = buf_push(parent, CHAR_LOWER_A + i)
+        val () = buf_push(parent, test_byte(CHAR_LOWER_A + i))
         val () = buffer_append_string(parent, "]]\n")
     in
         embed_fixture_fill(left - 1, child, parent, i + 1)
@@ -990,7 +992,7 @@ end
 (* The first byte of the file text; an empty text has none, and the refresh checks then fail. *)
 fun first_byte_in{c:nat}(source: !BufN(c), v: int): void =
     if bufn_len(source) >= 1 then
-        bufn_set(source, 0, v)
+        bufn_set(source, 0, test_byte(v))
     else
         ()
 
@@ -1465,7 +1467,7 @@ end
 
 fun depth_path(root: !Buf, index: int): Buf = let
     var path = selftest_fixture_path(buf_cstr(root), "depth-")
-    val () = buf_push(path, CHAR_UPPER_A + index)
+    val () = buf_push(path, test_byte(CHAR_UPPER_A + index))
     val () = buffer_append_string(path, ".md")
 in
     path
@@ -1482,7 +1484,7 @@ fun write_depth_chain{n:nat} .<n>. (left: int(n), root: !Buf, index: int): void 
                 buffer_append_string(source, "bottom\n")
             else let
                 val () = buffer_append_string(source, "![[depth-")
-                val () = buf_push(source, CHAR_UPPER_A + (index + 1))
+                val () = buf_push(source, test_byte(CHAR_UPPER_A + (index + 1)))
             in
                 buffer_append_string(source, "]]\n")
             end

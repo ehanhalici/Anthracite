@@ -27,7 +27,7 @@ in
 end
 
 fun source_tag_raw(b: !Buf, p: int, en: int): int =
-    if ilt(p, 0) orelse igt(p, en - 4) then
+    if p < 0 orelse p > en - 4 then
         ~1
     else let
         var s: Buf = slice_copy(b, p, en)

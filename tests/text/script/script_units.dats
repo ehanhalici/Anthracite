@@ -1,4 +1,5 @@
 #include "text/script/script_test.hats"
+#include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
 #include "./../../support/test_nat.hats"
 

@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../support/test_compare.hats"
+#include "./../../support/test_bytes.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -61,13 +63,13 @@ fun subr_bias(count: int): int =
     else
         32768
 
-fun put8(b: &Buf >> _, v: int): void = buf_push(b, v)
+fun put8(b: &Buf >> _, v: int): void = buf_push(b, test_byte(v))
 
 fun put16(b: &Buf >> _, v: int): void = let
     val u: int = if v < 0 then v + 65536 else v
-    val () = buf_push(b, g0int_div(u, 256))
+    val () = buf_push(b, test_byte(g0int_div(u, 256)))
 in
-    buf_push(b, g0int_mod(u, 256))
+    buf_push(b, test_byte(g0int_mod(u, 256)))
 end
 
 fun put32(b: &Buf >> _, v: int): void = let

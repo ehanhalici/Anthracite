@@ -1,4 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 staload "data_text/arabic/joining/arabic_join.sats"

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 staload "airlock.sats"
 staload "core_platform/input.sats"
 staload "core_runtime/event_repaint.sats"

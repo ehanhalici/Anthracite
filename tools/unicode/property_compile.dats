@@ -64,25 +64,25 @@ fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
             val written = fs_write_buf(path, b, n)
             val () = buf_free(b)
         in
-            ieq(written, 1)
+            written = 1
         end
 
 fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
-    if ieq(c_strcmp(name, "word"), 0) then
+    if c_strcmp(name, "word") = 0 then
         Some_vt(WordProperty())
-    else if ieq(c_strcmp(name, "bidi"), 0) then
+    else if c_strcmp(name, "bidi") = 0 then
         Some_vt(BidiProperty())
-    else if ieq(c_strcmp(name, "joining"), 0) then
+    else if c_strcmp(name, "joining") = 0 then
         Some_vt(JoiningProperty())
-    else if ieq(c_strcmp(name, "line"), 0) then
+    else if c_strcmp(name, "line") = 0 then
         Some_vt(LineProperty())
-    else if ieq(c_strcmp(name, "east-asian"), 0) then
+    else if c_strcmp(name, "east-asian") = 0 then
         Some_vt(EastAsianProperty())
-    else if ieq(c_strcmp(name, "category"), 0) then
+    else if c_strcmp(name, "category") = 0 then
         Some_vt(CategoryProperty())
-    else if ieq(c_strcmp(name, "ignorable"), 0) then
+    else if c_strcmp(name, "ignorable") = 0 then
         Some_vt(IgnorableProperty())
-    else if ieq(c_strcmp(name, "modifier-mark"), 0) then
+    else if c_strcmp(name, "modifier-mark") = 0 then
         Some_vt(ModifierMarkProperty())
     else
         None_vt()
@@ -101,7 +101,7 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 4) then
+    if c_argc() <> 4 then
         exit(2)
     else
         case+ domain_of(c_argv(1)) of

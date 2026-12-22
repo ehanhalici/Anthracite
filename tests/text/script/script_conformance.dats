@@ -1,4 +1,5 @@
 #include "text/script/script_test.hats"
+#include "./../../support/test_compare.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 

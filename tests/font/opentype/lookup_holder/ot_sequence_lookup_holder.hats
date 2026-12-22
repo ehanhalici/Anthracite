@@ -1,3 +1,4 @@
+#include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"

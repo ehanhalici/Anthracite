@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../support/test_bytes.hats"
 staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
@@ -20,8 +21,8 @@ fun store_word{n:nat}{a:int}(b: !BufN(n), a: int(a), s: !BufN(2)): void =
 
 implement fixture_put16(b, p, v) = let
     val s = bufn_make(2)
-    val () = bufn_set(s, 0, (v / 256) % 256)
-    val () = bufn_set(s, 1, v % 256)
+    val () = bufn_set(s, 0, test_byte((v / 256) % 256))
+    val () = bufn_set(s, 1, test_byte(v % 256))
     val () = bufn_set_len(s, 2)
     val at = airlock_int(p)
     val () = buf_index_borrow(b)

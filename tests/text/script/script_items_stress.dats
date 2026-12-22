@@ -1,11 +1,13 @@
 #include "text/script/script_items_test.hats"
+#include "./../../support/test_compare.hats"
+#include "./../../support/test_bytes.hats"
 #include "support/test_errors.hats"
 
 fun append{n:nat} .<n>. (left: int(n), b: &Buf >> Buf, byte: int): void =
     if left = 0 then
         ()
     else let
-        val () = buf_push(b, byte)
+        val () = buf_push(b, test_byte(byte))
     in
         append(left - 1, b, byte)
     end

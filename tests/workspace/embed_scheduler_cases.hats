@@ -1,3 +1,4 @@
+#include "./../support/test_compare.hats"
 staload "os/fs_buf.sats"
 
 fun scheduler_pages{n:nat} .<n>. (

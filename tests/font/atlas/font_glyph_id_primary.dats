@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 staload "data_text/unicode/unicode_scalar.sats"

@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+#include "./../../../support/test_compare.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 #include "support/test_asset_files.hats"

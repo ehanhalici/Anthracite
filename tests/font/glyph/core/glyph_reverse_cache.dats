@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun ot_reverse_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtReverseLookupRead = let

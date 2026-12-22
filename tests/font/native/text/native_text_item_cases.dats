@@ -1,4 +1,5 @@
 #include "data_font/native/text/native_text_items_internal.hats"
+#include "./../../../support/test_compare.hats"
 #include "font/native/text/native_probe.hats"
 #include "support/test_errors.hats"
 staload "foundation/arith.sats"
@@ -17,7 +18,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
     if left = 0 then
         ()
     else if index < bufn_capacity(b) then let
-        val () = bufn_set(b, index, c_str_byte(text, index))
+        val () = bufn_set(b, index, cstr_byte(text, index))
     in
         copy(left - 1, text, b, index + 1)
     end else

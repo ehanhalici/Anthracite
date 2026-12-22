@@ -2,14 +2,16 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 staload "mem.sats"
+#include "./../support/test_bytes.hats"
 
 #define CAPACITY 16
 
 (* Fills every byte with its index: the loop bound is the static capacity. *)
 fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
     if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, i + 1)
+        val () = bufn_set(b, i, test_byte(i + 1))
     in
         fill(b, i + 1)
     end else

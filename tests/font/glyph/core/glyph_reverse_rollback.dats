@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun glyph_pass_reverse_t_bound{nb:nat}(

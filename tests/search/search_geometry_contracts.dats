@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
 staload "airlock.sats"
 staload "foundation/pixel.sats"
 staload "ui_workspace/common/ui_common.sats"

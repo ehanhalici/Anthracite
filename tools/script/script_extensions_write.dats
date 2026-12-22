@@ -86,13 +86,13 @@ end
    header's. *)
 fun accepted(out: Buf, expected: int, total: int, path: string): bool = let
     val written =
-        if ieq(expected, total) then
-            fs_write_buf(path, out, buf_len(out))
+        if expected = total then
+            fs_write_buf(path, out, buf_len(out)) = 1
         else
-            0
+            false
     val () = buf_free(out)
 in
-    ieq(written, 1)
+    written
 end
 
 fun write_sorted{c,t:nat}(

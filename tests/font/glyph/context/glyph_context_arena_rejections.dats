@@ -1,4 +1,5 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun rejected(s: GlyphPassStatus): bool =

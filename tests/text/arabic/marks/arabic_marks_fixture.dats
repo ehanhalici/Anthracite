@@ -1,4 +1,5 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_text_scan.hats"
 staload "foundation/arith.sats"
 #include "./../../../support/test_scalar_text.hats"
@@ -9,7 +10,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), source: string, b: !BufN(c), index: int
     if left = 0 then
         ()
     else if index < bufn_capacity(b) then let
-        val () = bufn_set(b, index, c_str_byte(source, index))
+        val () = bufn_set(b, index, cstr_byte(source, index))
     in
         copy(left - 1, source, b, index + 1)
     end else

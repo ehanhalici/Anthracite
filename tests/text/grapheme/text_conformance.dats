@@ -3,6 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "./../../support/test_errors.hats"
 #include "common.hats"
+#include "./../../support/test_compare.hats"
+#include "./../../support/test_bytes.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -16,10 +18,10 @@ staload "data_text/grapheme/grapheme.sats"
 
 fun sample(a: int, b: int, c: int, d: int): Buf = let
     val source = bufn_make(4)
-    val () = bufn_set(source, 0, a)
-    val () = bufn_set(source, 1, b)
-    val () = bufn_set(source, 2, c)
-    val () = bufn_set(source, 3, d)
+    val () = bufn_set(source, 0, test_byte(a))
+    val () = bufn_set(source, 1, test_byte(b))
+    val () = bufn_set(source, 2, test_byte(c))
+    val () = bufn_set(source, 3, test_byte(d))
 in
     let
         val raw = buf_index_close(source)

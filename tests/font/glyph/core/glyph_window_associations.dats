@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 #include "font/glyph/run/glyph_run_ligate.hats"
 

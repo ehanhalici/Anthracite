@@ -1,5 +1,6 @@
 (* Test holder of a bound single-positioning subtable: the subtable of the library is bound to the
    image it was parsed from; the test keeps that image length beside it and compares it once per query. *)
+#include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"

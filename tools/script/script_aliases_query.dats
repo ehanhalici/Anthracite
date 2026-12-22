@@ -8,7 +8,7 @@ fun alias_equal{n,k,p,l,i:nat | p + l <= n; l <= k; i <= l} .<l-i>. (
     l: int(l)
 ): bool =
     if i < l then (
-        if ieq(bufn_get(q, p + i), bufn_get(name, i)) then
+        if bufn_get(q, p + i) = bufn_get(name, i) then
             alias_equal(q, name, p, i + 1, l)
         else
             false
@@ -74,7 +74,7 @@ fun alias_contains{c:nat} .<c>. (list: !AliasList(c), code: int): bool =
     case+ list of
     | AliasNil() => false
     | AliasCons(found, name, l, rest) =>
-        if ieq(found, code) then
+        if found = code then
             true
         else
             alias_contains(rest, code)

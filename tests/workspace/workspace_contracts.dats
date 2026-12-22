@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "./../support/test_compare.hats"
+#include "./../support/test_bytes.hats"
 #include "support/test_decoded.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
@@ -140,7 +142,7 @@ fun put_byte{n:nat}(b: !BufN(n), at: int, v: int): void = let
 in
     if k >= 0 then (
         if k < bufn_capacity(b) then
-            bufn_set(b, k, v)
+            bufn_set(b, k, test_byte(v))
         else
             ()
     ) else
@@ -933,7 +935,7 @@ fun insert_bytes{remaining:nat} .<remaining>. (
 ): void =
     if remaining > 0 then let
         val byte = bufn_make(1)
-        val () = bufn_set(byte, 0, c_str_byte(text, index))
+        val () = bufn_set(byte, 0, cstr_byte(text, index))
         val () = doc_insert(document, bufn_ptr(byte), 1)
         val () = bufn_free(byte)
     in
@@ -1687,9 +1689,9 @@ end
 
 (* A pseudo random text of up to 40 short lines over a small alphabet (so lines repeat). *)
 fun next_random(x: int): int = let
-    val y = (anth_iand(x, 32767) * 25173) + 13849
+    val y = ((x % 32768) * 25173) + 13849
 in
-    anth_iand(y, 65535)
+    y % 65536
 end
 
 fun random_lines{k:nat} .<k>. (left: int(k), b: &Buf >> _, x: int): int =
@@ -1697,7 +1699,7 @@ fun random_lines{k:nat} .<k>. (left: int(k), b: &Buf >> _, x: int): int =
         x
     else let
         val y = next_random(x)
-        val () = buf_push(b, 97 + ((y / 7) % 5))
+        val () = buf_push(b, test_byte(97 + ((y / 7) % 5)))
         val () = buf_push(b, 10)
     in
         random_lines(left - 1, b, y)

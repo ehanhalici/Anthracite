@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_note.hats"
+#include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 
 fun native_text_item_shape_t(
