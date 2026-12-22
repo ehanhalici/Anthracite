@@ -1446,6 +1446,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Uçtaki davranış değişti (gerçek bir kasa ulaşmaz): 2^28 - 1 karakterden uzun metin süreci durdurmak yerine
     reddedilir; dizin 2^26 - 1 işarette, bir işçinin sonucu 2^25 satırda kesilir; sırası bozuk bir eşleşme aralığı o
     dosyanın satırlarını bitirir.
+
 - **Sekme, menü ve araç takımı tipli (kullanıcı kararı 2026-12-22, K7).**
   - Sekme, düğüm ve imleç numarası `TabIx`'tir (~1 ya da doğal sayı). Düz int'i tek kapı `tab_ix` ayrıştırır ve bunu
     çağıran yapar; sekme modülünün içi yeniden denetlemez.
@@ -1453,6 +1454,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     yoktur. Simge `UiIcon`'dur; başparmağın boyu izine bağlıdır (`ThumbLen(h)`).
   - Ağaç satırının derinliği tek kapıdan (`depth_read`) geçer; `meta_depth` ayırma yapmadan `DepthRead` döner.
   - `state`'in olayları düz kaldı: sınaması yüklere INT_MIN ve INT_MAX verir.
+
+- **Pencere, çekirdek ve ağaç silme tipli (kullanıcı kararı 2026-12-22, K6).**
+  - Olay beklemek ve bekleyen olayı saymak `Ingress` yetkisi ister (`ingress_wait`, `ingress_pending`); ham `plat_wait`
+    ve `plat_pending` yalnız `src/ingress`'in içe alabildiği `x11_events.sats`'tadır.
+  - İşçi halkasından okunan iş türü, yuva kazanılınca bir kez `WorkerKind` olur; atomik işlemler ve sıraları aynıdır.
+  - Klasör silme ATS2'dedir ve `Effected` döner: sonuç kökün kendi silinmesidir, içeride kalan her şey kökü de tutar.
+    Başarısızlık günlüğe yazılır (eskiden hep başarı dönüyordu). İçerideki sembolik bağ izlenmez, kendisi silinir.
+    C gövdesini yalnız öz sınamanın geçici klasör temizliği kullanır.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

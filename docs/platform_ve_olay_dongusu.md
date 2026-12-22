@@ -7,9 +7,9 @@ varyantlarıdır; bütün yükleri taşıyan ayrı bir `Event` sum-type uygulama
 
 ## Yaşam döngüsü
 
-`plat_open`, `plat_ok`, `platform_dimensions`, `plat_pending`, `plat_wait`,
-`plat_swap`, `plat_stop`, `plat_close` temel arayüzlerdir. Ham olay okuması
-(`plat_next`, `plat_reply`, `plat_read`) `core_platform/x11_events.sats` ham yüzündedir;
+`plat_open`, `plat_ok`, `platform_dimensions`, `plat_swap`, `plat_stop`, `plat_close` temel
+arayüzlerdir. Ham olay okuması ve bekleme (`plat_next`, `plat_reply`, `plat_read`, `plat_pending`,
+`plat_wait`) `core_platform/x11_events.sats` ham yüzündedir; kabuk `ingress_pending` ve `ingress_wait` ile bekler,
 olayları yalnız `ingress_next_event` okur ve tipli `Event`'e çevirir.
 GLX bağlamı açıldıktan sonra `Rend` hazırlanır. Kapanışta render ve platform
 kaynakları sırayla bırakılır. Ekran açılamaması yapılandırılmış hata üretir ve
@@ -24,7 +24,7 @@ yeni olay gerekmeden kare üretir ve bloke beklemez. Her karede görünür gerç
 içerik hazırlanır; yakın gömü miss'leri 4 ms esnek iş bütçesine tabidir. İşler
 bitince `app_idle_wait` kalan gezinme vurgusu süresini yukarı yuvarlanmış
 milisaniye olarak verir. Bir saniyelik vurgu süresi dolunca olay gelmese de bir
-kare çizilir ve vurgu temizlenir; zamanlayıcı yoksa `plat_wait(-1)` ile bloke
+kare çizilir ve vurgu temizlenir; zamanlayıcı yoksa `ingress_wait(~1)` ile bloke
 beklemeye döner. Arama ham metni dosyalar arasında 4 ms esnek bütçeyle işler;
 tek dosyanın okunması/dönüştürülmesi ve katalog taraması atomiktir, kesin kare
 süresi garantisi değildir. Olay olmayan ve işi bitmiş durumda
