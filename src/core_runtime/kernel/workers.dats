@@ -2,10 +2,13 @@
    atomics and syscalls of kernel.cats. Every worker, ring, slot, CPU, register
    and buffer index reaching a macro is a static natural number below its
    table size; syscall results are checked before use (open/read failures read
-   as "no data", never as data). Shared-state budget per job: one slot write
-   and one release store of `tail` by the main thread, one CAS on `head` by the
-   worker that claims it, one SPSC push of the result, and a futex wake only
-   when the worker sleeps. Thieves read other rings only while idle. *)
+   as "no data", never as data). Each ring has its own mutex, on one cache line
+   with the indices it protects. Shared-state budget per job: the lock of the
+   job ring once by the main thread and once by the worker that claims it, the
+   lock of the result ring once by each, and a wake only when the worker sleeps.
+   Lock order: a thread holds at most one ring lock at a time (a thief lets go
+   of its own ring first), and none while it runs a job, waits for room, logs,
+   makes a system call other than the wait itself, or stops the process. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -18,8 +21,6 @@
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/instant.sats"
-staload "foundation/budget.sats"
-staload _ = "foundation/budget.dats"
 staload "flag.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/kernel/thread_stats.sats"
@@ -47,7 +48,6 @@ ANTH_KERNEL_POOL_ROOTS()
 #define MAX_CPUS 1024
 #define TEXT_BYTES 262144
 #define PATH_BYTES 1024
-#define SPIN_ROUNDS 4000
 #define LOAD_SAMPLE_NS 250000000LL
 #define DEFAULT_L2_BYTES 1048576
 (* worker statistics words *)
@@ -174,91 +174,76 @@ macdef TICK_SUM_CAP_VALUE = 4294967296LL
 typedef TickSum = [v:int | ~TICK_SUM_CAP <= v; v <= TICK_SUM_CAP] llint(v)
 
 (* ---- adaptor macros (kernel.cats) ---- *)
-extern fun k_tail_relaxed{w,r:nat | w < POOL_MAX; r < RINGS}(
+(* The permission to touch ring r of worker w: its lock is held. A linear proof, erased at compile
+   time. Only the lock gives it (its constructor is not visible past this block) and only the unlock
+   takes it back, so an access without the lock and a lock left held do not compile. That the mutex
+   excludes the other threads, and that its unlock and the next lock order their reads and writes,
+   is what POSIX states (tools/lint/tcb.toml, boundary_c and platform_libraries). *)
+local
+    dataview RingLocked(w:int,r:int) =
+        | {w,r:int} RingLockedIntro(w, r) of ()
+in
+    viewdef RingHeld(w:int,r:int) = RingLocked(w, r)
+end
+
+(* Taking and releasing a ring's lock leaves every cell of the program as it was: a look into a
+   ring under its lock reads shared state (!ref) and writes none. *)
+extern fun k_ring_lock{w,r:nat | w < POOL_MAX; r < RINGS}(
     w: int w,
     r: int r
-):<!ref> uint = "mac#anth_k_ring_tail_relaxed"
-extern fun k_tail_acquire{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
+):<!ref>(RingHeld(w, r) | void) = "mac#anth_k_ring_lock"
+extern fun k_ring_unlock{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: RingHeld(w, r) | w: int w,
     r: int r
-):<!ref> uint = "mac#anth_k_ring_tail_acquire"
-extern fun k_tail_release{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
+):<!ref> void = "mac#anth_k_ring_unlock"
+(* Sleeps on worker w's condition: the lock of its job ring is let go while it sleeps and held again
+   when it returns, so what was read under the lock before must be read again. *)
+extern fun k_ring_wait{w:nat | w < POOL_MAX}(
+    pf: !RingHeld(w, RING_JOBS) | w: int w
+):<!ref,!wrt> void = "mac#anth_k_ring_wait"
+(* Wakes worker w if it sleeps on its condition; called after the lock is released. *)
+extern fun k_ring_wake{w:nat | w < POOL_MAX}(w: int w):<!wrt> void = "mac#anth_k_ring_wake"
+extern fun k_head{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r
+):<!ref> uint = "mac#anth_k_ring_head"
+extern fun k_set_head{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     v: uint
-):<!wrt> void = "mac#anth_k_ring_tail_release"
-extern fun k_head_relaxed{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
+):<!wrt> void = "mac#anth_k_ring_set_head"
+extern fun k_tail{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
     r: int r
-):<!ref> uint = "mac#anth_k_ring_head_relaxed"
-extern fun k_head_acquire{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r
-):<!ref> uint = "mac#anth_k_ring_head_acquire"
-extern fun k_head_release{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
+):<!ref> uint = "mac#anth_k_ring_tail"
+extern fun k_set_tail{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     v: uint
-):<!wrt> void = "mac#anth_k_ring_head_release"
-extern fun k_head_cas{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r,
-    seen: uint,
-    next: uint
-):<!wrt> bool = "mac#anth_k_ring_head_cas"
-extern fun k_head_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r
-):<!ref> uint = "mac#anth_k_ring_head_cache"
-extern fun k_set_head_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r,
-    v: uint
-):<!wrt> void = "mac#anth_k_ring_set_head_cache"
-extern fun k_tail_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r
-):<!ref> uint = "mac#anth_k_ring_tail_cache"
-extern fun k_set_tail_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
-    w: int w,
-    r: int r,
-    v: uint
-):<!wrt> void = "mac#anth_k_ring_set_tail_cache"
-(* The kind word of a slot: parsed where a job is claimed (job_claim_at). *)
+):<!wrt> void = "mac#anth_k_ring_set_tail"
+(* The kind word of a slot: parsed where an entry is taken (ring_first). *)
 extern fun k_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
-    w: int w,
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     s: int s
 ):<!ref> int = "mac#anth_k_ring_kind"
 extern fun k_set_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
-    w: int w,
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     s: int s,
     v: WorkerKind
 ):<!wrt> void = "mac#anth_k_ring_set_kind"
 extern fun k_slot_payload{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
-    w: int w,
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     s: int s
 ):<!ref> ptr = "mac#anth_k_ring_payload"
 extern fun k_set_slot_payload{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
-    w: int w,
+    pf: !RingHeld(w, r) | w: int w,
     r: int r,
     s: int s,
     p: ptr
 ):<!wrt> void = "mac#anth_k_ring_set_payload"
-extern fun k_wake_bump{w:nat | w < POOL_MAX}(w: int w):<!wrt> void = "mac#anth_k_wake_bump"
-extern fun k_wake_load{w:nat | w < POOL_MAX}(w: int w):<!ref> uint = "mac#anth_k_wake_load"
-extern fun k_sleeping_load{w:nat | w < POOL_MAX}(w: int w):<!ref> uint = "mac#anth_k_sleeping_load"
-extern fun k_sleeping_store{w:nat | w < POOL_MAX}(
-    w: int w,
-    v: uint
-):<!wrt> void = "mac#anth_k_sleeping_store"
-extern fun k_futex_wait{w:nat | w < POOL_MAX}(
-    w: int w,
-    seen: uint
-):<!wrt> void = "mac#anth_k_futex_wait"
-extern fun k_futex_wake{w:nat | w < POOL_MAX}(w: int w):<!wrt> void = "mac#anth_k_futex_wake"
 (* A worker's statistics words: counts, written only as Count64 (wstat_add, hw_publish). *)
 extern fun k_wstat{w,f:nat | w < POOL_MAX; f < WSTATS}(
     w: int w,
@@ -412,7 +397,6 @@ extern fun k_thread_cpu_ns{w:nat | w < POOL_MAX}(w: int w):<!ref> I64 = "mac#ant
 extern fun k_pin_self{w:nat | w < POOL_MAX}(w: int w):<!wrt> void = "mac#anth_k_pin_self"
 extern fun k_worker_index(arg: ptr):<> int = "mac#anth_k_worker_index"
 extern fun k_yield():<!wrt> void = "mac#anth_k_yield"
-extern fun k_pause():<!wrt> void = "mac#anth_k_pause"
 extern fun k_sleep_us(us: llint):<!wrt> void = "mac#anth_k_sleep_us"
 extern fun k_hw_open(config: HwConfig):<!wrt> int = "mac#anth_k_hw_open"
 extern fun k_hw_enable(fd: int):<!wrt> void = "mac#anth_k_hw_enable"
@@ -516,8 +500,8 @@ end
 (* ---- small helpers ---- *)
 (* The one place of this file that stops the process: a call that broke the contract of the
    raw ring API (a worker, kind or chunk that does not exist, a ring without room, a result
-   that is not there), a ring that stayed contended past its cap, or a pool size the C test
-   driver passed above the limit. The reasons are the log lines. *)
+   that is not there), or a pool size the C test driver passed above the limit. The reasons are
+   the log lines. No ring lock is held here. *)
 fn contract_halt_die(msg: string):<!wrt> void = k_die(msg)
 
 fn uint_of(i: Nat):<> uint = g0int2uint_int_uint(i)
@@ -535,13 +519,13 @@ end
 fn ring_index(x: uint):<> natLt(RING_SLOTS) =
     counter_below(g0uint_land_uint(x, uint_of(RING_SLOTS - 1)), RING_SLOTS)
 
-fn ring_room(tail: uint, head: uint):<> bool = g0uint_sub_uint(tail, head) < uint_of(RING_SLOTS)
-
 (* The ring a kind's results return on, the one after the job ring and the kinds before it. *)
 fn result_ring{k:nat | k < 2}(kind: int(k)):<> int(RING_JOBS + 1 + k) = kind + 1
 
-(* A job taken from a ring: whether there was one, its kind and its payload. *)
-typedef JobClaim = @(bool, WorkerKind, ptr)
+(* An entry taken from a ring: whether there was one, its kind and its payload. *)
+typedef RingEntry = @(bool, WorkerKind, ptr)
+
+fn no_entry():<> RingEntry = @(false, 0, the_null_ptr)
 
 (* A line register and a tally register as the ints they hold. *)
 fn reg_line{i:int | REG_IS_LINE(i)}(i: int i):<!ref> Sz = int_of_llint(k_reg_line(i))
@@ -606,98 +590,105 @@ fn wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: Count64):<!ref,!wrt> void 
     k_wstat_store(w, f, count64_add(k_wstat(w, f), v))
 
 (* ---- rings ---- *)
+fn ring_empty{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r
+):<!ref> bool = k_head(pf | w, r) = k_tail(pf | w, r)
+
+(* How many entries wait in the ring (clamp: an entry is put only where there is room, so tail - head
+   is at most RING_SLOTS). *)
+fn ring_depth{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r
+):<!ref> natLte(RING_SLOTS) =
+    counter_below(g0uint_sub_uint(k_tail(pf | w, r), k_head(pf | w, r)), RING_SLOTS + 1)
+
+fn ring_room{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r
+):<!ref> bool = ring_depth(pf | w, r) < RING_SLOTS
+
+(* Puts an entry behind the last one; the ring has room. *)
+fn ring_put{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r,
+    kind: WorkerKind,
+    payload: ptr
+):<!ref,!wrt> void = let
+    val tail = k_tail(pf | w, r)
+    val s = ring_index(tail)
+    val () = k_set_slot_kind(pf | w, r, s, kind)
+    val () = k_set_slot_payload(pf | w, r, s, payload)
+in
+    k_set_tail(pf | w, r, g0uint_add_uint(tail, uint_of(1)))
+end
+
+(* Takes the oldest entry; the ring is not empty. *)
+fn ring_first{w,r:nat | w < POOL_MAX; r < RINGS}(
+    pf: !RingHeld(w, r) | w: int w,
+    r: int r
+):<!ref,!wrt> RingEntry = let
+    val head = k_head(pf | w, r)
+    val s = ring_index(head)
+    (* WORKER_JOB_SEARCH, or else a wrap job *)
+    val kind = (
+        if k_slot_kind(pf | w, r, s) = WORKER_JOB_SEARCH then
+            WORKER_JOB_SEARCH
+        else
+            WORKER_JOB_WRAP
+    ): WorkerKind
+    val payload = k_slot_payload(pf | w, r, s)
+    val () = k_set_head(pf | w, r, g0uint_add_uint(head, uint_of(1)))
+in
+    @(true, kind, payload)
+end
+
+(* Whether the entry was put: false when the ring is full. *)
 fn ring_push{r:nat | r < RINGS}(
     w: wid,
     r: int r,
     kind: WorkerKind,
     payload: ptr
 ):<!ref,!wrt> bool = let
-    val tail = k_tail_relaxed(w, r)
-    val room =
-        ring_room(tail, k_head_cache(w, r))
-            orelse let
-                val () = k_set_head_cache(w, r, k_head_acquire(w, r))
-            in
-                ring_room(tail, k_head_cache(w, r))
-            end
+    val (pf | ()) = k_ring_lock(w, r)
+    val room = ring_room(pf | w, r)
+    val () =
+        if room then
+            ring_put(pf | w, r, kind, payload)
+        else
+            ()
+    val () = k_ring_unlock(pf | w, r)
 in
-    if room then let
-        val s = ring_index(tail)
-        val () = k_set_slot_kind(w, r, s, kind)
-        val () = k_set_slot_payload(w, r, s, payload)
-    in
-        let
-            val () = k_tail_release(w, r, g0uint_add_uint(tail, uint_of(1)))
-        in
-            true
-        end
-    end else
-        false
+    room
 end
 
-(* Claims the oldest job; owner and thieves race only on `head`. The slot is
-   read before the CAS: if the CAS wins, nobody can have overwritten it,
-   because the producer never reuses a slot until `head` has passed it. *)
-(* A failed CAS means another thief took the slot, so every retry follows
-   someone's progress. CAS_RETRY_LIMIT is a contention cap, not termination
-   fuel and not a proof: the loop is lock-free, its length depends on other
-   threads. Reaching the cap is a visible contract_halt_die (a broken ring), never a
-   silent result. The decreasing argument only gives the recursion a metric. *)
-macdef CAS_RETRY_LIMIT = 268435456
-
-fun job_claim_at{b:nat} .<b>. (budget: Budget(b), v: wid, head: uint):<!ref,!wrt> JobClaim =
-    case+ budget_check(budget) of
-    | BudgetExhausted() => let
-            val () = contract_halt_die("job_claim retry limit")
-        in
-            @(false, 0, the_null_ptr)
-        end
-    | BudgetLeft() => let
-            val tail = k_tail_acquire(v, RING_JOBS)
-        in
-            if head = tail then
-                @(false, 0, the_null_ptr)
-            else let
-                val s = ring_index(head)
-                (* WORKER_JOB_SEARCH, or else a wrap job *)
-                val kind = (
-                    if k_slot_kind(v, RING_JOBS, s) = WORKER_JOB_SEARCH then
-                        WORKER_JOB_SEARCH
-                    else
-                        WORKER_JOB_WRAP
-                ): WorkerKind
-                val payload = k_slot_payload(v, RING_JOBS, s)
-            in
-                if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then
-                    @(true, kind, payload)
-                else
-                    job_claim_at(budget_spend(budget), v, k_head_acquire(v, RING_JOBS))
-            end
-        end
-
-fn job_claim(v: wid):<!ref,!wrt> JobClaim =
-    job_claim_at(budget_make(CAS_RETRY_LIMIT), v, k_head_acquire(v, RING_JOBS))
-
-fn job_empty(v: wid):<!ref> bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
+(* The oldest entry of the ring, taken out of it; the owner and the thieves of a job ring take turns
+   under its lock. *)
+fn ring_take{r:nat | r < RINGS}(w: wid, r: int r):<!ref,!wrt> RingEntry = let
+    val (pf | ()) = k_ring_lock(w, r)
+    val entry = (
+        if ring_empty(pf | w, r) then
+            no_entry()
+        else
+            ring_first(pf | w, r)
+    ): RingEntry
+    val () = k_ring_unlock(pf | w, r)
+in
+    entry
+end
 
 (* ---- worker side ---- *)
 fun steal_from{k,n:nat | k <= n; n <= POOL_MAX} .<n-k>. (
     w: wid,
     k: int k,
     n: int n
-):<!ref,!wrt> JobClaim =
+):<!ref,!wrt> RingEntry =
     if k < n then let
-        val v = (w + k) % n
+        val c = ring_take((w + k) % n, RING_JOBS)
     in
-        if job_empty(v) then
-            steal_from(w, k + 1, n)
-        else let
-            val c = job_claim(v)
-        in
-            if c.0 then c else steal_from(w, k + 1, n)
-        end
+        if c.0 then c else steal_from(w, k + 1, n)
     end else
-        @(false, 0, the_null_ptr)
+        no_entry()
 
 (* Whose ring a claimed job came from. *)
 datatype ClaimedFrom =
@@ -706,7 +697,7 @@ datatype ClaimedFrom =
 
 (* (claimed, kind, payload, ring) *)
 fn claim_any(w: wid):<!ref,!wrt> @(bool, WorkerKind, ptr, ClaimedFrom) = let
-    val own = job_claim(w)
+    val own = ring_take(w, RING_JOBS)
 in
     if own.0 then
         @(true, own.1, own.2, FromOwnRing())
@@ -721,19 +712,6 @@ in
             @(false, 0, the_null_ptr, FromOtherRing())
     end
 end
-
-fun anything_queued_from{k,n:nat | k <= n; n <= POOL_MAX} .<n-k>. (
-    w: wid,
-    k: int k,
-    n: int n
-):<!ref> bool =
-    if k < n then (
-        if job_empty((w + k) % n) then
-            anything_queued_from(w, k + 1, n)
-        else
-            true
-    ) else
-        false
 
 (* Whether the hardware counters of a worker run. *)
 datatype CounterSwitch =
@@ -839,38 +817,22 @@ in
     | FromOwnRing() => ()
 end
 
-fun spin_found{n:nat} .<n>. (w: wid, n: int n):<!ref,!wrt> bool =
-    if n = 0 then
-        false
-    else let
-        val () = k_pause()
-    in
-        if anything_queued_from(w, 0, pool_slots()) then
-            true
-        else
-            spin_found(w, n - 1)
-    end
-
-(* Dekker with the producer: it bumps `wake` (seq_cst) after publishing a job,
-   then reads `sleeping`; we set `sleeping`, then re-read `wake`. Either we see
-   the bump and stay awake, or it sees us asleep and wakes us (futex_wait also
-   returns at once if `wake` already moved past `seen`). *)
+(* Sleeps while the worker's own job ring is empty. No wake is lost: the ring is looked at under its
+   lock, and the wait lets go of that lock and starts to sleep in one step. A job put before the look
+   is seen by it; one put after it finds the worker asleep already, so the signal that follows the
+   job (workers_submit) wakes it. The wait may also end on its own: worker_loop then finds no job and
+   comes back here, where the ring is looked at again. *)
 fn sleep_once(w: wid):<!ref,!wrt> void = let
-    val seen = k_wake_load(w)
+    val (pf | ()) = k_ring_lock(w, RING_JOBS)
+    val () =
+        if ring_empty(pf | w, RING_JOBS) then let
+            val () = wstat_add(w, STAT_SLEEPS, 1LL)
+        in
+            k_ring_wait(pf | w)
+        end else
+            ()
 in
-    if job_empty(w) then let
-        val () = k_sleeping_store(w, uint_of(1))
-        val () =
-            if k_wake_load(w) = seen then let
-                val () = wstat_add(w, STAT_SLEEPS, 1LL)
-            in
-                k_futex_wait(w, seen)
-            end else
-                ()
-    in
-        k_sleeping_store(w, uint_of(0))
-    end else
-        ()
+    k_ring_unlock(pf | w, RING_JOBS)
 end
 
 fun worker_loop(w: wid):<1> void = let
@@ -880,9 +842,7 @@ in
         val () = run_one(w, c.1, c.2, c.3)
     in
         worker_loop(w)
-    end else if spin_found(w, SPIN_ROUNDS) then
-        worker_loop(w)
-    else let
+    end else let
         val () = sleep_once(w)
     in
         worker_loop(w)
@@ -2000,15 +1960,11 @@ in
     if w < 0 then
         false
     else let
-        val tail = k_tail_relaxed(w, RING_JOBS)
+        val (pf | ()) = k_ring_lock(w, RING_JOBS)
+        val room = ring_room(pf | w, RING_JOBS)
+        val () = k_ring_unlock(pf | w, RING_JOBS)
     in
-        if ring_room(tail, k_head_cache(w, RING_JOBS)) then
-            true
-        else let
-            val () = k_set_head_cache(w, RING_JOBS, k_head_acquire(w, RING_JOBS))
-        in
-            ring_room(tail, k_head_cache(w, RING_JOBS))
-        end
+        room
     end
 end
 
@@ -2017,40 +1973,26 @@ implement workers_queued(worker) = let
 in
     if w < 0 then
         0
-    else
-        (* clamp: the producer pushes only with room, so tail - head is at most RING_SLOTS *)
-        counter_below(
-            g0uint_sub_uint(k_tail_relaxed(w, RING_JOBS), k_head_acquire(w, RING_JOBS)),
-            RING_SLOTS + 1
-        )
+    else let
+        val (pf | ()) = k_ring_lock(w, RING_JOBS)
+        val depth = ring_depth(pf | w, RING_JOBS)
+        val () = k_ring_unlock(pf | w, RING_JOBS)
+    in
+        depth
+    end
 end
 
+(* The signal comes after the job is in the ring and its lock released (sleep_once says why that
+   wake cannot be lost). *)
 implement workers_submit(worker, kind, job) = let
-    val [i:int] w = started_worker(worker)
-    val pushed = (
-        if w >= 0 then (
-            if ring_push(w, RING_JOBS, kind, job) then
-                true
-            else
-                false
-        ) else
-            false
-    ): [b:bool | ~b || i >= 0] bool(b)
+    val w = started_worker(worker)
 in
-    if pushed then let
-        val () = k_wake_bump(w)
-    in
-        if k_sleeping_load(w) <> uint_of(0) then
-            k_futex_wake(w)
-        else
-            ()
-    end else
-        contract_halt_die(
-            if w < 0 then
-                "submit target"
-            else
-                "submit without room"
-        )
+    if w < 0 then
+        contract_halt_die("submit target")
+    else if ring_push(w, RING_JOBS, kind, job) then
+        k_ring_wake(w)
+    else
+        contract_halt_die("submit without room")
 end
 
 implement workers_has_result(worker, kind) = let
@@ -2060,47 +2002,34 @@ in
         false
     else let
         val r = result_ring(kind)
-        val head = k_head_relaxed(w, r)
+        val (pf | ()) = k_ring_lock(w, r)
+        val empty = ring_empty(pf | w, r)
+        val () = k_ring_unlock(pf | w, r)
     in
-        if head <> k_tail_cache(w, r) then
-            true
-        else let
-            val () = k_set_tail_cache(w, r, k_tail_acquire(w, r))
-        in
-            head <> k_tail_cache(w, r)
-        end
+        not(empty)
     end
 end
 
 implement workers_take(worker, kind) = let
-    val [i:int] w = started_worker(worker)
-    val ready = (
-        if w >= 0 then (
-            if workers_has_result(w, kind) then
-                true
-            else
-                false
-        ) else
-            false
-    ): [b:bool | ~b || i >= 0] bool(b)
+    val w = started_worker(worker)
+    val entry = (
+        if w >= 0 then
+            ring_take(w, result_ring(kind))
+        else
+            no_entry()
+    ): RingEntry
+    val () =
+        if entry.0 then
+            ()
+        else
+            contract_halt_die(
+                if w < 0 then
+                    "take target"
+                else
+                    "take without result"
+            )
 in
-    if ready then let
-        val r = result_ring(kind)
-        val head = k_head_relaxed(w, r)
-        val payload = k_slot_payload(w, r, ring_index(head))
-        val () = k_head_release(w, r, g0uint_add_uint(head, uint_of(1)))
-    in
-        payload
-    end else let
-        val () = contract_halt_die(
-            if w < 0 then
-                "take target"
-            else
-                "take without result"
-        )
-    in
-        the_null_ptr
-    end
+    entry.2
 end
 
 (* Sums over the pool, for tests and benchmarks. *)

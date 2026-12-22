@@ -1,6 +1,6 @@
 (* Worker pool for CPU-heavy, side-effect-free jobs (line shaping, search),
    implemented in ATS2 by core_runtime/kernel/workers.dats over the root cells
-   and atomics of kernel/kernel.cats.
+   and locks of kernel/kernel.cats.
 
    Lifetime: created once (text engine startup) and kept until the process
    exits; no thread is created or destroyed afterwards.
@@ -17,10 +17,11 @@
 
    Chunks: workers_chunk_bytes() is half of a worker's share of its core's L2.
 
-   Rings: main -> worker job rings are single-producer / multi-consumer
-   (claims are a CAS on `head`); worker -> main result rings are SPSC. The
-   producer and consumer indices live on separate cache lines; idle workers
-   sleep on a futex word (Dekker handshake with the producer).
+   Rings: each worker has a job ring (main -> workers, its owner and the thieves
+   take the oldest job) and one result ring per kind (worker -> main). Every ring
+   has its own mutex, on one cache line with the indices it protects, and is
+   read and written only under it. An idle worker sleeps on a condition tied to
+   the lock of its job ring; a submit wakes the worker it submits to.
 
    Payloads are owned ATS boxes; ownership moves with the payload (the typed
    submit/take wrappers of each job kind).

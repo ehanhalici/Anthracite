@@ -10,10 +10,14 @@
  * the static bounds, so a macro is only ever reached with a proven index. */
 #include <stdatomic.h>
 #include <stdalign.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 #include <string.h>
 #include "core_runtime/performance_ids.h"
+
+/* The cache line every per-thread structure and every lock is laid out on. */
+#define ANTH_CACHE_LINE 64
 
 /* ---- per-thread statistics rows (thread_stats.dats) ---- */
 #define ANTH_STATS_SLOTS 128
@@ -90,7 +94,6 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #include <unistd.h>
 #include <sys/syscall.h>
 #include <sys/ioctl.h>
-#include <linux/futex.h>
 #include <linux/perf_event.h>
 #define ANTH_POOL_MAX 32
 #define ANTH_RING_SLOTS 256
@@ -104,15 +107,18 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #define ANTH_TEXT_BYTES 262144  /* sysfs / procfs read buffer (main thread) */
 #define ANTH_PATH_BYTES 1024
 _Static_assert(sizeof(cpu_set_t) == ANTH_CPU_WORDS * sizeof(unsigned long long), "cpu set layout");
-typedef struct {
-  alignas(64) _Atomic uint32_t tail; uint32_t head_cache;   /* producer line */
-  alignas(64) _Atomic uint32_t head; uint32_t tail_cache;   /* consumer line */
-  alignas(64) _Atomic int kind[ANTH_RING_SLOTS];
-  _Atomic(void *) payload[ANTH_RING_SLOTS];
-} AnthRing;
+/* A ring's lock and the indices it protects: one line, so whoever holds the lock owns them. Every
+ * cell of a ring is plain and reached only under the lock (RingHeld, workers.dats). */
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; uint32_t head; uint32_t tail; } AnthRingLine;
+_Static_assert(sizeof(AnthRingLine) == ANTH_CACHE_LINE && alignof(AnthRingLine) == ANTH_CACHE_LINE, "a ring's lock, head and tail fill one cache line");
+typedef struct { AnthRingLine line; int kind[ANTH_RING_SLOTS]; void *payload[ANTH_RING_SLOTS]; } AnthRing;
+_Static_assert(offsetof(AnthRing, kind) == ANTH_CACHE_LINE, "a ring's slots start on the line after its lock");
+/* Where a worker sleeps: the condition belongs to the lock of its job ring. */
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_cond_t cond; } AnthWakeLine;
+_Static_assert(sizeof(AnthWakeLine) == ANTH_CACHE_LINE, "a worker's wake condition fills one cache line");
 typedef struct {
   AnthRing ring[ANTH_RINGS];
-  alignas(64) _Atomic uint32_t wake; _Atomic uint32_t sleeping;
+  AnthWakeLine wake;
   alignas(64) _Atomic uint64_t stat[ANTH_WSTATS];            /* worker writes */
   alignas(64) unsigned long long cpus[ANTH_CPU_WORDS];       /* set before start, read-only after */
   int core; int chunk;
@@ -146,8 +152,14 @@ void *anth_worker_run(void *context, void *job);
 static inline _Noreturn void anth_k_runtime_missing(void) {
   fputs("event=worker_run status=failed reason=no_worker_runtime\n", stderr); abort(); }
 
+/* Every lock and condition starts from its POSIX initialiser (a range designator, a GNU extension). */
 #define ANTH_KERNEL_POOL_ROOTS() \
-  AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX]; alignas(64) _Atomic int anth_root_pool_state; \
+  _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wgnu-designator\"") \
+  AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX] = {[0 ... ANTH_POOL_MAX - 1] = { \
+    .ring = {[0 ... ANTH_RINGS - 1] = {.line = {.lock = PTHREAD_MUTEX_INITIALIZER}}}, \
+    .wake = {.cond = PTHREAD_COND_INITIALIZER}}}; \
+  _Pragma("clang diagnostic pop") \
+  alignas(64) _Atomic int anth_root_pool_state; \
   alignas(64) _Atomic int anth_root_visual_build; alignas(64) int64_t anth_root_reg[ANTH_REGS]; \
   void *anth_root_wrap_document; unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS]; \
   int64_t anth_root_cpu_busy[2][ANTH_MAX_CPUS], anth_root_cpu_total[2][ANTH_MAX_CPUS]; \
@@ -159,27 +171,18 @@ static inline _Noreturn void anth_k_runtime_missing(void) {
     (void)context; (void)job; anth_k_runtime_missing(); return NULL; }
 
 #define ANTH_R(w, r) (anth_root_pool[(w)].ring[(r)])
-static inline unsigned int anth_k_ring_tail_relaxed(int w, int r) { return atomic_load_explicit(&ANTH_R(w, r).tail, memory_order_relaxed); }
-static inline unsigned int anth_k_ring_tail_acquire(int w, int r) { return atomic_load_explicit(&ANTH_R(w, r).tail, memory_order_acquire); }
-static inline void anth_k_ring_tail_release(int w, int r, unsigned int v) { atomic_store_explicit(&ANTH_R(w, r).tail, (uint32_t)(v), memory_order_release); }
-static inline unsigned int anth_k_ring_head_relaxed(int w, int r) { return atomic_load_explicit(&ANTH_R(w, r).head, memory_order_relaxed); }
-static inline unsigned int anth_k_ring_head_acquire(int w, int r) { return atomic_load_explicit(&ANTH_R(w, r).head, memory_order_acquire); }
-static inline void anth_k_ring_head_release(int w, int r, unsigned int v) { atomic_store_explicit(&ANTH_R(w, r).head, (uint32_t)(v), memory_order_release); }
-static inline int anth_k_ring_head_cas(int w, int r, unsigned int seen, unsigned int next) { return __extension__({ uint32_t anth_k_seen = (uint32_t)(seen); atomic_compare_exchange_strong_explicit(&ANTH_R(w, r).head, &anth_k_seen, (uint32_t)(next), memory_order_acq_rel, memory_order_acquire); }); }
-static inline unsigned int anth_k_ring_head_cache(int w, int r) { return (ANTH_R(w, r).head_cache); }
-static inline void anth_k_ring_set_head_cache(int w, int r, unsigned int v) { ((void)(ANTH_R(w, r).head_cache = (uint32_t)(v))); }
-static inline unsigned int anth_k_ring_tail_cache(int w, int r) { return (ANTH_R(w, r).tail_cache); }
-static inline void anth_k_ring_set_tail_cache(int w, int r, unsigned int v) { ((void)(ANTH_R(w, r).tail_cache = (uint32_t)(v))); }
-static inline int anth_k_ring_kind(int w, int r, int s) { return atomic_load_explicit(&ANTH_R(w, r).kind[(s)], memory_order_relaxed); }
-static inline void anth_k_ring_set_kind(int w, int r, int s, int v) { atomic_store_explicit(&ANTH_R(w, r).kind[(s)], (v), memory_order_relaxed); }
-static inline void * anth_k_ring_payload(int w, int r, int s) { return atomic_load_explicit(&ANTH_R(w, r).payload[(s)], memory_order_relaxed); }
-static inline void anth_k_ring_set_payload(int w, int r, int s, void *p) { atomic_store_explicit(&ANTH_R(w, r).payload[(s)], (void *)(p), memory_order_relaxed); }
-static inline void anth_k_wake_bump(int w) { ((void)atomic_fetch_add_explicit(&anth_root_pool[(w)].wake, 1, memory_order_seq_cst)); }
-static inline unsigned int anth_k_wake_load(int w) { return atomic_load_explicit(&anth_root_pool[(w)].wake, memory_order_seq_cst); }
-static inline unsigned int anth_k_sleeping_load(int w) { return atomic_load_explicit(&anth_root_pool[(w)].sleeping, memory_order_seq_cst); }
-static inline void anth_k_sleeping_store(int w, unsigned int v) { atomic_store_explicit(&anth_root_pool[(w)].sleeping, (uint32_t)(v), memory_order_seq_cst); }
-static inline void anth_k_futex_wait(int w, unsigned int seen) { ((void)syscall(SYS_futex, (uint32_t *)&anth_root_pool[(w)].wake, FUTEX_WAIT_PRIVATE, (uint32_t)(seen), NULL, NULL, 0)); }
-static inline void anth_k_futex_wake(int w) { ((void)syscall(SYS_futex, (uint32_t *)&anth_root_pool[(w)].wake, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0)); }
+static inline void anth_k_ring_lock(int w, int r) { ((void)pthread_mutex_lock(&ANTH_R(w, r).line.lock)); }
+static inline void anth_k_ring_unlock(int w, int r) { ((void)pthread_mutex_unlock(&ANTH_R(w, r).line.lock)); }
+static inline void anth_k_ring_wait(int w) { ((void)pthread_cond_wait(&anth_root_pool[(w)].wake.cond, &ANTH_R(w, 0).line.lock)); }
+static inline void anth_k_ring_wake(int w) { ((void)pthread_cond_signal(&anth_root_pool[(w)].wake.cond)); }
+static inline unsigned int anth_k_ring_head(int w, int r) { return (ANTH_R(w, r).line.head); }
+static inline void anth_k_ring_set_head(int w, int r, unsigned int v) { ((void)(ANTH_R(w, r).line.head = (uint32_t)(v))); }
+static inline unsigned int anth_k_ring_tail(int w, int r) { return (ANTH_R(w, r).line.tail); }
+static inline void anth_k_ring_set_tail(int w, int r, unsigned int v) { ((void)(ANTH_R(w, r).line.tail = (uint32_t)(v))); }
+static inline int anth_k_ring_kind(int w, int r, int s) { return (ANTH_R(w, r).kind[(s)]); }
+static inline void anth_k_ring_set_kind(int w, int r, int s, int v) { ((void)(ANTH_R(w, r).kind[(s)] = (v))); }
+static inline void * anth_k_ring_payload(int w, int r, int s) { return (ANTH_R(w, r).payload[(s)]); }
+static inline void anth_k_ring_set_payload(int w, int r, int s, void *p) { ((void)(ANTH_R(w, r).payload[(s)] = (p))); }
 static inline long anth_k_wstat(int w, int f) { return ((long)atomic_load_explicit(&anth_root_pool[(w)].stat[(f)], memory_order_relaxed)); }
 static inline void anth_k_wstat_store(int w, int f, long v) { atomic_store_explicit(&anth_root_pool[(w)].stat[(f)], (uint64_t)(v), memory_order_relaxed); }
 static inline unsigned long long anth_k_cpu_word(int w, int i) { return (anth_root_pool[(w)].cpus[(i)]); }
@@ -232,7 +235,6 @@ static inline long anth_k_thread_cpu_ns(int w) { return __extension__({ struct t
 static inline void anth_k_pin_self(int w) { ((void)pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), (cpu_set_t *)anth_root_pool[(w)].cpus)); }
 static inline int anth_k_worker_index(void *arg) { return ((int)(intptr_t)(arg)); }
 static inline void anth_k_yield(void) { ((void)sched_yield()); }
-static inline void anth_k_pause(void) { __builtin_ia32_pause(); }
 static inline void anth_k_sleep_us(long us) { ((void)usleep((useconds_t)(us))); }
 static inline int anth_k_hw_open(int cfg) { return __extension__({ struct perf_event_attr anth_k_a = {0}; anth_k_a.size = sizeof(anth_k_a); anth_k_a.type = PERF_TYPE_HARDWARE; anth_k_a.config = (uint64_t)(cfg); anth_k_a.disabled = 1; anth_k_a.exclude_kernel = 1; anth_k_a.exclude_hv = 1; (int)syscall(SYS_perf_event_open, &anth_k_a, 0, -1, -1, 0); }); }
 static inline void anth_k_hw_enable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_ENABLE, 0)); }

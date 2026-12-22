@@ -415,16 +415,29 @@ add_test(NAME arena_config_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:arena_config_contracts>"
   -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
 set_tests_properties(arena_config_contracts PROPERTIES LABELS runtime TIMEOUT 300)
-# Concurrency stress (tsan label): pool start race, full result ring, arena
+# Concurrency stress (tsan label): pool start race, full result ring, sleep and wake, arena
 # start race and thread churn, statistics rows beyond the table. One process per
 # mode (the pool is a singleton); exit 77 skips when no worker can start.
 add_executable(kernel_stress_contracts EXCLUDE_FROM_ALL tests/runtime/kernel_stress_contracts.c)
 target_include_directories(kernel_stress_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
 set_target_properties(kernel_stress_contracts PROPERTIES C_STANDARD 11)
-foreach(mode pool ring arena stats)
+foreach(mode pool ring wake wake_jitter arena stats)
   add_test(NAME kernel_stress_${mode} COMMAND kernel_stress_contracts ${mode})
   set_tests_properties(kernel_stress_${mode} PROPERTIES LABELS "runtime;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
 endforeach()
+# The cells a kernel lock protects are out of reach without it: each case is a type error.
+function(anthracite_lock_type_error name expect)
+  add_test(NAME lock_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DCASE=lock_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_lock_error.cmake")
+  set_tests_properties(lock_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+# No lock taken, another ring's lock, a lock not released, a permission made up.
+anthracite_lock_type_error(ring_unlocked "proof arity mismatch: the function requires 1 proof arguments")
+anthracite_lock_type_error(ring_other "unsolved constraint: [^\n]*S2Eeqeq\\(S2Eintinf\\(0\\), S2Eintinf\\(1\\)\\)")
+anthracite_lock_type_error(ring_leak "the linear dynamic variable \\[pf[^]]*\\] needs to be consumed")
+anthracite_lock_type_error(ring_forged "the dynamic identifier \\[RingLockedIntro\\] is unrecognized")
 anthracite_contract_test(closed_tab_contracts tests/workspace/closed_tab_contracts.dats)
 target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -15,6 +15,10 @@
  *          arena frees, per-worker counters and an observer thread.
  *   ring   one worker, a result ring that fills up (push_result spins), the
  *          worker must stay blocked, then drains and finishes the work.
+ *   wake   one worker, one job at a time: it goes to sleep between two jobs, and
+ *          the next is sent at once (into its way to sleep) or a random while
+ *          later (into its sleep). A lost wake leaves a job unanswered.
+ *   wake_jitter   the same with random delays before the jobs.
  *   arena  arena start race (await_init), thread churn (heaps abandoned and
  *          adopted), blocks handed between threads through a shared mailbox
  *          and freed by another thread, Buf accounting balanced at the end.
@@ -158,6 +162,15 @@ static void drive(int workers, uint64_t first, uint64_t last, int only_kind, int
   CHECK(next == last, "only %llu of %llu jobs sent before the deadline", (unsigned long long)(next - first), (unsigned long long)(last - first));
 }
 
+/* Waits until done(arg) holds, at most wait_ns; whether it holds. */
+static int poll_until(int (*done)(uint64_t), uint64_t arg, uint64_t wait_ns) {
+  uint64_t until = now_ns() + wait_ns;
+  while (!done(arg) && now_ns() < until) sched_yield();
+  return done(arg);
+}
+static int jobs_counted(uint64_t total) { return (uint64_t)anth_workers_total(0) >= total; }
+static int queue_down_to(uint64_t depth) { return anth_workers_queued(0) <= (int)depth; }
+
 static void verify_totals(uint64_t total) {
   CHECK(got == total, "got %llu results, expected %llu", (unsigned long long)got, (unsigned long long)total);
   CHECK(got_id_sum == total * (total - 1) / 2, "id sum %llu", (unsigned long long)got_id_sum);
@@ -165,8 +178,7 @@ static void verify_totals(uint64_t total) {
   CHECK(anth_performance_value(PERF_AST_PARSES) == total, "counter %llu != %llu",
         (unsigned long long)anth_performance_value(PERF_AST_PARSES), (unsigned long long)total);
   /* STAT_JOBS is bumped after the result is pushed: wait for the last bumps. */
-  uint64_t until = now_ns() + 10000000000ull;
-  while ((uint64_t)anth_workers_total(0) < total && now_ns() < until) sched_yield();
+  (void)poll_until(jobs_counted, total, 10000000000ull);
   CHECK((uint64_t)anth_workers_total(0) == total, "pool jobs total %lld != %llu", anth_workers_total(0), (unsigned long long)total);
 }
 
@@ -237,8 +249,7 @@ static int mode_ring(void) {
      ring, claims one more job and spins in push_result on its result. */
   drive(1, 0, hold, 0, 0);
   const int blocked_queue = (int)(hold - RING_SLOTS - 1);
-  uint64_t until = now_ns() + 30000000000ull;
-  while (anth_workers_queued(0) > blocked_queue && now_ns() < until) sched_yield();
+  (void)poll_until(queue_down_to, (uint64_t)blocked_queue, 30000000000ull);
   CHECK(anth_workers_queued(0) == blocked_queue, "queue %d, expected %d (worker should block on a full ring)", anth_workers_queued(0), blocked_queue);
   usleep(100000);
   CHECK(anth_workers_queued(0) == blocked_queue, "worker moved on although its result ring is full");
@@ -248,6 +259,34 @@ static int mode_ring(void) {
   drive(1, hold, total, -1, 1);
   verify_totals(total);
   CHECK(anth_workers_queued(0) == 0, "jobs left in the ring");
+  free(seen_ids);
+  return 0;
+}
+
+/* ---- mode wake ---------------------------------------------------------- */
+static int mode_wake(int jitter) {
+  anth_workers_configure(1, jitter, 0, 1, 1);
+  const uint64_t total = jitter ? 6000 : 100000;
+  seen_ids = calloc((size_t)total, 1);
+  deadline = now_ns() + 120000000000ull;
+  anth_performance_enable(1);
+  (void)anth_thread_is_main();
+  if (anth_workers_ensure() != 1) { fprintf(stderr, "event=kernel_stress status=skipped reason=no_worker\n"); return SKIP; }
+  static volatile unsigned char sink;
+  static unsigned char delay[65536];
+  uint64_t rng = 0x5EED;
+  /* The result of job id is taken before job id + 1 is sent, so the ring is empty in between and
+     the worker is on its way to sleep or asleep. */
+  for (uint64_t id = 0; id < total && got == id; id++) {
+    uint64_t pick = mix(&rng);
+    /* asleep for a while, or 0..2 us later in fine steps: across the worker's way to sleep */
+    if (pick % 64 == 0) usleep((useconds_t)((pick >> 8) % 200));
+    else memset(delay, (int)pick & 0xff, (size_t)((pick >> 8) % sizeof delay));
+    sink = delay[pick % sizeof delay];
+    drive(1, id, id + 1, -1, 1);
+  }
+  (void)sink;
+  verify_totals(total);
   free(seen_ids);
   return 0;
 }
@@ -397,9 +436,11 @@ int main(int argc, char **argv) {
   int rc;
   if (strcmp(mode, "pool") == 0) rc = mode_pool();
   else if (strcmp(mode, "ring") == 0) rc = mode_ring();
+  else if (strcmp(mode, "wake") == 0) rc = mode_wake(0);
+  else if (strcmp(mode, "wake_jitter") == 0) rc = mode_wake(1);
   else if (strcmp(mode, "arena") == 0) rc = mode_arena();
   else if (strcmp(mode, "stats") == 0) rc = mode_stats();
-  else { fprintf(stderr, "usage: kernel_stress_contracts pool|ring|arena|stats\n"); return 2; }
+  else { fprintf(stderr, "usage: kernel_stress_contracts pool|ring|wake|wake_jitter|arena|stats\n"); return 2; }
   if (rc == SKIP) return SKIP;
   if (atomic_load(&failures) != 0) { fprintf(stderr, "event=kernel_stress mode=%s status=failed failures=%d\n", mode, atomic_load(&failures)); return 1; }
   fprintf(stderr, "event=kernel_stress mode=%s status=passed\n", mode);
