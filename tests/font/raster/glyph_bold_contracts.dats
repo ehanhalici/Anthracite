@@ -325,7 +325,7 @@ fun face(r: !Rend, path: string, pictures: bool): Nat = let
     val f = font_open()
     val primary = font_load_embedded_default(f)
     val styled = font_has_style_face(f, StyleFaceStrong())
-    val loaded = primary.used andalso styled andalso font_use_symbol_file(f, path)
+    val loaded = face_taken(primary) andalso styled andalso font_use_symbol_file(f, path)
     val () = println!("event=glyph_bold_face loaded=", (if loaded then "1" else "0"): string)
     var errors: Nat = test_miss(loaded)
     val () =

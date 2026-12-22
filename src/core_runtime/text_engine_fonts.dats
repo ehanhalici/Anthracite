@@ -17,10 +17,10 @@ in
         in
             FaceLoaded()
         end
-    | ~FaceLoadFailed(note) => let
+    | ~FaceLoadFailed(use) => let
             val () = println!("event=text_font role=arabic_fallback status=failed path=", path)
         in
-            FaceLoadFailed(note)
+            FaceLoadFailed(use)
         end
 end
 

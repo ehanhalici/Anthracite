@@ -212,22 +212,23 @@ fun style_faces(f: !Font): Nat =
 fun reloaded(f: !Font): Nat = let
     val other = font_use_face(f, "embedded:IBMPlexMono-Light", None_vt())
     val dropped =
-        other.used
+        face_taken(other)
             andalso not(font_has_style_face(f, StyleFaceStrong()))
             andalso not(font_has_style_face(f, StyleFaceItalic()))
             andalso not(font_has_style_face(f, StyleFaceLight()))
     val again = font_load_embedded_default(f)
 in
-    test_miss(dropped) + test_miss(again.used) + style_faces(f)
+    test_miss(dropped) + test_miss(face_taken(again)) + style_faces(f)
 end
 
 fun styles(r: !Rend): Nat = let
     val f = font_open()
     val use = font_load_embedded_default(f)
-    val () = println!("event=glyph_style_face loaded=", (if use.used then "1" else "0"): string)
-    var errors: Nat = test_miss(use.used)
     val () =
-        if use.used then let
+        println!("event=glyph_style_face loaded=", (if face_taken(use) then "1" else "0"): string)
+    var errors: Nat = test_miss(face_taken(use))
+    val () =
+        if face_taken(use) then let
             val () = errors := errors + style_faces(f)
             val () = errors := errors + at_size(f, r, 12)
             val () = errors := errors + at_size(f, r, 16)

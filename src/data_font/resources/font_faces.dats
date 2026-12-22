@@ -34,24 +34,42 @@ in
     font_set_line_gap(f, info.line_gap)
 end
 
-(* The note of a refused face: the directory's own, else the one the TTC unpack left. *)
-fn face_refused(error: SfntError, note: SfntNote):<> FaceUse =
-    case+ error.note of
-    | SfntNoteNone() => @{used = false, note = note, bind = SfntBindAccepted()}
-    | SfntNoteDirectoryHeaderOutsideFile() => @{
-            used = false,
-            note = error.note,
-            bind = SfntBindAccepted()
-        }
-    | SfntNoteDirectoryInvalid() => @{used = false, note = error.note, bind = SfntBindAccepted()}
-    | SfntNoteTtcTableDataSize() => @{used = false, note = error.note, bind = SfntBindAccepted()}
-    | SfntNoteTtcStandaloneOverflow() => @{
-            used = false,
-            note = error.note,
-            bind = SfntBindAccepted()
-        }
+implement face_taken(use) =
+    case+ use.verdict of
+    | FaceTaken() => true
+    | FaceUnread() => false
+    | FaceSizeRefused() => false
+    | FaceParseRefused() => false
+    | FaceStyleMismatch() => false
 
-fn face_used(note: SfntNote, bind: SfntBind):<> FaceUse = @{used = true, note = note, bind = bind}
+fn face_refused(verdict: FaceVerdict, note: SfntNote):<> FaceUse =
+    @{verdict = verdict, note = note, bind = SfntBindAccepted()}
+
+(* The note of a refused face: the directory's own, else the one the TTC unpack left. *)
+fn refusal_note(error: SfntError, note: SfntNote):<> SfntNote =
+    case+ error.note of
+    | SfntNoteNone() => note
+    | SfntNoteDirectoryHeaderOutsideFile() => error.note
+    | SfntNoteDirectoryInvalid() => error.note
+    | SfntNoteTtcTableDataSize() => error.note
+    | SfntNoteTtcStandaloneOverflow() => error.note
+
+(* The step that refused a face tells an unread file from bytes that are no face. *)
+fn refusal_verdict(kind: SfntErrorKind):<> FaceVerdict =
+    case+ kind of
+    | SfntReadError() => FaceUnread()
+    | SfntDirectoryError() => FaceParseRefused()
+    | SfntContainerError() => FaceParseRefused()
+    | SfntOutlineError() => FaceParseRefused()
+    | SfntMetricsError() => FaceParseRefused()
+    | SfntCharacterMapError() => FaceParseRefused()
+    | SfntLocationsError() => FaceParseRefused()
+
+fn face_rejected(error: SfntError, note: SfntNote):<> FaceUse =
+    face_refused(refusal_verdict(error.kind), refusal_note(error, note))
+
+fn face_used(note: SfntNote, bind: SfntBind):<> FaceUse =
+    @{verdict = FaceTaken(), note = note, bind = bind}
 
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
@@ -75,36 +93,47 @@ fn file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
         | ~FileMissing() => sfnt_open_read_noted(TextFileError(IngressMissing()), note)
         | ~FileRejected(e) => sfnt_open_read_noted(TextFileError(e), note)
 
+fn answer_dropped(file: Option_vt(Answer(nk_file))):<1> void =
+    case+ file of
+    | ~None_vt() => ()
+    | ~Some_vt(a) => answer_free(a)
+
 fn open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
     if embedded_font_is_ref(path) then let
-        val () = (
-            case+ file of
-              ~None_vt() => ()
-            | ~Some_vt(a) => answer_free(a)
-        )
+        val () = answer_dropped(file)
     in
         sfnt_open_read_noted(embedded_font_read(path), note)
     end else
         file_face(file, note)
 
+(* A primary face before its bytes are parsed: read and inside the size window, or why not. *)
+datatype PrimaryFile =
+      PrimaryFileReady
+    | PrimaryFileUnread
+    | PrimaryFileSize
+
 (* A primary face file holds more than FACE_FILE_MIN_BYTES and at most FACE_FILE_MAX_BYTES
-   (the read refuses a larger one). The answer to a query: a file that was not read (missing or
-   rejected) has no size, so it is not acceptable; the rejection itself is the face's to report. *)
-fn face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))):<1> bool =
+   (the read refuses a larger one). A file that was not read (missing or rejected) has no size: it
+   is unread, not refused for its size. An embedded face reads no file. *)
+fn primary_file(path: string, file: !Option_vt(Answer(nk_file))):<1> PrimaryFile =
     if embedded_font_is_ref(path) then
-        true
+        PrimaryFileReady()
     else
         case+ file of
-        | None_vt() => false
+        | None_vt() => PrimaryFileUnread()
         | Some_vt(a) =>
             case+ a of
             | AnswerFile(r) =>
                 case+ r of
                 | FileBytes(b) =>
-                    igt(buf_len(b), FACE_FILE_MIN_BYTES)
-                        andalso ile(buf_len(b), FACE_FILE_MAX_BYTES)
-                | FileMissing() => false
-                | FileRejected(e) => false
+                    if ile(buf_len(b), FACE_FILE_MIN_BYTES) then
+                        PrimaryFileSize()
+                    else if igt(buf_len(b), FACE_FILE_MAX_BYTES) then
+                        PrimaryFileSize()
+                    else
+                        PrimaryFileReady()
+                | FileMissing() => PrimaryFileUnread()
+                | FileRejected(_) => PrimaryFileUnread()
 
 (* Glyphs drawn before a face came in are drawn again. *)
 fn drop_drawn_glyphs(f: !Font):<1> void = let
@@ -142,7 +171,7 @@ fn use_side_face(
     var note = SfntNoteNone()
 in
     case+ open_face(path, file, note) of
-    | ~RejectedSfnt(error) => face_refused(error, note)
+    | ~RejectedSfnt(error) => face_rejected(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info, loca) = face
             val bind = install_side(f, side, path, b, info, loca)
@@ -164,7 +193,7 @@ implement font_use_style_face(f, face, path, file) = let
     var note = SfntNoteNone()
 in
     case+ open_face(path, file, note) of
-    | ~RejectedSfnt(error) => face_refused(error, note)
+    | ~RejectedSfnt(error) => face_rejected(error, note)
     | ~LoadedSfnt(loaded) => let
             val+ ~SfntFace(b, info, loca) = loaded
         in
@@ -173,7 +202,7 @@ in
             in
                 face_used(note, SfntBindAccepted())
             end else
-                @{used = false, note = note, bind = SfntBindAccepted()}
+                face_refused(FaceStyleMismatch(), note)
         end
 end
 
@@ -202,24 +231,27 @@ in
     bind
 end
 
+fn primary_opened(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse = let
+    var note = SfntNoteNone()
+in
+    case+ open_face(path, file, note) of
+    | ~RejectedSfnt(error) => face_rejected(error, note)
+    | ~LoadedSfnt(face) => let
+            val () = font_note_primary_path(f, path)
+            val bind = commit_font(f, face)
+        in
+            face_used(note, bind)
+        end
+end
+
+fn primary_refused(verdict: FaceVerdict, file: Option_vt(Answer(nk_file))):<1> FaceUse = let
+    val () = answer_dropped(file)
+in
+    face_refused(verdict, SfntNoteNone())
+end
+
 implement font_use_face(f, path, file) =
-    if not(face_size_acceptable(path, file)) then let
-        val () = (
-            case+ file of
-              ~None_vt() => ()
-            | ~Some_vt(a) => answer_free(a)
-        )
-    in
-        @{used = false, note = SfntNoteNone(), bind = SfntBindAccepted()}
-    end else let
-        var note = SfntNoteNone()
-    in
-        case+ open_face(path, file, note) of
-        | ~RejectedSfnt(error) => face_refused(error, note)
-        | ~LoadedSfnt(face) => let
-                val () = font_note_primary_path(f, path)
-                val bind = commit_font(f, face)
-            in
-                face_used(note, bind)
-            end
-    end
+    case+ primary_file(path, file) of
+    | PrimaryFileReady() => primary_opened(f, path, file)
+    | PrimaryFileUnread() => primary_refused(FaceUnread(), file)
+    | PrimaryFileSize() => primary_refused(FaceSizeRefused(), file)

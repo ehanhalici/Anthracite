@@ -197,7 +197,7 @@ macdef SECOND_FACE_REF = "embedded:IBMPlexMono-SemiBold"
 fn second_face_loads(f: !Font):<1> bool = let
     val use = font_use_face(f, SECOND_FACE_REF, None_vt())
 in
-    use.used
+    face_taken(use)
 end
 
 implement font_selftest(r) = let

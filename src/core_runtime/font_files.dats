@@ -55,10 +55,10 @@ fn face_loaded(use: FaceUse):<1> FaceLoad = let
     val () = note_face(use.note)
     val () = note_bind(use.bind)
 in
-    if use.used then
+    if face_taken(use) then
         FaceLoaded()
     else
-        FaceLoadFailed(use.note)
+        FaceLoadFailed(use)
 end
 
 implement font_load_file(pf | f, path) =
@@ -95,7 +95,7 @@ fn style_noted(f: !Font, face: StyleFace, name: string):<1> void =
 
 implement font_load_default(pf | f) =
     case+ face_loaded(font_load_embedded_default(f)) of
-    | ~FaceLoadFailed(note) => FaceLoadFailed(note)
+    | ~FaceLoadFailed(use) => FaceLoadFailed(use)
     | ~FaceLoaded() => let
             val () = style_noted(f, StyleFaceStrong(), "strong")
             val () = style_noted(f, StyleFaceItalic(), "italic")

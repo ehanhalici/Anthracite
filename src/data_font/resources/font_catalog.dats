@@ -122,7 +122,7 @@ fun load_embedded_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     else let
         val use = font_use_face(f, embedded_font_ref(index), None_vt())
     in
-        if use.used then
+        if face_taken(use) then
             use
         else
             load_embedded_from(rem - 1, f, index + 1, use)
@@ -147,7 +147,7 @@ end
 fn load_embedded_default(f: !Font):<1> FaceUse = let
     val use = font_use_face(f, embedded_font_default_ref(), None_vt())
 in
-    if use.used then let
+    if face_taken(use) then let
         val () = load_style(f, StyleFaceStrong())
         val () = load_style(f, StyleFaceItalic())
         val () = load_style(f, StyleFaceLight())
@@ -164,5 +164,5 @@ implement font_load_embedded_default(f) = load_embedded_default(f)
 implement load_default(f) = let
     val use = load_embedded_default(f)
 in
-    use.used
+    face_taken(use)
 end

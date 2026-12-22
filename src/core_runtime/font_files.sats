@@ -9,12 +9,11 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 
-(* A face file taken into the Font, or not: what the face parse noticed (its log line is printed
-   here already). SfntNoteNone: data_font names no reason, so none is told apart here (the file is
-   not there, not readable, or not a face the Font can use). *)
+(* A face file taken into the Font, or not: the refused use says why (its verdict) and what the
+   face parse noticed (its log line is printed here already). *)
 datavtype FaceLoad =
     | FaceLoaded of ()
-    | FaceLoadFailed of SfntNote
+    | FaceLoadFailed of FaceUse
 
 fun face_load_free(load: FaceLoad):<> void
 fun font_load_file(pf: !Ingress | f: !Font, path: string):<1> FaceLoad

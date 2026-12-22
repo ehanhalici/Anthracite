@@ -89,16 +89,30 @@ fun font_reports_take(f: !Font):<1> WorkReports
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (the need is None), a file face is the shell's answer to the need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
-   unreadable is not loaded (false). The primary face is read up to FACE_FILE_MAX_BYTES, any
+   unreadable is not loaded, and the verdict names which. The primary face is read up to FACE_FILE_MAX_BYTES, any
    other face up to the read limit. *)
 fun font_face_need_primary(path: string):<1> Option_vt(Need(nk_file))
 fun font_face_need_fallback(path: string):<1> Option_vt(Need(nk_file))
 
+(* What became of a face asked for: taken into the Font, or why it was not. FaceUnread is a file
+   that is not there or that its reader refused; FaceSizeRefused one outside the accepted size
+   window of a primary face; FaceParseRefused bytes that are no face the Font can use;
+   FaceStyleMismatch a style face whose glyphs are not the primary's. *)
+datatype FaceVerdict =
+      FaceTaken
+    | FaceUnread
+    | FaceSizeRefused
+    | FaceParseRefused
+    | FaceStyleMismatch
+
 typedef FaceUse = @{
-    used = bool,
+    verdict = FaceVerdict,
     note = SfntNote,
     bind = SfntBind
 }
+
+(* Whether the face is in the Font. *)
+fun face_taken(use: FaceUse):<> bool
 
 fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
 fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse
@@ -115,7 +129,7 @@ fun font_use_style_face(
 fun font_has_style_face(f: !Font, face: StyleFace):<!ntm> bool
 
 (* The build's default embedded face (IBM Plex Mono Regular) with its embedded style faces, then
-   any other embedded face (without style faces); false when none loads (the shell then asks
+   any other embedded face (without style faces); the last one's refusal when none loads (the shell then asks
    fontconfig). A style face that does not load leaves its style to the regular face. *)
 fun font_load_embedded_default(f: !Font):<1> FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)

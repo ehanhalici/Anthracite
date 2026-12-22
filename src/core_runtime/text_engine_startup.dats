@@ -89,7 +89,7 @@ implement workspace_system_fallback(pf | f) =
 (* A primary face that loaded, with fontconfig's Arabic face when it brought no fallback face. *)
 fn with_fallback(pf: !Ingress | f: !Font, load: FaceLoad):<1> FaceLoad =
     case+ load of
-    | ~FaceLoadFailed(note) => FaceLoadFailed(note)
+    | ~FaceLoadFailed(use) => FaceLoadFailed(use)
     | ~FaceLoaded() => let
             val () = workspace_system_fallback(pf | f)
         in
@@ -104,9 +104,9 @@ implement workspace_use_font_file(pf | f, path) =
 fn primary_loaded(pf: !Ingress | f: !Font):<1> FaceLoad =
     case+ with_fallback(pf | f, font_load_default(pf | f)) of
     | ~FaceLoaded() => FaceLoaded()
-    | ~FaceLoadFailed(note) => (
+    | ~FaceLoadFailed(use) => (
             case+ ingress_font_path(pf | FontQueryMono()) of
-            | ~FontPathNone() => FaceLoadFailed(note)
+            | ~FontPathNone() => FaceLoadFailed(use)
             | ~FontPathFound(path) => let
                     val load = workspace_use_font_file(pf | f, buf_cstr(path))
                     val () = buf_free(path)
