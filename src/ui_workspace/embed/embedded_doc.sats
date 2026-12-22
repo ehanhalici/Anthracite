@@ -11,4 +11,4 @@ fun embedded_source_equal(a: EmbedSourceStamp, b: EmbedSourceStamp):<1> bool
 fun embedded_source_absent():<> EmbedSourceStamp
 
 (* The embedded note, as the shell read it (NeedNote), becomes the document d at this nesting level. *)
-fun embedded_doc_load(d: &Doc >> Doc, path: string, level: int, note: NoteRead):<1> bool
+fun embedded_doc_load(d: &Doc >> Doc, path: string, level: Nat, note: NoteRead):<1> bool

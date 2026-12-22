@@ -434,11 +434,14 @@ fun line_search{nD1,tD1:nat}{v:int}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<
 fn line_at{nD1,tD1:nat}{v:int}(d: !DocOf(nD1, tD1), y: llint(v)):<1> BandLine =
     line_search(d, y, 0, doc_nlines(d))
 
-fn view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport):<1> DocViewY =
-    if ilt(view.anchorLine, 0) then
+fn view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport):<1> DocViewY = let
+    val line = view.anchorLine
+in
+    if line < 0 then
         view.offset
     else
-        doc_line_top(d, doc_line_ix(d, view.anchorLine)) + view.offset
+        doc_line_top(d, line) + view.offset
+end
 
 fn view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport):<1> Band = let
     val top = view_top(d, view)

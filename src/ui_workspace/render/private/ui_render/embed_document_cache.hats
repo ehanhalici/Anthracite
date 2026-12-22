@@ -10,7 +10,7 @@ datavtype EmbedSource(int) =
     | {l:int | l >= MAX_EMBED_DEPTH} EmbedTooDeep(l)
     | {l:int | l < MAX_EMBED_DEPTH} EmbedReady(l) of (EmbedSourceStamp)
 
-fn embed_source{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedSource(l) =
+fn embed_source{l:nat}(c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedSource(l) =
     if outer >= MAX_EMBED_DEPTH then
         EmbedTooDeep()
     else if ieq(buf_len(shown), 0) then
@@ -32,7 +32,7 @@ fn obtain_embed_doc(
     shown: !Buf,
     path: string,
     mtime: EmbedSourceStamp,
-    level: int
+    level: Nat
 ):<1> @(Doc, bool) = let
 
 in
@@ -73,7 +73,7 @@ fn save_embed_cache(
     shown: !Buf,
     mtime: EmbedSourceStamp,
     child: Doc,
-    width: int,
+    width: PxNat,
     height: PxSumNat
 ):<1> void = let
     val () = cache_view_store(c, shown, mtime, child)
@@ -97,7 +97,7 @@ fn embed_take(
     c: &Cache >> _,
     shown: !Buf,
     stamp: EmbedSourceStamp,
-    level: int
+    level: Nat
 ):<1> EmbedTake = let
     val @(child, loaded) = obtain_embed_doc(f, c, shown, buf_cstr(shown), stamp, level)
 in
@@ -117,7 +117,7 @@ datavtype EmbedOpen(int) =
     | {l:int | l < MAX_EMBED_DEPTH} EmbedOpened(l) of (Doc, EmbedSourceStamp)
     | {l:int} EmbedShut(l)
 
-fn embed_open{l:int}(f: !Font, c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedOpen(l) =
+fn embed_open{l:nat}(f: !Font, c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedOpen(l) =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => EmbedShut()
     | ~EmbedPending() => EmbedShut()

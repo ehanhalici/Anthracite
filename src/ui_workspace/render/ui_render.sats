@@ -5,6 +5,7 @@ staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "flag.sats"
 staload "ui_workspace/visual/visual_plan.sats"
+staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
 staload "data_image/img_common.sats"
@@ -63,7 +64,7 @@ datatype EmbedWorkBand =
 typedef EmbedWorkScope = @{
     active = bool,
     document = ptr,
-    anchorLine = int,
+    anchorLine = AnchorLine,
     scroll = DocYD,
     height = WindowH,
     foreground = bool,
@@ -96,7 +97,7 @@ typedef ImageFit = @{
     to = ImageFitTo,
     doc = ptr,
     most = PxPos,
-    tallest = int
+    tallest = PxNat
 }
 
 (* now: the time of the frame being drawn; quota: what the draw pass may still do (work left
@@ -183,7 +184,7 @@ datavtype TextList(n:int) =
 
 datavtype EmbedList(n:int) =
     | EmbedNil(0) of ()
-    | {n:nat} EmbedCons(n + 1) of (Buf, EmbedSourceStamp, Doc, int, PxSumNat, EmbedList(n))
+    | {n:nat} EmbedCons(n + 1) of (Buf, EmbedSourceStamp, Doc, PxNat, PxSumNat, EmbedList(n))
 
 datavtype SelectList(n:int) =
     | SelectNil(0) of ()
@@ -213,7 +214,7 @@ datavtype WorkList(n:int) =
 datavtype RenderReport =
     | ReportImageLoad of (ImageOutcome, Buf)
     | ReportImageNoTexture of ()
-    | ReportImageSizeOver of (int, int)
+    | ReportImageSizeOver of (Nat, WindowH)
     | ReportViewNodeCount of ()
     | ReportViewerFailed of (Buf)
 
@@ -279,7 +280,7 @@ fun cache_embed_navigation(
 ):<1> EmbedNavigationKind
 
 typedef EmbedCacheStats = @{
-    documents = int,
+    documents = Nat,
     views = [v:nat | v <= VIEWS_MAX] int(v),
     pending = [v:nat | v <= VIEWS_MAX] int(v),
     viewBytes = llint
@@ -628,13 +629,13 @@ datatype PeekLaidState =
    box's own, link_peek_release). *)
 typedef PeekLaid = @{
     laid = PeekLaidState,
-    width = Nat,
+    width = PxNat,
     lh = PxSumNat,
     most = PxNat,
     height = DocPx,
     limit = DocPx,
     scroll = DocPx,
-    tallest = int
+    tallest = PxNat
 }
 
 (* How wide the box of an image is: column, the box width of the text column, and most, the

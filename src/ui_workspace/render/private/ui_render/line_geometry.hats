@@ -293,7 +293,7 @@ fn cache_put_embed_trimmed(
     path: Buf,
     mt: EmbedSourceStamp,
     doc: Doc,
-    cw: int,
+    cw: PxNat,
     lh: PxSumNat
 ):<1> void = let
     val n = count_embeds(c.embeds, 0)
@@ -317,7 +317,7 @@ fn cache_put_embed(
     path: Buf,
     stamp: EmbedSourceStamp,
     doc: Doc,
-    width: int,
+    width: PxNat,
     height: PxSumNat
 ):<1> void = let
     val () =

@@ -374,7 +374,7 @@ fun doc_take_follow{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!wrt> bool
 fun doc_is_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> Toggle
 fun doc_set_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_md: Toggle):<!wrt> void
 fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [l:nat] int(l)
-fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: int):<!wrt> void
+fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: Nat):<!wrt> void
 fun doc_free(d: Doc):<1> void
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 (* The caret and the anchor are byte positions of the text: doc_set_caret_* clamp into it and

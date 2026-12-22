@@ -543,21 +543,22 @@ fn read_view_scope{nD1,tD1:nat}(
     ph: PxNat,
     lh: PxSumNat
 ):<1> EmbedWorkScope = let
-    val line =
+    val [l:int] line = (
         if doc_layout_cache_extent(d) > 0LL then
             line_at_y_fast(d, scroll, lh)
         else
             ~1
+    ): AnchorLine
 in
     @{
         active = enabled,
         document = doc_identity(d),
         anchorLine = line,
         scroll = (
-            if ilt(line, 0) then
+            if line < 0 then
                 scroll
             else
-                scroll - doc_line_top(d, doc_line_ix(d, line))
+                scroll - doc_line_top(d, line)
         ): DocYD,
         height = ph,
         foreground = true,

@@ -88,7 +88,7 @@ fn bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
 (* The media index is word 0 (the parse generation it was built for) followed by
    one node word per image/embed/math block. bufn_len is a static index bounded
    by the capacity, so the word loops below are proven. *)
-fn media_index_append(index: &Buf >> _, node: int):<1> void = let
+fn media_index_append(index: &Buf >> _, node: Nat):<1> void = let
     val () = buf_index_var(index)
     val k = bufn_len(index) / WORD32_BYTES
     val () = bufn_reserve(index, 4 * k + 4)
@@ -98,7 +98,7 @@ in
     buf_unindex_var(index)
 end
 
-fn media_index_stamp(index: &Buf >> _, generation: int):<1> void = let
+fn media_index_stamp(index: &Buf >> _, generation: Nat):<1> void = let
     val () = buf_index_var(index)
     val () = bufn_reserve(index, 4)
     val () = bufn_set32(index, 0, generation)
@@ -106,7 +106,7 @@ in
     buf_unindex_var(index)
 end
 
-fn media_index_current_in{c:nat}(index: !BufN(c), generation: int):<1> bool = let
+fn media_index_current_in{c:nat}(index: !BufN(c), generation: Nat):<1> bool = let
     val [l:int] l = bufn_len(index)
 in
     if l >= 4 then
@@ -115,7 +115,7 @@ in
         false
 end
 
-fn media_index_current(index: &Buf >> _, generation: int):<1> bool = let
+fn media_index_current(index: &Buf >> _, generation: Nat):<1> bool = let
     val () = buf_index_var(index)
     val r = media_index_current_in(index, generation)
     val () = buf_unindex_var(index)
@@ -162,11 +162,11 @@ fn bind_media_node{nD1,tD1:nat}(
     vault: !Buf,
     lh: PxSumNat,
     colw: PxNat,
-    node: int
+    node: NodeIxRead(nD1)
 ):<1> void = let
     val previous = work_scope(cc)
     val () = (
-        case+ node_ix(doc_node_count(d), node) of
+        case+ node of
         | @{found = false, at = _} => ()
         | @{found = true, at = nx} =>
             if work_in_band(d, nx, cc) andalso not(is_on(doc_node_hidden_at(d, nx))) then let
@@ -195,7 +195,8 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     if i >= w then
         ()
     else let
-        val () = bind_media_node(f, d, cc, r, vault, lh, colw, bufn_get32(index, i))
+        val node = node_ix(doc_node_count(d), bufn_get32(index, i))
+        val () = bind_media_node(f, d, cc, r, vault, lh, colw, node)
     in
         bind_media_index(f, d, cc, r, vault, lh, colw, index, i + 1, w)
     end
@@ -218,9 +219,11 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     else let
         val word = doc_media_word(d, w - left)
         val () =
-            if word.found then
-                bind_media_node(f, d, cc, r, vault, lh, colw, word.value)
-            else
+            if word.found then let
+                val node = node_ix(doc_node_count(d), word.value)
+            in
+                bind_media_node(f, d, cc, r, vault, lh, colw, node)
+            end else
                 ()
     in
         bind_media_read(f, d, cc, r, vault, lh, colw, left - 1, w)
@@ -324,8 +327,8 @@ fn prepare_layout_geometry{nD1,tD1:nat}(
         doc_layout_clocked(f, d, lh, is_read, colw)
     end
 
-fn seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat):<1> void =
-    case+ node_ix(doc_node_count(d), node) of
+fn seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: NodeIxRead(nD1), lh: PxSumNat):<1> void =
+    case+ node of
     | @{found = false, at = _} => ()
     | @{found = true, at = nx} => let
             val k = doc_node_kind_at(d, nx)
@@ -358,7 +361,7 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     if i >= w then
         ()
     else let
-        val () = seed_media_node(d, bufn_get32(index, i), lh)
+        val () = seed_media_node(d, node_ix(doc_node_count(d), bufn_get32(index, i)), lh)
     in
         seed_media_index(d, index, i + 1, w, lh)
     end
@@ -376,7 +379,7 @@ fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
         val word = doc_media_word(d, w - left)
         val () =
             if word.found then
-                seed_media_node(d, word.value, lh)
+                seed_media_node(d, node_ix(doc_node_count(d), word.value), lh)
             else
                 ()
     in

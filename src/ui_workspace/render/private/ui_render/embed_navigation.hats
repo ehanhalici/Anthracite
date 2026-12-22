@@ -238,7 +238,7 @@ datavtype EmbedHeld(int) =
     | {k:nat} EmbedHeldLevel(k + 1) of (
           Doc,
           EmbedSourceStamp,
-          int,
+          PxNat,
           PxSumNat,
           Buf,
           Buf,
@@ -297,7 +297,7 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     held: EmbedHeld(k),
     cur: Doc,
     stamp: EmbedSourceStamp,
-    width: int,
+    width: PxNat,
     lh: PxSumNat,
     path: Buf,
     relative: Buf,

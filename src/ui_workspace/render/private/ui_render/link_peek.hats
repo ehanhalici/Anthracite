@@ -752,7 +752,7 @@ end
 (* The layout the box showed last was made with all its answers at this width, line height and
    highest inner height (its images' cap): laying it out again would make the same, so it is
    not (a shown box allocates nothing more than its drawing does). *)
-fn peek_laid_current(laid: &PeekLaid, width: int, lh: PxSumNat, most: int):<1> bool =
+fn peek_laid_current(laid: &PeekLaid, width: PxNat, lh: PxSumNat, most: PxNat):<1> bool =
     case+ laid.laid of
     | PeekAsking() => false
     | PeekAnswered() => ieq(laid.width, width) andalso ieq(laid.lh, lh) andalso ieq(laid.most, most)
@@ -984,11 +984,7 @@ fn peek_image_fit{nD1,tD1:nat}{m:nat | m <= PX_MAX}(
 
 (* The highest image of the held note seen in its layouts so far (the pass's, when this pass laid
    it out). *)
-fn peek_tallest_seen(tallest: int, fit: ImageFit):<1> int =
-    if igt(fit.tallest, tallest) then
-        fit.tallest
-    else
-        tallest
+fn peek_tallest_seen(tallest: PxNat, fit: ImageFit):<1> PxNat = max(tallest, fit.tallest)
 
 (* The note as looked for: nothing yet, the small box, or the held note laid out and drawn. *)
 fn peek_note_box{bw:nat | bw <= PX_MAX}(

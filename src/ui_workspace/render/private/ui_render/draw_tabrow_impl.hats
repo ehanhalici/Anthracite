@@ -408,7 +408,7 @@ in
         val scope: EmbedWorkScope = @{
             active = state.enabled,
             document = doc_identity(doc),
-            anchorLine = line,
+            anchorLine = doc_line_ix(doc, line),
             scroll = llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2)),
             height = ph,
             foreground = true,

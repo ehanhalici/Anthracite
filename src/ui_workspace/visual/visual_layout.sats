@@ -69,9 +69,13 @@ typedef VisualWrapped =
    shapes at most one line per line of the document). *)
 typedef WrapBudget = [q:nat] int(q)
 
+(* The line a viewport is measured from: a line of the document (or the place past its last), or
+   ~1 for the top of the document. *)
+typedef AnchorLine = [l:int | ~1 <= l; l <= DOC_LINE_MAX] int(l)
+
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
 typedef VisualViewport = @{
-    anchorLine = int,
+    anchorLine = AnchorLine,
     offset = DocYD,
     height = WindowH
 }

@@ -143,7 +143,7 @@ in
 end
 
 (* An image of the boxed document is high high at its column: the tallest of this pass. *)
-fn work_image_fit_saw(cache: !Cache, high: int):<1> void = let
+fn work_image_fit_saw(cache: !Cache, high: PxNat):<1> void = let
     var fit: ImageFit = work_image_fit(cache)
 in
     case+ fit.to of
@@ -229,11 +229,14 @@ in
     end
 end
 
-fn work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope):<1> DocViewY =
-    if ilt(scope.anchorLine, 0) then
+fn work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope):<1> DocViewY = let
+    val line = scope.anchorLine
+in
+    if line < 0 then
         scope.scroll
     else
-        doc_line_top(d, doc_line_ix(d, scope.anchorLine)) + scope.scroll
+        doc_line_top(d, line) + scope.scroll
+end
 
 fn work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
