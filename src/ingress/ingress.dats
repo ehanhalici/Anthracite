@@ -447,7 +447,7 @@ in
     in
         LockBusy(owner)
     end else
-        LockUnavailable()
+        LockUnavailable(IngressIoFailed())
 end
 
 implement ingress_instance_release(pf | lock) =
@@ -458,7 +458,7 @@ implement ingress_instance_release(pf | lock) =
               ~Some_vt(_) => ()
             | ~None_vt() => ()
         )
-    | ~LockUnavailable() => ()
+    | ~LockUnavailable(_) => ()
 
 implement ingress_font_path(pf | q) = let
     val dst = bufn_make(512)

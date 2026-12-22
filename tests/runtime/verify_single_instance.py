@@ -69,7 +69,23 @@ def main():
             f"expected lock acquisition to proceed to display check: {res_after.stdout}\n{res_after.stderr}"
         )
 
-        # 3. Live dual-process GUI test when an X display is present.
+        # 3. Without a lock the session still starts, and says why it has none: no configuration
+        # directory can be made below a regular file, and a directory cannot be opened as a lock file.
+        blocker = Path(tmp) / "dosya"
+        blocker.write_text("")
+        taken = Path(tmp) / "taken"
+        (taken / "instance.lock").mkdir(parents=True)
+        for config in (blocker / "cfg", taken):
+            res_free = run_probe(exe, [], dict(headless_env, HOME=tmp, ANTHRACITE_CONFIG_DIR=str(config)))
+            assert res_free.returncode == 1
+            lines = res_free.stdout.splitlines()
+            unlocked = "event=single_instance status=unavailable reason=io_failed fallback=run_without_lock"
+            assert lines.count(unlocked) == 1, f"missing unavailable log: {res_free.stdout}\n{res_free.stderr}"
+            assert "event=display_error status=failed error=cannot_open_display" in lines[lines.index(unlocked):], (
+                f"expected the session to go on without the lock: {res_free.stdout}\n{res_free.stderr}"
+            )
+
+        # 4. Live dual-process GUI test when an X display is present.
         if os.environ.get("DISPLAY"):
             vault = Path(tmp) / "vault"
             vault.mkdir()

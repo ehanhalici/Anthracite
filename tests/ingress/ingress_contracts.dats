@@ -1185,17 +1185,17 @@ fun lock_busy_pid(lock: !InstanceLock): bool =
             | None_vt() => false
         )
     | LockHeld(_) => false
-    | LockUnavailable() => false
+    | LockUnavailable(_) => false
 
 fun lock_held(lock: !InstanceLock): bool =
     case+ lock of
     | LockHeld(_) => true
     | LockBusy(_) => false
-    | LockUnavailable() => false
+    | LockUnavailable(_) => false
 
 fun lock_unavailable(lock: !InstanceLock): bool =
     case+ lock of
-    | LockUnavailable() => true
+    | LockUnavailable(_) => true
     | LockHeld(_) => false
     | LockBusy(_) => false
 

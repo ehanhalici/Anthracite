@@ -232,12 +232,12 @@ fun ingress_open_url(pf: !Ingress | url: string): void
 fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
 
 (* The single-instance lock: held (its file descriptor, released exactly once), held by
-   another running instance (its pid when the lock file names one), or not available (the
-   lock file cannot be opened: the session runs without it). *)
+   another running instance (its pid when the lock file names one), or not available and why (there is
+   no configuration directory, or the lock file cannot be opened: the session runs without it). *)
 datavtype InstanceLock =
     | LockHeld of ([d:nat] int(d))
     | LockBusy of (Option_vt(Nat))
-    | LockUnavailable of ()
+    | LockUnavailable of (IngressError)
 
 fun ingress_instance_lock(pf: !Ingress | path: string): InstanceLock
 fun ingress_instance_release(pf: !Ingress | lock: InstanceLock): void

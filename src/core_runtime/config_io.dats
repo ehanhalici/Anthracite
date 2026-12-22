@@ -58,7 +58,7 @@ fn write_checked(pf: !Ingress | event: string, path: string, b: !Buf):<1> void =
     | ~EffectFailed(_) => report_failure(event, path)
 
 (* Whether a configuration path was built: without a configuration directory (none could be made)
-   there is none, and nothing is read or saved: the session goes on with the defaults. *)
+   there is none (logged), and nothing is read or saved: the session goes on with the defaults. *)
 datatype ConfigPlace =
     | ConfigPlaced
     | ConfigNoPlace
@@ -71,7 +71,12 @@ fn config_path(pf: !Ingress | name: string, dst: &Buf >> Buf):<1> ConfigPlace =
         in
             ConfigPlaced()
         end
-    | ~EffectFailed(_) => let
+    | ~EffectFailed(why) => let
+            val () = println!(
+                "event=config_dir status=failed reason=",
+                ingress_error_name(why),
+                " fallback=defaults_not_saved"
+            )
             val () = buffer_clear(dst)
         in
             ConfigNoPlace()

@@ -298,6 +298,13 @@ add_test(NAME copy_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
 set_tests_properties(copy_tree_contracts PROPERTIES TIMEOUT 120)
 
+anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
+target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME config_dir_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_config_dir.py" "$<TARGET_FILE:config_dir_contracts>")
+set_tests_properties(config_dir_contracts PROPERTIES TIMEOUT 60)
+
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -98,27 +98,30 @@ fun lock_reported(lock: !InstanceLock, path: string): void =
             )
         end
     | LockHeld(_) => ()
-    | LockUnavailable() => ()
+    | LockUnavailable(why) => println!(
+            "event=single_instance status=unavailable reason=",
+            ingress_error_name(why),
+            " fallback=run_without_lock"
+        )
 
 fun lock_dir_path(pf: !Ingress | base: &Buf >> Buf): InstanceLock = let
     val lock_suf = "/instance.lock"
     val () = buf_append(base, c_str_ptr(lock_suf), sz2i(string1_length(lock_suf)))
-    val path = buf_cstr(base)
-    val lock = ingress_instance_lock(pf | path)
-    val () = lock_reported(lock, path)
 in
-    lock
+    ingress_instance_lock(pf | buf_cstr(base))
 end
 
-(* The lock in the configuration directory; none when there is no such directory. *)
+(* The lock in the configuration directory (base becomes its path); none when there is no such
+   directory. *)
 fun config_dir_lock(pf: !Ingress | base: &Buf >> Buf): InstanceLock =
     case+ ingress_config_dir(pf | base) of
     | ~EffectDone() => lock_dir_path(pf | base)
-    | ~EffectFailed(_) => LockUnavailable()
+    | ~EffectFailed(why) => LockUnavailable(why)
 
 fun acquire_instance_lock(pf: !Ingress | ): InstanceLock = let
     var base = buf_make(256)
     val lock = config_dir_lock(pf | base)
+    val () = lock_reported(lock, buf_cstr(base))
     val () = buf_free(base)
 in
     lock
@@ -128,7 +131,7 @@ fun is_busy(lock: !InstanceLock): bool =
     case+ lock of
     | LockBusy(_) => true
     | LockHeld(_) => false
-    | LockUnavailable() => false
+    | LockUnavailable(_) => false
 
 (* A self test without its own configuration directory runs isolated: no lock. *)
 fun isolated_selftest(pf: !Ingress | mode: !Session): bool =
