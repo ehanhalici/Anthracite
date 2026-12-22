@@ -34,7 +34,7 @@ typedef ScrollTrack(t:int) = @{
     top = WindowY,
     track_h = UiLen,
     total = llint(t),
-    vis = int
+    vis = UiLen
 }
 
 (* The track of a document (its height in pixels) and that of a list or a window (an int). *)
@@ -50,7 +50,7 @@ datatype ScrollHit =
 (* A press: where it landed and the grab offset to keep for the drag. *)
 typedef ScrollPress = @{
     hit = ScrollHit,
-    grab = int
+    grab = WindowY
 }
 
 (* The thumb on the track; a bar with nothing to scroll fills its track. *)
@@ -58,7 +58,7 @@ fun scrollbar_thumb{t:int | t <= DOC_PX_MAX + DOC_PX_MAX}(
     t: ScrollTrack(t),
     scroll: DocYD
 ): ScrollThumb(UI_PX_MAX) = let
-    val vis = llint_of_any_int(t.vis)
+    val vis = llint_of_int(t.vis)
 in
     if ile(t.track_h, 0) then
         @{off = 0, len = t.track_h}
@@ -76,7 +76,7 @@ fun scrollbar_drag{t:int | t <= DOC_PX_MAX + DOC_PX_MAX}(
     y: int,
     grab: int
 ): [s:nat | s == 0 || s <= t] llint(s) = let
-    val vis = llint_of_any_int(t.vis)
+    val vis = llint_of_int(t.vis)
 in
     if vis <= 0LL then
         0LL
@@ -97,13 +97,14 @@ fun scrollbar_press{t:int | t <= DOC_PX_MAX + DOC_PX_MAX}(
     y: DragPos
 ): ScrollPress = let
     val thumb = scrollbar_thumb(t, scroll)
+    val off = thumb.off
     (* how far the press is below the track's top *)
     val inside = arith_sub(y, t.top)
 in
-    if inside < thumb.off then
+    if inside < off then
         @{hit = ScrollOffThumb(), grab = px_half(thumb.len)}
-    else if arith_sub(inside, thumb.off) < thumb.len then
-        @{hit = ScrollOnThumb(), grab = arith_sub(inside, thumb.off)}
+    else if arith_sub(inside, off) < thumb.len then
+        @{hit = ScrollOnThumb(), grab = arith_sub(inside, off)}
     else
         @{hit = ScrollOffThumb(), grab = px_half(thumb.len)}
 end
@@ -128,12 +129,6 @@ fun doc_pane_total_h(s: &App_record, pane: int): DocY =
     else
         s.doc_h_left
 
-fun doc_pane_tab_idx(s: &App_record, pane: int): int =
-    if ieq(pane, 1) andalso is_on(s.split) then
-        s.righti
-    else
-        s.active
-
 fun doc_scroll_track(s: &App_record, pane: int, h: PxSumPos): DocTrack = let
     val track_h = max(1, arith_sub(h, s.doc_top_y))
     val total = doc_pane_total_h(s, pane)
@@ -144,13 +139,13 @@ end
 fun begin_doc_scroll_drag_tabs(
     s: &App_record >> _,
     ts: Tabs,
-    pane: int,
+    pane: PaneIx,
     y: Px,
     h: PxSumPos
 ): Tabs = let
-    val idx = doc_pane_tab_idx(s, pane)
+    val idx = pane_tab_ix(s, pane)
     val track = doc_scroll_track(s, pane, h)
-    val p = scrollbar_press(track, tabs_get_scroll(ts, tab_ix(idx)), y)
+    val p = scrollbar_press(track, tabs_get_scroll(ts, idx), y)
     val () = s.focus := toggle_of(ieq(pane, 1))
     val () = s.drag := DragDocScroll
     val () = s.scroll_drag_pane := pane
@@ -158,16 +153,16 @@ fun begin_doc_scroll_drag_tabs(
 in
     case+ p.hit of
     | ScrollOnThumb() => ts
-    | ScrollOffThumb() => tabs_set_scroll(ts, tab_ix(idx), scrollbar_drag(track, y, p.grab))
+    | ScrollOffThumb() => tabs_set_scroll(ts, idx, scrollbar_drag(track, y, p.grab))
 end
 
-fun motion_doc_scroll(s: &App_record >> _, y: int): void = let
+fun motion_doc_scroll(s: &App_record >> _, y: DragPos): void = let
     val pane = s.scroll_drag_pane
-    val idx = doc_pane_tab_idx(s, pane)
+    val idx = pane_tab_ix(s, pane)
     val nsc = scrollbar_drag(doc_scroll_track(s, pane, s.last_h), y, s.scroll_drag_grab_y)
     val ts = s.tabs;
     val () = s.tabs := TNil()
-    val ts2 = tabs_set_scroll(ts, tab_ix(idx), nsc)
+    val ts2 = tabs_set_scroll(ts, idx, nsc)
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
@@ -196,7 +191,7 @@ in
     | ScrollOffThumb() => s.treescroll := list_drag(track, y, p.grab)
 end
 
-fun motion_tree_scroll(s: &App_record >> _, y: int): void =
+fun motion_tree_scroll(s: &App_record >> _, y: DragPos): void =
     s.treescroll := list_drag(tree_scroll_track(s, s.last_h), y, s.scroll_drag_grab_y)
 
 (* The results' bar: a press beside the thumb brings the thumb to the pointer, as the tree's. *)
@@ -212,7 +207,7 @@ in
     }
 end
 
-fun motion_search_scroll(s: &App_record >> _, y: int): void =
+fun motion_search_scroll(s: &App_record >> _, y: DragPos): void =
     s.hscroll := list_drag(search_scroll_track(s), y, s.scroll_drag_grab_y)
 
 fun begin_search_scroll_drag(s: &App_record >> _, y: DragPos): void = let
@@ -226,19 +221,19 @@ in
     | ScrollOffThumb() => s.hscroll := list_drag(track, y, p.grab)
 end
 
-fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: int, y: int): void = let
-    val idx = doc_pane_tab_idx(s, pane)
+fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: PaneIx, y: Px): void = let
+    val idx = pane_tab_ix(s, pane)
     val () = s.focus := toggle_of(ieq(pane, 1))
     val () = s.drag := DragEditorPan
     val () = s.scroll_drag_pane := pane
     val () = s.pan_start_y := y
 in
-    s.pan_start_scroll := tabs_get_scroll(ts, tab_ix(idx))
+    s.pan_start_scroll := tabs_get_scroll(ts, idx)
 end
 
-fun motion_editor_pan(s: &App_record >> _, y: int): void = let
+fun motion_editor_pan(s: &App_record >> _, y: DragPos): void = let
     val pane = s.scroll_drag_pane
-    val idx = doc_pane_tab_idx(s, pane)
+    val idx = pane_tab_ix(s, pane)
     val total = doc_pane_total_h(s, pane)
     val most = total - doc_page(arith_sub(s.last_h, s.doc_top_y))
     val wanted = s.pan_start_scroll - (llint_of_any_int(y) - llint_of_any_int(s.pan_start_y))
@@ -256,7 +251,7 @@ fun motion_editor_pan(s: &App_record >> _, y: int): void = let
     ): DocYD
     val ts = s.tabs;
     val () = s.tabs := TNil()
-    val ts2 = tabs_set_scroll(ts, tab_ix(idx), nsc)
+    val ts2 = tabs_set_scroll(ts, idx, nsc)
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
@@ -446,7 +441,7 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     else let
         val mid = pane_mid(side_open_w(s), w)
         val pane = strip_pane_at(s, mid, s.hoverx)
-        val flt = (if is_on(s.split) then pane else ~1): int
+        val flt = (if is_on(s.split) then pane else ~1): PaneFilter
         val total = tabs_len(s.tabs)
         val @(st, _) = pane_strip(s, w, mid, pane, total)
         val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
@@ -477,24 +472,27 @@ fun draw_file_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, nbuf: !B
         chip_look_file_drag()
     )
 
-fun draw_file_drag_name(s: &App_record, pbuf: !Buf, nbuf: &Buf >> Buf): void =
-    if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then
+fun draw_file_drag_name(s: &App_record, row: MetaRow, pbuf: !Buf, nbuf: &Buf >> Buf): void =
+    if is_dir_mark(meta_dir(s.tmeta, row), DirNo) then
         base_name_no_md(pbuf, nbuf)
     else
         base_name(pbuf, nbuf)
 
-fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
-    if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
+fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
+    val row = tab_ix(s.dragi)
+in
+    if ige(row, 0) andalso ilt(row, s.tn) then let
         var pbuf = buf_make(128);
         var nbuf = buf_make(64)
-        val () = row_path(s.tree, s.tmeta, s.dragi, pbuf)
-        val () = draw_file_drag_name(s, pbuf, nbuf)
+        val () = row_path(s.tree, s.tmeta, row, pbuf)
+        val () = draw_file_drag_name(s, row, pbuf, nbuf)
         val () = draw_file_drag_buf(f, r, w, s.hoverx, s.hovery, nbuf)
         val () = buf_free(pbuf)
     in
         buf_free(nbuf)
     end else
         ()
+end
 
 fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: PxPos): void = let
     val row = tree_source_at_y(s, s.hovery)

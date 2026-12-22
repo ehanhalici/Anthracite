@@ -17,8 +17,10 @@ typedef TipY = [v:nat | v <= 2 * SEARCH_PX_MAX] int(v)
 
 (* The cut row under the pointer: its key and its box on screen (left of the name, top and
    bottom of the row); key ~1 when there is none. *)
+typedef TipKey = [k:int | ~1 <= k] int(k)
+
 typedef NameTip = @{
-    key = int,
+    key = TipKey,
     x = PxSumNat,
     top = TipY,
     bottom = TipY
@@ -44,7 +46,8 @@ fun tree_name_tip_row(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    hit: TreeHit,
+    source: [r:nat | r < TREE_ROWS_MAX] int(r),
+    top: [t:nat | t <= SEARCH_PX_MAX] int(t),
     row: TreeRow,
     text: &Buf >> _
 ): NameTip = let
@@ -54,27 +57,26 @@ fun tree_name_tip_row(
 in
     if ile(font_width_buf(f, r, text, n), room) then
         name_tip_none()
-    else let
-        val top = hit.top
-    in
+    else
         @{
-            key = arith_mul(hit.source, 2),
+            key = arith_mul(source, 2),
             x = arith_add(30, tree_indent_w(row.depth, s.run.tree_indent)),
             top = top,
             bottom = arith_add(top, tree_row_h(s))
         }
-    end
 end
 
 fun tree_name_tip(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): NameTip = let
     val hit = tree_hit_at_y(s, s.hovery)
     val source = hit.source
 in
-    if ilt(source, 0) orelse ige(source, s.tn) then
+    if source < 0 then
+        name_tip_none()
+    else if source >= s.tn then
         name_tip_none()
     else
         case+ tree_meta_row(s.tmeta, source) of
-        | ~Some_vt(row) => tree_name_tip_row(f, r, s, hit, row, text)
+        | ~Some_vt(row) => tree_name_tip_row(f, r, s, source, hit.top, row, text)
         | ~None_vt() => name_tip_none()
 end
 
@@ -165,7 +167,7 @@ fun click_is_double(
     x: DragPos,
     y: DragPos,
     window: OptValue,
-    tol: int
+    tol: PxNat
 ): bool =
     click_in_time(prev_ns, now, window)
         andalso ile(px_apart(x, prev_x), tol)
@@ -175,7 +177,7 @@ fun click_is_double(
 fun tip_due_at(s: &App_record): Deadline = due_after(s, s.run.tip_ms)
 
 (* Another row restarts the wait; the same row's wait runs out at its deadline. *)
-fun name_tip_track(s: &App_record >> _, key: int): void =
+fun name_tip_track(s: &App_record >> _, key: TipKey): void =
     if ine(key, s.tip_key) then let
         val () = s.tip_key := key
     in
@@ -201,7 +203,7 @@ fun name_tip_after{l,h:nat | l <= h; h <= SZ_MAX}(
     text: !Buf,
     lo: int(l),
     hi: int(h),
-    byte: int
+    byte: natLt(256)
 ): [r:int | l <= r; r <= h] int(r) = let
     val at = buf_rfind_byte(text, lo, hi, byte)
 in
@@ -233,7 +235,7 @@ fun name_tip_line_end{s,n:nat | s < n; n <= SZ_MAX}(
     text: &Buf >> _,
     st: int(s),
     n: int(n),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _
 ): [e:int | s < e; e <= n] int(e) = let
     val () = buffer_clear(seg)
@@ -263,7 +265,7 @@ fun name_tip_measure{k,l:nat | k + l <= SZ_MAX}{s:nat} .<k>. (
     r: !Rend,
     text: &Buf >> _,
     st: int(s),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _,
     lines: int(l),
     widest: PxNat
@@ -288,9 +290,9 @@ fun name_tip_paint{k:nat}{s:nat} .<k>. (
     r: !Rend,
     text: &Buf >> _,
     st: int(s),
-    max_w: int,
+    max_w: UiLen,
     seg: &Buf >> _,
-    x: int,
+    x: DrawPlace,
     y: PenPos
 ): void = let
     val n = buf_len(text)
