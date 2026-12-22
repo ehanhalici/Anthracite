@@ -21,10 +21,3 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 - **Etki:** Disk hatası sırasında bağa tıklanınca boş sekme açılıyor; kaydedilirse kasa kökünde aynı adlı ikinci bir not
   oluşur. Asıl dosyaya dokunulmaz.
 - **Öneri:** Kesilen aramada bulunamayan not açılmasın, neden kullanıcıya gösterilsin.
-
-## BUG-058: Açılamayan klasör sessizce atlanıyor
-
-- **Kanıt (kod okuması):** `dir_open` hatası listelemede `DirMissing`, izleyicide `None_vt` oluyor; klasör yok ile izin ya da
-  disk hatası ayrılmıyor, günlük satırı yok.
-- **Etki:** Klasör ağaçta ve aramada boş görünüyor, izleyici eksik olduğunu bildirmiyor.
-- **Öneri:** Açma sonucu `IngressError` taşısın, BUG-053'teki yoldan geçsin.

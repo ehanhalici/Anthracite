@@ -165,6 +165,13 @@ fun watch_missed(w: !Watcher >> _): void = let
 in
 end
 
+(* A directory of the tree was not listed, or not to its end: logged with the reason. *)
+fun watch_cut(w: !Watcher >> _, e: IngressError): void = let
+    val () = ingress_reject("watch", e, "watch_incomplete")
+in
+    watch_missed(w)
+end
+
 (* The entry of wd (a new one when the table has none) records dir as its path. *)
 fun note_entry{c:nat | c < WATCH_LIMIT}(
     table: WatchTable(c),
@@ -273,8 +280,7 @@ fun push_subdirs{k,n:nat} .<k>. (
             end
         | ~DirFailed(e) => let
                 val () = buf_free(name)
-                val () = ingress_reject("watch", e, "watch_incomplete")
-                val () = watch_missed(w)
+                val () = watch_cut(w, e)
             in
                 stack
             end
@@ -317,12 +323,19 @@ fun walk_tree{b,n:nat} .<b>. (
                     val () = watch_one(w, dir)
                 in
                     case+ ingress_dir_open(pf | buf_cstr(dir)) of
-                    | ~None_vt() => let
+                    | ~IngressDirAbsent() => let
                             val () = buf_free(dir)
                         in
                             walk_tree(pf | budget_spend(budget), w, rest)
                         end
-                    | ~Some_vt(d) => let
+                    | ~IngressDirRefused(e) => let
+                            (* what is below it stays unwatched *)
+                            val () = watch_cut(w, e)
+                            val () = buf_free(dir)
+                        in
+                            walk_tree(pf | budget_spend(budget), w, rest)
+                        end
+                    | ~IngressDirOpened(d) => let
                             val more = push_subdirs(pf | WATCH_LIMIT, w, d, dir, rest)
                             val () = ingress_dir_close(pf | d)
                             val () = buf_free(dir)

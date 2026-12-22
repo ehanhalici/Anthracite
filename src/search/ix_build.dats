@@ -558,6 +558,11 @@ in
         in
             advance(fs, table, ixf, ixp, cover)
         end
+    | ~DirRefused(_) => let
+            val () = buf_free(path)
+        in
+            advance(fs, table, ixf, ixp, cover)
+        end
 end
 
 (* The stamps of the top frame's notes arrive: the walk goes on through that directory. *)

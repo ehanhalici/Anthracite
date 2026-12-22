@@ -268,8 +268,9 @@ fun effect_cases(pf: !Ingress | dir: string): Nat = let
         andalso ingress_is_dir(pf | buf_cstr(sub)))
     val listed = (
         case+ ingress_dir_open(pf | dir) of
-        | ~None_vt() => 1
-        | ~Some_vt(d) => let
+        | ~IngressDirAbsent() => 1
+        | ~IngressDirRefused(_) => 1
+        | ~IngressDirOpened(d) => let
                 val @(files, subs) = count_entries(pf | 64, d, 0, 0)
                 val () = ingress_dir_close(pf | d)
             in
@@ -1366,6 +1367,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
                 test_miss(igt(files, 0) andalso igt(subs, 0))
             end
         | ~DirMissing() => 1
+        | ~DirRefused(_) => 1
     ): Nat
     (* a batch: two stats answered in order *)
     val batch =

@@ -109,16 +109,17 @@ implement ingress_is_dir(pf | path) = path_is_dir(path)
 implement ingress_exists(pf | path) = path_exists(path)
 
 implement ingress_dir_open(pf | path) = let
-    val d = dir_open(path)
+    var d: ptr?
 in
-    if d = 0 then
-        None_vt()
-    else let
-        var parent = buf_make(64)
-        val () = buf_push_cstr(parent, path)
-    in
-        Some_vt(IngressDirOf(d, parent))
-    end
+    case+ open_dir(path, d) of
+    | ~DirIsAbsent() => IngressDirAbsent()
+    | ~DirNotOpened(e) => IngressDirRefused(e)
+    | ~DirIsOpen() => let
+            var parent = buf_make(64)
+            val () = buf_push_cstr(parent, path)
+        in
+            IngressDirOpened(IngressDirOf(d, parent))
+        end
 end
 
 (* An entry whose kind the directory does not report is asked of the file system by its full path. *)

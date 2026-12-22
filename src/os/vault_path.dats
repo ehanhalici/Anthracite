@@ -192,7 +192,7 @@ fn hidden(name: !BufN(NAME_BYTES)):<1> bool = bufn_get(name, 0) = CHAR_DOT
    counter, not a fuel budget); a larger directory is not searched past that. *)
 macdef VAULT_SEARCH_ENTRIES = 1000000
 
-(* A listing broke off: the first one's reason stays. *)
+(* A directory was not listed, or not to its end: the first one's reason stays. *)
 fn search_cut(cut: &VaultSearch >> _, e: IngressError):<1> void =
     case+ cut of
     | ~VaultSearchWhole() => cut := VaultSearchCut(e)
@@ -267,18 +267,24 @@ fn scan_dir(
     found: &Buf >> _,
     cut: &VaultSearch >> _
 ):<1> Scanned = let
-    val dp = dir_open(cstring(dir))
+    var dp: ptr?
 in
-    if ptr_is_null(dp) then
-        Unmatched(0)
-    else let
-        val name = bufn_make(NAME_BYTES)
-        val scanned = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found, cut)
-        val () = dir_close(dp)
-        val () = bufn_free(name)
-    in
-        scanned
-    end
+    case+ open_dir(cstring(dir), dp) of
+    | ~DirIsAbsent() => Unmatched(0)
+    | ~DirNotOpened(e) => let
+            val () = search_cut(cut, e)
+        in
+            Unmatched(0)
+        end
+    | ~DirIsOpen() => let
+            val name = bufn_make(NAME_BYTES)
+            val scanned =
+                scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found, cut)
+            val () = dir_close(dp)
+            val () = bufn_free(name)
+        in
+            scanned
+        end
 end
 
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)

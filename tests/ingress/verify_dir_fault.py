@@ -1,9 +1,11 @@
-"""A directory whose listing fails part way (EIO), read by everything that lists directories.
+"""A directory that cannot be opened, or whose listing fails part way (EIO), read by everything
+that lists directories.
 
 The runner is traced (ptrace): the directories named FAULTY answer some getdents64 calls as they
-are and EIO to the ones after them, as a broken disk or a lost network share does. One call gives
-at most 32 KiB of entries, so a directory of many long names fails with a part of them read. Every
-case works under one mkdtemp root, with the failure and without.
+are and EIO to the ones after them, as a broken disk or a lost network share does; or the openat of
+them is not made and answers an errno. One call gives at most 32 KiB of entries, so a directory of
+many long names fails with a part of them read. Every case works under one mkdtemp root, with the
+failure and without.
 usage: verify_dir_fault.py <dir_fault_contracts> <copy_tree_contracts> <remove_tree_contracts>
 """
 import ctypes
@@ -27,8 +29,10 @@ READER, COPIER, REMOVER = range(3)
 TRACEME, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 0, 12, 13, 24, 0x4200
 TRACESYSGOOD, EXITKILL = 0x1, 0x100000
 Registers = ctypes.c_ulonglong * 27
-RAX, RDI, ORIG_RAX = 10, 14, 15
-GETDENTS64 = 217
+RAX, RSI, RDI, ORIG_RAX = 10, 13, 14, 15
+GETDENTS64, OPENAT = 217, 257
+# What opening a directory that is there may answer: no right to it, a broken disk, no descriptor.
+REFUSALS = (errno.EACCES, errno.EIO, errno.EMFILE)
 LIBC = ctypes.CDLL(None, use_errno=True)
 LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
 LIBC.ptrace.restype = ctypes.c_long
@@ -39,10 +43,19 @@ def ptrace(request, pid, data=None):
         raise OSError(ctypes.get_errno(), f"ptrace request {request}")
 
 
-def fail_listings(pid, under, answered):
+def path_argument(pid, address):
+    """The C string at address in the memory of pid."""
+    with open(f"/proc/{pid}/mem", "rb", 0) as memory:
+        memory.seek(address)
+        return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
+
+
+def fail_calls(pid, under, answered, refusal):
     """Runs the stopped process pid to its end and returns its exit code and the number of calls
-    failed. A FAULTY directory in or below under answers its first calls (answered of them)."""
+    failed. A FAULTY directory in or below under does not open (refusal: the errno), or, when
+    refusal is None, answers its first listing calls (answered of them)."""
     calls, failed, inside, passed = {}, 0, False, 0
+    refused = False
     regs = Registers()
     os.waitpid(pid, 0)
     ptrace(SETOPTIONS, pid, TRACESYSGOOD | EXITKILL)
@@ -56,10 +69,21 @@ def fail_listings(pid, under, answered):
         if passed:
             continue
         inside = not inside
-        if inside:
-            continue
         ptrace(GETREGS, pid, ctypes.byref(regs))
-        if regs[ORIG_RAX] != GETDENTS64:
+        if refusal is not None:
+            if inside and regs[ORIG_RAX] == OPENAT:
+                path = path_argument(pid, regs[RSI])
+                refused = path.name == FAULTY and path.is_relative_to(under)
+                if refused:
+                    regs[ORIG_RAX] = (1 << 64) - 1
+                    ptrace(SETREGS, pid, ctypes.byref(regs))
+            elif not inside and refused:
+                regs[RAX] = (1 << 64) - refusal
+                ptrace(SETREGS, pid, ctypes.byref(regs))
+                refused = False
+                failed += 1
+            continue
+        if inside or regs[ORIG_RAX] != GETDENTS64:
             continue
         path = Path(os.readlink(f"/proc/{pid}/fd/{regs[RDI]}"))
         if path.name != FAULTY or not path.is_relative_to(under):
@@ -71,20 +95,21 @@ def fail_listings(pid, under, answered):
             failed += 1
 
 
-def run(exes, which, args, answered=None):
+def run(exes, which, args, answered=None, refusal=None):
     """The lines a runner prints, its Buf balance checked. answered: how many calls a FAULTY
-    directory answers before it fails (None: it never fails). It fails only in or below the first
-    path of args: a copy's source, not what the copy makes."""
+    directory answers before it fails; refusal: the errno opening it answers (both None: it never
+    fails). It fails only in or below the first path of args: a copy's source, not what the copy
+    makes."""
     command = [exes[which], *map(str, args)]
     with tempfile.TemporaryFile("w+") as out:
-        if answered is None:
+        if answered is None and refusal is None:
             code = subprocess.run(command, stdout=out, timeout=30).returncode
         else:
             under = next(a for a in args if isinstance(a, Path))
             traced = subprocess.Popen(command, stdout=out, preexec_fn=lambda: ptrace(TRACEME, 0))
-            code, failed = fail_listings(traced.pid, under, answered)
+            code, failed = fail_calls(traced.pid, under, answered, refusal)
             traced.returncode = code
-            assert failed > 0, f"no listing failed: {command}"
+            assert failed > 0, f"no call failed: {command}"
         out.seek(0)
         text = out.read()
     assert code == 0, f"exit {code}: {text}"
@@ -178,6 +203,106 @@ def watcher_is_not_complete(exes, root):
            [REJECTED.format("watch", "watch_incomplete"), "complete=false"])
 
 
+def refused_is_not_missing(exes, root):
+    """A directory that is there and cannot be opened is told with the reason, logged once; one that
+    is not there, or is a file, stays a missing one, with no line."""
+    path = filled(root / FAULTY)
+    file = path / "dosya"
+    file.write_text("")
+    refused = [REJECTED.format("dir", "dir_not_listed"),
+               "event=dir_fault status=refused reason=io_failed"]
+    missing = ["event=dir_fault status=missing"]
+    for what in ("list", "stamped"):
+        for refusal in REFUSALS:
+            expect(run(exes, READER, [what, path, ""], refusal=refusal), refused)
+        for refusal in (errno.ENOENT, errno.ENOTDIR):
+            expect(run(exes, READER, [what, path, ""], refusal=refusal), missing)
+        expect(run(exes, READER, [what, root / "yok", ""]), missing)
+        expect(run(exes, READER, [what, file, ""]), missing)
+        if os.geteuid() != 0:
+            path.chmod(0)
+            try:
+                expect(run(exes, READER, [what, path, ""]), refused)
+                expect(run(exes, READER, [what, path / "alt", ""]), refused)
+            finally:
+                path.chmod(0o700)
+
+
+def refused_is_not_searched(exes, root):
+    """The search below the vault goes on past a directory that cannot be opened, and is cut."""
+    vault = root / "kasa"
+    filled(vault / FAULTY)
+    (vault / "c").mkdir()
+    (vault / "c" / "aranan.md").write_text("bulundu")
+    cut = REJECTED.format("vault_search", "dir_listing_cut")
+    found, none = f"resolved={vault}/c/aranan.md", f"resolved={vault}/yok"
+    for refusal in REFUSALS:
+        expect(run(exes, READER, ["resolve", vault, "yok"], refusal=refusal), [cut, none])
+    expect(run(exes, READER, ["resolve", vault, "aranan"]), [found])
+    expect(run(exes, READER, ["resolve", vault, "yok"]), [none])
+    gone = root / "kasa-yok"
+    expect(run(exes, READER, ["resolve", gone, "yok"]), [f"resolved={gone}/yok"])
+
+
+def frames_log_a_cut_once(exes, root):
+    """While the watcher is not complete every frame asks its links again: the cut of one link is
+    one line, not one a frame."""
+    vault = root / "kasa"
+    filled(vault / FAULTY)
+    (vault / FAULTY / "aranan.md").write_text("bulundu")
+    cut = REJECTED.format("vault_search", "dir_listing_cut")
+    found, none = f"resolved={vault}/{FAULTY}/aranan.md", f"resolved={vault}/yok"
+    expect(run(exes, READER, ["frames", vault, "aranan"]), [found])
+    expect(run(exes, READER, ["frames", vault, "yok"]), [none])
+    expect(run(exes, READER, ["frames", vault, "yok"], refusal=errno.EACCES), [cut, none])
+    expect(run(exes, READER, ["frames", vault, "yok"], 0), [cut, none])
+
+
+def refused_is_not_watched(exes, root):
+    """What is below a directory that cannot be opened is not watched: the watcher may not claim to
+    be complete. A tree that is not there is logged as before."""
+    tree = root / "izlenen"
+    filled(tree / "a")
+    filled(tree / FAULTY)
+    cut = REJECTED.format("watch", "watch_incomplete")
+    expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
+    for refusal in REFUSALS:
+        expect(run(exes, READER, ["watch", tree, ""], refusal=refusal), [cut, "complete=false"])
+    gone = root / "yok"
+    expect(run(exes, READER, ["watch", gone, ""]),
+           [f"event=watch status=failed path={gone}", "complete=false"])
+    if os.geteuid() != 0:
+        # inotify needs the right to read the directory too
+        (tree / FAULTY).chmod(0)
+        try:
+            expect(run(exes, READER, ["watch", tree, ""]),
+                   [f"event=watch status=failed path={tree / FAULTY}", cut, "complete=false"])
+        finally:
+            (tree / FAULTY).chmod(0o700)
+
+
+def refused_copy_and_removal_tell(exes, root):
+    """A copy of a source that cannot be opened is undone; a removal leaves a directory it cannot
+    open and that is not empty, and says failed."""
+    src, dst = root / "kaynak", root / "kopya"
+    filled(filled(src) / FAULTY)
+    failed = "event=copy_tree status=failed reason={}"
+    for source in (src, src / FAULTY):
+        expect(run(exes, COPIER, [source, dst], refusal=errno.EACCES),
+               [REJECTED.format("copy_tree", "not_copied"), failed.format("io_failed")])
+        assert not os.path.lexists(dst), "the copy stays"
+    missing = REJECTED.format("copy_tree", "not_copied").replace("io_failed", "missing")
+    expect(run(exes, COPIER, [root / "yok", dst]), [missing, failed.format("missing")])
+    assert not os.path.lexists(dst), "the copy stays"
+    expect(run(exes, REMOVER, [src], refusal=errno.EACCES),
+           ["event=remove_tree status=failed reason=io_failed"])
+    assert [p.name for p in src.iterdir()] == [FAULTY], "the walk did not go on"
+    shutil.rmtree(src)
+    (src / FAULTY).mkdir(parents=True)
+    expect(run(exes, REMOVER, [src], refusal=errno.EACCES), ["event=remove_tree status=done"])
+    assert not src.exists()
+
+
 def main():
     if len(sys.argv) != 4:
         print("usage: verify_dir_fault.py <reader> <copier> <remover>", file=sys.stderr)
@@ -189,7 +314,9 @@ def main():
     failures = 0
     try:
         for case in (copy_is_undone, removal_tells_what_stays, listings_are_told,
-                     link_search_is_told, watcher_is_not_complete):
+                     link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
+                     refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
+                     refused_copy_and_removal_tell):
             place = root / case.__name__
             place.mkdir()
             try:

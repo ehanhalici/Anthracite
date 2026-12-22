@@ -64,11 +64,19 @@ fun ingress_is_dir(pf: !Ingress | path: string): bool
 fun ingress_exists(pf: !Ingress | path: string): bool
 
 (* Directory listing: one entry at a time into name (a file or a subdirectory),
-   DirEnd after the last, DirFailed when the listing breaks off before it. The handle is linear: it is closed exactly once. *)
+   DirEnd after the last, DirFailed when the listing breaks off before it. The handle is linear: it
+   is closed exactly once. *)
 datavtype IngressDir =
     IngressDirOf of (ptr, Buf)
 
-fun ingress_dir_open(pf: !Ingress | path: string): Option_vt(IngressDir)
+(* The open directory, no directory at the path, or why the one there could not be opened: what it
+   holds is then not known, so it is never taken for a missing one. *)
+datavtype IngressDirOpen =
+    | IngressDirOpened of IngressDir
+    | IngressDirAbsent of ()
+    | IngressDirRefused of IngressError
+
+fun ingress_dir_open(pf: !Ingress | path: string): IngressDirOpen
 (* Entry names are at most this many bytes (a file name component). *)
 #define INGRESS_NAME_MAX 255
 fun ingress_dir_next(pf: !Ingress | d: !IngressDir, name: &Buf >> _): DirEntry
@@ -263,6 +271,9 @@ fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead
    requests with the capability the shell granted it for that job. A batch is fulfilled
    in order, in one pass. *)
 fun ingress_answer{k:nat}(pf: !Ingress | n: Need(k)): Answer(k)
+(* The one line of a link search that was cut (AnswerResolveCut), written by who asked: a drawing
+   that asks the same link again every frame writes it once. *)
+fun ingress_link_cut(e: IngressError): void
 fun ingress_worker_answer{k:nat}(pf: !WorkerIngress | n: Need(k)): Answer(k)
 fun ingress_answer_all{k:nat}{n:nat}(pf: !Ingress | xs: Needs(k, n)): Answers(k, n)
 fun ingress_worker_answer_all{k:nat}{n:nat}(pf: !WorkerIngress | xs: Needs(k, n)): Answers(k, n)

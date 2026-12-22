@@ -121,9 +121,11 @@ datavtype DirList(int) =
     | DirListNil(0) of ()
     | {n:nat} DirListCons(n + 1) of (Buf, FileKind, DirList(n))
 
+(* DirRefused: the directory is there and could not be opened, so what it holds is not known. *)
 datavtype DirRead =
     | {n:nat} DirListed of (DirList(n))
     | DirMissing of ()
+    | DirRefused of IngressError
 
 fun dir_list_free{n:nat}(xs: DirList(n)):<!ntm,!ref,!wrt> void
 fun dir_read_free(r: DirRead):<!ntm,!ref,!wrt> void
@@ -144,6 +146,7 @@ datavtype StampedList(int) =
 datavtype StampedRead =
     | {n:nat} StampedListed of (StampedList(n))
     | StampedMissing of ()
+    | StampedRefused of IngressError
 
 fun stamped_list_free{n:nat}(xs: StampedList(n)):<!ntm,!ref,!wrt> void
 
@@ -281,6 +284,8 @@ datavtype Answer(int) =
     | AnswerOp(nk_op) of (Effected)
     | AnswerPause(nk_pause) of ()
     | AnswerResolve(nk_resolve) of (Buf)
+    (* the same path, from a search that did not see every directory: why *)
+    | AnswerResolveCut(nk_resolve) of (Buf, IngressError)
     | AnswerMedia(nk_media) of (Option_vt(Buf))
     | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
 
@@ -298,7 +303,6 @@ fun answer_note_base(a: Answer(nk_base)):<> FileRead
 fun answer_written(a: Answer(nk_write)):<> Effected
 fun answer_done(a: Answer(nk_op)):<> Effected
 fun answer_paused(a: Answer(nk_pause)):<> void
-fun answer_resolved(a: Answer(nk_resolve)):<> Buf
 fun answer_media(a: Answer(nk_media)):<> Option_vt(Buf)
 (* Answers that hand the request's path back. *)
 fun answer_stamp_at(a: Answer(nk_stamp)):<> @(Option_vt(FileStamp), Buf)

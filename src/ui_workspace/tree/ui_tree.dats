@@ -198,6 +198,12 @@ implement tree_scan_resume(w, a, meta, text, n) = let
             in
                 advance(fs, sort, meta, text, count)
             end
+        | ~StampedRefused(_) => let
+                (* the door logged why; its row stays, with nothing below it *)
+                val () = buf_free(path)
+            in
+                advance(fs, sort, meta, text, count)
+            end
     ): TreeScan
     val () = n := count
 in

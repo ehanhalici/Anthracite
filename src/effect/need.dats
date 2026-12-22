@@ -80,6 +80,7 @@ implement dir_read_free(r) =
     case+ r of
     | ~DirListed(xs) => dir_list_free(xs)
     | ~DirMissing() => ()
+    | ~DirRefused(_) => ()
 
 implement stamped_list_free(xs) = let
     fun walk{n:nat} .<n>. (xs: StampedList(n)):<!ntm,!ref,!wrt> void =
@@ -160,12 +161,14 @@ implement answer_free(a) =
             case+ r of
             | ~StampedListed(xs) => stamped_list_free(xs)
             | ~StampedMissing() => ()
+            | ~StampedRefused(_) => ()
         )
     | ~AnswerNoteBase(r) => file_read_free(r)
     | ~AnswerWrite(r) => effect_free(r)
     | ~AnswerOp(r) => effect_free(r)
     | ~AnswerPause() => ()
     | ~AnswerResolve(b) => buf_free(b)
+    | ~AnswerResolveCut(b, _) => buf_free(b)
     | ~AnswerMedia(m) => (
             case+ m of
               ~Some_vt(b) => buf_free(b)
@@ -298,10 +301,6 @@ implement answer_done(a) =
 implement answer_paused(a) =
     case+ a of
     ~AnswerPause() => ()
-
-implement answer_resolved(a) =
-    case+ a of
-    ~AnswerResolve(b) => b
 
 implement answer_media(a) =
     case+ a of

@@ -8,8 +8,9 @@ staload "effect/need.sats"
 (* Subdirectories remembered per directory for the next level. *)
 #define VAULT_SEARCH_FANOUT 64
 
-(* Whether the search below the vault saw every directory it entered to its end: the first listing
-   that broke off is the reason of a cut (what it did not tell of was not searched). *)
+(* Whether the search below the vault saw every directory it met to its end: the first one that could
+   not be opened, or whose listing broke off, is the reason of a cut (what it did not tell of was not
+   searched). *)
 datavtype VaultSearch =
     | VaultSearchWhole of ()
     | VaultSearchCut of IngressError

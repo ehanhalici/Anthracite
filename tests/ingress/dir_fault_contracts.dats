@@ -1,6 +1,6 @@
 (* The runner of tests/ingress/verify_dir_fault.py: reads the directory at argv[2] through the door
-   as argv[1] says (list, stamped, resolve, watch) and prints what the reader was given. The script
-   makes the directory, and makes its listing fail part way. *)
+   as argv[1] says (list, stamped, resolve, frames, watch) and prints what the reader was given. The
+   script makes the directory, and makes opening it or its listing fail. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -13,6 +13,8 @@ staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ingress/watch.sats"
+staload "ui_workspace/render/ui_render.sats"
+staload "ui_workspace/application/render_effects.sats"
 staload "support/test_os_airlock.sats"
 
 (* A dot name is not printed: "." and ".." stand in every listing. *)
@@ -45,10 +47,14 @@ fun print_stamped{n:nat} .<n>. (xs: StampedList(n)): void =
             print_stamped(rest)
         end
 
+fun print_refused(e: IngressError): void =
+    println!("event=dir_fault status=refused reason=", ingress_error_name(e))
+
 fun list_at(pf: !Ingress | path: string): void =
     case+ answer_dir(ingress_answer(pf | NeedDir(need_path(path)))) of
     | ~DirListed(xs) => print_list(xs)
     | ~DirMissing() => println!("event=dir_fault status=missing")
+    | ~DirRefused(e) => print_refused(e)
 
 fun stamped_at(pf: !Ingress | path: string): void =
     case+ answer_stamped_dir(ingress_answer(
@@ -56,13 +62,64 @@ fun stamped_at(pf: !Ingress | path: string): void =
     )) of
     | ~StampedListed(xs) => print_stamped(xs)
     | ~StampedMissing() => println!("event=dir_fault status=missing")
+    | ~StampedRefused(e) => print_refused(e)
 
 fun resolve_at(pf: !Ingress | vault: string, rel: string): void = let
-    val found = answer_resolved(ingress_answer(pf | NeedResolve(need_path(vault), need_path(rel))))
+    val root = need_path(vault)
+    val link = need_path(rel)
+    var found = buf_make(64)
+    val () = render_resolve(pf | root, link, found)
+    val () = buf_free(root)
+    val () = buf_free(link)
     val () = buf_terminate(found)
     val () = println!("resolved=", buf_cstr(found))
 in
     buf_free(found)
+end
+
+(* The memo's one request was looked up again, as a frame that shows the same link does. *)
+fun memo_used(m: Memo): Memo =
+    case+ m of
+    | ~MemoNil() => MemoNil()
+    | ~MemoCons(key, slot, _, rest) => MemoCons(key, slot, true, rest)
+
+fun print_slot(slot: !MemoSlot): void =
+    case+ slot of
+    | SlotPath(Some_vt(path), _) => println!("resolved=", buf_cstr(path))
+    | SlotPath(None_vt(), _) => println!("resolved")
+    | SlotAsked() => println!("asked")
+    | SlotFlat(_) => println!("flat")
+    | SlotNote(_) => println!("note")
+    | SlotFile(_) => println!("file")
+
+fun print_slots{n:nat} .<n>. (m: !MemoList(n)): void =
+    case+ m of
+    | MemoNil() => ()
+    | MemoCons(_, slot, _, rest) => (print_slot(slot); print_slots(rest))
+
+(* The frames of a watcher that cannot tell of every change: each asks the link again. *)
+fun frames_run{n:nat} .<n>. (pf: !Ingress | left: int(n), cache: &Cache >> _): void =
+    if left = 0 then
+        ()
+    else let
+        val m = memo_used(cache_memo_take(cache))
+        val () = cache_memo_put(cache, m)
+        val () = render_refresh(pf | cache)
+    in
+        frames_run(pf | left - 1, cache)
+    end
+
+fun frames_at(pf: !Ingress | vault: string, rel: string): void = let
+    var cache: Cache = cache_empty()
+    val key = MemoKey(MemoResolve(), need_path(vault), need_path(rel))
+    val () = cache_memo_put(cache, MemoCons(key, SlotAsked(), true, MemoNil()))
+    val () = render_answer(pf | cache)
+    val () = frames_run(pf | 10, cache)
+    val m = cache_memo_take(cache)
+    val () = print_slots(m)
+    val () = memo_free(m)
+in
+    cache_free(cache)
 end
 
 fun watch_at(pf: !Ingress | path: string): void = let
@@ -82,6 +139,8 @@ fun read_as(pf: !Ingress | what: string, path: string, rel: string): void =
         stamped_at(pf | path)
     else if cstr_same(what, "resolve") then
         resolve_at(pf | path, rel)
+    else if cstr_same(what, "frames") then
+        frames_at(pf | path, rel)
     else if cstr_same(what, "watch") then
         watch_at(pf | path)
     else

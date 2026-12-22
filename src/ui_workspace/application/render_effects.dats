@@ -87,19 +87,38 @@ in
     SlotFlat(flag_stamp(stat_flag(answer_stat(r))))
 end
 
-fun answer_resolve_slot(pf: !Ingress | a: !Buf, b: !Buf): MemoSlot = let
-    val r = ingress_answer(pf | NeedResolve(need_path_of(a), need_path_of(b)))
-in
-    SlotPath(Some_vt(answer_resolved(r)))
-end
+(* The search behind the answer a slot holds, whole when it holds none. *)
+fun slot_search(slot: !MemoSlot): PathSearch =
+    case+ slot of
+    | SlotPath(_, search) => search
+    | SlotAsked() => PathSearchWhole()
+    | SlotFlat(_) => PathSearchWhole()
+    | SlotNote(_) => PathSearchWhole()
+    | SlotFile(_) => PathSearchWhole()
+
+(* before: the search behind the answer this one replaces. *)
+fun link_cut_told(before: PathSearch, e: IngressError): void =
+    case+ before of
+    | PathSearchWhole() => ingress_link_cut(e)
+    | PathSearchCut() => ()
+
+fun answer_resolve_slot(pf: !Ingress | a: !Buf, b: !Buf, before: PathSearch): MemoSlot =
+    case+ ingress_answer(pf | NeedResolve(need_path_of(a), need_path_of(b))) of
+    | ~AnswerResolve(path) => SlotPath(Some_vt(path), PathSearchWhole())
+    | ~AnswerResolveCut(path, e) => let
+            val () = link_cut_told(before, e)
+        in
+            SlotPath(Some_vt(path), PathSearchCut())
+        end
 
 fun answer_media_slot(pf: !Ingress | a: !Buf, b: !Buf, folder: string): MemoSlot = let
     val r = ingress_answer(pf | NeedMedia(need_path_of(a), folder, need_path_of(b)))
 in
-    SlotPath(answer_media(r))
+    SlotPath(answer_media(r), PathSearchWhole())
 end
 
-fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot =
+(* held: the slot the answer goes to. *)
+fun answer_key(pf: !Ingress | key: !MemoKey, held: !MemoSlot): MemoSlot =
     case+ key of
     | MemoKey(kind, a, b) =>
         case+ kind of
@@ -108,13 +127,13 @@ fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot =
         | MemoFile() => answer_file_slot(pf | a)
         | MemoHead() => answer_head_slot(pf | a)
         | MemoStat() => answer_stat_slot(pf | a)
-        | MemoResolve() => answer_resolve_slot(pf | a, b)
+        | MemoResolve() => answer_resolve_slot(pf | a, b, slot_search(held))
         | MemoInAttachments() => answer_media_slot(pf | a, b, "attachments/")
         | MemoInAssets() => answer_media_slot(pf | a, b, "assets/")
         | MemoInImages() => answer_media_slot(pf | a, b, "images/")
 
 fun answer_into(pf: !Ingress | key: !MemoKey, slot: &MemoSlot >> _): void = let
-    val fresh = answer_key(pf | key)
+    val fresh = answer_key(pf | key, slot)
     val old = slot
     val () = memo_slot_free(old)
 in
@@ -145,14 +164,14 @@ fun held(key: !MemoKey, slot: !MemoSlot): bool =
                 | SlotFile(file) => true
                 | SlotAsked() => false
                 | SlotFlat(stamp) => false
-                | SlotPath(found) => false
+                | SlotPath(found, _) => false
             )
 
 fun is_asked(slot: !MemoSlot): bool =
     case+ slot of
     | SlotAsked() => true
     | SlotFlat(stamp) => false
-    | SlotPath(found) => false
+    | SlotPath(found, _) => false
     | SlotNote(note) => false
     | SlotFile(file) => false
 
@@ -302,8 +321,15 @@ in
 end
 
 implement render_resolve(pf | vault, rel, dst) = let
-    val resolved =
-        answer_resolved(ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))))
+    val resolved = (
+        case+ ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))) of
+        | ~AnswerResolve(path) => path
+        | ~AnswerResolveCut(path, e) => let
+                val () = ingress_link_cut(e)
+            in
+                path
+            end
+    ): Buf
     val () = buffer_append_all(dst, resolved)
 in
     buf_free(resolved)

@@ -169,10 +169,10 @@ in
     fs_exists_uncounted(path)
 end
 
-implement dir_open(path) = let
+implement dir_open(path, absent) = let
     val () = note_metadata_call()
 in
-    dir_open_uncounted(path)
+    dir_open_uncounted(path, absent)
 end
 
 implement fs_stat_stamp_raw(path, seconds, nanoseconds, length, device, inode) = let
@@ -220,6 +220,18 @@ end
 
 implement keep_birth_time(path, seconds, nanoseconds) =
     zero_is_done(fs_birth_attr_set(path, seconds, nanoseconds))
+
+implement open_dir(path, d) = let
+    var absent: int = 0
+    val () = d := dir_open(path, absent)
+in
+    if d > the_null_ptr then
+        DirIsOpen()
+    else if external_flag("open_dir", absent) = 1 then
+        DirIsAbsent()
+    else
+        DirNotOpened(IngressIoFailed())
+end
 
 implement dir_next_entry(d, name, n) = let
     (* written by the listing whenever it reports an entry, the only case it is read *)

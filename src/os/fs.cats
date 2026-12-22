@@ -191,6 +191,14 @@ static inline int anth_make_temp_dir(char *dst, int capacity_bytes) {
   return 0;
 }
 
+/* The open directory, or NULL: *absent is then 1 when no directory is at the path (nothing there,
+   or something else), 0 when one could not be opened (no right to it, a failed read, no descriptor
+   left). Only errno tells the two apart. */
+static inline void *anth_opendir(const char *path, int *absent) {
+  DIR *d = opendir(path);
+  *absent = (!d && (errno == ENOENT || errno == ENOTDIR)) ? 1 : 0;
+  return d;
+}
 static inline void anth_dirclose(void *d) { if (d) closedir((DIR *)d); }
 /* 1: an entry (name and isdir are written), 0: the end, -1: the read failed. readdir answers
    NULL for both of the last two; only errno, cleared before, tells them apart. */

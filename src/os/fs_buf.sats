@@ -68,6 +68,16 @@ fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<!wrt> 
 
 (* ---- Directories ----------------------------------------------------------------- *)
 
+(* What opening a directory gave: its handle (l), no directory at the path, or why the one there
+   could not be opened: it is never read as absent. Linear, as DirNext is: only a failure holds a
+   cell. *)
+datavtype DirOpening(addr) =
+    | {l:agz} DirIsOpen(l) of ()
+    | DirIsAbsent(null) of ()
+    | DirNotOpened(null) of IngressError
+
+fun open_dir(path: string, d: &ptr? >> ptr(l)):<1> #[l:agez] DirOpening(l)
+
 (* The next entry of an open directory: its kind, the end, or why the listing broke off (entries may
    then be missing: it is never read as the end). DirNextUnknown is an entry whose kind the file
    system does not report. Only a failure holds a cell, freed by the match, as EffectFailed's is; the

@@ -147,12 +147,18 @@ typedef MediaFolder = MemoKindOf(true)
 datavtype MemoKey =
     MemoKey of (MemoKind, Buf, Buf)
 
+(* Whether the search behind a resolved path saw every directory. A cut one is logged when its answer
+   replaces one that was not: a link asked again every frame does not log every frame. *)
+datatype PathSearch =
+    | PathSearchWhole
+    | PathSearchCut
+
 datavtype MemoSlot =
     | SlotAsked of ()
     (* A stamp; for a stat and an image sniff the exists field is the answer. *)
     | SlotFlat of (SourceStamp)
     (* A resolved path (always some), a media file (none: there is none). *)
-    | SlotPath of (Option_vt(Buf))
+    | SlotPath of (Option_vt(Buf), PathSearch)
     | SlotNote of (NoteRead)
     | SlotFile of (FileRead)
 

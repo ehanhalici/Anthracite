@@ -367,14 +367,21 @@ fun copy_open{s:nat}(depth: Nat, src: Buf, dst: Buf, below: CopyStack(s)): CopyO
                 CopyNotMade(e)
             end
         | ~EffectDone() => let
-                val dp = dir_open(buf_cstr(src))
+                var dp: ptr?
             in
-                if dp = the_null_ptr then let
-                    val () = copy_open_end(src, dst, below)
-                in
-                    CopyMadeOnly(IngressIoFailed())
-                end else
+                case+ open_dir(buf_cstr(src), dp) of
+                | ~DirIsOpen() =>
                     CopyOpened(CopyStackCons(dp, src, dst, depth, COPY_TREE_ENTRIES, below))
+                | ~DirIsAbsent() => let
+                        val () = copy_open_end(src, dst, below)
+                    in
+                        CopyMadeOnly(IngressMissing())
+                    end
+                | ~DirNotOpened(e) => let
+                        val () = copy_open_end(src, dst, below)
+                    in
+                        CopyMadeOnly(e)
+                    end
             end
 
 (* Whether the listing itself told that an entry is a directory (a link never is one there). *)
@@ -567,19 +574,28 @@ datatype EntryKind =
     | EntryOther
     | EntryUntold
 
+(* Whether the directory is open. The reason it is not is let go: an empty directory needs no listing
+   to be removed, and the removal that is tried then says itself whether the directory stays. *)
+fun handle_given{l:addr}(opening: DirOpening(l)): bool(l > null) =
+    case+ opening of
+    | ~DirIsOpen() => true
+    | ~DirIsAbsent() => false
+    | ~DirNotOpened(_) => false
+
 (* The directory at path open above the others; one that cannot be opened is removed at once when
    it is empty. *)
 fun remove_open{s:pos}(path: Buf, below: RemoveStack(s)): [t:pos] RemoveStack(t) = let
-    val dp = dir_open(buf_cstr(path))
+    var dp: ptr?
 in
-    if dp = the_null_ptr then let
+    if handle_given(open_dir(buf_cstr(path), dp)) then
+        RemoveStackCons(dp, path, below)
+    else let
         (* a directory that stays keeps its parent: the root's removal tells *)
         val () = effect_free(remove_dir(buf_cstr(path)))
         val () = buf_free(path)
     in
         below
-    end else
-        RemoveStackCons(dp, path, below)
+    end
 end
 
 (* The entry at path of the innermost directory. unlink never removes a directory, so an entry of
@@ -686,15 +702,16 @@ end
 
 fun remove_tree(root: !Buf): Effected = let
     val path = need_path_of(root)
-    val dp = dir_open(buf_cstr(path))
+    var dp: ptr?
 in
-    if dp = the_null_ptr then let
+    if handle_given(open_dir(buf_cstr(path), dp)) then
+        remove_steps(budget_make(REMOVE_TREE_BUDGET), RemoveStackCons(dp, path, RemoveStackNil()))
+    else let
         val r = remove_dir(buf_cstr(path))
         val () = buf_free(path)
     in
         r
-    end else
-        remove_steps(budget_make(REMOVE_TREE_BUDGET), RemoveStackCons(dp, path, RemoveStackNil()))
+    end
 end
 
 (* ---- The copy of a directory, whole or not at all ---------------------------------- *)
@@ -819,8 +836,13 @@ fun list_entries{l,a:nat} .<l>. (
 
 fun dir_of(pf: !Ingress | path: string): DirRead =
     case+ ingress_dir_open(pf | path) of
-    | ~None_vt() => DirMissing()
-    | ~Some_vt(d) => let
+    | ~IngressDirAbsent() => DirMissing()
+    | ~IngressDirRefused(e) => let
+            val () = ingress_reject("dir", e, "dir_not_listed")
+        in
+            DirRefused(e)
+        end
+    | ~IngressDirOpened(d) => let
             val xs = list_entries(pf | d, DIR_LIST_MAX_ENTRIES, DirListNil())
             val () = ingress_dir_close(pf | d)
         in
@@ -891,6 +913,7 @@ fun stamp_entries{l,a:nat} .<l>. (
 fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
     case+ dir_of(pf | buf_cstr(path)) of
     | ~DirMissing() => StampedMissing()
+    | ~DirRefused(e) => StampedRefused(e)
     | ~DirListed(xs) => let
             var born: bool = true
             val r = stamp_entries(path, xs, kind, born, StampedNil())
@@ -903,16 +926,15 @@ fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
             r
         end
 
-fun resolve_of(vault: !Buf, rel: !Buf): Buf = let
+fun resolve_of(vault: !Buf, rel: !Buf): Answer(nk_resolve) = let
     var dst = buf_make(64)
-    val () = (
-        case+ vault_resolve(vault, rel, dst) of
-        | ~VaultSearchWhole() => ()
-        | ~VaultSearchCut(e) => ingress_reject("vault_search", e, "dir_listing_cut")
-    )
 in
-    dst
+    case+ vault_resolve(vault, rel, dst) of
+    | ~VaultSearchWhole() => AnswerResolve(dst)
+    | ~VaultSearchCut(e) => AnswerResolveCut(dst, e)
 end
+
+implement ingress_link_cut(e) = ingress_reject("vault_search", e, "dir_listing_cut")
 
 fun media_of(vault: !Buf, sub: string, rel: !Buf): Option_vt(Buf) = let
     var found = buf_make(0)
@@ -1045,11 +1067,11 @@ implement ingress_answer(pf | n) =
             AnswerPause()
         end
     | ~NeedResolve(v, r) => let
-            val dst = resolve_of(v, r)
+            val a = resolve_of(v, r)
             val () = buf_free(v)
             val () = buf_free(r)
         in
-            AnswerResolve(dst)
+            a
         end
     | ~NeedMedia(v, sub, r) => let
             val m = media_of(v, sub, r)

@@ -117,8 +117,8 @@ fun fs_open_url(url: string):<!wrt> void = "mac#anth_open_url"
 fun fs_instance_lock(path: string, owner_pid: &int >> _):<!wrt> int = "mac#anth_instance_lock"
 fun fs_instance_unlock(fd: int):<!wrt> void = "mac#anth_instance_unlock"
 
-fun dir_open(path: string):<!ntm,!ref,!wrt> ptr = "ext#anth_counted_opendir"
-fun dir_open_uncounted(path: string):<!wrt> ptr = "mac#opendir"
+fun dir_open(path: string, absent: &int >> _):<!ntm,!ref,!wrt> Ptr0 = "ext#anth_counted_opendir"
+fun dir_open_uncounted(path: string, absent: &int >> _):<!wrt> Ptr0 = "mac#anth_opendir"
 fun dir_close(d: ptr):<!wrt> void = "mac#anth_dirclose"
 fun dir_next(d: ptr, name: ptr, namemax: int, isdir: &int >> _):<!wrt> int = "mac#anth_dirnext"
 

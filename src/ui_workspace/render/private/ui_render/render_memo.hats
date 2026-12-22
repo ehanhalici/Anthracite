@@ -33,7 +33,7 @@ implement memo_slot_free(slot) =
     case+ slot of
     | ~SlotAsked() => ()
     | ~SlotFlat(stamp) => ()
-    | ~SlotPath(found) => memo_path_free(found)
+    | ~SlotPath(found, _) => memo_path_free(found)
     | ~SlotNote(note) => note_read_free(note)
     | ~SlotFile(file) => file_read_free(file)
 
@@ -132,7 +132,7 @@ fn memo_slot_hit(slot: !MemoSlot, dst: &Buf >> Buf):<1> MemoHit =
     case+ slot of
     | SlotAsked() => memo_hit(true, false, embedded_source_absent())
     | SlotFlat(stamp) => memo_hit(true, true, stamp)
-    | SlotPath(found) => (
+    | SlotPath(found, _) => (
             case+ found of
             | Some_vt(b) => let
                     val () = buffer_append_all(dst, b)
@@ -149,7 +149,7 @@ fn memo_slot_flat(slot: !MemoSlot):<> MemoHit =
     case+ slot of
     | SlotAsked() => memo_hit(true, false, embedded_source_absent())
     | SlotFlat(stamp) => memo_hit(true, true, stamp)
-    | SlotPath(found) => (
+    | SlotPath(found, _) => (
             case+ found of
             | Some_vt(b) => memo_hit(true, true, memo_some_stamp(true))
             | None_vt() => memo_hit(true, true, memo_some_stamp(false))
@@ -163,7 +163,7 @@ fn memo_slot_taken(slot: !MemoSlot):<> bool =
     | SlotFile(file) => true
     | SlotAsked() => false
     | SlotFlat(stamp) => false
-    | SlotPath(found) => false
+    | SlotPath(found, _) => false
 
 (* The entry of (kind, a, b), marked used. *)
 fun memo_find{n:nat} .<n>. (
@@ -251,7 +251,7 @@ fun memo_asked_any{n:nat} .<n>. (m: !MemoList(n)):<> bool =
         case+ slot of
         | SlotAsked() => true
         | SlotFlat(stamp) => memo_asked_any(rest)
-        | SlotPath(found) => memo_asked_any(rest)
+        | SlotPath(found, _) => memo_asked_any(rest)
         | SlotNote(note) => memo_asked_any(rest)
         | SlotFile(file) => memo_asked_any(rest)
 
@@ -367,7 +367,7 @@ fn memo_slot_note(s: MemoSlot):<1> Option_vt(NoteRead) =
     | ~SlotNote(n) => Some_vt(n)
     | ~SlotAsked() => None_vt()
     | ~SlotFlat(stamp) => None_vt()
-    | ~SlotPath(found) => let
+    | ~SlotPath(found, _) => let
             val () = memo_path_free(found)
         in
             None_vt()
@@ -383,7 +383,7 @@ fn memo_slot_file(s: MemoSlot):<1> Option_vt(FileRead) =
     | ~SlotFile(f) => Some_vt(f)
     | ~SlotAsked() => None_vt()
     | ~SlotFlat(stamp) => None_vt()
-    | ~SlotPath(found) => let
+    | ~SlotPath(found, _) => let
             val () = memo_path_free(found)
         in
             None_vt()
