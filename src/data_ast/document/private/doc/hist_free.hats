@@ -400,13 +400,6 @@ in
         ()
 end
 
-(* The size a stored fold word holds; a word below 0 holds none (it is kept as it is). *)
-fun fold_offset_of(raw: I32):<1> Sz =
-    if raw >= 0 then
-        stored_size("fold_offset", raw)
-    else
-        0
-
 (* One pass over the words with a read cursor r and a write cursor w <= r: words
    before the edit stay, words inside the deleted span [at, at + del) are
    dropped, later words move by ins - del. The result is the number of words kept. *)
@@ -420,17 +413,13 @@ fun folds_edit_at{c,m,r,w:nat | m <= c; m <= SZ_MAX; 4 * r <= m; w <= r} .<m-4*r
     ins: Sz
 ):<1> [k:nat | 4 * k <= m] int(k) =
     if 4 * r + 4 <= m then let
-        (* A word below 0 lies before every edit (at is never below 0): it is kept as it is. *)
-        val raw = bufn_get32(b, r)
-        val off = fold_offset_of(raw)
+        val off = stored_size("fold_offset", bufn_get32(b, r))
     in
-        if raw >= 0 andalso off >= at andalso off < arith_add(at, del) then
+        if off >= at andalso off < arith_add(at, del) then
             folds_edit_at(b, m, r + 1, w, at, del, ins)
         else let
             val () =
-                if raw < 0 then
-                    bufn_set32(b, w, raw)
-                else if off < at then
+                if off < at then
                     bufn_set32(b, w, off)
                 else
                     bufn_set32(b, w, arith_add(off, arith_sub(ins, del)))

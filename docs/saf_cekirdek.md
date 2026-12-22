@@ -785,10 +785,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `i32_clamped`). Bozuk bir yazı tipi artık editörü durdurmaz, koordinatı uçta kalır; arama toplamı
   2 GiB'te `I32_MAX`'ta durur. Dört ayrı kopya (`font_i32.hats`, `text_i32.hats`, `search_parallel`,
   `search_job.hats`) bu tek dosyaya indi.
-- Kıvrım sözcükleri (`folds_shift_at`, `folds_edit_at`): 0'ın altındaki bir sözcük eskisi gibi dokunulmadan
-  kalır (düzenleme ofseti 0'ın altına inmez, sözcük her düzenlemenin önündedir); aralık kapısı
-  (`stored_size`) yalnız 0 ve üstüne uygulanır. A9 ilk sürümü bu sözcükleri reddedip 0 okuyordu
-  (iz farkı: `event=stored_value ... field=fold_offset value=-3`); düzeltildi, izler referansla aynı.
+- Kıvrım sözcükleri (`folds_edit_at`): eksi sözcüğü yalnız ikinci kaydırma (`fold_shift`) üretiyordu; BUG-051 ile o kalktı,
+  sözcük her zaman `stored_size` kapısından geçer.
 - A9 `data_font/opentype` (ikinci dalga): eski sarmalayıcı çağrısı kalmadı. GPOS işaret tablolarında
   sınıf × hedef (ve sınıf × bileşen) çarpımı 64 bitte tam alınır ve satırların tablo içinde bitmesiyle
   (`gpos_mark_rows`, `ot_rows_fit` ile aynı karşılaştırma) tipte kanıtlanır; ligatür grubu kayıtta
@@ -1534,6 +1532,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - M008: `os/diag` ve `os/selftest_fixture` yalnız kabukta ve adı yazılı etki dosyalarında serbesttir. Her `src/os` yüzü
     sınıflandırılır.
   - `[airlock] files` boştur: `g1ofg0`/`g0ofg1` hiçbir dosyada kullanılmaz.
+- **Katlama ve klasör kopyası düzeltmeleri (kullanıcı kararı 2026-12-22, BUG-051, BUG-052).**
+  - Katlama ofsetlerini yalnız `folds_apply_edit` kaydırır, metin düzenlemesi başına bir kez. Geri alma ve yineleme de tek
+    düzenleme sayılır: ortak baş ve sonun dışındaki aralık, belirsizlikte iki imleçten öndeki. Yükleme tabloyu temizler.
+  - Klasör kopyası ya bütündür ya da geri alınır. İçindeki sembolik bağ atlanır ve günlüğe yazılır; kopya yalnız kendi açtığı
+    kökü siler (`CopyNotMade` / `CopyMadeOnly`). Geri alınamazsa günlük `partial_copy_left` der.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
