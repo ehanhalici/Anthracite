@@ -49,29 +49,27 @@ in
     q
 end
 
-implement meta_quad(meta, row) = let
-    val q = meta_words(meta, row)
+(* The one gate of a stored depth: a row whose depth is outside 0..MAX_TREE_DEPTH is no tree row. *)
+fn depth_read(q: MetaWords):<> DepthRead = let
+    val depth = q.w0
 in
-    if q.found then
-        Some_vt(@(q.w0, q.w1, q.w2, q.w3))
+    if not(q.found) then
+        @{found = false, depth = 0}
+    else if depth < 0 then
+        @{found = false, depth = 0}
+    else if depth <= MAX_TREE_DEPTH then
+        @{found = true, depth = depth}
     else
-        None_vt()
+        @{found = false, depth = 0}
 end
 
 implement tree_meta_row(meta, row) = let
     val q = meta_words(meta, row)
+    val d = depth_read(q)
 in
-    if q.found then let
-        val depth = q.w0
-    in
-        if depth >= 0 then (
-            if depth <= MAX_TREE_DEPTH then
-                Some_vt(@{depth = depth, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
-            else
-                None_vt()
-        ) else
-            None_vt()
-    end else
+    if d.found then
+        Some_vt(@{depth = d.depth, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
+    else
         None_vt()
 end
 
@@ -92,11 +90,7 @@ in
     if q.found then dir_mark_of(q.w1) else DirAsk
 end
 
-implement meta_depth(meta, row) = let
-    val q = meta_words(meta, row)
-in
-    if q.found then Some_vt(q.w0) else None_vt()
-end
+implement meta_depth(meta, row) = depth_read(meta_words(meta, row))
 
 implement is_side_none(x) =
     case+ x of
@@ -221,7 +215,7 @@ implement is_edit_paste(x) =
     | EditCopied() => false
     | EditCut() => false
 
-fn drag_code(x: DragKind):<> int =
+fn drag_code(x: DragKind):<> natLte(11) =
     case+ x of
     | DragNone() => 0
     | DragTab() => 1

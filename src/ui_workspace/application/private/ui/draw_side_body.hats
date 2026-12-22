@@ -450,11 +450,12 @@ end
 fun search_jump_match_len(s: &App_record): int = let
     val r = s.selected_search_row
 in
-    if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then (
-        case+ meta_quad(s.hmeta, r) of
-        | ~Some_vt(q) => q.3
-        | ~None_vt() => 0
-    ) else
+    if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
+        (* a row the table does not hold has no match: its words read as 0 *)
+        val q = meta_words(s.hmeta, r)
+    in
+        q.w3
+    end else
         0
 end
 

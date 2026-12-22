@@ -8,8 +8,8 @@ staload "data_font/resources/font.sats"
 
 fun buffer_preserve(b: &Buf >> Buf):<> void
 fun buffer_clear(b: &Buf >> Buf):<!wrt> void
-fun buffer_push_byte(b: &Buf >> Buf, v: int):<1> void
-fun push_if(b: &Buf >> Buf, go: Toggle, v: int):<1> void
+fun buffer_push_byte(b: &Buf >> Buf, v: natLt(256)):<1> void
+fun push_if(b: &Buf >> Buf, go: Toggle, v: natLt(256)):<1> void
 fun buffer_append_string(b: &Buf >> Buf, s: string):<1> void
 fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string):<1> void
 (* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range
@@ -90,13 +90,20 @@ typedef MetaWords = [b:bool] @{
 fun meta_words(meta: &Buf >> _, row: int):<> MetaWords
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
-fun meta_quad(meta: &Buf >> _, row: int):<> Option_vt(@(int, int, int, int))
 fun meta_triple(meta: &Buf >> _, row: int):<> Option_vt(@(int, int, int))
 fun tree_meta_row(meta: &Buf >> _, row: int):<1> Option_vt(TreeRow)
 fun path_meta_row(meta: &Buf >> _, row: int):<> Option_vt(PathRow)
 (* DirAsk (kind unknown) for a row the table does not hold. *)
 fun meta_dir(meta: &Buf >> _, row: int):<1> DirMark
-fun meta_depth(meta: &Buf >> _, row: int):<> Option_vt(int)
+
+(* The depth of a tree row read without a box: found is false for a row the table does not hold (or
+   one whose depth is no depth, as tree_meta_row). *)
+typedef DepthRead = [b:bool] @{
+    found = bool(b),
+    depth = TreeDepth
+}
+
+fun meta_depth(meta: &Buf >> _, row: Nat):<> DepthRead
 
 (* Rows of the file tree. Directories are listed above files, so a cap that is too small
    would cut the files of the root first. *)
@@ -256,7 +263,7 @@ macdef THREAD_SETTING_MAX = 32
 
 fun run_prefs_default():<> RunPrefs
 (* The i-th choice, 0 <= i < OPT_COUNT (the order of config.json). *)
-fun opt_at(i: int):<> Opt
+fun opt_at(i: natLt(OPT_COUNT)):<> Opt
 fun opt_get(run: RunPrefs, o: Opt):<> OptValue
 (* v brought into the range of o. *)
 fun opt_set(run: RunPrefs, o: Opt, v: Int):<!wrt> RunPrefs

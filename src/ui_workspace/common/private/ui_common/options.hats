@@ -57,7 +57,7 @@ implement opt_at(i) =
     | 22 => OptWrapColumns
     | 23 => OptCursorShape
     | 24 => OptPeekLines
-    | _ => OptPeekColumns
+    | _ (* 25 *) => OptPeekColumns
 
 implement opt_get(run, o) =
     case+ o of

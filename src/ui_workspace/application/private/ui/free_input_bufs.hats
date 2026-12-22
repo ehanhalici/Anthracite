@@ -146,7 +146,7 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
 
 fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
-fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
+fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): natLte(1) =
     if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0)) then
         0
     else let
@@ -255,29 +255,22 @@ fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
         ~1
     else let
         val source = arith_sub(n, rem)
+        val @{found = found, depth = depth} = meta_depth(s.tmeta, source)
     in
-        case+ meta_depth(s.tmeta, source) of
-        | ~Some_vt(depth) => let
-                val hidden = tree_row_hidden(depth, hidden_depth)
-                val active_hidden = if not(hidden) then ~1 else hidden_depth
-                val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
-            in
-                if hidden then
-                    tree_source_m(s, wanted, visible, active_hidden, arith_sub(rem, 1), n)
-                else if ieq(visible, wanted) then
-                    source
-                else
-                    tree_source_m(
-                        s,
-                        wanted,
-                        arith_add(visible, 1),
-                        next_hidden,
-                        arith_sub(rem, 1),
-                        n
-                    )
-            end
-        (* The table ends before the row count says: no further visible row. *)
-        | ~None_vt() => ~1
+        if found then let
+            val hidden = tree_row_hidden(depth, hidden_depth)
+            val active_hidden = if not(hidden) then ~1 else hidden_depth
+            val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
+        in
+            if hidden then
+                tree_source_m(s, wanted, visible, active_hidden, arith_sub(rem, 1), n)
+            else if ieq(visible, wanted) then
+                source
+            else
+                tree_source_m(s, wanted, arith_add(visible, 1), next_hidden, arith_sub(rem, 1), n)
+        end else
+            (* The table ends before the row count says: no further visible row. *)
+            ~1
     end
 
 fun tree_source_for_view(s: &App_record, wanted: int): TreeSource = let
@@ -303,23 +296,23 @@ fun tree_count_visible{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
         visible
     else let
         val source = arith_sub(n, rem)
+        val @{found = found, depth = depth} = meta_depth(s.tmeta, source)
     in
-        case+ meta_depth(s.tmeta, source) of
-        | ~Some_vt(depth) => let
-                val hidden = tree_row_hidden(depth, hidden_depth)
-                val active_hidden = if not(hidden) then ~1 else hidden_depth
-                val next_visible = (if hidden then visible else arith_add(visible, 1)): [w:nat |
-                    w <= v + 1
-                ] int(w)
-                val next_hidden =
-                    if hidden then
-                        active_hidden
-                    else
-                        tree_next_hidden(s, source, depth, active_hidden)
-            in
-                tree_count_visible(s, next_visible, next_hidden, arith_sub(rem, 1), n)
-            end
-        | ~None_vt() => visible
+        if found then let
+            val hidden = tree_row_hidden(depth, hidden_depth)
+            val active_hidden = if not(hidden) then ~1 else hidden_depth
+            val next_visible = (if hidden then visible else arith_add(visible, 1)): [w:nat |
+                w <= v + 1
+            ] int(w)
+            val next_hidden =
+                if hidden then
+                    active_hidden
+                else
+                    tree_next_hidden(s, source, depth, active_hidden)
+        in
+            tree_count_visible(s, next_visible, next_hidden, arith_sub(rem, 1), n)
+        end else
+            visible
     end
 
 fun tree_visible_count(s: &App_record): TreeRows = let

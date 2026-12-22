@@ -1334,7 +1334,7 @@ in
     ok
 end
 
-fun filter_case(first: int, second: int, n: int): Nat = let
+fun filter_case(first: natLt(256), second: natLt(256), n: int): Nat = let
     var b = buf_make(16)
     val () = buffer_push_byte(b, first)
     val () = buffer_push_byte(b, second)

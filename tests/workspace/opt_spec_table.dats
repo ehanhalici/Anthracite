@@ -469,7 +469,7 @@ fun number_row{p:nat}{a:nat} .<p>. (p: int(p), o: Opt, sp: OptSpec, acc: int(a))
 
 (* The order of config.json: the i-th choice is the one with index i, the record is the
    recorded one, and the default of the choice is the default of run_prefs_default. *)
-fun opt_table{c:nat}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
+fun opt_table{c:nat | c <= OPT_COUNT}{a:nat} .<c>. (c: int(c), acc: int(a)): [n:nat] int(n) =
     if c = 0 then
         acc
     else let
