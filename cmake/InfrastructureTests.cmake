@@ -111,7 +111,7 @@ add_test(NAME selftest_memory_contracts COMMAND selftest_memory_contracts)
 
 anthracite_contract_test(selftest_fixture_contracts tests/runtime/selftest_fixture_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/selftest_fixture_dats.c")
+  "${CMAKE_CURRENT_BINARY_DIR}/selftest_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
 add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
