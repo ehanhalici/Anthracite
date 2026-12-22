@@ -491,7 +491,8 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
 ## 4. Test kapısı ve belge eşlemesi
 
 - `check-build` bütün yürütücüleri derler, `check` ardından CTest'i çalıştırır.
-- Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`), ekran görüntüsü turları `:6.0` ve `:7.0`'da koşar; kullanıcının masaüstü
+- Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`), ekran
+  görüntüsü turları `:6.0` ve `:7.0`'da koşar; kullanıcının masaüstü
   `:0`'da asla koşmaz. Sonlu durum matrislerini tamamen
   tarayın; parametreli/büyük uzaylarda sınır, özellik, uyumluluk ve negatif
   tip testlerini birleştirin.
@@ -500,7 +501,7 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   yapılandırmasını korur.
 - `mem_live` yalnız proje sayacına kaydedilmiş tahsisleri ölçer: `Buf` yükü ve `mem` yüzünden
   ayrılan tipli diziler (`mem_array_*`, `src/mem_array.hats`); X11/GPU/stb tahsisleri ve kutulu
-  ATS kurucuları dışındadır. `live=10904134` Release `--selftest` bütçe satırında (`DISPLAY=:7.0`, tipli diziler
+  ATS kurucuları dışındadır. `live=10904134` Release `--selftest` bütçe satırında (`DISPLAY=:6.0`, tipli diziler
   sayılırken) gözlenen referanstır.
 - Bulunan eski davranış hatalarını [hata listesine](olasi_hatalar.md) kanıt ve
   yeniden üretmeyle yazın. Belgelerde bulunmayan API'ler uygulanmış gibi
