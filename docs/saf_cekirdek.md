@@ -1565,6 +1565,29 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     sınırı kalktı.
   - Sayaçlar: `plain_int_decls` 113 → 65, `pure_effect_calls` 99 → 89, `ignored_signals` 23 → 20, `capacity_branches` 11 → 7,
     `airlock_int_calls` ve `checked_narrowing` 1 → 0 (`a6bd7498` ve `a180cfc5` iletilerindeki 62 ve 101 → 91 yanlıştır).
+- **Kalan işler dalgası (kullanıcı kararı 2026-12-22, d1–d5).**
+  - İzleyici bir klasörde 1.000.000 girdi okur (`DIR_ENTRIES_MAX`, bağ aramasıyla ortak), en çok 20.000 klasör izler. Yukarıdaki
+    "klasörde 20.000 girdi" geçersizdir. Tabloya sığmayan her klasör kendi günlük satırını yazar.
+  - C dizesi boyunca yürüyen döngü `airlock_string` ile `string(n)` alır ve `str_byte` ile okur; `cstr_byte` yalnız sabit
+    sayıda okuma içindir, her çağrıda dizeyi baştan yürür.
+  - `anth_die_*` satır basmaz, nedeni çağıran yazar. `log_*_at` makrodur: kaynak konumu işlevden geçmez.
+  - Ağaç taraması `TreeCover` döner (`TreeWhole` ya da ilk nedeniyle `TreeCut`). Kesik listede görünmeyen seçim ve açık
+    klasörler tam bir liste gelene kadar tutulur (`sel_unseen`, `dirs_unseen`), tam listede olmayan unutulur.
+  - Uygulamanın günlük satırları `core_runtime/workspace_log`'dadır; M008 tablosunda yalnız `ui_common.dats` kaldı.
+  - Katalog yürüyüşünde notlar ile damga yanıtları aynı sayıya indekslidir (`IxEntries(m,k)`): eksik damga tipte olamaz.
+  - Satır çizimi yarıda kalırsa neden bildirilir (`event=visual_shaped`, beş `paint_*` nedeni), genişlik 0 kalır.
+  - `mem_set_f32` baytların görünümünü ve `4*i + 4 <= n` kanıtını ister, C'de denetim yoktur. Yazı boyu yalnız `font_set_px_of`
+    ile, tipli verilir: `font_set_px_val` kalktı.
+  - Katlama tablosu `FoldColumn(t)`'dir, her yer metnin içindedir; düzenleme `FoldColumn(t) >> FoldColumn(t-x+y)` geçişidir.
+    `folds_apply_edit` kalktı: silmeyi `folds_cut`, eklemeyi `folds_insert` sorar.
+  - Bidi çalışma alanı `BidiWorkAt(n,m)`: açık seviye en çok 125, çözülmüş en çok 255. `bidi_raise_level_at` kalktı; örtük
+    seviye, dizinin seviyesi (X10) artı artıştır. Seviye sütunu skaler başına 4 bayttır (bellek yerine CPU).
+  - Yazı sütunları tiplidir: görsel sıra ve harf haritası `natLt(n)`, bağlı harf ağırlığı `GlyphComponents`, pencere düğümü `Nat`.
+    GDEF sınıfları ayrıştırmada görüntüye bir kez bağlanır. `FontRunStatusOf(k)` adımın verebileceği durumları tipte söyler.
+  - Yapılmayanlar: gömülü not günlüğü çizimde kalır (kabuğa çıkarsa basılma anı ve sırası değişir). `clips_push` derinliği
+    (en derin zincir 9, ilk boy 16) `Rend`'in indekslenmesini, `PadEntry` hücre başına ayırmayı ister. 2^30 satır sınırı
+    testsizdir (M004 özel dosyayı teste kapatır).
+  - Sayaçlar: `plain_int_decls` 65 → 59, `pure_effect_calls` 89 → 79, `ignored_signals` 20 → 19.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
