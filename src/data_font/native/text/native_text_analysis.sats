@@ -38,11 +38,12 @@ fun native_text_analysis_break{n,i:nat | i <= n}(
 ):<1> LineBreak
 fun native_text_analysis_dispose(a: NativeTextAnalysis):<1> void
 (* An EGC-aligned window inside one resolved paragraph. Source offsets become
-   window-local; bidi levels/base and resolved scripts are inherited. No new
+   window-local; bidi levels/base and resolved scripts are inherited. A range that is no such window
+   (it starts before the text, ends past it or before its start) is refused (AnalysisSpan). No new
    decoding/normalization errors are introduced by copying normalized scalars. *)
 fun native_text_analysis_window(
     a: !NativeTextAnalysis,
-    start: int,
-    finish: int
+    start: ParagraphOffset,
+    finish: ParagraphOffset
 ):<1> NativeAnalysisRead
 fun native_text_analysis_memory_bytes(a: !NativeTextAnalysis):<> MemBytes

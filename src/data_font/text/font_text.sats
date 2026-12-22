@@ -41,8 +41,8 @@ fun font_text_draw(
     r: !Rend,
     b: !Buf,
     length: Nat,
-    x: int,
-    y: int,
+    x: DrawPlace,
+    y: DrawPlace,
     color: uint
 ):<1> FontTextPixels
 (* Byte-indexed flags: 1 is an EGC boundary, 3 also permits a UAX #14 break. *)
@@ -52,11 +52,12 @@ fun font_text_wrap_metrics{k:int}(f: !Font, b: !Buf, length: int(k)):<1> WrapMet
 (* Transfer a measured cache plan, or shape once on a miss. Caller owns it. *)
 fun font_text_row_plan{l:nat}(f: !Font, b: !Buf, length: int(l)):<1> FontSpanRead
 fun font_text_paragraph_analysis{l:nat}(f: !Font, b: !Buf, length: int(l)):<1> NativeAnalysisRead
+(* The layout of the row [start, finish) of the paragraph; a range that is no window of it is refused. *)
 fun font_text_line_plan(
     f: !Font,
     paragraph: !NativeTextAnalysis,
-    start: int,
-    finish: int
+    start: ParagraphOffset,
+    finish: ParagraphOffset
 ):<1> FontSpanRead
 (* Pixel width of a drawn or measured text (or a direction code), at most the result's bound. Inactive and failed
    results are logged and read as 0. *)

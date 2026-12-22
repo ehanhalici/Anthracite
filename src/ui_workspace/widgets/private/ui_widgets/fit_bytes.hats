@@ -89,7 +89,7 @@ fn ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
     cw: int(cw),
     centered: Toggle,
     p: ptr,
-    n: Int,
+    n: Nat,
     col: uint
 ):<1> void = let
     val tw_n = font_width(f, r, p, n)
@@ -133,7 +133,7 @@ fn ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
     pad_r: UiPad,
     centered: Toggle,
     p: ptr,
-    n: Int,
+    n: Nat,
     col: uint
 ):<1> void =
     if bw > 0 then let

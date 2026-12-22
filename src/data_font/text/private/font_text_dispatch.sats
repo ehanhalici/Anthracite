@@ -19,7 +19,7 @@ datavtype FontTextSource =
       FontTextSourceReady of Buf
     | FontTextSourceRejected of ()
 
-(* The byte length of a raw text from outside, parsed once: usable means 0 <= size (a rejected length answers size 0). *)
+(* The byte length a slice is asked for with (font_draw_at), parsed once: usable means 0 <= size (a rejected length answers size 0). *)
 typedef FontTextRawLength = [v:bool][m:int | ~v || m >= 0] @{
     usable = bool(v),
     size = int(m)
@@ -32,8 +32,8 @@ fun font_text_draw_raw{n:nat}(
     r: !Rend,
     p: ptr,
     length: int(n),
-    x: int,
-    y: int,
+    x: DrawPlace,
+    y: DrawPlace,
     color: uint
 ):<1> FontTextPixels
 fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)):<1> FontTextPixels
@@ -51,8 +51,8 @@ fun font_text_draw_baseline(
 fun font_text_scaled_buffer(
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
+    x: DrawPlace,
+    y: DrawPlace,
     b: !Buf,
     n: Nat,
     color: uint,

@@ -128,8 +128,8 @@ end
 fun window_accept{f:int}(
     assets: !NativeTextAssets,
     text: string,
-    start: int,
-    finish: int,
+    start: ParagraphOffset,
+    finish: ParagraphOffset,
     first: int(f),
     base: int
 ): int = let
@@ -153,7 +153,11 @@ in
     errors
 end
 
-fun window_reject(parent: !NativeTextAnalysis, start: int, finish: int): int =
+fun window_reject(
+    parent: !NativeTextAnalysis,
+    start: ParagraphOffset,
+    finish: ParagraphOffset
+): int =
     case+ native_text_analysis_window(parent, start, finish) of
     | ~NativeAnalysisRejected(e) => 0
     | ~NativeAnalysisAccepted(window) => let
@@ -183,7 +187,12 @@ in
     errors
 end
 
-fun window_reject_text(assets: !NativeTextAssets, text: string, start: int, finish: int): int = let
+fun window_reject_text(
+    assets: !NativeTextAssets,
+    text: string,
+    start: ParagraphOffset,
+    finish: ParagraphOffset
+): int = let
     val source = bytes(text)
     val length = buf_len(source)
     val errors =

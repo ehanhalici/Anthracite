@@ -10,8 +10,8 @@ in
     0
 end
 
-(* The one place a raw text length from outside is parsed, once as a 32-bit int (negative is refused); the
-   font_draw and font_width faces use it. *)
+(* The one place the plain length of a slice is parsed, once as a 32-bit int (negative is refused):
+   font_draw_at uses it. *)
 implement font_text_raw_length(n) = let
     val k = int_of_llint(llint_of_any_int(n))
 in

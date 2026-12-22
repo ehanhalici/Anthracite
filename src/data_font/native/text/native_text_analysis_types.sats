@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/bidi/bidi_document.sats"
@@ -12,9 +13,14 @@ datatype NativeAnalysisFailure =
     | AnalysisBidi
     | AnalysisBreaks
 
+(* Where a row starts or ends from the start of its paragraph: the difference of two source offsets, so
+   it is negative for a row that does not belong to the paragraph. *)
+typedef ParagraphOffset = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
+
+(* The byte or scalar count of a refused text, or where a refused window starts. *)
 typedef NativeAnalysisError = @{
     reason = NativeAnalysisFailure,
-    detail = int
+    detail = [d:int | ~SZ_MAX <= d] int(d)
 }
 
 (* n scalars; the grapheme column holds n+1 flags (one per boundary, start and end included), so every boundary

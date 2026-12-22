@@ -1,6 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
-#include "foundation/saturating.hats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -30,21 +29,21 @@ fn shaped(
     f: !Font,
     assets: !NativeTextAssets,
     parent: !NativeTextAnalysis,
-    start: int,
-    finish: int,
+    start: ParagraphOffset,
+    finish: ParagraphOffset,
     options: FontSpanOptions
 ):<1> FontSpanRead =
     case+ native_text_analysis_window(parent, start, finish) of
     | ~NativeAnalysisRejected(error) => FontSpanRejected(SpanParagraph())
     | ~NativeAnalysisAccepted(window) =>
-        font_span_from_analysis(f, assets, window, saturating_diff(finish, start), options)
+        font_span_from_analysis(f, assets, window, finish - start, options)
 
 fn line{b:bool}(
     f: !Font,
     state: !option_vt(FontTextSession, b),
     parent: !NativeTextAnalysis,
-    start: int,
-    finish: int
+    start: ParagraphOffset,
+    finish: ParagraphOffset
 ):<1> FontSpanRead =
     case+ state of
     | None_vt() => FontSpanRejected(SpanContext())

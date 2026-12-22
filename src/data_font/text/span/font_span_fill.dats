@@ -94,7 +94,7 @@ fn failure_logged(
     f: !Font,
     item: NativeTextItem,
     code: ShapingFailureCode,
-    detail: int
+    detail: Nat
 ):<!wrt> void =
     font_report(
         f,

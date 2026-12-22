@@ -34,7 +34,7 @@ fun is_image_path(path: !Buf):<1> bool
    shell answers NeedNoteState(path, true) and image_by_state decides by the signature. *)
 fun image_by_name(path: !Buf):<1> Option_vt(bool)
 fun image_by_state(path: !Buf, s: NoteState):<1> bool
-fun draw_s(f: !Font, r: !Rend, x: DrawPlace, y: int, s: string, c: uint):<1> void
+fun draw_s(f: !Font, r: !Rend, x: DrawPlace, y: DrawPlace, s: string, c: uint):<1> void
 fun join2(a: !Buf, b: !Buf):<1> Buf
 (* A buffer for a bytes, b bytes and spare more: the sum of two sizes fits an int; past SZ_MAX
    buf_make ends the process whether the spare is added or not, so it is added below it only. *)

@@ -189,31 +189,26 @@ in
     NativeAnalysisAccepted(NativeTextAnalysis(text, bidi, scripts, breaks, flags, source_length))
 end
 
-fn window_rejected(start: int):<> NativeAnalysisRead =
+fn window_rejected(start: ParagraphOffset):<> NativeAnalysisRead =
     NativeAnalysisRejected(@{reason = AnalysisSpan(), detail = start})
 
-(* The module's gate for the plain source range: parsed once, then 0 <= start <= finish are the two
-   comparisons that follow (the others are window_valid). *)
-implement native_text_analysis_window(a, start, finish) = let
-    val s = airlock_int(start)
-    val e = airlock_int(finish)
-in
-    if s < 0 then
+(* 0 <= start <= finish are the two comparisons here, the rest of a window is window_valid. *)
+implement native_text_analysis_window(a, start, finish) =
+    if start < 0 then
         window_rejected(start)
-    else if e < s then
+    else if finish < start then
         window_rejected(start)
     else let
         val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
         val count = scalar_count(text)
-        val first = scalar_bound(text, s, 0, count)
-        val last = scalar_bound(text, e, first, count)
+        val first = scalar_bound(text, start, 0, count)
+        val last = scalar_bound(text, finish, first, count)
     in
-        if window_valid(a, s, e, first, last) then
-            make_window(a, first, e - s, last - first)
+        if window_valid(a, start, finish, first, last) then
+            make_window(a, first, finish - start, last - first)
         else
             window_rejected(start)
     end
-end
 
 fn buffer_bytes_n{n:nat}(buffer: !BufN(n)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
