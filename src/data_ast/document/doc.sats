@@ -723,5 +723,3 @@ typedef DocSelftest = @{
 (* The pure part: the shell prints its lines and adds the note save checks
    (core_runtime/selftest.dats). *)
 fun doc_selftest():<1> DocSelftest
-(* The fold structure of a note the shell read (src/main.dats --fold-dump), printed. *)
-fun doc_fold_dump(path: string, note: NoteText):<1> void
