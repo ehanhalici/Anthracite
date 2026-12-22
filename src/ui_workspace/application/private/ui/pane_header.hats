@@ -875,7 +875,7 @@ in
     tree_view_index_of_source_m(k, k, s, wanted_src)
 end
 
-fun tree_reveal_focus_row(s: &App_record >> _, src_row: MetaRow): void =
+fun tree_reveal_focus_row(s: &App_record >> _, src_row: TreeSource): void =
     if ilt(src_row, 0) then
         ()
     else let
@@ -1012,9 +1012,9 @@ fun nav_open(
 (* The tab a pane shows; without a split the left one's stands for both. *)
 fun pane_tab_ix(s: &App_record, pane: int): TabIx =
     if ieq(pane, 1) andalso is_on(s.split) then
-        tab_ix(s.righti)
+        s.righti
     else
-        tab_ix(s.active)
+        s.active
 
 fun tabs_nav_step(
     pf: !Ingress | s: &App_record >> _,

@@ -97,7 +97,7 @@ fun hit_root_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     mv: MenuVariantOf(n),
     my: PxSum,
     i: int(i),
-    y: int
+    y: PxSum
 ):<1> MenuRowHit(n) =
     if rem = 0 then
         ~1
@@ -115,7 +115,7 @@ fun hit_sub_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     sub: SubmenuOf(n),
     sy: PxSum,
     i: int(i),
-    y: int
+    y: PxSum
 ):<1> MenuRowHit(n) =
     if rem = 0 then
         ~1

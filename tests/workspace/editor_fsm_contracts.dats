@@ -12,11 +12,7 @@ staload "ui_workspace/state/editor_fsm.sats"
 
 macdef STATE_COUNT = 6
 macdef ACTION_COUNT = 11
-macdef PAYLOAD_ANCHOR = 3
-macdef PAYLOAD_FOCUS = 7
-macdef UPDATED_FOCUS = 9
 macdef MATRIX_REPETITIONS = 128
-macdef PAYLOAD_BOUNDARY_COUNT = 4
 macdef MODAL_PAYLOAD_COUNT = 4
 macdef MODAL_KIND_COUNT = 2
 
@@ -26,13 +22,13 @@ fun state_of(i: int): EditorState =
     else if ieq(i, 1) then
         StateTyping()
     else if ieq(i, 2) then
-        StateSelecting(PAYLOAD_ANCHOR, PAYLOAD_FOCUS)
+        StateSelecting()
     else if ieq(i, 3) then
         StatePrompt(PromptNewFile())
     else if ieq(i, 4) then
         StateMenu(MenuText())
     else
-        StateSplitDrag(PAYLOAD_ANCHOR)
+        StateSplitDrag()
 
 fun state_code(s: EditorState): int =
     case+ s.kind of
@@ -57,11 +53,11 @@ fun action_of(i: int): EditorAction =
     else if ieq(i, 5) then
         ActDismissMenu()
     else if ieq(i, 6) then
-        ActStartSelect(PAYLOAD_ANCHOR, PAYLOAD_FOCUS)
+        ActStartSelect()
     else if ieq(i, 7) then
-        ActUpdateSelect(UPDATED_FOCUS)
+        ActUpdateSelect()
     else if ieq(i, 8) then
-        ActStartSplitDrag(PAYLOAD_ANCHOR)
+        ActStartSplitDrag()
     else if ieq(i, 9) then
         ActEndSplitDrag()
     else
@@ -110,20 +106,12 @@ fun expected_name(code: int): string =
     else
         "SPLIT_DRAG"
 
-fun payload_ok(s: EditorState, action: int): bool =
+fun payload_ok(s: EditorState): bool =
     case+ s.kind of
-    | EditorSelecting() =>
-        ieq(s.anchor, PAYLOAD_ANCHOR)
-            andalso ieq(
-                s.focus,
-                if ieq(action, 7) then
-                    UPDATED_FOCUS
-                else
-                    PAYLOAD_FOCUS
-            )
+    | EditorSelecting() => true
     | EditorPrompt() => prompt_ok(s.prompt)
     | EditorMenu() => menu_ok(s.menu)
-    | EditorSplitDrag() => ieq(s.splitPosition, PAYLOAD_ANCHOR)
+    | EditorSplitDrag() => true
     | EditorIdle() => true
     | EditorTyping() => true
 
@@ -136,7 +124,7 @@ fun check_transition(state: int, action: int): Nat = let
         editor_fsm_is_editing(next) = (ieq(code, 1) orelse ieq(code, 2))
             andalso editor_fsm_is_modal(next) = (ieq(code, 3) orelse ieq(code, 4))
 in
-    test_miss(ieq(code, expected) andalso named andalso payload_ok(next, action) andalso flags)
+    test_miss(ieq(code, expected) andalso named andalso payload_ok(next) andalso flags)
 end
 
 fun transitions{n:nat} .<n>. (remaining: int(n), index: int, acc: Nat): Nat =
@@ -161,45 +149,6 @@ fun check_modal_variants(): Nat = let
 in
     test_miss(menus andalso prompts)
 end
-
-fun boundary_value(index: int): int =
-    if ieq(index, 0) then
-        (~2147483647 - 1)
-    else if ieq(index, 1) then
-        ~1
-    else if ieq(index, 2) then
-        0
-    else
-        2147483647
-
-fun check_payload_boundary(index: int): Nat = let
-    val anchor = boundary_value(index % PAYLOAD_BOUNDARY_COUNT)
-    val focus = boundary_value((index / PAYLOAD_BOUNDARY_COUNT) % PAYLOAD_BOUNDARY_COUNT)
-    val updated = boundary_value(index / (PAYLOAD_BOUNDARY_COUNT * PAYLOAD_BOUNDARY_COUNT))
-    val selection = editor_fsm_step(StateIdle(), ActStartSelect(anchor, focus))
-    val unchanged = editor_fsm_step(selection, ActNone())
-    val next = editor_fsm_step(unchanged, ActUpdateSelect(updated))
-    val drag = editor_fsm_step(StateTyping(), ActStartSplitDrag(anchor))
-    val split = editor_fsm_step(StateIdle(), ActStartSplitDrag(anchor))
-    val ignored = editor_fsm_step(split, ActUpdateSelect(focus))
-    val ok =
-        ieq(state_code(selection), 2)
-            andalso ieq(unchanged.anchor, anchor)
-            andalso ieq(unchanged.focus, focus)
-            andalso ieq(next.anchor, anchor)
-            andalso ieq(next.focus, updated)
-            andalso ieq(state_code(drag), 1)
-            andalso ieq(state_code(ignored), 5)
-            andalso ieq(ignored.splitPosition, anchor)
-in
-    test_miss(ok)
-end
-
-fun payload_boundaries{n:nat} .<n>. (left: int(n), index: int, acc: Nat): Nat =
-    if left = 0 then
-        acc
-    else
-        payload_boundaries(left - 1, index + 1, acc + check_payload_boundary(index))
 
 fun transitions_checked(count: int): Nat = let
     val n = airlock_int(count)
@@ -278,22 +227,15 @@ fun modal_payloads{n:nat} .<n>. (left: int(n), index: int, acc: Nat): Nat =
 implement main0() = let
     val before = mem_live()
     val cases = STATE_COUNT * ACTION_COUNT
-    val boundaries = PAYLOAD_BOUNDARY_COUNT * (PAYLOAD_BOUNDARY_COUNT * PAYLOAD_BOUNDARY_COUNT)
     val modal = MODAL_KIND_COUNT * (MODAL_PAYLOAD_COUNT * ACTION_COUNT)
     val matrix: Nat = repeated_matrix(MATRIX_REPETITIONS, cases, 0)
-    val bounded =
-        (let
-            val n = airlock_int(boundaries)
-        in
-            if n >= 0 then payload_boundaries(n, 0, 0) else 1
-        end): Nat
     val modals =
         (let
             val n = airlock_int(modal)
         in
             if n >= 0 then modal_payloads(n, 0, 0) else 1
         end): Nat
-    val errors: Nat = matrix + bounded + modals + check_modal_variants()
+    val errors: Nat = matrix + modals + check_modal_variants()
     val leak = test_miss(ieq(before, mem_live()))
     val total: Nat = errors + leak
     val () = println!(
@@ -301,8 +243,6 @@ implement main0() = let
         cases,
         " repetitions=",
         MATRIX_REPETITIONS,
-        " payload_boundaries=",
-        boundaries,
         " modal_transitions=",
         modal,
         " errors=",

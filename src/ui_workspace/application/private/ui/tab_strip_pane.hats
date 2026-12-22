@@ -10,17 +10,11 @@ typedef StripMid = [m:nat | m <= 2 * PX_MAX] int(m)
 fun mode_btn_left(w: PxPos, modew: PxSumNat): [x:int | ~PX_SUM_MAX - 10 <= x; x <= PX_MAX] int(x) =
     arith_sub(w, arith_add(modew, 10))
 
-(* A pane's number: 0 the left or only one, 1 the right one. *)
-typedef PaneIx = natLte(1)
-
 (* The pane whose tabs a strip shows, or ~1 for a strip of every tab. *)
 typedef PaneFilter = [p:int | ~1 <= p; p <= 1] int(p)
 
 (* The number of open tabs. *)
 typedef TabCount = natLte(TABS_MAX)
-
-(* The pane a stored pane byte names. *)
-fun pane_ix(code: int): PaneIx = if ieq(code, 1) then 1 else 0
 
 fun strip_left(s: &App_record, mid: StripMid, pane: PaneIx): TabStripX =
     if is_on(s.split) andalso ieq(pane, 1) then
@@ -107,12 +101,12 @@ fun pane_strip(
     val avail = strip_avail(s, w, mid, x, pane)
 in
     if is_on(s.split) then let
-        val act = tab_ix(if ieq(pane, 1) then s.righti else s.active)
+        val act = (if ieq(pane, 1) then s.righti else s.active): TabIx
         val @(count, place) = pane_place(s.tab_pane, total, pane, act)
     in
         @(@{x = x, avail = avail, count = count}, place)
     end else let
-        val act = tab_ix(pane_of(s.focus, s.active, s.righti))
+        val act = pane_of(s.focus, s.active, s.righti)
         val place = (if act < total then act else arith_neg(1)): [p:int | p >= ~1] int(p)
     in
         @(@{x = x, avail = avail, count = total}, place)

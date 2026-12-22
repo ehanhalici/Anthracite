@@ -124,18 +124,15 @@ fun merge_apply_at{k,i:nat} .<k>. (
             ()
         end
 
-fun merge_apply_tabs(pf: !Ingress | ts: Tabs, idx: int, result: !Buf): Tabs = let
-    val i = tab_ix(idx)
-in
-    if i < 0 then
+fun merge_apply_tabs(pf: !Ingress | ts: Tabs, idx: TabIx, result: !Buf): Tabs =
+    if idx < 0 then
         ts
     else let
         var cells = ts
-        val () = merge_apply_at(pf | cells, i, result)
+        val () = merge_apply_at(pf | cells, idx, result)
     in
         cells
     end
-end
 
 fun merge_tab_postpone{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): void =
     case+ ts of
@@ -264,13 +261,12 @@ fun merge_apply_clean(s: &App_record >> _): void =
         in
         end
 
-fun merge_scroll_by(s: &App_record >> _, delta: int): void =
+fun merge_scroll_by(s: &App_record >> _, delta: Px): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, _) => let
             (* clamp: scrolling above the top stops there; the drawing bounds the end *)
-            val () =
-                scroll := max(0, docpx_offset(llint_of_int(scroll) + llint_of_any_int(delta), 0LL))
+            val () = scroll := max(0, docpx_offset(llint_of_int(scroll) + llint_of_int(delta), 0LL))
             prval () = fold@(s.merge)
         in
         end
@@ -287,9 +283,9 @@ fun merge_side_hit(
     kind: ChunkKind,
     c: [c:nat | c <= MERGE_CHUNKS] int(c),
     side: MergeSide,
-    y0: int,
-    x: int,
-    y: int
+    y0: WindowY,
+    x: Px,
+    y: Px
 ): MergeHit = let
     val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
 in
@@ -310,8 +306,8 @@ fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     rows: &Buf >> _,
     c: int(c),
     scroll: WindowH,
-    x: int,
-    y: int
+    x: Px,
+    y: Px
 ): MergeHit =
     if left = 0 then
         @{chunk = ~1, side = MergeBase, take = false}
@@ -330,7 +326,7 @@ fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
             merge_hit_chunks(left - 1, g, m, rows, arith_add(c, 1), scroll, x, y)
     end
 
-fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
+fun merge_hit(g: MergeGeo, s: &App_record >> _, x: Px, y: Px): MergeHit =
     case+ s.merge of
     | MergeClosed() => @{chunk = ~1, side = MergeBase, take = false}
     | @MergeShown(_, m, scroll, rows, _, _) => let

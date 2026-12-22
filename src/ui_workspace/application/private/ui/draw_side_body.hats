@@ -235,20 +235,13 @@ end
 fun report_tab_jump(j: TabJump): void =
     case+ j of
     | ~TabJumpDone() => ()
-    | ~TabJumpNegative(line, col, mlen) => println!(
-            "event=tab_jump status=rejected reason=negative_argument line=",
-            line,
-            " col=",
-            col,
-            " mlen=",
-            mlen
-        )
     | ~TabJumpNoLines() => println!("event=tab_jump status=rejected reason=document_without_lines")
     | ~TabJumpLineEndBeforeStart(line) =>
         println!("event=tab_jump status=rejected reason=line_end_before_start line=", line)
 
-fun apply_jump_if(ts: Tabs, act: TabIx, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
-    if ige(jline, 0) then let
+(* jline: ~1 when no jump waits. *)
+fun apply_jump_if(ts: Tabs, act: TabIx, jline: TabIx, jcol: Nat, jlen: Nat, now: Instant): Tabs =
+    if jline >= 0 then let
         val () = report_tab_jump(tabs_jump_span(ts, act, jline, jcol, jlen, now))
     in
         ts
@@ -335,20 +328,11 @@ fun choose_tabrow(
     st_r: TabStrip
 ): Tabs =
     if is_on(s.split) then let
-        val ts_l = draw_pane_strip(f, r, ts, s, st_l, s.strip_l, tab_ix(s.active), 0)
+        val ts_l = draw_pane_strip(f, r, ts, s, st_l, s.strip_l, s.active, 0)
     in
-        draw_pane_strip(f, r, ts_l, s, st_r, s.strip_r, tab_ix(s.righti), 1)
+        draw_pane_strip(f, r, ts_l, s, st_r, s.strip_r, s.righti, 1)
     end else
-        draw_pane_strip(
-            f,
-            r,
-            ts,
-            s,
-            st_l,
-            s.strip_l,
-            tab_ix(pane_of(s.focus, s.active, s.righti)),
-            ~1
-        )
+        draw_pane_strip(f, r, ts, s, st_l, s.strip_l, pane_of(s.focus, s.active, s.righti), ~1)
 
 fun draw_pane_scroll_hover(s: &App_record, ox: PxSumNat, pw: Px): bool =
     ige(s.hoverx, arith_sub(arith_add(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
@@ -372,7 +356,7 @@ fun draw_editor_right_pane(
 ): Tabs =
     if is_on(s.split) then let
         val () = font_set_px(f, s.fontpx)
-        val shown = tab_ix(s.righti)
+        val shown = s.righti
         val () = draw_pane_header(f, r, s, ts, mid, rw, shown, s.focus)
         val () = font_set_px(f, s.doc_fontpx)
         val doc_lh = font_line_h(f)
@@ -420,7 +404,7 @@ fun draw_editor_left_pane(
 ): Tabs = let
     val active_left = toggle_of(not(is_on(s.split)) orelse is_off(s.focus))
     val () = font_set_px(f, s.fontpx)
-    val shown = tab_ix(s.active)
+    val shown = s.active
     val () = draw_pane_header(f, r, s, ts2, ox, half, shown, active_left)
     val () = font_set_px(f, s.doc_fontpx)
     val doc_lh = font_line_h(f)
@@ -458,14 +442,15 @@ in
     ts3
 end
 
-fun search_jump_match_len(s: &App_record): int = let
-    val r = tab_ix(s.selected_search_row)
+fun search_jump_match_len(s: &App_record): Nat = let
+    val r = s.selected_search_row
 in
     if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
         (* a row the table does not hold has no match: its words read as 0 *)
         val q = meta_words(s.hmeta, r)
+        val length = q.w3
     in
-        q.w3
+        if length >= 0 then length else 0
     end else
         0
 end
@@ -478,7 +463,7 @@ fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
             0
     val ts = apply_jump_if(
         ts0,
-        tab_ix(pane_of(s.focus, s.active, s.righti)),
+        pane_of(s.focus, s.active, s.righti),
         s.jump_line,
         s.jump_col,
         mlen,
@@ -495,7 +480,7 @@ fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
                     0
             );
             s.jump_line := ~1;
-            s.jump_col := ~1
+            s.jump_col := 0
         ) else
             ()
 in
@@ -528,7 +513,7 @@ fun draw_editor_panes(
                 s.active
         ) else
             ~1
-    val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), tab_ix(c_idx))
+    val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), c_idx)
     val @(st_l, st_r) = tab_strips_settle(s, w, mid, total)
     val ts2 = choose_tabrow(f, r, ts, s, st_l, st_r)
     val ts3 = draw_editor_left_pane(f, r, s, ts2, ox, half, h)

@@ -16,7 +16,7 @@ fun app_tabs_put(r: TabsPut): Tabs =
 (* A note for a tab at idx: loaded, its load logged, then put in the list. A note that is there
    but was not loaded is reported (doc_load) and opens nothing, so an empty document is never
    saved over it; a missing note opens an empty document for the new file. *)
-fun app_tabs_open_note(ts: Tabs, idx: int, path: Buf, r: NoteRead): Tabs = let
+fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): Tabs = let
     var doc: Doc = doc_open()
     val load = doc_load_read(doc, buffer_c_string(path), r)
     val () =
@@ -30,7 +30,7 @@ fun app_tabs_open_note(ts: Tabs, idx: int, path: Buf, r: NoteRead): Tabs = let
         )
     val dd = doc
 in
-    app_tabs_put(tabs_open_loaded(ts, tab_ix(idx), path, dd, load))
+    app_tabs_put(tabs_open_loaded(ts, idx, path, dd, load))
 end
 
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
@@ -45,7 +45,7 @@ fun app_is_image(pf: !Ingress | path: !Buf): bool =
 (* The open loop: the index of TabOpen(s) falls with each request. *)
 fun app_tab_open_run{s:nat} .<s>. (
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     path: Buf,
     step: TabOpen(s),
     kept: &ClosedDocs >> _
@@ -54,7 +54,7 @@ fun app_tab_open_run{s:nat} .<s>. (
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
                 ts,
-                tab_ix(idx),
+                idx,
                 path,
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
@@ -73,7 +73,7 @@ fun app_tab_open_run{s:nat} .<s>. (
    closed documents lends one when its file is unchanged. *)
 fun app_tabs_open_at_kept(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     path: Buf,
     kept: &ClosedDocs >> _
 ): Tabs = let
@@ -86,7 +86,7 @@ fun app_tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> 
     app_tabs_open_at_kept(pf | ts, ~1, path, kept)
 
 (* An open that reuses no kept document. *)
-fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: int, path: Buf): Tabs = let
+fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: TabIx, path: Buf): Tabs = let
     var none = closed_docs_make(Off)
     val r = app_tabs_open_at_kept(pf | ts, idx, path, none)
     val () = closed_docs_free(none)
@@ -342,24 +342,21 @@ fun note_write_at{k,i:nat} .<k>. (
 (* A negative index names no tab: nothing is written. *)
 fun note_write_ix{k:nat}(
     pf: !Ingress | ts: !TabList(k),
-    idx: int,
+    idx: TabIx,
     n: Need(nk_write),
     mode: NoteWrite
-): bool = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        note_write_at(pf | ts, i, n, mode)
+): bool =
+    if idx >= 0 then
+        note_write_at(pf | ts, idx, n, mode)
     else let
         val () = need_free(n)
     in
         false
     end
-end
 
 fun app_note_write(
     pf: !Ingress | ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     n: Need(nk_write),
     mode: NoteWrite
 ): bool = let
@@ -384,7 +381,7 @@ fun save_run_write(run: SaveRun, all: Toggle): NoteWrite =
 
 fun app_tab_save_run(
     pf: !Ingress | ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     step: TabSave,
     all: Toggle,
     run: SaveRun
@@ -399,8 +396,8 @@ fun app_tab_save_run(
             val a = ingress_answer(pf | n)
             val next = (
                 case+ run of
-                | RunFlush() => tabs_flush_checked(ts, tab_ix(idx), all, a)
-                | RunSave() => tabs_save_checked(ts, tab_ix(idx), a)
+                | RunFlush() => tabs_flush_checked(ts, idx, all, a)
+                | RunSave() => tabs_save_checked(ts, idx, a)
             ): TabSave
         in
             case+ next of
@@ -420,8 +417,8 @@ fun app_tab_save_run(
         end
 
 (* The physical save of tab idx (the note written, its unsaved copy removed). *)
-fun app_tab_save(pf: !Ingress | ts: !Tabs, idx: int): TabSaved =
-    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, tab_ix(idx)), Off, RunSave)
+fun app_tab_save(pf: !Ingress | ts: !Tabs, idx: TabIx): TabSaved =
+    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, idx), Off, RunSave)
 
 fun note_edited_at{k,i:nat} .<k>. (
     pf: !Ingress | ts: !TabList(k),
@@ -437,14 +434,11 @@ fun note_edited_at{k,i:nat} .<k>. (
             note_edited_at(pf | rest, arith_sub(idx, 1), now)
 
 (* Every change of a tab's text goes through here; a negative index names no tab. *)
-fun app_tabs_sync(pf: !Ingress | ts: !Tabs, idx: int): void = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then
-        note_edited_at(pf | ts, k, ingress_now(pf | ))
+fun app_tabs_sync(pf: !Ingress | ts: !Tabs, idx: TabIx): void =
+    if idx >= 0 then
+        note_edited_at(pf | ts, idx, ingress_now(pf | ))
     else
         ()
-end
 
 (* Every freshly loaded tab is looked at once (a restored session, a note just opened): one
    with an unsaved copy has unwritten edits again. *)
@@ -533,7 +527,7 @@ stadef NAME_TRIES_MAX = 1000
 macdef UNTITLED_NAME_TRIES = 1000
 
 (* base, mark, " i" past the first, ".md": the i-th file name tried. *)
-fun numbered_path(base: !Buf, mark: string, i: int, out: &Buf >> _): void = let
+fun numbered_path(base: !Buf, mark: string, i: Nat, out: &Buf >> _): void = let
     val () = buffer_clear(out)
     val () = buffer_append_all(out, base)
     val () = buffer_append_string(out, mark)
@@ -629,14 +623,11 @@ fun name_untitled_at{k,i:nat} .<k>. (
         end
 
 (* Names tab idx when it is untitled and holds text (blank: also when it is empty). *)
-fun app_name_untitled(pf: !Ingress | ts: !Tabs, idx: int, vault: !Buf, blank: bool): void = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then
-        name_untitled_at(pf | ts, k, vault, blank)
+fun app_name_untitled(pf: !Ingress | ts: !Tabs, idx: TabIx, vault: !Buf, blank: bool): void =
+    if idx >= 0 then
+        name_untitled_at(pf | ts, idx, vault, blank)
     else
         ()
-end
 
 fun name_untitled_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
@@ -828,15 +819,15 @@ in
     tabs_drop_saved(ts, i, toggle_of(r.saved))
 end
 
-fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs = let
+fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: TabIx, kept: &ClosedDocs >> _): Tabs = let
     val r = app_tab_save(pf | ts, i)
     val stamp = (
-        case+ tabs_keep_plan(ts, tab_ix(i), r.saved, r.image, kept) of
+        case+ tabs_keep_plan(ts, i, r.saved, r.image, kept) of
         | ~None_vt() => None_vt()
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
 in
-    tabs_drop_kept_saved(ts, tab_ix(i), toggle_of(r.saved), kept, stamp)
+    tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp)
 end
 
 fun app_tabs_flush_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (

@@ -207,23 +207,6 @@ fun chevron_left_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<
     end else
         ()
 
-fun arrow_up_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    sz: int(s),
-    col: uint,
-    n: int(n),
-    m: int(m)
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val () = rect_at(r, x, y, i, sz - i, sz - i - i, 1, col)
-    in
-        arrow_up_m(r, x, y, sz, col, n, m - 1)
-    end else
-        ()
-
 (* The half-size count is the number of strokes. *)
 fn draw_arrow_right(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
@@ -250,12 +233,6 @@ in
         chevron_left_m(r, x, y, sz, col, n, n)
     else
         arrow_left_m(r, x, y, sz, col, n, n)
-end
-
-fn draw_arrow_up(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
-    val n = sz / 2
-in
-    arrow_up_m(r, x, y, sz, col, n, n)
 end
 
 fn draw_check(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
@@ -293,14 +270,6 @@ fn draw_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void =
     val () = rend_rect(r, x, y, sz / 2, 2, col)
     val () = rect_at(r, x, y, 0, 2, sz, sz - 2, col)
     val () = rect_at(r, x, y, 2, 4, sz - 4, sz - 6, col_bg())
-in
-end
-
-fn draw_file_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
-    val () = rect_at(r, x, y, 1, 0, sz - 2, sz, col)
-    val () = rect_at(r, x, y, 3, 3, sz - 6, 1, col_bg())
-    val () = rect_at(r, x, y, 3, 6, sz - 6, 1, col_bg())
-    val () = rect_at(r, x, y, 3, 9, sz - 6, 1, col_bg())
 in
 end
 
@@ -358,20 +327,6 @@ fn draw_settings_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void
     val () = rect_at(r, x, y, sz - 5, mid - 1, 2, 3, col)
     val () = rect_at(r, x, y, 0, sz - 3, sz, 1, col)
     val () = rect_at(r, x, y, 2, sz - 4, 2, 3, col)
-in
-end
-
-fn draw_plus_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
-    val mid = sz / 2
-    val () = rect_at(r, x, y, mid, 0, 1, sz, col)
-    val () = rect_at(r, x, y, 0, mid, sz, 1, col)
-in
-end
-
-fn draw_split_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
-    val tr = col_clear()
-    val () = rend_rrect_ex(r, x, y, sz, sz, 2, 2, 2, 2, tr, tr, 1, col, 1)
-    val () = rect_at(r, x, y, sz / 2, 1, 1, sz - 2, col)
 in
 end
 
@@ -459,16 +414,11 @@ implement ui_draw_icon(f, r, icon, x, y, sz, col) =
     | UI_ICON_RIGHT_ARROW() => draw_arrow_right(r, x, y, sz, col)
     | UI_ICON_DOWN_ARROW() => draw_arrow_down(r, x, y, sz, col)
     | UI_ICON_LEFT_ARROW() => draw_arrow_left(r, x, y, sz, col)
-    | UI_ICON_UP_ARROW() => draw_arrow_up(r, x, y, sz, col)
     | UI_ICON_CHECK() => draw_check(r, x, y, sz, col)
-    | UI_ICON_CHECK_EMPTY() => ui_draw_border(r, x, y, sz, sz, 1, col)
     | UI_ICON_CLOSE() => draw_close_icon(r, x, y, sz, col)
     | UI_ICON_FOLDER() => draw_folder_icon(r, x, y, sz, col)
-    | UI_ICON_FILE() => draw_file_icon(r, x, y, sz, col)
     | UI_ICON_SEARCH() => draw_search_icon(r, x, y, sz, col)
     | UI_ICON_SETTINGS() => draw_settings_icon(r, x, y, sz, col)
-    | UI_ICON_PLUS() => draw_plus_icon(r, x, y, sz, col)
-    | UI_ICON_SPLIT() => draw_split_icon(r, x, y, sz, col)
     | UI_ICON_SIDEBAR() => draw_sidebar_icon(r, x, y, sz, col)
     | UI_ICON_EDIT() => draw_edit_icon(r, x, y, sz, col)
     | UI_ICON_EYE() => draw_eye_icon(r, x, y, sz, col)
@@ -483,16 +433,11 @@ fn icon_is_shown(icon: UiIcon):<> bool =
     | UI_ICON_RIGHT_ARROW() => true
     | UI_ICON_DOWN_ARROW() => true
     | UI_ICON_LEFT_ARROW() => true
-    | UI_ICON_UP_ARROW() => true
     | UI_ICON_CHECK() => true
-    | UI_ICON_CHECK_EMPTY() => true
     | UI_ICON_CLOSE() => true
     | UI_ICON_FOLDER() => true
-    | UI_ICON_FILE() => true
     | UI_ICON_SEARCH() => true
     | UI_ICON_SETTINGS() => true
-    | UI_ICON_PLUS() => true
-    | UI_ICON_SPLIT() => true
     | UI_ICON_SIDEBAR() => true
     | UI_ICON_EDIT() => true
     | UI_ICON_EYE() => true

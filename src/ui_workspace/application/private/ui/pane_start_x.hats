@@ -104,7 +104,7 @@ fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w:
     else let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
-        val p0 = pane_ix(tab_pane_at(s.tab_pane, s.dragi))
+        val p0 = tab_pane_at(s.tab_pane, s.dragi)
         val want_p =
             if is_on(s.split) then
                 (if ige(x, mid) then 1 else 0)
@@ -117,7 +117,7 @@ fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w:
                 transfer_dragged_tab_pane(s, want_p)
             else
                 ()
-        val p = pane_ix(tab_pane_at(s.tab_pane, s.dragi))
+        val p = tab_pane_at(s.tab_pane, s.dragi)
         val flt = (if is_on(s.split) then p else ~1): PaneFilter
         val total = tabs_len(s.tabs)
         val @(st, _) = pane_strip(s, w, mid, p, total)
@@ -125,15 +125,18 @@ fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w:
         val hit_t = tab_find_at_run(s.tabs, run, x, flt, s.tab_pane)
         (* past the last tab (or on the forward arrow) the tab goes last; on the back arrow it
            stays *)
-        val tgt =
+        val tgt = (
             if ige(hit_t, 0) then
                 hit_t
             else if ige(x, run.left) then
                 tab_pane_find_last(s.tab_pane, p)
             else
                 ~1
+        ): TabIx
     in
-        if ige(tgt, 0) andalso ine(tgt, s.dragi) then
+        if tgt < 0 then
+            ()
+        else if ine(tgt, s.dragi) then
             app_reorder_tab(pf | s, s.dragi, tgt)
         else
             ()
@@ -157,7 +160,7 @@ fun motion_editor_drag(
         else
             sidew
     ): PxSumNat
-    val idx = tab_ix(pane_of(s.focus, s.active, s.righti))
+    val idx = pane_of(s.focus, s.active, s.righti)
     val lh = font_line_h(f)
     val doc_top = doc_top_y_of(s)
     val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
@@ -462,7 +465,7 @@ fun apply_tab_drop(
 fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px, y: Px): void = let
     val sidew = side_open_w(s)
     val mid = pane_mid(sidew, w)
-    val ti = tab_ix(s.dragi)
+    val ti = s.dragi
     val n = tabs_len(s.tabs)
     val drop_x = if ige(x, 0) then x else s.hoverx
     val drop_y = if ige(y, 0) then y else s.hovery
@@ -568,7 +571,7 @@ fun move_dragged_file_to_dir(pf: !Ingress | s: &App_record >> _, dstp: !Buf): vo
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
     var name = buf_make(MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES)
     var final = buf_make(MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, tab_ix(s.dragi), srcp)
+    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
     val () = base_name(srcp, name)
     val () = child_path(dstp, name, final)
     val () = try_finish_move(pf | s, dstp, srcp, final)
@@ -580,7 +583,7 @@ end
 
 fun open_dropped_file_in_pane(pf: !Ingress | s: &App_record >> _, target_pane: PaneIx): void = let
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, tab_ix(s.dragi), srcp)
+    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
     val ex = tabs_find_path(s.tabs, srcp)
 in
     if ige(ex, 0) then (
@@ -628,7 +631,7 @@ fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos, w: Px
         val mid = pane_mid(sidew, w)
     in
         if ige(x, sidew) then (
-            if is_dir_mark(meta_dir(s.tmeta, tab_ix(s.dragi)), DirNo) then
+            if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then
                 open_dropped_file_in_pane(
                     pf | s,
                     if is_on(s.split) andalso ige(x, mid) then
@@ -661,7 +664,7 @@ fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos): void = 
     val () = s.click_ctrl := Off
 in
     if clicked_no_drag andalso can_nav then let
-        val idx = tab_ix(pane_of(s.focus, s.active, s.righti))
+        val idx = pane_of(s.focus, s.active, s.righti)
         val origin_pane =
             if is_on(s.split) andalso is_on(s.focus) then
                 1
@@ -680,7 +683,7 @@ in
         val () = s.tabs := ts2
         val () = tabs_free(ph)
         val cur_len = tabs_len(s.tabs)
-        val target = tab_ix(target_act)
+        val target = target_act
         val () =
             if ige(target, 0) then (
                 s.editor_focused := Off;

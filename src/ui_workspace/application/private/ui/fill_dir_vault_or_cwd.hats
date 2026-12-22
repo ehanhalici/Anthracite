@@ -12,7 +12,7 @@ fun fill_dir(
     cur: !Buf,
     vault: !Buf,
     use_dir: Toggle,
-    sel: int
+    sel: TreeSource
 ): void =
     if is_on(use_dir) andalso igt(buf_len(cur), 0) then let
         val n = buf_len(cur)
@@ -23,13 +23,13 @@ fun fill_dir(
     else
         fill_dir_vault_or_cwd(pf | dir, vault)
 
-fun copy_if(ts: !Tabs, idx: int, clip: &Buf >> _, go: Toggle): void =
+fun copy_if(ts: !Tabs, idx: TabIx, clip: &Buf >> _, go: Toggle): void =
     if is_on(go) then
-        tabs_copy(ts, tab_ix(idx), clip)
+        tabs_copy(ts, idx, clip)
     else
         buffer_preserve(clip)
 
-fun drop_if(pf: !Ingress | ts: Tabs, ti: int, go: Toggle, kept: &ClosedDocs >> _): Tabs =
+fun drop_if(pf: !Ingress | ts: Tabs, ti: TabIx, go: Toggle, kept: &ClosedDocs >> _): Tabs =
     if is_on(go) then
         app_tabs_drop_kept(pf | ts, ti, kept)
     else
@@ -47,21 +47,25 @@ fun click_go(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    idx: int,
-    x: int,
-    y: int,
+    idx: TabIx,
+    x: Px,
+    y: Px,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hiti: &int >> _,
+    hiti: &TabIx >> _,
     go: Toggle
 ): Tabs =
-    if is_on(go) then
-        tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti)
-    else let
+    if is_on(go) then let
+        var node: int = hiti
+        val ts2 = tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, node)
+        val () = hiti := tab_ix(node)
+    in
+        ts2
+    end else let
         val () = buffer_preserve(scratch)
     in
         ts
@@ -90,7 +94,7 @@ fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =
 
 fun fill_node_path{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
-    ni: int,
+    ni: TabIx,
     vault: !Buf,
     dst: &Buf >> _
 ): void = let
@@ -106,7 +110,7 @@ end
 
 fun copy_node_here{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
-    ni: int,
+    ni: TabIx,
     vault: !Buf,
     clip: &Buf >> _
 ): void = let
@@ -119,8 +123,8 @@ end
 
 fun copy_node_file_walk{n,i:nat | n + i <= TABS_MAX} .<n>. (
     pf: !Ingress | ts: !TabList(n),
-    idx: int,
-    ni: int,
+    idx: TabIx,
+    ni: TabIx,
     vault: !Buf,
     clip: &Buf >> _,
     i: int(i)
@@ -135,8 +139,8 @@ fun copy_node_file_walk{n,i:nat | n + i <= TABS_MAX} .<n>. (
 
 fun copy_node_file(
     pf: !Ingress | ts: !Tabs,
-    idx: int,
-    ni: int,
+    idx: TabIx,
+    ni: TabIx,
     vault: !Buf,
     clip: &Buf >> _
 ): void = let
@@ -147,8 +151,8 @@ end
 
 fun clip_image(
     pf: !Ingress | ts: !Tabs,
-    idx: int,
-    ni: int,
+    idx: TabIx,
+    ni: TabIx,
     vault: !Buf,
     clip: &Buf >> _,
     go: Toggle
@@ -158,7 +162,7 @@ fun clip_image(
     else
         buffer_preserve(clip)
 
-fun erase_span(doc: &Doc >> Doc, a: int, b: int): void = let
+fun erase_span(doc: &Doc >> Doc, a: DocPos, b: DocPos): void = let
     val () = doc_set_caret_move(doc, a)
     val () = doc_set_caret_extend(doc, b)
 in
@@ -166,7 +170,7 @@ in
 end
 
 (* The byte span of node ni, None when ni is not a node of the document. *)
-fun node_span{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): Option_vt(@(int, int)) =
+fun node_span{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx): Option_vt(@(DocPos, DocPos)) =
     case+ node_ix(doc_node_count(doc), ni) of
     | @{found = false, at = _} => None_vt()
     | @{found = true, at = k} => Some_vt(@(doc_node_start_at(doc, k), doc_node_end_at(doc, k)))
@@ -178,19 +182,19 @@ in
 end
 
 (* Erases node ni of the document; a ni that is not a node only touches it. *)
-fun erase_node(doc: &Doc >> Doc, ni: int): void =
+fun erase_node(doc: &Doc >> Doc, ni: TabIx): void =
     case+ node_span(doc, ni) of
     | ~Some_vt(@(a, b)) => erase_span(doc, a, b)
     | ~None_vt() => touch_here(doc)
 
-fun erase_or_touch(doc: &Doc >> Doc, idx: int, ni: int): void =
+fun erase_or_touch(doc: &Doc >> Doc, idx: TabIx, ni: TabIx): void =
     if ieq(idx, 0) then
         erase_node(doc, ni)
     else
         touch_here(doc)
 
 (* In place: deletes node ni of tab idx; the tabs before it are touched. *)
-fun del_node_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i), ni: int): void =
+fun del_node_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i), ni: TabIx): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) => let
@@ -208,20 +212,17 @@ fun del_node_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i), ni
             end
         end
 
-fun del_node(ts: Tabs, idx: int, ni: int): Tabs = let
-    val i = tab_ix(idx)
-in
-    if i < 0 then
+fun del_node(ts: Tabs, idx: TabIx, ni: TabIx): Tabs =
+    if idx < 0 then
         ts
     else let
         var cells = ts
-        val () = del_node_walk(cells, i, ni)
+        val () = del_node_walk(cells, idx, ni)
     in
         cells
     end
-end
 
-fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
+fun del_go(ts: Tabs, idx: TabIx, ni: TabIx, go: Toggle): Tabs =
     if is_on(go) then del_node(ts, idx, ni) else ts
 
 (* Byte n - left of src and the bytes after it (the measure left). *)

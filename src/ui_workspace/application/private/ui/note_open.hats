@@ -37,7 +37,7 @@ fun note_fallback(e: IngressError): string =
 (* A tab opened through the door (tab_effects.hats). A note that is refused is not opened: the
    refusal is logged once and shown in the notice line; a missing note opens an empty
    document for the new file; an image tab reads no note. *)
-fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: int, path: Buf): Tabs =
+fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, path: Buf): Tabs =
     if app_is_image(pf | path) then
         app_tabs_open_at(pf | ts, idx, path)
     else

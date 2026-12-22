@@ -46,7 +46,7 @@ in
     tabs_at<>(ts, idx)
 end
 
-implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
+implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, bufn_ptr(b), n)
 
 implement tabs_ins_bytes(ts, idx, b) = tabs_ins(ts, idx, bufn_ptr(b), bufn_len(b))
 
@@ -63,7 +63,7 @@ fn tab_scroll_within{v:int}(v: llint(v), lim: DocY):<> DocY =
    still pending from a key in the same batch of events must not snap it back. *)
 implement tabs_scroll(ts, idx, dv, lim) = let
     implement tab_at$work<>(doc, path, title, scroll) =
-        (doc_drop_follow(doc); scroll := tab_scroll_within(scroll + llint_of_any_int(dv), lim))
+        (doc_drop_follow(doc); scroll := tab_scroll_within(scroll + llint_of_int(dv), lim))
 in
     tabs_at<>(ts, idx)
 end

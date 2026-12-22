@@ -1,5 +1,3 @@
-#include "foundation/saturating.hats"
-
 implement search_job_clear(s) = let
     val () =
         if search_active() then
@@ -26,14 +24,11 @@ fun search_doc_stamp{n,i:nat} .<n>. (tabs: !TabList(n), index: int(i)): SearchDo
             search_doc_stamp(rest, arith_sub(index, 1))
 
 (* A negative index names no tab: the stamp of no document. *)
-fun search_doc_stamp_of(tabs: !Tabs, index: int): SearchDocumentStamp = let
-    val k = tab_ix(index)
-in
-    if k >= 0 then
-        search_doc_stamp(tabs, k)
+fun search_doc_stamp_of(tabs: !Tabs, index: TabIx): SearchDocumentStamp =
+    if index >= 0 then
+        search_doc_stamp(tabs, index)
     else
         @{document = the_null_ptr, generation = ~1}
-end
 
 fun search_results_clear(s: &App_record >> _): void = let
     val () = buffer_clear(s.hits)
@@ -75,19 +70,19 @@ in
                 val () = s.search_pattern := Some_vt(pattern)
                 val () = literal_pattern_release(old)
                 val () =
-                    if ieq(s.scope, SEARCH_SCOPE_VAULT) then
+                    if is_scope_vault(s.scope) then
                         s.search_catalog_ready := false
                     else
                         ()
                 val () =
-                    if ieq(s.scope, SEARCH_SCOPE_VAULT) then
+                    if is_scope_vault(s.scope) then
                         search_catalog_prepare(pf | s)
                     else
                         ()
                 (* Vault scope with workers: every catalog chunk is queued now and merged
        in catalog order as workers finish (search_parallel_frame). *)
                 val () =
-                    if ieq(s.scope, SEARCH_SCOPE_VAULT) andalso search_parallel_available() then
+                    if is_scope_vault(s.scope) andalso search_parallel_available() then
                         search_parallel_begin(s.ixf)
                     else
                         ()
@@ -129,7 +124,7 @@ fun append_search_file{n:nat}(
     paths: !Buf,
     tabs: !Tabs,
     pattern: !LiteralPattern,
-    file: I32,
+    file: Sz,
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
@@ -149,9 +144,9 @@ fun append_search_file{n:nat}(
 
 fun search_with_pattern{b:bool}(
     pf: !Ingress | slot: !option_vt(LiteralPattern, b),
-    scope: int,
-    document: int,
-    file: I32,
+    scope: SearchScope,
+    document: TabIx,
+    file: Sz,
     files: !IxFiles,
     paths: !Buf,
     tabs: !Tabs,
@@ -163,13 +158,20 @@ fun search_with_pattern{b:bool}(
     case+ slot of
     | None_vt() => @{matches = 0, truncated = true}
     | Some_vt(pattern) =>
-        if ieq(scope, SEARCH_SCOPE_DOCUMENT) then let
-            val i = tab_ix(document)
-            val index = (if i >= 0 then i else 0): intGte(0)
+        if is_scope_document(scope) then let
+            val index = (if document >= 0 then document else 0): intGte(0)
         in
             append_search_document(tabs, index, pattern, hits, meta, jumps, rows)
         end else
             append_search_file(pf | files, paths, tabs, pattern, file, hits, meta, jumps, rows)
+
+(* The cursor after files more records.
+   clamp: the catalog holds fewer records than Sz counts, so no search reaches the end. *)
+fun search_cursor_after(cursor: Sz, files: Nat): Sz =
+    if files <= SZ_MAX_VALUE - cursor then
+        cursor + files
+    else
+        SZ_MAX_VALUE
 
 fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let
     val result = search_with_pattern(
@@ -191,11 +193,11 @@ fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let
         else
             ()
 in
-    s.search_cursor := saturating_sum(s.search_cursor, 1)
+    s.search_cursor := search_cursor_after(s.search_cursor, 1)
 end
 
-fun search_total(s: &App_record >> _): int =
-    if ieq(s.scope, SEARCH_SCOPE_DOCUMENT) then
+fun search_total(s: &App_record >> _): Nat =
+    if is_scope_document(s.scope) then
         1
     else
         ix_file_total(s.ixf)
@@ -227,7 +229,7 @@ fun search_drain{n:nat} .<n>. (
     end
 
 fun search_refresh_document(pf: !Ingress | s: &App_record >> _): void =
-    if not(ieq(s.scope, SEARCH_SCOPE_DOCUMENT) andalso igt(buf_len(s.query), 0)) then
+    if not(is_scope_document(s.scope) andalso igt(buf_len(s.query), 0)) then
         ()
     else let
         val index = pane_of(s.focus, s.active, s.righti)
@@ -287,7 +289,7 @@ fun search_parallel_frame(pf: !Ingress | s: &App_record >> _): void = let
         s.hn
     )
     val () = buf_free(map)
-    val () = s.search_cursor := saturating_sum(s.search_cursor, step.files)
+    val () = s.search_cursor := search_cursor_after(s.search_cursor, step.files)
     val () =
         if step.truncated then
             s.search_skipped := true
@@ -309,9 +311,9 @@ fun search_job_step(pf: !Ingress | s: &App_record >> _): void =
     if is_side_search(s.side) then let
         val () = search_refresh_document(pf | s)
     in
-        if not(ieq(s.search_state, SEARCH_RUNNING)) then
+        if not(is_search_running(s.search_state)) then
             ()
-        else if ieq(s.scope, SEARCH_SCOPE_VAULT) andalso search_active() then
+        else if is_scope_vault(s.scope) andalso search_active() then
             search_parallel_frame(pf | s)
         else
             search_drain(pf | MAX_INDEX_FILES + 1, s, ingress_now(pf | ) + SEARCH_WORK_BUDGET_NS)

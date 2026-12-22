@@ -3,7 +3,11 @@ fun open_general_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit):
     val is_read = is_view_read(s.viewmode)
     val is_img = not(is_read) andalso point_is_image(s.press_on)
     (* the image's menu acts on the image under the press *)
-    val () = if is_img then s.hiti := s.press_on.node else ()
+    val () =
+        if is_img then
+            s.hiti := tab_ix(s.press_on.node)
+        else
+            ()
     val m = (if is_img then MenuImage else MenuText)
     val mv = (
         if is_read then
@@ -94,7 +98,7 @@ fun on_down_tabs(
     val mode_bx = topbar_mode_btn_x(w, s.modew)
     val () = handle_down_tab_bar_selection(pf | s, ts0, hit, tx0, mode_bx, w, ti, close)
     val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
-    val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, tab_ix(idx), Off, Off)
+    val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, idx, Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts2
@@ -139,7 +143,7 @@ fun press_sidebar_measured(
             open_sort_menu(s, f, r)
         else
             ()
-    val ts1 = handle_editor_click(pf | s, f, r, ts0, w, hit, tab_ix(idx), Off, Off)
+    val ts1 = handle_editor_click(pf | s, f, r, ts0, w, hit, idx, Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts1
@@ -148,19 +152,19 @@ in
     save_app_session(pf | s)
 end
 
-fun side_split_hit(s: &App_record, button: Btn, x: int, y: int): bool =
+fun side_split_hit(s: &App_record, button: Btn, x: Place, y: Place): bool =
     is_btn(button, BtnLeft) andalso side_grab_hit(s, x, y)
 
 fun begin_side_split(s: &App_record >> _, x: Px, y: Px): void = let
     val () = s.drag := DragSplit
     val () = s.dragi := ~1
     val () = s.downx := x
-    val () = app_fsm_step(s, ActStartSplitDrag(x))
+    val () = app_fsm_step(s, ActStartSplitDrag())
 in
     s.downy := y
 end
 
-fun down_zone(s: &App_record, button: Btn, x: int, y: int, sidew: int): DownZone =
+fun down_zone(s: &App_record, button: Btn, x: Px, y: Px, sidew: PxNat): DownZone =
     if not(is_menu_none(s.menu)) then
         DownMenu
     else if side_split_hit(s, button, x, y) then
@@ -177,9 +181,6 @@ fun down_hit(s: &App_record, b: Pointer): DownHit = let
     val y = b.y
     val sidew = side_open_w(s)
     val button = b.btn
-    val item = arith_div(arith_sub(y, s.menuy), UI_MENU_ITEM_HEIGHT)
-    val mw = menu_width_shown(s)
-    val inside = x >= s.menux andalso x < arith_add(s.menux, mw) andalso y >= s.menuy
 in
     @{
         x = x,
@@ -187,9 +188,7 @@ in
         sidew = sidew,
         button = button,
         mods = b.mods,
-        zone = down_zone(s, button, x, y, sidew),
-        inside = toggle_of(inside),
-        item = item
+        zone = down_zone(s, button, x, y, sidew)
     }
 end
 
@@ -234,7 +233,7 @@ fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: Down
     | DownSidebar() => press_sidebar(pf | s, f, hit)
     | DownEditor() => PressTabs
 
-fun click_on_rename_row(s: &App_record, x: int, y: DragPos): bool =
+fun click_on_rename_row(s: &App_record, x: Px, y: DragPos): bool =
     is_prompt_rename(s.prompt)
         andalso is_side_files(s.side)
         andalso ilt(x, s.sidew)
@@ -401,73 +400,61 @@ fun tab_pane_shift_r{c,k,cur:nat | k <= cur; cur < c} .<k>. (
     end
 
 (* Moves the pane entry of tab from_i to to_i, shifting the entries between. *)
-fun tab_pane_move_in{c:nat | c <= SZ_MAX}(b: !BufN(c), from_i: int, to_i: int): void = let
+fun tab_pane_move_in{c:nat | c <= SZ_MAX}(b: !BufN(c), from_i: TabIx, to_i: TabIx): void = let
     val len = bufn_len(b)
-    val f = tab_ix(from_i)
-    val t = tab_ix(to_i)
 in
-    if f < 0 then
+    if from_i < 0 then
         ()
-    else if f >= len then
+    else if from_i >= len then
         ()
-    else if t < 0 then
+    else if to_i < 0 then
         ()
-    else if t >= len then
+    else if to_i >= len then
         ()
-    else if f = t then
+    else if from_i = to_i then
         ()
     else let
-        val moved = bufn_get(b, f)
+        val moved = bufn_get(b, from_i)
         val () =
-            if f < t then
-                tab_pane_shift_down(b, f, t - f)
+            if from_i < to_i then
+                tab_pane_shift_down(b, from_i, to_i - from_i)
             else
-                tab_pane_shift_r(b, f, f - t)
+                tab_pane_shift_r(b, from_i, from_i - to_i)
     in
-        bufn_set(b, t, moved)
+        bufn_set(b, to_i, moved)
     end
 end
 
-fun tab_pane_move(b: &Buf >> _, from_i: int, to_i: int): void = let
+fun tab_pane_move(b: &Buf >> _, from_i: TabIx, to_i: TabIx): void = let
     val () = buf_index_var(b)
     val () = tab_pane_move_in(b, from_i, to_i)
 in
     buf_unindex_var(b)
 end
 
-(* The comparisons are taken in 64 bits: a step down is above from_i and a step up below it, so
-   both fit. *)
-fun reorder_index(idx: int, from_i: int, to_i: int): int = let
-    val i = llint_of_any_int(idx)
-    val f = llint_of_any_int(from_i)
-    val t = llint_of_any_int(to_i)
-in
-    if i = f then
+(* Where tab idx is after the tab at from_i went to to_i. *)
+fun reorder_index(idx: TabIx, from_i: TabIx, to_i: Nat): TabIx =
+    if idx = from_i then
         to_i
-    else if f < t then (
-        if i <= f then
-            idx
-        else if i <= t then
-            int_of_llint(llint_sub(i, 1LL))
-        else
-            idx
-    ) else if i < t then
+    else if from_i < idx then
+        (if idx <= to_i then idx - 1 else idx)
+    else if to_i <= idx then let
+        (* idx + 1, reached from from_i: no step here leaves the int range *)
+        val gap = from_i - idx
+    in
+        from_i - (gap - 1)
+    end else
         idx
-    else if i < f then
-        int_of_llint(llint_add(i, 1LL))
-    else
-        idx
-end
 
-fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int): void = let
+fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: TabIx, to_i: Nat): void = let
     val ts = s.tabs
     val () = s.tabs := TNil()
-    val ts2 = tabs_move(ts, tab_ix(from_i), tab_ix(to_i))
+    val ts2 = tabs_move(ts, from_i, to_i)
     val ph = s.tabs
     val () = s.tabs := ts2
     val () = tabs_free(ph)
     val () = tab_pane_move(s.tab_pane, from_i, to_i)
-    val () = app_move_tab_hist(s, tab_ix(from_i), tab_ix(to_i))
+    val () = app_move_tab_hist(s, from_i, to_i)
     val () = s.active := reorder_index(s.active, from_i, to_i)
     val () = s.righti := reorder_index(s.righti, from_i, to_i)
     val () = s.dragi := to_i

@@ -59,7 +59,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
         var kept: Buf = buf_make(256)
         val () =
             if had_sel then
-                row_path(s.tree, s.tmeta, tab_ix(s.sel), kept)
+                row_path(s.tree, s.tmeta, s.sel, kept)
             else
                 buffer_preserve(kept)
         val () =
@@ -827,21 +827,21 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
             )
     end
 
-fun search_status_text(state: int, hn: natLte(200), qlen: Sz, scope: int): string =
+fun search_status_text(state: SearchState, hn: natLte(200), qlen: Sz, scope: SearchScope): string =
     if ieq(qlen, 0) then
         ""
-    else if ieq(state, SEARCH_RUNNING) then
-        "Aranıyor..."
-    else if ieq(state, SEARCH_UNAVAILABLE) then
-        "Arama başlatılamadı"
-    else if ieq(state, SEARCH_PARTIAL) then
-        "Kısmi sonuç (sınır/okuma)"
-    else if ieq(hn, 0) then
-        "Sonuç bulunamadı"
-    else if ieq(scope, 1) then
-        "Belge içi (Enter: sonraki)"
     else
-        "Arama tamamlandı"
+        case+ state of
+        | SEARCH_RUNNING() => "Aranıyor..."
+        | SEARCH_UNAVAILABLE() => "Arama başlatılamadı"
+        | SEARCH_PARTIAL() => "Kısmi sonuç (sınır/okuma)"
+        | SEARCH_IDLE() =>
+            if ieq(hn, 0) then
+                "Sonuç bulunamadı"
+            else if is_scope_document(scope) then
+                "Belge içi (Enter: sonraki)"
+            else
+                "Arama tamamlandı"
 
 (* A bar beside the results only when they do not all fit, as the file tree's. *)
 fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: Sz, sidew: PxPos, h: PxPos): void = let
@@ -909,11 +909,11 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         g.buttonHeight,
         "Kasa",
         "Belge",
-        toggle_of(ieq(s.scope, SEARCH_SCOPE_DOCUMENT)),
+        toggle_of(is_scope_document(s.scope)),
         hov_seg
     )
     val ph = (
-        if ieq(s.scope, 1) then
+        if is_scope_document(s.scope) then
             "Belgede ara (Enter: bul)..."
         else
             "Kasada ara..."

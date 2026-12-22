@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
@@ -161,11 +162,12 @@ fun tabs_cmd(ts: Tabs, idx: TabIx, cmd: Cmd):<1> Tabs
 (* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
 fun tabs_page{k:nat}(ts: Tabs, idx: TabIx, cmd: Cmd, lines: int(k)):<1> Tabs
 fun tabs_ins(ts: Tabs, idx: TabIx, p: ptr, n: Nat):<1> Tabs
-fun tabs_ins_buf(ts: Tabs, idx: TabIx, b: !Buf, n: Nat):<1> Tabs
+(* Inserts the first n bytes of b, which lie within its capacity. *)
+fun tabs_ins_buf{l,n:nat | n <= l}(ts: Tabs, idx: TabIx, b: !BufN(l), n: int(n)):<1> Tabs
 (* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)
 fun tabs_ins_bytes{n:nat}(ts: Tabs, idx: TabIx, b: !BufN(n)):<1> Tabs
 (* Tab idx scrolled by dv pixels (negative upward), inside 0..lim. *)
-fun tabs_scroll(ts: Tabs, idx: TabIx, dv: int, lim: DocY):<1> Tabs
+fun tabs_scroll(ts: Tabs, idx: TabIx, dv: Px, lim: DocY):<1> Tabs
 (* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
 fun tabs_get_scroll(ts: !Tabs, idx: TabIx):<1> DocY
 fun tabs_set_scroll(ts: Tabs, idx: TabIx, sc: DocYD):<1> Tabs
@@ -180,15 +182,16 @@ fun tabs_toggle(ts: Tabs, idx: TabIx, ni: TabIx):<1> Tabs
 fun tabs_toggle_deep(ts: Tabs, idx: TabIx, ni: TabIx):<1> Tabs
 fun tabs_toggle_task(ts: Tabs, idx: TabIx, ni: TabIx):<1> Tabs
 
-(* What a jump to a search result did: done (also when there is no tab idx or the line is
-   negative), or why it was refused; the shell reports a refusal. *)
+(* What a jump to a search result did: done (also when there is no tab idx), or why it was refused;
+   the shell reports a refusal. *)
 datavtype TabJump =
     | TabJumpDone of ()
-    | TabJumpNegative of (int, int, int) (* line, col, mlen *)
     | TabJumpNoLines of ()
     | TabJumpLineEndBeforeStart of (DocLine) (* line *)
 
-fun tabs_jump_span(ts: !Tabs, idx: TabIx, line: int, col: int, mlen: int, now: Instant):<1> TabJump
+(* The caret goes col bytes into line (the last line when there are fewer) and the mlen bytes after it
+   flash; both stop at the line's end. *)
+fun tabs_jump_span(ts: !Tabs, idx: TabIx, line: Nat, col: Nat, mlen: Nat, now: Instant):<1> TabJump
 fun tabs_select_word_at(ts: Tabs, idx: TabIx, pos: TabIx):<1> Tabs
 (* The index of the tab whose path is p, or ~1 when no tab has it. *)
 fun tabs_find_path(ts: !Tabs, p: !Buf):<1> [r:int | r >= ~1] int(r)

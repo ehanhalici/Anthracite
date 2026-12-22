@@ -218,7 +218,7 @@ end
 
 fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
     val n = tabs_len(ts)
-    val t = tab_ix(pane_of(s.focus, s.active, s.righti))
+    val t = pane_of(s.focus, s.active, s.righti)
     (* the tab replaced: the focused one when it is a tab, else ~1 (a new tab) *)
     val target = (if t < n then t else ~1): [k:int | ~1 <= k] int(k)
     var old_p: Buf = buf_make(256)
@@ -331,7 +331,7 @@ in
         ts
 end
 
-fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: Int, x: Px): Tabs =
+fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: TabIx, x: Px): Tabs =
     if ilt(row, 0) orelse ige(row, s.hn) then
         ts
     else if search_row_is_header(s.hmeta, row) then (
@@ -359,7 +359,7 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: Int, 
    (DragPos), which can lie below the window. *)
 fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: DragPos): Tabs = let
     val () = s.editor_focused := Off
-    val scope = search_scope_hit(s.search_layout, x, y)
+    val button = search_scope_hit(s.search_layout, x, y)
     val on_bar =
         search_overflows(s)
             andalso ige(y, s.search_layout.resultsTop)
@@ -367,13 +367,14 @@ fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: 
 in
     if on_bar then
         (begin_search_scroll_drag(s, y); ts)
-    else if ige(scope, 0) then let
+    else if button >= 0 then let
+        val scope = search_scope_of_button(button)
         val () = s.qfocus := On
         val () =
-            if ine(s.scope, scope) then
-                (s.scope := scope; run_query_refresh(pf | s))
-            else
+            if search_scope_same(s.scope, scope) then
                 ()
+            else
+                (s.scope := scope; run_query_refresh(pf | s))
     in
         ts
     end else if ige(y, s.search_layout.queryTop)

@@ -352,7 +352,6 @@ fun selftest_widgets_b(fnt: !Font, r: !Rend): void = let
     val () = ui_icon_button(fnt, r, UI_ICON_SETTINGS, "Options", 150, 230, 80, 24, Off, Off)
     val () = ui_cell(fnt, r, 150, 260, 160, 20, 0, On, On, UI_ICON_FOLDER, "Doc", "5 kb", On, Off)
     val () = ui_loading_overlay(fnt, r, 800, 600, 50, "Loading", "Please wait...")
-    val () = ui_code_slice(fnt, r, 150, 290, 200, 20, 42, "val x = 1", On, On, Off)
     val () = ui_error_label(fnt, r, 150, 315, "Error")
     val () = ui_help_label(fnt, r, 150, 335, "Help")
 in
@@ -573,7 +572,11 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
             false
     end
 
-fun chk_span_proof_one{bw,pl,pr:nat}(bw: int(bw), pl: int(pl), pr: int(pr)): bool = let
+fun chk_span_proof_one{bw,pl,pr:nat | bw <= PX_MAX}(
+    bw: int(bw),
+    pl: int(pl),
+    pr: int(pr)
+): bool = let
     val (pf_span | off, cw) = ui_inner_span(bw, pl, pr)
     prval SpanFits() = pf_span
     val dx = ui_align_in_span_of(cw, cw, On)

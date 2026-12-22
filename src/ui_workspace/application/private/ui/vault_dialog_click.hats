@@ -14,7 +14,7 @@ fun vault_row_at_loop
     s: &App_record,
     g: VaultGeo,
     y: int(t),
-    py: int
+    py: Px
 ): [k:int | ~1 <= k; k < n] int(k) =
     if left = 0 then
         ~1
@@ -37,14 +37,7 @@ fun vault_row_at_loop
             )
     end
 
-fun vault_row_at(
-    f: !Font,
-    r: !Rend,
-    s: &App_record,
-    g: VaultGeo,
-    x: int,
-    y: int
-): [k:int | ~1 <= k] int(k) =
+fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: Px, y: Px): TabIx =
     if ige(x, vault_row_x(g)) andalso ilt(x, arith_add(vault_row_x(g), vault_row_w(g))) then let
         val k = g.rows
     in
@@ -58,7 +51,7 @@ fun vault_close_dialog(s: &App_record >> _): void =
     else
         ()
 
-fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: int, y: int): void = let
+fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: Px, y: Px): void = let
     val cs = VAULT_DIALOG_CLOSE_SIZE
     val on_open = in_rect(
         x,

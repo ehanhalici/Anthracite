@@ -197,9 +197,9 @@ fun link_peek_pane(s: &App_record, w: PxPos, x: Px): PeekPane = let
     val mid = arith_add(sidew, half)
 in
     if is_on(s.split) andalso ige(x, mid) then
-        @{tab = tab_ix(s.righti), ox = mid, pw = max(1, arith_sub(w, mid))}
+        @{tab = s.righti, ox = mid, pw = max(1, arith_sub(w, mid))}
     else
-        @{tab = tab_ix(s.active), ox = sidew, pw = half}
+        @{tab = s.active, ox = sidew, pw = half}
 end
 
 (* The link under (x, y) in the document of the pane there, its target as written left in

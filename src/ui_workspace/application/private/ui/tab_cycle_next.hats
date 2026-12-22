@@ -46,7 +46,7 @@ end
 
 fun search_hit_focus(pf: !Ingress | s: &App_record >> _): void = let
     val () =
-        if ieq(s.scope, SEARCH_SCOPE_VAULT) then
+        if is_scope_vault(s.scope) then
             s.qfocus := Off
         else
             ()
@@ -58,7 +58,7 @@ fun resolve_search_enter(
     pf: !Ingress | s: &App_record >> _,
     ts0: Tabs,
     hit_go: Toggle,
-    step: int
+    step: intBtwe(~1, 1)
 ): Tabs =
     if is_on(hit_go) then let
         val row = search_next_result(s.hmeta, s.selected_search_row, step)
@@ -107,7 +107,7 @@ fun apply_nav_history_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts: Tabs
    Moving it after the rest of the key changes nothing: the dispatch below does nothing with
    CMD_NONE, what follows acts only on other commands (closing a tab, saving), and the shell
    gives the plain command to the dispatch when the rows do not take it, as here before. *)
-fun key_vertical_defer(fx: &KeyEffects >> _, idx: int, cmd: Cmd): Cmd =
+fun key_vertical_defer(fx: &KeyEffects >> _, idx: TabIx, cmd: Cmd): Cmd =
     if visual_vertical_cmd(cmd) then (
         fx.vertical := cmd;
         fx.vertical_tab := idx;
@@ -129,7 +129,7 @@ fun key_tabs_step{n:nat}(
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     (* Shift+Enter steps back through the results, Enter forward. *)
-    val step = (if key_press_shift(k) then ~1 else 1): int
+    val step = (if key_press_shift(k) then ~1 else 1): intBtwe(~1, 1)
     val ts: Tabs = resolve_search_enter(pf | s, ts0, hit_go, step)
     val idx = pane_of(s.focus, s.active, s.righti)
     val edit_idx =
@@ -258,9 +258,9 @@ fun on_key{n:nat}(
                 fold@(a)
             end
 
-fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: int): void =
+fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: TabIx): void =
     if ige(vi, 0) andalso ilt(vi, s.vcnt) then (
-        case+ path_meta_row(s.vmeta, tab_ix(vi)) of
+        case+ path_meta_row(s.vmeta, vi) of
         | ~Some_vt(row) => let
                 val poff = row.path_off
                 val plen = row.path_len

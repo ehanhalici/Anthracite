@@ -129,7 +129,7 @@ end
 fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): natLte(1) = let
     val n = doc_nnodes(doc)
 in
-    if igt(n, 1) andalso iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
+    if igt(n, 1) andalso anth_iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
         1
     else
         0

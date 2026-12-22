@@ -19,25 +19,6 @@ in
         @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
 end
 
-fn triple_in{n:nat}(m: !BufN(n), r: MetaRow):<> Option_vt(@(int, int, int)) = let
-    val rows = arith_ndiv(bufn_capacity(m), 12)
-in
-    if r < 0 then
-        None_vt()
-    else if r < rows then
-        Some_vt(@(bufn_get32(m, 3 * r), bufn_get32(m, 3 * r + 1), bufn_get32(m, 3 * r + 2)))
-    else
-        None_vt()
-end
-
-implement meta_triple(meta, row) = let
-    val () = buf_index_var(meta)
-    val q = triple_in(meta, row)
-    val () = buf_unindex_var(meta)
-in
-    q
-end
-
 implement meta_words(meta, row) = let
     val () = buf_index_var(meta)
     val q = quad_in(meta, row)

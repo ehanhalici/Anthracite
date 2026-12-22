@@ -27,7 +27,7 @@ fun app_search_append_file{n:nat}(
     pf: !Ingress | path: Buf,
     tabs: !TabList(n),
     pattern: !LiteralPattern,
-    file: int,
+    file: Nat,
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,

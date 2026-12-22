@@ -8,6 +8,8 @@ staload "data_font/resources/font.sats"
 staload "flag.sats"
 staload "core_platform/input.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
+staload "ui_workspace/tree/ui_tree.sats"
 
 absviewtype App = ptr
 
@@ -44,7 +46,7 @@ typedef KeyEffects = @{
     own_selection = Toggle,
     request_paste = Toggle,
     vertical = Cmd,
-    vertical_tab = int
+    vertical_tab = TabIx
 }
 
 (* One key press and the text it typed (empty for a key that typed nothing; both borrowed):
@@ -57,7 +59,7 @@ fun app_paste{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void
 (* The file tree's Rename for a row, as its context menu does it after a right click on the
    row of the listed tree: the files sidebar shows, the tree is listed when it changed, the
    row is selected and the rename field opens with the row's name, caret after it. *)
-fun app_tree_rename_begin(pf: !Ingress | a: !App, row: int): void
+fun app_tree_rename_begin(pf: !Ingress | a: !App, row: TreeSource): void
 
 (* ---- The pointer: the state transition without the platform -------------------------
 
@@ -124,18 +126,17 @@ fun app_text(a: !App, which: AppText, out: &Buf >> Buf): void
 (* A view of the application state, for checks: the tab the left pane shows, the selected row
    of the file tree (~1 none), the tree's first shown row, the sidebar's width (0 when no
    sidebar shows) and the note font size, in pixels; where the tree draws: the top of its
-   first row and the row height, in pixels; and the scroll of the left (or only) tab strip: the
-   first tab in view and the pixels of it scrolled past. *)
+   first row and the row height, in pixels; and the first tab in view of the left (or
+   only) tab strip. *)
 typedef AppView = @{
-    active_tab = int,
-    tree_selection = int,
-    tree_scroll = int,
-    sidebar_width = int,
-    doc_font_px = int,
-    tree_top = int,
-    tree_row_height = int,
-    tab_first = int,
-    tab_shift = int
+    active_tab = TabIx,
+    tree_selection = TreeSource,
+    tree_scroll = TreeRows,
+    sidebar_width = PxNat,
+    doc_font_px = FontPx,
+    tree_top = PxSumPos,
+    tree_row_height = PxPos,
+    tab_first = Nat
 }
 
 fun app_view(a: !App): AppView

@@ -182,9 +182,11 @@ end
 fun note_tabs(text: string, c: Nat): Tabs = let
     var b = buf_make(0)
     val () = buffer_append_string(b, text)
-    val n = buf_len(b)
     val ts = tabs_of(tabs_add(TNil(), doc_open(), buf_make(0), buf_make(0)))
+    val () = buf_index_var(b)
+    val n = bufn_len(b)
     val ts = tabs_ins_buf(ts, 0, b, n)
+    val () = buf_unindex_var(b)
     val () = buf_free(b)
 in
     tabs_set_caret(ts, 0, c)
@@ -243,13 +245,12 @@ in
 end
 
 (* tabs_jump_span in "abc\ndef" from caret 2: the new caret and the flashed bytes
-   (0 and 0 when the jump is refused). *)
-fun jump_is(line: int, col: int, mlen: int, caret: int, flash_st: int, flash_en: int): bool = let
+   (0 and 0 when the jump is refused). A negative line, column or length does not type check. *)
+fun jump_is(line: Nat, col: Nat, mlen: Nat, caret: int, flash_st: int, flash_en: int): bool = let
     val ts = note_tabs("abc\ndef", 2)
     val () = (
         case+ tabs_jump_span(ts, 0, line, col, mlen, 0LL) of
         | ~TabJumpDone() => ()
-        | ~TabJumpNegative(_, _, _) => ()
         | ~TabJumpNoLines() => ()
         | ~TabJumpLineEndBeforeStart(_) => ()
     ): void
@@ -279,9 +280,8 @@ fun jumps_ok(): bool = let
     val match_cut = jump_is(0, 1, 99, 1, 1, 4)
     val col_cut = jump_is(0, 99, 1, 4, 4, 4)
     val last_line = jump_is(9, 1, 1, 5, 5, 6)
-    val negative = jump_is(0, ~1, 1, 2, 0, 0)
 in
-    inside andalso match_cut andalso col_cut andalso last_line andalso negative
+    inside andalso match_cut andalso col_cut andalso last_line
 end
 
 (* The entries left after a trim of a store that holds the note at path . *)

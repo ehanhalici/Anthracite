@@ -234,26 +234,17 @@ end
 
 fn doc_jump_loc{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line: int,
-    col: int,
-    mlen: int,
+    line: Nat,
+    col: Nat,
+    mlen: Nat,
     now: Instant
 ):<1> TabJump = let
     val nl = doc_nlines(d)
-    val l = tab_ix(line)
-    val at = tab_ix(col)
-    val len = tab_ix(mlen)
 in
-    if l < 0 then
-        TabJumpNegative(line, col, mlen)
-    else if at < 0 then
-        TabJumpNegative(line, col, mlen)
-    else if len < 0 then
-        TabJumpNegative(line, col, mlen)
-    else if nl = 0 then
+    if nl = 0 then
         TabJumpNoLines()
-    else if l < nl then
-        doc_jump_at(d, l, nl, at, len, now)
+    else if line < nl then
+        doc_jump_at(d, line, nl, col, mlen, now)
     else
-        doc_jump_at(d, nl - 1, nl, at, len, now)
+        doc_jump_at(d, nl - 1, nl, col, mlen, now)
 end

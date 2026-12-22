@@ -46,13 +46,14 @@ implement app_release(pf | a, b, w) =
             fold@(a)
         end
 
-(* The rows a wheel notch moves a sidebar list: up (negative) or down. *)
-typedef WheelRows = [d:int | 0 - OPT_VALUE_MAX <= d; d <= OPT_VALUE_MAX] int(d)
+(* The rows of a sidebar list or the pixels of the document a wheel notch moves: up (negative) or
+   down. *)
+typedef WheelStep = [d:int | 0 - OPT_VALUE_MAX <= d; d <= OPT_VALUE_MAX] int(d)
 
-fun scroll_tree(s: &App_record >> _, delta: WheelRows, h: PxSumPos): void =
+fun scroll_tree(s: &App_record >> _, delta: WheelStep, h: PxSumPos): void =
     tree_scroll_to(s, arith_add(s.treescroll, delta), h)
 
-fun scroll_search(s: &App_record >> _, delta: WheelRows): void = let
+fun scroll_search(s: &App_record >> _, delta: WheelStep): void = let
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
     val max_scroll = max(0, arith_sub(total, s.search_layout.rows))
@@ -61,7 +62,7 @@ in
     s.hscroll := max(0, min(max_scroll, arith_add(s.hscroll, delta)))
 end
 
-fun scroll_document(s: &App_record >> _, delta: int): void = let
+fun scroll_document(s: &App_record >> _, delta: WheelStep): void = let
     val idx = pane_of(s.focus, s.active, s.righti)
     val pane =
         if is_on(s.split) andalso is_on(s.focus) then
@@ -82,13 +83,12 @@ fun scroll_document(s: &App_record >> _, delta: int): void = let
     val ts = s.tabs
     val () = s.tabs := TNil()
     val ph = s.tabs
-    val () = s.tabs := tabs_scroll(ts, tab_ix(idx), delta, lim)
+    val () = s.tabs := tabs_scroll(ts, idx, delta, lim)
 in
     tabs_free(ph)
 end
 
-(* delta: the pixels a wheel notch scrolls the document (negative upward). *)
-fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, delta: int): void = let
+fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, delta: WheelStep): void = let
     val wcmd = keymap_resolve_wheel(s.keymap, b)
 in
     if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then
@@ -106,7 +106,9 @@ implement app_wheel(pf | a, b, h) =
             val in_side =
                 not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
             val notch = s.run.wheel_rows
-            val rows = (if upward then arith_sub(0, notch) else notch): WheelRows
+            val rows = (if upward then arith_sub(0, notch) else notch): WheelStep
+            val step = s.run.wheel_px
+            val pixels = (if upward then arith_sub(0, step) else step): WheelStep
             (* The vault picker has no list that scrolls (it shows its first rows and counts the
                rest), so the wheel over it does nothing: not the page or the sidebar behind it. *)
             val () = (
@@ -134,14 +136,7 @@ implement app_wheel(pf | a, b, h) =
                     else if in_side andalso is_side_files(s.side) then
                         scroll_tree(s, rows, h)
                     else if not(in_side) then
-                        wheel_editor(
-                            pf | s,
-                            b,
-                            if upward then
-                                arith_sub(0, s.run.wheel_px)
-                            else
-                                s.run.wheel_px
-                        )
+                        wheel_editor(pf | s, b, pixels)
                     else
                         ()
             )
@@ -188,7 +183,7 @@ fun on_sel_paste{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void =
     val ts = s.tabs
     val () = s.tabs := TNil()
     val ph = s.tabs
-    val ts2 = tabs_ins_bytes(ts, tab_ix(idx), b)
+    val ts2 = tabs_ins_bytes(ts, idx, b)
     val () = app_tabs_sync(pf | ts2, idx)
     val () = s.tabs := ts2
     val () = tabs_free(ph)
@@ -272,7 +267,7 @@ fun app_note_text(s: &App_record, out: &Buf >> Buf): void = let
         else
             s.active
     var path = buf_make(16)
-    val () = tabs_get_path(s.tabs, tab_ix(idx), path)
+    val () = tabs_get_path(s.tabs, idx, path)
     val () = note_text_at(s.tabs, path, out)
 in
     buf_free(path)
@@ -300,12 +295,11 @@ implement app_view(a) =
                 active_tab = s.active,
                 tree_selection = s.sel,
                 tree_scroll = s.treescroll,
-                sidebar_width = (if is_side_none(s.side) then 0 else s.sidew): int,
+                sidebar_width = side_open_w(s),
                 doc_font_px = s.doc_fontpx,
                 tree_top = tree_top_y_of(s),
                 tree_row_height = tree_row_h(s),
-                tab_first = s.strip_l.scroll.first,
-                tab_shift = s.strip_l.scroll.shift
+                tab_first = s.strip_l.scroll.first
             }: AppView
             prval () = fold@(a)
         in
@@ -547,13 +541,13 @@ fun find_img_run{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     else
         find_img_run(doc, n, i + 1)
 
-fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): [r:int | ~1 <= r] int(r) =
+fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: Nat): TabIx =
     case+ node_ix(doc_node_count(doc), i) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = c} => find_img_run(doc, doc_node_count(doc), c)
 
 (* The y and height of node ni, (~1, 0) when ni is not a node. *)
-fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
+fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx): @(WindowY, WindowH) =
     case+ node_ix(doc_node_count(doc), ni) of
     | @{found = false, at = _} => @(~1, 0)
     | @{found = true, at = k} => @(
@@ -561,7 +555,7 @@ fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
             docpx_height(doc_node_extent_at(doc, k))
         )
 
-fun selftest_write_notes(pf: !Ingress | root: string): int = let
+fun selftest_write_notes(pf: !Ingress | root: string): natLte(1) = let
     val f1 = selftest_fixture_path(root, "a.md")
     val f2 = selftest_fixture_path(root, "b.md")
     var body = buf_make(32)
@@ -577,7 +571,7 @@ in
     (if ieq(w1, 1) andalso ieq(w2, 1) then 1 else 0)
 end
 
-fun selftest_search(pf: !Ingress | d1: !Buf): int = let
+fun selftest_search(pf: !Ingress | d1: !Buf): natLte(1) = let
     var q = buf_make(16)
     val () = buffer_append_string(q, "anthracite")
     val writes_ok = selftest_write_notes(pf | buffer_c_string(d1))
@@ -597,7 +591,7 @@ in
     search_ok
 end
 
-fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
+fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     var doc: Doc = doc_open()
@@ -623,7 +617,7 @@ in
     ok
 end
 
-fun selftest_external_link(): int = let
+fun selftest_external_link(): natLte(1) = let
     var doc: Doc = doc_open()
     val s = "Check [MathJax](https://www.mathjax.org/) here\n"
     val () = (
@@ -631,7 +625,7 @@ fun selftest_external_link(): int = let
         | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
         | ~StrlenTooLong() => ()
     )
-    val lnk = find_link(doc, 10, 0)
+    val lnk = find_link(doc, 10)
     var url = buf_make(16)
     val () = take_if(doc, lnk, url, toggle_of(ige(lnk, 0)))
     val ext = is_external_prefix(url)
@@ -642,7 +636,7 @@ in
     ok
 end
 
-fun selftest_quote_prefix(): int = let
+fun selftest_quote_prefix(): natLte(1) = let
     var doc: Doc = doc_open()
     val s = "> [!NOTE] Not\n"
     val () = (

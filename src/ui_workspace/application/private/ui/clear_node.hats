@@ -16,99 +16,82 @@ fun clear_node_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i)):
             ()
         end
 
-fun clear_node(ts: Tabs, idx: int): Tabs = let
-    val i = tab_ix(idx)
-in
-    if i < 0 then
+fun clear_node(ts: Tabs, idx: TabIx): Tabs =
+    if idx < 0 then
         ts
     else let
         var cells = ts
-        val () = clear_node_walk(cells, i)
+        val () = clear_node_walk(cells, idx)
     in
         cells
     end
-end
 
-fun clear_go(ts: Tabs, idx: int, go: Toggle): Tabs = if is_on(go) then clear_node(ts, idx) else ts
+fun clear_go(ts: Tabs, idx: TabIx, go: Toggle): Tabs = if is_on(go) then clear_node(ts, idx) else ts
 
 (* How far a fold toggle reaches: the node alone, or the node and every node below it. *)
 datatype ToggleDepth =
     | ToggleShallow
     | ToggleDeep
 
-fun toggle_go(ts: Tabs, idx: int, ni: int, depth: ToggleDepth, go: Toggle): Tabs =
+fun toggle_go(ts: Tabs, idx: TabIx, ni: TabIx, depth: ToggleDepth, go: Toggle): Tabs =
     if is_on(go) then (
         case+ depth of
-        | ToggleDeep() => tabs_toggle_deep(ts, tab_ix(idx), tab_ix(ni))
-        | ToggleShallow() => tabs_toggle(ts, tab_ix(idx), tab_ix(ni))
+        | ToggleDeep() => tabs_toggle_deep(ts, idx, ni)
+        | ToggleShallow() => tabs_toggle(ts, idx, ni)
     ) else
         ts
 
-fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
+fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: TabIx, ni: TabIx, go: Toggle): Tabs =
     if is_on(go) then let
-        val ts2 = tabs_toggle_task(ts, tab_ix(idx), tab_ix(ni))
+        val ts2 = tabs_toggle_task(ts, idx, ni)
         val () = app_tabs_sync(pf | ts2, idx)
     in
         ts2
     end else
         ts
 
-(* The last word of row srow's jump record lies inside the nwords words of the table (64 bits: the
-   row may be any int). *)
-fun jump_row_inside(srow: int, nwords: int): bool =
-    llint_add(llint_mul(llint_of_any_int(srow), llint_of_int(SEARCH_JUMP_WORDS)), 2LL)
-        < llint_of_any_int(nwords)
+(* Where a result row leads in its file. *)
+typedef HitPlace = @{
+    line = Nat,
+    column = Nat
+}
 
-fun open_hit_jump(s: &App_record >> _, srow: int): void = let
-    val nwords = arith_ndiv(buf_len(s.hjump), WORD32_BYTES)
+(* The place the jump table holds for a row; the file's start for a row it does not hold. The search
+   writes lines and columns as natural numbers, so a negative word is no place either. *)
+fun hit_place_in{n:nat}(jumps: !BufN(n), row: TabIx): HitPlace = let
+    val rows = arith_ndiv(bufn_len(jumps), SEARCH_JUMP_WORDS * WORD32_BYTES)
+    val start = @{line = 0, column = 0}: HitPlace
 in
-    if jump_row_inside(srow, nwords) then (
-        case+ meta_triple(s.hjump, tab_ix(srow)) of
-        | ~Some_vt(j) => let
-                val () = s.jump_fid := (
-                    if ieq(SEARCH_JUMP_FILE, 0) then
-                        j.0
-                    else if ieq(SEARCH_JUMP_FILE, 1) then
-                        j.1
-                    else
-                        j.2
-                )
-                val () = s.jump_line := (
-                    if ieq(SEARCH_JUMP_LINE, 0) then
-                        j.0
-                    else if ieq(SEARCH_JUMP_LINE, 1) then
-                        j.1
-                    else
-                        j.2
-                )
-                val () = s.jump_col := (
-                    if ieq(SEARCH_JUMP_COLUMN, 0) then
-                        j.0
-                    else if ieq(SEARCH_JUMP_COLUMN, 1) then
-                        j.1
-                    else
-                        j.2
-                )
-            in
-            end
-        | ~None_vt() => let
-                val () = s.jump_fid := ~1
-                val () = s.jump_line := 0
-                val () = s.jump_col := 0
-            in
-            end
-    ) else let
-        val () = s.jump_fid := ~1
-        val () = s.jump_line := 0
-        val () = s.jump_col := 0
+    if row < 0 then
+        start
+    else if row < rows then let
+        val at = arith_mul(SEARCH_JUMP_WORDS, row)
+        val line = bufn_get32(jumps, arith_add(at, SEARCH_JUMP_LINE))
+        val column = bufn_get32(jumps, arith_add(at, SEARCH_JUMP_COLUMN))
     in
-    end
+        if line < 0 then
+            start
+        else if column < 0 then
+            start
+        else
+            @{line = line, column = column}
+    end else
+        start
+end
+
+fun open_hit_jump(s: &App_record >> _, row: TabIx): void = let
+    val () = buf_index_var(s.hjump)
+    val place = hit_place_in(s.hjump, row)
+    val () = buf_unindex_var(s.hjump)
+    val () = s.jump_line := place.line
+in
+    s.jump_col := place.column
 end
 
 fun open_hit_file(
     pf: !Ingress | ts: Tabs,
     path: !Buf,
-    act: &int >> _,
+    act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     val existing = tabs_find_path(ts, path)
@@ -126,16 +109,16 @@ end
 fun open_hit_target(
     pf: !Ingress | ts: Tabs,
     path: !Buf,
-    scope: int,
-    active: &int >> _,
+    scope: SearchScope,
+    active: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs =
-    if ieq(scope, SEARCH_SCOPE_DOCUMENT) then
+    if is_scope_document(scope) then
         ts
     else
         open_hit_file(pf | ts, path, active, kept)
 
-fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: Int, go: Toggle): Tabs =
+fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: TabIx, go: Toggle): Tabs =
     if is_on(go) then let
         var hitfile: Buf = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
         val found = find_hit_file(s.hmeta, s.hits, srow, hitfile)
@@ -146,7 +129,7 @@ fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: Int, go: Toggle
                 ts
         ): Tabs
         val () =
-            if ieq(s.scope, SEARCH_SCOPE_VAULT) then
+            if is_scope_vault(s.scope) then
                 s.focus := Off
             else
                 ()
@@ -158,7 +141,7 @@ fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: Int, go: Toggle
     end else
         ts
 
-fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
+fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: TabIx, kept: &ClosedDocs >> _): Tabs =
     if is_cmd(cmd, CMD_CLOSE_TAB) then
         close_active_tab(pf | ts, idx, kept)
     else if is_cmd(cmd, CMD_NEW_TAB) then
@@ -202,14 +185,14 @@ end
 fun prompt_fill_paths(pf: !Ingress | s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = let
     val sel_valid = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
     val () = row_if(s.tree, s.tmeta, s.sel, cur, toggle_of(sel_valid))
-    val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, tab_ix(s.sel)), DirYes)
+    val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, s.sel), DirYes)
     val () = fill_dir(pf | dir, cur, s.vault, toggle_of(use_dir), if sel_valid then s.sel else ~1)
 in
 end
 
 (* The tab showing a new note: the one already open for it, else a new tab in the focused
    pane; the editor takes the keyboard. *)
-fun focus_note_tab(s: &App_record >> _, ts: !Tabs, act: int): void = let
+fun focus_note_tab(s: &App_record >> _, ts: !Tabs, act: TabIx): void = let
     val pane =
         if is_on(s.split) andalso is_on(s.focus) then
             1
@@ -402,7 +385,7 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
     else
         ()
 
-fun open_search_panel(pf: !Ingress | s: &App_record >> _, sc: int): void = let
+fun open_search_panel(pf: !Ingress | s: &App_record >> _, sc: SearchScope): void = let
     val () = s.side := SideSearch
     val () = s.qfocus := On
     val () = s.scope := sc
@@ -458,12 +441,18 @@ end
 
 fun handle_sidebar_shortcut_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, k: !KeyPress): void =
     if is_cmd(cmd, CMD_OPEN_DOC_SEARCH) then
-        open_search_panel(pf | s, 1)
+        open_search_panel(pf | s, SEARCH_SCOPE_DOCUMENT)
     else if is_cmd(cmd, CMD_OPEN_SEARCH) then let
         val kc = key_press_char(k)
         val is_doc = ieq(kc, 102) orelse ieq(kc, 70)
     in
-        open_search_panel(pf | s, if is_doc then 1 else 0)
+        open_search_panel(
+            pf | s,
+            if is_doc then
+                SEARCH_SCOPE_DOCUMENT
+            else
+                SEARCH_SCOPE_VAULT
+        )
     end else if is_cmd(cmd, CMD_NEW_FILE) then
         begin_prompt(s, PromptNewFile)
     else if is_cmd(cmd, CMD_NEW_FOLDER) then

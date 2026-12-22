@@ -43,16 +43,11 @@ datatype UiIcon =
     | UI_ICON_RIGHT_ARROW
     | UI_ICON_DOWN_ARROW
     | UI_ICON_LEFT_ARROW
-    | UI_ICON_UP_ARROW
     | UI_ICON_CHECK
-    | UI_ICON_CHECK_EMPTY
     | UI_ICON_CLOSE
     | UI_ICON_FOLDER
-    | UI_ICON_FILE
     | UI_ICON_SEARCH
     | UI_ICON_SETTINGS
-    | UI_ICON_PLUS
-    | UI_ICON_SPLIT
     | UI_ICON_SIDEBAR
     | UI_ICON_EDIT
     | UI_ICON_EYE
@@ -290,19 +285,6 @@ fun ui_loading_overlay(
     progress_pct: natLte(100),
     title: string,
     status_msg: string
-):<1> void
-fun ui_code_slice(
-    f: !Font,
-    r: !Rend,
-    x: Px,
-    y: Px,
-    w: PxNat,
-    h: PxNat,
-    line_num: intGte(1),
-    code_text: string,
-    is_active: Toggle,
-    has_bp: Toggle,
-    is_hover: Toggle
 ):<1> void
 fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string):<1> void
 fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string):<1> void

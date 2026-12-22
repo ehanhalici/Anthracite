@@ -188,8 +188,8 @@ fun menu_hit_root{n:int}(
     mx: Px,
     my: PxSum,
     mw: PxSumNat,
-    x: int,
-    y: int
+    x: Px,
+    y: PxSum
 ):<1> MenuRowHit(n)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
 fun menu_hit_sub{n:int}(
@@ -197,8 +197,8 @@ fun menu_hit_sub{n:int}(
     sx: Px,
     sy: PxSum,
     sw: PxSumNat,
-    x: int,
-    y: int
+    x: Px,
+    y: PxSum
 ):<1> MenuRowHit(n)
 (* The submenu beside the root menu, kept inside a window of w by h like the root menu. *)
 fun menu_sub_pos(

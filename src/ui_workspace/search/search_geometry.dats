@@ -74,6 +74,32 @@ end
 implement search_geometry(lh0, width, height) =
     search_geometry_ex(lh0, UI_TOPBAR_HEIGHT, width, height, 1)
 
+implement is_scope_document(scope) =
+    case+ scope of
+    | SEARCH_SCOPE_DOCUMENT() => true
+    | SEARCH_SCOPE_VAULT() => false
+
+implement is_scope_vault(scope) = not(is_scope_document(scope))
+
+implement search_scope_same(a, b) =
+    if is_scope_document(a) then
+        is_scope_document(b)
+    else
+        is_scope_vault(b)
+
+implement is_search_running(state) =
+    case+ state of
+    | SEARCH_RUNNING() => true
+    | SEARCH_IDLE() => false
+    | SEARCH_PARTIAL() => false
+    | SEARCH_UNAVAILABLE() => false
+
+implement search_scope_of_button(button) =
+    if button = 0 then
+        SEARCH_SCOPE_VAULT
+    else
+        SEARCH_SCOPE_DOCUMENT
+
 implement search_scope_hit(g, x, y) =
     if y < g.buttonTop then
         ~1
@@ -82,9 +108,9 @@ implement search_scope_hit(g, x, y) =
     else if x < SEARCH_PADDING_PIXELS then
         ~1
     else if x < g.secondX then
-        SEARCH_SCOPE_VAULT
+        0
     else if x < g.buttonsEnd then
-        SEARCH_SCOPE_DOCUMENT
+        1
     else
         ~1
 

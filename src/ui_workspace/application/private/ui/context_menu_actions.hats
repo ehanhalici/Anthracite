@@ -2,8 +2,8 @@ fun menu_hover_update(
     s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
+    x: Px,
+    y: PxSum,
     w: PxPos,
     h: PxSumPos
 ): void =
@@ -53,38 +53,38 @@ fun menu_hover_update(
     end
 
 (* Markdown edits: every one changes the buffer, then syncs the virtual file. *)
-fun md_synced(pf: !Ingress | ts: Tabs, idx: int): Tabs = let
+fun md_synced(pf: !Ingress | ts: Tabs, idx: TabIx): Tabs = let
     val () = app_tabs_sync(pf | ts, idx)
 in
     ts
 end
 
 (* A mark too long to be a size (os/cstr.sats) leaves the tabs as they are. *)
-fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs =
+fun md_wrap(pf: !Ingress | ts: Tabs, idx: TabIx, left: string, right: string): Tabs =
     case+ strlen_of(left) of
     | ~StrlenFits(l) => (
             case+ strlen_of(right) of
-            | ~StrlenFits(n) => md_synced(pf | tabs_wrap(ts, tab_ix(idx), left, l, right, n), idx)
+            | ~StrlenFits(n) => md_synced(pf | tabs_wrap(ts, idx, left, l, right, n), idx)
             | ~StrlenTooLong() => ts
         )
     | ~StrlenTooLong() => ts
 
 fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     marker: string(n)
-): Tabs = md_synced(pf | tabs_set_line_prefix(ts, tab_ix(idx), marker), idx)
+): Tabs = md_synced(pf | tabs_set_line_prefix(ts, idx, marker), idx)
 
 (* A text too long to be a size (os/cstr.sats) inserts nothing. *)
-fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
+fun tabs_ins_lit(ts: Tabs, idx: TabIx, s: string): Tabs =
     case+ strlen_of(s) of
-    | ~StrlenFits(n) => tabs_ins(ts, tab_ix(idx), c_str_ptr(s), n)
+    | ~StrlenFits(n) => tabs_ins(ts, idx, c_str_ptr(s), n)
     | ~StrlenTooLong() => ts
 
-fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs =
+fun md_insert(pf: !Ingress | ts: Tabs, idx: TabIx, text: string): Tabs =
     md_synced(pf | tabs_ins_lit(ts, idx, text), idx)
 
-fun exec_wrap_edit(pf: !Ingress | ts: Tabs, idx: int, e: WrapEdit): Tabs =
+fun exec_wrap_edit(pf: !Ingress | ts: Tabs, idx: TabIx, e: WrapEdit): Tabs =
     case+ e of
     | WrapWikiLink() => md_wrap(pf | ts, idx, "[[", "]]")
     | WrapExtLink() => md_wrap(pf | ts, idx, "[", "](https://)")
@@ -96,7 +96,7 @@ fun exec_wrap_edit(pf: !Ingress | ts: Tabs, idx: int, e: WrapEdit): Tabs =
     | WrapCodeBlock() => md_wrap(pf | ts, idx, "```\n", "\n```")
     | WrapMathBlock() => md_wrap(pf | ts, idx, "$$\n", "\n$$")
 
-fun exec_prefix_edit(pf: !Ingress | ts: Tabs, idx: int, e: PrefixEdit): Tabs =
+fun exec_prefix_edit(pf: !Ingress | ts: Tabs, idx: TabIx, e: PrefixEdit): Tabs =
     case+ e of
     | PrefixBulletList() => md_prefix(pf | ts, idx, "- ")
     | PrefixNumberList() => md_prefix(pf | ts, idx, "1. ")
@@ -108,7 +108,7 @@ fun exec_prefix_edit(pf: !Ingress | ts: Tabs, idx: int, e: PrefixEdit): Tabs =
     | PrefixHeading5() => md_prefix(pf | ts, idx, "##### ")
     | PrefixHeading6() => md_prefix(pf | ts, idx, "###### ")
 
-fun exec_insert_edit(pf: !Ingress | ts: Tabs, idx: int, e: InsertEdit): Tabs =
+fun exec_insert_edit(pf: !Ingress | ts: Tabs, idx: TabIx, e: InsertEdit): Tabs =
     case+ e of
     | InsertTable() => md_insert(pf | ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
     | InsertCallout() => md_insert(pf | ts, idx, "\n> [!note] Başlık\n> ")
@@ -118,25 +118,24 @@ fun exec_cut(
     pf: !Ingress | s: &App_record >> _,
     fx: &MouseEffects >> _,
     ts: Tabs,
-    idx: int
+    idx: TabIx
 ): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val () = fx.own_selection := On
-    val ts2 = tabs_cmd(ts, tab_ix(idx), CMD_CUT)
+    val ts2 = tabs_cmd(ts, idx, CMD_CUT)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
 end
 
-fun exec_copy(s: &App_record >> _, fx: &MouseEffects >> _, ts: Tabs, idx: int): Tabs = let
+fun exec_copy(s: &App_record >> _, fx: &MouseEffects >> _, ts: Tabs, idx: TabIx): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
-    val i = tab_ix(idx)
     val () =
         if not(fallback) then
             ()
-        else if i >= 0 then
-            copy_fallback_node_walk(ts, i, s.hiti, s.clip)
+        else if idx >= 0 then
+            copy_fallback_node_walk(ts, idx, s.hiti, s.clip)
         else
             ()
     val () = fx.own_selection := On
@@ -148,7 +147,7 @@ fun exec_clip_action(
     pf: !Ingress | s: &App_record >> _,
     fx: &MouseEffects >> _,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     act: ClipAction
 ): Tabs =
     case+ act of
@@ -156,14 +155,14 @@ fun exec_clip_action(
     | ClipCopy() => exec_copy(s, fx, ts, idx)
     | ClipPaste() => (s.paste_plain := Off; s.paste := On; fx.request_paste := On; ts)
     | ClipPastePlain() => (s.paste_plain := On; s.paste := On; fx.request_paste := On; ts)
-    | ClipSelectAll() => tabs_cmd(ts, tab_ix(idx), CMD_SELECT_ALL)
+    | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
     | ClipImgCopy() =>
         (clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On); fx.own_selection := On; ts)
     | ClipImgReveal() => (s.side := SideFiles; ts)
     | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
 fun prefill_rename_prompt(s: &App_record >> _): void = let
-    val row = tab_ix(s.menu_tree_idx)
+    val row = s.menu_tree_idx
     val () = s.side := SideFiles
     val () = s.qfocus := Off
     val () = s.editor_focused := Off
@@ -199,7 +198,7 @@ implement app_tree_rename_begin(pf | a, row) =
         end
 
 fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
-    val row = tab_ix(s.menu_tree_idx)
+    val row = s.menu_tree_idx
 in
     if ige(row, 0) andalso ilt(row, s.tn) then let
         var cur = buf_make(256)
@@ -221,7 +220,7 @@ in
 end
 
 fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
-    val row = tab_ix(s.menu_tree_idx)
+    val row = s.menu_tree_idx
 in
     if ige(row, 0) andalso ilt(row, s.tn) then let
         var cur = buf_make(256)
@@ -268,7 +267,7 @@ fun execute_context_action(
     pf: !Ingress | s: &App_record >> _,
     fx: &MouseEffects >> _,
     ts0: Tabs,
-    idx: int,
+    idx: TabIx,
     act: ContextAction
 ): Tabs =
     case+ act of
@@ -286,9 +285,9 @@ fun handle_menu_click_v2(
     f: !Font,
     r: !Rend,
     ts0: Tabs,
-    idx: int,
-    x: int,
-    y: int,
+    idx: TabIx,
+    x: Px,
+    y: PxSum,
     keep_open: &bool >> _
 ): Tabs = let
     val [m:int] sub = s.menu_sub

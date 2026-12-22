@@ -28,7 +28,7 @@ end
 
 fun take_anchor_if{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
-    w: int,
+    w: TabIx,
     anchor: &Buf >> _,
     go: Toggle
 ): void =
@@ -37,7 +37,7 @@ fun take_anchor_if{nD1,tD1:nat}(
     else
         buffer_preserve(anchor)
 
-fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, rel: &Buf >> _, go: Toggle): void =
+fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: TabIx, rel: &Buf >> _, go: Toggle): void =
     if is_on(go) then
         take_path(doc, w, rel)
     else
@@ -83,23 +83,20 @@ fun tabs_jump_anchor_at{n,i:nat} .<n>. (
             end
         end
 
-fun tabs_jump_anchor(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let
-    val i = tab_ix(idx)
-in
-    if i < 0 then
+fun tabs_jump_anchor(pf: !Ingress | ts: Tabs, idx: TabIx, anchor: &Buf >> _): Tabs =
+    if idx < 0 then
         ts
     else let
         var cells = ts
-        val () = tabs_jump_anchor_at(pf | cells, i, anchor)
+        val () = tabs_jump_anchor_at(pf | cells, idx, anchor)
     in
         cells
     end
-end
 
 fun wiki_target_prep{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
     vault: !Buf,
-    w: int,
+    w: TabIx,
     anchor: &Buf >> _,
     shown: &Buf >> _
 ): [r:int | ~1 <= r; r <= SZ_MAX] int(r) = let
@@ -121,7 +118,7 @@ in
 end
 
 (* http, www., mail, ftp: first four bytes; every scheme needs n >= 4, so the capacity test proves the reads. *)
-fun scheme_prefix{c:nat}(b: &BufN(c) >> BufN(c2), n: int): #[c2:nat] bool = let
+fun scheme_prefix{c:nat}(b: &BufN(c) >> BufN(c2), n: Nat): #[c2:nat] bool = let
     val () = bufn_reserve(b, 4)
     val b0 = bufn_get(b, 0)
     val b1 = bufn_get(b, 1)
@@ -170,7 +167,7 @@ end
 fun find_link_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     doc: !DocOf(n, t),
     n: int(n),
-    caret: int,
+    caret: TabIx,
     k: int(k)
 ): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
@@ -183,14 +180,12 @@ fun find_link_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     else
         find_link_run(doc, n, caret, k + 1)
 
-fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): [r:int | ~1 <= r] int(r) =
-    case+ node_ix(doc_node_count(doc), k) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = c} => find_link_run(doc, doc_node_count(doc), caret, c)
+fun find_link{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): TabIx =
+    find_link_run(doc, doc_node_count(doc), caret, 0)
 
 fun handle_link_click{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
-    lnk: int,
+    lnk: TabIx,
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
@@ -218,12 +213,12 @@ fun tabs_wiki_prep_here{nD1,tD1:nat}(
     shown: &Buf >> _
 ): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
     val caret = doc_caret(doc)
-    val lnk = find_link(doc, caret, 0)
+    val lnk = find_link(doc, caret)
 in
     if ige(lnk, 0) then
         handle_link_click(pf | doc, lnk, vault, anchor, shown)
     else let
-        val w = find_wiki(doc, caret, 0)
+        val w = find_wiki(doc, caret)
     in
         if ilt(w, 0) then
             ~1
@@ -249,20 +244,17 @@ fun tabs_wiki_prep_walk{n,i:nat} .<n>. (
 
 fun tabs_wiki_prep(
     pf: !Ingress | ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        tabs_wiki_prep_walk(pf | ts, i, vault, anchor, shown)
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) =
+    if idx >= 0 then
+        tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
     else
         arith_neg(1)
-end
 
-fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
+fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: TabIx, anchor: &Buf >> _, alen: Nat): Tabs =
     if igt(alen, 0) then
         tabs_jump_anchor(pf | ts, idx, anchor)
     else let
@@ -273,10 +265,10 @@ fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _, al
 
 fun wiki_open_existing(
     pf: !Ingress | ts: Tabs,
-    existing: int,
+    existing: TabIx,
     anchor: &Buf >> _,
-    alen: int,
-    target_act: &int >> _
+    alen: Nat,
+    target_act: &TabIx >> _
 ): Tabs = let
     val ts2 = tabs_jump_anchor_if(pf | ts, existing, anchor, alen)
     val () = target_act := existing
@@ -288,8 +280,8 @@ fun wiki_open_new(
     pf: !Ingress | ts: Tabs,
     anchor: &Buf >> _,
     shown: Buf,
-    alen: int,
-    target_act: &int >> _,
+    alen: Nat,
+    target_act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     val ts2 = app_tabs_open_kept(pf | ts, shown, kept)

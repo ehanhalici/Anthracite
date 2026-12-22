@@ -80,15 +80,15 @@ in
     s.vault_select := On
 end
 
-fun button_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
+fun button_pressed(g: SettingsGeo, top: WindowY, x: SettingsSum, y: DragPos): bool =
     in_rect(x, y, g.cx, top, min(g.button_w, g.cw), g.btn_h)
 
 (* -1, 0 or 1: the stepper button under the press. *)
 fun step_pressed(
     g: SettingsGeo,
     top: WindowY,
-    x: int,
-    y: int
+    x: SettingsSum,
+    y: DragPos
 ): [d:int | ~1 <= d; d <= 1] int(d) = let
     val by = arith_add(top, 6)
 in
@@ -100,10 +100,10 @@ in
         0
 end
 
-fun switch_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
+fun switch_pressed(g: SettingsGeo, top: WindowY, x: SettingsSum, y: DragPos): bool =
     in_rect(x, y, switch_x(g), arith_add(top, 6), g.switch_w, g.btn_h)
 
-fun slider_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
+fun slider_pressed(g: SettingsGeo, top: WindowY, x: SettingsSum, y: DragPos): bool =
     in_rect(
         x,
         y,
@@ -143,7 +143,7 @@ fun press_choice(
     o: Opt,
     top: WindowY,
     x: SettingsSum,
-    y: int
+    y: DragPos
 ): void =
     if opt_is_switch(o) then (
         if switch_pressed(g, top, x, y) then
@@ -190,8 +190,8 @@ fun press_sidebar_width{d:int | ~1 <= d; d <= 1}(
         save_app_session(pf | s)
     end
 
-fun press_sort(pf: !Ingress | s: &App_record >> _, code: int): void = let
-    val () = apply_tree_sort(s, tree_sort_of_code(code))
+fun press_sort(pf: !Ingress | s: &App_record >> _, sort: TreeSort): void = let
+    val () = apply_tree_sort(s, sort)
 in
     save_app_prefs(pf | s)
 end
@@ -217,7 +217,7 @@ fun press_item(
     it: SetItem,
     top: WindowY,
     x: SettingsSum,
-    y: int
+    y: DragPos
 ): void =
     case+ it.kind of
     | ItemHeading() => ()
@@ -228,7 +228,7 @@ fun press_item(
             settings_change_vault(pf | s)
         else
             ()
-    | ItemSortRow() => press_sort(pf | s, it.n)
+    | ItemSortRow() => press_sort(pf | s, tree_sort_of_code(it.n))
     | ItemReadMode() =>
         if switch_pressed(g, top, x, y) then
             topbar_toggle_view(pf | s)
@@ -279,7 +279,7 @@ fun press_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k
     else let
         val it = settings_item(s, i)
         val h = item_height(f, r, g, it)
-        val top = docpx_window(g.cy, at, llint_of_any_int(s.settings_scroll))
+        val top = docpx_window(g.cy, at, llint_of_int(s.settings_scroll))
     in
         if y >= top andalso arith_sub(y, h) < top then
             press_item(pf | s, g, it, top, x, y)
@@ -288,7 +288,7 @@ fun press_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k
     end
 
 (* The category of the left column under (x, y), ~1 when none. *)
-fun settings_nav_at(g: SettingsGeo, x: int, y: DragPos): int = let
+fun settings_nav_at(g: SettingsGeo, x: SettingsSum, y: DragPos): intGte(~1) = let
     val left = arith_add(g.mx, 8)
     (* how far y is below the column's top *)
     val below = arith_sub(y, g.cy)
@@ -304,15 +304,20 @@ in
         arith_neg(1)
 end
 
-fun settings_select_tab(s: &App_record >> _, i: int): void = let
+fun settings_select_tab(s: &App_record >> _, i: Nat): void = let
     val () = s.settings_tab := settings_tab_at(i)
 in
     s.settings_scroll := 0
 end
 
 (* The scroll bar's track: the whole content area, the page the thumb stands for. *)
-fun settings_scroll_track(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): ListTrack = let
-    val total = llint_of_any_int(settings_content_h(f, r, g, s))
+fun settings_scroll_track(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    s: &App_record
+): [t:int | t <= WINDOW_Y_MAX] ScrollTrack(t) = let
+    val total = llint_of_int(settings_content_h(f, r, g, s))
 in
     @{top = g.cy, track_h = g.ch, total = total, vis = g.ch}
 end
@@ -327,7 +332,7 @@ fun settings_scroll_press(
     y: DragPos
 ): void = let
     val track = settings_scroll_track(f, r, g, s)
-    val p = scrollbar_press(track, llint_of_any_int(s.settings_scroll), y)
+    val p = scrollbar_press(track, llint_of_int(s.settings_scroll), y)
     val () = s.scroll_drag_grab_y := p.grab
 in
     case+ p.hit of
@@ -336,8 +341,13 @@ in
 end
 
 (* A drag of the scroll bar keeps the grab the press took. *)
-fun settings_scroll_drag(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _, y: int): void =
-    s.settings_scroll := list_drag(settings_scroll_track(f, r, g, s), y, s.scroll_drag_grab_y)
+fun settings_scroll_drag(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    s: &App_record >> _,
+    y: DragPos
+): void = s.settings_scroll := list_drag(settings_scroll_track(f, r, g, s), y, s.scroll_drag_grab_y)
 
 fun settings_press_content(
     pf: !Ingress | s: &App_record >> _,
@@ -373,7 +383,7 @@ fun settings_press(
     val () =
         if in_rect(x, y, g.close_x, g.close_y, g.btn_h, g.btn_h) then
             settings_close(pf | s)
-        else if ige(tab, 0) then
+        else if tab >= 0 then
             settings_select_tab(s, tab)
         else if ige(y, g.cy)
             andalso ilt(y, arith_add(g.cy, g.ch))
@@ -392,7 +402,7 @@ fun settings_drag(
     r: !Rend,
     s: &App_record >> _,
     x: SettingsSum,
-    y: int,
+    y: DragPos,
     w: PxPos,
     h: PxSumPos
 ): void = let
@@ -411,9 +421,10 @@ in
     font_set_px(f, s.fontpx)
 end
 
-fun settings_scroll_by(s: &App_record >> _, delta: int): void =
+fun settings_scroll_by(s: &App_record >> _, delta: Px): void =
     (* clamp: scrolling above the top stops there; the drawing bounds the end *)
-    s.settings_scroll := max(0, saturating_sum(s.settings_scroll, delta))
+    s.settings_scroll :=
+        max(0, docpx_offset(llint_of_int(s.settings_scroll) + llint_of_int(delta), 0LL))
 
 fun settings_key(pf: !Ingress | s: &App_record >> _, k: !KeyPress): void =
     if key_press_is(k, KeyEscape) then

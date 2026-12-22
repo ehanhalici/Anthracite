@@ -7,25 +7,9 @@
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 
-implement editor_state(kind, anchor, focus, split, prompt, menu) =
-    @{
-        kind = kind,
-        anchor = anchor,
-        focus = focus,
-        splitPosition = split,
-        prompt = prompt,
-        menu = menu
-    }
+implement editor_state(kind, prompt, menu) = @{kind = kind, prompt = prompt, menu = menu}
 
-implement editor_action(kind, anchor, focus, split, prompt, menu) =
-    @{
-        kind = kind,
-        anchor = anchor,
-        focus = focus,
-        splitPosition = split,
-        prompt = prompt,
-        menu = menu
-    }
+implement editor_action(kind, prompt, menu) = @{kind = kind, prompt = prompt, menu = menu}
 
 implement editor_fsm_name(st) =
     case+ st.kind of
@@ -62,9 +46,9 @@ fn step_idle(act: EditorAction):<> EditorState =
     | EditorDismissPrompt() => StateIdle()
     | EditorOpenMenu() => StateMenu(act.menu)
     | EditorDismissMenu() => StateIdle()
-    | EditorStartSelect() => StateSelecting(act.anchor, act.focus)
+    | EditorStartSelect() => StateSelecting()
     | EditorUpdateSelect() => StateIdle()
-    | EditorStartSplitDrag() => StateSplitDrag(act.splitPosition)
+    | EditorStartSplitDrag() => StateSplitDrag()
     | EditorEndSplitDrag() => StateIdle()
     | EditorEscape() => StateIdle()
 
@@ -76,24 +60,24 @@ fn step_typing(act: EditorAction):<> EditorState =
     | EditorDismissPrompt() => StateTyping()
     | EditorOpenMenu() => StateMenu(act.menu)
     | EditorDismissMenu() => StateTyping()
-    | EditorStartSelect() => StateSelecting(act.anchor, act.focus)
+    | EditorStartSelect() => StateSelecting()
     | EditorUpdateSelect() => StateTyping()
     | EditorStartSplitDrag() => StateTyping()
     | EditorEndSplitDrag() => StateTyping()
     | EditorEscape() => StateIdle()
 
-fn step_selecting(a: int, f: int, act: EditorAction):<> EditorState =
+fn step_selecting(act: EditorAction):<> EditorState =
     case+ act.kind of
-    | EditorNoAction() => StateSelecting(a, f)
+    | EditorNoAction() => StateSelecting()
     | EditorTypeKey() => StateTyping()
-    | EditorFocusPrompt() => StateSelecting(a, f)
-    | EditorDismissPrompt() => StateSelecting(a, f)
-    | EditorOpenMenu() => StateSelecting(a, f)
-    | EditorDismissMenu() => StateSelecting(a, f)
-    | EditorStartSelect() => StateSelecting(a, f)
-    | EditorUpdateSelect() => StateSelecting(a, act.focus)
-    | EditorStartSplitDrag() => StateSelecting(a, f)
-    | EditorEndSplitDrag() => StateSelecting(a, f)
+    | EditorFocusPrompt() => StateSelecting()
+    | EditorDismissPrompt() => StateSelecting()
+    | EditorOpenMenu() => StateSelecting()
+    | EditorDismissMenu() => StateSelecting()
+    | EditorStartSelect() => StateSelecting()
+    | EditorUpdateSelect() => StateSelecting()
+    | EditorStartSplitDrag() => StateSelecting()
+    | EditorEndSplitDrag() => StateSelecting()
     | EditorEscape() => StateIdle()
 
 fn step_prompt(p: PromptKind, act: EditorAction):<> EditorState =
@@ -124,17 +108,17 @@ fn step_menu(m: MenuKind, act: EditorAction):<> EditorState =
     | EditorEndSplitDrag() => StateMenu(m)
     | EditorEscape() => StateIdle()
 
-fn step_drag(x: int, act: EditorAction):<> EditorState =
+fn step_drag(act: EditorAction):<> EditorState =
     case+ act.kind of
-    | EditorNoAction() => StateSplitDrag(x)
-    | EditorTypeKey() => StateSplitDrag(x)
-    | EditorFocusPrompt() => StateSplitDrag(x)
-    | EditorDismissPrompt() => StateSplitDrag(x)
-    | EditorOpenMenu() => StateSplitDrag(x)
-    | EditorDismissMenu() => StateSplitDrag(x)
-    | EditorStartSelect() => StateSplitDrag(x)
-    | EditorUpdateSelect() => StateSplitDrag(x)
-    | EditorStartSplitDrag() => StateSplitDrag(x)
+    | EditorNoAction() => StateSplitDrag()
+    | EditorTypeKey() => StateSplitDrag()
+    | EditorFocusPrompt() => StateSplitDrag()
+    | EditorDismissPrompt() => StateSplitDrag()
+    | EditorOpenMenu() => StateSplitDrag()
+    | EditorDismissMenu() => StateSplitDrag()
+    | EditorStartSelect() => StateSplitDrag()
+    | EditorUpdateSelect() => StateSplitDrag()
+    | EditorStartSplitDrag() => StateSplitDrag()
     | EditorEndSplitDrag() => StateIdle()
     | EditorEscape() => StateIdle()
 
@@ -142,16 +126,16 @@ implement editor_fsm_step(st, act) =
     case+ st.kind of
     | EditorIdle() => step_idle(act)
     | EditorTyping() => step_typing(act)
-    | EditorSelecting() => step_selecting(st.anchor, st.focus, act)
+    | EditorSelecting() => step_selecting(act)
     | EditorPrompt() => step_prompt(st.prompt, act)
     | EditorMenu() => step_menu(st.menu, act)
-    | EditorSplitDrag() => step_drag(st.splitPosition, act)
+    | EditorSplitDrag() => step_drag(act)
 
 implement editor_fsm_selftest() = let
     val s0 = StateIdle()
     val s1 = editor_fsm_step(s0, ActTypeKey())
     val ok1 = editor_fsm_is_editing(s1)
-    val s2 = editor_fsm_step(s1, ActStartSelect(10, 20))
+    val s2 = editor_fsm_step(s1, ActStartSelect())
     val ok2 = editor_fsm_is_editing(s2)
     val s3 = editor_fsm_step(s2, ActEscape())
     val s4 = editor_fsm_step(s3, ActFocusPrompt(PromptNewFile))

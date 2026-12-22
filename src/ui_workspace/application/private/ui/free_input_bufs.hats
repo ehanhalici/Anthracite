@@ -109,15 +109,13 @@ in
     )
 end
 
-fun pane_of(sfocus: Toggle, active: int, righti: int): int =
+fun pane_of(sfocus: Toggle, active: TabIx, righti: TabIx): TabIx =
     if is_off(sfocus) then active else righti
 
-fun tree_open_code(state: Toggle): int =
+fun tree_open_code(state: Toggle): natLte(1) =
     case+ state of
     | Off() => 0
     | On() => 1
-
-fun tree_open_of_code(code: int): Toggle = if ieq(code, tree_open_code(On)) then On else Off
 
 (* The line of lines that starts at cur (up to the next newline or the end) compared with p; the
    walk moves cur past that newline (the measure n - cur). *)
@@ -146,7 +144,7 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
 
 fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
-fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: MetaRow): natLte(1) =
+fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: Nat): natLte(1) =
     if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0)) then
         0
     else let
@@ -185,19 +183,15 @@ fun tree_open_defaults(
 
 (* Open state of tree row `row`: one code byte per row; a row beyond the table is
    closed (explicit), the read is proven by bufn_len <= capacity. *)
-fun tree_open_at_in{c:nat}(b: !BufN(c), row: int): Toggle = let
-    val [l:int] l = bufn_len(b)
-    val k = tab_ix(row)
-in
-    if k < 0 then
+fun tree_open_at_in{c:nat}(b: !BufN(c), row: TreeSource): Toggle =
+    if row < 0 then
         Off
-    else if k < l then
-        tree_open_of_code(bufn_get(b, k))
+    else if row < bufn_len(b) then
+        toggle_of(bufn_get(b, row) = tree_open_code(On))
     else
         Off
-end
 
-fun tree_row_open_state(s: &App_record, row: int): Toggle = let
+fun tree_row_open_state(s: &App_record, row: TreeSource): Toggle = let
     val () = buf_index_var(s.topen)
     val v = tree_open_at_in(s.topen, row)
     val () = buf_unindex_var(s.topen)
@@ -205,32 +199,36 @@ in
     v
 end
 
-fun tree_open_put_in{c:nat}(b: !BufN(c), row: int, code: int): void = let
-    val [l:int] l = bufn_len(b)
-    val k = tab_ix(row)
-in
-    if k < 0 then
+fun tree_open_put_in{c:nat}(b: !BufN(c), row: TreeSource, state: Toggle): void =
+    if row < 0 then
         ()
-    else if k < l then
-        bufn_set(b, k, code)
+    else if row < bufn_len(b) then
+        bufn_set(b, row, tree_open_code(state))
     else
         ()
-end
 
-fun tree_open_put(s: &App_record >> _, row: int, code: int): void = let
+fun tree_open_put(s: &App_record >> _, row: TreeSource, state: Toggle): void = let
     val () = buf_index_var(s.topen)
-    val () = tree_open_put_in(s.topen, row, code)
+    val () = tree_open_put_in(s.topen, row, state)
 in
     buf_unindex_var(s.topen)
 end
 
-fun tree_row_is_open(s: &App_record, row: MetaRow): bool =
+fun tree_row_is_open(s: &App_record, row: TreeSource): bool =
     is_dir_mark(meta_dir(s.tmeta, row), DirYes) andalso is_on(tree_row_open_state(s, row))
 
-fun tree_row_hidden(depth: int, hidden_depth: int): bool =
+(* The depth whose rows below are hidden (a closed folder's), ~1 when none are. *)
+typedef HiddenDepth = [d:int | ~1 <= d; d <= TREE_DEPTH_MAX] int(d)
+
+fun tree_row_hidden(depth: TreeDepth, hidden_depth: HiddenDepth): bool =
     ige(hidden_depth, 0) andalso igt(depth, hidden_depth)
 
-fun tree_next_hidden(s: &App_record, row: MetaRow, depth: int, hidden_depth: int): int =
+fun tree_next_hidden(
+    s: &App_record,
+    row: TreeSource,
+    depth: TreeDepth,
+    hidden_depth: HiddenDepth
+): HiddenDepth =
     if tree_row_is_open(s, row) then
         hidden_depth
     else if is_dir_mark(meta_dir(s.tmeta, row), DirYes) then
@@ -238,16 +236,13 @@ fun tree_next_hidden(s: &App_record, row: MetaRow, depth: int, hidden_depth: int
     else
         hidden_depth
 
-(* A row of the tree table, ~1 for none. *)
-typedef TreeSource = [r:int | ~1 <= r; r < TREE_ROWS_MAX] int(r)
-
 (* Row n - rem and the rows after it (the measure rem): the row shown at visible position wanted,
    or ~1 when the rows end first. *)
 fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     s: &App_record,
-    wanted: int,
+    wanted: Nat,
     visible: int(v),
-    hidden_depth: int,
+    hidden_depth: HiddenDepth,
     rem: int(rem),
     n: int(n)
 ): [r:int | ~1 <= r; r < n] int(r) =
@@ -259,7 +254,7 @@ fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     in
         if found then let
             val hidden = tree_row_hidden(depth, hidden_depth)
-            val active_hidden = if not(hidden) then ~1 else hidden_depth
+            val active_hidden = (if hidden then hidden_depth else ~1): HiddenDepth
             val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
         in
             if hidden then
@@ -273,10 +268,10 @@ fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
             ~1
     end
 
-fun tree_source_for_view(s: &App_record, wanted: int): TreeSource = let
+fun tree_source_for_view(s: &App_record, wanted: Int): TreeSource = let
     val k = s.tn
 in
-    if ilt(wanted, 0) then
+    if wanted < 0 then
         ~1
     else if k <= 0 then
         ~1
@@ -288,7 +283,7 @@ end
 fun tree_count_visible{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     s: &App_record,
     visible: int(v),
-    hidden_depth: int,
+    hidden_depth: HiddenDepth,
     rem: int(rem),
     n: int(n)
 ): TreeRows =
@@ -300,7 +295,7 @@ fun tree_count_visible{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     in
         if found then let
             val hidden = tree_row_hidden(depth, hidden_depth)
-            val active_hidden = if not(hidden) then ~1 else hidden_depth
+            val active_hidden = (if hidden then hidden_depth else ~1): HiddenDepth
             val next_visible = (if hidden then visible else arith_add(visible, 1)): [w:nat |
                 w <= v + 1
             ] int(w)
@@ -408,7 +403,7 @@ fun search_overflows(s: &App_record): bool =
    It takes the pixels on both sides of the sidebar's edge; beside a scroll bar (the file
    tree's or the search results') only those outside the edge, so that the bar stays the
    list's. *)
-fun sidebar_bar_at(s: &App_record, y: int): bool =
+fun sidebar_bar_at(s: &App_record, y: Place): bool =
     if is_side_files(s.side) then
         ige(y, tree_top_y_of(s)) andalso tree_overflows(s, s.last_h)
     else if is_side_search(s.side) then
@@ -416,7 +411,7 @@ fun sidebar_bar_at(s: &App_record, y: int): bool =
     else
         false
 
-fun side_grab_hit(s: &App_record, x: int, y: int): bool =
+fun side_grab_hit(s: &App_record, x: Place, y: Place): bool =
     not(is_side_none(s.side))
         andalso ige(y, s.tb_h)
         andalso ige(x, arith_sub(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
@@ -449,7 +444,7 @@ end
 
 fun tree_source_at_y(s: &App_record, y: DragPos): TreeSource = (tree_hit_at_y(s, y)).source
 
-fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: MetaRow): void =
+fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: TreeSource): void =
     if ige(source, 0) andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let
         val current = tree_row_open_state(s, source)
         val next =
@@ -458,7 +453,7 @@ fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: MetaRow): voi
             | On() => Off
         val () = s.drag := DragNone
         val () = s.dragi := ~1
-        val () = tree_open_put(s, source, tree_open_code(next))
+        val () = tree_open_put(s, source, next)
         val () = sync_open_dirs_from_tree(s)
     in
         save_app_session(pf | s)

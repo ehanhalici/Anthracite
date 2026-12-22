@@ -1,42 +1,37 @@
-fun iand(a: int, n: int): int = anth_iand(a, n)
+(* A place or an extent in the window: a place inside a widget (UiIn) and a few pixels more. *)
+stadef PLACE_MAX = UI_IN_MAX + PX_MAX
+typedef Place = [v:int | ~PLACE_MAX <= v; v <= PLACE_MAX] int(v)
 
-(* p lies before the edge at a + w, the sum taken in 64 bits (it may pass the int range). *)
-fun before_edge(p: int, a: int, w: int): bool =
-    llint_of_any_int(p) < llint_add(llint_of_any_int(a), llint_of_any_int(w))
+(* The comparisons below are taken in 64 bits: a sum or difference of two places may pass the int
+   range. *)
 
-(* a + b < c, a + b <= c, a - b >= c and a - b = c, taken in 64 bits (a sum or difference of two ints
-   may pass the int range). *)
-fun sum_below(a: int, b: int, c: int): bool =
-    llint_add(llint_of_any_int(a), llint_of_any_int(b)) < llint_of_any_int(c)
+(* p lies before the edge at a + w. *)
+fun before_edge(p: Place, a: Place, w: Place): bool =
+    llint_of_int(p) < llint_of_int(a) + llint_of_int(w)
 
-fun sum_at_most(a: int, b: int, c: int): bool =
-    llint_add(llint_of_any_int(a), llint_of_any_int(b)) <= llint_of_any_int(c)
+(* a + b < c, a + b <= c, a - b >= c and a - b = c (of a flash span's plain ints). *)
+fun sum_below(a: Place, b: Place, c: Place): bool =
+    llint_of_int(a) + llint_of_int(b) < llint_of_int(c)
 
-fun gap_at_least(a: int, b: int, c: int): bool =
-    llint_sub(llint_of_any_int(a), llint_of_any_int(b)) >= llint_of_any_int(c)
+fun sum_at_most(a: Place, b: Place, c: Place): bool =
+    llint_of_int(a) + llint_of_int(b) <= llint_of_int(c)
+
+fun gap_at_least(a: Place, b: Place, c: Place): bool =
+    llint_of_int(a) - llint_of_int(b) >= llint_of_int(c)
 
 fun gap_is(a: int, b: int, c: int): bool =
     llint_sub(llint_of_any_int(a), llint_of_any_int(b)) = llint_of_any_int(c)
 
-(* The steps of a cycle over n tabs, taken in 64 bits: x + 1 when it is below n, else 0; x - 1
-   when it is not negative, else n - 1. A step kept is between 0 and n, so it fits. *)
-fun cycle_next{n:nat | n <= TABS_MAX}(x: int, n: int(n)): int = let
-    val a = llint_add(llint_of_any_int(x), 1LL)
-in
-    if a >= llint_of_int(n) then
-        0
-    else
-        int_of_llint(a)
-end
+(* The steps of a cycle over n tabs: x + 1 when there is such a tab, else the first; x - 1 when it is
+   not negative, else the last. *)
+fun cycle_next{n:nat | n <= TABS_MAX}(x: TabIx, n: int(n)): [r:nat] int(r) =
+    if x < n - 1 then x + 1 else 0
 
-fun cycle_prev{n:pos | n <= TABS_MAX}(x: int, n: int(n)): int = let
-    val a = llint_sub(llint_of_any_int(x), 1LL)
-in
-    if a < 0LL then n - 1 else int_of_llint(a)
-end
+fun cycle_prev{n:pos | n <= TABS_MAX}(x: TabIx, n: int(n)): [r:nat] int(r) =
+    if x > 0 then x - 1 else n - 1
 
 (* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
-fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
+fun in_rect(x: Place, y: Place, rx: Place, ry: Place, w: Place, h: Place): bool =
     ige(x, rx) andalso before_edge(x, rx, w) andalso ige(y, ry) andalso before_edge(y, ry, h)
 
 (* A pointer position while something is dragged: the search panel is the tallest it reaches. *)
@@ -46,9 +41,13 @@ typedef DragPos = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
 fun px_apart(a: DragPos, b: DragPos): [d:nat] int(d) =
     if a < b then arith_sub(b, a) else arith_sub(a, b)
 
+(* A pane of the editor: 0 the left (or only) one, 1 the right one. *)
+typedef PaneIx = natLte(1)
+
 typedef SearchDocumentStamp = @{
     document = ptr,
-    generation = int
+    (* ~1 for no document *)
+    generation = intGte(~1)
 }
 
 (* The settings window's categories, in the order of its left column. *)
@@ -66,7 +65,7 @@ datatype SettingsTab =
    height of them all, cut at WINDOW_Y_MAX (2^30 pixels: the scroll goes no further). *)
 datavtype MergeSlot =
     | MergeClosed of ()
-    | MergeShown of (Buf, Merge, WindowH, Buf, int, WindowH)
+    | MergeShown of (Buf, Merge, WindowH, Buf, intGte(~1), WindowH)
 
 fun merge_slot_open(slot: !MergeSlot): bool =
     case+ slot of
@@ -91,16 +90,14 @@ datatype DownZone =
     | DownEditor
 
 (* Where a press landed, read when it is taken (open_general_context.hats, down_hit): the zone
-   and, for a press on the open menu, whether it is inside the menu and on which row. *)
+   (DownMenu whenever a menu is open). *)
 typedef DownHit = @{
     x = Px,
     y = Px,
     sidew = PxNat,
     button = Btn,
     mods = Mods,
-    zone = DownZone,
-    inside = Toggle,
-    item = int
+    zone = DownZone
 }
 
 (* What a press asks of the platform, carried out by app_event after the press: own_selection,
@@ -141,7 +138,7 @@ datatype PeekGrip =
 typedef LinkPeek = @{
     state = PeekState,
     due_ns = Deadline,
-    tab = int,
+    tab = TabIx,
     node = int,
     at_x = Px,
     at_y = Px,
@@ -184,8 +181,9 @@ vtypedef App_record = @{
     tabs = Tabs,
     cache = Cache,
     closed = ClosedDocs,
-    active = int,
-    righti = int,
+    (* the shown tab of the left (or only) pane and of the right one *)
+    active = TabIx,
+    righti = TabIx,
     split = Toggle,
     focus = Toggle,
     side = Sidebar,
@@ -196,7 +194,8 @@ vtypedef App_record = @{
     menux = Px,
     menuy = PxSum,
     drag = DragKind,
-    dragi = int,
+    (* the tab or tree row being dragged, ~1 when none is *)
+    dragi = TabIx,
     prompt = PromptKind,
     promptb = Buf,
     query = Buf,
@@ -213,24 +212,26 @@ vtypedef App_record = @{
     ixp = Buf,
     ixq = Buf,
     hjump = Buf,
-    jump_line = int,
-    jump_col = int,
-    jump_fid = int,
-    scope = int,
+    (* where the opened result leads (jump_line ~1 when no jump waits) *)
+    jump_line = TabIx,
+    jump_col = Nat,
+    scope = SearchScope,
     (* the first result row shown *)
     hscroll = Sz,
-    search_state = int,
+    search_state = SearchState,
     search_pattern = Option_vt(LiteralPattern),
-    search_cursor = I32,
-    search_document = int,
+    (* the next catalog record to search; the tab searched in the document scope *)
+    search_cursor = Sz,
+    search_document = TabIx,
     search_source = SearchDocumentStamp,
     search_skipped = bool,
     search_catalog_ready = bool,
     search_layout = SearchGeometry,
-    sel = int,
+    sel = TreeSource,
     treedirty = Toggle,
     paste = Toggle,
-    hiti = int,
+    (* the node a press landed on, ~1 when none *)
+    hiti = TabIx,
     downx = Px,
     downy = PxSum,
     scratch = Buf,
@@ -240,7 +241,7 @@ vtypedef App_record = @{
     vpaths = Buf,
     vnames = Buf,
     vmeta = Buf,
-    vcnt = int,
+    vcnt = VaultCnt,
     hoverx = Px,
     (* the pointer row: a motion writes a Px, a self-test a tree row below the document top *)
     hovery = PxSum,
@@ -251,20 +252,20 @@ vtypedef App_record = @{
     tb_h = ChromeTopH,
     hdr_h = ChromeHdrH,
     editor_focused = Toggle,
-    cursor_pane = int,
+    cursor_pane = PaneIx,
     (* what the last press in the editor found drawn under its point (tabs_point_on) *)
     press_on = PointOn,
     click_ctrl = Toggle,
     (* the release opens what the last press was on (press_opens) *)
     click_opens = Toggle,
-    tree_flash_row = int,
+    tree_flash_row = TreeSource,
     tree_flash_until_ns = Deadline,
     tab_pane = Buf,
     (* the tab strips' scroll: the left (or only) pane's and the right pane's *)
     strip_l = TabStripMemo,
     strip_r = TabStripMemo,
     open_dirs = Buf,
-    selected_search_row = int,
+    selected_search_row = TabIx,
     flash_until_ns = Deadline,
     (* The time of the event or frame being handled (ingress_now when it began): flash
      deadlines, double clicks and the frame's drawing read it instead of the clock. *)
@@ -277,11 +278,11 @@ vtypedef App_record = @{
     chord_key = KmKey,
     doc_h_left = DocY,
     doc_h_right = DocY,
-    doc_vh = int,
+    doc_vh = PxPos,
     doc_top_y = WindowH,
-    scroll_drag_pane = int,
+    scroll_drag_pane = PaneIx,
     scroll_drag_grab_y = int,
-    pan_start_y = int,
+    pan_start_y = Px,
     pan_start_scroll = DocY,
     tree_drag_pending = Toggle,
     (* the window size of the last frame or event; a self-test sets a page height (a sum) *)
@@ -290,11 +291,11 @@ vtypedef App_record = @{
     last_click_ns = Instant,
     last_click_x = DragPos,
     last_click_y = DragPos,
-    last_click_pos = int,
-    last_click_tab = int,
+    last_click_pos = TabIx,
+    last_click_tab = TabIx,
     settings_open = Toggle,
     settings_tab = SettingsTab,
-    settings_scroll = int,
+    settings_scroll = WindowH,
     (* the editor font size when its slider's drag began (settings_font_px) *)
     settings_drag_px = FontPx,
     menu_var = MenuVariant,
@@ -302,7 +303,7 @@ vtypedef App_record = @{
     menu_sub_x = Px,
     menu_sub_y = PxSum,
     menu_sub_w = PxSumNat,
-    menu_tree_idx = int,
+    menu_tree_idx = TreeSource,
     paste_plain = Toggle,
     (* the selection of the line editor that takes the keys (prompt, vault path or search
        query; one at a time), and whether a paste for it waits for the clipboard *)
@@ -315,7 +316,7 @@ vtypedef App_record = @{
        the vault (ensure_index_step.hats, frame_answers) *)
     answers_stale = bool,
     (* the cut name under the pointer (name_tip.hats) *)
-    tip_key = int,
+    tip_key = intGte(~1),
     tip_deadline_ns = Deadline,
     (* the note preview of the link under the pointer (link_peek.hats): its state, the note it
        holds, and the link's target as written (kept for the frames it is looked for again) *)
@@ -380,7 +381,7 @@ fun no_modal_open(s: &App_record): bool = modal_is_none(app_modal(s))
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
 fun pane_first_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     b: !BufN(n),
-    pane: int,
+    pane: PaneIx,
     i: int(i),
     l: int(l)
 ): [r:int | ~1 <= r; r < l] int(r) =
@@ -391,7 +392,7 @@ fun pane_first_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     else
         pane_first_in(b, pane, arith_add(i, 1), l)
 
-fun tab_pane_find_first(b: &Buf >> _, pane: int): [r:int | ~1 <= r] int(r) = let
+fun tab_pane_find_first(b: &Buf >> _, pane: PaneIx): TabIx = let
     val () = buf_index_var(b)
     val l = bufn_len(b)
     val r = pane_first_in(b, pane, 0, l)
@@ -400,24 +401,20 @@ in
     r
 end
 
-fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pane), 0)
+fun tab_pane_has(b: &Buf >> _, pane: PaneIx): bool = ige(tab_pane_find_first(b, pane), 0)
 
 (* Pane of tab i: the table holds one byte per tab, so a tab outside [0, len) is in
    pane 0 (explicit, as the guarded reads were). The index is tested against
    bufn_len, a static bound by the capacity, so the read is proven. *)
-fun tab_pane_at_in{c:nat}(b: !BufN(c), i: int): int = let
-    val [l:int] l = bufn_len(b)
-    val [k:int] k = tab_ix(i)
-in
-    if k < 0 then
+fun tab_pane_at_in{c:nat}(b: !BufN(c), i: TabIx): PaneIx =
+    if i < 0 then
         0
-    else if k < l then
-        bufn_get(b, k)
+    else if i < bufn_len(b) then
+        (if bufn_get(b, i) = 1 then 1 else 0)
     else
         0
-end
 
-fun tab_pane_at(b: &Buf >> _, i: int): int = let
+fun tab_pane_at(b: &Buf >> _, i: TabIx): PaneIx = let
     val () = buf_index_var(b)
     val v = tab_pane_at_in(b, i)
     val () = buf_unindex_var(b)
@@ -426,19 +423,15 @@ in
 end
 
 (* Stores the pane of tab i; a tab outside [0, len) has no entry. *)
-fun tab_pane_put_in{c:nat}(b: !BufN(c), i: int, v: int): void = let
-    val [l:int] l = bufn_len(b)
-    val [k:int] k = tab_ix(i)
-in
-    if k < 0 then
+fun tab_pane_put_in{c:nat}(b: !BufN(c), i: TabIx, v: PaneIx): void =
+    if i < 0 then
         ()
-    else if k < l then
-        bufn_set(b, k, v)
+    else if i < bufn_len(b) then
+        bufn_set(b, i, v)
     else
         ()
-end
 
-fun tab_pane_put(b: &Buf >> _, i: int, v: int): void = let
+fun tab_pane_put(b: &Buf >> _, i: TabIx, v: PaneIx): void = let
     val () = buf_index_var(b)
     val () = tab_pane_put_in(b, i, v)
 in
@@ -455,18 +448,14 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
         tab_pane_grow(left - 1, tab_pane)
     end
 
-fun sync_tab_pane(tab_pane: &Buf >> _, n: int): void = let
-    val [l:int] l = buf_len(tab_pane)
-    val [m:int] m = tab_ix(n)
+fun sync_tab_pane(tab_pane: &Buf >> _, n: Nat): void = let
+    val l = buf_len(tab_pane)
 in
-    if l < m then
-        tab_pane_grow(m - l, tab_pane)
-    else if l > m then (
-        if m >= 0 then
-            buf_truncate(tab_pane, m)
-        else
-            println!("event=sync_tab_pane status=rejected reason=negative_tab_count")
-    ) else
+    if l < n then
+        tab_pane_grow(n - l, tab_pane)
+    else if l > n then
+        buf_truncate(tab_pane, n)
+    else
         ()
 end
 
@@ -475,7 +464,7 @@ end
 fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m; i + k <= SZ_MAX} .<k>. (
     b: !BufN(m),
     k: int(k),
-    v: int,
+    v: PaneIx,
     i: int(i)
 ): void =
     if k = 0 then
@@ -486,48 +475,26 @@ fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m; i + k <= SZ_MAX} .<k>. (
         tab_pane_fill_run(b, k - 1, v, i + 1)
     end
 
-fun tab_pane_fill_in{m:nat}(b: !BufN(m), n0: int, v: int): void = let
+fun tab_pane_fill_in{m:nat}(b: !BufN(m), n: Nat, v: PaneIx): void = let
     val len = bufn_len(b)
-    val n = tab_ix(n0)
 in
-    if n <= 0 then
-        ()
-    else if n < len then
+    if n < len then
         tab_pane_fill_run(b, n, v, 0)
     else
         tab_pane_fill_run(b, len, v, 0)
 end
 
-fun tab_pane_fill_all(b: &Buf >> _, n: int, v: int): void = let
+fun tab_pane_fill_all(b: &Buf >> _, n: Nat, v: PaneIx): void = let
     val () = buf_index_var(b)
     val () = tab_pane_fill_in(b, n, v)
     val () = buf_unindex_var(b)
 in
 end
 
-fun tab_pane_set_in{m:nat}(b: !BufN(m), i0: int, v: int): void = let
-    val i = tab_ix(i0)
-    val len = bufn_len(b)
-in
-    if i < 0 then
-        ()
-    else if i < len then
-        bufn_set(b, i, v)
-    else
-        ()
-end
-
-fun tab_pane_set_at(b: &Buf >> _, i: int, v: int): void = let
-    val () = buf_index_var(b)
-    val () = tab_pane_set_in(b, i, v)
-    val () = buf_unindex_var(b)
-in
-end
-
-fun tab_pane_init_split(b: &Buf >> _, n: int, right_i: int): void = let
+fun tab_pane_init_split(b: &Buf >> _, n: Nat, right_i: TabIx): void = let
     val () = sync_tab_pane(b, n)
     val () = tab_pane_fill_all(b, n, 0)
-    val () = tab_pane_set_at(b, right_i, 1)
+    val () = tab_pane_put(b, right_i, 1)
 in
 end
 
@@ -537,8 +504,8 @@ fun save_session_impl(
     doc_font_px: FontPx,
     viewmode: ViewMode,
     split: Toggle,
-    active: int,
-    righti: int,
+    active: TabIx,
+    righti: TabIx,
     side_open: Toggle,
     sidew: PxNat,
     tab_pane: !Buf,
@@ -658,7 +625,7 @@ fun tabs_fallback(ts: Tabs): Tabs =
 
 (* A session ready for the application: its tabs opened (at least one), the font sizes, the
    view mode, the split, the sidebar, the active and right tab. *)
-vtypedef Restored = @(Tabs, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
+vtypedef Restored = @(Tabs, FontPx, FontPx, ViewMode, bool, bool, SideW, TabIx, TabIx)
 
 fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: DocY): Tabs = let
     var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
@@ -676,7 +643,7 @@ fun restore_existing(
     pf: !Ingress | ts: Tabs,
     path: Buf,
     sc: DocY,
-    pane: int,
+    pane: PaneIx,
     tab_pane: &Buf >> Buf
 ): Tabs =
     if app_is_image(pf | path) then let
@@ -726,7 +693,7 @@ fun restore_tabs{n:nat} .<n>. (
                             case+ split of
                             | On() => tab_pane_code(pane)
                             | Off() => 0
-                        ): int,
+                        ): PaneIx,
                         tab_pane
                     )
                 else let
@@ -741,10 +708,10 @@ fun restore_tabs{n:nat} .<n>. (
 
 (* A saved index of the opened tabs: one past the last opened tab (tabs whose file is
    gone) is the last tab; n is at least 1 (tabs_fallback). *)
-fun opened_tab_index(n: Nat, o: Option_vt([i:nat] int(i))): int =
+fun opened_tab_index(n: Nat, o: Option_vt([i:nat] int(i))): TabIx =
     case+ o of
     | ~None_vt() => 0
-    | ~Some_vt(i) => if ilt(i, n) then i else arith_sub(n, 1)
+    | ~Some_vt(i) => if i < n then i else n - 1
 
 fun restore_session(
     pf: !Ingress | s: Session,

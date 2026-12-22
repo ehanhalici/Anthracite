@@ -17,7 +17,7 @@ fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Bu
 fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
         var tbuf = buf_make(64)
-        val () = tabs_get_title(s.tabs, tab_ix(s.dragi), tbuf)
+        val () = tabs_get_title(s.tabs, s.dragi, tbuf)
         val () = draw_tab_drag_buf(f, r, w, s.hoverx, s.hovery, tbuf)
     in
         buf_free(tbuf)
@@ -31,7 +31,7 @@ fun draw_tab_drag_split_bar(
     ox: PxNat,
     pw: Px,
     h: PxPos,
-    dp: int
+    dp: PaneIx
 ): void = let
     val half = px_half(pw)
     val mid = arith_add(ox, half)
@@ -137,12 +137,12 @@ typedef OverlaySnap = @{
     menu = MenuKind,
     mv = MenuVariant,
     sub = SubmenuL1,
-    mx = int,
-    my = int,
-    mw = int,
-    sx = int,
-    sy = int,
-    sw = int,
+    mx = Px,
+    my = PxSum,
+    mw = PxSumNat,
+    sx = Px,
+    sy = PxSum,
+    sw = PxSumNat,
     modal = AppModal
 }
 
@@ -463,7 +463,7 @@ implement app_work_pending(pf | a) =
     case+ a of
     | @APP(s) => let
             val pending = cache_work_pending(s.cache)
-            val searching = is_side_search(s.side) andalso ieq(s.search_state, SEARCH_RUNNING)
+            val searching = is_side_search(s.side) andalso is_search_running(s.search_state)
             val now = ingress_now(pf | )
             val expired: bool =
                 if s.flash_until_ns > 0LL then
@@ -525,7 +525,7 @@ implement app_idle_wait(pf | a) =
 fun find_wiki_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     doc: !DocOf(n, t),
     n: int(n),
-    caret: int,
+    caret: TabIx,
     k: int(k)
 ): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
@@ -539,7 +539,5 @@ fun find_wiki_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     else
         find_wiki_run(doc, n, caret, k + 1)
 
-fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): [r:int | ~1 <= r] int(r) =
-    case+ node_ix(doc_node_count(doc), k) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = c} => find_wiki_run(doc, doc_node_count(doc), caret, c)
+fun find_wiki{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): TabIx =
+    find_wiki_run(doc, doc_node_count(doc), caret, 0)

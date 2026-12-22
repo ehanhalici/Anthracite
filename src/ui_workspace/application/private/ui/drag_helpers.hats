@@ -479,7 +479,7 @@ fun draw_file_drag_name(s: &App_record, row: MetaRow, pbuf: !Buf, nbuf: &Buf >> 
         base_name(pbuf, nbuf)
 
 fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
-    val row = tab_ix(s.dragi)
+    val row = s.dragi
 in
     if ige(row, 0) andalso ilt(row, s.tn) then let
         var pbuf = buf_make(128);

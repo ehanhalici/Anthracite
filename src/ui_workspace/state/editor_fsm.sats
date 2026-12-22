@@ -22,63 +22,40 @@ datatype EditorActionKind =
     | EditorEscape
 
 (* Flat values: no GC-dependent constructor boxes on a transition. Only fields
-   selected by kind are meaningful. Builders initialize the remaining fields. *)
+   selected by kind are meaningful. Builders initialize the remaining fields. What a selection or a
+   divider drag spans lives with its owner (the document, the pressed point), not here. *)
 typedef EditorState = @{
     kind = EditorStateKind,
-    anchor = int,
-    focus = int,
-    splitPosition = int,
     prompt = PromptKind,
     menu = MenuKind
 }
 
 typedef EditorAction = @{
     kind = EditorActionKind,
-    anchor = int,
-    focus = int,
-    splitPosition = int,
     prompt = PromptKind,
     menu = MenuKind
 }
 
-fun editor_state(
-    kind: EditorStateKind,
-    anchor: int,
-    focus: int,
-    split: int,
-    prompt: PromptKind,
-    menu: MenuKind
-):<> EditorState
-fun editor_action(
-    kind: EditorActionKind,
-    anchor: int,
-    focus: int,
-    split: int,
-    prompt: PromptKind,
-    menu: MenuKind
-):<> EditorAction
+fun editor_state(kind: EditorStateKind, prompt: PromptKind, menu: MenuKind):<> EditorState
+fun editor_action(kind: EditorActionKind, prompt: PromptKind, menu: MenuKind):<> EditorAction
 
-macdef StateIdle() = editor_state(EditorIdle(), 0, 0, 0, PromptNone(), MenuNone())
-macdef StateTyping() = editor_state(EditorTyping(), 0, 0, 0, PromptNone(), MenuNone())
-macdef StateSelecting(a, f) =
-    editor_state(EditorSelecting(), ,(a), ,(f), 0, PromptNone(), MenuNone())
-macdef StatePrompt(p) = editor_state(EditorPrompt(), 0, 0, 0, ,(p), MenuNone())
-macdef StateMenu(m) = editor_state(EditorMenu(), 0, 0, 0, PromptNone(), ,(m))
-macdef StateSplitDrag(x) = editor_state(EditorSplitDrag(), 0, 0, ,(x), PromptNone(), MenuNone())
-macdef ActNone() = editor_action(EditorNoAction(), 0, 0, 0, PromptNone(), MenuNone())
-macdef ActTypeKey() = editor_action(EditorTypeKey(), 0, 0, 0, PromptNone(), MenuNone())
-macdef ActFocusPrompt(p) = editor_action(EditorFocusPrompt(), 0, 0, 0, ,(p), MenuNone())
-macdef ActDismissPrompt() = editor_action(EditorDismissPrompt(), 0, 0, 0, PromptNone(), MenuNone())
-macdef ActOpenMenu(m) = editor_action(EditorOpenMenu(), 0, 0, 0, PromptNone(), ,(m))
-macdef ActDismissMenu() = editor_action(EditorDismissMenu(), 0, 0, 0, PromptNone(), MenuNone())
-macdef ActStartSelect(a, f) =
-    editor_action(EditorStartSelect(), ,(a), ,(f), 0, PromptNone(), MenuNone())
-macdef ActUpdateSelect(f) =
-    editor_action(EditorUpdateSelect(), 0, ,(f), 0, PromptNone(), MenuNone())
-macdef ActStartSplitDrag(x) =
-    editor_action(EditorStartSplitDrag(), 0, 0, ,(x), PromptNone(), MenuNone())
-macdef ActEndSplitDrag() = editor_action(EditorEndSplitDrag(), 0, 0, 0, PromptNone(), MenuNone())
-macdef ActEscape() = editor_action(EditorEscape(), 0, 0, 0, PromptNone(), MenuNone())
+macdef StateIdle() = editor_state(EditorIdle(), PromptNone(), MenuNone())
+macdef StateTyping() = editor_state(EditorTyping(), PromptNone(), MenuNone())
+macdef StateSelecting() = editor_state(EditorSelecting(), PromptNone(), MenuNone())
+macdef StatePrompt(p) = editor_state(EditorPrompt(), ,(p), MenuNone())
+macdef StateMenu(m) = editor_state(EditorMenu(), PromptNone(), ,(m))
+macdef StateSplitDrag() = editor_state(EditorSplitDrag(), PromptNone(), MenuNone())
+macdef ActNone() = editor_action(EditorNoAction(), PromptNone(), MenuNone())
+macdef ActTypeKey() = editor_action(EditorTypeKey(), PromptNone(), MenuNone())
+macdef ActFocusPrompt(p) = editor_action(EditorFocusPrompt(), ,(p), MenuNone())
+macdef ActDismissPrompt() = editor_action(EditorDismissPrompt(), PromptNone(), MenuNone())
+macdef ActOpenMenu(m) = editor_action(EditorOpenMenu(), PromptNone(), ,(m))
+macdef ActDismissMenu() = editor_action(EditorDismissMenu(), PromptNone(), MenuNone())
+macdef ActStartSelect() = editor_action(EditorStartSelect(), PromptNone(), MenuNone())
+macdef ActUpdateSelect() = editor_action(EditorUpdateSelect(), PromptNone(), MenuNone())
+macdef ActStartSplitDrag() = editor_action(EditorStartSplitDrag(), PromptNone(), MenuNone())
+macdef ActEndSplitDrag() = editor_action(EditorEndSplitDrag(), PromptNone(), MenuNone())
+macdef ActEscape() = editor_action(EditorEscape(), PromptNone(), MenuNone())
 
 fun editor_fsm_name(st: EditorState):<> string
 fun editor_fsm_step(st: EditorState, act: EditorAction):<> EditorState

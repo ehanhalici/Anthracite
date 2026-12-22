@@ -44,12 +44,11 @@ fun reset_index_state(s: &App_record >> _): void = let
     val () = buffer_clear(s.ixq);
     val () = buffer_clear(s.hjump)
     val () = s.jump_line := ~1;
-    val () = s.jump_col := ~1;
-    val () = s.jump_fid := ~1
-    val () = s.scope := 0;
+    val () = s.jump_col := 0
+    val () = s.scope := SEARCH_SCOPE_VAULT;
     val () = s.hscroll := 0
 in
-    s.search_state := 0
+    s.search_state := SEARCH_IDLE
 end
 
 fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
@@ -89,48 +88,38 @@ fun switch_to_vault(pf: !Ingress | s: &App_record >> _, target: string): void = 
 in
 end
 
-fun set_vault_from_active(vb: &Buf >> Buf, out_vsel: &int >> int, s_act: string): void = let
-    val () = buffer_append_string(vb, s_act)
-    val () = out_vsel := 0
-in
-end
-
-fun set_vault_from_picker(out_vsel: &int >> int): void = let
-    val () = out_vsel := 1
-in
-end
-
-fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int): void =
-    if ieq(buf_len(vb), 0) then (
+(* The vault to open is left in vb: the one given, else the active one of the settings. On when there
+   is none (or it is gone), so the vault picker opens. *)
+fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf): Toggle =
+    if igt(buf_len(vb), 0) then let
+        val () = config_set_active_vault(pf | buffer_c_string(vb))
+    in
+        Off
+    end else
         case+ config_active_vault(pf | ) of
-        | ~VaultNotNamed(_) => set_vault_from_picker(out_vsel)
+        | ~VaultNotNamed(_) => On
         | ~VaultNamed(act) => let
                 val s_act = buffer_c_string(act)
+                val known = igt(buf_len(act), 0) andalso ingress_exists(pf | s_act)
                 val () =
-                    if igt(buf_len(act), 0) andalso ingress_exists(pf | s_act) then
-                        set_vault_from_active(vb, out_vsel, s_act)
+                    if known then
+                        buffer_append_string(vb, s_act)
                     else
-                        set_vault_from_picker(out_vsel)
+                        ()
+                val () = buf_free(act)
             in
-                buf_free(act)
+                toggle_of(not(known))
             end
-    ) else let
-        val () = config_set_active_vault(pf | buffer_c_string(vb))
-        val () = out_vsel := 0
-    in
-        ()
-    end
 
-fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, int) = let
+fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, Toggle) = let
     var vb = buf_make(OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES)
     val () = buffer_append_string(vb, vault)
-    var f_vsel: int = 0
-    val () = resolve_vault_buffer(pf | vb, f_vsel)
+    val picker = resolve_vault_buffer(pf | vb)
 in
-    @(vb, f_vsel)
+    @(vb, picker)
 end
 
-fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, int) = let
+fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, VaultCnt) = let
     var vpaths = buf_make(OPEN_SCAN_VAULTS_VPATHS_INITIAL_BYTES)
     var vnames = buf_make(OPEN_SCAN_VAULTS_VNAMES_INITIAL_BYTES)
     var vmeta = buf_make(OPEN_SCAN_VAULTS_VMETA_INITIAL_BYTES)
@@ -145,18 +134,18 @@ fun app_record_make(
     vpaths: Buf,
     vnames: Buf,
     vmeta: Buf,
-    vcnt: int,
+    vcnt: VaultCnt,
     tab_pane: Buf,
     open_dirs: Buf,
     fpx: FontPx,
     dfpx: FontPx,
     vmode: ViewMode,
     split: Toggle,
-    act_idx: int,
-    right_idx: int,
+    act_idx: TabIx,
+    right_idx: TabIx,
     side: Sidebar,
     sidew: PxPos,
-    f_vsel: int,
+    f_vsel: Toggle,
     km: Keymap,
     closed: ClosedDocs,
     now: Instant
@@ -198,11 +187,10 @@ in
         ixq = buf_make(APP_RECORD_MAKE_IXQ_INITIAL_BYTES),
         hjump = buf_make(APP_RECORD_MAKE_HJUMP_INITIAL_BYTES),
         jump_line = ~1,
-        jump_col = ~1,
-        jump_fid = ~1,
-        scope = 0,
+        jump_col = 0,
+        scope = SEARCH_SCOPE_VAULT,
         hscroll = 0,
-        search_state = 0,
+        search_state = SEARCH_IDLE,
         search_pattern = None_vt(),
         search_cursor = 0,
         search_document = 0,
@@ -219,7 +207,7 @@ in
         scratch = buf_make(APP_RECORD_MAKE_SCRATCH_INITIAL_BYTES),
         imgpath = buf_make(APP_RECORD_MAKE_IMGPATH_INITIAL_BYTES),
         viewmode = vmode,
-        vault_select = toggle_of(ieq(f_vsel, 1)),
+        vault_select = f_vsel,
         vpaths = vpaths,
         vnames = vnames,
         vmeta = vmeta,
@@ -300,9 +288,7 @@ in
             sidew = 0,
             button = BtnLeft,
             mods = @{ctrl = false, shift = false, alt = false},
-            zone = DownEditor,
-            inside = Off,
-            item = 0
+            zone = DownEditor
         },
         work_rate = work_rate_start(),
         notice = buf_make(0)
@@ -322,7 +308,7 @@ implement app_open(pf | vault) = let
     var tab_pane = buf_make(APP_OPEN_TAB_PANE_INITIAL_BYTES)
     var open_dirs = buf_make(APP_OPEN_OPEN_DIRS_INITIAL_BYTES)
     val @(tabs, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) =
-        init_vault_tabs(pf | vb, toggle_of(ieq(f_vsel, 1)), tab_pane, open_dirs)
+        init_vault_tabs(pf | vb, f_vsel, tab_pane, open_dirs)
     var km = keymap_empty()
     val () = config_load_keybindings(pf | km)
     (* The file tree's order and the settings window's choices, from the preferences of

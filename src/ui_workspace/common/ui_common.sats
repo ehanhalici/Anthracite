@@ -95,7 +95,6 @@ typedef MetaWords = [b:bool] @{
 fun meta_words(meta: &Buf >> _, row: MetaRow):<> MetaWords
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
-fun meta_triple(meta: &Buf >> _, row: MetaRow):<> Option_vt(@(int, int, int))
 fun tree_meta_row(meta: &Buf >> _, row: MetaRow):<1> Option_vt(TreeRow)
 fun path_meta_row(meta: &Buf >> _, row: MetaRow):<> Option_vt(PathRow)
 (* DirAsk (kind unknown) for a row the table does not hold. *)

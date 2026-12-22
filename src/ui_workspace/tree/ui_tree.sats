@@ -29,6 +29,8 @@ datavtype TreeFrames(int,int) =
    the two agree where it compares with it). *)
 stadef TREE_ROWS_MAX = 4000
 typedef TreeRows = [r:nat | r <= TREE_ROWS_MAX] int(r)
+(* A row of the tree table, ~1 for none. *)
+typedef TreeSource = [r:int | ~1 <= r; r < TREE_ROWS_MAX] int(r)
 
 (* The walk so far, the directory (its depth and path) whose listing was asked for, and the number
    of rows there are (the walk is the only writer of the row count while it runs). *)

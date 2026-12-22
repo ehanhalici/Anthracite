@@ -85,7 +85,7 @@ fun selftest_scroll_reveal(pf: !Ingress | s: &App_record >> _): bool = let
     val fits = ieq(s.treescroll, 0) andalso ige(s.sel, 0)
     val () = s.last_h := selftest_page(s, 5)
     val () = selftest_reveal(pf | s, "big/n08.md")
-    val vi = tree_view_index_of_source(s, tab_ix(s.sel))
+    val vi = tree_view_index_of_source(s, s.sel)
     val shown =
         igt(s.treescroll, 0)
             andalso ile(s.treescroll, vi)
@@ -175,21 +175,21 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val g = settings_geo(f, r, 800, 300)
     val track = settings_scroll_track(f, r, g, s)
     (* the largest scroll the track allows; a content shorter than the page has none *)
-    val visible = llint_of_any_int(track.vis)
+    val visible = llint_of_int(g.ch)
     val scrolls = visible < track.total
     val mid = (
         if not(scrolls) then
             0
         else
             int_of_llint(llint_ndiv(llint_sub(track.total, visible), 2LL))
-    ): int
+    ): WindowH
     val () = s.settings_scroll := mid
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val x = arith_sub(arith_add(g.mx, g.dw), 2)
     val ty = arith_add(track.top, thumb.off)
     val () = settings_press_content(pf | s, f, r, g, x, selftest_px(arith_add(ty, 3), 0))
     val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
-    val () = settings_drag(f, r, s, x, arith_add(ty, 13), 800, 300)
+    val () = settings_drag(f, r, s, x, selftest_px(arith_add(ty, 13), 0), 800, 300)
     val followed =
         ieq(s.settings_scroll, list_drag(track, arith_add(ty, 13), 3))
             andalso igt(s.settings_scroll, mid)

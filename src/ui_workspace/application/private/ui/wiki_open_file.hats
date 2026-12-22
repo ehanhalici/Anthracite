@@ -1,23 +1,22 @@
-fun tabs_idx_path_eq(ts: !Tabs, idx: int, target: !Buf): bool = let
+fun tabs_idx_path_eq(ts: !Tabs, idx: TabIx, target: !Buf): bool = let
     var cp = buf_make(256)
-    val () = tabs_get_path(ts, tab_ix(idx), cp)
+    val () = tabs_get_path(ts, idx, cp)
     val same = ieq(c_strcmp(buffer_c_string(cp), buffer_c_string(target)), 0)
     val () = buf_free(cp)
 in
     same
 end
 
-fun app_push_tab_hist(s: &App_record >> _, ts: !Tabs, target: int, next_path: !Buf): void = let
+fun app_push_tab_hist(s: &App_record >> _, ts: !Tabs, target: TabIx, next_path: !Buf): void = let
     val () = app_sync_tab_hists(s, ts)
 in
     if not(tabs_idx_path_eq(ts, target, next_path)) then let
         var cp = buf_make(256)
-        val () = tabs_get_path(ts, tab_ix(target), cp)
-        val csc = tabs_get_scroll(ts, tab_ix(target))
-        val cc = tabs_caret(ts, tab_ix(target))
+        val () = tabs_get_path(ts, target, cp)
+        val csc = tabs_get_scroll(ts, target)
+        val cc = tabs_caret(ts, target)
         val hl = app_take_tab_hists(s)
-        val () =
-            app_put_tab_hists(s, tab_hist_push(hl, tab_ix(target), cp, csc, cc, next_path, 0LL, 0))
+        val () = app_put_tab_hists(s, tab_hist_push(hl, target, cp, csc, cc, next_path, 0LL, 0))
     in
         buf_free(cp)
     end else
@@ -27,11 +26,11 @@ end
 fun wiki_open_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     anchor: &Buf >> _,
     shown: Buf,
-    alen: int,
-    target_act: &int >> _
+    alen: Nat,
+    target_act: &TabIx >> _
 ): Tabs =
     if tabs_idx_path_eq(ts, idx, shown) then let
         val () = buf_free(shown)
@@ -49,12 +48,12 @@ fun wiki_open_in_place(
 fun app_wiki_dispatch_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    idx: int,
-    rlen: int,
-    alen: int,
+    idx: TabIx,
+    rlen: intGte(~2),
+    alen: Nat,
     anchor: &Buf >> _,
     shown: Buf,
-    target_act: &int >> _
+    target_act: &TabIx >> _
 ): Tabs =
     if rlen < 0 then let
         val () = buf_free(shown)
@@ -71,8 +70,8 @@ fun app_wiki_dispatch_in_place(
 fun app_wiki_open_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    idx: int,
-    target_act: &int >> _
+    idx: TabIx,
+    target_act: &TabIx >> _
 ): Tabs = let
     var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
     var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
@@ -87,11 +86,11 @@ end
 fun app_embedded_dispatch_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    index: int,
+    index: TabIx,
     kind: EmbedNavigationKind,
     path: Buf,
     anchor: &Buf >> _,
-    target: &int >> _
+    target: &TabIx >> _
 ): Tabs = let
     val length = buf_len(anchor)
 in
@@ -114,8 +113,8 @@ end
 fun app_embedded_nav_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    index: int,
-    target: &int >> _
+    index: TabIx,
+    target: &TabIx >> _
 ): Tabs = let
     var anchor: Buf = buf_make(0)
     var path: Buf = buf_make(0)
@@ -130,8 +129,8 @@ fun wiki_open_file(
     pf: !Ingress | ts: Tabs,
     anchor: &Buf >> _,
     shown: Buf,
-    alen: int,
-    target_act: &int >> _,
+    alen: Nat,
+    target_act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     val existing = tabs_find_path(ts, shown)
@@ -146,12 +145,12 @@ end
 
 fun app_wiki_dispatch(
     pf: !Ingress | ts: Tabs,
-    idx: int,
-    rlen: int,
-    alen: int,
+    idx: TabIx,
+    rlen: intGte(~2),
+    alen: Nat,
     anchor: &Buf >> _,
     shown: Buf,
-    target_act: &int >> _,
+    target_act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs =
     if rlen < 0 then let
@@ -168,9 +167,9 @@ fun app_wiki_dispatch(
 
 fun app_wiki_open(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     vault: !Buf,
-    target_act: &int >> _,
+    target_act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
@@ -183,18 +182,18 @@ in
     ts_out
 end
 
-fun wiki_open(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf, kept: &ClosedDocs >> _): Tabs = let
-    var dummy: int = 0
+fun wiki_open(pf: !Ingress | ts: Tabs, idx: TabIx, vault: !Buf, kept: &ClosedDocs >> _): Tabs = let
+    var dummy: TabIx = 0
 in
     app_wiki_open(pf | ts, idx, vault, dummy, kept)
 end
 
 fun app_embedded_navigation(
     pf: !Ingress | ts: Tabs,
-    index: int,
+    index: TabIx,
     vault: !Buf,
     cache: &Cache >> _,
-    target: &int >> _,
+    target: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     var anchor: Buf = buf_make(0)
@@ -207,12 +206,12 @@ in
 end
 and app_embedded_dispatch(
     pf: !Ingress | ts: Tabs,
-    index: int,
+    index: TabIx,
     vault: !Buf,
     kind: EmbedNavigationKind,
     path: Buf,
     anchor: &Buf >> _,
-    target: &int >> _,
+    target: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs = let
     val length = buf_len(anchor)
@@ -233,7 +232,7 @@ in
         end
 end
 
-fun close_active_tab(pf: !Ingress | ts: Tabs, idx: int, kept: &ClosedDocs >> _): Tabs = let
+fun close_active_tab(pf: !Ingress | ts: Tabs, idx: TabIx, kept: &ClosedDocs >> _): Tabs = let
     val ts2 = app_tabs_drop_kept(pf | ts, idx, kept)
 in
     if ieq(tabs_len(ts2), 0) then let
@@ -291,8 +290,8 @@ fun key_effects_own(fx: &KeyEffects >> _): void = fx.own_selection := On
 (* A paste waits: the CLIPBOARD text is asked for (app_event); it arrives as EvPaste. *)
 fun key_effects_paste(fx: &KeyEffects >> _): void = fx.request_paste := On
 
-fun apply_key_copy(ts: Tabs, idx: int, clip: &Buf >> _, fx: &KeyEffects >> _): Tabs = let
-    val () = tabs_copy(ts, tab_ix(idx), clip)
+fun apply_key_copy(ts: Tabs, idx: TabIx, clip: &Buf >> _, fx: &KeyEffects >> _): Tabs = let
+    val () = tabs_copy(ts, idx, clip)
     val () = key_effects_own(fx)
 in
     ts
@@ -300,12 +299,12 @@ end
 
 fun apply_key_cut(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     clip: &Buf >> _,
     fx: &KeyEffects >> _
 ): Tabs = let
     val ts1 = apply_key_copy(ts, idx, clip, fx)
-    val ts2 = tabs_cmd(ts1, tab_ix(idx), CMD_DELETE_SELECTION)
+    val ts2 = tabs_cmd(ts1, idx, CMD_DELETE_SELECTION)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
@@ -318,24 +317,19 @@ in
     ts
 end
 
-fun put_newline_byte(scratch: &Buf >> _): void = let
+fun apply_key_newline(pf: !Ingress | ts: Tabs, idx: TabIx, scratch: &Buf >> _): Tabs = let
     val () = buf_index_var(scratch)
     val () = bufn_reserve(scratch, 1)
     val () = bufn_set(scratch, 0, 10)
-in
-    buf_unindex_var(scratch)
-end
-
-fun apply_key_newline(pf: !Ingress | ts: Tabs, idx: int, scratch: &Buf >> _): Tabs = let
-    val () = put_newline_byte(scratch)
-    val ts2 = tabs_ins_buf(ts, tab_ix(idx), scratch, 1)
+    val ts2 = tabs_ins_buf(ts, idx, scratch, 1)
+    val () = buf_unindex_var(scratch)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
 end
 
-fun apply_key_command(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd): Tabs = let
-    val ts2 = tabs_cmd(ts, tab_ix(idx), cmd)
+fun apply_key_command(pf: !Ingress | ts: Tabs, idx: TabIx, cmd: Cmd): Tabs = let
+    val ts2 = tabs_cmd(ts, idx, cmd)
     val () =
         if is_modifying_cmd(cmd) then
             app_tabs_sync(pf | ts2, idx)
@@ -347,7 +341,7 @@ end
 
 (* Ctrl+S writes every changed note at once; untitled tabs with text, and the one being
    edited, are named first. *)
-fun apply_key_save(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf): Tabs = let
+fun apply_key_save(pf: !Ingress | ts: Tabs, idx: TabIx, vault: !Buf): Tabs = let
     val () = app_name_all_untitled(pf | ts, vault)
     val () = app_name_untitled(pf | ts, idx, vault, true)
 in
@@ -370,11 +364,12 @@ fun put_spaces{k:nat} .<k>. (left: int(k), b: &Buf >> _): void =
     end
 
 (* Tab inserts as many spaces as the settings choose. *)
-fun apply_key_indent(pf: !Ingress | ts: Tabs, idx: int, run: RunPrefs): Tabs = let
+fun apply_key_indent(pf: !Ingress | ts: Tabs, idx: TabIx, run: RunPrefs): Tabs = let
     var spaces: Buf = buf_make(8)
     val () = put_spaces(run.indent, spaces)
-    val n = buf_len(spaces)
-    val ts2 = tabs_ins_buf(ts, tab_ix(idx), spaces, n)
+    val () = buf_index_var(spaces)
+    val ts2 = tabs_ins_bytes(ts, idx, spaces)
+    val () = buf_unindex_var(spaces)
     val () = buf_free(spaces)
     val () = app_tabs_sync(pf | ts2, idx)
 in
@@ -383,7 +378,7 @@ end
 
 fun apply_key(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     cmd: Cmd,
     vault: !Buf,
     clip: &Buf >> _,
@@ -397,7 +392,7 @@ fun apply_key(
     else if is_cmd(cmd, CMD_INDENT) then
         apply_key_indent(pf | ts, idx, run)
     else if is_page_cmd(cmd) then
-        tabs_page(ts, tab_ix(idx), cmd, run.page_lines)
+        tabs_page(ts, idx, cmd, run.page_lines)
     else if is_cmd(cmd, CMD_COPY) then
         apply_key_copy(ts, idx, clip, fx)
     else if is_cmd(cmd, CMD_CUT) then
@@ -407,7 +402,7 @@ fun apply_key(
     else if is_cmd(cmd, CMD_NEWLINE) then
         apply_key_newline(pf | ts, idx, scratch)
     else if is_cmd(cmd, CMD_ESCAPE) then
-        tabs_cmd(ts, tab_ix(idx), CMD_COLLAPSE_SELECTION)
+        tabs_cmd(ts, idx, CMD_COLLAPSE_SELECTION)
     else if not(is_cmd(cmd, CMD_NONE)) then
         apply_key_command(pf | ts, idx, cmd)
     else
@@ -416,7 +411,7 @@ fun apply_key(
 (* Text input inserts the typed bytes (ingress filtered them), unless ctrl is held. *)
 fun key_dispatch{n:nat}(
     pf: !Ingress | ts: Tabs,
-    idx: int,
+    idx: TabIx,
     cmd: Cmd,
     vault: !Buf,
     clip: &Buf >> _,
@@ -432,7 +427,7 @@ fun key_dispatch{n:nat}(
         | On() => ts
         | Off() =>
             if igt(bufn_len(text), 0) then let
-                val ts2 = tabs_ins_bytes(ts, tab_ix(idx), text)
+                val ts2 = tabs_ins_bytes(ts, idx, text)
                 val () = app_tabs_sync(pf | ts2, idx)
             in
                 ts2
@@ -441,9 +436,9 @@ fun key_dispatch{n:nat}(
     ) else
         apply_key(pf | ts, idx, cmd, vault, clip, scratch, fx, paste, run)
 
-fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
+fun row_if(tree: !Buf, meta: &Buf >> _, sel: TreeSource, cur: &Buf >> _, go: Toggle): void =
     if is_on(go) then
-        row_path(tree, meta, tab_ix(sel), cur)
+        row_path(tree, meta, sel, cur)
     else
         buffer_preserve(cur)
 

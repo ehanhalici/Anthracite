@@ -7,12 +7,24 @@ staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
 staload "foundation/arith.sats"
 
-macdef SEARCH_SCOPE_VAULT = 0
-macdef SEARCH_SCOPE_DOCUMENT = 1
-macdef SEARCH_IDLE = 0
-macdef SEARCH_RUNNING = 1
-macdef SEARCH_PARTIAL = 2
-macdef SEARCH_UNAVAILABLE = 3
+(* What a search looks in: every note of the vault, or the edited document. *)
+datatype SearchScope =
+    | SEARCH_SCOPE_VAULT
+    | SEARCH_SCOPE_DOCUMENT
+
+(* Where the search stands: IDLE none runs (the last one ended with every result), RUNNING, PARTIAL
+   ended at the result limit or without a file, UNAVAILABLE the query could not be compiled. *)
+datatype SearchState =
+    | SEARCH_IDLE
+    | SEARCH_RUNNING
+    | SEARCH_PARTIAL
+    | SEARCH_UNAVAILABLE
+
+fun is_scope_vault(scope: SearchScope):<> bool
+fun is_scope_document(scope: SearchScope):<> bool
+fun search_scope_same(a: SearchScope, b: SearchScope):<> bool
+fun is_search_running(state: SearchState):<> bool
+
 macdef SEARCH_WORK_BUDGET_NS = 4000000LL
 macdef SEARCH_FLASH_DURATION_NS = UI_NAVIGATION_FLASH_NS
 
@@ -62,12 +74,15 @@ fun search_geometry_ex(
     height: PxNat,
     query_rows: Nat
 ):<1> SearchGeometry
-(* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
+(* The scope button under (x, y): 0 the first (the vault's), 1 the second (the document's), or ~1
+   when there is none. *)
 fun search_scope_hit(
     geometry: SearchGeometry,
     x: SearchPoint,
     y: SearchPoint
 ):<> [r:int | r >= ~1; r <= 1] int(r)
+(* The scope a button chooses. *)
+fun search_scope_of_button(button: natLte(1)):<> SearchScope
 (* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows. *)
 fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: Sz):<1> [r:int | r >= ~1] int(r)
 (* The top of the result row's place under y, at or above y; the results top when y is above it. *)

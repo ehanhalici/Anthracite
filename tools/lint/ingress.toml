@@ -23,7 +23,5 @@
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 1
-"src/ui_workspace/search" = 1
-"src/ui_workspace/tabs" = 1
 "src/ui_workspace/visual" = 5
 "src/ui_workspace/widgets" = 1

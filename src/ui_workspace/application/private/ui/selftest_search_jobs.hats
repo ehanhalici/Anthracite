@@ -60,12 +60,12 @@ macdef SELFTEST_SEARCH_FRAME_MICROSECONDS = 2000
 fun selftest_search_drain{n:nat} .<n>. (pf: !Ingress | left: int(n), s: &App_record >> _): bool =
     if left = 0 then
         false
-    else if ine(s.search_state, SEARCH_RUNNING) then
+    else if not(is_search_running(s.search_state)) then
         true
     else let
         val () = search_job_step(pf | s)
         val () =
-            if ieq(s.search_state, SEARCH_RUNNING) then
+            if is_search_running(s.search_state) then
                 ingress_pause(pf | SELFTEST_SEARCH_FRAME_MICROSECONDS)
             else
                 ()
@@ -75,7 +75,7 @@ fun selftest_search_drain{n:nat} .<n>. (pf: !Ingress | left: int(n), s: &App_rec
 
 fun selftest_search_query(
     pf: !Ingress | s: &App_record >> _,
-    scope: natLte(1),
+    scope: SearchScope,
     text: string
 ): bool = let
     val () = s.qfocus := On

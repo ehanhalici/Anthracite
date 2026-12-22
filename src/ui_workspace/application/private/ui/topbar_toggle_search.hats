@@ -8,7 +8,7 @@ fun topbar_toggle_search(pf: !Ingress | s: &App_record >> _): void = let
         end else let
             val () = s.side := SideSearch
             val () = s.qfocus := On
-            val () = s.scope := 0
+            val () = s.scope := SEARCH_SCOPE_VAULT
         in
             search_job_begin(pf | s)
         end
@@ -121,7 +121,7 @@ fun editor_click_hit(
     val on_task = is_on(editor) andalso point_is_task(s.press_on)
     val depth = (if is_alt then ToggleDeep() else ToggleShallow()): ToggleDepth
     val ts4_a = toggle_go(ts4, idx2, s.hiti, depth, toggle_of(on_arrow))
-    val ts4_b = toggle_task_go(pf | ts4_a, idx2, s.press_on.node, toggle_of(on_task))
+    val ts4_b = toggle_task_go(pf | ts4_a, idx2, tab_ix(s.press_on.node), toggle_of(on_task))
 in
     ts4_b
 end
@@ -132,7 +132,7 @@ fun app_wiki_go(
     ts: Tabs,
     idx: TabIx,
     new_tab: Toggle,
-    target_act: &int >> _
+    target_act: &TabIx >> _
 ): Tabs =
     case+ new_tab of
     | On() => app_embedded_navigation(pf | ts, idx, s.vault, s.cache, target_act, s.closed)
@@ -238,7 +238,7 @@ fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: TabIx, cur_pos:
             s.last_click_pos
         else
             cur_pos
-    val ts1 = tabs_select_word_at(ts, idx, tab_ix(target_pos))
+    val ts1 = tabs_select_word_at(ts, idx, target_pos)
     val ts2 = (
         if ieq(tabs_caret(ts1, idx), tabs_anchor(ts1, idx)) then
             tabs_select_word_at(ts1, idx, cur_pos)
@@ -306,7 +306,7 @@ fun handle_editor_normal_click(
         ) else
             ()
     val keep = hit.mods.shift
-    val idx2 = tab_ix(pane_of(s.focus, s.active, s.righti))
+    val idx2 = pane_of(s.focus, s.active, s.righti)
     val ts4 = editor_click_hit(pf | f, r, s, ts, hit.mods, hit.x, hit.y, ox, oy, half, idx2, editor)
     val () =
         if is_on(editor) andalso point_is_embed(s.press_on) then
@@ -367,7 +367,7 @@ fun handle_editor_body_click(
         f,
         r,
         ts,
-        tab_ix(pane_of(s.focus, s.active, s.righti)),
+        pane_of(s.focus, s.active, s.righti),
         ox,
         half,
         doc_top_y_of(s),
@@ -379,7 +379,7 @@ fun handle_editor_body_click(
             andalso ige(hit.y, doc_oy)
             andalso ige(hit.x, arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH))
             andalso doc_pane_total_h(s, pane) > llint_of_any_int(s.doc_vh)
-    val idx2 = tab_ix(pane_of(s.focus, s.active, s.righti))
+    val idx2 = pane_of(s.focus, s.active, s.righti)
 in
     if is_on(is_left) andalso ilt(hit.y, doc_oy) then
         (s.editor_focused := Off; ts)

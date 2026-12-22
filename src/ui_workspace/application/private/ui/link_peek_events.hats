@@ -34,7 +34,7 @@ fun peek_on_open_box(s: &App_record, x: Px, y: Px): bool =
 
 (* The held note's caret (or selection) moved to (x, y) as how says; its offset there. The
    box's text is at the document's size. *)
-fun peek_select_at(f: !Font, s: &App_record >> _, x: int, y: int, how: PeekSelect): Nat = let
+fun peek_select_at(f: !Font, s: &App_record >> _, x: Px, y: Px, how: PeekSelect): Nat = let
     val () = font_set_px(f, s.doc_fontpx)
     val at = link_peek_select(f, s.peek_note, s.peek.box, x, y, how, s.scratch)
     val () = font_set_px(f, s.fontpx)
@@ -129,7 +129,7 @@ fun link_peek_go(
             val tab = s.peek.tab
             val () = link_peek_dismiss(s)
             (* the tab the note opens in; wiki_open_in_place says the one it showed *)
-            var target: int = tab
+            var target: TabIx = tab
             val ts0 = s.tabs
             val () = s.tabs := TNil()
             val length = buf_len(anchor)
@@ -140,7 +140,7 @@ fun link_peek_go(
             val count = tabs_len(s.tabs)
             val () =
                 if ige(target, 0) then
-                    editor_wiki_focus_act(s, count, tab_ix(target))
+                    editor_wiki_focus_act(s, count, target)
                 else
                     ()
         in
