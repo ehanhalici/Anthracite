@@ -1457,7 +1457,7 @@ in
 end
 
 fun write_note(root: !Buf, name: string, text: string): Buf = let
-    val path = selftest_fixture_path(buf_cstr(root), name)
+    val path = need_path_in(buf_cstr(root), name)
     val source = bytes(text)
     val length = buf_len(source)
     val written = fs_write_buf(buf_cstr(path), source, length)
@@ -1524,7 +1524,7 @@ in
 end
 
 fun depth_path(root: !Buf, index: int): Buf = let
-    var path = selftest_fixture_path(buf_cstr(root), "depth-")
+    var path = need_path_in(buf_cstr(root), "depth-")
     val () = buf_push(path, test_byte(CHAR_UPPER_A + index))
     val () = buffer_append_string(path, ".md")
 in
@@ -1805,7 +1805,7 @@ end
 (* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
    that side (as with no height asked), a side within it is used as before. *)
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
-    val path = selftest_fixture_path(buf_cstr(root), "big.png")
+    val path = need_path_in(buf_cstr(root), "big.png")
     val png = make_png()
     val length = buf_len(png)
     val written = fs_write_buf(buf_cstr(path), png, length)
@@ -1859,7 +1859,7 @@ end
 (* An image twice as high as it is wide in a column PX_MAX wide: as wide as the column its height
    would be 2 * PX_MAX and is cut at PX_MAX; 100 wide it is 200 high. *)
 fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
-    val path = selftest_fixture_path(buf_cstr(root), "tall.bmp")
+    val path = need_path_in(buf_cstr(root), "tall.bmp")
     val image = tall_bmp()
     val length = buf_len(image)
     val written = fs_write_buf(buf_cstr(path), image, length)
@@ -1897,7 +1897,7 @@ in
     in
         1
     end else let
-        val path = selftest_fixture_path(buf_cstr(root), "child.md")
+        val path = need_path_in(buf_cstr(root), "child.md")
         val errors =
             embed_fixture_test(f, r, root, path) + embed_selection_fixture(f, r, root, path)
         val nesting =

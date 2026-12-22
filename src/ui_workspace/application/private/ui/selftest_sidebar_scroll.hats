@@ -5,7 +5,7 @@
 macdef SCROLL_TEST_ROW_PIXELS = 32
 
 fun selftest_scroll_note(pf: !Ingress | root: string, name: string): void = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     var body = buf_make(4)
     val () = buffer_append_string(body, "x\n")
     (* why: a note that was not written shows in the rows the scroll checks count *)
@@ -16,7 +16,7 @@ in
 end
 
 fun selftest_scroll_dir(pf: !Ingress | root: string, name: string): void = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     val made = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
     val () =
         if made then
@@ -48,7 +48,7 @@ in
 end
 
 fun selftest_scroll_state(pf: !Ingress | root: string): App_record = let
-    val vault = selftest_fixture_path(root, "scroll-vault")
+    val vault = need_path_in(root, "scroll-vault")
 in
     selftest_app_make(pf | vault, TNil(), ViewEdit())
 end
@@ -518,7 +518,7 @@ fun selftest_scroll_search(pf: !Ingress | f: !Font, r: !Rend, root: string): boo
     val found = selftest_search_query(pf | s, SEARCH_SCOPE_DOCUMENT, "plain")
     val bar = selftest_scroll_results_bar(pf | f, r, s)
     val none = selftest_scroll_results_none(pf | s)
-    val path = selftest_fixture_path(root, "search-jobs.md")
+    val path = need_path_in(root, "search-jobs.md")
     val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val () = selftest_search_release(s)

@@ -79,7 +79,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
         | ~StrlenFits(n) => doc_insert(dvfs, c_str_ptr(text), n)
         | ~StrlenTooLong() => ()
     )
-    val disk_path = selftest_fixture_path(root, "vfs.txt")
+    val disk_path = need_path_in(root, "vfs.txt")
     val p = buf_cstr(disk_path)
     val shadow_ok =
         effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow()))))

@@ -186,6 +186,15 @@ in
     b
 end
 
+implement need_path_in(dir, name) = let
+    var b = need_path(dir)
+    val () = buf_push(b, CHAR_SLASH)
+    val () = buf_push_cstr(b, name)
+    val () = buf_terminate(b)
+in
+    b
+end
+
 implement need_path_of(src) = let
     var b = buf_make(arith_add(buf_len(src), 1))
     val () = buf_index_borrow(src)

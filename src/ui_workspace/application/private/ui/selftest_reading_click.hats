@@ -21,8 +21,8 @@ end
 
 fun selftest_click_state(pf: !Ingress | root: string, name: string, text: string): App_record = let
     val () = selftest_peek_text(pf | root, name, text)
-    val vault = selftest_fixture_path(root, "click-vault")
-    val source = selftest_fixture_path(root, name)
+    val vault = need_path_in(root, "click-vault")
+    val source = need_path_in(root, name)
     val tabs = app_tabs_open(pf | TNil(), source)
 in
     selftest_app_make(pf | vault, tabs, ViewRead())
@@ -95,7 +95,7 @@ fun selftest_click_case(
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
-    val want = selftest_fixture_path(root, target)
+    val want = need_path_in(root, target)
     val ok = selftest_click_run(pf | app, f, r, rel, want)
     val () = println!("event=reading_click case=", label, " opened=", ok)
     val () = buf_free(want)
@@ -282,8 +282,8 @@ fun selftest_click_spot_case(
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
-    val want = selftest_fixture_path(root, target)
-    val source = selftest_fixture_path(root, off)
+    val want = need_path_in(root, target)
+    val source = need_path_in(root, off)
     val ok = selftest_click_spot_run(pf | app, f, r, rel, at, row, want, source)
     val () = println!("event=reading_click case=", label, " at=", click_at_name(at), " ok=", ok)
     val () = buf_free(want)
@@ -635,9 +635,9 @@ fun selftest_spot_case(
     want: string
 ): bool = let
     val () = selftest_peek_text(pf | root, name, text)
-    val vault = selftest_fixture_path(root, "click-vault")
-    val own = selftest_fixture_path(root, name)
-    val source = selftest_fixture_path(root, name)
+    val vault = need_path_in(root, "click-vault")
+    val own = need_path_in(root, name)
+    val source = need_path_in(root, name)
     val state = selftest_app_make(pf | vault, app_tabs_open(pf | TNil(), source), mode)
     val f = font_open()
     val native = engine_ready(workspace_font_start(pf | f))

@@ -78,3 +78,6 @@ fun render_prepare{nD1,tD1:nat}(
 fun image_outcome_log(o: ImageOutcome, path: string): void
 (* The lines of the image self-test's four loads, in the order they were made. *)
 fun image_selftest_log(t: ImageSelftest): void
+(* What the frame's draws reported (cache_reports_take), logged in the order they were made with
+   the texts the draws logged themselves before. *)
+fun render_reports_print{n:nat}(xs: RenderReportList(n)): void

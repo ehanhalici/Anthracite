@@ -10,7 +10,7 @@ fun selftest_search_lines{n:nat} .<n>. (left: int(n), body: &Buf >> _): void =
 fun selftest_search_state(pf: !Ingress | root: string): App_record = let
     var vault = buf_make(0)
     val () = buffer_append_string(vault, root)
-    val path = selftest_fixture_path(root, "search-jobs.md")
+    val path = need_path_in(root, "search-jobs.md")
     var body = buf_make(0)
     val () = buffer_append_string(body, "# Group\n- parent\n  Needle here\n\n")
     val () = selftest_search_lines(60, body)
@@ -223,7 +223,7 @@ fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val empty = state.hn = 0
     val (state, expired) = selftest_search_expired(pf | state)
     val () = font_free(f)
-    val path = selftest_fixture_path(root, "search-jobs.md")
+    val path = need_path_in(root, "search-jobs.md")
     val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val () = selftest_search_release(state)

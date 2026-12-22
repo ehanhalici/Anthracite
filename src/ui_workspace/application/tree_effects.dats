@@ -188,3 +188,22 @@ implement app_do_delete_in_vault(pf | vault, target, is_dir) =
             in
                 tree_delete_gone(ingress_answer(pf | NeedStat(need_path_of(target))))
             end
+
+implement app_do_move(pf | src, dst) = let
+    val r = ingress_rename(pf | buffer_c_string(src), buffer_c_string(dst))
+    val () = (
+        case+ r of
+        | EffectDone() => ()
+        | EffectFailed(_) => report_failure("tree_move", buffer_c_string(src))
+    )
+in
+    effect_took(r)
+end
+
+implement ensure_dir_report(pf | path) =
+    if ingress_is_dir(pf | path) then
+        ()
+    else
+        case+ ingress_mkdir(pf | path) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("vault_dir_create", path)

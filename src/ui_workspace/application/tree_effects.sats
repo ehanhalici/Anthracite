@@ -24,3 +24,7 @@ fun app_do_rename_resolved(pf: !Ingress | old: !Buf, name: !Buf, out_new: &Buf >
 fun app_do_duplicate(pf: !Ingress | src: !Buf, is_dir: bool, out_path: &Buf >> Buf): bool
 (* true when target, strictly inside the vault, is gone. *)
 fun app_do_delete_in_vault(pf: !Ingress | vault: !Buf, target: !Buf, is_dir: bool): bool
+(* true when src is now dst; a failure is reported. *)
+fun app_do_move(pf: !Ingress | src: !Buf, dst: !Buf): bool
+(* The directory at path is made when there is none; a failure is reported. *)
+fun ensure_dir_report(pf: !Ingress | path: string): void

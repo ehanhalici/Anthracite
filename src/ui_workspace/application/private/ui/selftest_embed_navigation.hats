@@ -2,7 +2,7 @@
 
    A vault with a note, a folder and a hidden folder, and a note beside the vault. *)
 fun selftest_bound_note(pf: !Ingress | root: string, name: string): bool = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     var body = buf_make(8)
     val () = buffer_append_string(body, "x\n")
     val ok = effect_took(ingress_write_file(pf | buf_cstr(path), body))
@@ -13,7 +13,7 @@ in
 end
 
 fun selftest_bound_dir(pf: !Ingress | root: string, name: string): bool = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     val ok = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
     val () = buf_free(path)
 in
@@ -21,7 +21,7 @@ in
 end
 
 fun selftest_bound_remove_file(pf: !Ingress | root: string, name: string): bool = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     val ok = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
 in
@@ -29,7 +29,7 @@ in
 end
 
 fun selftest_bound_remove_dir(pf: !Ingress | root: string, name: string): bool = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     val ok = effect_took(ingress_rmdir(pf | buffer_c_string(path)))
     val () = buf_free(path)
 in
@@ -100,22 +100,22 @@ fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
             andalso selftest_bound_note(pf | root, "bounds-vault/note.md")
             andalso selftest_bound_note(pf | root, "bounds-vault/.hidden/secret.md")
             andalso selftest_bound_note(pf | root, "outside.md")
-    val vault = selftest_fixture_path(root, "bounds-vault")
+    val vault = need_path_in(root, "bounds-vault")
     (* inside: by name, through a folder and back, and by the full path *)
     val plain = selftest_bound_case(
         pf | vault,
         selftest_bound_text("note"),
-        selftest_fixture_path(root, "bounds-vault/note.md")
+        need_path_in(root, "bounds-vault/note.md")
     )
     val around = selftest_bound_case(
         pf | vault,
         selftest_bound_text("folder/../note"),
-        selftest_fixture_path(root, "bounds-vault/folder/../note.md")
+        need_path_in(root, "bounds-vault/folder/../note.md")
     )
     val full = selftest_bound_case(
         pf | vault,
-        selftest_fixture_path(root, "bounds-vault/note.md"),
-        selftest_fixture_path(root, "bounds-vault/note.md")
+        need_path_in(root, "bounds-vault/note.md"),
+        need_path_in(root, "bounds-vault/note.md")
     )
     (* not usable: up out of the vault, and a hidden entry *)
     val up =
@@ -131,7 +131,7 @@ fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
         selftest_bound_text("")
     )
     (* a full path outside is a path from the vault's root: never the file out there *)
-    var outside = selftest_fixture_path(root, "outside.md")
+    var outside = need_path_in(root, "outside.md")
     var found = buf_make(64)
     val told = link_is_told(render_resolve(pf | vault, outside, found))
     val out_there = cstr_same(buffer_c_string(found), buffer_c_string(outside))
@@ -181,7 +181,7 @@ end
 fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
     var vault = buf_make(cstr_len(root))
     val () = buffer_append_string(vault, root)
-    val path = selftest_fixture_path(root, "embed-navigation.md")
+    val path = need_path_in(root, "embed-navigation.md")
     var child = buf_make(64)
     val () = buffer_append_string(child, "literal Word\n\n# Word\nbody ^abc\n")
     val written = effect_took(ingress_write_file(pf | buf_cstr(path), child))

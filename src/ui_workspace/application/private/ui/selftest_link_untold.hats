@@ -10,7 +10,7 @@ fun untold_vault_name{n:nat} .<n>. (path: &Buf >> _, left: int(n)): void =
     end
 
 fun selftest_untold_state(pf: !Ingress | root: string): App_record = let
-    var vault = selftest_fixture_path(root, "")
+    var vault = need_path_in(root, "")
     val () = untold_vault_name(vault, 300)
     val () = buf_terminate(vault)
     var document: Doc = doc_open()

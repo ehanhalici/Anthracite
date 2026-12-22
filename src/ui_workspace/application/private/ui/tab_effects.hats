@@ -26,7 +26,7 @@ fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): Tabs = let
             case+ load of
             | DocLoaded() => ()
             | DocLoadMissing() => ()
-            | DocLoadRejected(e) => report_failure("doc_load", buffer_c_string(path))
+            | DocLoadRejected(e) => note_fault_log(NoteNotLoaded(), buffer_c_string(path))
         )
     val dd = doc
 in
@@ -142,7 +142,7 @@ fun note_begin_unsaved{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf): v
     val () =
         case+ note_write_bytes(pf | WriteNoteBase(), path, base) of
         | ~EffectDone() => ()
-        | ~EffectFailed(_) => report_failure("note_base_save", buffer_c_string(path))
+        | ~EffectFailed(_) => note_fault_log(NoteBaseNotKept(), buffer_c_string(path))
 in
     doc_set_base(doc, base)
 end
@@ -215,7 +215,7 @@ fun note_edited{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Inst
             pf | doc_save_need(doc, buffer_c_string(path), WriteNoteShadow())
         )) of
         | ~EffectDone() => ()
-        | ~EffectFailed(_) => report_failure("note_unsaved_copy", buffer_c_string(path))
+        | ~EffectFailed(_) => note_fault_log(NoteCopyNotKept(), buffer_c_string(path))
     end
 
 fun note_write_now{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), n: Need(nk_write)): bool = let
@@ -594,7 +594,7 @@ fun name_cell{n,t:nat}(
             in
                 base_name_no_md(path, title)
             end else
-                report_failure("note_name", buffer_c_string(base))
+                note_fault_log(NoteNotNamed(), buffer_c_string(base))
         val () = buf_free(full)
         val () = buf_free(base)
     in
@@ -739,7 +739,7 @@ fun write_copy{k,i:nat | i + k <= NAME_TRIES_MAX}{n,t:nat} .<k>. (
     out: &Buf >> _
 ): void =
     if left = 0 then
-        report_failure("note_copy", buffer_c_string(base))
+        note_fault_log(NoteNotCopied(), buffer_c_string(base))
     else let
         val () = numbered_path(base, COPY_MARK, i, out)
     in
@@ -749,7 +749,7 @@ fun write_copy{k,i:nat | i + k <= NAME_TRIES_MAX}{n,t:nat} .<k>. (
             )) of
             | ~EffectDone() =>
                 println!("event=note_copy status=written path=", buffer_c_string(out))
-            | ~EffectFailed(_) => report_failure("note_copy", buffer_c_string(out))
+            | ~EffectFailed(_) => note_fault_log(NoteNotCopied(), buffer_c_string(out))
         ) else if note_holds(pf | doc, out) then
             ()
         else

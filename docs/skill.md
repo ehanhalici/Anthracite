@@ -241,8 +241,8 @@ taşınmamış dosyalar
 `tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur).
 Kabuk yüzleri `os/diag.sats` (günlük yazma) ve `os/selftest_fixture.sats` (selftest
 fixture dizini) ham yüz değildir; M008 onları kabuğa ve adı yazılı etki dosyalarına
-kapatır. Bugün dışarıda kalan iki dosya (`ui_workspace/application/ui.dats`,
-`ui_workspace/common/ui_common.dats`) dondurulmuş tablodadır. Olay beklemek ve saymak `Ingress` ister (`ingress_wait`, `ingress_pending`).
+kapatır. Bugün dışarıda kalan tek dosya (`ui_workspace/common/ui_common.dats`) dondurulmuş
+tablodadır; uygulamanın kendi satırlarını `core_runtime/workspace_log` basar. Olay beklemek ve saymak `Ingress` ister (`ingress_wait`, `ingress_pending`).
 Saf C dize/sayı yardımcıları (`c_strlen_size` ve onu sınayıp `StrlenFits`/`StrlenTooLong` veren `strlen_of`, `cstr_is_empty`, `cstr_same`, `cstr_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.

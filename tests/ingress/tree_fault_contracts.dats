@@ -38,7 +38,7 @@ fun step_failed(what: string): void = println!("event=tree_fault status=failed r
 (* ---- The vault ---- *)
 
 fun note_write(vault: string, name: string): void = let
-    val path = selftest_fixture_path(vault, name)
+    val path = need_path_in(vault, name)
     var body = buf_make(8)
     val () = buffer_append_string(body, "not\n")
     val length = buf_len(body)
@@ -53,7 +53,7 @@ in
 end
 
 fun dir_make(vault: string, name: string): void = let
-    val path = selftest_fixture_path(vault, name)
+    val path = need_path_in(vault, name)
     val () =
         if ieq(fs_mkdir(buf_cstr(path)), 0) then
             ()
@@ -64,7 +64,7 @@ in
 end
 
 fun tree_remove(pf: !Ingress | vault: string, name: string): void = let
-    val path = selftest_fixture_path(vault, name)
+    val path = need_path_in(vault, name)
 in
     case+ answer_done(ingress_answer(pf | NeedOp(FsRemoveTree(path)))) of
     | ~EffectDone() => ()

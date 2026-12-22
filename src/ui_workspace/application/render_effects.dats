@@ -436,3 +436,46 @@ implement image_selftest_log(t) = let
 in
     image_outcome_log(t.jpg_load, "selftest.jpg")
 end
+
+fn render_report_print(x: RenderReport): void =
+    case+ x of
+    | ~ReportImageLoad(outcome, path) => let
+            val () = image_outcome_log(outcome, buffer_c_string(path))
+        in
+            buf_free(path)
+        end
+    | ~ReportImageNoTexture() => println!("event=image_upload status=failed reason=no_texture")
+    | ~ReportImageSizeOver(node, height) => println!(
+            "event=",
+            "image_size",
+            " status=rejected reason=",
+            "requested_over_px_max",
+            " node=",
+            node,
+            " height=",
+            height
+        )
+    | ~ReportViewNodeCount() =>
+        println!("event=view_geometry status=rejected reason=node_count_changed")
+    | ~ReportViewerFailed(path) => let
+            val () = log_warn_at(
+                "src/ui_workspace/render/ui_render.dats",
+                1108,
+                "VIEWER",
+                "Gorsel yuklenemedi",
+                buffer_c_string(path)
+            )
+        in
+            buf_free(path)
+        end
+
+fun reports_print{n:nat} .<n>. (xs: RenderReportList(n)): void =
+    case+ xs of
+    | ~ReportsNil() => ()
+    | ~ReportsCons(x, rest) => let
+            val () = render_report_print(x)
+        in
+            reports_print(rest)
+        end
+
+implement render_reports_print(xs) = reports_print(xs)

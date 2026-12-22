@@ -13,7 +13,7 @@ fun selftest_hold_lines{n:nat} .<n>. (body: &Buf >> _, left: int(n)): void =
     end
 
 fun selftest_hold_write{n:nat}(pf: !Ingress | root: string, lines: int(n)): void = let
-    val path = selftest_fixture_path(root, "hold-vault/kid.md")
+    val path = need_path_in(root, "hold-vault/kid.md")
     var body = buf_make(256)
     val () = selftest_hold_lines(body, lines)
     (* why: a write that failed shows in the frames that read the file back *)
@@ -26,7 +26,7 @@ end
 fun selftest_hold_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_scroll_dir(pf | root, "hold-vault")
     val () = selftest_hold_write(pf | root, 2)
-    val vault = selftest_fixture_path(root, "hold-vault")
+    val vault = need_path_in(root, "hold-vault")
 in
     selftest_app_make(pf | vault, TNil(), ViewEdit())
 end
@@ -77,7 +77,7 @@ in
 end
 
 fun selftest_hold_lost_root(pf: !Ingress | root: string): bool = let
-    val path = selftest_fixture_path(root, "hold-gone")
+    val path = need_path_in(root, "hold-gone")
     val made = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
     var w: Watcher = ingress_watch_open(pf | )
     val () = ingress_watch_tree(pf | w, path)
@@ -103,7 +103,7 @@ end
 (* Writes the unsaved copy of kid.md, or (physical) saves it, which also removes the copy:
    the text a doc of n lines holds. *)
 fun selftest_hold_copy{n:nat}(pf: !Ingress | root: string, lines: int(n), to: WriteTo): bool = let
-    val path = selftest_fixture_path(root, "hold-vault/kid.md")
+    val path = need_path_in(root, "hold-vault/kid.md")
     var body = buf_make(256)
     val () = selftest_hold_lines(body, lines)
     var doc: Doc = doc_open()

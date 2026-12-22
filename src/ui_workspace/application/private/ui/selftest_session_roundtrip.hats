@@ -181,18 +181,18 @@ in
 end
 
 fun selftest_files(pf: !Ingress | root: string): natLte(1) = let
-    val sub = selftest_fixture_path(root, "sub")
+    val sub = need_path_in(root, "sub")
     val made = effect_took(ingress_mkdir(pf | buffer_c_string(sub)))
     val () =
         if made then
             ()
         else
             println!("event=selftest_fixture status=failed reason=mkdir_failed")
-    val src = selftest_fixture_path(root, "move.md")
+    val src = need_path_in(root, "move.md")
     var one = buf_make(4)
     val () = buffer_append_string(one, "x\n")
     val wrote = app_write_text(pf | src, one)
-    val dstp = selftest_fixture_path(root, "sub/move.md")
+    val dstp = need_path_in(root, "sub/move.md")
     val move_ok = selftest_move_ops(pf | sub, src, dstp)
     val tree_ok = selftest_session_check_tree()
     val sess_ok = selftest_session_roundtrip(pf | root)

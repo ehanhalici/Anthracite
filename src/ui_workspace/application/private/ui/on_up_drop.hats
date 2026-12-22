@@ -555,8 +555,8 @@ fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx): @(WindowY, Win
         )
 
 fun selftest_write_notes(pf: !Ingress | root: string): natLte(1) = let
-    val f1 = selftest_fixture_path(root, "a.md")
-    val f2 = selftest_fixture_path(root, "b.md")
+    val f1 = need_path_in(root, "a.md")
+    val f2 = need_path_in(root, "b.md")
     var body = buf_make(32)
     val () = buffer_append_string(body, "anthracite bir\n")
     val w1 = app_write_text(pf | f1, body)

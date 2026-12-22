@@ -12,7 +12,7 @@ macdef PEEK_TEST_COLUMNS = 50
 macdef PEEK_TEST_LINES = 10
 
 fun selftest_peek_note(pf: !Ingress | root: string, name: string, body: !Buf): void = let
-    val path = selftest_fixture_path(root, name)
+    val path = need_path_in(root, name)
     val written = app_write_text(pf | path, body)
     val () =
         if written = 1 then
@@ -70,8 +70,8 @@ fun selftest_peek_state(pf: !Ingress | root: string): App_record = let
         "peek-vault/kaynak.md",
         "[[hedef]] ve [[yok]] ve [dis](https://example.com)\n"
     )
-    val vault = selftest_fixture_path(root, "peek-vault")
-    val source = selftest_fixture_path(root, "peek-vault/kaynak.md")
+    val vault = need_path_in(root, "peek-vault")
+    val source = need_path_in(root, "peek-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
 in
     selftest_app_make(pf | vault, tabs, ViewRead())
@@ -872,8 +872,8 @@ end
 
 fun selftest_peek_img_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_peek_img_vault(pf | root)
-    val vault = selftest_fixture_path(root, "peek-img-vault")
-    val source = selftest_fixture_path(root, "peek-img-vault/kaynak.md")
+    val vault = need_path_in(root, "peek-img-vault")
+    val source = need_path_in(root, "peek-img-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
 in
     selftest_app_make(pf | vault, tabs, ViewRead())
@@ -1207,8 +1207,8 @@ fun selftest_peek_wrap_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_peek_bitmap(pf | root, "peek-wrap-vault/genis.bmp", 600, 100)
     val () = selftest_peek_wrap_note(pf | root)
     val () = selftest_peek_text(pf | root, "peek-wrap-vault/kaynak.md", "[[sarma]] ve metin\n")
-    val vault = selftest_fixture_path(root, "peek-wrap-vault")
-    val source = selftest_fixture_path(root, "peek-wrap-vault/kaynak.md")
+    val vault = need_path_in(root, "peek-wrap-vault")
+    val source = need_path_in(root, "peek-wrap-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
 in
     selftest_app_make(pf | vault, tabs, ViewRead())
@@ -1418,8 +1418,8 @@ fun selftest_peek_rows_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_peek_note(pf | root, "peek-rows-vault/uzun.md", long)
     val () = buf_free(long)
     val () = selftest_peek_text(pf | root, "peek-rows-vault/kaynak.md", "[[kisa]] ve [[uzun]]\n")
-    val vault = selftest_fixture_path(root, "peek-rows-vault")
-    val source = selftest_fixture_path(root, "peek-rows-vault/kaynak.md")
+    val vault = need_path_in(root, "peek-rows-vault")
+    val source = need_path_in(root, "peek-rows-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
 in
     selftest_app_make(pf | vault, tabs, ViewRead())

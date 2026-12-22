@@ -358,7 +358,7 @@ end
 
 (* One note named name in the vault, holding text; 1 when it could not be written. *)
 fun write_note(vault: !Buf, name: string, text: string): int = let
-    val note = selftest_fixture_path(buf_cstr(vault), name)
+    val note = need_path_in(buf_cstr(vault), name)
     val body = line_with(text)
     val written = fs_write_buf(buf_cstr(note), body, buf_len(body))
     val () = buf_free(body)
@@ -385,7 +385,7 @@ fun write_fillers{n:nat} .<n>. (vault: !Buf, left: int(n), k: int, failed: int):
     end
 
 fun make_vault(root: string): Buf = let
-    val vault = selftest_fixture_path(root, "vault")
+    val vault = need_path_in(root, "vault")
     val made = fs_mkdir(buf_cstr(vault))
     val () =
         if ieq(made, 0) then

@@ -7,7 +7,7 @@ fun selftest_name_tip_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_scroll_dir(pf | root, "tip-vault")
     val () = selftest_scroll_note(pf | root, NAME_TIP_TEST_LONG)
     val () = selftest_scroll_note(pf | root, "tip-vault/kisa.md")
-    val vault = selftest_fixture_path(root, "tip-vault")
+    val vault = need_path_in(root, "tip-vault")
 in
     selftest_app_make(pf | vault, TNil(), ViewEdit())
 end

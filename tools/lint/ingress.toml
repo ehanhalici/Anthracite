@@ -30,5 +30,4 @@
 # log line or the fixture call moves to the shell. Regenerate with
 #   python3 tools/lint/ats_modules.py --freeze-shell-faces
 [shell_face_importers]
-"src/ui_workspace/application/ui.dats" = ["src/os/diag.sats", "src/os/selftest_fixture.sats"]
 "src/ui_workspace/common/ui_common.dats" = ["src/os/diag.sats"]

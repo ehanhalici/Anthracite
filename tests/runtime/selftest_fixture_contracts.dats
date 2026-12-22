@@ -8,10 +8,11 @@ staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
+staload "effect/need.sats"
 
 fun isolated_paths(first: string, second: string): bool = let
-    val path_a = selftest_fixture_path(first, "same.txt")
-    val path_b = selftest_fixture_path(second, "same.txt")
+    val path_a = need_path_in(first, "same.txt")
+    val path_b = need_path_in(second, "same.txt")
     var text = buf_make(1)
     val () = buf_push(text, CHAR_LOWER_A)
     val written = fs_write_buf(buf_cstr(path_a), text, 1)

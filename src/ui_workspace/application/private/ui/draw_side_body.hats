@@ -528,12 +528,3 @@ in
     else
         ()
 end
-
-(* Klasor zaten varsa basarilidir; mkdir hatasi yalnizca klasor yoksa raporlanir. *)
-fun ensure_dir_report(pf: !Ingress | path: string): void =
-    if ingress_is_dir(pf | path) then
-        ()
-    else
-        case+ ingress_mkdir(pf | path) of
-        | ~EffectDone() => ()
-        | ~EffectFailed(_) => report_failure("vault_dir_create", path)

@@ -108,7 +108,7 @@ fun app_write_text(pf: !Ingress | path: !Buf, body: !Buf): [r:nat | r <= 1] int(
 (* Self-test of the door as the application uses it: a note that is not valid UTF-8 opens
    no tab, sets the notice line and is left on disk byte for byte (1 when all hold). *)
 fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) = let
-    val path = selftest_fixture_path(root, "invalid-utf8.md")
+    val path = need_path_in(root, "invalid-utf8.md")
     var body = buf_make(8)
     val () = buf_push(body, 97)
     val () = buf_push(body, 255)

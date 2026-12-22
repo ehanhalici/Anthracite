@@ -313,14 +313,14 @@ end
 fun own_config(root: string): bool = ieq(c_strcmp(c_getenv("ANTHRACITE_CONFIG_DIR"), root), 0)
 
 fun make_vault(root: string): Buf = let
-    val vault = selftest_fixture_path(root, "vault")
+    val vault = need_path_in(root, "vault")
     val made = fs_mkdir(buf_cstr(vault))
     val () =
         if ieq(made, 0) then
             ()
         else
             println!("event=key_event status=failed reason=mkdir")
-    val note = selftest_fixture_path(buf_cstr(vault), "alpha.md")
+    val note = need_path_in(buf_cstr(vault), "alpha.md")
     val text = line_with("alpha\n")
     val written = fs_write_buf(buf_cstr(note), text, buf_len(text))
     val () =

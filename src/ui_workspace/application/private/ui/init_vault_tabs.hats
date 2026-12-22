@@ -77,7 +77,7 @@ in
 end
 
 fun switch_to_vault(pf: !Ingress | s: &App_record >> _, target: string): void = let
-    val () = log_info("APP", "switch_to_vault", target)
+    val () = vault_switch_log(target)
     val () = app_save_everything(pf | s.tabs, s.vault)
     val () = vault_switch_begin(pf | s, target)
     val old_t = s.tabs
@@ -302,7 +302,7 @@ end
 
 fun app_fsm_step(s: &App_record >> _, act: EditorAction): void = let
     val next_st = editor_fsm_step(s.fsm, act)
-    val () = log_debug("FSM", "transition", editor_fsm_name(next_st))
+    val () = editor_state_log(editor_fsm_name(next_st))
 in
     s.fsm := next_st
 end

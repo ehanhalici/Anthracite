@@ -34,7 +34,7 @@ in
             if ok then
                 ()
             else
-                report_failure("doc_save", buffer_c_string(path))
+                note_fault_log(NoteNotSaved(), buffer_c_string(path))
     in
         false
     end else let
@@ -497,7 +497,7 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
                         if ok then
                             ()
                         else
-                            report_failure("doc_save", buffer_c_string(path))
+                            note_fault_log(NoteNotSaved(), buffer_c_string(path))
                     end
                 ) else if clean then
                     external_reload(pf | doc, path, notice)

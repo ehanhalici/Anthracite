@@ -324,6 +324,8 @@ fun answer_free{k:nat}(a: Answer(k)):<!ntm,!ref,!wrt> void
 (* A terminated owned copy of a path, for a request. *)
 fun need_path(s: string):<1> Buf
 fun need_path_of(b: !Buf):<1> Buf
+(* The path of name in the directory dir: dir, a '/' and name. *)
+fun need_path_in(dir: string, name: string):<1> Buf
 
 (* Requests of one kind asked together (every open tab, every note of a directory), and
    their answers in the same order: the shell fulfils a batch in one pass, so the core is
