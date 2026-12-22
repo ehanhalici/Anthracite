@@ -29,7 +29,6 @@ fun doc_insert_here{nn,tt:nat}{k:nat | k <= SZ_MAX}(
     val () = d_set_caret(d, after)
     val () = d_set_anchor(d, after)
     val () = d_bump_ver(d)
-    val () = fold_shift(d, at, n)
 in
     doc_insert_reparse(d, at, n)
 end

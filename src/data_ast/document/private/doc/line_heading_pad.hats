@@ -50,7 +50,6 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     prval () = doc_bounds(d)
     val () = cut_span(d, a, b)
     val () = d_bump_ver(d)
-    val () = fold_shift(d, a, arith_sub(a, b))
 in
     reparse_cut(d, a, arith_sub(b, a))
 end
