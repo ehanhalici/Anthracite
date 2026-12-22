@@ -526,8 +526,8 @@ fun doc_set_flash_span{nD1,tD1:nat}(
 fun doc_get_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     now: Instant,
-    out_st: &int >> _,
-    out_en: &int >> _
+    out_st: &int? >> Nat,
+    out_en: &int? >> Nat
 ):<1> NodeRef
 fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [n:nat | n <= DOC_NODE_MAX] int(n)
 (* The counts as static indices: the node count n and the text length t. *)

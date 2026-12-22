@@ -5,6 +5,7 @@ staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "flag.sats"
 staload "ui_workspace/visual/visual_plan.sats"
+staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
@@ -21,27 +22,28 @@ staload "data_ast/layout/visual_rows.sats"
 
 (* The link a point inside an embed falls on: the embedded document (its identity and parse
    generation), the node, the document's source stamp; for a link found where it is drawn also
-   its span on the point's row (left, right) and that row's top (0 for an embed node). *)
+   its span on the point's row (left, right) and that row's top (0 for an embed node). node = ~1:
+   no link. *)
 typedef EmbedLinkHit = @{
     child = ptr,
-    version = int,
-    node = int,
+    version = Nat,
+    node = NodeRef,
     source = EmbedSourceStamp,
-    left = int,
-    right = int,
-    top = int
+    left = CaretX,
+    right = CaretX,
+    top = WindowY
 }
 
 typedef EmbeddedSelection = @{
     parent = ptr,
-    parentVersion = int,
-    node = int,
+    parentVersion = Nat,
+    node = Nat,
     child = ptr,
-    childVersion = int,
-    anchor = int,
-    caret = int,
-    start = int,
-    finish = int,
+    childVersion = Nat,
+    anchor = DocPos,
+    caret = DocPos,
+    start = DocPos,
+    finish = DocPos,
     dragged = bool,
     source = EmbedSourceStamp,
     view = VisualKey,
@@ -294,8 +296,8 @@ fun tabs_embed_select(
     r: !Rend,
     tabs: !Tabs,
     index: int,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     width: Px,
     lh: PxSumNat,
@@ -333,7 +335,7 @@ fun draw_tabrow_run(
     filter: int,
     tab_pane: !Buf,
     hx: Px,
-    hy: int
+    hy: PxSum
 ):<1> Tabs
 (* The tab under x and whether x is on its close button; both are left as they are when no tab
    is there (x outside the view or past the last tab). *)
@@ -364,7 +366,7 @@ fun tab_hover_run(
     x: Px,
     filter: int,
     tab_pane: !Buf,
-    out_ti: &int >> _,
+    out_ti: &intGte(~1) >> _,
     out_bx: &PxSum >> _,
     out_over: &bool >> _
 ):<1> void
@@ -399,7 +401,7 @@ fun draw_focus_pane(
     viewmode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int,
+    hovy: PxSum,
     look: EditorLook,
     out_h: &DocY >> _
 ):<1> Tabs
@@ -408,8 +410,8 @@ fun tabs_click_oy(
     r: !Rend,
     ts: Tabs,
     idx: int,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -421,7 +423,7 @@ fun tabs_click_oy(
 fun tabs_point_was_raw(
     ts: !Tabs,
     idx: int,
-    y: int,
+    y: PointY,
     oy: WindowY,
     lh: PxSumNat,
     viewmode: ViewMode
@@ -463,7 +465,12 @@ fun gutter_num_end_x(f: !Font, r: !Rend, colx: TextX):<1> GutterX
 fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns):<1> ColumnX
 (* An embed's box (its left bar) starts this far right of the column of document d: the width of
    the spaces before it on its line, cut at PX_MAX (farther right than any window reaches). *)
-fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int):<1> PxNat
+fun embed_box_indent{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+):<1> PxNat
 (* The box of a quote or callout starts this far right of the text column: one step for each quote
    or callout around node i, cut at PX_MAX (farther right than any window reaches). *)
 fun container_indent{nD1,tD1:nat}{ix:nat | ix < nD1}(
@@ -479,11 +486,11 @@ fun embed_text_x{x:int | x <= TEXT_X_MAX(EMBED_LEVEL_MAX) + PX_MAX}(
 fun embed_text_width{p:int | p <= PX_MAX}(f: !Font, r: !Rend, parent: int(p)):<1> PxPos
 (* The width the text of embed node i of d is laid out at, in drawing and in clicks alike, when
    its parent's text column starts at colx in the pane at ox, pw wide. *)
-fun embed_box_text_width{nD1,tD1:nat}(
+fun embed_box_text_width{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(ix),
     ox: PxSumNat,
     pw: Px,
     colx: TextX
@@ -546,10 +553,10 @@ fun prepare_document_layout{nD1,tD1:nat}(
 (* The node covering y, scanning from the first node: None when no node covers it. *)
 fun node_covering{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    y: int,
+    y: PointY,
     oy: WindowY,
     scroll: DocYD
-):<1> Option_vt(int)
+):<1> Option_vt(NodeIx(nD1))
 fun draw_nodes{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
@@ -592,10 +599,10 @@ datatype LinkSpotKind =
 
 typedef LinkSpot = @{
     kind = LinkSpotKind,
-    node = int,
-    left = int,
-    right = int,
-    top = int
+    node = Nat,
+    left = CaretX,
+    right = CaretX,
+    top = WindowY
 }
 
 (* No link under the point. *)
@@ -686,8 +693,8 @@ fun tabs_link_spot(
     r: !Rend,
     ts: !Tabs,
     idx: int,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -712,8 +719,8 @@ datatype PointKind =
 
 typedef PointOn = @{
     what = PointKind,
-    node = int,
-    at = int
+    node = NodeRef,
+    at = DocPos
 }
 
 fun point_on_none():<> PointOn
@@ -726,8 +733,8 @@ fun tabs_point_on(
     r: !Rend,
     ts: !Tabs,
     idx: int,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -784,8 +791,8 @@ fun link_peek_select(
     f: !Font,
     note: !PeekNote,
     box: PeekFrame,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     how: PeekSelect,
     scratch: &Buf >> _
 ):<1> Nat
@@ -802,8 +809,8 @@ fun link_peek_link(
     f: !Font,
     note: !PeekNote,
     box: PeekFrame,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,

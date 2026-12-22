@@ -103,7 +103,7 @@ fn find_first_vis{nD1,tD1:nat}{h:nat}(
 fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
     d: !DocOf(nD1, tD1),
     idx: int(i),
-    target_line: int
+    target_line: DocLine
 ):<1> [r:nat | r <= i] int(r) =
     if idx <= 0 then
         0
@@ -145,8 +145,8 @@ fn draw_flash_line{nD1,tD1:nat}(
     scratch: &Buf >> _,
     now: Instant
 ):<1> void = let
-    var f_st: int = 0
-    var f_en: int = 0
+    var f_st: int
+    var f_en: int
     val fl = doc_get_flash_span(d, now, f_st, f_en)
 in
     if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
@@ -176,8 +176,8 @@ fn draw_doc_content{nD1,tD1:nat}(
     scratch: &Buf >> _,
     viewmode: ViewMode,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
-    hovy: int
+    pen_line: &DocLine >> _,
+    hovy: PxSum
 ):<1> void = let
     val now = cache_frame_now(c)
     val () = draw_flash_line(f, r, d, view, scratch, now)
@@ -207,7 +207,7 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
     (* Where the text of line pen_line goes on after an inline formula, when the document has no
        rows yet to place it; the column's left edge when nothing was drawn before it. *)
     var pen_x: PenPos = pen_of(view.column.x)
-    var pen_line: int = 0
+    var pen_line: DocLine = 0
     val () =
         case+ selection of
         | ReadSelectionOwn() => draw_selection(f, r, d, view.column.x, view.y, view.scroll, scratch)
@@ -240,12 +240,12 @@ fn draw_guide_at{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
+    p: DocPos,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    yy: int,
-    step: int,
+    yy: WindowY,
+    step: WindowH,
     scratch: &Buf >> _
 ):<1> void = let
     val pt = visual_offset_point(f, d, p, colx, oy, scroll, scratch)
@@ -273,8 +273,8 @@ fun draw_guides_m
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    yy: int,
-    step: int,
+    yy: WindowY,
+    step: WindowH,
     scratch: &Buf >> _
 ):<1> void =
     if p >= t then
@@ -309,17 +309,17 @@ fn draw_line_guides{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: DocLine,
     indent: IndentSpaces,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    yy: int,
-    step: int,
+    yy: WindowY,
+    step: WindowH,
     scratch: &Buf >> _
 ):<1> void = let
     val t = doc_text_len(d)
-    val s = doc_line_start(d, doc_line_ix(d, line))
+    val s = doc_line_start(d, line)
 in
     if s < t then
         draw_guides_m(f, r, d, s, t, 0, indent, colx, oy, scroll, yy, step, scratch)
@@ -332,7 +332,7 @@ fn draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     r: !Rend,
     line: int(l),
     colx: TextX,
-    yy: int,
+    yy: WindowY,
     color: uint,
     scratch: &Buf >> _
 ):<1> void = let
@@ -480,7 +480,7 @@ fn draw_document_prepared_ex{nD1,tD1:nat}(
     column: TextColumn,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int,
+    hovy: PxSum,
     look: EditorLook
 ):<1> void = let
     val colx = column.x
@@ -583,7 +583,7 @@ fn draw_document_scrolled_ex{nD1,tD1:nat}(
     mode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int,
+    hovy: PxSum,
     look: EditorLook,
     out_h: &DocY >> _
 ):<1> DocPx = let
@@ -754,8 +754,8 @@ fn draw_tab_close_btn(
     bx: PxSum,
     tab_w: TabBoxW,
     tb_h: ChromeTopH,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ):<1> void = let
     val pill_x = arith_sub(arith_add(bx, tab_w), 22)
     val pill_y = arith_ndiv(arith_sub(tb_h, 18), 2)
@@ -782,17 +782,17 @@ in
     )
 end
 
-fn tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: int, hy: int):<1> bool =
+fn tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: Px, hy: PxSum):<1> bool =
     ige(hx, bx) andalso ilt(hx, arith_add(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
 
 fn tab_look(
-    i: int,
+    i: TabIx,
     active: int,
     bx: PxSum,
     tab_w: TabBoxW,
     tb_h: ChromeTopH,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ):<1> TabLook =
     if ieq(i, active) then
         TabLookActive()
@@ -808,8 +808,8 @@ fn draw_tab_frame_hover(
     bx: PxSum,
     tab_w: TabBoxW,
     tb_h: ChromeTopH,
-    hx: int,
-    hy: int,
+    hx: Px,
+    hy: PxSum,
     look: TabLook,
     edge: TabEdge
 ):<1> void = let

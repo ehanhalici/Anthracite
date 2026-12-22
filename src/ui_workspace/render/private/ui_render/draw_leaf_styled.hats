@@ -2,7 +2,7 @@ staload "data_font/text/font_text_draw.sats"
 
 (* The text of an escape starts after its backslash; a node that starts outside the text keeps
    its start. *)
-fn escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32):<!ntm> I32 =
+fn escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: DocPos):<!ntm> DocPos =
     case+ text_ix(doc_text_len(d), st) of
     | @{found = false, at = _} => st
     | @{found = true, at = q} => let
@@ -20,7 +20,7 @@ fn draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     view: ReadView,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
+    pen_line: &DocLine >> _,
     viewmode: ViewMode
 ):<1> void = let
     val flags = doc_node_flags_at(d, i)
@@ -37,7 +37,7 @@ fn draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
             andalso (hide_mark
                 orelse is_kind(k, KLinkDest)
                 orelse is_kind(k, KLinkTitle)
-                orelse iand(flags, FL_READ_HIDDEN) != 0)
+                orelse anth_iand(flags, FL_READ_HIDDEN) != 0)
 in
     if skip then
         ()
@@ -47,7 +47,7 @@ in
                 escape_text_start(d, st0)
             else
                 st0
-        ): I32
+        ): DocPos
         val en = doc_node_end_at(d, i)
         val p_k = parent_kind(d, i)
     in
@@ -100,8 +100,8 @@ fn draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     k: NodeKind,
     colx: TextX,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     lh: PxSumNat,
     colw: PxNat,
     iw: PxNat
@@ -125,7 +125,7 @@ fn draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
         val fl = doc_node_flags_at(d, i)
         val () = rend_rect(r, colx, y, colw, max(h, lh), col_codebg())
     in
-        if iand(fl, FL_ERROR) != 0 then
+        if anth_iand(fl, FL_ERROR) != 0 then
             rend_rect(r, colx, y, 3, max(h, lh), col_danger())
         else
             ()
@@ -179,7 +179,7 @@ fn draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
+    pen_line: &DocLine >> _,
     viewmode: ViewMode
 ):<1> void = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
@@ -243,9 +243,9 @@ fn draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
+    pen_line: &DocLine >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: PxSum
 ):<1> void = let
     val k = doc_node_kind_at(d, i)
     val y = docpx_window(view.y, doc_node_top_at(d, i), view.scroll)
@@ -284,9 +284,9 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     i: int(i),
     nn: int(nD1),
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
+    pen_line: &DocLine >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: PxSum
 ):<1> void =
     if i < nn then let
         prval () = doc_bounds(d)
@@ -326,9 +326,9 @@ fn draw_nodes_impl{nD1,tD1:nat}{i:int}(
     scratch: &Buf >> _,
     i: int(i),
     pen_x: &PenPos >> _,
-    pen_line: &int >> _,
+    pen_line: &DocLine >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: PxSum
 ):<1> void = let
     val sn = doc_node_count(d)
     (* the first node drawn is parsed once against the node table (span_in) *)

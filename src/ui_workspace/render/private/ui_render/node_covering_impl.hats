@@ -1,15 +1,13 @@
 fn node_covering_impl{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    y: int,
+    y: PointY,
     oy: WindowY,
     scroll: DocYD
-):<1> Option_vt(int) = let
+):<1> Option_vt(NodeIx(nD1)) = let
     val sn = doc_node_count(d)
     val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
 in
-    case+ node_ix(sn, best) of
-    | @{found = true, at = x} => Some_vt(x)
-    | @{found = false, at = _} => None_vt()
+    if best >= 0 then Some_vt(best) else None_vt()
 end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
@@ -18,8 +16,8 @@ fn click_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     pw: Px,
     oy: WindowY,
@@ -29,7 +27,7 @@ fn click_doc{nD1,tD1:nat}(
     keep: Toggle,
     hiti: &int >> _
 ):<1> void = let
-    val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
+    val docy = llint_of_int(y) - llint_of_int(oy) + scroll
     val line = line_at_y_fast(d, docy, lh)
     val colx = doc_text_colx(f, r, d, ox, pw)
     val arr_min = gutter_num_end_x(f, r, colx)
@@ -39,15 +37,15 @@ fn click_doc{nD1,tD1:nat}(
             doc_line_node_foldable(d, line)
         else
             ~1
-    ): int
+    ): NodeRefOf(nD1)
     val ni = (
-        if ige(f_ni, 0) then
+        if f_ni >= 0 then
             f_ni
         else
             case+ node_covering_impl(d, y, oy, scroll) of
               ~Some_vt(x) => x
             | ~None_vt() => ~1
-    ): int
+    ): NodeRefOf(nD1)
     val hk = link_kind(d, ni)
     val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, Off, line))
     val () = hiti := ni
@@ -74,8 +72,8 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
     k: int(k),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -117,7 +115,7 @@ end
    embeds are not drawn. *)
 fn point_is_raw{n,t:nat}(
     d: !DocOf(n, t),
-    y: int,
+    y: PointY,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
@@ -126,7 +124,7 @@ fn point_is_raw{n,t:nat}(
     if is_view_read(viewmode) orelse not(doc_cursor_active(d)) then
         false
     else let
-        val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
+        val docy = llint_of_int(y) - llint_of_int(oy) + scroll
     in
         not(doc_line_is_preview(d, Off, line_at_y_fast(d, docy, lh)))
     end
@@ -134,7 +132,7 @@ fn point_is_raw{n,t:nat}(
 fun point_was_raw_m{i:nat} .<i>. (
     ts: !Tabs,
     idx: int(i),
-    y: int,
+    y: PointY,
     oy: WindowY,
     lh: PxSumNat,
     viewmode: ViewMode
@@ -184,7 +182,7 @@ implement draw_nodes(
         lh = lh
     }: ReadViewAt(0)
     var pen_x: PenPos = pen_of(view.column.x)
-    var pen_line: int = 0
+    var pen_line: DocLine = 0
 in
     draw_nodes_impl(f, r, d, view, vault, c, scratch, i, pen_x, pen_line, viewmode, ~1)
 end

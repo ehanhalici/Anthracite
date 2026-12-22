@@ -37,21 +37,18 @@ fn link_hit_none():<> EmbedLinkHit =
 fn link_hit_record{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    node: int,
+    node: Nat,
     cache: &Cache >> _
 ):<1> EmbedLinkHit =
-    if ilt(node, 0) then
-        link_hit_none()
-    else
-        @{
-            child = doc_identity(doc),
-            version = doc_parse_generation(doc),
-            node = node,
-            source = memo_stamp(cache, path),
-            left = 0,
-            right = 0,
-            top = 0
-        }
+    @{
+        child = doc_identity(doc),
+        version = doc_parse_generation(doc),
+        node = node,
+        source = memo_stamp(cache, path),
+        left = 0,
+        right = 0,
+        top = 0
+    }
 
 (* The link drawn under the point in doc, with its span on the point's row. *)
 fn link_hit_drawn{nD1,tD1:nat}(
@@ -77,10 +74,10 @@ fn prefer_nested_link{nD1,tD1:nat}(
     hit: EmbedLinkHit,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    node: int,
+    node: Nat,
     cache: &Cache >> _
 ):<1> EmbedLinkHit =
-    if ige(hit.node, 0) then
+    if hit.node >= 0 then
         hit
     else
         link_hit_record(doc, path, node, cache)
@@ -104,8 +101,8 @@ fn embed_link_inline{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     scroll: DocYD,
     cache: &Cache >> _,
     scratch: &Buf >> _
@@ -122,8 +119,8 @@ fn embed_link_probe{nD1,tD1:nat}(
     path: !Buf,
     target: AnchorTarget,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     cache: &Cache >> _,
     scratch: &Buf >> _
 ):<1> EmbedProbe(nD1) =
@@ -137,21 +134,14 @@ fn embed_link_probe{nD1,tD1:nat}(
                 andalso x < box.x + box.width
                 andalso ige(y, box.y)
                 andalso ile(y, box.y + (height - 1))
-        val node =
-            if inside then (
-                case+ node_covering(doc, y, box.y, scroll) of
-                  ~Some_vt(x) => x
-                | ~None_vt() => ~1
-            ) else
-                ~1
     in
         if not(inside) then
             embed_probe_hit(link_hit_none(), scroll)
         else
-            case+ node_ix(doc_node_count(doc), node) of
-            | @{found = true, at = nx} =>
+            case+ node_covering(doc, y, box.y, scroll) of
+            | ~Some_vt(nx) =>
                 if is_kind(doc_node_kind_at(doc, nx), KEmbed)
-                    andalso embed_frame_holds{..}{EMBED_LEVEL_MAX}(
+                    andalso embed_frame_holds{..}{..}{EMBED_LEVEL_MAX}(
                         f,
                         r,
                         doc,
@@ -168,7 +158,7 @@ fn embed_link_probe{nD1,tD1:nat}(
                         embed_link_inline(f, doc, path, box, x, y, scroll, cache, scratch),
                         scroll
                     )
-            | @{found = false, at = _} => embed_probe_hit(
+            | ~None_vt() => embed_probe_hit(
                     embed_link_inline(f, doc, path, box, x, y, scroll, cache, scratch),
                     scroll
                 )
@@ -185,7 +175,7 @@ fn embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}{l:pos | l < EMBED_LEVEL_MAX}(
 ):<1> EmbedHitBoxAt(l + 1) =
     embed_hit_box_of(
         box.level + 1,
-        embed_box{..}{l}(
+        embed_box{..}{..}{l}(
             f,
             r,
             parent,
@@ -244,7 +234,7 @@ datavtype EmbedHeld(int) =
           Buf,
           Buf,
           Buf,
-          int,
+          Nat,
           EmbedHeld(k)
       )
 
@@ -254,7 +244,7 @@ fn embed_held_prefer{k:nat}{nT,tT:nat}(
     top: !DocOf(nT, tT),
     top_path: !Buf,
     hit: EmbedLinkHit,
-    node: int,
+    node: Nat,
     cache: &Cache >> _
 ):<1> EmbedLinkHit =
     case+ held of
@@ -303,11 +293,11 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     relative: Buf,
     full: Buf,
     anchor: Buf,
-    pnode: int,
+    pnode: Nat,
     target: AnchorTarget,
     box: EmbedHitBoxAt(l),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
@@ -406,8 +396,8 @@ fn embed_link_hit{nD1,tD1:nat}(
     path: !Buf,
     target: AnchorTarget,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _

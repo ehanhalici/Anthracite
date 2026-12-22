@@ -13,9 +13,9 @@
    right) and that row's top; node = ~1 when the point is on no link. *)
 typedef LinkUnder(n:int) = [k:int | ~1 <= k; k < n] @{
     node = int(k),
-    left = int,
-    right = int,
-    top = int
+    left = CaretX,
+    right = CaretX,
+    top = WindowY
 }
 
 fn link_under_none{n:nat}():<> LinkUnder(n) = @{node = ~1, left = 0, right = 0, top = 0}
@@ -27,7 +27,7 @@ fn is_link_kind(k: NodeKind):<1> bool = is_kind(k, KWiki) orelse is_kind(k, KLin
 fun link_held_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     d: !DocOf(n, t),
     n: int(n),
-    offset: int,
+    offset: DocPos,
     k: int(k)
 ):<1> [r:nat | r <= n] int(r) =
     if k >= n then
@@ -46,7 +46,7 @@ fun link_held_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
 fun link_before_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n}{b:int | ~1 <= b; b < n} .<n-k>. (
     d: !DocOf(n, t),
     n: int(n),
-    offset: int,
+    offset: DocPos,
     k: int(k),
     best: int(b)
 ):<1> [r:int | ~1 <= r; r < n] int(r) =
@@ -72,8 +72,8 @@ fn span_drawn_at{n,t:nat}{k:nat | k < n}(
     f: !Font,
     d: !DocOf(n, t),
     k: int(k),
-    x: int,
-    top: int,
+    x: CaretX,
+    top: WindowY,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
@@ -81,22 +81,23 @@ fn span_drawn_at{n,t:nat}{k:nat | k < n}(
 ):<1> LinkUnder(n) = let
     val first = visual_offset_point(f, d, doc_node_start_at(d, k), colx, oy, scroll, scratch)
     val last = visual_offset_point(f, d, doc_node_end_at(d, k), colx, oy, scroll, scratch)
+    val @(from, to) = @(first.x, last.x)
     val starts = ieq(first.y, top)
     val ends = ieq(last.y, top)
     val on_row = ile(first.y, top) andalso ile(top, last.y)
     (* a link on one row of right-to-left text starts at its right *)
     val left =
         if starts andalso ends then
-            min(first.x, last.x)
+            min(from, to)
         else if starts then
-            first.x
+            from
         else
             0
     val right =
         if starts andalso ends then
-            max(first.x, last.x)
+            max(from, to)
         else if ends then
-            last.x
+            to
         else
             PX_MAX_VALUE
 in
@@ -110,9 +111,9 @@ end
 fn link_under_before{n,t:nat}(
     f: !Font,
     d: !DocOf(n, t),
-    offset: int,
-    x: int,
-    top: int,
+    offset: DocPos,
+    x: CaretX,
+    top: WindowY,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
@@ -131,12 +132,12 @@ end
 fn link_under{n,t:nat}(
     f: !Font,
     d: !DocOf(n, t),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _
 ):<1> LinkUnder(n) = let
     val offset = visual_click_source(f, d, x, y, colx, oy, scroll, scratch)

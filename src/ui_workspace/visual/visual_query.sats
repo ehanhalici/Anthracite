@@ -15,6 +15,11 @@ typedef VisualPoint = @{
     y = WindowY
 }
 
+(* The y of a pointer: a window coordinate, or one moved by the height of a pane's top (a pointer
+   dragged far out of the window keeps its place there). *)
+stadef POINT_Y_MAX = WINDOW_Y_MAX + 6 * PX_SUM_MAX
+typedef PointY = [y:int | ~POINT_Y_MAX <= y; y <= POINT_Y_MAX] int(y)
+
 (* The caret's visual row in document pixels: its top y (the line's y, the row's top pad and
    the rows above it in the line, as painting places it) and its height; found = false when the
    document has no rows. Reads the stored rows only: no shaping, no layout. The flag is the index:
@@ -46,20 +51,20 @@ fun visual_caret_point{nD1,tD1:nat}(
 fun visual_offset_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    offset: int,
+    offset: Sz,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ):<1> VisualPoint
-(* The source offset under (x, y); 0 when there are no rows. *)
+(* The source offset under (x, y), a position of the text; 0 when there are no rows. *)
 fun visual_click_source{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-):<1> [r:nat] int(r)
+):<1> DocPos

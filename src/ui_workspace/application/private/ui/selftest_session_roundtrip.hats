@@ -279,7 +279,7 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = le
     val dummy = app_tabs_open(pf | TNil(), p)
     var tp = buf_make(4);
     val () = buf_push(tp, 0)
-    var ti: int = 0;
+    var ti: TabIx = 0;
     var bx: int = 0;
     var ov: bool = false
     (* one tab at x 80 in a strip one full tab wide *)

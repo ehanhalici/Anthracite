@@ -5,9 +5,10 @@ staload "data_font/text/span/font_span_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "core_render/render.sats"
 
+(* The source offsets a paint covers. *)
 typedef TextRange = @{
-    start = int,
-    finish = int
+    start = Nat,
+    finish = Nat
 }
 
 (* The height of a painted selection or rule band in pixels; 0 is the row's own height. At most

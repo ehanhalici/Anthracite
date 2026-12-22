@@ -71,7 +71,7 @@ typedef RowPlace = @{
     x = ColX,
     y = WindowY,
     scroll = DocYD,
-    h = int,
+    h = WindowH,
     down = PxSumNat
 }
 
@@ -111,9 +111,9 @@ in
     if not(ok) then
         0
     else let
-        val a = max(range.start, row.start)
+        val from = row.start
+        val a = max(range.start, from)
         val b = min(range.finish, row.finish)
-        val selected: TextRange = @{start = a - row.start, finish = b - row.start}
         val sel_h =
             if igt(paint.height, 0) then
                 paint.height
@@ -121,17 +121,18 @@ in
                 row.height
         val+ VisualRows(text, map, lines, data, count, body, plans) = rows
         val sel_h = rule_height(rule, sel_h, row, body)
-        val operation: TextPaint = @{
-            selection = paint.selection,
-            range = selected,
-            height = sel_h,
-            style = paint.style
-        }
-        val y = row_y(d, row, place) + rule_offset(rule, row, body)
     in
-        if ilt(a, b) then
+        if a < b then let
+            val operation: TextPaint = @{
+                selection = paint.selection,
+                range = @{start = a - from, finish = b - from},
+                height = sel_h,
+                style = paint.style
+            }
+            val y = row_y(d, row, place) + rule_offset(rule, row, body)
+        in
             visual_plan_paint(f, r, rows, i, operation, place.x, y, c, scratch)
-        else
+        end else
             0
     end
 end
@@ -237,8 +238,8 @@ fn paint_walk{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r) = let
-    val @{found = ok_a, at = off_a} = visual_rows_offset(rows, tab_ix(operation.range.start))
-    val @{found = ok_b, at = off_b} = visual_rows_offset(rows, tab_ix(operation.range.finish))
+    val @{found = ok_a, at = off_a} = visual_rows_offset(rows, operation.range.start)
+    val @{found = ok_b, at = off_b} = visual_rows_offset(rows, operation.range.finish)
     val range: RowRange = @{start = off_a, finish = off_b}
     val @{found = ok_i, at = i} = visual_rows_find(rows, range.start)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows

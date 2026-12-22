@@ -445,7 +445,7 @@ macdef PEEK_LINK_AT = 12
 (* The window point inside the glyph that starts at offset at of the held note, in the box drawn
    last (its text at the box's left plus the embed's inset, below the box's pad of 8, scrolled
    as the box is). *)
-fun peek_point_of(f: !Font, a: !App, at: Nat): @(Px, Px) =
+fun peek_point_of(f: !Font, a: !App, at: DocPos): @(Px, Px) =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.doc_fontpx)
@@ -1216,7 +1216,7 @@ in
 end
 
 (* The rightmost x of the offsets first .. at (from the column's left edge), walked down. *)
-fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a} .<a-b>. (
+fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a; a <= DOC_TEXT_MAX} .<a-b>. (
     f: !Font,
     d: !DocOf(nD1, tD1),
     first: int(b),
@@ -1432,7 +1432,7 @@ end
 fun peek_row_bottom{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    p: Nat,
+    p: Sz,
     row: PxNat,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -1444,7 +1444,7 @@ end
 
 (* The line break that ends line k, whose next line starts at next (the line's own start when
    it is empty at the text's start). *)
-fun peek_line_break(next: Nat): Nat = if next > 0 then arith_sub(next, 1) else 0
+fun peek_line_break(next: Sz): Sz = if next > 0 then arith_sub(next, 1) else 0
 
 (* No row of line k ends below the first row of line k + 1, for each line from k on. *)
 fun peek_rows_apart{nD1,tD1:nat}{k,n:nat | k <= n; n <= DOC_LINE_MAX} .<n-k>. (

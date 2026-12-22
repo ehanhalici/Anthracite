@@ -16,7 +16,7 @@ implement link_spot_none() = @{kind = LinkSpotNone, node = 0, left = 0, right = 
 
 (* A link whose target as written is rel names a note: not its own note, not an outside
    address. *)
-fn link_spot_named(rel: !Buf, node: int, left: int, right: int, top: int):<1> LinkSpot =
+fn link_spot_named(rel: !Buf, node: Nat, left: CaretX, right: CaretX, top: WindowY):<1> LinkSpot =
     if ieq(buf_len(rel), 0) orelse embed_external_path(rel) then
         link_spot_none()
     else
@@ -57,8 +57,8 @@ fn link_spot_embed{n,t:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -72,43 +72,29 @@ fn link_spot_embed{n,t:nat}(
 ):<1> LinkSpot =
     case+ node_covering(d, y, oy, scroll) of
     | ~None_vt() => link_spot_none()
-    | ~Some_vt(covering) =>
-        case+ node_ix(doc_node_count(d), covering) of
-        | @{found = false, at = _} => link_spot_none()
-        | @{found = true, at = nx} =>
-            if not(is_kind(doc_node_kind_at(d, nx), KEmbed)) then
+    | ~Some_vt(nx) =>
+        if not(is_kind(doc_node_kind_at(d, nx), KEmbed)) then
+            link_spot_none()
+        else let
+            val hit =
+                embed_point_link(f, r, d, nx, x, y, ox, pw, oy, scroll, lh, vault, cache, scratch)
+            val node = hit.node
+        in
+            if node < 0 then
                 link_spot_none()
-            else let
-                val hit = embed_point_link(
-                    f,
-                    r,
-                    d,
-                    nx,
-                    x,
-                    y,
-                    ox,
-                    pw,
-                    oy,
-                    scroll,
-                    lh,
-                    vault,
-                    cache,
-                    scratch
-                )
-            in
-                if hit.node >= 0 andalso embed_spot_take(cache.embeds, hit, rel, anchor) then
-                    link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
-                else
-                    link_spot_none()
-            end
+            else if embed_spot_take(cache.embeds, hit, rel, anchor) then
+                link_spot_named(rel, node, hit.left, hit.right, hit.top)
+            else
+                link_spot_none()
+        end
 
 (* The link drawn under (x, y): in the page, or else inside the embed the point is on. *)
 fn link_spot_doc{n,t:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -137,8 +123,8 @@ fun link_spot_m{i:nat} .<i>. (
     r: !Rend,
     ts: !Tabs,
     idx: int(i),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -435,7 +421,7 @@ typedef PeekText = @{
     colx = TextXAt(1),
     top = WindowY,
     scroll = DocYD,
-    lh = int
+    lh = PxSumNat
 }
 
 fn peek_text_at(f: !Font, box: PeekFrame, laid: PeekLaid):<1> PeekText =
@@ -447,8 +433,8 @@ fn peek_doc_select{nD1,tD1:nat}(
     f: !Font,
     child: !DocOf(nD1, tD1),
     at: PeekText,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     how: PeekSelect,
     scratch: &Buf >> _
 ):<1> Nat = let
@@ -518,8 +504,8 @@ fn peek_doc_link{nD1,tD1:nat}(
     child: !DocOf(nD1, tD1),
     shown: !Buf,
     at: PeekText,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,

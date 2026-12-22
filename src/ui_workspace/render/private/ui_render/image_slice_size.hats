@@ -240,7 +240,7 @@ datatype EmbedScope =
       EmbedWhole
     | EmbedAnchored
 
-fn embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> EmbedScope =
+fn embed_scope{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> EmbedScope =
     if ige(doc_find_child(d, i, KWikiBlock), 0) orelse ige(doc_find_child(d, i, KWikiHeading), 0)
     then
         EmbedAnchored
@@ -421,10 +421,10 @@ fn measure_embedded_height{l:nat}(
         else
             measure_loaded_embed(f, c, r, vault, shown, anchor, scope, outer, lh, colw, mtime)
 
-fn embedded_height{nD1,tD1:nat}(
+fn embedded_height{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(ix),
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
@@ -442,22 +442,6 @@ in
     height
 end
 
-fn resolve_embed_height{nD1,tD1:nat}(
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    i: int,
-    c: &Cache >> _,
-    r: !Rend,
-    vault: !Buf,
-    shown: !Buf,
-    lh: PxSumNat,
-    width: PxNat
-):<1> EmbedHeight = let
-
-in
-    embedded_height(f, d, i, c, r, vault, shown, lh, width)
-end
-
 fn bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     f: !Font,
     d: !DocOf(nD1, tD1),
@@ -470,7 +454,7 @@ fn bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     colw: PxNat
 ):<1> void = let
     val width = embed_frame_width(colw, embed_box_indent(f, r, d, i))
-    val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
+    val dh = embedded_height(f, d, i, c, r, vault, shown, lh, width)
 in
     if dh >= 0 then let
         val () =
@@ -533,9 +517,9 @@ fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
 (* The file a media link names, by the answers the shell gave (resolution, whether the
    file is there, the media folders); false while one of them is still a request, and
    then shown is not the file. *)
-fn resolve_media_path{nD1,tD1:nat}(
+fn resolve_media_path{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(ix),
     vault: !Buf,
     c: &Cache >> _,
     rel: &Buf >> Buf,

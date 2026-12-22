@@ -97,10 +97,10 @@ fn draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
-fn draw_embed_bar(r: !Rend, x: int, y: int, h: int):<1> void =
+fn draw_embed_bar(r: !Rend, x: BoxX, y: EmbedFrameY, h: WindowH):<1> void =
     rend_rect(r, x, y, EMBED_BAR_WIDTH_PIXELS, h, col_accent_hi())
 
-fn draw_missing_embed(f: !Font, r: !Rend, x: BoxX, y: int):<1> void = let
+fn draw_missing_embed(f: !Font, r: !Rend, x: BoxX, y: EmbedFrameY):<1> void = let
     val () = draw_embed_bar(r, x, y, font_line_h(f))
 in
     draw_s(f, r, embed_text_x(f, x), y, "[Icerik bulunamadi]", col_muted())
@@ -119,20 +119,20 @@ extern fun draw_read_view{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: PxSum
 ):<1> void
-extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
+extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     cache: !Cache,
     parent: !DocOf(nD1, tD1),
-    node: int,
+    node: int(ix),
     child: !DocOf(nD2, tD2),
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
-    ph: int,
+    ph: WindowH,
     scratch: &Buf >> _
 ):<1> void
 
@@ -186,11 +186,11 @@ in
         draw_read_view(f, r, child, view, ReadSelectionNone(), vault, c, scratch, ViewRead, ~1)
 end
 
-fn draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{l:nat | l < EMBED_LEVEL_MAX}(
+fn draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{ix:nat | ix < nD1}{l:nat | l < EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
-    node: int,
+    node: int(ix),
     child: !DocOf(nD2, tD2),
     path: !Buf,
     anchor: !Buf,
@@ -252,9 +252,9 @@ in
     ()
 end
 
-fn draw_embedded_path{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
+fn draw_embedded_path{nD1,tD1:nat}{ix:nat | ix < nD1}{l:nat | l <= EMBED_LEVEL_MAX}(
     parent: !DocOf(nD1, tD1),
-    node: int,
+    node: int(ix),
     shown: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
@@ -296,9 +296,9 @@ fn draw_embedded_path{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
         | ~EmbedUnread() => draw_missing_embed(f, r, box.x, box.y)
 
 (* shown is empty while the link's resolution is a request still unanswered. *)
-fn resolve_embed_paths{nD1,tD1:nat}(
+fn resolve_embed_paths{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(ix),
     vault: !Buf,
     c: &Cache >> _
 ):<1> @(Buf, Buf, Buf, Buf) = let
@@ -342,7 +342,7 @@ fn draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}{l:nat | l <= EMBED_LEVEL_MAX}
     c: &Cache >> _,
     scratch: &Buf >> _
 ):<1> void = let
-    val box = embed_box{..}{l}(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
+    val box = embed_box{..}{..}{l}(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
     val scope = embed_scope(d, i)
     val () =

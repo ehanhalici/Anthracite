@@ -9,20 +9,20 @@ fun visual_leaf_background{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: DocPos,
+    b: DocPos,
     place: PaintPlace,
     lh: PaintHeight,
-    style: int,
+    style: StyleBits,
     scratch: &Buf >> _
 ):<1> void
 fun visual_leaf_rules{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: DocPos,
+    b: DocPos,
     place: PaintPlace,
-    style: int,
+    style: StyleBits,
     scratch: &Buf >> _
 ):<1> void

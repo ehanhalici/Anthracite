@@ -188,7 +188,7 @@ fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
         bh,
         1,
         (
-            if iand(fl, FL_ERROR) != 0 then
+            if anth_iand(fl, FL_ERROR) != 0 then
                 col_danger()
             else
                 col_line()
@@ -198,30 +198,40 @@ fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
-fn draw_leaf_effects(r: !Rend, x0: int, yy: WindowY, tw: int, lh: PxSumNat, style: int):<1> void =
+(* Where a leaf's text starts when it goes on after the leaf before it, or at the column. *)
+typedef LeafX = [x:int | ~PEN_MAX <= x; x <= TEXT_X_MAX(EMBED_LEVEL_MAX)] int(x)
+
+fn draw_leaf_effects(
+    r: !Rend,
+    x0: LeafX,
+    yy: WindowY,
+    tw: Nat,
+    lh: PxSumNat,
+    style: StyleBits
+):<1> void =
     if igt(tw, 0) then let
         val () =
-            if iand(style, STYLE_HIGH) != 0 then
+            if anth_iand(style, STYLE_HIGH) != 0 then
                 rend_rect(r, x0, yy, tw, lh, col_highbg())
             else
                 ()
         val () =
-            if iand(style, STYLE_LINK) != 0 then
+            if anth_iand(style, STYLE_LINK) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 1, col_link())
             else
                 ()
         val () =
-            if iand(style, STYLE_UNDER) != 0 then
+            if anth_iand(style, STYLE_UNDER) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 1, col_text())
             else
                 ()
         val () =
-            if iand(style, STYLE_STRIKE) != 0 then
+            if anth_iand(style, STYLE_STRIKE) != 0 then
                 rend_rect(r, x0, yy + quotient(lh, 2), tw, 1, col_muted())
             else
                 ()
         val () =
-            if iand(style, STYLE_ERROR) != 0 then
+            if anth_iand(style, STYLE_ERROR) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 2, col_danger())
             else
                 ()
@@ -247,17 +257,17 @@ fn draw_math_text{nD1,tD1:nat}(
     else
         math_layout_paint(f, r, d, span, MathInline(), x0, yy + font_asc(f))
 
-fn draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
+fn draw_leaf_math_inline{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(ix),
     view: ReadView,
-    st: int(s),
-    en: int(e),
+    st: DocPos,
+    en: DocPos,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _
+    pen_line: &DocLine >> _
 ):<1> void = let
     val span = span_in(doc_text_len(d), st, en)
     val mb = math_layout_measure(f, r, d, span, MathInline())
@@ -287,35 +297,36 @@ in
 end
 
 (* The list marker of an item: KMark directly under KLi. *)
-fn list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> NodeRef = let
+fn list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+):<1> NodeRefOf(nD1) = let
     val p_idx = doc_node_parent_at(d, i)
 in
-    if is_kind(doc_node_kind_at(d, i), KMark)
-        andalso ige(p_idx, 0)
-        andalso is_kind(link_kind(d, p_idx), KLi)
-    then
+    if is_kind(doc_node_kind_at(d, i), KMark) andalso is_kind(link_kind(d, p_idx), KLi) then
         p_idx
     else
         ~1
 end
 
-fn in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int):<1> bool =
-    case+ node_ix(doc_node_count(d), li) of
-    | @{found = true, at = x} => is_kind(parent_kind(d, x), KOl)
-    | @{found = false, at = _} => false
+fn in_ordered_list{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), li: int(ix)):<1> bool =
+    is_kind(parent_kind(d, li), KOl)
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
 fn is_bullet_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> bool = let
     val li = list_mark_item(d, i)
 in
-    ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
+    if li < 0 then
+        false
+    else
+        not(in_ordered_list(d, li)) andalso doc_find_child(d, li, KTask) < 0
 end
 
 (* "12. " of an ordered item: read mode keeps the number as written. *)
 fn is_ordered_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> bool = let
     val li = list_mark_item(d, i)
 in
-    ige(li, 0) andalso in_ordered_list(d, li)
+    if li < 0 then false else in_ordered_list(d, li)
 end
 
 fn is_table_pipe_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(
@@ -329,23 +340,23 @@ in
 end
 
 (* The status byte of a task box "[x]" (the x), a space when there is none. *)
-fn task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int):<1> int =
-    case+ node_ix(doc_node_count(d), task) of
-    | @{found = false, at = _} => CHAR_SPACE
-    | @{found = true, at = x} => let
-            val st = doc_node_start_at(d, x)
-        in
-            (* a box that starts outside the text has no status byte *)
-            case+ text_ix(doc_text_len(d), st) of
-            | @{found = false, at = _} => CHAR_SPACE
-            | @{found = true, at = q} => let
-                    prval () = doc_bounds(d)
-                in
-                    case+ doc_byte_in(d, q + 1, q + 3) of
-                    | @{found = true, at = b} => b
-                    | @{found = false, at = _} => CHAR_SPACE
-                end
-        end
+fn task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: NodeRefOf(nD1)):<1> DocByte =
+    if task < 0 then
+        CHAR_SPACE
+    else let
+        val st = doc_node_start_at(d, task)
+    in
+        (* a box that starts outside the text has no status byte *)
+        case+ text_ix(doc_text_len(d), st) of
+        | @{found = false, at = _} => CHAR_SPACE
+        | @{found = true, at = q} => let
+                prval () = doc_bounds(d)
+            in
+                case+ doc_byte_in(d, q + 1, q + 3) of
+                | @{found = true, at = b} => b
+                | @{found = false, at = _} => CHAR_SPACE
+            end
+    end
 
 (* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. A parent
    precedes its child in the node table (doc_node_add rejects a later parent), so the index
@@ -368,14 +379,10 @@ fun enclosing_item{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (
     end
 
 (* The item text of a completed task ("- [x] ..."): read view draws it struck through and muted. *)
-fn in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool = let
-    val li = (
-        case+ node_ix(doc_node_count(d), i) of
-        | @{found = false, at = _} => ~1
-        | @{found = true, at = x} => enclosing_item(d, x)
-    ): [r:int | r >= ~1] int(r)
+fn in_done_task{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> bool = let
+    val li = enclosing_item(d, i)
 in
-    if ilt(li, 0) then
+    if li < 0 then
         false
     else let
         val b = task_status(d, doc_find_child(d, li, KTask))
@@ -420,12 +427,12 @@ typedef LeafLook = @{
 }
 
 (* The face of a leaf that is not strong: marks and struck text light, emphasis italic. *)
-fn leaf_face(k: NodeKind, style: int):<1> FaceStyle =
+fn leaf_face(k: NodeKind, style: StyleBits):<1> FaceStyle =
     if is_kind(k, KMark) then
         FaceLight()
-    else if iand(style, STYLE_ITALIC) != 0 then
+    else if anth_iand(style, STYLE_ITALIC) != 0 then
         FaceItalic()
-    else if iand(style, STYLE_STRIKE) != 0 then
+    else if anth_iand(style, STYLE_STRIKE) != 0 then
         FaceLight()
     else
         FaceRegular()
@@ -435,9 +442,9 @@ fn leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    style: int
+    style: StyleBits
 ):<1> LeafLook = let
-    val strong = iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
+    val strong = anth_iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
     (* Strong wins over the other faces: strong emphasis, or a strong struck run, is drawn strong. *)
     val face = (
         if strong then
@@ -452,24 +459,24 @@ in
         @{color = col_tag(), face = leaf_face(k, style), struck = false}
     else if is_kind(parent_kind(d, i), KFnInline) then
         @{color = col_link(), face = leaf_face(k, style), struck = false}
-    else if iand(style, STYLE_LINK) != 0 then (
+    else if anth_iand(style, STYLE_LINK) != 0 then (
         if strong then
             @{color = COL_BOLD_LINK, face = face, struck = false}
         else
             @{color = col_link(), face = face, struck = false}
-    ) else if iand(style, STYLE_HIGH) != 0 then
+    ) else if anth_iand(style, STYLE_HIGH) != 0 then
         @{color = col_hightxt(), face = leaf_face(k, style), struck = false}
     else if strong then
         @{color = COL_BOLD, face = face, struck = false}
-    else if iand(style, STYLE_ITALIC) != 0 then
+    else if anth_iand(style, STYLE_ITALIC) != 0 then
         @{color = col_task(), face = leaf_face(k, style), struck = false}
-    else if iand(style, STYLE_STRIKE) != 0 then
+    else if anth_iand(style, STYLE_STRIKE) != 0 then
         @{color = col_muted(), face = leaf_face(k, style), struck = false}
-    else if iand(style, STYLE_MATH) != 0 then
+    else if anth_iand(style, STYLE_MATH) != 0 then
         @{color = col_math(), face = leaf_face(k, style), struck = false}
-    else if iand(style, STYLE_CODE) != 0 then
+    else if anth_iand(style, STYLE_CODE) != 0 then
         @{color = col_code(), face = leaf_face(k, style), struck = false}
-    else if iand(style, STYLE_HEADING) != 0 then
+    else if anth_iand(style, STYLE_HEADING) != 0 then
         @{color = col_heading(), face = leaf_face(k, style), struck = false}
     else
         @{color = kind_col(k), face = leaf_face(k, style), struck = false}
@@ -481,7 +488,7 @@ fn leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    style: int
+    style: StyleBits
 ):<1> LeafLook = let
     val title = title_color(d, i, k)
     val struck = not(is_kind(k, KMark)) andalso in_done_task(d, i)
@@ -504,7 +511,7 @@ fn leaf_look{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    style: int
+    style: StyleBits
 ):<1> LeafLook =
     case+ mode of
     | LeafPlain() => leaf_look_plain(d, i, k, style)
@@ -516,15 +523,15 @@ fn draw_leaf_text{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     view: ReadView,
-    st: int,
-    en: int,
-    style: int,
+    st: DocPos,
+    en: DocPos,
+    style: StyleBits,
     face: FaceStyle,
     col: uint,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _
-):<1> @(int, WindowY, int) = let
+    pen_line: &DocLine >> _
+):<1> @(LeafX, WindowY, Nat) = let
     val line = doc_line_of(d, st)
     val yy = docpx_window(view.y, doc_line_top(d, line), view.scroll)
     val x0 = (
@@ -532,7 +539,7 @@ fn draw_leaf_text{nD1,tD1:nat}(
             view.column.x
         else
             pen_x
-    ): int
+    ): LeafX
     val () =
         if visual_layout_refresh(f, r, d) then
             visual_leaf_background(f, r, d, st, en, read_place(view), view.lh, style, scratch)
@@ -550,11 +557,11 @@ fn draw_leaf_rules{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     view: ReadView,
-    st: int,
-    en: int,
-    style: int,
+    st: DocPos,
+    en: DocPos,
+    style: StyleBits,
     scratch: &Buf >> _,
-    at: @(int, WindowY, int)
+    at: @(LeafX, WindowY, Nat)
 ):<1> void =
     if visual_layout_refresh(f, r, d) then
         visual_leaf_rules(f, r, d, st, en, read_place(view), style, scratch)
@@ -571,11 +578,11 @@ fn draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     k: NodeKind,
     view: ReadView,
-    st: int,
-    en: int,
+    st: DocPos,
+    en: DocPos,
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
-    pen_line: &int >> _
+    pen_line: &DocLine >> _
 ):<1> void = let
     val style = ast_style(d, i)
     val look = leaf_look(mode, d, i, k, style)
@@ -737,9 +744,9 @@ fn draw_task_box{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    st: int,
-    en: int,
-    status: int,
+    st: DocPos,
+    en: DocPos,
+    status: DocByte,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,

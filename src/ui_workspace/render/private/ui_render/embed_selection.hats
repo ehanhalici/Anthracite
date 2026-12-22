@@ -58,7 +58,7 @@ fn selection_install(
 in
     if allowed then let
         var updated: EmbeddedSelection = info
-        val anchor: int =
+        val anchor: DocPos =
             case+ old of
             | None_vt() => info.anchor
             | Some_vt(previous) =>
@@ -83,28 +83,28 @@ in
 end
 
 (* The node a click picks: the one under it, or with extend on the node the selection
-   already holds, when that is a node of this parent. *)
+   already holds, when that is a node of this parent; ~1: none. *)
 fn selection_node{nD1,tD1:nat}(
     cache: !Cache,
     parent: !DocOf(nD1, tD1),
-    fallback: int,
+    fallback: NodeRefOf(nD1),
     extend: Toggle
-):<1> NodeIxRead(nD1) = let
-    val nn = doc_node_count(parent)
-in
+):<1> NodeRefOf(nD1) =
     if is_off(extend) then
-        node_ix(nn, fallback)
+        fallback
     else
         case+ selection_info(cache) of
-        | ~None_vt() => node_ix(nn, ~1)
-        | ~Some_vt(info) =>
-            if info.parent = doc_identity(parent)
-                andalso ieq(info.parentVersion, doc_parse_generation(parent))
-            then
-                node_ix(nn, info.node)
-            else
-                node_ix(nn, ~1)
-end
+        | ~None_vt() => ~1
+        | ~Some_vt(info) => let
+                val node = info.node
+            in
+                if info.parent = doc_identity(parent)
+                    andalso ieq(info.parentVersion, doc_parse_generation(parent))
+                then
+                    (if node < doc_node_count(parent) then node else ~1)
+                else
+                    ~1
+            end
 
 (* An embed box as clicks see it: the text starts at y, the child document is cached at width and
    laid out at textw. *)
@@ -139,17 +139,17 @@ fn embed_hit_box_of{l:pos}(
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
 
-fn select_child{nD1,tD1,nD2,tD2:nat}(
+fn select_child{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
-    node: int,
+    node: int(nx),
     child: !DocOf(nD2, tD2),
     anchor: !Buf,
     path: !Buf,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -202,16 +202,16 @@ in
         false
 end
 
-fn select_path{nD1,tD1:nat}(
+fn select_path{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
-    node: int,
+    node: int(nx),
     anchor: !Buf,
     path: !Buf,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -259,7 +259,7 @@ fn embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
 ):<1> EmbedHitBoxAt(1) =
     embed_hit_box_of(
         1,
-        embed_box{..}{0}(
+        embed_box{..}{..}{0}(
             f,
             r,
             parent,
@@ -285,8 +285,8 @@ fn embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     anchor: !Buf,
     path: !Buf,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
@@ -308,8 +308,8 @@ fn embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     anchor: !Buf,
     path: !Buf,
     box: EmbedHitBox,
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
@@ -348,8 +348,8 @@ fn embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     r: !Rend,
     parent: !DocOf(nD1, tD1),
     nx: int(nx),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     width: Px,
     top: WindowY,
@@ -378,8 +378,8 @@ fn select_document{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     width: Px,
     scroll: DocYD,
@@ -393,39 +393,39 @@ fn select_document{nD1,tD1:nat}(
         case+ node_covering(parent, y, UI_TOPBAR_HEIGHT, scroll) of
           ~Some_vt(x) => x
         | ~None_vt() => ~1
-    )
+    ): NodeRefOf(nD1)
+    val nx = selection_node(cache, parent, hit, extend)
 in
-    case+ selection_node(cache, parent, hit, extend) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = nx} =>
-        if not(is_kind(doc_node_kind_at(parent, nx), KEmbed)) then
-            false
-        else let
-            val box = embed_hit_box(f, r, parent, nx, ox, width, UI_TOPBAR_HEIGHT, scroll, lh)
-            val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
-            val selected =
-                if igt(buf_len(shown), 0) then
-                    select_path(
-                        f,
-                        r,
-                        parent,
-                        nx,
-                        anchor,
-                        shown,
-                        box,
-                        x,
-                        y,
-                        vault,
-                        cache,
-                        scratch,
-                        extend
-                    )
-                else
-                    false
-            val () = release_embed_paths(shown, relative, full, anchor)
-        in
-            selected
-        end
+    if nx < 0 then
+        false
+    else if not(is_kind(doc_node_kind_at(parent, nx), KEmbed)) then
+        false
+    else let
+        val box = embed_hit_box(f, r, parent, nx, ox, width, UI_TOPBAR_HEIGHT, scroll, lh)
+        val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
+        val selected =
+            if igt(buf_len(shown), 0) then
+                select_path(
+                    f,
+                    r,
+                    parent,
+                    nx,
+                    anchor,
+                    shown,
+                    box,
+                    x,
+                    y,
+                    vault,
+                    cache,
+                    scratch,
+                    extend
+                )
+            else
+                false
+        val () = release_embed_paths(shown, relative, full, anchor)
+    in
+        selected
+    end
 end
 
 (* The tab index names (nothing past the end). *)
@@ -434,8 +434,8 @@ fun select_tab{n,i:nat} .<n>. (
     r: !Rend,
     tabs: !TabList(n),
     index: int(i),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     width: Px,
     lh: PxSumNat,

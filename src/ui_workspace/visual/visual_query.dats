@@ -19,7 +19,8 @@ staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 
 (* The bound before lo: lo - 1, and 0 when lo is the first position (an empty prefix has no position before it). *)
-fn bound_before{l:nat}(lo: int(l)):<> [r:nat | r <= l] int(r) = if lo >= 1 then lo - 1 else 0
+fn bound_before{l:nat}(lo: int(l)):<> [r:nat | r < l || r == 0] int(r) =
+    if lo >= 1 then lo - 1 else 0
 
 (* The binary searches below halve [lo, hi) each step: hi - lo is the measure. Their upper ends
    are a text length + 1 or a line count, so every bound stays below SZ_MAX + 1. *)
@@ -28,7 +29,7 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     value: Nat,
     lo: int(lo),
     hi: int(hi)
-):<1> [r:nat | r <= hi] int(r) =
+):<1> [r:nat | r < hi || r == 0] int(r) =
     if lo >= hi then
         bound_before(lo)
     else let
@@ -65,7 +66,9 @@ in
         @{x = colx, y = oy}
     else let
         val () = font_set_px_val(f, row.px)
-        val hit = visual_plan_query(f, rows, i, colx, QueryCaret(at - row.start), scratch)
+        (* clamp: a caret before its row stands at the row's start *)
+        val into = max(0, at - row.start)
+        val hit = visual_plan_query(f, rows, i, colx, QueryCaret(into), scratch)
     in
         @{x = hit.base + hit.value, y = docpx_window(oy, visual_row_top(d, row), scroll)}
     end
@@ -135,7 +138,7 @@ implement visual_offset_point(f, d, offset, colx, oy, scroll, scratch) = let
         case+ state of
         | None_vt() => @{x = colx, y = oy}
         | Some_vt(rows) => let
-                val place = visual_rows_offset(rows, tab_ix(offset))
+                val place = visual_rows_offset(rows, offset)
             in
                 fixed_caret(f, d, rows, place, colx, oy, scroll, scratch)
             end
@@ -193,7 +196,7 @@ fn click{nD1,tD1:nat}(
     yy: DocViewY,
     colx: ColX,
     scratch: &Buf >> _
-):<1> [r:nat] int(r) = let
+):<1> DocPos = let
     val li = line(d, yy, 0, doc_nlines(d))
     val @{found = ok_first, at = base_i} = visual_rows_first(rows, li)
     val @(ok_row0, row0) = visual_rows_at(rows, base_i)
@@ -226,7 +229,7 @@ fn fixed_click{nD1,tD1:nat}(
     yy: DocViewY,
     colx: ColX,
     scratch: &Buf >> _
-):<1> [r:nat] int(r) = let
+):<1> DocPos = let
     val old = font_get_px(f)
     val result = click(f, d, rows, at, yy, colx, scratch)
     val () = font_set_px_of(f, old)
@@ -235,7 +238,7 @@ in
 end
 
 implement visual_click_source(f, d, x, y, colx, oy, scroll, scratch) = let
-    val yy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
+    val yy = llint_of_int(y) - llint_of_int(oy) + scroll
     val state = doc_visual_take(d)
     val result =
         case+ state of

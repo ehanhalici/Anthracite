@@ -1,6 +1,7 @@
 (* The text of the embed nested in the first tab's embed: it stands alone in its file, so its
    box starts at the column of the outer text. *)
-fun nested_link_x(f: !Font, r: !Rend, tabs: !Tabs): int = embed_text_x(f, selection_x(f, r, tabs))
+fun nested_link_x(f: !Font, r: !Rend, tabs: !Tabs): [x:nat | x <= TEXT_X_MAX(1) + PX_MAX] int(x) =
+    embed_text_x(f, selection_x(f, r, tabs))
 
 fun navigation_kind_matches(kind: EmbedNavigationKind, external: bool): bool =
     case+ kind of

@@ -816,14 +816,14 @@ fun hang_points{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     row: VisualRow,
-    blanks: int,
+    blanks: DocPos,
     scratch: &Buf >> _
 ): Nat = let
     val colx = 20
     val start = visual_offset_point(f, d, row.start, colx, 20, 0LL, scratch)
     val after = visual_offset_point(f, d, blanks, colx, 20, 0LL, scratch)
     val () = font_work_publish(f)
-    val hit = visual_click_source(f, d, (start.x) + 1, (start.y) + 2, colx, 20, 0LL, scratch)
+    val hit = visual_click_source(f, d, min(start.x + 1, 640), start.y + 2, colx, 20, 0LL, scratch)
     val () = println!(
         "event=hanging_indent_points indent=",
         row.indent,
@@ -1144,12 +1144,15 @@ fun selection_parent_draw(
             rend_flush(r)
         end
 
+(* The top of an embed on screen; ~1 when there is none. *)
+typedef EmbedTop = [y:int | ~1 <= y; y < POINT_Y_MAX] int(y)
+
 fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     wanted: int,
     i: int(i)
-): int =
+): EmbedTop =
     if i >= n then
         ~1
     else let
@@ -1161,12 +1164,16 @@ fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (
             embed_top(d, n, if embedded then (wanted - 1) else wanted, i + 1)
     end
 
-fun selection_top(tabs: !Tabs, wanted: int): int =
+fun selection_top(tabs: !Tabs, wanted: int): EmbedTop =
     case+ tabs of
     | TNil() => ~1
     | TCons(d, p, t, s, rest) => embed_top(d, doc_node_count(d), wanted, 0)
 
-fun first_embed{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): int =
+fun first_embed{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i)
+): NodeRefOf(n) =
     if i >= n then
         ~1
     else if is_kind(doc_node_kind_at(d, i), KEmbed) then
@@ -1181,16 +1188,16 @@ fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): [x:nat | x <= TEXT_X_MAX(1)] i
             val node = first_embed(d, doc_node_count(d), 0)
         in
             (
-                case+ node_ix(doc_node_count(d), node) of
-                | @{found = false, at = _} => 0
-                | @{found = true, at = ni} => let
-                        val indent = embed_box_indent(f, r, d, node)
-                    in
-                        embed_text_x(
-                            f,
-                            arith_add(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
-                        )
-                    end
+                if node < 0 then
+                    0
+                else let
+                    val indent = embed_box_indent(f, r, d, node)
+                in
+                    embed_text_x(
+                        f,
+                        arith_add(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
+                    )
+                end
             )
         end
 
@@ -1555,7 +1562,7 @@ in
     test_miss(ieq(count, 2) andalso below andalso inline_step andalso block_step)
 end
 
-fun covering_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, k: NodeKind): bool = let
+fun covering_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: PointY, k: NodeKind): bool = let
     val node = (
         case+ node_covering(d, y, 0, 0LL) of
           ~Some_vt(x) => x

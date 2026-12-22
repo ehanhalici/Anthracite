@@ -103,7 +103,7 @@ fn draw_row(
 ):<1> void = let
     val span = text_span(sel.caret, sel.mark)
     val from = max(0, span.start - row.start)
-    val to = min(row.finish, span.finish) - row.start
+    val to = max(from, min(row.finish, span.finish) - row.start)
     val selected = PaintSelection(@{start = from, finish = to}, col.line + 2)
     val () =
         if from < to then

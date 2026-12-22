@@ -13,7 +13,7 @@ typedef PaintPlace = @{
     x = ColX,
     y = WindowY,
     scroll = DocYD,
-    h = int
+    h = WindowH
 }
 
 (* Returns the width of the widest row painted. *)
@@ -21,8 +21,8 @@ fun visual_draw_slice{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: Nat,
+    b: Nat,
     place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
@@ -33,8 +33,8 @@ fun visual_draw_styled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: Nat,
+    b: Nat,
     place: PaintPlace,
     style: FaceStyle,
     c: uint,
@@ -53,8 +53,8 @@ fun visual_draw_band{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: Nat,
+    b: Nat,
     place: PaintPlace,
     offset: PxSumNat,
     height: PaintHeight,

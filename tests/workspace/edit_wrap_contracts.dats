@@ -662,7 +662,7 @@ fun row_pixels(
     scratch: &Buf >> Buf
 ): void = let
     val @(ok, row) = visual_rows_at(rows, i)
-    val glyphs: TextRange = @{start = 0, finish = ((row.finish) - (row.start))}
+    val glyphs: TextRange = @{start = 0, finish = max(0, row.finish - row.start)}
     val () = rend_begin(r, 640, 480)
     val _ = visual_plan_paint(f, r, rows, i, PaintGlyphs(glyphs), 20, 20, PAINT_COLOR, scratch)
     val () = rend_flush(r)

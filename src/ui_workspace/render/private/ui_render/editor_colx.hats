@@ -125,7 +125,7 @@ fn arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     y: WindowY,
     lh: WindowH,
-    hovy: int,
+    hovy: PxSum,
     viewmode: ViewMode
 ):<1> bool =
     if not(is_view_read(viewmode)) then
@@ -143,7 +143,7 @@ fn draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colx: TextX,
     y: WindowY,
     lh: WindowH,
-    hovy: int,
+    hovy: PxSum,
     viewmode: ViewMode
 ):<1> void =
     if doc_is_foldable(d, i) andalso arrow_revealed(d, i, y, lh, hovy, viewmode) then let
@@ -169,13 +169,13 @@ fn draw_view_styled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: DocPos,
+    b: DocPos,
     view: ReadView,
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
-):<1> int =
+):<1> Nat =
     if visual_layout_refresh(f, r, d) then
         visual_draw_styled(f, r, d, a, b, read_place(view), style, c, scratch)
     else
@@ -185,12 +185,12 @@ fn draw_view_slice{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: DocPos,
+    b: DocPos,
     view: ReadView,
     c: uint,
     scratch: &Buf >> _
-):<1> int =
+):<1> Nat =
     if visual_layout_refresh(f, r, d) then
         visual_draw_slice(f, r, d, a, b, read_place(view), c, scratch)
     else

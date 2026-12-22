@@ -16,8 +16,8 @@ fun draw_tab_run_walk{n,i:nat | i + n <= TABS_MAX}{rt:int | rt <= TAB_RIGHT_MAX}
     active: int,
     filter: int,
     tab_pane: !Buf,
-    hx: int,
-    hy: int,
+    hx: Px,
+    hy: PxSum,
     edge: TabEdge
 ):<1> void =
     case+ ts of
@@ -180,7 +180,12 @@ implement tab_find_at_run(ts, run, x, filter, tab_pane) =
     tab_run_index(ts, run, tab_run_hit(run, x), filter, tab_pane)
 
 (* The title of tab k (an index into the list) measured; 0 past the list (no title). *)
-fun tab_title_width_walk{n:nat} .<n>. (f: !Font, r: !Rend, ts: !TabList(n), k: intGte(0)):<1> int =
+fun tab_title_width_walk{n:nat} .<n>. (
+    f: !Font,
+    r: !Rend,
+    ts: !TabList(n),
+    k: intGte(0)
+):<1> PxNat =
     case+ ts of
     | TNil() => 0
     | TCons(_, _, title, _, rest) =>
@@ -236,8 +241,8 @@ fn draw_image_viewer_info(
     oy: WindowY,
     pw: PxNat,
     ph: PxPos,
-    iw: int,
-    ih: int,
+    iw: ImagePx,
+    ih: ImagePx,
     scratch: &Buf >> _
 ):<1> void = let
     val () = buffer_clear(scratch)
@@ -350,7 +355,7 @@ fn draw_tab_content_ex{nD1,tD1:nat}(
     viewmode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int,
+    hovy: PxSum,
     look: EditorLook,
     out_h: &DocY >> _
 ):<1> DocY =
@@ -458,7 +463,7 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
     viewmode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int,
+    hovy: PxSum,
     look: EditorLook,
     out_h: &DocY >> _
 ):<1> void =
@@ -613,15 +618,15 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
     i: int(i),
     nn: int(nD1),
-    line: int
+    line: DocLine
 ):<1> WindowH =
     if i >= nn then
-        docpx_height(doc_line_extent(d, doc_line_ix(d, line)))
-    else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
-        docpx_height(doc_line_extent(d, doc_line_ix(d, line)))
+        docpx_height(doc_line_extent(d, line))
+    else if doc_line_of(d, doc_node_start_at(d, i)) <> line then
+        docpx_height(doc_line_extent(d, line))
     else let
         prval () = doc_bounds(d)
-        val below = docpx_offset(doc_node_top_at(d, i), doc_line_top(d, doc_line_ix(d, line)))
+        val below = docpx_offset(doc_node_top_at(d, i), doc_line_top(d, line))
     in
         if below <= 0 then
             line_text_height(d, i + 1, nn, line)
@@ -643,13 +648,13 @@ end
 
 fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
-    y: int,
+    y: PointY,
     oy: WindowY,
     scroll: DocYD,
     i: int(i),
     nn: int(nD1),
-    best: int
-):<1> int =
+    best: NodeRefOf(nD1)
+):<1> NodeRefOf(nD1) =
     if i < nn then let
         prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)

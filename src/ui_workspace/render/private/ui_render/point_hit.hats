@@ -66,7 +66,7 @@ fn point_on_block{n,t:nat}{k:nat | k < n}(
     d: !DocOf(n, t),
     k: int(k),
     raw: bool,
-    x: int,
+    x: CaretX,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -79,7 +79,7 @@ fn point_on_block{n,t:nat}{k:nat | k < n}(
     val colx = doc_text_colx(f, r, d, ox, pw)
 in
     if is_kind(kind, KEmbed) then (
-        if not(raw) andalso embed_frame_holds{..}{0}(f, r, d, k, ox, pw, colx, x) then
+        if not(raw) andalso embed_frame_holds{..}{..}{0}(f, r, d, k, ox, pw, colx, x) then
             point_on_node(d, PointEmbed, k)
         else
             point_on_none()
@@ -116,8 +116,8 @@ fn point_on_doc{n,t:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
@@ -132,16 +132,11 @@ fn point_on_doc{n,t:nat}(
         point_on_none()
     else let
         val raw = point_is_raw(d, y, oy, scroll, lh, viewmode)
-        val covering = (
-            case+ node_covering(d, y, oy, scroll) of
-            | ~Some_vt(k) => k
-            | ~None_vt() => ~1
-        ): int
         val block = (
-            case+ node_ix(doc_node_count(d), covering) of
-            | @{found = true, at = k} =>
+            case+ node_covering(d, y, oy, scroll) of
+            | ~Some_vt(k) =>
                 point_on_block(f, r, d, k, raw, x, ox, oy, pw, scroll, vault, cache, scratch)
-            | @{found = false, at = _} => point_on_none()
+            | ~None_vt() => point_on_none()
         ): PointOn
     in
         if point_is_image(block) then
@@ -162,8 +157,8 @@ fun point_on_m{i:nat} .<i>. (
     r: !Rend,
     ts: !Tabs,
     idx: int(i),
-    x: int,
-    y: int,
+    x: CaretX,
+    y: PointY,
     ox: PxSumNat,
     oy: WindowY,
     pw: Px,
