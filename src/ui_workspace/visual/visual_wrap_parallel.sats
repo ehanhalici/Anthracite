@@ -22,7 +22,7 @@ staload "ui_workspace/visual/visual_layout.sats"
 typedef WrapStamp = @{
     document = ptr,
     build = int,
-    px = int,
+    px = RowFontPx,
     source = [s:nat] int(s)
 }
 
@@ -39,8 +39,13 @@ datavtype WrapParagraphList(n:int) =
 
 vtypedef WrapParagraphs = [n:nat] WrapParagraphList(n)
 
+(* WrapNoFont: the worker had no Font, no line of the job was shaped. *)
+datatype WrapOutcome =
+      WrapShapedJob
+    | WrapNoFont
+
 (* Rows (relative offsets), per-line records (WRAP_RESULT_LINE_WORDS each),
-   paragraphs in reverse record order, record count n, status code. The record
+   paragraphs in reverse record order, record count n, outcome. The record
    table holds the n records in 16 * n <= c <= SZ_MAX bytes (WRAP_RESULT_LINE_WORDS = 4). *)
 datavtype WrapResult =
     {n,c:nat | 16 * n <= c; c <= SZ_MAX} WrapResult of (
@@ -49,7 +54,7 @@ datavtype WrapResult =
         BufN(c),
         WrapParagraphList(n),
         int(n),
-        int
+        WrapOutcome
     )
 
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps

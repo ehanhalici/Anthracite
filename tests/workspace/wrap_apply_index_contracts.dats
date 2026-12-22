@@ -49,7 +49,7 @@ staload "support/test_os_airlock.sats"
 #define WIDTH_PIXELS 160
 
 (* ---- shaping off the document, as a worker does ---- *)
-fun row_total(out: !Buf): int = buf_len(out) / ROW_BYTES
+fun row_total(out: !Buf): Nat = buf_len(out) / ROW_BYTES
 
 fun shape_line(
     f: !Font,
@@ -63,7 +63,7 @@ fun shape_line(
     var out: Buf = buf_make(SCRATCH_BYTES)
     var complete: bool = true
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
-    val count = if complete then row_total(out) else ~1
+    val count: intGte(~1) = if complete then row_total(out) else ~1
     val () = visual_shaped_add(f, shaped, input.line, input.a, out, 0, count, paragraph)
 in
     buf_free(out)

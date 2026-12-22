@@ -35,8 +35,6 @@ macdef WRAP_RESULT_LINE = 0
 macdef WRAP_RESULT_START = 1
 macdef WRAP_RESULT_FIRST = 2
 macdef WRAP_RESULT_COUNT = 3
-macdef WRAP_STATUS_OK = 0
-macdef WRAP_STATUS_NO_FONT = 1
 (* Batching policy: a job is about one worker time slice of text. *)
 macdef WRAP_JOB_TEXT_BYTES = 6144
 macdef WRAP_JOB_MAX_LINES = 32
@@ -48,13 +46,6 @@ macdef ROW_PX_LARGEST = 96
 
 (* ---- worker side ---- *)
 
-(* Record i of the n the table holds (36 * n <= c): its nine words are proven. *)
-fn record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
-    records: !BufN(c),
-    i: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
-
 (* A stored word of 0 .. m, or ~1 for a word that is none (job_fill stores no such word). *)
 fn word_upto{v:int}{m:nat}(v: int(v), m: int(m)):<> [k:int | ~1 <= k; k <= m] int(k) =
     if v < 0 then ~1 else if v <= m then v else ~1
@@ -64,6 +55,13 @@ fn refused(complete: &bool >> _):<!wrt> Option_vt(VisualParagraph) = let
 in
     None_vt()
 end
+
+(* Record i of the n the table holds (36 * n <= c): its nine words are proven. *)
+fn record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
+    records: !BufN(c),
+    i: int(i),
+    field: int(f)
+):<> I32 = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
 
 (* The rows of record i, whose text is alone in scratch; complete = false: there are none. *)
 fn record_segment{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
@@ -103,24 +101,26 @@ end
 
 fn row_total(rows: !Buf):<> Sz = buf_len(rows) / (VISUAL_ROW_WORDS * WORD32_BYTES)
 
-(* Result record i (4 words): four proven writes. *)
-fn info_fill{c,i:nat | 16 * (i + 1) <= c; c <= SZ_MAX}(
-    info: !BufN(c),
+(* The rows a line added: the table's total less the total before it; a negative count is no
+   result (add_record parses it). *)
+typedef LineRowCount = [c:int | ~SZ_MAX <= c; c <= SZ_MAX] int(c)
+
+(* Result record i (4 words): four proven writes. Its line and start are job record i's. *)
+fn info_fill{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_MAX; c2 <= SZ_MAX}(
+    info: !BufN(c2),
+    records: !BufN(c1),
     i: int(i),
-    line: int,
-    start: int,
-    first: int,
-    count: int
+    first: Sz,
+    count: LineRowCount
 ):<!wrt> void = let
     val k = WRAP_RESULT_LINE_WORDS * i
-    val () = bufn_set32(info, k + WRAP_RESULT_LINE, line)
-    val () = bufn_set32(info, k + WRAP_RESULT_START, start)
+    val () = bufn_set32(info, k + WRAP_RESULT_LINE, record_get(records, i, WRAP_JOB_LINE))
+    val () = bufn_set32(info, k + WRAP_RESULT_START, record_get(records, i, WRAP_JOB_START))
     val () = bufn_set32(info, k + WRAP_RESULT_FIRST, first)
 in
     bufn_set32(info, k + WRAP_RESULT_COUNT, count)
 end
 
-(* count ~1: the line's row table filled up, there is no result for it. *)
 fn shape_record{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_MAX; c2 <= SZ_MAX}(
     f: !Font,
     records: !BufN(c1),
@@ -137,15 +137,10 @@ fn shape_record{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_M
     val first = row_total(rows)
     var complete: bool = true
     val paragraph = record_segment(f, records, i, scratch, rows, complete)
-    val count: int = if complete then row_total(rows) - first else ~1
-    val () = info_fill(
-        info,
-        i,
-        record_get(records, i, WRAP_JOB_LINE),
-        record_get(records, i, WRAP_JOB_START),
-        first,
-        count
-    )
+    val total = row_total(rows)
+    (* ~1: the line's row table filled up, there is no result for it *)
+    val count: LineRowCount = if complete then total - first else ~1
+    val () = info_fill(info, records, i, first, count)
 in
     WrapParagraphsCons(paragraph, done)
 end
@@ -190,7 +185,7 @@ fn shaped_job(f: !Font, job: WrapJob):<1> WrapResult = let
     val () = bufn_free(records)
     val () = buf_free(text)
 in
-    WrapResult(stamp, rows, info, paragraphs, count, WRAP_STATUS_OK)
+    WrapResult(stamp, rows, info, paragraphs, count, WrapShapedJob())
 end
 
 fn failed_job(job: WrapJob):<1> WrapResult = let
@@ -200,7 +195,7 @@ fn failed_job(job: WrapJob):<1> WrapResult = let
     val () = buf_free(primary)
     val () = buf_free(fallback)
 in
-    WrapResult(stamp, buf_make(1), bufn_make(1), WrapParagraphsNil(), 0, WRAP_STATUS_NO_FONT)
+    WrapResult(stamp, buf_make(1), bufn_make(1), WrapParagraphsNil(), 0, WrapNoFont())
 end
 
 implement wrap_job_source(job) = let
@@ -235,24 +230,53 @@ implement wrap_job_run(slot, job) =
     | None_vt() => failed_job(job)
 
 (* ---- main side: collect ---- *)
+fn paragraph_drop(paragraph: Option_vt(VisualParagraph)):<1> void =
+    case+ paragraph of
+    | ~None_vt() => ()
+    | ~Some_vt(p) => visual_paragraph_dispose(p)
+
 fun paragraphs_dispose{n:nat} .<n>. (list: WrapParagraphList(n)):<1> void =
     case+ list of
     | ~WrapParagraphsNil() => ()
     | ~WrapParagraphsCons(head, rest) => let
-            val () =
-                case+ head of
-                | ~None_vt() => ()
-                | ~Some_vt(p) => visual_paragraph_dispose(p)
+            val () = paragraph_drop(head)
         in
             paragraphs_dispose(rest)
         end
 
-(* Record i of the n the table holds (16 * n <= c): proven words. *)
-fn info_get{c,i,f:nat | 16 * (i + 1) <= c; c <= SZ_MAX; f < 4}(
+(* The first value past the document lines (DocLine). *)
+macdef WRAP_LINE_BOUND = 268435455
+
+(* Record i of the n the table holds (16 * n <= c): its four words are parsed here, once. A
+   negative count: the worker's row table filled up, so the line has no result. *)
+fn add_record{c,i:nat | 16 * (i + 1) <= c; c <= SZ_MAX}(
+    f: !Font,
+    shaped: &VisualShaped >> _,
+    rows: !Buf,
     info: !BufN(c),
     i: int(i),
-    field: int(f)
-):<> I32 = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + field)
+    paragraph: Option_vt(VisualParagraph)
+):<1> void = let
+    val line = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + WRAP_RESULT_LINE)
+    val a = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + WRAP_RESULT_START)
+    val first = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + WRAP_RESULT_FIRST)
+    val count = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + WRAP_RESULT_COUNT)
+in
+    if count < 0 then
+        paragraph_drop(paragraph)
+    else if line < 0 then
+        visual_shaped_reject(f, "negative_line", line, paragraph)
+    else if line >= WRAP_LINE_BOUND then
+        visual_shaped_reject(f, "beyond_lines", line, paragraph)
+    else if a < 0 then
+        visual_shaped_reject(f, "negative_position", line, paragraph)
+    else if a > SZ_MAX_VALUE then
+        visual_shaped_reject(f, "beyond_text", line, paragraph)
+    else if first < 0 then
+        visual_shaped_reject(f, "no_row_range", line, paragraph)
+    else
+        visual_shaped_add(f, shaped, line, a, rows, first, count, paragraph)
+end
 
 (* Paragraphs are listed newest first: the head of a list of n is record n - 1. *)
 fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
@@ -267,16 +291,7 @@ fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
     | ~WrapParagraphsNil() => ()
     | ~WrapParagraphsCons(paragraph, rest) => let
             val i = count - 1
-            val () = visual_shaped_add(
-                f,
-                shaped,
-                info_get(info, i, WRAP_RESULT_LINE),
-                info_get(info, i, WRAP_RESULT_START),
-                rows,
-                info_get(info, i, WRAP_RESULT_FIRST),
-                info_get(info, i, WRAP_RESULT_COUNT),
-                paragraph
-            )
+            val () = add_record(f, shaped, rows, info, i, paragraph)
         in
             add_records(f, i, rows, info, rest, shaped)
         end
@@ -287,10 +302,9 @@ fn same_stamp(a: WrapStamp, b: WrapStamp):<1> bool =
 fn absorb(f: !Font, result: WrapResult, stamp: WrapStamp, shaped: &VisualShaped >> _):<1> void = let
     val+ ~WrapResult(made, rows, info, paragraphs, count, status) = result
     val () =
-        if ine(status, WRAP_STATUS_OK) then
-            wrap_disable()
-        else
-            ()
+        case+ status of
+        | WrapShapedJob() => ()
+        | WrapNoFont() => wrap_disable()
     val () =
         if same_stamp(made, stamp) then
             add_records(f, count, rows, info, paragraphs, shaped)
@@ -304,7 +318,7 @@ end
 fun drain{n:nat} .<n>. (
     f: !Font,
     left: int(n),
-    worker: int,
+    worker: Nat,
     stamp: WrapStamp,
     shaped: &VisualShaped >> _
 ):<1> void =
@@ -343,8 +357,8 @@ fn job_fill{n,k:nat | 4 * k <= SZ_MAX}(
     records: &BufN(n) >> BufN(n2),
     k: int(k),
     input: VisualLineInput,
-    length: int,
-    text_at: int
+    length: Sz,
+    text_at: Sz
 ):<1> #[n2:nat] void = let
     val () = bufn_reserve(records, 4 * k + 36)
     val () = bufn_set32(records, k + WRAP_JOB_LINE, input.line)
@@ -432,7 +446,7 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
 fn send_job{c:nat | c <= SZ_MAX}(
     f: !Font,
     stamp: WrapStamp,
-    worker: int,
+    worker: Nat,
     records: BufN(c),
     text: Buf
 ):<1> void = let
@@ -464,7 +478,7 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     stamp: WrapStamp,
-    worker: int,
+    worker: Nat,
     nlines: int(N),
     cursor: int(c)
 ):<1> [v:nat | v <= N] int(v) = let

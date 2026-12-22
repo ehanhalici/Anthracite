@@ -214,15 +214,25 @@ fun visual_text_rows(f: !Font, text: !Buf, width: PxPos):<1> VisualRows
 fun visual_shaped_make(lines: DocLineCount):<1> VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped):<1> void
 fun visual_shaped_count(shaped: !VisualShaped):<> [n:nat] int(n)
-(* Records rows (relative to `a`) and the paragraph of `line`. *)
+(* Records the rows first .. first + count - 1 of `rows` (relative to `a`) and the paragraph of
+   `line`. count ~1: the worker's row table filled up, so the line has no result (it stays
+   pending). *)
 fun visual_shaped_add(
     f: !Font,
     shaped: &VisualShaped >> _,
-    line: I32,
-    a: I32,
+    line: DocLine,
+    a: Sz,
     rows: !Buf,
-    first: I32,
-    count: int,
+    first: Nat,
+    count: intGte(~1),
+    paragraph: Option_vt(VisualParagraph)
+):<1> void
+(* A result whose words name no line, no position or no rows is rejected visibly: the line keeps no
+   result. *)
+fun visual_shaped_reject(
+    f: !Font,
+    reason: string,
+    line: int,
     paragraph: Option_vt(VisualParagraph)
 ):<1> void
 (* Splice: pending lines that have shaped rows take them; the rest are copied. The table is

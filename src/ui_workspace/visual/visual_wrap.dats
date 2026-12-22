@@ -42,12 +42,6 @@ in
     bufn_get(flags, i)
 end
 
-fn advance_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)):<> I32 = let
-    val+ WrapTables(flags, advances) = t
-in
-    bufn_get32(advances, i)
-end
-
 (* The tables hold the L + 1 positions 0..L in one allocation, so L < SZ_MAX: the capacity read
    states it (one read per wrapped line, no test). *)
 fn tables_bounded{L:nat}(t: !WrapTablesOf(L)):<> [L < SZ_MAX] void = let
@@ -64,11 +58,18 @@ in
     bufn_free(advances)
 end
 
-(* The pixels of the units from prefix a to prefix b: no units or less cover no pixel. The difference
-   of two words is taken in 64 bits; one past the int range (no shaping writes it) is measured at
-   the int's largest, ROW_WIDTH_MAX pixels (user-approved bound kind, 2026-12-18). *)
-fn prefix_pixels(b: I32, a: I32):<1> RowPixels = let
-    val k = g1int2int_int_llint(b) - g1int2int_int_llint(a)
+(* The pixels of the units between the prefix advances of positions a and b: no units or less cover
+   no pixel. The difference of two words is taken in 64 bits; one past the int range (no shaping
+   writes it) is measured at the int's largest, ROW_WIDTH_MAX pixels (user-approved bound kind,
+   2026-12-18). *)
+fn span_extent_pixels{L,a,b:nat | a <= b; b <= L}(
+    t: !WrapTablesOf(L),
+    a: int(a),
+    b: int(b)
+):<1> RowPixels = let
+    val+ WrapTables(flags, advances) = t
+    val k =
+        g1int2int_int_llint(bufn_get32(advances, b)) - g1int2int_int_llint(bufn_get32(advances, a))
 in
     if k <= 0LL then
         0
@@ -77,12 +78,6 @@ in
     else
         font_span_pixels_of(2147483647)
 end
-
-fn span_extent_pixels{L,a,b:nat | a <= b; b <= L}(
-    t: !WrapTablesOf(L),
-    a: int(a),
-    b: int(b)
-):<1> RowPixels = prefix_pixels(advance_at(t, b), advance_at(t, a))
 
 (* The first position j in [i, e] that is a boundary (flag > 0), or e. *)
 fun boundary{L,i,e:nat | i <= e; e <= L; L < SZ_MAX} .<e-i>. (
@@ -109,7 +104,7 @@ fun fit{L,s,e,p:nat | s <= p; p <= e; e <= L; L < SZ_MAX} .<e-p>. (
     allowed: [x:nat | s <= x; x <= e] int(x),
     width: Nat
 ):<1> [r:nat | s <= r; r <= e] int(r) = let
-    val pixels = prefix_pixels(advance_at(t, p), advance_at(t, s))
+    val pixels = span_extent_pixels(t, s, p)
 in
     if pixels > width then (
         if allowed > s then
@@ -1347,25 +1342,6 @@ end
    storage, chosen pending lines are shaped in place. Row indices after a shaped
    line shift, so the plans of copied rows move with them to their new index
    (visual_plans_detach) and the shaped lines get the plans of their new rows. *)
-(* Line `line` spans rows [first, next): the two words are one record, proven against the
-   reserve (a document line is below DOC_LINE_MAX). *)
-fn line_pair_in{c,k:nat | k < DOC_LINE_MAX}(
-    lines: &BufN(c) >> BufN(c2),
-    k: int(k)
-):<1> #[c2:nat] @(I32, I32) = let
-    val () = bufn_reserve(lines, 4 * k + 8)
-in
-    @(bufn_get32(lines, k), bufn_get32(lines, k + 1))
-end
-
-fn line_pair{k:nat | k < DOC_LINE_MAX}(lines: &Buf >> _, k: int(k)):<1> @(I32, I32) = let
-    val () = buf_index_var(lines)
-    val r = line_pair_in(lines, k)
-    val () = buf_unindex_var(lines)
-in
-    r
-end
-
 (* The rows first .. first + count - 1 of a row table, as two stored words name them: count = ~1
    when the words are no such range (no writer stores them so). *)
 typedef RowRange = [f:nat][c:int | ~1 <= c; f + c <= VISUAL_ROW_MAX_S] @{
@@ -1387,14 +1363,31 @@ fn row_range{f,c:int}(first: int(f), count: int(c)):<> RowRange =
     else
         @{first = first, count = count}
 
-(* The same from the first row and the row after the last. *)
-fn row_range_to(first: I32, next: I32):<> RowRange =
+(* The rows of line k: its line word names the first and the next one the row after the last. The
+   two words are one record, proven against the reserve (a document line is below DOC_LINE_MAX). *)
+fn line_range_in{c,k:nat | k < DOC_LINE_MAX}(
+    lines: &BufN(c) >> BufN(c2),
+    k: int(k)
+):<1> #[c2:nat] RowRange = let
+    val () = bufn_reserve(lines, 4 * k + 8)
+    val first = bufn_get32(lines, k)
+    val next = bufn_get32(lines, k + 1)
+in
     if first < 0 then
         no_range()
     else if next < first then
         no_range()
     else
         row_range(first, next - first)
+end
+
+fn line_range(lines: &Buf >> _, line: DocLine):<1> RowRange = let
+    val () = buf_index_var(lines)
+    val range = line_range_in(lines, line)
+    val () = buf_unindex_var(lines)
+in
+    range
+end
 
 (* The records first .. first + count - 1 of source (inside its capacity), copied behind the n
    records of data, which is grown to hold them. *)
@@ -1424,8 +1417,7 @@ fn copy_line{k:nat | k < DOC_LINE_MAX}{s,o:nat | 40 * o <= s; s <= SZ_MAX}(
     old_slots: !VisualPlans,
     line: int(k)
 ):<1> bool = let
-    val pair = line_pair(old_lines, line)
-    val span = row_range_to(pair.0, pair.1)
+    val span = line_range(old_lines, line)
     val () = visual_rows_close_line(rows, line)
     val+ @VisualRows(t, m, l, data, n, k, plans) = rows
     val at = n
@@ -1453,8 +1445,7 @@ in
 end
 
 (* The first line is always shaped; the next ones while fewer than the budget were shaped. *)
-fn within_budget(budget: WrapBudget, wrapped: int):<1> bool =
-    ieq(wrapped, 0) orelse ilt(wrapped, budget)
+fn within_budget(budget: WrapBudget, wrapped: Nat):<1> bool = wrapped = 0 orelse wrapped < budget
 
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
@@ -1841,17 +1832,19 @@ in
     count
 end
 
-(* A row word relative to the line, moved to the line's start a. A word that is no position (no
-   row is written with one) is reported and stays: the row is then rejected when it is read. *)
-fn lifted(f: !Font, v: I32, a: Sz):<1> int =
-    if v < 0 then let
-        val () = font_report(f, ReportBrokenRow(v))
-    in
-        v
-    end else if v <= SZ_MAX_VALUE then
-        v + a
+(* Word k, a position relative to the line, is moved to the line's start a. A word that is no
+   position (no row is written with one) is reported and stays: the row is then rejected when it
+   is read. *)
+fn lift_word{c,k:nat | 4 * k + 4 <= c}(f: !Font, out: !BufN(c), k: int(k), a: Sz):<1> void = let
+    val v = bufn_get32(out, k)
+in
+    if v < 0 then
+        font_report(f, ReportBrokenRow(v))
+    else if v <= SZ_MAX_VALUE then
+        bufn_set32(out, k, v + a)
     else
-        v
+        ()
+end
 
 (* Row r owns words 10r .. 10r + 9 (VISUAL_ROW_WORDS = 10, 40 bytes); the caller proved 40 * (r + left) <= c once for the span. *)
 fun shift_rows{c,n,r:nat | 40 * (r + n) <= c; c <= SZ_MAX} .<n>. (
@@ -1865,10 +1858,8 @@ fun shift_rows{c,n,r:nat | 40 * (r + n) <= c; c <= SZ_MAX} .<n>. (
     if left = 0 then
         ()
     else let
-        val start = 10 * row + VISUAL_ROW_START
-        val finish = 10 * row + VISUAL_ROW_FINISH
-        val () = bufn_set32(out, start, lifted(f, bufn_get32(out, start), a))
-        val () = bufn_set32(out, finish, lifted(f, bufn_get32(out, finish), a))
+        val () = lift_word(f, out, 10 * row + VISUAL_ROW_START, a)
+        val () = lift_word(f, out, 10 * row + VISUAL_ROW_FINISH, a)
         val () = bufn_set32(out, 10 * row + VISUAL_ROW_LINE, line)
     in
         shift_rows(left - 1, f, out, row + 1, a, line)
@@ -1894,8 +1885,8 @@ end
 fn shaped_note_in{c,l:nat | l < DOC_LINE_MAX}(
     index: &BufN(c) >> BufN(c2),
     line: int(l),
-    first: int,
-    count: int
+    first: Nat,
+    count: RowCount
 ):<1> #[c2:nat] void = let
     val () = bufn_reserve(index, 8 * line + 8)
     val () = bufn_set32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_FIRST, first)
@@ -1906,8 +1897,8 @@ end
 fn shaped_note{l:nat | l < DOC_LINE_MAX}(
     index: &Buf >> _,
     line: int(l),
-    first: int,
-    count: int
+    first: Nat,
+    count: RowCount
 ):<1> void = let
     val () = buf_index_var(index)
     val () = shaped_note_in(index, line, first, count)
@@ -1915,27 +1906,27 @@ in
     buf_unindex_var(index)
 end
 
-(* Line l of a document (l < DOC_LINE_MAX): its record's end 8l + 8 fits. *)
-fn shaped_line_in{c,l:nat | l < DOC_LINE_MAX}(
+(* The rows recorded for line l of a document (l < DOC_LINE_MAX: its record's end 8l + 8 fits);
+   count ~1 for a line without a result. *)
+fn shaped_range_in{c,l:nat | l < DOC_LINE_MAX}(
     index: &BufN(c) >> BufN(c2),
     line: int(l)
-):<1> #[c2:nat] @(I32, I32) = let
+):<1> #[c2:nat] RowRange = let
     val () = bufn_reserve(index, 8 * line + 8)
+    val first = bufn_get32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_FIRST)
+    val count = bufn_get32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_COUNT)
 in
-    @(
-        bufn_get32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_FIRST),
-        bufn_get32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_COUNT)
-    )
+    row_range(first, count)
 end
 
-fn shaped_line{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)):<1> @(I32, I32) = let
+fn shaped_range(shaped: !VisualShaped, line: DocLine):<1> RowRange = let
     val+ @VisualShaped(rows, index, paragraphs, count, order) = shaped
     val () = buf_index_var(index)
-    val r = shaped_line_in(index, line)
+    val range = shaped_range_in(index, line)
     val () = buf_unindex_var(index)
     prval () = fold@(shaped)
 in
-    r
+    range
 end
 
 fn shaped_paragraph(
@@ -2018,44 +2009,25 @@ in
     ()
 end
 
-(* A result that names no line or no position, or rows its table does not hold, is rejected visibly:
-   the line keeps no result. *)
-fn shaped_reject(
-    f: !Font,
-    reason: string,
-    line: int,
-    paragraph: Option_vt(VisualParagraph)
-):<1> void = let
+implement visual_shaped_reject(f, reason, line, paragraph) = let
     val () = font_report(f, ReportShapedRefused(reason, line))
 in
     paragraph_drop(paragraph)
 end
 
-(* The first value past the document lines (DocLine). *)
-macdef SHAPED_LINE_BOUND = 268435455
-
-(* count < 0: the worker's row table filled up, so the line has no result (it stays pending). The
-   words of a result are parsed here, once. *)
-implement visual_shaped_add(f, shaped, line, a, source, first, count, paragraph) = let
-    val span = row_range(first, tab_ix(count))
-in
-    if ilt(count, 0) then
+implement visual_shaped_add(f, shaped, line, a, source, first, count, paragraph) =
+    if count < 0 then
         paragraph_drop(paragraph)
-    else if line < 0 then
-        shaped_reject(f, "negative_line", line, paragraph)
-    else if line >= SHAPED_LINE_BOUND then
-        shaped_reject(f, "beyond_lines", line, paragraph)
-    else if a < 0 then
-        shaped_reject(f, "negative_position", line, paragraph)
-    else if a > SZ_MAX_VALUE then
-        shaped_reject(f, "beyond_text", line, paragraph)
-    else if span.count < 0 then
-        shaped_reject(f, "no_row_range", line, paragraph)
-    else if shaped_add_rows(f, shaped, line, a, source, span.first, span.count) then
-        shaped_put_paragraph(shaped, line, a, paragraph)
-    else
-        shaped_reject(f, "rows_outside_result", line, paragraph)
-end
+    else let
+        val span = row_range(first, count)
+    in
+        if span.count < 0 then
+            visual_shaped_reject(f, "no_row_range", line, paragraph)
+        else if shaped_add_rows(f, shaped, line, a, source, span.first, span.count) then
+            shaped_put_paragraph(shaped, line, a, paragraph)
+        else
+            visual_shaped_reject(f, "rows_outside_result", line, paragraph)
+    end
 
 (* A document line (a natural number) has a record when its two words lie inside the index. *)
 fn shaped_in_range{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)):<> bool = let
@@ -2066,9 +2038,9 @@ end
 
 fn shaped_has{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)):<1> bool =
     if shaped_in_range(shaped, line) then let
-        val pair = shaped_line(shaped, line)
+        val span = shaped_range(shaped, line)
     in
-        ige(pair.1, 0)
+        span.count >= 0
     end else
         false
 
@@ -2116,8 +2088,7 @@ fn take_shaped{l:nat | l < DOC_LINE_MAX}(
     shaped: !VisualShaped,
     line: int(l)
 ):<1> bool = let
-    val line_rec = shaped_line(shaped, line)
-    val span = row_range(line_rec.0, line_rec.1)
+    val span = shaped_range(shaped, line)
     val () = visual_rows_close_line(rows, line)
     val+ @VisualShaped(source, index, paragraphs, count, order) = shaped
     val () = buf_index_var(source)
@@ -2197,13 +2168,18 @@ fun apply_lines
         end
     end
 
-(* Whether the splice takes this result line: a document line still pending in the rows (the
-   test apply_lines makes, on the same table). *)
-fn line_taken{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int):<1> bool =
-    case+ node_ix(doc_nlines(d), line) of
+(* Whether the splice takes result line i of the order: a document line still pending in the rows
+   (the test apply_lines makes, on the same table). *)
+fn line_taken{nD1,tD1:nat}{c,i:nat | 4 * i + 4 <= c}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    order: !BufN(c),
+    i: int(i)
+):<1> bool =
+    case+ node_ix(doc_nlines(d), bufn_get32(order, i)) of
     | @{found = false, at = _} => false
-    | @{found = true, at = l} =>
-        case+ visual_rows_line_pending(rows, l) of
+    | @{found = true, at = line} =>
+        case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
         | LineSettled() => false
         | LineOutsideTable() => false
@@ -2218,7 +2194,7 @@ fun takes_from{nD1,tD1:nat}{n,c,i:nat | i <= n; 4 * n <= c; c <= SZ_MAX} .<n-i>.
 ):<1> bool =
     if i >= n then
         false
-    else if line_taken(d, rows, bufn_get32(order, i)) then
+    else if line_taken(d, rows, order, i) then
         true
     else
         takes_from(d, rows, order, n, i + 1)

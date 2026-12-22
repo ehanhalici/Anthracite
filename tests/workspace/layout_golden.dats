@@ -47,7 +47,7 @@ staload "support/test_os_airlock.sats"
 #define SWEEP_LAST 400
 
 (* ---- building the rows without a renderer ---- *)
-fun row_total(out: !Buf): int = buf_len(out) / ROW_BYTES
+fun row_total(out: !Buf): Nat = buf_len(out) / ROW_BYTES
 
 (* One pending line shaped alone, as a worker shapes it; count ~1 when its rows did not fit. *)
 fun shape_line(
@@ -62,7 +62,7 @@ fun shape_line(
     var out: Buf = buf_make(SCRATCH_BYTES)
     var complete: bool = true
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
-    val count = if complete then row_total(out) else ~1
+    val count: intGte(~1) = if complete then row_total(out) else ~1
     val () = visual_shaped_add(f, shaped, input.line, input.a, out, 0, count, paragraph)
     (* The shaping reports (native_span lines) are logged where the line was shaped. *)
     val () = font_work_publish(f)
