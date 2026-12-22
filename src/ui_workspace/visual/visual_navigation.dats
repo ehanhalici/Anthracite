@@ -160,14 +160,11 @@ fun walk{n,k:nat} .<n>. (
         end
 
 (* A negative idx names no tab: the command passes through, as past the end. *)
-implement tabs_visual_vertical(f, r, ts, idx, cmd, scratch) = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then let
+implement tabs_visual_vertical(f, r, ts, idx, cmd, scratch) =
+    if idx >= 0 then let
         var cells = ts
-        val result = walk(f, r, cells, k, cmd, scratch)
+        val result = walk(f, r, cells, idx, cmd, scratch)
     in
         (cells, result)
     end else
         (ts, cmd)
-end

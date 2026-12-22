@@ -73,8 +73,8 @@ end
 (* The scroll a drag with the pointer at y and the grab kept leads to. *)
 fun scrollbar_drag{t:int | t <= DOC_PX_MAX + DOC_PX_MAX}(
     t: ScrollTrack(t),
-    y: int,
-    grab: int
+    y: DragPos,
+    grab: WindowY
 ): [s:nat | s == 0 || s <= t] llint(s) = let
     val vis = llint_of_int(t.vis)
 in
@@ -112,8 +112,8 @@ end
 (* The same in the rows or pixels of a list or a window, whose scroll is an int. *)
 fun list_drag{t:int | t <= I32_MAX}(
     t: ScrollTrack(t),
-    y: int,
-    grab: int
+    y: DragPos,
+    grab: WindowY
 ): [s:nat | s == 0 || s <= t] int(s) = int_of_llint(scrollbar_drag(t, y, grab))
 
 (* The pixels of a document one page shows, one at least (a pane shorter than its header). *)
@@ -123,13 +123,13 @@ in
     if page > 1LL then page else 1LL
 end
 
-fun doc_pane_total_h(s: &App_record, pane: int): DocY =
+fun doc_pane_total_h(s: &App_record, pane: PaneIx): DocY =
     if ieq(pane, 1) then
         s.doc_h_right
     else
         s.doc_h_left
 
-fun doc_scroll_track(s: &App_record, pane: int, h: PxSumPos): DocTrack = let
+fun doc_scroll_track(s: &App_record, pane: PaneIx, h: PxSumPos): DocTrack = let
     val track_h = max(1, arith_sub(h, s.doc_top_y))
     val total = doc_pane_total_h(s, pane)
 in

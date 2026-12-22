@@ -396,9 +396,8 @@ in
 end
 
 (* One entry of the innermost directory per step; the budget bounds the steps of one copy. The steps
-   hand each other at most four words, so every hand-over is a jump: a directory of any size is
-   copied in the same stack. *)
-fun copy_steps{b,s:nat} .<b,3>. (budget: Budget(b), st: CopyStack(s)): Effected =
+   are one loop (fnx): a directory of any size is copied in the same stack. *)
+fnx copy_steps{b,s:nat} .<b,3>. (budget: Budget(b), st: CopyStack(s)): Effected =
     case+ st of
     | ~CopyStackNil() => EffectDone()
     | CopyStackCons(_, _, _, _, _, _) => (
@@ -574,8 +573,8 @@ fun remove_entry{s:pos}(path: Buf, kind: EntryKind, here: RemoveStack(s)): [t:po
         end
 
 (* One entry of the innermost directory per step; the budget bounds the steps of one removal (a cut
-   is logged and the removal fails). *)
-fun remove_steps{b:nat}{s:pos} .<b,2>. (budget: Budget(b), st: RemoveStack(s)): Effected =
+   is logged and the removal fails). The steps are one loop (fnx), as the copy's. *)
+fnx remove_steps{b:nat}{s:pos} .<b,2>. (budget: Budget(b), st: RemoveStack(s)): Effected =
     case+ budget_check(budget) of
     | BudgetExhausted() => let
             val () = println!(

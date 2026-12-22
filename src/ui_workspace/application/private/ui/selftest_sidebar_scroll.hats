@@ -189,10 +189,10 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val ty = arith_add(track.top, thumb.off)
     val () = settings_press_content(pf | s, f, r, g, x, selftest_px(arith_add(ty, 3), 0))
     val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
-    val () = settings_drag(f, r, s, x, selftest_px(arith_add(ty, 13), 0), 800, 300)
+    val dragged = selftest_px(arith_add(ty, 13), 0)
+    val () = settings_drag(f, r, s, x, dragged, 800, 300)
     val followed =
-        ieq(s.settings_scroll, list_drag(track, arith_add(ty, 13), 3))
-            andalso igt(s.settings_scroll, mid)
+        ieq(s.settings_scroll, list_drag(track, dragged, 3)) andalso igt(s.settings_scroll, mid)
     val () = s.drag := DragNone
     val () = settings_press_content(pf | s, f, r, g, x, g.cy)
     val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, px_half(thumb.len))

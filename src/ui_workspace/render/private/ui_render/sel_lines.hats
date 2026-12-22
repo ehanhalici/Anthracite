@@ -787,7 +787,7 @@ fn tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: Px, hy: PxSum
 
 fn tab_look(
     i: TabIx,
-    active: int,
+    active: TabIx,
     bx: PxSum,
     tab_w: TabBoxW,
     tb_h: ChromeTopH,
@@ -839,7 +839,7 @@ in
         ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, 8, Off, title, col_muted())
 end
 
-fn tab_pane_match{i:int}(filter: int, tab_pane: !Buf, i: int(i)):<1> bool =
+fn tab_pane_match{i:int}(filter: PaneFilter, tab_pane: !Buf, i: int(i)):<1> bool =
     if filter < 0 then
         true
     else if i < buf_len(tab_pane) then

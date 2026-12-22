@@ -1010,7 +1010,7 @@ fun nav_open(
         (buf_free(np); ts)
 
 (* The tab a pane shows; without a split the left one's stands for both. *)
-fun pane_tab_ix(s: &App_record, pane: int): TabIx =
+fun pane_tab_ix(s: &App_record, pane: PaneIx): TabIx =
     if ieq(pane, 1) andalso is_on(s.split) then
         s.righti
     else

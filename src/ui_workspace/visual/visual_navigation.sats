@@ -18,7 +18,7 @@ fun tabs_visual_vertical(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     cmd: Cmd,
     scratch: &Buf >> _
 ):<1> @(Tabs, Cmd)

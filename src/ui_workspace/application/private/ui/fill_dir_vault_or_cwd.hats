@@ -59,13 +59,9 @@ fun click_go(
     hiti: &TabIx >> _,
     go: Toggle
 ): Tabs =
-    if is_on(go) then let
-        var node: int = hiti
-        val ts2 = tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, node)
-        val () = hiti := tab_ix(node)
-    in
-        ts2
-    end else let
+    if is_on(go) then
+        tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti)
+    else let
         val () = buffer_preserve(scratch)
     in
         ts

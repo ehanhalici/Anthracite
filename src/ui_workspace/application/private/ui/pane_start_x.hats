@@ -676,7 +676,7 @@ in
         val ts0 = s.tabs
         val () = s.tabs := TNil()
         (* what opens is found from the caret: it goes to the start of what was pressed *)
-        val ts1 = tabs_set_caret(ts0, idx, tab_ix(s.press_on.at))
+        val ts1 = tabs_set_caret(ts0, idx, s.press_on.at)
         val ts2 = app_wiki_go(pf | s, ts1, idx, use_new, target_act)
         val () = cache_clear_embed_selection(s.cache)
         val ph = s.tabs

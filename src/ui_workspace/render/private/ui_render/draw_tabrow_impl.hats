@@ -13,8 +13,8 @@ fun draw_tab_run_walk{n,i:nat | i + n <= TABS_MAX}{rt:int | rt <= TAB_RIGHT_MAX}
     x: PxSum,
     right: int(rt),
     box_w: TabBoxW,
-    active: int,
-    filter: int,
+    active: TabIx,
+    filter: PaneFilter,
     tab_pane: !Buf,
     hx: Px,
     hy: PxSum,
@@ -133,7 +133,7 @@ fun tab_run_index_walk{n,i:nat | i + n <= TABS_MAX} .<n>. (
     i: int(i),
     skip: intGte(0),
     at: intGte(0),
-    filter: int,
+    filter: PaneFilter,
     tab_pane: !Buf
 ):<1> [r:int | r >= ~1] int(r) =
     case+ ts of
@@ -153,7 +153,7 @@ fn tab_run_index(
     ts: !Tabs,
     run: TabRun,
     hit: TabHit,
-    filter: int,
+    filter: PaneFilter,
     tab_pane: !Buf
 ):<1> [r:int | r >= ~1] int(r) = let
     val at = hit.at
@@ -556,16 +556,14 @@ implement draw_focus_pane(
     hovy,
     look,
     out_h
-) = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then let
+) =
+    if idx >= 0 then let
         var cells = ts
         val () = draw_focus_impl_walk(
             f,
             r,
             cells,
-            k,
+            idx,
             ox,
             oy,
             pw,
@@ -585,7 +583,6 @@ in
         cells
     end else
         ts
-end
 
 implement draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) = let
     var dummy_h: DocY = 0LL
@@ -713,11 +710,8 @@ fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
         end else
             tab_text_column_walk(f, r, rest, k - 1, ox, pw)
 
-implement tab_text_column(f, r, ts, idx, ox, pw) = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then
-        tab_text_column_walk(f, r, ts, k, ox, pw)
+implement tab_text_column(f, r, ts, idx, ox, pw) =
+    if idx >= 0 then
+        tab_text_column_walk(f, r, ts, idx, ox, pw)
     else
         default_text_column(f, r, ox, pw)
-end

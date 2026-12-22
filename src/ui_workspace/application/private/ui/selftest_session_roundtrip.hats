@@ -273,7 +273,7 @@ end
 fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = let
     val track = @{top = UI_DOC_TOP_Y, track_h = 500, total = 2000LL, vis = 500}: ListTrack
     val thumb = scrollbar_thumb(track, 750LL)
-    val sc = scrollbar_drag(track, arith_add(UI_DOC_TOP_Y, thumb.off), 0)
+    val sc = scrollbar_drag(track, selftest_px(arith_add(UI_DOC_TOP_Y, thumb.off), 0), 0)
     var p = buf_make(64);
     val () = buffer_append_string(p, "/sub/very_long_note_name_for_truncation.md")
     val dummy = app_tabs_open(pf | TNil(), p)

@@ -41,9 +41,6 @@ typedef DragPos = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
 fun px_apart(a: DragPos, b: DragPos): [d:nat] int(d) =
     if a < b then arith_sub(b, a) else arith_sub(a, b)
 
-(* A pane of the editor: 0 the left (or only) one, 1 the right one. *)
-typedef PaneIx = natLte(1)
-
 typedef SearchDocumentStamp = @{
     document = ptr,
     (* ~1 for no document *)
@@ -139,14 +136,14 @@ typedef LinkPeek = @{
     state = PeekState,
     due_ns = Deadline,
     tab = TabIx,
-    node = int,
+    node = Nat,
     at_x = Px,
     at_y = Px,
     last_x = Px,
     last_y = Px,
-    left = int,
-    right = int,
-    top = int,
+    left = CaretX,
+    right = CaretX,
+    top = WindowY,
     row_lo = PxSum,
     row_hi = PxSum,
     box = PeekFrame,
@@ -281,7 +278,7 @@ vtypedef App_record = @{
     doc_vh = PxPos,
     doc_top_y = WindowH,
     scroll_drag_pane = PaneIx,
-    scroll_drag_grab_y = int,
+    scroll_drag_grab_y = WindowY,
     pan_start_y = Px,
     pan_start_scroll = DocY,
     tree_drag_pending = Toggle,

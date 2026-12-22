@@ -176,11 +176,8 @@ fun point_on_m{i:nat} .<i>. (
         else
             point_on_m(f, r, rest, idx - 1, x, y, ox, oy, pw, lh, viewmode, vault, cache, scratch)
 
-implement tabs_point_on(f, r, ts, idx, x, y, ox, oy, pw, lh, viewmode, vault, cache, scratch) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        point_on_m(f, r, ts, i, x, y, ox, oy, pw, lh, viewmode, vault, cache, scratch)
+implement tabs_point_on(f, r, ts, idx, x, y, ox, oy, pw, lh, viewmode, vault, cache, scratch) =
+    if idx >= 0 then
+        point_on_m(f, r, ts, idx, x, y, ox, oy, pw, lh, viewmode, vault, cache, scratch)
     else
         point_on_none()
-end

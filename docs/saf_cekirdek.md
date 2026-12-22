@@ -963,6 +963,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   taranıyor (eşitlik bütün değerde), 2038 sonrası zamanlar da doğru karşılaştırılıyor. Katalog
   yalnız bellekte (diske yazılmıyor); kayıt 32 bayt kaldı, 3. sözcük boş. Boyut sözcüğü değişmedi
   (2 GiB üstü yine `-1`).
+  **K13 ile kalktı (2026-12-22):** zaman yalnız hiç okunmayan `state` alanını yazmak için tutuluyordu; dizi ve
+  `ix_file_mtime` silindi, kayıt 12 bayt (yol konumu, yol uzunluğu, boyut).
 
 - **`c_strlen` tipli uzunluk yüzü (kullanıcı kararı 2026-12-19):** `c_strlen`'in düz `int` dönüşü yerine
   uzunluk `size_t` olarak okunur ve `SZ_MAX` ile karşılaştırılır; sınırı aşan dize görünür biçimde reddedilir
@@ -1484,6 +1486,21 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Üst veri tablosunun satırı `MetaRow`'dur: tablonun sonu yalnız okunduğu yerde (`meta_words`) sınanır, `~1` bulunamadı
     demektir.
   - Tablodan okunan ham sözcükler (`MetaWords`, `TreeRow`, `SearchRow`) düz kaldı: aralık kapısı kare başına dal eklerdi.
+
+- **Uygulamanın olay ve durum tarafı tipli (2026-12-22, K11).**
+  - Arama kapsamı (`SearchScope`) ve durumu (`SearchState`) yüksüz datatype'tır; düğme numarasını kapsama tek kapı
+    `search_scope_of_button` çevirir. Ağaç satırı `TreeSource`, dikdörtgen sınaması `Place`, bölme `PaneIx`'tir.
+  - Sıçrama sözcükleri tablodan tek yerde okunur (`hit_place_in`); olmayan ya da eksi satır dosyanın başıdır.
+  - Editör durum makinesi yük taşımaz: seçimin ve ayırıcının ölçüsü sahibindedir.
+- **`render` tipli (2026-12-22, K10).** Kabuk isteğinin türü (`MemoKindOf`), formül komutu (`MCmdOf`) ve formülün
+  gösterimi kapalı türdür. Örtülen düğüm `NodeIx(n)` döner, yeniden sınanmaz. İşaretçinin y'si `PointY`, işçi `WorkerIx`'tir.
+- **Ortak modüller (2026-12-22, K13).**
+  - `mem_array_*` sayısı `n <= SZ_MAX` ister. Kendi sınırı olmayan büyütme `mem_array_admit` ile sorulur.
+  - `foundation/int_kinds.sats` kalktı: işaretli değer kendi modülünün aralık tipini ya da `I32` döner.
+  - Not yükleme günlüğü `core_runtime/document_log`'dadır, çekirdek `DocLoad` döndürür.
+  - `dir_next_entry` en az 256 bayt yer ister, ad hiç kesilmez. Klasör kopyası sınırı aşarsa `EffectFailed` döner.
+  - Adım sayısı veriyle büyüyen karşılıklı özyineleme `fnx` ile yazılır: yığının büyümemesi C derleyicisinin kuyruk çağrısı
+    iyileştirmesine bırakılmaz (klasör kopyası ve silmesi).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

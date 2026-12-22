@@ -25,7 +25,7 @@ fn click_doc{nD1,tD1:nat}(
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hiti: &int >> _
+    hiti: &NodeRef >> _
 ):<1> void = let
     val docy = llint_of_int(y) - llint_of_int(oy) + scroll
     val line = line_at_y_fast(d, docy, lh)
@@ -80,7 +80,7 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hiti: &int >> _
+    hiti: &NodeRef >> _
 ):<1> void =
     case+ ts of
     | TNil() => ()
@@ -99,17 +99,14 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
         end
 
 (* A negative idx names no tab: nothing is clicked, as past the end. *)
-implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti) = let
-    val k = tab_ix(idx)
-in
-    if k >= 0 then let
+implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti) =
+    if idx >= 0 then let
         var cells = ts
-        val () = tabs_click_impl_walk(f, r, cells, k, x, y, ox, oy, pw, lh, scratch, keep, hiti)
+        val () = tabs_click_impl_walk(f, r, cells, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti)
     in
         cells
     end else
         ts
-end
 
 (* Whether the line at y shows its source: the line being edited, in edit mode. Its images and
    embeds are not drawn. *)
@@ -145,14 +142,11 @@ fun point_was_raw_m{i:nat} .<i>. (
         else
             point_was_raw_m(rest, idx - 1, y, oy, lh, viewmode)
 
-implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) = let
-    val si = tab_ix(idx)
-in
-    if si >= 0 then
-        point_was_raw_m(ts, si, y, oy, lh, viewmode)
+implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) =
+    if idx >= 0 then
+        point_was_raw_m(ts, idx, y, oy, lh, viewmode)
     else
         false
-end
 
 implement draw_nodes(
     f,

@@ -194,10 +194,9 @@ implement tabs_link_spot(
 ) = let
     val () = buffer_clear(rel)
     val () = buffer_clear(anchor)
-    val i = tab_ix(idx)
 in
-    if i >= 0 then
-        link_spot_m(f, r, ts, i, x, y, ox, oy, pw, lh, vault, cache, scratch, rel, anchor)
+    if idx >= 0 then
+        link_spot_m(f, r, ts, idx, x, y, ox, oy, pw, lh, vault, cache, scratch, rel, anchor)
     else
         link_spot_none()
 end

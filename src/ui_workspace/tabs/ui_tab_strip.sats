@@ -13,6 +13,12 @@ staload "foundation/pixel.sats"
    The widths are those of UI_TAB_FIXED_WIDTH, UI_TAB_MIN_WIDTH and UI_TAB_ARROW_WIDTH
    (ui_common.sats). *)
 
+(* A pane of the editor: 0 the left (or only) one, 1 the right one. *)
+typedef PaneIx = natLte(1)
+
+(* The pane whose tabs a strip shows, or ~1 for a strip of every tab. *)
+typedef PaneFilter = [p:int | ~1 <= p; p <= 1] int(p)
+
 stadef TAB_W_MIN = 88
 stadef TAB_W_MAX = 200
 stadef TAB_ARROW_W = 20

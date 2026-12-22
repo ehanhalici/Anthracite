@@ -294,7 +294,7 @@ fun tabs_embed_select(
     f: !Font,
     r: !Rend,
     tabs: !Tabs,
-    index: int,
+    index: TabIx,
     x: CaretX,
     y: PointY,
     ox: PxSumNat,
@@ -330,8 +330,8 @@ fun draw_tabrow_run(
     r: !Rend,
     ts: Tabs,
     run: TabRun,
-    active: int,
-    filter: int,
+    active: TabIx,
+    filter: PaneFilter,
     tab_pane: !Buf,
     hx: Px,
     hy: PxSum
@@ -342,7 +342,7 @@ fun tab_hit_run(
     ts: !Tabs,
     run: TabRun,
     x: Px,
-    filter: int,
+    filter: PaneFilter,
     tab_pane: !Buf,
     out_ti: &intGte(~1) >> _,
     out_close: &bool >> _
@@ -352,7 +352,7 @@ fun tab_find_at_run(
     ts: !Tabs,
     run: TabRun,
     x: Px,
-    filter: int,
+    filter: PaneFilter,
     tab_pane: !Buf
 ):<1> [r:int | r >= ~1] int(r)
 (* The tab under x, its left edge and whether its title is wider than the room beside the close
@@ -363,7 +363,7 @@ fun tab_hover_run(
     ts: !Tabs,
     run: TabRun,
     x: Px,
-    filter: int,
+    filter: PaneFilter,
     tab_pane: !Buf,
     out_ti: &intGte(~1) >> _,
     out_bx: &PxSum >> _,
@@ -373,7 +373,7 @@ fun draw_focus(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     ox: PxSumNat,
     oy: WindowY,
     pw: PxNat,
@@ -388,7 +388,7 @@ fun draw_focus_pane(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     ox: PxSumNat,
     oy: WindowY,
     pw: PxNat,
@@ -408,7 +408,7 @@ fun tabs_click_oy(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    idx: int,
+    idx: TabIx,
     x: CaretX,
     y: PointY,
     ox: PxSumNat,
@@ -417,11 +417,11 @@ fun tabs_click_oy(
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hiti: &int >> _
+    hiti: &NodeRef >> _
 ):<1> Tabs
 fun tabs_point_was_raw(
     ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     y: PointY,
     oy: WindowY,
     lh: PxSumNat,
@@ -505,7 +505,7 @@ typedef TextColumnAt(l:int) = @{
 
 typedef TextColumn = TextColumnAt(0)
 
-fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px):<1> TextColumn
+fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: TabIx, ox: PxSumNat, pw: Px):<1> TextColumn
 
 (* ---- The reading view -----------------------------------------------------------------
    One renderer draws a document as it is read: a tab's page, the note a link preview shows and
@@ -534,8 +534,8 @@ typedef ReadViewAt(l:int) = @{
 
 typedef ReadView = [l:nat | l <= EMBED_LEVEL_MAX] ReadViewAt(l)
 
-fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _):<1> void
-fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _):<1> void
+fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef, dst: &Buf >> _):<1> void
+fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef, dst: &Buf >> _):<1> void
 fun with_md(path: !Buf, dst: &Buf >> _):<1> void
 (* The laid-out document height in pixels. *)
 fun prepare_document_layout{nD1,tD1:nat}(
@@ -690,7 +690,7 @@ fun tabs_link_spot(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     x: CaretX,
     y: PointY,
     ox: PxSumNat,
@@ -730,7 +730,7 @@ fun tabs_point_on(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
-    idx: int,
+    idx: TabIx,
     x: CaretX,
     y: PointY,
     ox: PxSumNat,

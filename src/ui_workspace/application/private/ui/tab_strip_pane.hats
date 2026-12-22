@@ -10,9 +10,6 @@ typedef StripMid = [m:nat | m <= 2 * PX_MAX] int(m)
 fun mode_btn_left(w: PxPos, modew: PxSumNat): [x:int | ~PX_SUM_MAX - 10 <= x; x <= PX_MAX] int(x) =
     arith_sub(w, arith_add(modew, 10))
 
-(* The pane whose tabs a strip shows, or ~1 for a strip of every tab. *)
-typedef PaneFilter = [p:int | ~1 <= p; p <= 1] int(p)
-
 (* The number of open tabs. *)
 typedef TabCount = natLte(TABS_MAX)
 

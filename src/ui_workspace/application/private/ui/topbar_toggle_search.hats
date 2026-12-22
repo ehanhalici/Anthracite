@@ -121,7 +121,7 @@ fun editor_click_hit(
     val on_task = is_on(editor) andalso point_is_task(s.press_on)
     val depth = (if is_alt then ToggleDeep() else ToggleShallow()): ToggleDepth
     val ts4_a = toggle_go(ts4, idx2, s.hiti, depth, toggle_of(on_arrow))
-    val ts4_b = toggle_task_go(pf | ts4_a, idx2, tab_ix(s.press_on.node), toggle_of(on_task))
+    val ts4_b = toggle_task_go(pf | ts4_a, idx2, s.press_on.node, toggle_of(on_task))
 in
     ts4_b
 end
@@ -547,7 +547,7 @@ in
         ()
 end
 
-fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >> _): void =
+fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx, dst: &Buf >> _): void =
     case+ node_ix(doc_node_count(doc), ni) of
     | @{found = false, at = _} => ()
     | @{found = true, at = k} => let
@@ -572,7 +572,7 @@ fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >
 fun copy_fallback_node_walk{n,i:nat} .<n>. (
     ts: !TabList(n),
     idx: int(i),
-    ni: int,
+    ni: TabIx,
     dst: &Buf >> _
 ): void =
     case+ ts of
