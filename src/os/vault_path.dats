@@ -17,8 +17,11 @@ staload "os/vault_path.sats"
 (* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
 (* A directory entry name is read into NAME_BYTES bytes; its length is a natural up to that. *)
 typedef EntryLength = natLte(NAME_BYTES)
-(* The subdirectories remembered while one directory is read: at most the fan-out. *)
-typedef Remembered = natLte(VAULT_SEARCH_FANOUT)
+(* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
+   counter, not a fuel budget); a larger directory is not searched past that. *)
+#define VAULT_SEARCH_ENTRIES 1000000
+(* The subdirectories remembered while one directory is read: at most one an entry. *)
+typedef Remembered = natLte(VAULT_SEARCH_ENTRIES)
 
 fn cstring(b: &Buf >> _):<!wrt> string = let
     val () = buf_terminate(b)
@@ -167,32 +170,26 @@ datatype ScanKind =
     | ScanSub
     | ScanOther
 
-(* The remembered count after one more entry: a subdirectory is kept while the fan-out has room. *)
-fn keep_subdir(
+(* The remembered count after one more entry. *)
+fn keep_subdir{c:nat | c < VAULT_SEARCH_ENTRIES}(
     kind: ScanKind,
-    count: Remembered,
+    count: int(c),
     subs: &Buf >> _,
     dir: !Buf,
     name: !BufN(NAME_BYTES),
     length: EntryLength
-):<1> Remembered =
+):<1> [k:nat | c <= k; k <= c + 1] int(k) =
     case+ kind of
-    | ScanSub() =>
-        if count < VAULT_SEARCH_FANOUT then let
+    | ScanSub() => let
             val () = remember(subs, dir, name, length)
         in
             count + 1
-        end else
-            count
+        end
     | ScanOther() => count
 
 fn hidden(name: !BufN(NAME_BYTES)):<1> bool = bufn_get(name, 0) = CHAR_DOT
 
-(* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
-   counter, not a fuel budget); a larger directory is not searched past that. *)
-macdef VAULT_SEARCH_ENTRIES = 1000000
-
-(* A directory was not listed, or not to its end: the first one's reason stays. *)
+(* A directory was not listed, or not to its end, or lies too deep: the first one's reason stays. *)
 fn search_cut(cut: &VaultSearch >> _, e: IngressError):<1> void =
     case+ cut of
     | ~VaultSearchWhole() => cut := VaultSearchCut(e)
@@ -204,21 +201,32 @@ datavtype Scanned =
     | Matched
     | Unmatched of Remembered
 
+(* The listing was read up to the limit: one more entry, and what follows it, is not searched. *)
+fn scan_ends(dp: ptr, name: !BufN(NAME_BYTES), cut: &VaultSearch >> _):<1> void =
+    case+ dir_next_entry(dp, name, NAME_BYTES) of
+    | ~DirNextEnd() => ()
+    | ~DirNextFailed(e) => search_cut(cut, e)
+    | ~DirNextSub() => search_cut(cut, IngressTooLarge())
+    | ~DirNextFile() => search_cut(cut, IngressTooLarge())
+    | ~DirNextUnknown() => search_cut(cut, IngressTooLarge())
+
 (* The entries are one loop (fnx): a directory of any size is read in the same stack. *)
-fnx scan_entries{f:nat} .<f,0>. (
+fnx scan_entries{f,c:nat | f + c <= VAULT_SEARCH_ENTRIES} .<f,0>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
     target: !Buf,
     name: !BufN(NAME_BYTES),
     subs: &Buf >> _,
-    count: Remembered,
+    count: int(c),
     found: &Buf >> _,
     cut: &VaultSearch >> _
 ):<1> Scanned =
-    if left = 0 then
+    if left = 0 then let
+        val () = scan_ends(dp, name, cut)
+    in
         Unmatched(count)
-    else
+    end else
         case+ dir_next_entry(dp, name, NAME_BYTES) of
         | ~DirNextEnd() => Unmatched(count)
         | ~DirNextFailed(e) => let
@@ -234,7 +242,7 @@ fnx scan_entries{f:nat} .<f,0>. (
             scan_met(left - 1, dp, dir, target, name, ScanOther(), subs, count, found, cut)
 
 (* The entry in name, then the left entries that may follow it. *)
-and scan_met{f:nat} .<f,1>. (
+and scan_met{f,c:nat | f + c + 1 <= VAULT_SEARCH_ENTRIES} .<f,1>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
@@ -242,7 +250,7 @@ and scan_met{f:nat} .<f,1>. (
     name: !BufN(NAME_BYTES),
     kind: ScanKind,
     subs: &Buf >> _,
-    count: Remembered,
+    count: int(c),
     found: &Buf >> _,
     cut: &VaultSearch >> _
 ):<1> Scanned = let
@@ -314,9 +322,11 @@ fun search_dir{d:nat} .<d,1>. (
     found: &Buf >> _,
     cut: &VaultSearch >> _
 ):<1> bool =
-    if depth = 0 then
+    if depth = 0 then let
+        val () = search_cut(cut, IngressTooLarge())
+    in
         false
-    else let
+    end else let
         var subs = buf_make(NAME_BYTES)
         val scanned = scan_dir(dir, target, subs, found, cut)
         val hit = search_after(depth, scanned, subs, target, found, cut)

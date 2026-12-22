@@ -220,6 +220,34 @@ def watcher_limit_is_told(exes, root):
     expect(run(exes, READER, ["watch", tree, ""]), [cut, "complete=false"])
 
 
+def many_subdirs_are_searched(exes, root):
+    """Every subdirectory of a directory is searched, however many there are: a note in the last one
+    listed is found, and a search that finds none has seen them all."""
+    vault = root / "kasa"
+    for i in range(MANY):
+        (vault / f"{i:03}").mkdir(parents=True)
+    last = [e.name for e in os.scandir(vault)][-1]
+    (vault / last / "aranan.md").write_text("bulundu")
+    expect(run(exes, READER, ["resolve", vault, "aranan"]), [f"resolved={vault}/{last}/aranan.md"])
+    expect(run(exes, READER, ["resolve", vault, "yok"]), [f"resolved={vault}/yok"])
+
+
+def deep_search_is_told(exes, root):
+    """Twelve levels below the vault are searched; a directory below them is not, and the search is
+    then cut: what it does not find may be there."""
+    vault = root / "kasa"
+    twelfth = vault.joinpath(*["d"] * 12)
+    twelfth.mkdir(parents=True)
+    (twelfth / "aranan.md").write_text("bulundu")
+    cut = TOO_LARGE.format("vault_search", "dir_listing_cut")
+    expect(run(exes, READER, ["resolve", vault, "aranan"]), [f"resolved={twelfth}/aranan.md"])
+    expect(run(exes, READER, ["resolve", vault, "yok"]), [f"resolved={vault}/yok"])
+    (twelfth / "d").mkdir()
+    (twelfth / "d" / "derin.md").write_text("bulunmaz")
+    expect(run(exes, READER, ["resolve", vault, "aranan"]), [f"resolved={twelfth}/aranan.md"])
+    expect(run(exes, READER, ["resolve", vault, "derin"]), [cut, "untold="])
+
+
 def refused_is_not_missing(exes, root):
     """A directory that is there and cannot be opened is told with the reason, logged once; one that
     is not there, or is a file, stays a missing one, with no line."""
@@ -353,7 +381,8 @@ def main():
         for case in (copy_is_undone, removal_tells_what_stays, listings_are_told,
                      link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
                      refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
-                     refused_copy_and_removal_tell, catalog_is_cut, watcher_limit_is_told):
+                     refused_copy_and_removal_tell, catalog_is_cut, watcher_limit_is_told,
+                     many_subdirs_are_searched, deep_search_is_told):
             place = root / case.__name__
             place.mkdir()
             try:

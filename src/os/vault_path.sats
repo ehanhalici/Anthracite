@@ -5,12 +5,10 @@ staload "effect/need.sats"
 
 (* Directory levels searched below the vault for a bare file name. *)
 #define VAULT_SEARCH_DEPTH 12
-(* Subdirectories remembered per directory for the next level. *)
-#define VAULT_SEARCH_FANOUT 64
 
 (* Whether the search below the vault saw every directory it met to its end: the first one that could
-   not be opened, or whose listing broke off, is the reason of a cut (what it did not tell of was not
-   searched). *)
+   not be opened, whose listing broke off or passed the entry limit, or that lies deeper than the
+   levels searched, is the reason of a cut (what it did not tell of was not searched). *)
 datavtype VaultSearch =
     | VaultSearchWhole of ()
     | VaultSearchCut of IngressError
