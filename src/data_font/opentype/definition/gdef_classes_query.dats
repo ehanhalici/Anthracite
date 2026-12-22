@@ -20,14 +20,14 @@ implement gdef_glyph_kind_of(code) =
     | 4 => GlyphComponent()
     | _ => GlyphUnclassified()
 
-implement gdef_glyph_kind_n(b, m, gid) =
+implement gdef_glyph_kind_n{n,m}(b, m, gid) =
     if m.defined then
-        gdef_glyph_kind_of(ot_classdef_value_n(b, m.classes, gid))
+        gdef_glyph_kind_of(ot_classdef_value_bound_at{n,m}(b, m.classes, gid))
     else
         GlyphUnclassified()
 
-implement gdef_mark_attachment_n(b, m, gid) =
+implement gdef_mark_attachment_n{n,m}(b, m, gid) =
     if m.attachmentDefined then
-        ot_classdef_value_n(b, m.attachment, gid)
+        ot_classdef_value_bound_at{n,m}(b, m.attachment, gid)
     else
         0

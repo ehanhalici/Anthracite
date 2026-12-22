@@ -25,37 +25,9 @@ fun valid{n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; i <= c}
     else
         valid(b, s, header, count, glyphs, i + 1)
 
-(* The one gate of a glyph array of a parse that proves its rows: the image index bounds the span. *)
+(* The image index bounds the span: its capacity states that the span is a size. *)
 implement ot_glyph_array_valid_n(b, s, header, count, glyphs) = let
     val cap = bufn_capacity(b)
 in
     valid(b, s, header, count, glyphs, 0)
-end
-
-fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    header: int(h),
-    count: int(c),
-    glyphs: OtGlyphCount
-):<1> bool = valid(b, s, header, count, glyphs, 0)
-
-(* The header and count are a parse's numbers with no bound: each is compared once here. A negative
-   count, a header outside the span or rows past it are a caller's bug (callers bound the rows
-   first): the array is reported invalid, visibly, never read. *)
-implement ot_glyph_array_valid_in{n,o,l}{h,c}(b, s, h, c, glyphs) = let
-    val cap = bufn_capacity(b)
-in
-    if h < 0 then
-        false
-    else if c < 0 then let
-        val () = println!("event=glyph_array status=rejected reason=negative_count")
-    in
-        false
-    end else if h > s.length then
-        false
-    else if c > (s.length - h) / 2 then
-        false
-    else
-        rows_in(b, s, h, c, glyphs)
 end

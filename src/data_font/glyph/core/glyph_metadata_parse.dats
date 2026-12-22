@@ -19,7 +19,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 fn marks{n,g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
-    c: GdefClassMetadata,
+    c: GdefClassMetadataOf(n),
     font: FaceId,
     glyphs: int(g)
 ):<1> GlyphMetadataBoundRead(n) =
@@ -54,7 +54,7 @@ implement glyph_metadata_parse_of(b, gdef, font, glyphs) =
     | ChildPresent() => header(b, gdef.span, font, glyphs)
     | ChildMissing() => GlyphMetadataBoundAccepted(glyph_metadata_build(
             b,
-            glyph_metadata_empty_classes(),
+            glyph_metadata_empty_classes(bufn_capacity(b)),
             GdefNoMarks(bufn_capacity(b)),
             font,
             glyphs

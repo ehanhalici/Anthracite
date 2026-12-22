@@ -99,13 +99,15 @@ in
     r
 end
 
-fun ot_classdef_value_t(
-    b: !Buf,
-    classes: OtClassInfo,
-    glyph: int
-): [r:int | r >= 0; r <= 65535] int(r) = let
+(* The class of a glyph of a definition bound to its image, ~1 when it does not bind. *)
+fun bound_class{n,m:nat | m <= n}(b: !BufN(n), len: int(m), classes: OtClassInfo, glyph: int): int =
+    case+ ot_classdef_bind(len, classes) of
+    | ~None_vt() => ~1
+    | ~Some_vt(bound) => ot_classdef_value_bound_at{n,m}(b, bound, ot_fixture_glyph(glyph))
+
+fun ot_classdef_value_t(b: !Buf, classes: OtClassInfo, glyph: int): int = let
     val () = buf_index_borrow(b)
-    val r = ot_classdef_value_n(b, classes, ot_fixture_glyph(glyph))
+    val r = bound_class(b, bufn_len(b), classes, glyph)
     val () = buf_unindex_borrow(b)
 in
     r

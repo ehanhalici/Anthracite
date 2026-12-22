@@ -11,18 +11,6 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
-fun ot_classdef_value_t(
-    b: !Buf,
-    classes: OtClassInfo,
-    glyph: int
-): [r:int | r >= 0; r <= 65535] int(r) = let
-    val () = buf_index_borrow(b)
-    val r = ot_classdef_value_n(b, classes, ot_fixture_glyph(glyph))
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 (* A bound definition reads with no comparison against the image; a descriptor outside the image or with rows
    outside its span does not bind. *)
 fun bound_with{n,m:nat | m <= n}(b: !BufN(n), len: int(m), classes: OtClassInfo, glyph: int): int =
@@ -87,17 +75,9 @@ fun compare{n:nat} .<n>. (
         errors
     else let
         val want = expected(test, gid)
-        val got = ot_classdef_value_t(b, c, gid)
         val bound = ot_classdef_bound_t(b, c, gid)
     in
-        compare(
-            n - 1,
-            b,
-            c,
-            test,
-            (gid + 1),
-            (errors + test_miss(ieq(got, want)) + test_miss(ieq(bound, got)))
-        )
+        compare(n - 1, b, c, test, (gid + 1), (errors + test_miss(ieq(bound, want))))
     end
 
 fun parsed(b: !Buf, test: ClassCase, maximum: int): Nat =

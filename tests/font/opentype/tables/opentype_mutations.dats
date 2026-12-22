@@ -99,46 +99,29 @@ fun device_errors(): Nat =
         + invalid("000A 000A 0002 0001", CheckDevice(), WORD16_MAX_VALUE)
         + invalid("000A 000A 0003 0001", CheckDevice(), WORD16_MAX_VALUE)
 
-fn array_valid_in{n:nat}(
-    b: !BufN(n),
-    span: OtSpan,
-    header: int,
-    count: int,
-    glyphs: OtGlyphCount
-): bool = let
-    val s = ot_span_lift(span)
-    val m = bufn_len(b)
-in
-    if ot_span_in(m, s) then
-        ot_glyph_array_valid_in(b, s, airlock_int(header), airlock_int(count), glyphs)
+(* The three glyph ids of a fixture, which start after its eight byte prefix (ot_fixture_span). *)
+fn array_valid_in{n:nat}(b: !BufN(n), glyphs: OtGlyphCount): bool =
+    if bufn_len(b) >= 14 then
+        ot_glyph_array_valid_n(b, @{offset = 8, length = 6}, 0, 3, glyphs)
     else
         false
-end
 
-fn ot_glyph_array_valid(
-    b: !Buf,
-    span: OtSpan,
-    header: int,
-    count: int,
-    glyphs: OtGlyphCount
-): bool = let
+fn ot_glyph_array_valid(b: !Buf, glyphs: OtGlyphCount): bool = let
     val () = buf_index_borrow(b)
-    val r = array_valid_in(b, span, header, count, glyphs)
+    val r = array_valid_in(b, glyphs)
     val () = buf_unindex_borrow(b)
 in
     r
 end
 
-(* A negative count is rejected as an invalid array (logged), a bounded array is accepted. *)
+(* Ids below the glyph count are accepted, one at the count is refused. *)
 fun glyph_array_errors(): Nat = let
     val b = ot_fixture_words("0001 0002 0003")
-    val s = ot_fixture_span(b)
-    val negative = test_miss(not(ot_glyph_array_valid(b, s, 0, ~1, 10)))
-    val inside = test_miss(ot_glyph_array_valid(b, s, 0, 3, 10))
-    val outside = test_miss(not(ot_glyph_array_valid(b, s, 0, 3, 3)))
+    val inside = test_miss(ot_glyph_array_valid(b, 10))
+    val outside = test_miss(not(ot_glyph_array_valid(b, 3)))
     val () = buf_free(b)
 in
-    (negative + (inside + outside))
+    (inside + outside)
 end
 
 implement ot_test_mutations() = let

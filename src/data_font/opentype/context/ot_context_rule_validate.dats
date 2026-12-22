@@ -64,9 +64,13 @@ fn atoms{n,m:nat | m <= n}(
     | ContextClasses() => true
     | ContextCoverages() => true
     | ContextGlyphs() =>
-        ot_glyph_array_valid_in(b, p.span, p.backAt, p.backCount, glyphs)
-            andalso ot_glyph_array_valid_in(b, p.span, p.inputAt, p.inputCount - 1, glyphs)
-            andalso ot_glyph_array_valid_in(b, p.span, p.lookAt, p.lookCount, glyphs)
+        (* A rule stores one word less than it matches; one that matches nothing is refused by the parse. *)
+        if p.inputCount = 0 then
+            false
+        else
+            ot_glyph_array_valid_n(b, p.span, p.backAt, p.backCount, glyphs)
+                andalso ot_glyph_array_valid_n(b, p.span, p.inputAt, p.inputCount - 1, glyphs)
+                andalso ot_glyph_array_valid_n(b, p.span, p.lookAt, p.lookCount, glyphs)
 
 fn checked{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),

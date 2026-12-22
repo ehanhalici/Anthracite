@@ -11,9 +11,9 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
 
-fun read{m:nat}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
+fun read{m,k:nat | k <= m}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
     b: !BufN(m),
-    c: &GdefClassMetadata,
+    c: &GdefClassMetadataOf(k),
     rows: GlyphPropertyRows(n, i)
 ):<1> GlyphPropertyRows(n, n) = let
     val+ OtFilledTable(data, count, filled) = rows
@@ -29,13 +29,13 @@ in
     end
 end
 
-implement glyph_property_rows_read(b, c, glyphs) = let
-    var cc: GdefClassMetadata = c
+implement glyph_property_rows_read{n,k}{g}(b, c, glyphs) = let
+    var cc: GdefClassMetadataOf(k) = c
 in
     read(b, cc, glyph_property_rows_make(glyphs))
 end
 
-implement glyph_metadata_build{n,m}{g}(b, c, marks, font, glyphs) = let
+implement glyph_metadata_build{n,m,k}{g}(b, c, marks, font, glyphs) = let
     val info: GlyphMetadataInfoOf(g) = @{
         font = font,
         glyphs = glyphs,

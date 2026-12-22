@@ -13,13 +13,41 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
+(* The definitions are bound to the image they were parsed from; a shorter one answers no class. *)
+fun gdef_glyph_kind_in{n,m:nat}(
+    b: !BufN(n),
+    metadata: GdefClassMetadataOf(m),
+    glyph: int
+): GdefGlyphKind = let
+    var m: GdefClassMetadataOf(m) = metadata
+    val classes = m.classes
+in
+    if classes.image <= bufn_capacity(b) then
+        gdef_glyph_kind_n(b, m, ot_fixture_glyph(glyph))
+    else
+        GlyphUnclassified()
+end
+
 fun gdef_glyph_kind_t(b: !Buf, metadata: GdefClassMetadata, glyph: int): GdefGlyphKind = let
     val () = buf_index_borrow(b)
-    var m: GdefClassMetadata = metadata
-    val r = gdef_glyph_kind_n(b, m, ot_fixture_glyph(glyph))
+    val r = gdef_glyph_kind_in(b, metadata, glyph)
     val () = buf_unindex_borrow(b)
 in
     r
+end
+
+fun gdef_mark_attachment_in{n,m:nat}(
+    b: !BufN(n),
+    metadata: GdefClassMetadataOf(m),
+    glyph: int
+): [r:int | r >= 0; r <= 65535] int(r) = let
+    var m: GdefClassMetadataOf(m) = metadata
+    val classes = m.classes
+in
+    if classes.image <= bufn_capacity(b) then
+        gdef_mark_attachment_n(b, m, ot_fixture_glyph(glyph))
+    else
+        0
 end
 
 fun gdef_mark_attachment_t(
@@ -28,8 +56,7 @@ fun gdef_mark_attachment_t(
     glyph: int
 ): [r:int | r >= 0; r <= 65535] int(r) = let
     val () = buf_index_borrow(b)
-    var m: GdefClassMetadata = metadata
-    val r = gdef_mark_attachment_n(b, m, ot_fixture_glyph(glyph))
+    val r = gdef_mark_attachment_in(b, metadata, glyph)
     val () = buf_unindex_borrow(b)
 in
     r

@@ -15,15 +15,16 @@ fun glyph_property_rows_get{n,i:nat | i < n}(
     index: int(i)
 ):<> GlyphProperty
 fun glyph_property_rows_dispose{n,i:nat}(rows: GlyphPropertyRows(n, i)):<1> void
-fun glyph_property_rows_read{n:nat}{g:nat | g <= 65535}(
+fun glyph_property_rows_read{n,k:nat | k <= n}{g:nat | g <= 65535}(
     b: !BufN(n),
-    classes: GdefClassMetadata,
+    classes: GdefClassMetadataOf(k),
     glyphs: int(g)
 ):<1> GlyphPropertyRows(g, g)
-fun glyph_metadata_empty_classes():<> GdefClassMetadata
-fun glyph_metadata_build{n,m:nat}{g:nat | g <= 65535}(
+(* The classes of a font without GDEF, vacant over an image of n bytes. *)
+fun glyph_metadata_empty_classes{n:nat}(image: int(n)):<> GdefClassMetadataOf(n)
+fun glyph_metadata_build{n,m,k:nat | k <= n}{g:nat | g <= 65535}(
     b: !BufN(n),
-    classes: GdefClassMetadata,
+    classes: GdefClassMetadataOf(k),
     marks: GdefMarkSetsOf(m),
     font: FaceId,
     glyphs: int(g)

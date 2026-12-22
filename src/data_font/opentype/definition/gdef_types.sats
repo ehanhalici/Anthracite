@@ -44,16 +44,22 @@ datavtype GdefHeaderReadOf(n:int) =
       GdefHeaderAcceptedOf(n) of GdefHeaderInfoOf(n)
     | GdefHeaderRejectedOf(n) of OtError
 
-typedef GdefClassMetadata = @{
-    classes = OtClassInfo,
-    attachment = OtClassInfo,
+(* The two class definitions bound to the image of n bytes GDEF is parsed from (a font defines neither, one
+   or both; the one it does not define is vacant), so the class of a glyph is a proven read. *)
+typedef GdefClassMetadataOf(n:int) = @{
+    classes = OtClassDefBoundOf(n),
+    attachment = OtClassDefBoundOf(n),
     defined = bool,
     attachmentDefined = bool
 }
 
-datavtype GdefClassRead =
-      GdefClassAccepted of GdefClassMetadata
-    | GdefClassRejected of OtError
+typedef GdefClassMetadata = [n:nat] GdefClassMetadataOf(n)
+
+datavtype GdefClassReadOf(n:int) =
+      GdefClassAccepted(n) of GdefClassMetadataOf(n)
+    | GdefClassRejected(n) of OtError
+
+vtypedef GdefClassRead = [n:nat] GdefClassReadOf(n)
 
 (* Mark-set descriptors bound to the first m bytes of the image once, at ingestion: one bound coverage per
    set, so a query of a set is a proven read. The table is absent (NoMarks), present with no set

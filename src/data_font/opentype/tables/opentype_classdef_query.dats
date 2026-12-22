@@ -81,45 +81,6 @@ implement ot_classdef_vacant{m}(image) =
         maximum = 0
     }
 
-(* The unbound faces take a stored descriptor whose span is plain numbers: the gate lifts it once
-   and tests it against the image (the counts are uint16 values by their type). A validated table of this image always passes; one that does not is
-   logged and answered as class 0, never a read outside its rows. *)
-fn unbound():<1> natLte(65535) = let
-    val () = println!("event=classdef status=rejected reason=descriptor_outside_image")
-in
-    0
-end
-
-fn value_rows{n,o,l,k,f:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535; f <= 65535}{g:int}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    encoding: OtEncoding,
-    k: int(k),
-    first: int(f),
-    gid: int(g)
-):<1> natLte(65535) =
-    case+ encoding of
-    | OtList() =>
-        if 6 + 2 * k <= s.length then
-            list_value(b, s, 6, k, first, gid)
-        else
-            unbound()
-    | OtRanges() =>
-        if 4 + 6 * k <= s.length then
-            range_value(b, s, 4, k, gid, 0, k)
-        else
-            unbound()
-
-implement ot_classdef_value_n(b, c, gid) = let
-    val s = ot_span_lift(c.span)
-    val m = bufn_len(b)
-in
-    if ot_span_in(m, s) then
-        value_rows(b, s, c.encoding, c.count, c.first, gid)
-    else
-        unbound()
-end
-
 fun bind_rows
     {m:nat}
     {o,l,k,f,x:nat | o + l <= m; o + l <= SZ_MAX; k <= 65535; f <= 65535; x <= 65535}
