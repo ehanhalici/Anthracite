@@ -97,7 +97,7 @@ in
     case+ old of
     | ~VisualPlanEmpty() => None_vt()
     | ~VisualPlanOwned(saved, layout, bytes) =>
-        if ieq(saved, row) then
+        if saved = row then
             Some_vt(layout)
         else let
             val () = font_span_dispose(layout)
@@ -210,7 +210,7 @@ end
 fn slot_holds(slot: !VisualPlanSlot, row: RowIndex):<1> bool =
     case+ slot of
     | VisualPlanEmpty() => false
-    | VisualPlanOwned(saved, layout, charge) => ieq(saved, row)
+    | VisualPlanOwned(saved, layout, charge) => saved = row
 
 (* The row index of the plan a slot holds: ~1 for an empty slot. *)
 fn slot_index(slot: !VisualPlanSlot):<1> [r:int | ~1 <= r; r < VISUAL_ROW_INDEX_BOUND_S] int(r) =

@@ -7,16 +7,15 @@ fun selftest_word_select_at():<1> CheckPassed = let
         | ~StrlenTooLong() => ()
     )
     val ok1 = doc_select_word_at(dw, 2)
-    val r1 = ok1 andalso ieq(doc_anchor(dw), 0) andalso ieq(doc_caret(dw), 5)
+    val r1 = ok1 andalso doc_anchor(dw) = 0 andalso doc_caret(dw) = 5
     val ok2 = doc_select_word_at(dw, 5)
-    val r2 = ok2 andalso ieq(doc_anchor(dw), 0) andalso ieq(doc_caret(dw), 5)
+    val r2 = ok2 andalso doc_anchor(dw) = 0 andalso doc_caret(dw) = 5
     val ok3 = doc_select_word_at(dw, 10)
-    val r3 = ok3 andalso ieq(doc_anchor(dw), 8) andalso ieq(doc_caret(dw), 13)
+    val r3 = ok3 andalso doc_anchor(dw) = 8 andalso doc_caret(dw) = 13
     val line2 = doc_line_start(dw, 2)
     val igne_st = arith_add(line2, 5)
     val ok4 = doc_select_word_at(dw, arith_add(igne_st, 2))
-    val r4 =
-        ok4 andalso ieq(doc_anchor(dw), igne_st) andalso ieq(doc_caret(dw), arith_add(igne_st, 5))
+    val r4 = ok4 andalso doc_anchor(dw) = igne_st andalso doc_caret(dw) = arith_add(igne_st, 5)
     val ok_sp = doc_select_word_at(dw, 6)
     val ok_empty = doc_select_word_at(dw, 14)
     val () = doc_free(dw)
@@ -44,7 +43,7 @@ implement doc_selftest() = let
             andalso history_passed(history)
             andalso delete_passed(delete)
             andalso folding_passed(folding)
-            andalso ieq(w_ok, 1)
+            andalso w_ok = 1
         then
             1
         else
@@ -92,7 +91,7 @@ fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: DocLineCount):<1> void = let
     val st = doc_line_start(d, line)
     val step = doc_line_extent(d, line)
     val ni = line_node_foldable(d, line)
-    val is_f = (if ige(ni, 0) then 1 else 0): CheckPassed
+    val is_f = (if ni >= 0 then 1 else 0): CheckPassed
     val fend = (if ni >= 0 then doc_node_fold_end_at(d, ni) else 0): DocPos
 in
     println!("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)

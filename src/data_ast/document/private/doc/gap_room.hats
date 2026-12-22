@@ -298,7 +298,7 @@ fun find_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
 ):<1> [r:nat | r <= nl] int(r) =
     if cur >= n then
         n
-    else if ile(doc_line_start(d, cur), at) then
+    else if doc_line_start(d, cur) <= at then
         find_keep_lines(d, at, arith_add(cur, 1), n)
     else
         cur
@@ -312,7 +312,7 @@ fun find_tail_line{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>.
 ):<1> [r:nat | c <= r; r <= nl] int(r) =
     if cur >= n then
         n
-    else if ile(doc_line_start(d, cur), max_del) then
+    else if doc_line_start(d, cur) <= max_del then
         find_tail_line(d, max_del, arith_add(cur, 1), n)
     else
         cur

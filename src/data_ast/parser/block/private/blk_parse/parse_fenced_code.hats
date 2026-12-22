@@ -1,12 +1,12 @@
 (* The node flags of a fenced code block: the tilde fence bit and its state. *)
 fun fence_flags_closed(ch: DocByte):<1> NodeFlags =
-    if ieq(ch, CHAR_TILDE) then
+    if ch = CHAR_TILDE then
         FL_TILDE + FL_CLOSED
     else
         FL_CLOSED
 
 fun fence_flags_error(ch: DocByte):<1> NodeFlags =
-    if ieq(ch, CHAR_TILDE) then
+    if ch = CHAR_TILDE then
         FL_TILDE + FL_ERROR
     else
         FL_ERROR
@@ -75,7 +75,7 @@ fun quote_nests{n,t,p,e,dp:nat | p < e; e <= t}(
 ):<1> [b:bool | ~b || dp < BLOCK_DEPTH_MAX] bool(b) =
     if depth >= MAX_BLOCK_DEPTH then
         false
-    else if ieq(doc_byte_at(d, p), CHAR_GT) then
+    else if doc_byte_at(d, p) = CHAR_GT then
         true
     else
         false
@@ -156,7 +156,7 @@ fun parse_callout_name_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p
     if p < e then let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_RBRACKET) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then
+        if b = CHAR_RBRACKET orelse b = CHAR_SPACE orelse b = CHAR_TAB then
             p
         else
             parse_callout_name_at(d, p + 1, e)
@@ -174,7 +174,7 @@ fun is_callout_head{n,t,p,e:nat | p + 4 <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-):<1> bool = ieq(doc_byte_at(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_at(d, p + 1), CHAR_EXCL)
+):<1> bool = doc_byte_at(d, p) = CHAR_LBRACKET andalso doc_byte_at(d, p + 1) = CHAR_EXCL
 
 (* After the type name: "]" with a fold marker "-" (2) / "+" (1) / none (0): the fold code. *)
 fun callout_fold_code{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
@@ -184,7 +184,7 @@ fun callout_fold_code{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> [c:nat | c <= 2] int(c) =
     if type_en >= le then
         0
-    else if ine(doc_byte_at(d, type_en), CHAR_RBRACKET) then
+    else if doc_byte_at(d, type_en) <> CHAR_RBRACKET then
         0
     else let
         val next_i = type_en + 1
@@ -192,9 +192,9 @@ fun callout_fold_code{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
         if next_i < le then let
             val b = doc_byte_at(d, next_i)
         in
-            if ieq(b, CHAR_MINUS) then
+            if b = CHAR_MINUS then
                 2
-            else if ieq(b, CHAR_PLUS) then
+            else if b = CHAR_PLUS then
                 1
             else
                 0
@@ -210,15 +210,15 @@ fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> [m:nat | te <= m; m <= e] int(m) =
     if type_en >= le then
         type_en
-    else if ieq(doc_byte_at(d, type_en), CHAR_RBRACKET) then let
+    else if doc_byte_at(d, type_en) = CHAR_RBRACKET then let
         val next_i = type_en + 1
     in
         if next_i < le then let
             val b = doc_byte_at(d, next_i)
         in
-            if ieq(b, CHAR_MINUS) then
+            if b = CHAR_MINUS then
                 type_en + 2
-            else if ieq(b, CHAR_PLUS) then
+            else if b = CHAR_PLUS then
                 type_en + 2
             else
                 next_i
@@ -282,7 +282,7 @@ fun quote_content_at{n,t,s,f,k:nat | s <= f; f <= t; t <= DOC_TEXT_MAX} .<k>. (
     in
         if position >= finish then
             None_vt()
-        else if ieq(doc_byte_at(d, position), CHAR_GT) then
+        else if doc_byte_at(d, position) = CHAR_GT then
             quote_content_at(d, skip_byte(d, position + 1, finish, CHAR_SPACE), finish, level - 1)
         else
             None_vt()
@@ -318,7 +318,7 @@ fun marker_content{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> Option_vt([c:nat | p + 1 <= c; c <= e] int(c)) =
     if p >= le then
         None_vt()
-    else if ieq(doc_byte_at(d, p), CHAR_GT) then
+    else if doc_byte_at(d, p) = CHAR_GT then
         Some_vt(skip_byte(d, p + 1, le, CHAR_SPACE))
     else
         None_vt()
@@ -480,9 +480,9 @@ fun task_box_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> Option_vt([q:int | q == p + 4; q <= e] int(q)) =
     if p + 3 >= le then
         None_vt()
-    else if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
-        andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET)
-        andalso ieq(doc_byte_at(d, p + 3), CHAR_SPACE)
+    else if doc_byte_at(d, p) = CHAR_LBRACKET
+        andalso doc_byte_at(d, p + 2) = CHAR_RBRACKET
+        andalso doc_byte_at(d, p + 3) = CHAR_SPACE
     then
         Some_vt(p + 4)
     else
@@ -589,7 +589,7 @@ in
         None_vt()
     else if q + 1 >= le then
         None_vt()
-    else if (ieq(doc_byte_at(d, q), CHAR_DOT) orelse ieq(doc_byte_at(d, q), CHAR_RPAREN))
+    else if (doc_byte_at(d, q) = CHAR_DOT orelse doc_byte_at(d, q) = CHAR_RPAREN)
         andalso is_space_tab(doc_byte_at(d, q + 1))
     then
         Some_vt(n + 2)
@@ -612,7 +612,7 @@ fun cell_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     e: int(e)
 ):<1> [q:nat | p <= q; q <= e] int(q) =
     if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_PIPE) then
+        if doc_byte_at(d, p) = CHAR_PIPE then
             p
         else
             cell_end_at(d, p + 1, e)
@@ -634,7 +634,7 @@ fun parse_table_cells_at
 ):<1> #[n1:nat | n0 <= n1] void =
     if p >= le then
         ()
-    else if ieq(doc_byte_at(d, p), CHAR_PIPE) then let
+    else if doc_byte_at(d, p) = CHAR_PIPE then let
         val m = doc_node_add(d, KMark, p, p + 1, row, prev, 0, 0)
         val cell_st = p + 1
         val cell_en = cell_end_at(d, cell_st, le)

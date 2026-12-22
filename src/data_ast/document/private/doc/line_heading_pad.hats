@@ -254,7 +254,7 @@ fun doc_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), opk: EditOp):<1> void = let
     val lo = get_last_op(d)
     val tc = get_typing_cnt(d)
 in
-    if is_op(opk, OpChar) andalso is_op(lo, OpChar) andalso ilt(tc, 8) then
+    if is_op(opk, OpChar) andalso is_op(lo, OpChar) andalso tc < 8 then
         set_typing_cnt(d, typing_cnt_next(tc))
     else let
         val () = push_undo_current(d)

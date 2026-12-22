@@ -194,7 +194,7 @@ fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat | a <= t}{nl:pos | nl <= DO
     val deleted = arith_sub(tail, keep)
 in
     if deleted = 0 andalso added = 0 then (
-        if ine(delta, 0) then
+        if delta <> 0 then
             shift_lines_inplace(d, tail, old_n, delta)
         else
             ()

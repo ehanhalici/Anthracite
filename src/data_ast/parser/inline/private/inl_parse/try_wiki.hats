@@ -100,7 +100,7 @@ fun parse_delim2{n0,t,p,en,dp:nat | p + 2 <= en; en <= t; dp < INLINE_DEPTH_MAX;
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 2)
 in
-    if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
+    if ch = CHAR_UNDERSCORE andalso word_before(d, p) then
         None_vt()
     else
         case+ find_closer_pair_at(d, inner_st, en, ch) of
@@ -143,7 +143,7 @@ fun parse_delim1{n0,t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <=
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 1)
 in
-    if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
+    if ch = CHAR_UNDERSCORE andalso word_before(d, p) then
         None_vt()
     else
         case+ find_closer_at(d, inner_st, en, ch) of
@@ -409,12 +409,12 @@ fun link_after_label
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val next = doc_byte_at(d, pos_add(r_b, en, 1))
 in
-    if ieq(next, CHAR_LPAREN) then (
+    if next = CHAR_LPAREN then (
         case+ find_char_at(d, pos_add(r_b, en, 2), en, 41) of
         | ~Some_vt(r_p) =>
             link_closed(d, parent, last_sib, p, txt_st, depth, open, l_st, r_b, r_p, en)
         | ~None_vt() => link_unclosed(d, parent, last_sib, p, en, txt_st, l_st, r_b, depth, open)
-    ) else if ieq(next, CHAR_LBRACKET) then (
+    ) else if next = CHAR_LBRACKET then (
         case+ open of
         | LinkOpenText() => (
                 case+ link_url_ref(d, parent, last_sib, p, en, txt_st, depth, l_st, r_b) of

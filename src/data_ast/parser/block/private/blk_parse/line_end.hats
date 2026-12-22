@@ -15,11 +15,11 @@ fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
 ):<1> [le:nat | ls <= le; le <= t] int(le) =
     if p >= e then
         p
-    else if not(ieq(doc_byte_at(d, p), CHAR_LF)) then
+    else if not(doc_byte_at(d, p) = CHAR_LF) then
         line_end_at(d, ls, p + 1, e)
     else if p <= ls then
         p
-    else if ieq(doc_byte_at(d, p - 1), CHAR_CR) then
+    else if doc_byte_at(d, p - 1) = CHAR_CR then
         p - 1
     else
         p
@@ -33,7 +33,7 @@ fun line_next_at{n,t,p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     e: int(t)
 ):<1> [q:nat | p <= q; q <= t] int(q) =
     if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_LF) then
+        if doc_byte_at(d, p) = CHAR_LF then
             p + 1
         else
             line_next_at(d, p + 1, e)
@@ -46,7 +46,7 @@ fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
     p: int(p),
     e: int(t)
 ):<1> [q:nat | p < q; q <= t] int(q) =
-    if ieq(doc_byte_at(d, p), CHAR_LF) then
+    if doc_byte_at(d, p) = CHAR_LF then
         p + 1
     else
         line_next_at(d, p + 1, e)
@@ -73,9 +73,9 @@ fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}{c:nat | c <=
     if p < e then let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_SPACE) then
+        if b = CHAR_SPACE then
             indent_cols_at(d, p + 1, e, space_col(c), cols)
-        else if ieq(b, CHAR_TAB) then
+        else if b = CHAR_TAB then
             indent_cols_at(d, p + 1, e, INDENT_COLS_CAP, cols)
         else
             (cols := c; p)
@@ -92,7 +92,7 @@ fun is_blank_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     if p < e then let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then
+        if b = CHAR_SPACE orelse b = CHAR_TAB then
             is_blank_at(d, p + 1, e)
         else
             false
@@ -136,7 +136,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
 ):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
-    else if ieq(doc_byte_at(d, p), ch) then
+    else if doc_byte_at(d, p) = ch then
         run_end_at(d, p + 1, e, ch)
     else
         p
@@ -163,7 +163,7 @@ fun skip_byte{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> [q:nat | i <= q; q <= e] int(q) =
     if i >= e then
         i
-    else if ieq(doc_byte_at(d, i), ch) then
+    else if doc_byte_at(d, i) = ch then
         i + 1
     else
         i
@@ -222,7 +222,7 @@ fun find_close_fence_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
         val p = indent_cols(d, cur, le, cols)
         val run = count_char(d, p, le, ch)
     in
-        if ile(cols, 3) andalso ige(run, flen) andalso is_blank(d, p + run, le) then
+        if cols <= 3 andalso run >= flen andalso is_blank(d, p + run, le) then
             Some_vt(@(cur, le))
         else
             find_close_fence_at(d, nxt, len, ch, flen)

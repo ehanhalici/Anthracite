@@ -50,9 +50,9 @@ end
    past its length, so byte 0 exists). *)
 fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: Sz):<1> void =
     if n = 1 then let
-        val b = c_str_byte(buf_cstr(src), 0)
+        val b = cstr_byte(buf_cstr(src), 0)
     in
-        if ieq(b, 32) orelse ieq(b, 10) then
+        if b = 32 orelse b = 10 then
             doc_record(d, OpBreak)
         else
             doc_record(d, OpChar)

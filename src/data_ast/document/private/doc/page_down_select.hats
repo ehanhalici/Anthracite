@@ -70,7 +70,7 @@ fun fold_closed_callouts{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     else let
         prval () = doc_bounds(d)
         val () =
-            if is_kind(doc_node_kind_at(d, i), KCallout) andalso ieq(doc_node_aux_at(d, i), 2) then
+            if is_kind(doc_node_kind_at(d, i), KCallout) andalso doc_node_aux_at(d, i) = 2 then
                 fold_add(d, doc_line_start(d, doc_line_of(d, doc_node_start_at(d, i))))
             else
                 ()
@@ -183,14 +183,14 @@ end
 
 fun is_markdown_sized(path: string, plen: Sz):<1> bool =
     if plen >= 3
-        andalso c_str_byte(path, arith_sub(plen, 3)) = 46
-        andalso (c_str_byte(path, arith_sub(plen, 2)) = 109
-            orelse c_str_byte(path, arith_sub(plen, 2)) = 77)
-        andalso (c_str_byte(path, arith_sub(plen, 1)) = 100
-            orelse c_str_byte(path, arith_sub(plen, 1)) = 68)
+        andalso cstr_byte(path, arith_sub(plen, 3)) = 46
+        andalso (cstr_byte(path, arith_sub(plen, 2)) = 109
+            orelse cstr_byte(path, arith_sub(plen, 2)) = 77)
+        andalso (cstr_byte(path, arith_sub(plen, 1)) = 100
+            orelse cstr_byte(path, arith_sub(plen, 1)) = 68)
     then
         true
-    else if plen >= 9 andalso c_str_byte(path, arith_sub(plen, 9)) = 46 then
+    else if plen >= 9 andalso cstr_byte(path, arith_sub(plen, 9)) = 46 then
         true
     else
         false
@@ -207,7 +207,7 @@ in
     if l >= 0 then let
         val measured = utf8_measure(b, l)
     in
-        if ieq(measured.errors, 0) then
+        if measured.errors = 0 then
             NoteAdmitted(NoteText(b))
         else let
             val () = buf_free(b)

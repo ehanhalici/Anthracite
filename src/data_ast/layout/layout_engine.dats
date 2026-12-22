@@ -295,7 +295,7 @@ fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
         false
     else if doc_node_start_at(d, i) >= en then
         false
-    else if anth_iand(doc_node_flags_at(d, i), FL_LINE_HIDDEN) != 0 then
+    else if anth_bit(doc_node_flags_at(d, i), FL_LINE_HIDDEN) != 0 then
         true
     else let
         prval () = doc_bounds(d)

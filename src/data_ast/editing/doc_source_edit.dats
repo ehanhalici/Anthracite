@@ -82,7 +82,7 @@ fn boundaries{nD1,tD1:nat}(
     val line = doc_line_of(d, at)
     val q = line_query(f, d, line, at, scratch)
 in
-    if not(q.0 andalso ieq(at, doc_line_start(d, line))) then
+    if not(q.0 andalso at = doc_line_start(d, line)) then
         q
     else if line > 0 then let
         val prev = line_query(f, d, line - 1, at, scratch)
@@ -103,14 +103,14 @@ fn erase_range(d: &Doc >> Doc, direction: EraseDirection, lo: Edges, hi: Edges):
     val c = doc_caret(d)
     val a = doc_anchor(d)
     val start =
-        if ine(c, a) orelse ine(lo.lower, lo.upper) then
+        if c <> a orelse lo.lower <> lo.upper then
             lo.lower
         else
             case+ direction of
             | EraseBefore() => lo.previous
             | EraseAfter() => lo.lower
     val stop =
-        if ine(c, a) orelse ine(hi.lower, hi.upper) then
+        if c <> a orelse hi.lower <> hi.upper then
             hi.upper
         else
             case+ direction of
@@ -158,12 +158,12 @@ in
     | SourceLeft() => let
             val b = boundaries(f, d, min(c, a), scratch)
         in
-            move_caret(d, b, if ine(c, a) then b.1.lower else b.1.previous)
+            move_caret(d, b, if c <> a then b.1.lower else b.1.previous)
         end
     | SourceRight() => let
             val b = boundaries(f, d, max(c, a), scratch)
         in
-            move_caret(d, b, if ine(c, a) then b.1.upper else b.1.next)
+            move_caret(d, b, if c <> a then b.1.upper else b.1.next)
         end
     | SourceSelectLeft() => let
             val b = boundaries(f, d, c, scratch)

@@ -48,7 +48,7 @@ fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: DocCounter):<!ntm> DocCounter =
 fn hist_len(h: !Hist):<!ntm> DocCounter = hist_len_n(h, 0)
 
 fun hist_trim(h: Hist):<1> Hist =
-    case+ ige(hist_len(h), 35) of
+    case+ (hist_len(h) >= 35) of
     | true => hist_drop_oldest(h)
     | false => h
 
@@ -63,7 +63,7 @@ fn op_code(k: EditOp):<> [c:nat | c <= 2] int(c) =
     | OpChar() => 1
     | OpBreak() => 2
 
-fun is_op(a: EditOp, b: EditOp):<1> bool = ieq(op_code(a), op_code(b))
+fun is_op(a: EditOp, b: EditOp):<1> bool = op_code(a) = op_code(b)
 
 (* A version of the document (~1: none). *)
 typedef VersionMark = [v:int | ~1 <= v; v <= SZ_MAX] int(v)
@@ -324,7 +324,7 @@ fun d_fold_stamp{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void =
 fun d_fold_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     case+ d of
     | @DOC(s) => let
-            val current = ieq(s.fold_ver, s.ver)
+            val current = s.fold_ver = s.ver
         in
             fold@(d);
             current
@@ -353,7 +353,7 @@ fun folds_has_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     off: DocPos
 ):<1> bool =
     if 4 * i + 4 <= m then (
-        if ieq(bufn_get32(b, i), off) then
+        if bufn_get32(b, i) = off then
             true
         else
             folds_has_at(b, m, i + 1, off)
@@ -368,7 +368,7 @@ fun folds_find_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     off: DocPos
 ):<1> [r:int | r >= ~1; r < 0 || 4 * r + 4 <= m] int(r) =
     if 4 * i + 4 <= m then (
-        if ieq(bufn_get32(b, i), off) then
+        if bufn_get32(b, i) = off then
             i
         else
             folds_find_at(b, m, i + 1, off)

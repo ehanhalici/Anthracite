@@ -35,11 +35,11 @@ fun parse_body_row{n0,t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
 ):<1> #[n1:nat | n0 <= n1] NodeRefOf(n1) = parse_row_flagged(d, parent, prev, ls, le, 0)
 
 fun is_delim_char(b: DocByte):<1> bool =
-    ieq(b, CHAR_MINUS)
-        orelse ieq(b, CHAR_COLON)
-        orelse ieq(b, CHAR_PIPE)
-        orelse ieq(b, CHAR_SPACE)
-        orelse ieq(b, CHAR_TAB)
+    b = CHAR_MINUS
+        orelse b = CHAR_COLON
+        orelse b = CHAR_PIPE
+        orelse b = CHAR_SPACE
+        orelse b = CHAR_TAB
 
 fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
@@ -61,7 +61,7 @@ fun has_byte_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     c: DocByte
 ):<1> bool =
     if p < e then (
-        if ieq(doc_byte_at(d, p), c) then
+        if doc_byte_at(d, p) = c then
             true
         else
             has_byte_at(d, p + 1, e, c)
@@ -107,7 +107,7 @@ fun try_heading
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if ine(b, CHAR_HASH) then
+    if b <> CHAR_HASH then
         None_vt()
     else let
         val hashes = count_char(d, p, le, 35)
@@ -134,12 +134,12 @@ fun try_fence
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if not(ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE)) then
+    if not(b = CHAR_BACKTICK orelse b = CHAR_TILDE) then
         None_vt()
     else let
         val fence_n = count_char(d, p, le, b)
     in
-        if ige(fence_n, 3) then
+        if fence_n >= 3 then
             Some_vt(parse_fenced_code(d, cur, le, p, b, fence_n, nxt, len))
         else
             None_vt()
@@ -156,7 +156,7 @@ fun try_quote_callout
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_GT) then let
+    if b = CHAR_GT then let
         val c_st = skip_byte(d, p + 1, le, CHAR_SPACE)
     in
         if c_st + 3 < le then (
@@ -170,7 +170,7 @@ fun try_quote_callout
         None_vt()
 
 fun is_ul_bullet_byte(b: DocByte):<1> bool =
-    ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_PLUS)
+    b = CHAR_MINUS orelse b = CHAR_STAR orelse b = CHAR_PLUS
 
 (* A table: this line, a delimiter line (at nxt) and, when there is one, a body
    line. The table ends after the last line it took: that line starts at or
@@ -260,14 +260,14 @@ fun try_list_or_table
         case+ ordered_marker_width(d, p, le) of
         | ~Some_vt(mw) => (parse_list_line(d, cur, le, p, KOl, mw); Some_vt(nxt))
         | ~None_vt() => None_vt()
-    ) else if ine(b, CHAR_PIPE) then
+    ) else if b <> CHAR_PIPE then
         None_vt()
     else if nxt >= len then
         None_vt()
     else let
         val l2_le = line_end(d, nxt)
     in
-        if igt(l2_le, 0) andalso is_table_delim_line(d, nxt, l2_le) then
+        if is_table_delim_line(d, nxt, l2_le) then
             Some_vt(table_block_end(d, cur, le, nxt, len, l2_le))
         else
             None_vt()
@@ -286,8 +286,8 @@ fun try_hr
     val run = count_char(d, p, le, b)
     val rest_blank = is_blank(d, p + run, le)
 in
-    if (ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_UNDERSCORE))
-        andalso ige(run, 3)
+    if (b = CHAR_MINUS orelse b = CHAR_STAR orelse b = CHAR_UNDERSCORE)
+        andalso run >= 3
         andalso rest_blank
     then
         (parse_hr(d, cur, le); Some_vt(nxt))
@@ -339,8 +339,8 @@ fun try_frontmatter
     nxt: int(nxt),
     len: int(t)
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if ieq(cur, 0)
-        andalso ige(le, 3)
+    if cur = 0
+        andalso le >= 3
         andalso is_byte_in(d, 0, le, CHAR_MINUS)
         andalso is_byte_in(d, 1, le, CHAR_MINUS)
         andalso is_byte_in(d, 2, le, CHAR_MINUS)
@@ -363,7 +363,7 @@ fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>.
     e: int(e)
 ):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if p + 1 < e then (
-        if ieq(doc_byte_at(d, p), CHAR_RBRACKET) andalso ieq(doc_byte_at(d, p + 1), CHAR_COLON) then
+        if doc_byte_at(d, p) = CHAR_RBRACKET andalso doc_byte_at(d, p + 1) = CHAR_COLON then
             Some_vt(p)
         else
             find_fndef_colon_at(d, p + 1, e)
@@ -433,11 +433,11 @@ fun try_fndef
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if ine(b, CHAR_LBRACKET) then
+    if b <> CHAR_LBRACKET then
         None_vt()
     else if p + 1 >= le then
         None_vt()
-    else if ieq(doc_byte_at(d, p + 1), CHAR_CARET) then
+    else if doc_byte_at(d, p + 1) = CHAR_CARET then
         try_fndef_at(d, cur, le, nxt, p)
     else
         None_vt()
@@ -470,9 +470,9 @@ fun setext_level{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
         val run = count_char(d, p, le, b)
     in
         if is_blank(d, p + run, le) then (
-            if ieq(b, CHAR_EQUAL) then
+            if b = CHAR_EQUAL then
                 1
-            else if ieq(b, CHAR_MINUS) andalso ige(run, 2) then
+            else if b = CHAR_MINUS andalso run >= 2 then
                 2
             else
                 0
@@ -557,7 +557,7 @@ fun try_block_id
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if ine(b, CHAR_CARET) then
+    if b <> CHAR_CARET then
         None_vt()
     else let
         val q = id_end_at(d, p + 1, le)
@@ -596,9 +596,9 @@ fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
 ):<1> [b:bool | ~b || p + 2 <= e] bool(b) =
     if e < p + 2 then
         false
-    else if ine(doc_byte_at(d, e - 2), ch) then
+    else if doc_byte_at(d, e - 2) <> ch then
         false
-    else if ieq(doc_byte_at(d, e - 1), ch) then
+    else if doc_byte_at(d, e - 1) = ch then
         true
     else
         false
@@ -661,7 +661,7 @@ typedef MarkerLook = @{
 
 (* "%%" is a comment, hidden in the reading view; "$$" is a formula. *)
 fun marker_look(ch: DocByte):<1> MarkerLook =
-    if ieq(ch, CHAR_PERCENT) then
+    if ch = CHAR_PERCENT then
         @{
             kind = KDirective,
             node = FL_READ_HIDDEN,
@@ -685,9 +685,9 @@ fun marker_block
     p: int(p),
     ch: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) = let
-    val is_comment = ieq(ch, CHAR_PERCENT)
+    val is_comment = ch = CHAR_PERCENT
     val open_end = trimmed_end_at(d, p + 2, le)
-    val alone = ieq(open_end, p + 2)
+    val alone = open_end = p + 2
     val look = marker_look(ch)
 in
     (* text after the opening pair: not a comment block, and not a formula closed on its line *)
@@ -726,11 +726,11 @@ fun try_marker_block
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(blk_end(cur, t)) =
-    if not(ieq(b, CHAR_PERCENT) orelse ieq(b, CHAR_DOLLAR)) then
+    if not(b = CHAR_PERCENT orelse b = CHAR_DOLLAR) then
         None_vt()
     else if p + 2 > le then
         None_vt()
-    else if ieq(doc_byte_at(d, p + 1), b) then
+    else if doc_byte_at(d, p + 1) = b then
         marker_block(d, cur, le, nxt, len, p, b)
     else
         None_vt()
@@ -812,7 +812,7 @@ fun dispatch_line
     p: int(p),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] blk_end(cur, t) =
-    if ieq(cur, 0) then (
+    if cur = 0 then (
         case+ try_frontmatter(d, cur, le, nxt, len) of
         | ~Some_vt(q) => q
         | ~None_vt() => dispatch_heading(d, cur, le, nxt, len, p, b)

@@ -100,7 +100,7 @@ fun visual_current{b:bool}(slot: !option_vt(VisualRows, b), version: DocCounter)
     | Some_vt(rows) => let
             val+ VisualRows(t, m, l, data, n, k, plans) = rows
         in
-            ieq(k.version, version)
+            k.version = version
         end
 
 implement doc_visual_active(d) =
@@ -140,7 +140,7 @@ fun visual_count{b:bool}(
     | Some_vt(rows) => let
             val+ VisualRows(t, m, l, data, n, k, plans) = rows
         in
-            if ieq(k.version, version) then (
+            if k.version = version then (
                 case+ visual_rows_line_pending(rows, line) of
                 | LineSettled() => let
                         val @{found = ok, at = count} = visual_rows_count(rows, line)

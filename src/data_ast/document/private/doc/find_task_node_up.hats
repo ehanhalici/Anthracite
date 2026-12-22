@@ -100,8 +100,8 @@ in
         ~1
     else if p >= en then
         ~1
-    else if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
-        andalso ieq(doc_byte_at(d, arith_add(p, 2)), CHAR_RBRACKET)
+    else if doc_byte_at(d, p) = CHAR_LBRACKET
+        andalso doc_byte_at(d, arith_add(p, 2)) = CHAR_RBRACKET
     then
         arith_add(p, 1)
     else
@@ -190,9 +190,9 @@ fun has_kind_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
         val kc = kind_code(k)
         val kic = kind_code(ki)
         val hit = (
-            if ieq(kc, kic) then
+            if kc = kic then
                 true
-            else if ieq(kc, kind_code(KImage)) andalso ieq(kic, kind_code(KEmbed)) then
+            else if kc = kind_code(KImage) andalso kic = kind_code(KEmbed) then
                 true
             else
                 false
@@ -251,7 +251,7 @@ fun selftest_gap_check(d: &Doc >> Doc):<1> CheckPassed = let
     val () = doc_backspace(d)
 in
     (
-        if ieq(doc_text_len(d), 1) andalso byte_is(d, 0, 98) andalso ieq(doc_caret(d), 0) then
+        if doc_text_len(d) = 1 andalso byte_is(d, 0, 98) andalso doc_caret(d) = 0 then
             1
         else
             0

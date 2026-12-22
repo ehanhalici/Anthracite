@@ -56,10 +56,10 @@ fn same_face(
 (* The view range moves with every edit (its end is the text length when unbounded); it only
    decides per line whether the line is shaped, which the carried line's target records. *)
 implement visual_key_carry_matches(a, k) =
-    ieq(a.width, k.width)
-        andalso ieq(a.px, k.px)
-        andalso ieq(a.height, k.height)
-        andalso ieq(a.ascent, k.ascent)
+    a.width = k.width
+        andalso a.px = k.px
+        andalso a.height = k.height
+        andalso a.ascent = k.ascent
         andalso same_face(a.primary, a.primaryGeneration, k.primary, k.primaryGeneration)
         andalso same_face(a.fallback, a.fallbackGeneration, k.fallback, k.fallbackGeneration)
         andalso same_face(a.symbol, a.symbolGeneration, k.symbol, k.symbolGeneration)
@@ -67,14 +67,14 @@ implement visual_key_carry_matches(a, k) =
         andalso projection(a.projection, k.projection)
 
 implement visual_key_context_matches(a, k) =
-    ieq(a.width, k.width)
-        andalso ieq(a.px, k.px)
-        andalso ieq(a.sourceStart, k.sourceStart)
-        andalso ieq(a.sourceFinish, k.sourceFinish)
-        andalso ieq(a.rawStart, k.rawStart)
-        andalso ieq(a.rawFinish, k.rawFinish)
-        andalso ieq(a.height, k.height)
-        andalso ieq(a.ascent, k.ascent)
+    a.width = k.width
+        andalso a.px = k.px
+        andalso a.sourceStart = k.sourceStart
+        andalso a.sourceFinish = k.sourceFinish
+        andalso a.rawStart = k.rawStart
+        andalso a.rawFinish = k.rawFinish
+        andalso a.height = k.height
+        andalso a.ascent = k.ascent
         andalso same_face(a.primary, a.primaryGeneration, k.primary, k.primaryGeneration)
         andalso same_face(a.fallback, a.fallbackGeneration, k.fallback, k.fallbackGeneration)
         andalso same_face(a.symbol, a.symbolGeneration, k.symbol, k.symbolGeneration)
@@ -84,7 +84,7 @@ implement visual_key_context_matches(a, k) =
 implement visual_rows_matches(rows, k) = let
     val+ VisualRows(t, m, l, d, n, a, plans) = rows
 in
-    ieq(a.version, k.version) andalso visual_key_context_matches(a, k)
+    a.version = k.version andalso visual_key_context_matches(a, k)
 end
 
 (* The text, map and line tables of VisualRows are plain owners shared with the wrap/paint

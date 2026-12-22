@@ -8,7 +8,7 @@ fun try_math{n0,t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         try_math_single(d, parent, last_sib, p, en, txt_st)
-    else if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_DOLLAR) then
+    else if doc_byte_at(d, pos_add(p, en, 1)) = CHAR_DOLLAR then
         try_mathb(d, parent, last_sib, p, en, txt_st)
     else
         try_math_single(d, parent, last_sib, p, en, txt_st)
@@ -16,13 +16,13 @@ fun try_math{n0,t,p,en:nat | p < en; en <= t; t <= DOC_TEXT_MAX}(
 fun is_tag_char(b: DocByte):<1> bool =
     is_ascii_alpha(b)
         orelse is_ascii_digit(b)
-        orelse ieq(b, CHAR_UNDERSCORE)
-        orelse ieq(b, CHAR_MINUS)
-        orelse ieq(b, CHAR_SLASH)
+        orelse b = CHAR_UNDERSCORE
+        orelse b = CHAR_MINUS
+        orelse b = CHAR_SLASH
 
 (* A tag starts with a letter, a digit or an underscore. *)
 fun is_tag_start(b: DocByte):<1> bool =
-    is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_UNDERSCORE)
+    is_ascii_alpha(b) orelse is_ascii_digit(b) orelse b = CHAR_UNDERSCORE
 
 (* The end of the run of tag characters from p: p <= q <= e. *)
 fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -151,11 +151,11 @@ fun dispatch_bang{n0,t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t <
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
-    else if not(ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET)) then
+    else if not(doc_byte_at(d, pos_add(p, en, 1)) = CHAR_LBRACKET) then
         None_vt()
     else if en - p <= 2 then
         try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
-    else if ieq(doc_byte_at(d, pos_add(p, en, 2)), CHAR_LBRACKET) then
+    else if doc_byte_at(d, pos_add(p, en, 2)) = CHAR_LBRACKET then
         try_wiki(d, parent, last_sib, p, en, txt_st, WikiOpenEmbed())
     else
         try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
@@ -173,9 +173,9 @@ fun dispatch_lbracket{n0,t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX;
     if en - p > 1 then let
         val next = doc_byte_at(d, pos_add(p, en, 1))
     in
-        if ieq(next, CHAR_LBRACKET) then
+        if next = CHAR_LBRACKET then
             try_wiki(d, parent, last_sib, p, en, txt_st, WikiOpenLink())
-        else if ieq(next, CHAR_CARET) then (
+        else if next = CHAR_CARET then (
             case+ try_fnref(d, parent, last_sib, p, en, txt_st) of
             | ~Some_vt(q) => Some_vt(q)
             | ~None_vt() =>
@@ -200,7 +200,7 @@ fun parse_delim3{n0,t,p,en,dp:nat | p + 3 <= en; en <= t; dp < INLINE_DEPTH_MAX;
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) = let
     val inner_st = pos_add(p, en, 3)
 in
-    if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
+    if ch = CHAR_UNDERSCORE andalso word_before(d, p) then
         None_vt()
     else
         case+ find_closer_triple_at(d, inner_st, en, ch) of
@@ -256,7 +256,7 @@ fun delim_triple_or_pair
     flags: NodeFlags
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
     if en - p > 2 then (
-        if ieq(doc_byte_at(d, pos_add(p, en, 2)), ch) then (
+        if doc_byte_at(d, pos_add(p, en, 2)) = ch then (
             case+ parse_delim3(d, parent, last_sib, p, en, txt_st, depth, ch, flags) of
             | ~Some_vt(q) => Some_vt(q)
             | ~None_vt() => parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
@@ -301,7 +301,7 @@ fun dispatch_delim{n0,t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t 
     run: DelimRun
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
     if en - p > 1 then (
-        if ieq(doc_byte_at(d, pos_add(p, en, 1)), ch) then (
+        if doc_byte_at(d, pos_add(p, en, 1)) = ch then (
             case+ run of
             | DelimPairOrSingle() =>
                 delim_triple_or_pair(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
@@ -328,15 +328,15 @@ fun dispatch_syntax
     orig_st: int(o),
     b: DocByte
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
-    if ieq(b, CHAR_BACKSLASH) then
+    if b = CHAR_BACKSLASH then
         dispatch_escape(d, parent, last_sib, p, en, txt_st)
-    else if ieq(b, CHAR_BACKTICK) then
+    else if b = CHAR_BACKTICK then
         try_codespan(d, parent, last_sib, p, en, txt_st)
-    else if ieq(b, CHAR_EXCL) then
+    else if b = CHAR_EXCL then
         dispatch_bang(d, parent, last_sib, p, en, txt_st, depth)
-    else if ieq(b, CHAR_LBRACKET) then
+    else if b = CHAR_LBRACKET then
         dispatch_lbracket(d, parent, last_sib, p, en, txt_st, depth)
-    else if ieq(b, CHAR_STAR) then
+    else if b = CHAR_STAR then
         dispatch_delim(
             d,
             parent,
@@ -351,7 +351,7 @@ fun dispatch_syntax
             0,
             DelimPairOrSingle()
         )
-    else if ieq(b, CHAR_UNDERSCORE) then
+    else if b = CHAR_UNDERSCORE then
         dispatch_delim(
             d,
             parent,
@@ -366,7 +366,7 @@ fun dispatch_syntax
             FL_UNDERSCORE,
             DelimPairOrSingle()
         )
-    else if ieq(b, CHAR_TILDE) then
+    else if b = CHAR_TILDE then
         dispatch_delim(
             d,
             parent,
@@ -381,7 +381,7 @@ fun dispatch_syntax
             0,
             DelimPairOnly()
         )
-    else if ieq(b, CHAR_EQUAL) then
+    else if b = CHAR_EQUAL then
         dispatch_delim(
             d,
             parent,
@@ -396,20 +396,20 @@ fun dispatch_syntax
             0,
             DelimPairOnly()
         )
-    else if ieq(b, CHAR_DOLLAR) then
+    else if b = CHAR_DOLLAR then
         try_math(d, parent, last_sib, p, en, txt_st)
-    else if ieq(b, CHAR_HASH) then
+    else if b = CHAR_HASH then
         try_tag(d, parent, last_sib, p, en, txt_st, orig_st)
-    else if ieq(b, CHAR_CARET) then
+    else if b = CHAR_CARET then
         dispatch_caret(d, parent, last_sib, p, en, txt_st, depth)
-    else if ieq(b, CHAR_LT) then
+    else if b = CHAR_LT then
         dispatch_lt(d, parent, last_sib, p, en, txt_st, depth)
-    else if ieq(b, CHAR_PERCENT) then (
+    else if b = CHAR_PERCENT then (
         if en - p > 1 then
             try_comment(d, parent, last_sib, p, en, txt_st)
         else
             None_vt()
-    ) else if ieq(b, 104) then
+    ) else if b = 104 then
         try_bare_url(d, parent, last_sib, p, en, txt_st)
     else
         None_vt()
@@ -510,7 +510,7 @@ fun blockid_caret{n,t,s,l,w:nat | s <= l; l <= w; w <= t}(
         ~1
     else if ls - st < 2 then
         ~1
-    else if not(ieq(doc_byte_at(d, ls - 1), CHAR_CARET)) then
+    else if not(doc_byte_at(d, ls - 1) = CHAR_CARET) then
         ~1
     else if is_text_blank(doc_byte_at(d, ls - 2)) then
         ls - 1

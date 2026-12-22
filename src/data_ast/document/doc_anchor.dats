@@ -80,7 +80,7 @@ fn marker_valid{n,t:nat}{s:nat}{e,l:nat | l <= e; e <= t}(
     in
         if marker < start then
             false
-        else if ine(doc_byte_at(d, marker), CHAR_CARET) then
+        else if doc_byte_at(d, marker) <> CHAR_CARET then
             false
         else if marker = start then
             true
@@ -567,7 +567,7 @@ fun label_equal{n,t:nat}{a,o,l,s:nat | o + l <= a; s + l <= t; a <= SZ_MAX} .<l>
     else let
         prval () = doc_bounds(d)
     in
-        ieq(doc_byte_at(d, source), bufn_get(anchor, query))
+        doc_byte_at(d, source) = bufn_get(anchor, query)
             andalso label_equal(left - 1, d, anchor, source + 1, query + 1)
     end
 
@@ -658,7 +658,7 @@ fn resolve_nonempty{nD1,tD1:nat}{a,m:pos | m <= a; a <= SZ_MAX}(
     anchor: !BufN(a),
     m: int(m)
 ):<1> AnchorTarget =
-    if ieq(bufn_get(anchor, 0), CHAR_CARET) then
+    if bufn_get(anchor, 0) = CHAR_CARET then
         find_with(d, anchor, m, 1, ANCHOR_BLOCK)
     else
         find_with(d, anchor, m, 0, ANCHOR_HEADING)

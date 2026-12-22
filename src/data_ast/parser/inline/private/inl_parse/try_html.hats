@@ -177,7 +177,7 @@ fun find_summary{n,t,s,q:nat | s <= q; q <= t}(
 ):<1> Option_vt(summary_tags(s, q)) =
     if s >= q then
         None_vt()
-    else if not(ieq(doc_byte_at(d, s), CHAR_LT)) then
+    else if not(doc_byte_at(d, s) = CHAR_LT) then
         None_vt()
     else
         case+ find_char_at(d, s, q, CHAR_GT) of
@@ -356,7 +356,7 @@ in
         in
             if u_end >= en then
                 None_vt()
-            else if ine(doc_byte_at(d, u_end), CHAR_GT) then
+            else if doc_byte_at(d, u_end) <> CHAR_GT then
                 None_vt()
             else if u_end <= url_st then
                 None_vt()
@@ -518,7 +518,7 @@ fun dispatch_caret{n0,t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX; t 
 ):<1> #[n1:nat | n0 <= n1] Option_vt(inl_end(p, en)) =
     if en - p <= 1 then
         None_vt()
-    else if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET) then
+    else if doc_byte_at(d, pos_add(p, en, 1)) = CHAR_LBRACKET then
         try_inline_fn(d, parent, last_sib, p, en, txt_st, depth)
     else
         None_vt()

@@ -10,11 +10,11 @@ implement heading_kind(level) =
     | _ => KH6
 
 implement task_mark_of(c) =
-    if ieq(c, 32) then
+    if c = 32 then
         TaskTodo
-    else if ieq(c, 120) orelse ieq(c, 88) then
+    else if c = 120 orelse c = 88 then
         TaskDone
-    else if ieq(c, 47) then
+    else if c = 47 then
         TaskProgress
     else
         TaskOther
@@ -33,7 +33,7 @@ implement task_mark_byte(m) =
     | TaskProgress() => 47
     | TaskOther() => 32
 
-implement is_kind(k, expect) = ieq(kind_code(k), kind_code(expect))
+implement is_kind(k, expect) = kind_code(k) = kind_code(expect)
 
 fun style_bit(k: NodeKind):<1> StyleBits =
     if is_kind(k, KBold) then
@@ -58,7 +58,7 @@ fun style_bit(k: NodeKind):<1> StyleBits =
         0
 
 (* Is the flag among the flags? *)
-fun has_flag(flags: NodeFlags, flag: NodeFlags):<1> bool = anth_iand(flags, flag) != 0
+fun has_flag(flags: NodeFlags, flag: NodeFlags):<1> bool = anth_bit(flags, flag) != 0
 
 (* The or of two style sets, or the error that it fell outside a set (bits 0 then). *)
 typedef StyleOr = [b:bool][v:nat | v < STYLE_BITS_LIMIT; b || v == 0] @{

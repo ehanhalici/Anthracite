@@ -34,7 +34,7 @@ implement ast_expect(src, want, findings) = let
     var dst = buf_make(AST_EXPECT_DST_INITIAL_BYTES)
     val () = ast_dump(d, dst)
     val got = buf_cstr(dst)
-    val eq = (c_strcmp(got, want) = 0)
+    val eq = cstr_same(got, want)
     val v = ast_verify(d)
     val ok = eq andalso (v = 0)
     val () =
@@ -80,7 +80,7 @@ fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)):<1> bool = let
     var b2 = buf_make(FUZZ_CHECK_EQ_BUFFER_INITIAL_BYTES)
     val () = ast_dump(d2, b2)
     val s2 = buf_cstr(b2)
-    val eq = (c_strcmp(s1, s2) = 0)
+    val eq = cstr_same(s1, s2)
     val () = buf_free(b1)
     val () = buf_free(b2)
     val () = buf_free(txt)
@@ -101,32 +101,32 @@ fn fuzz_insert_tok(d: &Doc >> Doc, k: natLt(8)):<1> void =
     | _ => put_str(d, "**b** ")
 
 fn fuzz_step_edit(d: &Doc >> Doc, s: &FuzzState >> _):<1> void = let
-    val opk = anth_iand(fuzz_rand(s), 7)
+    val opk = arith_nmod(fuzz_rand(s), 8)
     val len = doc_text_len(d)
 in
-    if ieq(opk, 0) then let
+    if opk = 0 then let
         val ch = arith_add(97, arith_nmod(fuzz_rand(s), 26))
         var b = buf_make(FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES)
         val () = buf_push(b, ch)
         val () = doc_insert_buf(d, b, 1)
         val () = buf_free(b)
     in
-    end else if ieq(opk, 1) then
+    end else if opk = 1 then
         fuzz_insert_tok(d, arith_nmod(fuzz_rand(s), 8))
-    else if ieq(opk, 2) then (
+    else if opk = 2 then (
         if len > 0 then
             doc_set_caret_move(d, arith_nmod(fuzz_rand(s), arith_add(len, 1)))
         else
             ()
-    ) else if ieq(opk, 3) then
+    ) else if opk = 3 then
         doc_backspace(d)
-    else if ieq(opk, 4) then
+    else if opk = 4 then
         put_str(d, "\n")
-    else if ieq(opk, 5) then
+    else if opk = 5 then
         doc_delete(d)
-    else if ieq(opk, 6) then
+    else if opk = 6 then
         put_str(d, "abc ")
-    else if anth_iand(fuzz_rand(s), 1) = 0 then
+    else if anth_bit(fuzz_rand(s), 1) = 0 then
         doc_undo(d)
     else
         doc_redo(d)

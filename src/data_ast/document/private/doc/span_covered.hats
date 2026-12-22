@@ -6,13 +6,13 @@ in
 end
 
 fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
-    ieq(doc_text_len(d), 5)
+    doc_text_len(d) = 5
         andalso byte_is(d, 0, 97)
         andalso byte_is(d, 1, 98)
         andalso byte_is(d, 2, 99)
         andalso byte_is(d, 3, 101)
         andalso byte_is(d, 4, 102)
-        andalso ieq(doc_caret(d), 3)
+        andalso doc_caret(d) = 3
 
 fun selftest_delete_mid():<1> CheckPassed = let
     var d: Doc = doc_open()
@@ -33,13 +33,13 @@ in
 end
 
 fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
-    ieq(doc_text_len(d), 5)
+    doc_text_len(d) = 5
         andalso byte_is(d, 0, 97)
         andalso byte_is(d, 1, 98)
         andalso byte_is(d, 2, 99)
         andalso byte_is(d, 3, 100)
         andalso byte_is(d, 4, 101)
-        andalso ieq(doc_caret(d), 5)
+        andalso doc_caret(d) = 5
 
 fun selftest_delete_tail():<1> CheckPassed = let
     var d: Doc = doc_open()
@@ -58,12 +58,12 @@ in
 end
 
 fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
-    ieq(doc_text_len(d), 4)
+    doc_text_len(d) = 4
         andalso byte_is(d, 0, 97)
         andalso byte_is(d, 1, 98)
         andalso byte_is(d, 2, 100)
         andalso byte_is(d, 3, 101)
-        andalso ieq(doc_caret(d), 2)
+        andalso doc_caret(d) = 2
 
 fun selftest_delete_utf():<1> CheckPassed = let
     var d: Doc = doc_open()
@@ -82,12 +82,12 @@ in
 end
 
 fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
-    ieq(doc_text_len(d), 4)
+    doc_text_len(d) = 4
         andalso byte_is(d, 0, 97)
         andalso byte_is(d, 1, 98)
         andalso byte_is(d, 2, 99)
         andalso byte_is(d, 3, 102)
-        andalso ieq(doc_caret(d), 3)
+        andalso doc_caret(d) = 3
 
 fun selftest_delete_twice():<1> CheckPassed = let
     var d: Doc = doc_open()
@@ -115,7 +115,7 @@ fun selftest_delete_part():<1> DocSelftestDelete =
     }
 
 fn delete_passed(r: DocSelftestDelete):<1> bool =
-    ieq(r.mid, 1) andalso ieq(r.tail, 1) andalso ieq(r.utf, 1) andalso ieq(r.twice, 1)
+    r.mid = 1 andalso r.tail = 1 andalso r.utf = 1 andalso r.twice = 1
 
 fun find_kind_node_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
@@ -227,19 +227,19 @@ fun selftest_check_list_leaf():<1> CheckPassed = let
     val c_i = find_kind_node_after(d, KLi, p_i)
     val s_i = find_kind_node_after(d, KLi, c_i)
     val p_fold = (
-        if ige(p_i, 0) then
+        if p_i >= 0 then
             doc_is_foldable(d, p_i)
         else
             false
     )
     val c_fold = (
-        if ige(c_i, 0) then
+        if c_i >= 0 then
             doc_is_foldable(d, c_i)
         else
             false
     )
     val s_fold = (
-        if ige(s_i, 0) then
+        if s_i >= 0 then
             doc_is_foldable(d, s_i)
         else
             false
@@ -262,16 +262,12 @@ fun selftest_check_delimited():<1> CheckPassed = let
     val _ = doc_layout(d, 18)
     val code_i = find_kind_node(d, KCode, 0)
     val fold_ok = (
-        if ige(code_i, 0) then
+        if code_i >= 0 then
             doc_is_foldable(d, code_i)
         else
             false
     )
-    val () =
-        if ige(code_i, 0) then
-            doc_toggle(d, code_i)
-        else
-            ()
+    val () = if code_i >= 0 then doc_toggle(d, code_i) else ()
     (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val st = (
@@ -283,7 +279,7 @@ fun selftest_check_delimited():<1> CheckPassed = let
     val first_line_hid = doc_is_line_hidden(d, first_line)
     val ok = (
         if fold_ok then
-            (if ieq(first_line_hid, 0) then 1 else 0)
+            (if first_line_hid = 0 then 1 else 0)
         else
             0
     ): CheckPassed
@@ -327,7 +323,7 @@ fun selftest_check_edit_shift():<1> CheckPassed = let
     val _ = doc_layout(d, 18)
     val h_target = find_heading_by_hashes(d, 2, 0)
     val () =
-        if ige(h_target, 0) then
+        if h_target >= 0 then
             doc_toggle(d, h_target)
         else
             ()
@@ -358,8 +354,4 @@ fun selftest_folding_model():<1> DocSelftestFolding =
     }
 
 fn folding_passed(f: DocSelftestFolding):<1> bool =
-    ieq(f.preserve, 1)
-        andalso ieq(f.leaf, 1)
-        andalso ieq(f.delim, 1)
-        andalso ieq(f.deep, 1)
-        andalso ieq(f.shift, 1)
+    f.preserve = 1 andalso f.leaf = 1 andalso f.delim = 1 andalso f.deep = 1 andalso f.shift = 1

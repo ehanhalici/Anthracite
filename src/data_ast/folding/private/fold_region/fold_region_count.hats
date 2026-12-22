@@ -72,7 +72,7 @@ fun line_skip_ws{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .<e-p>.
     else let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then
+        if b = CHAR_SPACE orelse b = CHAR_TAB then
             line_skip_ws(d, p + 1, e)
         else
             p
@@ -90,9 +90,9 @@ fun line_visual_indent_scan
     else let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_SPACE) then
+        if b = CHAR_SPACE then
             line_visual_indent_scan(d, p + 1, e, col + 1)
-        else if ieq(b, CHAR_TAB) then
+        else if b = CHAR_TAB then
             line_visual_indent_scan(d, p + 1, e, col + TAB_WIDTH_SPACES)
         else
             col
@@ -126,8 +126,7 @@ fun line_is_empty_scan{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .
     else let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)
-        then
+        if b = CHAR_SPACE orelse b = CHAR_TAB orelse b = CHAR_LF orelse b = CHAR_CR then
             line_is_empty_scan(d, p + 1, e)
         else
             false
@@ -164,16 +163,13 @@ fun line_heading_rank_scan
     else let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_HASH) then (
+        if b = CHAR_HASH then (
             if hashes < MAX_HEADING_LEVEL then
                 line_heading_rank_scan(d, p + 1, e, hashes + 1)
             else
                 0
         ) else if hashes > 0
-            andalso (ieq(b, CHAR_SPACE)
-                orelse ieq(b, CHAR_TAB)
-                orelse ieq(b, CHAR_LF)
-                orelse ieq(b, CHAR_CR))
+            andalso (b = CHAR_SPACE orelse b = CHAR_TAB orelse b = CHAR_LF orelse b = CHAR_CR)
         then
             hashes
         else

@@ -298,7 +298,7 @@ fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: DocCounter, visual
     case+ d of
     | @DOC(s) => let
             val () =
-                if ieq(version, s.ver) then (
+                if version = s.ver then (
                     s.edit_base := ~1;
                     s.edit_ver := ~1;
                     s.edit_visual := visual
@@ -350,7 +350,7 @@ implement doc_node_fold_body_start_at(d, i) = let
     val line = doc_line_of(d, st)
     val next_line = arith_add(line, 1)
 in
-    if ilt(next_line, doc_nlines(d)) then
+    if next_line < doc_nlines(d) then
         doc_line_start(d, next_line)
     else
         doc_text_len(d)

@@ -85,7 +85,7 @@ fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(
 ):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
-    if ieq(hid, 1) then let
+    if hid = 1 then let
         val () = doc_node_set_hidden_at(d, i, On)
         val () = doc_layout_store_node_extent(d, i, llint_of_int(0))
     in
@@ -186,7 +186,7 @@ fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
 ):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
-    if ieq(hid, 1) then let
+    if hid = 1 then let
         val () = doc_node_set_hidden_at(d, i, On)
         val () = doc_layout_store_node_extent(d, i, llint_of_int(0))
     in

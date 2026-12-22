@@ -19,7 +19,7 @@ fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf):<1> bool =
     case+ d of
     | @DOC(s) => let
             val n = buf_len(s.hidden)
-            val same = ieq(n, buf_len(before)) andalso buf_range_eq(s.hidden, 0, before, 0, n)
+            val same = n = buf_len(before) andalso buf_range_eq(s.hidden, 0, before, 0, n)
         in
             fold@(d);
             same
@@ -49,7 +49,7 @@ fun edit_record{nD1,tD1:nat}(
     | @DOC(s) => let
             val previous = arith_sub(s.ver, 1)
             val () =
-                if ige(s.edit_base, 0) andalso ieq(s.edit_ver, previous) then (
+                if s.edit_base >= 0 andalso s.edit_ver = previous then (
                     s.edit_first := min(s.edit_first, first);
                     s.edit_last := max(s.edit_last, last);
                     s.edit_whole := s.edit_whole orelse not(kept)
@@ -73,9 +73,7 @@ fun edit_note{nD1,tD1:nat}(
     hidden0: Buf
 ):<1> void = let
     val kept =
-        ieq(lines0, d_nlines(d))
-            andalso ieq(nodes0, doc_node_count(d))
-            andalso edit_hidden_kept(d, hidden0)
+        lines0 = d_nlines(d) andalso nodes0 = doc_node_count(d) andalso edit_hidden_kept(d, hidden0)
     val () = buf_free(hidden0)
     val @(first, last) = edit_parsed_lines(d)
 in
@@ -90,7 +88,7 @@ implement doc_layout_edited(d) =
             val last = s.edit_last
             val edited = (
                 if base >= 0 then
-                    if ieq(s.edit_ver, s.ver) andalso not(s.edit_whole) andalso s.edit_visual then
+                    if s.edit_ver = s.ver andalso not(s.edit_whole) andalso s.edit_visual then
                         @{found = true, base = base, first = first, last = last}
                     else
                         @{found = false, base = base, first = first, last = last}

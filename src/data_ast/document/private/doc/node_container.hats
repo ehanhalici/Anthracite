@@ -12,7 +12,7 @@ in
         false
     else if p < i then
         (is_kind(doc_node_kind_at(d, p), KLi)
-            andalso ieq(doc_line_of(d, doc_node_start_at(d, p)), line))
+            andalso doc_line_of(d, doc_node_start_at(d, p)) = line)
             orelse ancestor_list_line(d, p, line)
     else
         false

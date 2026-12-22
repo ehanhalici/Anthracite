@@ -76,7 +76,7 @@ implement doc_base_equals(d, b) =
     case+ d of
     | @DOC(s) => let
             val n = buf_len(s.base)
-            val same = ieq(n, buf_len(b)) andalso buf_range_eq(s.base, 0, b, 0, n)
+            val same = n = buf_len(b) andalso buf_range_eq(s.base, 0, b, 0, n)
         in
             fold@(d);
             same
@@ -90,7 +90,7 @@ fun text_equals_from{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
 ):<1> bool =
     if i >= t then
         true
-    else if ine(doc_byte_at(d, i), buf_peek(b, i)) then
+    else if doc_byte_at(d, i) <> buf_peek(b, i) then
         false
     else
         text_equals_from(d, t, b, i + 1)
@@ -98,7 +98,7 @@ fun text_equals_from{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
 implement doc_text_equals(d, b) = let
     val t = doc_text_len(d)
 in
-    if ine(t, buf_len(b)) then
+    if t <> buf_len(b) then
         false
     else
         text_equals_from(d, t, b, 0)

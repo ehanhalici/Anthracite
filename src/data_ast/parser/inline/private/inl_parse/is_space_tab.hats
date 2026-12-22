@@ -1,8 +1,8 @@
 fun is_ascii_punct(b: DocByte):<1> bool =
-    (ige(b, CHAR_EXCL) andalso ile(b, CHAR_SLASH))
-        orelse (ige(b, CHAR_COLON) andalso ile(b, CHAR_AT))
-        orelse (ige(b, CHAR_LBRACKET) andalso ile(b, CHAR_BACKTICK))
-        orelse (ige(b, CHAR_LBRACE) andalso ile(b, CHAR_TILDE))
+    (b >= CHAR_EXCL andalso b <= CHAR_SLASH)
+        orelse (b >= CHAR_COLON andalso b <= CHAR_AT)
+        orelse (b >= CHAR_LBRACKET andalso b <= CHAR_BACKTICK)
+        orelse (b >= CHAR_LBRACE andalso b <= CHAR_TILDE)
 
 (* The position p + k, which the range [p, e] holds (p + k <= e). It is computed as
    e - ((e - p) - k): a difference of naturals fits an int, so no bound on e is needed. *)
@@ -49,7 +49,7 @@ fun emit_text{n0,tD1:nat}(
     st: DocPos,
     en: DocPos
 ):<1> #[n1:nat | n0 <= n1] void =
-    if ile(en, st) then
+    if en <= st then
         ()
     else let
         val node = doc_node_add(d, KText, st, en, parent, last_sib, 0, 0)
@@ -73,7 +73,7 @@ fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     ch: DocByte
 ):<1> Option_vt([q:int | p <= q; q < e] int(q)) =
     if p < e then (
-        if ieq(doc_byte_at(d, p), ch) then
+        if doc_byte_at(d, p) = ch then
             Some_vt(p)
         else
             find_char_at(d, pos_add(p, e, 1), e, ch)
@@ -91,7 +91,7 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     if e - p > 1 then let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), b1) andalso ieq(doc_byte_at(d, p1), b2) then
+        if doc_byte_at(d, p) = b1 andalso doc_byte_at(d, p1) = b2 then
             Some_vt(p)
         else
             find_pair_at(d, p1, e, b1, b2)
@@ -100,7 +100,7 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A byte inside a word: ASCII letters and digits, and every byte of a non-ASCII
    UTF-8 letter (>= 128). CommonMark: '_' neither opens nor closes inside one. *)
-fun word_byte(b: DocByte):<1> bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
+fun word_byte(b: DocByte):<1> bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse b >= 128
 
 (* The byte before p is a word byte (an underscore there cannot open). *)
 fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)):<1> bool =
@@ -116,7 +116,7 @@ fun run_may_close{n,t,p,e:nat | p <= e; e <= t}(
     e: int(e),
     ch: DocByte
 ):<1> bool =
-    if not(ieq(ch, CHAR_UNDERSCORE)) then
+    if not(ch = CHAR_UNDERSCORE) then
         true
     else if p >= e then
         true
@@ -135,7 +135,7 @@ fun find_closer_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     else let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), ch) andalso run_may_close(d, p1, e, ch) then
+        if doc_byte_at(d, p) = ch andalso run_may_close(d, p1, e, ch) then
             Some_vt(p)
         else
             find_closer_at(d, p1, e, ch)
@@ -152,8 +152,8 @@ fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     else let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), ch)
-            andalso ieq(doc_byte_at(d, p1), ch)
+        if doc_byte_at(d, p) = ch
+            andalso doc_byte_at(d, p1) = ch
             andalso run_may_close(d, pos_add(p, e, 2), e, ch)
         then
             Some_vt(p)
@@ -172,9 +172,9 @@ fun find_closer_triple_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     else let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), ch)
-            andalso ieq(doc_byte_at(d, p1), ch)
-            andalso ieq(doc_byte_at(d, pos_add(p, e, 2)), ch)
+        if doc_byte_at(d, p) = ch
+            andalso doc_byte_at(d, p1) = ch
+            andalso doc_byte_at(d, pos_add(p, e, 2)) = ch
             andalso run_may_close(d, pos_add(p, e, 3), e, ch)
         then
             Some_vt(p)
@@ -191,7 +191,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 ):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
-    else if ieq(doc_byte_at(d, p), ch) then
+    else if doc_byte_at(d, p) = ch then
         run_end_at(d, pos_add(p, e, 1), e, ch)
     else
         p
@@ -206,7 +206,7 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
     len: int(len)
 ):<1> Option_vt([c:int | p <= c; c + len <= e] int(c)) =
     if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_BACKTICK) then let
+        if doc_byte_at(d, p) = CHAR_BACKTICK then let
             val q = run_end_at(d, p, e, CHAR_BACKTICK)
         in
             if q - p = len then
@@ -472,10 +472,10 @@ end
 
 fun is_url_char(b: DocByte):<1> bool =
     not(is_space_tab(b))
-        andalso ine(b, CHAR_LF)
-        andalso ine(b, CHAR_CR)
-        andalso ine(b, CHAR_LT)
-        andalso ine(b, CHAR_GT)
+        andalso b <> CHAR_LF
+        andalso b <> CHAR_CR
+        andalso b <> CHAR_LT
+        andalso b <> CHAR_GT
 
 (* The end of the run of URL characters from p: p <= q <= e. *)
 fun scan_url_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
