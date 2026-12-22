@@ -289,7 +289,7 @@ fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
 (* The first line in [cur, n) that starts after at, or n: the lines left are the measure. *)
 fun find_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
-    at: int,
+    at: Sz,
     cur: int(c),
     n: int(nl)
 ):<1> [r:nat | r <= nl] int(r) =
@@ -303,7 +303,7 @@ fun find_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
 (* The first line in [cur, n) that starts after max_del, or n: at least cur. *)
 fun find_tail_line{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
-    max_del: int,
+    max_del: Nat,
     cur: int(c),
     n: int(nl)
 ):<1> [r:nat | c <= r; r <= nl] int(r) =

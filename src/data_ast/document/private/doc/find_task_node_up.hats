@@ -84,50 +84,36 @@ in
         | ~None_vt() => ()
 end
 
-(* The box "[x]" in [p, en): both brackets are bytes below the text length t, so p + 2 < t is the
-   walk's condition and t - p its measure. *)
-fun task_box_find_in{n,t:nat}{p:nat | p + 2 < t} .<t-p>. (
+(* The mark of the first box "[x]" that opens in [p, en), or ~1: both brackets are bytes below the
+   text length t, so p + 2 < t is the walk's condition and t - p its measure. *)
+fun task_box_find{n,t:nat}{p:nat} .<max(t-p,0)>. (
     d: !DocOf(n, t),
     tl: int(t),
-    en: int,
+    en: DocPos,
     p: int(p)
-):<1> [r:int | r >= ~1] int(r) = let
+):<1> [r:int | ~1 <= r; r < t] int(r) = let
     prval () = doc_bounds(d)
 in
-    if ige(p, en) then
+    if p >= tl then
+        ~1
+    else if arith_add(p, 2) >= tl then
+        ~1
+    else if p >= en then
         ~1
     else if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
         andalso ieq(doc_byte_at(d, arith_add(p, 2)), CHAR_RBRACKET)
     then
         arith_add(p, 1)
-    else if arith_add(p, 3) >= tl then
-        ~1
     else
-        task_box_find_in(d, tl, en, arith_add(p, 1))
+        task_box_find(d, tl, en, arith_add(p, 1))
 end
 
-(* The position of a task box: a byte of the text, so below its size limit. *)
-typedef BoxPos = [p:nat | p < DOC_TEXT_MAX] int(p)
-
-(* A start outside the text has no box. *)
-fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int):<1> [r:int | r >= ~1] int(r) = let
+(* The mark goes to its next state, as one undo step. *)
+fun replace_task_mark{n,t:nat}{p:nat | p < t}(d: &DocOf(n, t) >> Doc, pos: int(p)):<1> void = let
     prval () = doc_bounds(d)
-    val tl = doc_text_len(d)
-in
-    case+ text_ix(tl, st) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = p} =>
-        if arith_add(p, 2) >= tl then
-            ~1
-        else
-            task_box_find_in(d, tl, en, p)
-end
-
-fun task_next_state(cur: int):<1> int = task_mark_byte(task_next_mark(task_mark_of(cur)))
-
-fun replace_task_mark(d: &Doc >> Doc, pos: BoxPos, nxt: int):<1> void = let
+    val next = task_mark_byte(task_next_mark(task_mark_of(doc_byte_at(d, pos))))
     var nb = buf_make(REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES)
-    val () = buf_push(nb, nxt)
+    val () = buf_push(nb, next)
     val () = doc_set_caret_move(d, pos)
     val () = doc_set_caret_extend(d, arith_add(pos, 1))
     val () = doc_delete(d)
@@ -136,37 +122,35 @@ in
     buf_free(nb)
 end
 
-(* The task box position and the byte in it; none when the node is not a task or has no box. *)
-fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int):<1> Option_vt(@(BoxPos, int)) = let
-    prval () = doc_bounds(d)
+(* The position of the task mark; ~1 when the node is in no task or its task has no box. *)
+fun task_box_target{n,t,i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i)
+):<1> [r:int | ~1 <= r; r < t] int(r) = let
+    val k = find_task_node_up(d, i)
+in
+    if k < 0 then
+        ~1
+    else let
+        val tl = doc_text_len(d)
+        val en = doc_node_end_at(d, k)
+        val st = doc_node_start_at(d, k)
+    in
+        task_box_find(d, tl, en, st)
+    end
+end
+
+implement doc_toggle_task(d, i0) = let
     val n = doc_node_count(d)
 in
     case+ node_ix(n, i0) of
-    | @{found = false, at = _} => None_vt()
-    | @{found = true, at = k0} =>
-        case+ node_ix(n, find_task_node_up(d, k0)) of
-        | @{found = false, at = _} => None_vt()
-        | @{found = true, at = k} =>
-            if not(is_kind(doc_node_kind_at(d, k), KTask)) then
-                None_vt()
-            else let
-                val st = doc_node_start_at(d, k)
-                val pos = task_box_find(d, doc_node_end_at(d, k), st)
-            in
-                case+ text_ix(doc_text_len(d), pos) of
-                | @{found = false, at = _} => None_vt()
-                | @{found = true, at = q} => Some_vt(@(q, doc_byte_at(d, q)))
-            end
-end
-
-implement doc_toggle_task(d, i0) =
-    case+ task_box_target(d, i0) of
-    | ~None_vt() => ()
-    | ~Some_vt(pc) => let
-            val @(pos, cur) = pc
+    | @{found = false, at = _} => ()
+    | @{found = true, at = k} => let
+            val pos = task_box_target(d, k)
         in
-            replace_task_mark(d, pos, task_next_state(cur))
+            if pos >= 0 then replace_task_mark(d, pos) else ()
         end
+end
 
 implement column_w(avail) =
     if avail < 720 then

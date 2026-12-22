@@ -55,21 +55,6 @@ in
     reparse_cut(d, a, arith_sub(b, a))
 end
 
-(* The bytes [a0, b0) clipped to the text: a start past the end or an end before 0 leaves an
-   empty range, which removes nothing; both ends are parsed once into positions <= t. *)
-fun remove_between(d: &Doc >> Doc, a0: int, b0: int):<1> void = let
-    val len = doc_text_len(d)
-    prval () = doc_bounds(d)
-    val t1 = arith_add(len, 1)
-in
-    case+ text_ix(t1, if a0 < 0 then 0 else a0) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = a} =>
-        case+ text_ix(t1, if b0 > len then len else b0) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = e} => if a < e then remove_cut(d, a, e) else ()
-end
-
 fun doc_text_out{n,t:nat}{m:nat | t <= m}(d: !DocOf(n, t), dst: !BufN(m)):<1> void =
     case+ d of
     | @DOC(s) => let
@@ -249,6 +234,7 @@ fun set_last_op_and_reset_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1), opk: EditOp):<
         end
 
 fun push_undo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
+    prval () = doc_bounds(d)
     val snap = doc_snapshot_curr(d)
     val cur_c = doc_caret(d)
     var u = take_uhist(d)
@@ -259,6 +245,7 @@ in
 end
 
 fun push_redo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
+    prval () = doc_bounds(d)
     val cur_snap = doc_snapshot_curr(d)
     val cur_c = doc_caret(d)
     var r = take_rhist(d)

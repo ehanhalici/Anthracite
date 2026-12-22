@@ -52,7 +52,7 @@ staload "data_ast/folding/fold_region.sats"
    length as its termination metric (no fuel). Hist hides the length. *)
 datavtype HistN(int) =
     | HNil(0) of ()
-    | {n:nat} HCons(n + 1) of (Buf, int, HistN(n))
+    | {n:nat} HCons(n + 1) of (Buf, DocPos, HistN(n))
 
 vtypedef Hist = [n:nat] HistN(n)
 

@@ -81,9 +81,9 @@ fn max_ge{a,b:nat}(x: int(a), y: int(b)):<> [r:nat | r >= a; r >= b] int(r) = if
 fn clamp_le{t,a:nat}(top: int(t), a: int(a)):<> [r:nat | r <= t; r <= a; r == a || r == t] int(r) =
     if a > top then top else a
 
-(* A stored word read back as a natural number / as a node index or ~1 (none). The
-   code that writes these words never stores anything below the range; if one ever
-   does, it is reported and read as 0 / as none, never passed on as a valid value. *)
+(* A stored word read back as a natural number. The code that writes these words never stores
+   anything below the range; if one ever does, it is reported and read as 0, never passed on as a
+   valid value. *)
 fun stored_rejected(reason: string, what: string, v: int):<1> void =
     println!("event=stored_value status=rejected reason=", reason, " field=", what, " value=", v)
 
@@ -111,20 +111,6 @@ fun stored_size(what: string, v: I32):<1> Sz =
         0
     end else
         v
-
-implement doc_stored_size(what, v) = stored_size(what, v)
-
-fun stored_ref(what: string, v: int):<1> [r:int | r >= ~1] int(r) = let
-    val k = airlock_int(v)
-in
-    if k >= ~1 then
-        k
-    else let
-        val () = stored_rejected("below_none", what, v)
-    in
-        ~1
-    end
-end
 
 (* ---- the gap ---- *)
 fun gap_make{w:nat | w <= SZ_MAX + 64}(want: int(w)):<1> GapOf(0, 0) = let
@@ -159,7 +145,7 @@ fn gap_lo{t,lo:nat}(g: !GapOf(t, lo)):<> int(lo) =
             v
         end
 
-fn gap_hi{t,lo:nat}(g: !GapOf(t, lo)):<> int =
+fn gap_hi{t,lo:nat}(g: !GapOf(t, lo)):<> [h:nat | lo <= h] int(h) =
     case+ g of
     | @GAP(_, _, hi, _) => let
             val v = hi

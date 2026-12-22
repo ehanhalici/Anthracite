@@ -57,13 +57,19 @@ datatype EditOp =
     | OpChar
     | OpBreak
 
-fn op_code(k: EditOp):<> int =
+fn op_code(k: EditOp):<> [c:nat | c <= 2] int(c) =
     case+ k of
     | OpNone() => 0
     | OpChar() => 1
     | OpBreak() => 2
 
 fun is_op(a: EditOp, b: EditOp):<1> bool = ieq(op_code(a), op_code(b))
+
+(* A version of the document (~1: none). *)
+typedef VersionMark = [v:int | ~1 <= v; v <= SZ_MAX] int(v)
+
+(* A line asked for (~1: none). *)
+typedef LineMark = [l:int | ~1 <= l] int(l)
 
 (* The characters typed into one undo step, at most 8. *)
 typedef TypingCount = [c:nat | c <= 8] int(c)
@@ -82,7 +88,7 @@ datavtype Doc_(int,int) =
         (* byte positions of the text: every step that shortens it moves them first *)
         caret = natLte(t),
         anchor = natLte(t),
-        cursor_active = int,
+        cursor_active = Toggle,
         span = Sz,
         (* the text offset the last parse started from: it parsed [span_from, span_from + span) *)
         span_from = Sz,
@@ -91,12 +97,12 @@ datavtype Doc_(int,int) =
         is_md = Toggle,
         ver = DocCounter,
         (* the version doc_compute_foldability last ran at (~1: never) *)
-        fold_ver = int,
+        fold_ver = VersionMark,
         (* Text edits since the layout of version edit_base, the last at edit_ver (~1: none):
            they changed lines [edit_first, edit_last]; edit_whole when one of them changed the
            line count, the node count or the folded lines (edit_damage.hats). *)
         edit_base = [e:int | e >= ~1; e < SZ_MAX] int(e),
-        edit_ver = int,
+        edit_ver = VersionMark,
         edit_first = DocLine,
         edit_last = DocLine,
         edit_whole = bool,
@@ -104,17 +110,18 @@ datavtype Doc_(int,int) =
            heights were stamped from the line table *)
         edit_visual = bool,
         folds = Buf,
-        flash_line = int,
-        flash_start = int,
-        flash_end = int,
+        flash_line = LineMark,
+        flash_start = Nat,
+        flash_end = Nat,
         flash_time = Deadline,
         embed_level = int,
-        pending_jump = int,
+        pending_jump = LineMark,
         (* a keyboard caret motion or text edit asks the next drawn frame to bring the caret
            row into view (doc_request_follow) *)
         follow_caret = bool,
-        view_start = int,
-        view_finish = int,
+        view_start = DocPos,
+        (* ~1: to the end of the text *)
+        view_finish = [e:int | ~1 <= e; e <= DOC_TEXT_MAX] int(e),
         parse_generation = DocCounter,
         parse_status = ParseStatus,
         regions = FoldTable,
@@ -157,7 +164,7 @@ implement doc_open() =
         rhist = HNil(),
         caret = 0,
         anchor = 0,
-        cursor_active = 0,
+        cursor_active = Off,
         span = 0,
         span_from = 0,
         last_op = OpNone,
@@ -207,13 +214,8 @@ implement doc_set_flash(d, line, until) = doc_set_flash_span(d, line, 0, 0, unti
 implement doc_get_flash_span(d, now, out_st, out_en) =
     case+ d of
     | @DOC(s) => let
-            val ok = ige(s.flash_line, 0) andalso now < s.flash_time
-            val res = (
-                if ok then
-                    stored_ref("flash_line", s.flash_line)
-                else
-                    ~1
-            )
+            val ok = s.flash_line >= 0 andalso now < s.flash_time
+            val res = (if ok then s.flash_line else ~1): LineMark
             val () = out_st := (if ok then s.flash_start else 0)
             val () = out_en := (if ok then s.flash_end else 0)
         in
@@ -258,7 +260,7 @@ implement doc_set_embed_level(d, level) =
 implement doc_cursor_active(d) =
     case+ d of
     | @DOC(s) => let
-            val v = ine(s.cursor_active, 0)
+            val v = is_on(s.cursor_active)
         in
             fold@(d);
             v
@@ -267,12 +269,7 @@ implement doc_cursor_active(d) =
 implement doc_set_cursor_active(d, active) =
     case+ d of
     | @DOC(s) => let
-            val () =
-                s.cursor_active := (
-                    case+ active of
-                    | On() => 1
-                    | Off() => 0
-                )
+            val () = s.cursor_active := active
         in
             fold@(d)
         end
@@ -353,7 +350,7 @@ fun folds_has_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
-    off: int
+    off: DocPos
 ):<1> bool =
     if 4 * i + 4 <= m then (
         if ieq(bufn_get32(b, i), off) then
@@ -368,7 +365,7 @@ fun folds_find_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
-    off: int
+    off: DocPos
 ):<1> [r:int | r >= ~1; r < 0 || 4 * r + 4 <= m] int(r) =
     if 4 * i + 4 <= m then (
         if ieq(bufn_get32(b, i), off) then
@@ -391,7 +388,7 @@ fun folds_shift_down{c,m,j:nat | m <= c; m <= SZ_MAX; 4 * j + 4 <= m} .<m-4*j>. 
     end else
         ()
 
-fun folds_del_open{c:nat}(b: !BufN(c), off: int):<1> void = let
+fun folds_del_open{c:nat}(b: !BufN(c), off: DocPos):<1> void = let
     val m = bufn_len(b)
     val r = folds_find_at(b, m, 0, off)
 in

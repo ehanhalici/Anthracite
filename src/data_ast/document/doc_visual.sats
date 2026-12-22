@@ -17,11 +17,11 @@ fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool
 (* The pixel width the rows were built for (0 when no rows exist). *)
 fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> PxNat
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
-fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: int):<!ntm> WordRead
+fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: Nat):<!ntm> WordRead
 (* Owned sparse media index; first word is the indexed document version. *)
 fun doc_media_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Buf
 fun doc_media_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: Buf):<1> void
 (* Read in place (no take/put): the index's word count, and word i as @{found=true,value=v}
    (found=false when i is not a word of the index). *)
 fun doc_media_words{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [w:nat] int(w)
-fun doc_media_word{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<!ntm> WordRead
+fun doc_media_word{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<!ntm> WordRead

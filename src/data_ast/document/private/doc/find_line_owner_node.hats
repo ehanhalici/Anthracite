@@ -232,8 +232,8 @@ fun apply_nodes_vis_in{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     i: int(i),
     nn: int(n),
     lh: PxSumNat,
-    from: int,
-    upto: int,
+    from: DocPos,
+    upto: DocPos,
     line: DocLine
 ):<1> void =
     if i >= nn then

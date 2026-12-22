@@ -3,10 +3,10 @@ macdef VISUAL_BOTTOM_MAX = 2147483647
 
 (* A size a table of the document does not hold, rejected visibly: event names the table, key=value
    the rejected size. *)
-fun table_rejected(event: string, reason: string, key: string, value: int):<1> void =
+fun table_rejected(event: string, reason: string, key: string, value: Nat):<1> void =
     println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
 
-fun visual_index_rejected(reason: string, key: string, value: int):<1> void =
+fun visual_index_rejected(reason: string, key: string, value: Nat):<1> void =
     table_rejected("visual_index", reason, key, value)
 
 fn visual_index_capacity(rows: VisualRows):<> VisualRows = rows
@@ -21,7 +21,7 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<
     nn: int(n),
     base: int(b),
     i: int(i),
-    previous: int
+    previous: Nat
 ):<1> [j:nat | j <= n] int(j) =
     if i < nn then let
         val reach = doc_node_top_at(d, i) + doc_node_extent_at(d, i)
@@ -90,7 +90,7 @@ end
 
 (* The index words of the rows start at word base: the word of node index is base + index, a word
    of the table when 4 * (base + index) + 4 <= len; a node index past 2^28 words is no word. *)
-fn bottom_at{c:nat}(data: !BufN(c), base: int, index: int):<> WordRead = let
+fn bottom_at{c:nat}(data: !BufN(c), base: Nat, index: Nat):<> WordRead = let
     val len = bufn_len(data)
     val word = (
         case+ text_ix(268435456, index) of
@@ -112,7 +112,7 @@ in
         @{found = false, value = 0}
 end
 
-fn visual_bottom{b:bool}(state: !option_vt(VisualRows, b), index: int):<> WordRead =
+fn visual_bottom{b:bool}(state: !option_vt(VisualRows, b), index: Nat):<> WordRead =
     case+ state of
     | None_vt() => @{found = false, value = 0}
     | Some_vt(rows) => let

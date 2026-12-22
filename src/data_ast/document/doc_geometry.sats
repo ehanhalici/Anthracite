@@ -22,6 +22,10 @@ fun doc_geometry_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), geometry: DocGeometry):<1
 fun doc_geometry_dispose(geometry: DocGeometry):<1> void
 fun doc_geometry_key(geometry: !DocGeometry):<> Option_vt(VisualKey)
 fun doc_geometry_bytes(geometry: !DocGeometry):<1> MemBytes
-fun doc_set_view_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, finish: int):<!ntm,!wrt> void
-fun doc_view_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> @{start = int, finish = int}
+fun doc_set_view_range{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    start: DocPos,
+    finish: DocPos
+):<!ntm,!wrt> void
+fun doc_view_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> @{start = DocPos, finish = DocPos}
 fun doc_parse_generation{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [g:nat] int(g)

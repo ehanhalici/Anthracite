@@ -7,11 +7,11 @@ end
 
 fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     ieq(doc_text_len(d), 5)
-        andalso byte_at_is(d, 0, 97)
-        andalso byte_at_is(d, 1, 98)
-        andalso byte_at_is(d, 2, 99)
-        andalso byte_at_is(d, 3, 101)
-        andalso byte_at_is(d, 4, 102)
+        andalso byte_is(d, 0, 97)
+        andalso byte_is(d, 1, 98)
+        andalso byte_is(d, 2, 99)
+        andalso byte_is(d, 3, 101)
+        andalso byte_is(d, 4, 102)
         andalso ieq(doc_caret(d), 3)
 
 fun selftest_delete_mid():<1> CheckPassed = let
@@ -34,11 +34,11 @@ end
 
 fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     ieq(doc_text_len(d), 5)
-        andalso byte_at_is(d, 0, 97)
-        andalso byte_at_is(d, 1, 98)
-        andalso byte_at_is(d, 2, 99)
-        andalso byte_at_is(d, 3, 100)
-        andalso byte_at_is(d, 4, 101)
+        andalso byte_is(d, 0, 97)
+        andalso byte_is(d, 1, 98)
+        andalso byte_is(d, 2, 99)
+        andalso byte_is(d, 3, 100)
+        andalso byte_is(d, 4, 101)
         andalso ieq(doc_caret(d), 5)
 
 fun selftest_delete_tail():<1> CheckPassed = let
@@ -59,10 +59,10 @@ end
 
 fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     ieq(doc_text_len(d), 4)
-        andalso byte_at_is(d, 0, 97)
-        andalso byte_at_is(d, 1, 98)
-        andalso byte_at_is(d, 2, 100)
-        andalso byte_at_is(d, 3, 101)
+        andalso byte_is(d, 0, 97)
+        andalso byte_is(d, 1, 98)
+        andalso byte_is(d, 2, 100)
+        andalso byte_is(d, 3, 101)
         andalso ieq(doc_caret(d), 2)
 
 fun selftest_delete_utf():<1> CheckPassed = let
@@ -83,10 +83,10 @@ end
 
 fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     ieq(doc_text_len(d), 4)
-        andalso byte_at_is(d, 0, 97)
-        andalso byte_at_is(d, 1, 98)
-        andalso byte_at_is(d, 2, 99)
-        andalso byte_at_is(d, 3, 102)
+        andalso byte_is(d, 0, 97)
+        andalso byte_is(d, 1, 98)
+        andalso byte_is(d, 2, 99)
+        andalso byte_is(d, 3, 102)
         andalso ieq(doc_caret(d), 3)
 
 fun selftest_delete_twice():<1> CheckPassed = let

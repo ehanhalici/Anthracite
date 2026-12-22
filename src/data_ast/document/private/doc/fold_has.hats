@@ -16,7 +16,7 @@ implement fold_has(d, off) =
 fun fold_put{c,k:nat | 4 * k <= SZ_MAX}(
     folds: &BufN(c) >> BufN(c2),
     k: int(k),
-    off: int
+    off: DocPos
 ):<1> #[c2:nat] void = let
     val () = bufn_reserve(folds, 4 * k + 4)
 in

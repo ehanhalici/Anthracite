@@ -12,24 +12,6 @@ implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
 
 fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = d_folds_clear(d)
 
-fn d_lo{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int =
-    case+ d of
-    | @DOC(s) => let
-            val n = gap_lo(s.gap)
-        in
-            fold@(d);
-            n
-        end
-
-fn d_hi{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int =
-    case+ d of
-    | @DOC(s) => let
-            val n = gap_hi(s.gap)
-        in
-            fold@(d);
-            n
-        end
-
 fn d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int(tD1) =
     case+ d of
     | @DOC(s) => let

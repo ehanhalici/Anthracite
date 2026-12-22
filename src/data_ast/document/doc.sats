@@ -168,10 +168,10 @@ datatype TaskMark =
     | TaskProgress
     | TaskOther
 
-fun task_mark_of(c: int):<1> TaskMark
+fun task_mark_of(c: DocByte):<1> TaskMark
 fun task_next_mark(m: TaskMark):<> TaskMark
 (* The byte written inside the brackets: a byte value. *)
-fun task_mark_byte(m: TaskMark):<> [b:nat | b < 256] int(b)
+fun task_mark_byte(m: TaskMark):<> DocByte
 
 (* The flags of a node: the FL_ bits of data_ast/syntax/ast.sats, FL_CLOSED (1) to FL_LINE_HIDDEN
    (524288), so every set lies below 2^20. *)
@@ -351,7 +351,7 @@ fun doc_text_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf):<1> bool
 fun doc_mark_saved{n,t:nat}(d: !DocOf(n, t)):<1> void
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)
 fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> ptr
-fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<!wrt> void
+fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: NodeRef):<!wrt> void
 (* The requested jump line, or ~1 when none is pending; it is taken (cleared). *)
 fun doc_take_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> NodeRef
 (* A keyboard caret motion or text edit asks the next drawn frame to scroll the least amount
@@ -503,12 +503,12 @@ fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> [l:nat | l < DOC
    search per offset. An offset before the start of `line`, or a line outside the table, is
    answered by doc_line_of itself, so the result never depends on the cursor. *)
 fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int):<1> DocLine
-fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: Deadline):<!wrt> void
+fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: Nat, until: Deadline):<!wrt> void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line: int,
-    start: int,
-    finish: int,
+    line: Nat,
+    start: Nat,
+    finish: Nat,
     until: Deadline
 ):<!wrt> void
 fun doc_get_flash_span{nD1,tD1:nat}(
@@ -582,10 +582,6 @@ fun lines_apply_edit{n,t:nat}{a,w:nat | a + w <= t}(
     oldlen: Sz,
     newlen: int(w)
 ):<1> void
-(* A size word read back from a table the document or the parser wrote (a line start, a fold
-   offset, a saved node position or index): a word outside 0 .. SZ_MAX is rejected visibly and
-   read as 0, never passed on as a size. *)
-fun doc_stored_size(what: string, v: I32):<1> Sz
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)

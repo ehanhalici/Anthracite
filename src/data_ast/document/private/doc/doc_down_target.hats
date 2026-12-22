@@ -174,7 +174,7 @@ fun para_span_blank{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
     i: int(i),
     t: int(t),
-    le: int
+    le: DocPos
 ):<!ntm> bool =
     if i >= t then
         true

@@ -139,23 +139,25 @@ implement doc_set_view_range(d, start, finish) =
             fold@(d)
         end
 
-implement doc_view_range(d) =
+implement doc_view_range(d) = let
+    prval () = doc_bounds(d)
+in
     case+ d of
     | @DOC(s) => let
             val len = gap_len(s.gap)
-            val range = @{
-                start = s.view_start,
-                finish = if s.view_finish < 0 then len else s.view_finish
-            }
+            val stop = s.view_finish
+            val finish = (if stop >= 0 then stop else len): DocPos
+            val range = @{start = s.view_start, finish = finish}
             prval () = fold@(d)
         in
             range
         end
+end
 
 implement doc_parse_generation(d) =
     case+ d of
     | @DOC(s) => let
-            val generation = stored_nat("parse_generation", s.parse_generation)
+            val generation = s.parse_generation
             prval () = fold@(d)
         in
             generation

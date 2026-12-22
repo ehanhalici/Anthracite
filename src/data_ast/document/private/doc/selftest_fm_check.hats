@@ -245,13 +245,6 @@ fn history_passed(h: DocSelftestHistory):<1> bool =
         andalso ieq(h.nav, 1)
         andalso ieq(h.ml_undo, 1)
 
-(* Does the text hold the byte b at i? *)
-fun byte_at_is{n,t,i:nat | i <= DOC_TEXT_MAX}(d: !DocOf(n, t), i: int(i), b: DocByte):<1> bool =
-    if i < doc_text_len(d) then
-        doc_byte_at(d, i) = b
-    else
-        false
-
 fun text_covers_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),

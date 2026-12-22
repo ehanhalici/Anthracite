@@ -64,8 +64,8 @@ fun edit_record{nD1,tD1:nat}(
    count, node count and folded lines from before it. *)
 fun edit_note{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lines0: int,
-    nodes0: int,
+    lines0: Nat,
+    nodes0: Nat,
     hidden0: Buf
 ):<1> void = let
     val kept =

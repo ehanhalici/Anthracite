@@ -23,7 +23,7 @@ implement doc_request_jump(d, line) =
 implement doc_take_jump(d) =
     case+ d of
     | @DOC(s) => let
-            val line = stored_ref("pending_jump", s.pending_jump)
+            val line = s.pending_jump
             val () = s.pending_jump := ~1
             prval () = fold@(d)
         in
@@ -94,7 +94,7 @@ implement doc_anchor_index_put(d, index) =
             ()
         end
 
-fun visual_current{b:bool}(slot: !option_vt(VisualRows, b), version: int):<1> bool =
+fun visual_current{b:bool}(slot: !option_vt(VisualRows, b), version: DocCounter):<1> bool =
     case+ slot of
     | None_vt() => false
     | Some_vt(rows) => let
@@ -132,7 +132,7 @@ implement doc_visual_width(d) =
 
 fun visual_count{b:bool}(
     slot: !option_vt(VisualRows, b),
-    version: int,
+    version: DocCounter,
     line: int
 ):<1> [c:nat] int(c) =
     case+ slot of
@@ -188,18 +188,13 @@ implement doc_media_take(d) =
             index
         end
 
-fn media_word_in{c,w:nat | 4 * w <= c}(index: !BufN(c), w: int(w), i: int):<> WordRead = let
-    val k = airlock_int(i)
-in
-    if k < 0 then
-        @{found = false, value = 0}
-    else if k < w then let
-        val [v:int] v = bufn_get32(index, k)
+fn media_word_in{c,w:nat | 4 * w <= c}(index: !BufN(c), w: int(w), i: Nat):<> WordRead =
+    if i < w then let
+        val [v:int] v = bufn_get32(index, i)
     in
         @{found = true, value = v}
     end else
         @{found = false, value = 0}
-end
 
 implement doc_media_words(d) =
     case+ d of

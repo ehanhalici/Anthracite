@@ -60,7 +60,8 @@ fun style_bit(k: NodeKind):<1> StyleBits =
 fn lor_int(a: StyleBits, b: StyleBits):<> int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
-fun iand(a: int, n: int):<1> int = anth_iand(a, n)
+(* Is the flag among the flags? *)
+fun has_flag(flags: NodeFlags, flag: NodeFlags):<1> bool = anth_iand(flags, flag) != 0
 
 (* The or of two style sets, or the error that it fell outside a set (bits 0 then). *)
 typedef StyleOr = [b:bool][v:nat | v < STYLE_BITS_LIMIT; b || v == 0] @{
@@ -93,7 +94,7 @@ fn style_join(a: StyleBits, b: StyleBits):<> StyleBits =
 (* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
    footnote marker (a superscript). *)
 fun flag_style_bit(fl: NodeFlags, flag: NodeFlags, bit: StyleBits):<1> StyleBits =
-    if iand(fl, flag) != 0 then bit else 0
+    if has_flag(fl, flag) then bit else 0
 
 fun flag_style(fl: NodeFlags):<1> StyleBits =
     style_join(
@@ -106,7 +107,7 @@ fun flag_style(fl: NodeFlags):<1> StyleBits =
 
 (* The error bit of a node's flags. *)
 fun flag_error_style(fl: NodeFlags):<1> StyleBits =
-    if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0
+    if has_flag(fl, FL_ERROR) then STYLE_ERROR else 0
 
 (* The style bits of node c and its ancestors, joined into acc: doc_node_add links a node only to an
    earlier parent, so the parent index falls each step and c is the measure; a link that does not
@@ -120,7 +121,7 @@ fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (
     val fl = doc_node_flags_at(d, c)
     val bit = style_join(style_bit(k), flag_style(fl))
     val header_bit: StyleBits = (
-        if is_kind(k, KTableRow) andalso iand(fl, FL_HEADER_ROW) != 0 then
+        if is_kind(k, KTableRow) andalso has_flag(fl, FL_HEADER_ROW) then
             STYLE_BOLD
         else
             0
@@ -232,20 +233,20 @@ fun find_line_heading_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. 
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
-    st: int,
-    en: int
+    st: Sz,
+    en: Sz
 ):<1> NodeKind =
     if i >= nn then
         KNone
     else let
         val ns = doc_node_start_at(d, i)
     in
-        if ige(ns, en) then
+        if ns >= en then
             KNone
         else let
             val k = doc_node_kind_at(d, i)
         in
-            if ige(ns, st) andalso is_heading(k) then
+            if ns >= st andalso is_heading(k) then
                 k
             else
                 find_line_heading_scan(d, i + 1, nn, st, en)
@@ -256,14 +257,14 @@ fun find_line_first_node{n,t:nat | n <= DOC_NODE_MAX}{lo,hi:nat | lo <= hi; hi <
     d: !DocOf(n, t),
     lo: int(lo),
     hi: int(hi),
-    st: int
+    st: Sz
 ):<1> [r:int | lo <= r; r <= hi] int(r) =
     if lo >= hi then
         lo
     else let
         val mid = lo + (hi - lo) / 2
     in
-        if ilt(doc_node_start_at(d, mid), st) then
+        if doc_node_start_at(d, mid) < st then
             find_line_first_node(d, mid + 1, hi, st)
         else
             find_line_first_node(d, lo, mid, st)

@@ -396,22 +396,20 @@ in
 end
 
 (* The lines of the range [p, en): one plus its newlines. A range outside the text counts
-   nothing (both ends are parsed once into positions <= t). *)
-fn count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int):<!ntm> [r:pos | r <= t + 1] int(r) = let
-    val tl = doc_text_len(d)
+   nothing. *)
+fn count_nl{n,t:nat}(
+    d: !DocOf(n, t),
+    p: DocPos,
+    en: DocPos
+):<!ntm> [r:pos | r <= t + 1] int(r) = let
     prval () = doc_bounds(d)
-    val t1 = arith_add(tl, 1)
 in
-    case+ text_ix(t1, en) of
-    | @{found = false, at = _} => 1
-    | @{found = true, at = e} =>
-        case+ text_ix(t1, p) of
-        | @{found = false, at = _} => 1
-        | @{found = true, at = q} =>
-            if q < e then
-                arith_add(count_nl_in(d, q, e, 0), 1)
-            else
-                1
+    if en > doc_text_len(d) then
+        1
+    else if p < en then
+        arith_add(count_nl_in(d, p, en, 0), 1)
+    else
+        1
 end
 
 implement doc_is_foldable(d, i) = let

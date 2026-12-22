@@ -101,25 +101,12 @@ in
     buf_free(tmp)
 end
 
-(* A position outside the text holds no byte: these answer that visibly (false
-   / None); a position inside is read through its proof p < t. *)
-fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int):<1> bool =
-    case+ text_ix(doc_text_len(d), p) of
-    | @{found = true, at = q} => ieq(doc_byte_at(d, q), b)
-    | @{found = false, at = _} => false
-
-implement doc_delete_range(d, start, finish) = let
-    (* clamp: the delete start is clipped to the text window [0, length] *)
-    val a = max(0, min(doc_text_len(d), start))
-    val b = max(a, min(doc_text_len(d), finish))
-in
-    if igt(b, a) then let
-        val () = doc_record(d, OpBreak)
-    in
-        remove_between(d, a, b)
-    end else
-        ()
-end
+(* Does the text hold the byte b at p? *)
+fun byte_is{n,t:nat}(d: !DocOf(n, t), p: DocPos, b: DocByte):<1> bool =
+    if p < doc_text_len(d) then
+        doc_byte_at(d, p) = b
+    else
+        false
 
 (* The position of the text nearest to i. *)
 fn text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int):<> [c:nat | c <= t] int(c) =
@@ -130,9 +117,24 @@ fn text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int):<> [c:nat | c <= t] 
         | @{found = true, at = c} => c
         | @{found = false, at = _} => len
 
+implement doc_delete_range(d, start, finish) = let
+    prval () = doc_bounds(d)
+    val len = doc_text_len(d)
+    (* clamp: the deleted range is clipped to the text window [0, length] *)
+    val a = text_pos(len, start)
+    val b = text_pos(len, finish)
+in
+    if a < b then let
+        val () = doc_record(d, OpBreak)
+    in
+        remove_cut(d, a, b)
+    end else
+        ()
+end
+
 (* The start of line i, a word of the line table, as a position of the text: a word past the text
    is reported and read as its end. *)
-fun line_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> [p:nat | p <= tD1] int(p) = let
+fun line_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<1> [p:nat | p <= tD1] int(p) = let
     val t = doc_text_len(d)
     val s = doc_line_start(d, i)
 in
@@ -165,10 +167,10 @@ fun drop_last{nD1,tD1:nat}{s,e:nat | e <= tD1}(
     d: !DocOf(nD1, tD1),
     from: int(s),
     e: int(e),
-    b: int
+    b: DocByte
 ):<1> [r:nat | r <= e] int(r) =
     if from < e then (
-        if ieq(doc_byte_at(d, arith_sub(e, 1)), b) then
+        if doc_byte_at(d, arith_sub(e, 1)) = b then
             arith_sub(e, 1)
         else
             e
@@ -264,7 +266,7 @@ implement doc_end_select(d) = d_set_caret(d, doc_end_target(d))
 (* The last wrapped row of line prev (the line before ls), col code points into it. *)
 fun prev_line_target{nD1,tD1:nat}{l,c:nat | l <= tD1; c <= DOC_TEXT_MAX}{w:pos}(
     d: !DocOf(nD1, tD1),
-    prev: int,
+    prev: DocLine,
     ls: int(l),
     col: int(c),
     wc: int(w)
@@ -306,7 +308,7 @@ fun next_line_target{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     n: int(n),
     i: int(i),
-    col: int
+    col: Nat
 ):<1> [p:nat | p <= tD1] int(p) = let
     val st = line_pos(d, i)
     val stop = drop_last(d, st, line_finish(d, n, i), CHAR_LF)

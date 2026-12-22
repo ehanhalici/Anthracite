@@ -91,7 +91,7 @@ in
     fold_apply(d)
 end
 
-fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: int):<1> void = let
+fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos):<1> void = let
     val sn = buf_len(snap_b)
     val () = replace_all_raw(d, snap_b, sn)
     val () = doc_set_caret_move(d, snap_c)
