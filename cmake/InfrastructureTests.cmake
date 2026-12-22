@@ -25,6 +25,8 @@ add_test(NAME ats_modules_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/
 add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
+add_test(NAME c_bindings_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_c_bindings.py")
+set_tests_properties(c_bindings_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # C-ARITH: unproven int arithmetic calls left in the generated C, frozen per module.
 add_test(NAME c_arith COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_arith.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")

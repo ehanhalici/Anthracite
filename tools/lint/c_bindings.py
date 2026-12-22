@@ -15,6 +15,11 @@ parameter and result types. Compared per binding:
            binds a macro is an error too, so the list cannot rot
   note   : same-width integer with different signedness (int vs GLenum)
 
+An ATS type declared `abst@ype T = $extype "c type"` stands for that C type. Passed or returned by
+value it must meet exactly that type in C: another type, another sign or a C type this check does
+not know is an error, never a note. Two declarations of one name with different C types are an
+error too.
+
 A project macro is turned into a `static inline` function with explicit C
 parameter and result types, which makes it checkable; only macros that cannot
 be a function (type-generic, lvalue use) belong in the allow-list.
@@ -60,13 +65,43 @@ NAT_INDEXED = re.compile(r"^(int|natLt|natLte|Ix|intGte|intLt|intBtw|uint)\b")
 
 
 ALIASES: dict = {}   # `typedef hid = natLt(HEAPS)` style aliases of the scanned sources
+EXTYPES: dict = {}   # `abst@ype T = $extype "c type"` of the scanned sources: T -> set of C types
+EXTYPE_DECL = re.compile(r"\babst(?:@ype|0ype|type|flat)\s+([A-Za-z_]\w*)\s*=\s*\$extype\s*\"([^\"]*)\"")
+
+
+def unalias(text: str) -> str:
+    t = text.strip()
+    head = re.match(r"!?\s*([A-Za-z_]\w*)\s*$", t)
+    return ALIASES[head.group(1)] if head and head.group(1) in ALIASES else t
+
+
+def extype_of(text: str) -> str | None:
+    """The $extype name an ATS type stands for by value, or None (`&T` is a pointer)."""
+    t = re.sub(r">>.*$", "", unalias(text).lstrip("!").strip()).strip()
+    return t if t in EXTYPES else None
+
+
+def c_spelling(qual: str) -> str:
+    """A C type without its top-level qualifiers and spare blanks (`const` behind a `*` stays)."""
+    t = re.sub(r"\s+", " ", qual).strip()
+    return t if "*" in t else re.sub(r"\b(?:const|volatile)\b\s*", "", t).strip()
+
+
+def compare_extype(name: str, c: str) -> str | None:
+    """Why the $extype type `name` is not the C type c, or None when it is."""
+    declared = EXTYPES[name]
+    if len(declared) != 1:
+        return f"'{name}' is declared with different C types: {', '.join(sorted(declared))}"
+    (own,) = declared
+    if c_class(c)[0] == "unknown":
+        return f"'{name}' ($extype \"{own}\") meets the unclassified C type '{c}'"
+    if c_spelling(own) != c_spelling(c):
+        return f"'{name}' ($extype \"{own}\") vs C '{c}'"
+    return None
 
 
 def ats_class(text: str) -> tuple:
-    t = text.strip()
-    head0 = re.match(r"!?\s*([A-Za-z_]\w*)\s*$", t)
-    if head0 and head0.group(1) in ALIASES:
-        t = ALIASES[head0.group(1)]
+    t = unalias(text)
     if t.startswith("&"):
         return ("pointer", 64, True)
     t = t.lstrip("!").strip()
@@ -125,6 +160,9 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
     for src in sources:
         for m in re.finditer(r"\btypedef\s+(\w+)\s*=\s*([^\n]+)", src.code):
             ALIASES.setdefault(m.group(1), m.group(2).strip())
+        for m in EXTYPE_DECL.finditer(src.raw):
+            if src.code[m.start()] == "a":          # not inside a comment
+                EXTYPES.setdefault(m.group(1), set()).add(m.group(2))
     for src in sources:
         if not cfg.is_boundary(src.path):
             continue
@@ -201,6 +239,12 @@ def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
     pairs = list(zip(aparams, cparams)) + [(b["result"], cresult)]
     for index, (ats, c) in enumerate(pairs):
         role = "result" if index == len(pairs) - 1 else f"parameter {index + 1}"
+        ext = extype_of(ats)
+        if ext is not None:
+            reason = compare_extype(ext, c)
+            if reason:
+                errors.append(f"{where}: {role} ATS {reason}")
+            continue
         a, k = ats_class(ats), c_class(c)
         if k[0] == "unknown":
             notes.append(f"{where}: {role} C type '{c}' not classified")

@@ -28,10 +28,15 @@ macdef GL_CLAMP_TO_EDGE = $extval(int, "GL_CLAMP_TO_EDGE")
 macdef GL_UNPACK_ALIGNMENT = $extval(int, "GL_UNPACK_ALIGNMENT")
 macdef GL_UNPACK_ROW_LENGTH = $extval(int, "GL_UNPACK_ROW_LENGTH")
 
+(* Where a program keeps one uniform. gl_uloc is its only source and glUniform* its only use, so
+   no other number passes for a location. The C type is int (GLint): tools/lint/c_bindings.py
+   compares this spelling with the C declarations. *)
+abst@ype UniformLoc = $extype "int"
+
 fun gl_program(): uint = "mac#anth_make_program"
 fun gl_blur_program(): uint = "mac#anth_make_blur_program"
 fun gl_rect_program(): uint = "mac#anth_make_rect_program"
-fun gl_uloc(prog: uint, name: string): int = "mac#anth_uloc"
+fun gl_uloc(prog: uint, name: string): UniformLoc = "mac#anth_uloc"
 fun gl_rf(c: uint): float = "mac#anth_rf"
 fun gl_gf(c: uint): float = "mac#anth_gf"
 fun gl_bf(c: uint): float = "mac#anth_bf"
@@ -86,9 +91,9 @@ fun glViewport(x: int, y: int, w: int, h: int): void = "mac#"
 fun glClearColor(r: float, g: float, b: float, a: float): void = "mac#"
 fun glClear(mask: int): void = "mac#"
 fun glUseProgram(p: uint): void = "mac#"
-fun glUniform2f(loc: int, x: float, y: float): void = "mac#"
-fun glUniform4f(loc: int, x: float, y: float, z: float, w: float): void = "mac#"
-fun glUniform1i(loc: int, v: int): void = "mac#"
+fun glUniform2f(loc: UniformLoc, x: float, y: float): void = "mac#"
+fun glUniform4f(loc: UniformLoc, x: float, y: float, z: float, w: float): void = "mac#"
+fun glUniform1i(loc: UniformLoc, v: int): void = "mac#"
 fun glEnable(cap: int): void = "mac#"
 fun glDisable(cap: int): void = "mac#"
 fun glBlendFunc(s: int, d: int): void = "mac#"
