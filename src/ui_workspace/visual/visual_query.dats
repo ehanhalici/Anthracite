@@ -14,6 +14,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/resources/font_document_metrics.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 
@@ -134,7 +135,7 @@ implement visual_offset_point(f, d, offset, colx, oy, scroll, scratch) = let
         case+ state of
         | None_vt() => @{x = colx, y = oy}
         | Some_vt(rows) => let
-                val place = visual_rows_offset(rows, offset)
+                val place = visual_rows_offset(rows, tab_ix(offset))
             in
                 fixed_caret(f, d, rows, place, colx, oy, scroll, scratch)
             end

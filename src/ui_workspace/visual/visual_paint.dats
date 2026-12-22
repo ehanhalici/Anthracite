@@ -19,6 +19,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/resources/font_paint.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/visual/visual_query.sats"
@@ -236,8 +237,8 @@ fn paint_walk{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r) = let
-    val @{found = ok_a, at = off_a} = visual_rows_offset(rows, operation.range.start)
-    val @{found = ok_b, at = off_b} = visual_rows_offset(rows, operation.range.finish)
+    val @{found = ok_a, at = off_a} = visual_rows_offset(rows, tab_ix(operation.range.start))
+    val @{found = ok_b, at = off_b} = visual_rows_offset(rows, tab_ix(operation.range.finish))
     val range: RowRange = @{start = off_a, finish = off_b}
     val @{found = ok_i, at = i} = visual_rows_find(rows, range.start)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows

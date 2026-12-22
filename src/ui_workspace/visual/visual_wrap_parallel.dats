@@ -538,23 +538,20 @@ in
     @{document = doc_identity(d), build = key.build, px = key.px, source = font_source_id(f)}
 end
 
-(* A negative stored cursor dispatches nothing (the runtime only ever stores 0 or a cursor
-   returned here). *)
+(* The stored cursor is parsed by the caller: ~1 dispatches nothing (the runtime only ever stores 0
+   or a cursor returned here). *)
 fn dispatch_from{nD1,tD1:nat}{w:nat}(
     workers: int(w),
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     stamp: WrapStamp,
-    cursor: int
-):<1> int = let
-    val c = tab_ix(cursor)
-in
-    if c >= 0 then
-        dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), c)
+    cursor: intGte(~1)
+):<1> intGte(~1) =
+    if cursor >= 0 then
+        dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), cursor)
     else
         cursor
-end
 
 implement visual_wrap_parallel_available() = wrap_enabled()
 
@@ -565,12 +562,12 @@ implement visual_wrap_parallel_step(f, d, rows, below) = let
     val () = collect(f, workers, workers, stamp, shaped)
     val wrapped = visual_wrap_apply(f, d, rows, shaped)
     val () = visual_shaped_dispose(shaped)
-    val cursor = wrap_plan(stamp.document, stamp.build, below)
+    val cursor = tab_ix(wrap_plan(stamp.document, stamp.build, below))
     val sent = dispatch_from(workers, f, d, rows, stamp, cursor)
     (* Every line visited and nothing in flight, yet lines still pending (their
      results were for an older build): sweep again from the start. *)
     val again =
-        ige(sent, doc_nlines(d))
+        sent >= doc_nlines(d)
             andalso ieq(wrap_outstanding(), 0)
             andalso igt(visual_rows_pending(rows), 0)
     val () = wrap_set_cursor(if again then 0 else sent)

@@ -211,8 +211,8 @@ fun visual_rows_at{i:nat}(
     rows: !VisualRows,
     index: int(i)
 ):<1> [b:bool | ~b || i < VISUAL_ROW_INDEX_BOUND_S] @(bool(b), VisualRow)
-(* source: any int, as the painters and the embed selection hold it; a negative one is a miss. *)
-fun visual_rows_offset(rows: !VisualRows, source: int):<1> WordBelow(SZ_MAX + 1)
+(* source: a position of the document text; ~1 (no position) and one past the text are misses. *)
+fun visual_rows_offset(rows: !VisualRows, source: intGte(~1)):<1> WordBelow(SZ_MAX + 1)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
 fun visual_rows_first(rows: !VisualRows, line: DocLineCount):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 fun visual_rows_close_line(rows: !VisualRows, line: DocLineCount):<1> void

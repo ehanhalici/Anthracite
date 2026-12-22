@@ -94,7 +94,7 @@ fn row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
     d: !BufN(c),
     b: int(b),
     f: int(f)
-):<> int = bufn_get32(d, b + f)
+):<> I32 = bufn_get32(d, b + f)
 
 (* The row that stands for no row. *)
 fn no_row():<> VisualRow =
@@ -389,15 +389,12 @@ in
     ()
 end
 
-(* Word `source` of the projection map; a negative source is a miss. *)
-fn offset_at{c:nat | c <= SZ_MAX}(map: !BufN(c), source: int):<> WordBelow(SZ_MAX + 1) = let
-    val at = index_below(SIZE_BOUND, source)
-in
-    if at >= 0 then
-        word_at(map, at, SIZE_BOUND)
+(* Word `source` of the projection map; ~1 is a miss. *)
+fn offset_at{c:nat | c <= SZ_MAX}(map: !BufN(c), source: intGte(~1)):<> WordBelow(SZ_MAX + 1) =
+    if source >= 0 then
+        word_at(map, source, SIZE_BOUND)
     else
         @{found = false, at = 0}
-end
 
 implement visual_rows_offset(rows, source) = let
     val+ @VisualRows(t, m, l, d, n, k, plans) = rows
