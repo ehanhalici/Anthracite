@@ -414,6 +414,11 @@ in
     test_miss(ieq(point.y, ~1073741824)) + test_miss(ieq(click, 8))
 end
 
+fun node_ref{n,t:nat}(d: !DocOf(n, t), i: int): NodeRef =
+    case+ node_ix(doc_node_count(d), i) of
+    | @{found = true, at = k} => k
+    | @{found = false, at = _} => ~1
+
 fun folding_and_task(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
@@ -424,9 +429,9 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val h_orig = doc_layout_mode(f, d, lh, Off, 280)
     val n0 = (
         case+ node_covering(d, 5, 0, 0LL) of
-          ~Some_vt(x) => x
+          ~Some_vt(x) => node_ref(d, x)
         | ~None_vt() => ~1
-    )
+    ): NodeRef
     val ok_h0 = node_is_heading(d, n0)
     val () = doc_toggle(d, n0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
@@ -443,9 +448,9 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val task_y = test_line_y(d, 5) + (lh / 2)
     val n_task = (
         case+ node_covering(d, task_y, 0, 0LL) of
-          ~Some_vt(x) => x
+          ~Some_vt(x) => node_ref(d, x)
         | ~None_vt() => ~1
-    )
+    ): NodeRef
     val ok_task_node = node_is_kind(d, n_task, KTask)
     val () = doc_toggle_task(d, n_task)
     val mark_pos = doc_line_start(d, 5) + 3

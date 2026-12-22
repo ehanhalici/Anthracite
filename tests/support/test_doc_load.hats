@@ -2,6 +2,7 @@
    doc_load_read); the harness opens its own capability for it (tests may). Needs
    data_ast/document/doc.sats staloaded by the includer. *)
 staload "effect/need.sats"
+staload "core_runtime/document_log.sats"
 staload "ingress/ingress.sats"
 
 fun doc_load(d: &Doc >> Doc, path: string): bool = let

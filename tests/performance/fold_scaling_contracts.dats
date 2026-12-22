@@ -18,7 +18,7 @@ fun fill{n:nat} .<n>. (remaining: int(n), text: &Buf >> Buf): void =
     end else
         ()
 
-fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), index: int): bool =
+fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), index: Nat): bool =
     if remaining > 0 then let
         val line = index * 2
         val node = doc_line_node_foldable(d, line)

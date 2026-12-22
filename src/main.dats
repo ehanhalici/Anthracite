@@ -8,6 +8,7 @@ staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "core_runtime/selftest.sats"
+staload "core_runtime/document_log.sats"
 staload "core_runtime/application.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/workers.sats"
@@ -163,7 +164,11 @@ fun run_with_instance_guard(pf: !Ingress | mode: Session): RunOutcome =
 (* --fold-dump: the note comes through the door like every other note. *)
 fun run_fold_dump(pf: !Ingress | path: string): void =
     case+ ingress_read_note(pf | path) of
-    | ~NoteRead(note) => doc_fold_dump(path, note)
+    | ~NoteRead(note) => let
+            val () = doc_loaded_log(path)
+        in
+            doc_fold_dump(path, note)
+        end
     | ~NoteMissing() => println!("fold_dump: cannot open ", path)
     | ~NoteRejected(e) => let
             val () = ingress_reject("note", e, "fold_dump_skipped")

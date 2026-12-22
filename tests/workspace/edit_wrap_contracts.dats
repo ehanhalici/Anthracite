@@ -68,6 +68,7 @@ staload "font/resources/font_gl_airlock.sats"
 staload "support/test_os_airlock.sats"
 #include "support/test_clock.hats"
 #include "support/test_font_start.hats"
+#include "support/test_nat.hats"
 
 macdef WIDTH_WIDE = 560
 macdef WIDTH_NARROW = 500
@@ -195,7 +196,7 @@ in
 end
 
 fun fold_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), seed: &int >> _): void = let
-    val node = doc_line_node_foldable(d, random_line(d, seed))
+    val node = doc_line_node_foldable(d, test_nat(random_line(d, seed)))
 in
     if ige(node, 0) then doc_toggle(d, node) else ()
 end
@@ -301,7 +302,7 @@ fun neighbour_edit(d: &Doc >> Doc, seed: &int >> _, kind: int): void =
    the owner is edited. *)
 fun folded_edit(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = random_line(d, seed)
-    val node = doc_line_node_foldable(d, line)
+    val node = doc_line_node_foldable(d, test_nat(line))
     val body = min(line + 1, doc_nlines(d) - 1)
 in
     if ilt(node, 0) then
@@ -354,8 +355,8 @@ fun heading_level(d: &Doc >> Doc, seed: &int >> _): void = let
         if ilt(line, 0) then
             ~1
         else
-            doc_line_node_foldable(d, line)
-    ): int
+            doc_line_node_foldable(d, test_nat(line))
+    ): NodeRef
     val body = min(line + 1, doc_nlines(d) - 1)
 in
     if ilt(node, 0) then

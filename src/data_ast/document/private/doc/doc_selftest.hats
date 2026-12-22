@@ -65,7 +65,7 @@ end
 
 fun line_node_foldable_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
-    line: int,
+    line: NodeRef,
     i: int(i),
     nn: int(n)
 ):<1> [r:int | r >= ~1; r < n] int(r) =
@@ -75,14 +75,16 @@ fun line_node_foldable_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>.
         val st = doc_node_start_at(d, i)
         val l = doc_line_of(d, st)
     in
-        if ieq(l, line) andalso doc_is_foldable(d, i) then
+        if l = line andalso doc_is_foldable(d, i) then
             i
         else
             line_node_foldable_left(d, line, i + 1, nn)
     end
 
-fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int):<1> [r:int | r >= ~1; r < n] int(r) =
-    line_node_foldable_left(d, line, 0, doc_node_count(d))
+fun line_node_foldable{n,t:nat}(
+    d: !DocOf(n, t),
+    line: NodeRef
+):<1> [r:int | r >= ~1; r < n] int(r) = line_node_foldable_left(d, line, 0, doc_node_count(d))
 
 implement doc_line_node_foldable(d, line) = line_node_foldable(d, line)
 
@@ -95,7 +97,7 @@ fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: DocLineCount):<1> void = let
         case+ node_ix(doc_node_count(d), ni) of
         | @{found = true, at = k} => doc_node_fold_end_at(d, k)
         | @{found = false, at = _} => 0
-    ): int
+    ): DocPos
 in
     println!("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
@@ -222,7 +224,6 @@ end
 implement doc_fold_dump(path, note) = let
     var d: Doc = doc_open()
     val () = doc_load_note(d, path, note)
-    val () = doc_loaded_log(path)
     val () = fold_dump_body(d, path)
 in
     doc_free(d)

@@ -6,6 +6,7 @@
 
 staload "mem.sats"
 staload "effect/need.sats"
+staload "core_runtime/document_log.sats"
 staload "ingress/ingress.sats"
 staload "foundation/instant.sats"
 #include "foundation/doc_pixel_ops.hats"

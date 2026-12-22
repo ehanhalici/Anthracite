@@ -447,8 +447,8 @@ fun doc_page_down_select{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)
 (* The bytes copied (0 for an empty range or a capacity below one): at most the capacity. *)
 fun doc_slice_buf{nD1,tD1:nat}{c:int}(
     d: !DocOf(nD1, tD1),
-    a: int,
-    b: int,
+    a: Nat,
+    b: Nat,
     dst: !Buf,
     cap: int(c)
 ):<1> [k:nat | k <= max(c,0)] int(k)
@@ -479,16 +479,7 @@ datavtype DocLoad =
    document is built from the answer. Nothing is logged here: the outcome is returned and the
    caller logs it (doc_load_log). *)
 fun doc_load_read(d: &Doc >> Doc, path: string, r: NoteRead):<1> DocLoad
-(* The log of a load, and whether the text was installed: DOC load_ok (true), else DOC
-   load_failed (false), an invalid note first logged as event=doc_read status=rejected ...
-   fallback=note_invalid_utf8; each load counts one PERF_DOCUMENT_LOADS. A note about to be
-   edited that is there but was not loaded is reported (doc_load) by the shell and refused, so
-   an empty document is never saved over it. The embedded notes are loaded while drawing, in
-   the core, and their load is counted at once, so the log stays here. *)
-fun doc_load_log(path: string, load: !DocLoad):<1> bool
 fun doc_load_free(load: DocLoad):<> void
-(* The log of a note installed with doc_load_note: DOC load_ok, one PERF_DOCUMENT_LOADS. *)
-fun doc_loaded_log(path: string):<1> void
 (* The request that saves the text of d at path (target: the note, its unsaved copy, or the
    note with its copy removed); the door logs DOC save_ok / save_failed. *)
 fun doc_save_need{nD1,tD1:nat}(
@@ -550,16 +541,16 @@ fun is_parse_stopped(status: ParseStatus):<> bool
 fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> ParseStatus
 (* Record why the parse stopped (the first reason wins). *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: ParseStatus):<1> void
-fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
+fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef):<1> bool
 (* The foldable node that starts on the line, or ~1 when there is none. *)
 fun doc_line_node_foldable{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line: int
+    line: NodeRef
 ):<1> [r:int | r >= ~1; r < nD1] int(r)
 fun doc_compute_foldability{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
-fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> void
-fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> void
-fun doc_toggle_task(d: &Doc >> Doc, i: int):<1> void
+fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef):<1> void
+fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef):<1> void
+fun doc_toggle_task(d: &Doc >> Doc, i: NodeRef):<1> void
 (* The end / body start offset of a foldable node: line starts or the text length, so naturals. *)
 fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
 fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos

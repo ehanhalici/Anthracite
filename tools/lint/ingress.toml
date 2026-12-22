@@ -12,7 +12,7 @@
 # tree: above fails, below fails until the row is lowered. Regenerate with
 #   python3 tools/lint/ats_modules.py --freeze-effects
 [effect_face_importers]
-"src/data_ast/document" = 2
+"src/data_ast/document" = 1
 "src/data_ast/layout" = 1
 "src/data_ast/parser/block" = 1
 "src/data_font/atlas" = 1

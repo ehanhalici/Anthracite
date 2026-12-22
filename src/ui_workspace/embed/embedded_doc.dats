@@ -8,6 +8,7 @@ staload "data_ast/document/doc.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "mem.sats"
 staload "effect/need.sats"
+staload "core_runtime/document_log.sats"
 
 implement embedded_source_equal(a, b) = source_stamp_same(a, b)
 
