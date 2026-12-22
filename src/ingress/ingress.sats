@@ -271,8 +271,8 @@ fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead
    requests with the capability the shell granted it for that job. A batch is fulfilled
    in order, in one pass. *)
 fun ingress_answer{k:nat}(pf: !Ingress | n: Need(k)): Answer(k)
-(* The one line of a link search that was cut (AnswerResolveCut), written by who asked: a drawing
-   that asks the same link again every frame writes it once. *)
+(* The one line of a link search that was cut (AnswerResolveCut, AnswerResolveUntold), written by who
+   asked: a drawing that asks the same link again every frame writes it once. *)
 fun ingress_link_cut(e: IngressError): void
 fun ingress_worker_answer{k:nat}(pf: !WorkerIngress | n: Need(k)): Answer(k)
 fun ingress_answer_all{k:nat}{n:nat}(pf: !Ingress | xs: Needs(k, n)): Answers(k, n)

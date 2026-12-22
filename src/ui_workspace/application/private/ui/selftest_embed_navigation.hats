@@ -36,14 +36,19 @@ in
     ok
 end
 
+fun link_is_told(a: LinkAnswer): bool =
+    case+ a of
+    | LinkTold() => true
+    | LinkUntold() => false
+
 (* link resolves to expected; an empty expected means the link may not be used. *)
 fun selftest_bound_link(pf: !Ingress | vault: !Buf, link: !Buf, expected: !Buf): bool = let
     var full = buf_make(64)
-    val () = render_resolve(pf | vault, link, full)
+    val told = link_is_told(render_resolve(pf | vault, link, full))
     val refused = buf_len(expected) = 0
     val empty = buf_len(full) = 0
     val same = cstr_same(buffer_c_string(full), buffer_c_string(expected))
-    val ok = if refused then empty else same
+    val ok = told andalso (if refused then empty else same)
     val () = buf_free(full)
 in
     ok
@@ -77,7 +82,9 @@ fun selftest_bound_click(pf: !Ingress | vault: !Buf): bool = let
     val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
     var target: int = 0
     var kept: ClosedDocs = ClosedNone()
-    val opened = app_wiki_open(pf | tabs, 0, vault, target, kept)
+    var notice = buf_make(0)
+    val opened = app_wiki_open(pf | notice, tabs, 0, vault, target, kept)
+    val () = buf_free(notice)
     val () = closed_docs_free(kept)
     val count = tabs_len(opened)
     val () = tabs_free(opened)
@@ -126,8 +133,9 @@ fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
     (* a full path outside is a path from the vault's root: never the file out there *)
     var outside = selftest_fixture_path(root, "outside.md")
     var found = buf_make(64)
-    val () = render_resolve(pf | vault, outside, found)
-    val kept_in = not(cstr_same(buffer_c_string(found), buffer_c_string(outside)))
+    val told = link_is_told(render_resolve(pf | vault, outside, found))
+    val out_there = cstr_same(buffer_c_string(found), buffer_c_string(outside))
+    val kept_in = told andalso not(out_there)
     val () = buf_free(found)
     val () = buf_free(outside)
     val clicked = selftest_bound_click(pf | vault)
@@ -188,7 +196,8 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
     val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
     var target: int = 0
     var kept: ClosedDocs = ClosedNone()
-    val opened = app_wiki_open(pf | tabs, 0, vault, target, kept)
+    var notice = buf_make(0)
+    val opened = app_wiki_open(pf | notice, tabs, 0, vault, target, kept)
     val opened_len = tabs_len(opened)
     val opened_caret = tabs_caret(opened, 1)
     val first =
@@ -199,7 +208,8 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
                 | ~StrlenFits(n) => (opened_caret = n)
                 | ~StrlenTooLong() => false
             )
-    val reused = app_wiki_open(pf | opened, 0, vault, target, kept)
+    val reused = app_wiki_open(pf | notice, opened, 0, vault, target, kept)
+    val () = buf_free(notice)
     val () = closed_docs_free(kept)
     val reused_len = tabs_len(reused)
     val same = target = 1 andalso reused_len = 2

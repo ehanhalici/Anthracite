@@ -287,8 +287,10 @@ datavtype Answer(int) =
     | AnswerOp(nk_op) of (Effected)
     | AnswerPause(nk_pause) of ()
     | AnswerResolve(nk_resolve) of (Buf)
-    (* the same path, from a search that did not see every directory: why *)
+    (* what the link names was found, by a search that did not see every directory: why *)
     | AnswerResolveCut(nk_resolve) of (Buf, IngressError)
+    (* nothing was found by such a search: the note may be there, so there is no path to give *)
+    | AnswerResolveUntold(nk_resolve) of IngressError
     | AnswerMedia(nk_media) of (Option_vt(Buf))
     | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
 

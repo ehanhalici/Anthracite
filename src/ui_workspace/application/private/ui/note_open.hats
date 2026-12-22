@@ -7,23 +7,27 @@ macdef NOTICE_X = 16
 macdef NOTICE_H = 30
 macdef NOTICE_MAX_W = 760
 
-fun notice_set(notice: &Buf >> _, e: IngressError, path: !Buf): void = let
+(* The notice line becomes the message and the name it is about. *)
+fun notice_put(notice: &Buf >> _, message: string, name: !Buf): void = let
     val () = buffer_clear(notice)
-    val () = buffer_append_string(
-        notice,
-        (
-            case+ e of
-            | IngressBadUtf8() => "Not açılmadı: geçerli UTF-8 değil, dosya değiştirilmedi: "
-            | IngressTooLarge() => "Not açılmadı: dosya çok büyük: "
-            | IngressIoFailed() => "Not açılmadı: dosya okunamadı: "
-            | IngressMissing() => "Not açılmadı: dosya yok: "
-            | IngressOutOfRange() => "Not açılmadı: dosya okunamadı: "
-            | IngressMalformed() => "Not açılmadı: dosya okunamadı: "
-        ): string
-    )
+    val () = buffer_append_string(notice, message)
 in
-    buffer_append_all(notice, path)
+    buffer_append_all(notice, name)
 end
+
+fun note_refused_text(e: IngressError): string =
+    case+ e of
+    | IngressBadUtf8() => "Not açılmadı: geçerli UTF-8 değil, dosya değiştirilmedi: "
+    | IngressTooLarge() => "Not açılmadı: dosya çok büyük: "
+    | IngressIoFailed() => "Not açılmadı: dosya okunamadı: "
+    | IngressMissing() => "Not açılmadı: dosya yok: "
+    | IngressOutOfRange() => "Not açılmadı: dosya okunamadı: "
+    | IngressMalformed() => "Not açılmadı: dosya okunamadı: "
+
+(* The link led to no note, and the vault could not be searched to its end (LinkUntold): no empty
+   note is opened in the place of one that may be there. *)
+fun notice_link_untold(notice: &Buf >> _, link: !Buf): void =
+    notice_put(notice, "Not açılmadı: kasa tam okunamadı: ", link)
 
 fun note_fallback(e: IngressError): string =
     case+ e of
@@ -46,7 +50,7 @@ fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, pat
             case+ r of
             | ~NoteRejected(e) => let
                     val () = ingress_reject("note", e, note_fallback(e))
-                    val () = notice_set(notice, e, path)
+                    val () = notice_put(notice, note_refused_text(e), path)
                     val () = buf_free(path)
                 in
                     ts

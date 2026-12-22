@@ -512,17 +512,26 @@ in
         EmbedNavigationFile()
     end else let
         var full: Buf = buf_make(0)
-        val known = memo_resolve(cache, vault, relative, full)
-        (* a link that may not be used resolves to no path: it leads nowhere *)
-        val named = buf_len(full) > 0
-        val usable = known andalso named
-        val () = if usable then with_md(full, path) else ()
+        val kind = (
+            case+ memo_resolve(cache, vault, relative, full) of
+            | MemoLinkAsked() => EmbedNavigationNone()
+            | MemoLinkTold() =>
+                (* a link that may not be used resolves to no path: it leads nowhere *)
+                if buf_len(full) > 0 then let
+                    val () = with_md(full, path)
+                in
+                    EmbedNavigationFile()
+                end else
+                    EmbedNavigationNone()
+            | MemoLinkUntold() => let
+                    val () = buffer_append_all(path, relative)
+                in
+                    EmbedNavigationUntold()
+                end
+        ): EmbedNavigationKind
         val () = buf_free(full)
     in
-        if usable then
-            EmbedNavigationFile()
-        else
-            EmbedNavigationNone()
+        kind
     end
 end
 

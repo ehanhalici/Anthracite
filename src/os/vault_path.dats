@@ -197,6 +197,7 @@ fn search_cut(cut: &VaultSearch >> _, e: IngressError):<1> void =
     case+ cut of
     | ~VaultSearchWhole() => cut := VaultSearchCut(e)
     | VaultSearchCut(_) => ()
+    | VaultSearchUntold(_) => ()
 
 (* The end of one directory read: a match was found, or the count of subdirectories remembered. *)
 datavtype Scanned =
@@ -508,13 +509,24 @@ in
     link
 end
 
+(* No match: the path a new file would get, unless the search was cut. *)
+fn resolve_unfound(vault: !Buf, link: !Buf, dst: &Buf >> _, cut: &VaultSearch >> _):<1> void =
+    case+ cut of
+    | VaultSearchWhole() => join(dst, vault, link)
+    | ~VaultSearchCut(e) => let
+            val () = buf_clear(dst)
+        in
+            cut := VaultSearchUntold(e)
+        end
+    | VaultSearchUntold(_) => buf_clear(dst)
+
 fn resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _, cut: &VaultSearch >> _):<1> void =
     if in_vault(vault, link, dst) then
         ()
     else if search_vault(vault, link, dst, cut) then
         ()
     else
-        join(dst, vault, link)
+        resolve_unfound(vault, link, dst, cut)
 
 implement vault_resolve(vault, rel, dst) = let
     var cut: VaultSearch = VaultSearchWhole()

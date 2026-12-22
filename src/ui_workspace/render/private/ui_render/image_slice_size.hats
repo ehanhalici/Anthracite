@@ -527,32 +527,38 @@ fn resolve_media_path{nD1,tD1:nat}{ix:nat | ix < nD1}(
 ):<1> bool = let
     val () = take_path(d, i, rel)
 in
-    if not(memo_resolve(c, vault, rel, full)) then
-        false
-    else if buf_len(full) = 0 then let
-        val () = rejected_link_path(vault, shown)
-    in
-        true
-    end else let
-        val () = with_md(full, shown)
-    in
-        case+ memo_stat(c, shown) of
-        | MemoUnknown() => false
-        | MemoYes() => true
-        | MemoNo() =>
-            if buf_len(rel) > 0 then (
-                (* a file that is not a note: the resolved path as it is, without ".md" *)
-                case+ memo_stat(c, full) of
-                | MemoUnknown() => false
-                | MemoYes() => let
-                        val () = buffer_clear(shown)
-                        val length = buf_len(full)
-                        val () = buffer_append_range_of(shown, full, 0, length)
-                    in
-                        true
-                    end
-                | MemoNo() => try_media_folders(MEDIA_FOLDER_COUNT, c, vault, rel, shown)
-            ) else
-                true
-    end
+    case+ memo_resolve(c, vault, rel, full) of
+    | MemoLinkAsked() => false
+    | MemoLinkUntold() => let
+            val () = untold_link_path(vault, rel, shown)
+        in
+            try_media_folders(MEDIA_FOLDER_COUNT, c, vault, rel, shown)
+        end
+    | MemoLinkTold() =>
+        if buf_len(full) = 0 then let
+            val () = rejected_link_path(vault, shown)
+        in
+            true
+        end else let
+            val () = with_md(full, shown)
+        in
+            case+ memo_stat(c, shown) of
+            | MemoUnknown() => false
+            | MemoYes() => true
+            | MemoNo() =>
+                if buf_len(rel) > 0 then (
+                    (* a file that is not a note: the resolved path as it is, without ".md" *)
+                    case+ memo_stat(c, full) of
+                    | MemoUnknown() => false
+                    | MemoYes() => let
+                            val () = buffer_clear(shown)
+                            val length = buf_len(full)
+                            val () = buffer_append_range_of(shown, full, 0, length)
+                        in
+                            true
+                        end
+                    | MemoNo() => try_media_folders(MEDIA_FOLDER_COUNT, c, vault, rel, shown)
+                ) else
+                    true
+        end
 end

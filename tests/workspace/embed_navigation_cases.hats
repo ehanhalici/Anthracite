@@ -10,12 +10,14 @@ fun navigation_kind_matches(kind: EmbedNavigationKind, external: bool): bool =
     | EmbedNavigationNone() => false
     | EmbedNavigationFile() => not(external)
     | EmbedNavigationExternal() => external
+    | EmbedNavigationUntold() => false
 
 fun navigation_kind_code(kind: EmbedNavigationKind): int =
     case+ kind of
     | EmbedNavigationNone() => 0
     | EmbedNavigationFile() => 1
     | EmbedNavigationExternal() => 2
+    | EmbedNavigationUntold() => 3
 
 fun nested_link_check(
     f: !Font,
@@ -65,6 +67,7 @@ fun nested_link_check(
         | EmbedNavigationNone() => true
         | EmbedNavigationFile() => false
         | EmbedNavigationExternal() => false
+        | EmbedNavigationUntold() => false
     val () = buf_free(path)
     val () = buf_free(anchor)
     val () = cache_clear_embed_selection(cache)

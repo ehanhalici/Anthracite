@@ -7,10 +7,4 @@ Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
-## BUG-057: Kesilen bağ araması boş bir not açıyor
-
-- **Kanıt (kod okuması):** `vault_resolve` not bulunamayınca `vault/rel` yolunu veriyor; arama `VaultSearchCut` ile
-  kesildiğinde de aynı yol kullanılıyor.
-- **Etki:** Disk hatası sırasında bağa tıklanınca boş sekme açılıyor; kaydedilirse kasa kökünde aynı adlı ikinci bir not
-  oluşur. Asıl dosyaya dokunulmaz.
-- **Öneri:** Kesilen aramada bulunamayan not açılmasın, neden kullanıcıya gösterilsin.
+Listede şu an madde yok.

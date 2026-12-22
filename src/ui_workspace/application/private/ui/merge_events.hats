@@ -430,9 +430,7 @@ fun path_changed{n:nat} .<n>. (xs: !Changes(n), path: !Buf): bool =
 fun external_notice(notice: &Buf >> _, message: string, path: !Buf): void = let
     var name: Buf = buf_make(128)
     val () = base_name(path, name)
-    val () = buffer_clear(notice)
-    val () = buffer_append_string(notice, message)
-    val () = buffer_append_all(notice, name)
+    val () = notice_put(notice, message, name)
 in
     buf_free(name)
 end

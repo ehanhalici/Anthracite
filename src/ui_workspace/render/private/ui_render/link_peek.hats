@@ -289,14 +289,15 @@ end
    names no note. *)
 fn peek_take(f: !Font, rel: !Buf, vault: !Buf, c: &Cache >> _):<1> PeekNote = let
     var full: Buf = buf_make(64)
-    val known = memo_resolve(c, vault, rel, full)
     val note = (
-        if not(known) then
-            PeekNoteNone()
-        else if buf_len(full) = 0 then
-            PeekNoteMissing()
-        else
-            peek_take_resolved(f, rel, full, c)
+        case+ memo_resolve(c, vault, rel, full) of
+        | MemoLinkAsked() => PeekNoteNone()
+        | MemoLinkUntold() => PeekNoteMissing()
+        | MemoLinkTold() =>
+            if buf_len(full) = 0 then
+                PeekNoteMissing()
+            else
+                peek_take_resolved(f, rel, full, c)
     ): PeekNote
     val () = buf_free(full)
 in

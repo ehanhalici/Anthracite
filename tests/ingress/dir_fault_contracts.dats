@@ -71,11 +71,16 @@ fun resolve_at(pf: !Ingress | vault: string, rel: string): void = let
     val root = need_path(vault)
     val link = need_path(rel)
     var found = buf_make(64)
-    val () = render_resolve(pf | root, link, found)
+    val answer = render_resolve(pf | root, link, found)
     val () = buf_free(root)
     val () = buf_free(link)
     val () = buf_terminate(found)
-    val () = println!("resolved=", buf_cstr(found))
+    val label = (
+        case+ answer of
+        | LinkTold() => "resolved="
+        | LinkUntold() => "untold="
+    ): string
+    val () = println!(label, buf_cstr(found))
 in
     buf_free(found)
 end
@@ -89,7 +94,7 @@ fun memo_used(m: Memo): Memo =
 fun print_slot(slot: !MemoSlot): void =
     case+ slot of
     | SlotPath(Some_vt(path), _) => println!("resolved=", buf_cstr(path))
-    | SlotPath(None_vt(), _) => println!("resolved")
+    | SlotPath(None_vt(), _) => println!("untold=")
     | SlotAsked() => println!("asked")
     | SlotFlat(_) => println!("flat")
     | SlotNote(_) => println!("note")

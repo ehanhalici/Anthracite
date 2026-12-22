@@ -134,7 +134,8 @@ fun app_wiki_go(
     target_act: &TabIx >> _
 ): Tabs =
     case+ new_tab of
-    | On() => app_embedded_navigation(pf | ts, idx, s.vault, s.cache, target_act, s.closed)
+    | On() =>
+        app_embedded_navigation(pf | s.notice, ts, idx, s.vault, s.cache, target_act, s.closed)
     | Off() => app_embedded_nav_in_place(pf | s, ts, idx, target_act)
 
 fun assign_new_tab_pane(

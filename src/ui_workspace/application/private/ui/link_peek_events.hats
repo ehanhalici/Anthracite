@@ -110,7 +110,8 @@ in
 end
 
 (* The link the box followed: a note of the vault opens in the box's tab (its anchor jumped
-   to), an outside address goes to the browser; either way the box closes. *)
+   to), an outside address goes to the browser, one a cut search did not find is told in the notice
+   line; each way the box closes. *)
 fun link_peek_go(
     pf: !Ingress | s: &App_record >> _,
     kind: EmbedNavigationKind,
@@ -119,6 +120,12 @@ fun link_peek_go(
 ): void =
     case+ kind of
     | EmbedNavigationNone() => buf_free(path)
+    | EmbedNavigationUntold() => let
+            val () = notice_link_untold(s.notice, path)
+            val () = buf_free(path)
+        in
+            link_peek_dismiss(s)
+        end
     | EmbedNavigationExternal() => let
             val () = ingress_open_url(pf | buf_cstr(path))
             val () = buf_free(path)
@@ -162,10 +169,11 @@ fun peek_link_goes(kind: EmbedNavigationKind): bool =
     | EmbedNavigationNone() => false
     | EmbedNavigationFile() => true
     | EmbedNavigationExternal() => true
+    | EmbedNavigationUntold() => true
 
 (* The link of the held note under (x, y), its target resolved through the frame's memo (a
    resolution not answered yet is answered and the link asked once more), followed. False when
-   the point is on no link that leads anywhere. *)
+   the point is on no link that leads anywhere or is told of. *)
 fun link_peek_follow(pf: !Ingress | f: !Font, s: &App_record >> _, x: Px, y: Px): bool = let
     var path: Buf = buf_make(0)
     var anchor: Buf = buf_make(0)

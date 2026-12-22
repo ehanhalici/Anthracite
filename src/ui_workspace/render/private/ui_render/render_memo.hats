@@ -314,8 +314,15 @@ fn memo_stat(c: &Cache >> _, path: !Buf):<1> MemoBool = memo_flag(c, MemoStat(),
 (* Whether the first bytes of the file at path are those of an image. *)
 fn memo_sniff(c: &Cache >> _, path: !Buf):<1> MemoBool = memo_flag(c, MemoHead(), path)
 
-(* The vault link rel resolved (os vault_resolve, by the shell), appended to dst; false until answered. *)
-fn memo_resolve(c: &Cache >> _, vault: !Buf, rel: !Buf, dst: &Buf >> Buf):<1> bool = let
+(* What the memo tells of a link: nothing yet (the request is made), its path, or that a cut search
+   found nothing. *)
+datatype MemoLink =
+      MemoLinkAsked
+    | MemoLinkTold
+    | MemoLinkUntold
+
+(* The vault link rel resolved (os vault_resolve, by the shell), appended to dst when it is told. *)
+fn memo_resolve(c: &Cache >> _, vault: !Buf, rel: !Buf, dst: &Buf >> Buf):<1> MemoLink = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find(m, MemoResolve(), vault, rel, dst)
     val () =
@@ -325,7 +332,12 @@ fn memo_resolve(c: &Cache >> _, vault: !Buf, rel: !Buf, dst: &Buf >> Buf):<1> bo
             memo_ask(m, MemoResolve(), vault, rel)
     val () = cache_memo_put(c, m)
 in
-    hit.known
+    if not(hit.known) then
+        MemoLinkAsked()
+    else if hit.stamp.exists then
+        MemoLinkTold()
+    else
+        MemoLinkUntold()
 end
 
 (* vault/<folder> + rel when that file exists: Yes with the path appended to dst, No, or Unknown. *)

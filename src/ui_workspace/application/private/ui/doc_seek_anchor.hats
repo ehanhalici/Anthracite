@@ -93,28 +93,57 @@ fun tabs_jump_anchor(pf: !Ingress | ts: Tabs, idx: TabIx, anchor: &Buf >> _): Ta
         cells
     end
 
+(* Where the link at the caret goes. WikiNowhere: there is none, it may not be used, or it is an
+   outside address (opened already); WikiHere: the note it is in; WikiNote: the note at shown;
+   WikiUntold: a cut search did not find it (LinkUntold), shown is the link as it is written. *)
+datatype WikiTarget =
+    | WikiNowhere
+    | WikiHere
+    | WikiNote
+    | WikiUntold
+
+(* rel resolved: shown gets the path of its note. *)
+fun wiki_resolve(pf: !Ingress | vault: !Buf, rel: !Buf, shown: &Buf >> _): WikiTarget = let
+    var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
+    val answer = render_resolve(pf | vault, rel, full)
+    val () = with_md(full, shown)
+    (* a link that may not be used resolves to no path: nothing is opened or made for it *)
+    val named = buf_len(full) > 0
+    val () = buf_free(full)
+in
+    case+ answer of
+    | LinkUntold() => let
+            val () = buffer_append_all(shown, rel)
+        in
+            WikiUntold()
+        end
+    | LinkTold() => let
+            val () = buffer_preserve(shown)
+        in
+            if buf_len(rel) = 0 then
+                WikiHere()
+            else if named then
+                WikiNote()
+            else
+                WikiNowhere()
+        end
+end
+
 fun wiki_target_prep{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
     vault: !Buf,
     w: TabIx,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~1 <= r; r <= SZ_MAX] int(r) = let
+): WikiTarget = let
     var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
-    var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
     val has_w = toggle_of(w >= 0)
     val () = take_if(doc, w, rel, has_w)
     val () = take_anchor_if(doc, w, anchor, has_w)
-    val rlen = buf_len(rel)
-    val () = render_resolve(pf | vault, rel, full)
-    val () = with_md(full, shown)
-    (* a link that may not be used resolves to no path: nothing is opened or made for it *)
-    val unresolved = buf_len(full) = 0
-    val rejected = rlen > 0 andalso unresolved
+    val target = wiki_resolve(pf | vault, rel, shown)
     val () = buf_free(rel)
-    val () = buf_free(full)
 in
-    if rejected then ~1 else rlen
+    target
 end
 
 (* http, www., mail, ftp: first four bytes; every scheme needs n >= 4, so the capacity test proves the reads. *)
@@ -173,7 +202,7 @@ fun handle_link_click{nD1,tD1:nat}(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
+): WikiTarget = let
     var url: Buf = buf_make(HANDLE_LINK_CLICK_URL_INITIAL_BYTES)
     val () = take_path(doc, lnk, url)
     val is_ext = is_external_prefix(url)
@@ -185,7 +214,7 @@ fun handle_link_click{nD1,tD1:nat}(
     val () = buf_free(url)
 in
     if is_ext then
-        ~2
+        WikiNowhere()
     else
         wiki_target_prep(pf | doc, vault, lnk, anchor, shown)
 end
@@ -195,7 +224,7 @@ fun tabs_wiki_prep_here{nD1,tD1:nat}(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
+): WikiTarget = let
     val caret = doc_caret(doc)
     val lnk = find_link(doc, caret)
 in
@@ -205,7 +234,7 @@ in
         val w = find_wiki(doc, caret)
     in
         if w < 0 then
-            ~1
+            WikiNowhere()
         else
             wiki_target_prep(pf | doc, vault, w, anchor, shown)
     end
@@ -217,9 +246,9 @@ fun tabs_wiki_prep_walk{n,i:nat} .<n>. (
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) =
+): WikiTarget =
     case+ ts of
-    | TNil() => ~1
+    | TNil() => WikiNowhere()
     | TCons(doc, path, title, sc, rest) =>
         if idx = 0 then
             tabs_wiki_prep_here(pf | doc, vault, anchor, shown)
@@ -232,11 +261,11 @@ fun tabs_wiki_prep(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) =
+): WikiTarget =
     if idx >= 0 then
         tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
     else
-        arith_neg(1)
+        WikiNowhere()
 
 fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: TabIx, anchor: &Buf >> _, alen: Nat): Tabs =
     if alen > 0 then

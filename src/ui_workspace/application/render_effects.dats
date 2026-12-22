@@ -110,6 +110,11 @@ fun answer_resolve_slot(pf: !Ingress | a: !Buf, b: !Buf, before: PathSearch): Me
         in
             SlotPath(Some_vt(path), PathSearchCut())
         end
+    | ~AnswerResolveUntold(e) => let
+            val () = link_cut_told(before, e)
+        in
+            SlotPath(None_vt(), PathSearchCut())
+        end
 
 fun answer_media_slot(pf: !Ingress | a: !Buf, b: !Buf, folder: string): MemoSlot = let
     val r = ingress_answer(pf | NeedMedia(need_path_of(a), folder, need_path_of(b)))
@@ -320,20 +325,28 @@ in
     pending
 end
 
-implement render_resolve(pf | vault, rel, dst) = let
-    val resolved = (
-        case+ ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))) of
-        | ~AnswerResolve(path) => path
-        | ~AnswerResolveCut(path, e) => let
-                val () = ingress_link_cut(e)
-            in
-                path
-            end
-    ): Buf
-    val () = buffer_append_all(dst, resolved)
+(* dst gets path too. *)
+fun link_told(path: Buf, dst: &Buf >> _): LinkAnswer = let
+    val () = buffer_append_all(dst, path)
+    val () = buf_free(path)
 in
-    buf_free(resolved)
+    LinkTold()
 end
+
+implement render_resolve(pf | vault, rel, dst) =
+    case+ ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))) of
+    | ~AnswerResolve(path) => link_told(path, dst)
+    | ~AnswerResolveCut(path, e) => let
+            val () = ingress_link_cut(e)
+        in
+            link_told(path, dst)
+        end
+    | ~AnswerResolveUntold(e) => let
+            val () = ingress_link_cut(e)
+            val () = buffer_preserve(dst)
+        in
+            LinkUntold()
+        end
 
 implement render_embed_navigation(pf | cache, vault, path, anchor) = let
     val first = cache_embed_navigation(cache, vault, path, anchor)

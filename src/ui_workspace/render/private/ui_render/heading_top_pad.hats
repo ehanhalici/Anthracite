@@ -308,16 +308,15 @@ fn resolve_embed_paths{nD1,tD1:nat}{ix:nat | ix < nD1}(
     var anchor: Buf = buf_make(DRAW_NODE_EMBED_ANCHOR_INITIAL_BYTES)
     val () = take_path(d, i, rel)
     val () = take_anchor(d, i, anchor)
-    val known = memo_resolve(c, vault, rel, full)
-    val named = buf_len(full) > 0
     val () =
-        if known then (
-            if named then
+        case+ memo_resolve(c, vault, rel, full) of
+        | MemoLinkAsked() => ()
+        | MemoLinkTold() =>
+            if buf_len(full) > 0 then
                 with_md(full, shown)
             else
                 rejected_link_path(vault, shown)
-        ) else
-            ()
+        | MemoLinkUntold() => untold_link_path(vault, rel, shown)
 in
     @(shown, rel, full, anchor)
 end

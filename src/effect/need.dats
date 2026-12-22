@@ -170,6 +170,7 @@ implement answer_free(a) =
     | ~AnswerPause() => ()
     | ~AnswerResolve(b) => buf_free(b)
     | ~AnswerResolveCut(b, _) => buf_free(b)
+    | ~AnswerResolveUntold(_) => ()
     | ~AnswerMedia(m) => (
             case+ m of
               ~Some_vt(b) => buf_free(b)

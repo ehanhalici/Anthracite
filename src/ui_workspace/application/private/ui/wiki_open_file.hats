@@ -49,23 +49,32 @@ fun app_wiki_dispatch_in_place(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
     idx: TabIx,
-    rlen: intGte(~2),
+    to: WikiTarget,
     alen: Nat,
     anchor: &Buf >> _,
     shown: Buf,
     target_act: &TabIx >> _
 ): Tabs =
-    if rlen < 0 then let
-        val () = buf_free(shown)
-        val () = target_act := ~1
-    in
-        ts
-    end else if rlen = 0 then let
-        val () = buf_free(shown)
-    in
-        wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
-    end else
-        wiki_open_in_place(pf | s, ts, idx, anchor, shown, alen, target_act)
+    case+ to of
+    | WikiNowhere() => let
+            val () = buf_free(shown)
+            val () = target_act := ~1
+        in
+            ts
+        end
+    | WikiUntold() => let
+            val () = notice_link_untold(s.notice, shown)
+            val () = buf_free(shown)
+            val () = target_act := ~1
+        in
+            ts
+        end
+    | WikiHere() => let
+            val () = buf_free(shown)
+        in
+            wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
+        end
+    | WikiNote() => wiki_open_in_place(pf | s, ts, idx, anchor, shown, alen, target_act)
 
 fun app_wiki_open_in_place(
     pf: !Ingress | s: &App_record >> _,
@@ -75,9 +84,9 @@ fun app_wiki_open_in_place(
 ): Tabs = let
     var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
     var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
-    val rlen = tabs_wiki_prep(pf | ts, idx, s.vault, anchor, shown)
+    val to = tabs_wiki_prep(pf | ts, idx, s.vault, anchor, shown)
     val alen = buf_len(anchor)
-    val ts_out = app_wiki_dispatch_in_place(pf | s, ts, idx, rlen, alen, anchor, shown, target_act)
+    val ts_out = app_wiki_dispatch_in_place(pf | s, ts, idx, to, alen, anchor, shown, target_act)
     val () = buf_free(anchor)
 in
     ts_out
@@ -101,6 +110,13 @@ in
             app_wiki_open_in_place(pf | s, ts, index, target)
         end
     | EmbedNavigationFile() => wiki_open_in_place(pf | s, ts, index, anchor, path, length, target)
+    | EmbedNavigationUntold() => let
+            val () = notice_link_untold(s.notice, path)
+            val () = buf_free(path)
+            val () = target := ~1
+        in
+            ts
+        end
     | EmbedNavigationExternal() => let
             val () = ingress_open_url(pf | buf_cstr(path))
             val () = buf_free(path)
@@ -144,29 +160,41 @@ in
 end
 
 fun app_wiki_dispatch(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     idx: TabIx,
-    rlen: intGte(~2),
+    to: WikiTarget,
     alen: Nat,
     anchor: &Buf >> _,
     shown: Buf,
     target_act: &TabIx >> _,
     kept: &ClosedDocs >> _
 ): Tabs =
-    if rlen < 0 then let
-        val () = buf_free(shown)
-        val () = target_act := ~1
-    in
-        ts
-    end else if rlen = 0 then let
-        val () = buf_free(shown)
-    in
-        wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
-    end else
-        wiki_open_file(pf | ts, anchor, shown, alen, target_act, kept)
+    case+ to of
+    | WikiNowhere() => let
+            val () = buf_free(shown)
+            val () = target_act := ~1
+        in
+            ts
+        end
+    | WikiUntold() => let
+            val () = notice_link_untold(notice, shown)
+            val () = buf_free(shown)
+            val () = target_act := ~1
+        in
+            ts
+        end
+    | WikiHere() => let
+            val () = buf_free(shown)
+        in
+            wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
+        end
+    | WikiNote() => wiki_open_file(pf | ts, anchor, shown, alen, target_act, kept)
 
+(* A link whose note a cut search did not find opens nothing; the notice line says so. *)
 fun app_wiki_open(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     idx: TabIx,
     vault: !Buf,
     target_act: &TabIx >> _,
@@ -174,9 +202,9 @@ fun app_wiki_open(
 ): Tabs = let
     var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
     var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
-    val rlen = tabs_wiki_prep(pf | ts, idx, vault, anchor, shown)
+    val to = tabs_wiki_prep(pf | ts, idx, vault, anchor, shown)
     val alen = buf_len(anchor)
-    val ts_out = app_wiki_dispatch(pf | ts, idx, rlen, alen, anchor, shown, target_act, kept)
+    val ts_out = app_wiki_dispatch(pf | notice, ts, idx, to, alen, anchor, shown, target_act, kept)
     val () = buf_free(anchor)
 in
     ts_out
@@ -184,12 +212,16 @@ end
 
 fun wiki_open(pf: !Ingress | ts: Tabs, idx: TabIx, vault: !Buf, kept: &ClosedDocs >> _): Tabs = let
     var dummy: TabIx = 0
+    var notice = buf_make(0)
+    val opened = app_wiki_open(pf | notice, ts, idx, vault, dummy, kept)
+    val () = buf_free(notice)
 in
-    app_wiki_open(pf | ts, idx, vault, dummy, kept)
+    opened
 end
 
 fun app_embedded_navigation(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     index: TabIx,
     vault: !Buf,
     cache: &Cache >> _,
@@ -199,13 +231,15 @@ fun app_embedded_navigation(
     var anchor: Buf = buf_make(0)
     var path: Buf = buf_make(0)
     val kind = render_embed_navigation(pf | cache, vault, path, anchor)
-    val result = app_embedded_dispatch(pf | ts, index, vault, kind, path, anchor, target, kept)
+    val result =
+        app_embedded_dispatch(pf | notice, ts, index, vault, kind, path, anchor, target, kept)
     val () = buf_free(anchor)
 in
     result
 end
 and app_embedded_dispatch(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     index: TabIx,
     vault: !Buf,
     kind: EmbedNavigationKind,
@@ -220,9 +254,16 @@ in
     | EmbedNavigationNone() => let
             val () = buf_free(path)
         in
-            app_wiki_open(pf | ts, index, vault, target, kept)
+            app_wiki_open(pf | notice, ts, index, vault, target, kept)
         end
     | EmbedNavigationFile() => wiki_open_file(pf | ts, anchor, path, length, target, kept)
+    | EmbedNavigationUntold() => let
+            val () = notice_link_untold(notice, path)
+            val () = buf_free(path)
+            val () = target := ~1
+        in
+            ts
+        end
     | EmbedNavigationExternal() => let
             val () = ingress_open_url(pf | buf_cstr(path))
             val () = buf_free(path)

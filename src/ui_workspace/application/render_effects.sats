@@ -38,8 +38,16 @@ fun render_embed_view_count(cache: &Cache >> _): [n:nat | n <= VIEWS_MAX] int(n)
 fun render_answer(pf: !Ingress | cache: &Cache >> _): void
 (* true when the frame made requests: they are answered now and the frame is to be drawn again. *)
 fun render_settle(pf: !Ingress | cache: &Cache >> _): bool
-(* dst gets the vault link rel resolved (os vault_resolve, answered through the door). *)
-fun render_resolve(pf: !Ingress | vault: !Buf, rel: !Buf, dst: &Buf >> _): void
+
+(* Whether a link's resolution told where it goes. LinkUntold: nothing was found and the search could
+   not see every directory (logged), so what the link names may be there. *)
+datatype LinkAnswer =
+    | LinkTold
+    | LinkUntold
+
+(* dst gets the vault link rel resolved (os vault_resolve, answered through the door); untouched when
+   it is LinkUntold. *)
+fun render_resolve(pf: !Ingress | vault: !Buf, rel: !Buf, dst: &Buf >> _): LinkAnswer
 
 (* Where the link of the selected embed goes (cache_embed_navigation); the resolution of the
    link is answered and the link asked once more. *)

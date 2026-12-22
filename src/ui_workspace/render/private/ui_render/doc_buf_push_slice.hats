@@ -118,6 +118,20 @@ in
     buffer_append_string(shown, "/.rejected-link.md")
 end
 
+(* What stands for a link a cut search did not find: a file that is never there, named as the link
+   is, so the link is drawn as one to a missing file of that name. *)
+fn untold_link_path(vault: !Buf, rel: !Buf, shown: &Buf >> Buf):<1> void = let
+    var name = buf_make(64)
+    val () = base_name(rel, name)
+    var path = buffer_clone(vault)
+    val () = buffer_append_string(path, "/.untold-link/")
+    val () = buffer_append_all(path, name)
+    val () = with_md(path, shown)
+    val () = buf_free(name)
+in
+    buf_free(path)
+end
+
 implement with_md(path, dst) = let
     val () = buffer_clear(dst)
     val () = buffer_append_all(dst, path)

@@ -939,6 +939,11 @@ in
     case+ vault_resolve(vault, rel, dst) of
     | ~VaultSearchWhole() => AnswerResolve(dst)
     | ~VaultSearchCut(e) => AnswerResolveCut(dst, e)
+    | ~VaultSearchUntold(e) => let
+            val () = buf_free(dst)
+        in
+            AnswerResolveUntold(e)
+        end
 end
 
 implement ingress_link_cut(e) = ingress_reject("vault_search", e, "dir_listing_cut")

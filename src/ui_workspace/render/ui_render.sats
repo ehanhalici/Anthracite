@@ -53,6 +53,8 @@ datatype EmbedNavigationKind =
       EmbedNavigationNone
     | EmbedNavigationFile
     | EmbedNavigationExternal
+    (* A cut search found nothing: path is then the link as it is written, nothing to open. *)
+    | EmbedNavigationUntold
 
 datavtype EmbedViewState =
       EmbedViewPending
@@ -157,7 +159,7 @@ datavtype MemoSlot =
     | SlotAsked of ()
     (* A stamp; for a stat and an image sniff the exists field is the answer. *)
     | SlotFlat of (SourceStamp)
-    (* A resolved path (always some), a media file (none: there is none). *)
+    (* A resolved path (none: a cut search found nothing), a media file (none: there is none). *)
     | SlotPath of (Option_vt(Buf), PathSearch)
     | SlotNote of (NoteRead)
     | SlotFile of (FileRead)

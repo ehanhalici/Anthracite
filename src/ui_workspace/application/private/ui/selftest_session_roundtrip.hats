@@ -652,6 +652,7 @@ implement app_selftest(pf | r, root) = let
         selftest_files(pf | root) = 1
             andalso editor_fsm_selftest()
             andalso selftest_embed_navigation(pf | root) = 1
+            andalso selftest_link_untold(pf | root) = 1
             andalso selftest_invalid_note(pf | root) = 1
             andalso selftest_sidebar_scroll(pf | r, root) = 1
             andalso selftest_name_tip(pf | r, root) = 1

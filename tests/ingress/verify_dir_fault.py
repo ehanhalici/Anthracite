@@ -179,7 +179,8 @@ def listings_are_told(exes, root):
 
 def link_search_is_told(exes, root):
     """The search below the vault goes on with what a directory gave before its listing failed; the
-    cut is logged once per link, however many directories failed."""
+    cut is logged once per link, however many directories failed. What is not found then may be there:
+    no path is given for it."""
     vault = root / "kasa"
     filled(vault / "b" / FAULTY)
     filled(vault / FAULTY / "c")
@@ -189,7 +190,7 @@ def link_search_is_told(exes, root):
     expect(run(exes, READER, ["resolve", vault, "aranan"]), [found])
     expect(run(exes, READER, ["resolve", vault, "aranan"], 1), [cut, found])
     expect(run(exes, READER, ["resolve", vault, "yok"]), [none])
-    expect(run(exes, READER, ["resolve", vault, "yok"], 0), [cut, none])
+    expect(run(exes, READER, ["resolve", vault, "yok"], 0), [cut, "untold="])
 
 
 def watcher_is_not_complete(exes, root):
@@ -237,7 +238,7 @@ def refused_is_not_searched(exes, root):
     cut = REJECTED.format("vault_search", "dir_listing_cut")
     found, none = f"resolved={vault}/c/aranan.md", f"resolved={vault}/yok"
     for refusal in REFUSALS:
-        expect(run(exes, READER, ["resolve", vault, "yok"], refusal=refusal), [cut, none])
+        expect(run(exes, READER, ["resolve", vault, "yok"], refusal=refusal), [cut, "untold="])
     expect(run(exes, READER, ["resolve", vault, "aranan"]), [found])
     expect(run(exes, READER, ["resolve", vault, "yok"]), [none])
     gone = root / "kasa-yok"
@@ -254,8 +255,8 @@ def frames_log_a_cut_once(exes, root):
     found, none = f"resolved={vault}/{FAULTY}/aranan.md", f"resolved={vault}/yok"
     expect(run(exes, READER, ["frames", vault, "aranan"]), [found])
     expect(run(exes, READER, ["frames", vault, "yok"]), [none])
-    expect(run(exes, READER, ["frames", vault, "yok"], refusal=errno.EACCES), [cut, none])
-    expect(run(exes, READER, ["frames", vault, "yok"], 0), [cut, none])
+    expect(run(exes, READER, ["frames", vault, "yok"], refusal=errno.EACCES), [cut, "untold="])
+    expect(run(exes, READER, ["frames", vault, "yok"], 0), [cut, "untold="])
 
 
 def refused_is_not_watched(exes, root):
