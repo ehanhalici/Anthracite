@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -36,7 +37,7 @@ in
     else let
         val slots = (back + input) + look
         val glyphs = bufn_make(4 * slots)
-        and nodes = bufn_make(4 * slots)
+        and nodes = mem_array_make_elt<Nat>(g1int2uint_int_size(slots), 0)
         val limits: GlyphWindowLimits(b, i, l) = @{back = back, input = input, look = look}
     in
         WindowAllocated(GlyphContextWindow(glyphs, nodes, limits, slots))
@@ -58,7 +59,7 @@ implement glyph_window_dispose(w) = let
     val+ ~GlyphContextWindow(glyphs, nodes, limits, count) = w
 in
     bufn_free(glyphs);
-    bufn_free(nodes)
+    mem_array_free<Nat>(nodes, g1int2uint_int_size(count))
 end
 
 implement glyph_window_status_valid(status) =
@@ -73,10 +74,10 @@ implement glyph_window_write(s, node, glyphs, nodes, index) = let
     val core = glyph_storage_core(s, node)
     val () = bufn_set32(glyphs, index, core.glyph)
 in
-    bufn_set32(nodes, index, node)
+    arrayptr_set_at<Nat>(nodes, g1int2uint_int_size(index), node)
 end
 
-fn swap{c,i,j:nat | 4 * i + 4 <= c; 4 * j + 4 <= c}(
+fn swap_glyphs{c,i,j:nat | 4 * i + 4 <= c; 4 * j + 4 <= c}(
     b: !BufN(c),
     a: int(i),
     c: int(j)
@@ -88,24 +89,36 @@ in
     bufn_set32(b, c, first)
 end
 
-(* Two cursors walk towards each other over the k filled slots (4*k <= c). *)
-fun reverse{c:nat | c <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .<j+1-i>. (
+fn swap_nodes{q,i,j:nat | i < q; j < q}(
+    nodes: !arrayptr(Nat, q),
+    a: int(i),
+    c: int(j)
+):<!wrt> void = let
+    val first = arrayptr_get_at<Nat>(nodes, g1int2uint_int_size(a))
+    and second = arrayptr_get_at<Nat>(nodes, g1int2uint_int_size(c))
+    val () = arrayptr_set_at<Nat>(nodes, g1int2uint_int_size(a), second)
+in
+    arrayptr_set_at<Nat>(nodes, g1int2uint_int_size(c), first)
+end
+
+(* Two cursors walk towards each other over the k filled slots (4*k <= c, k <= q). *)
+fun reverse{c,q:nat | c <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c; j < q} .<j+1-i>. (
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     index: int(i),
     last: int(j)
 ):<!wrt> void =
     if index < last then let
-        val () = swap(glyphs, index, last)
-        and () = swap(nodes, index, last)
+        val () = swap_glyphs(glyphs, index, last)
+        and () = swap_nodes(nodes, index, last)
     in
         reverse(glyphs, nodes, index + 1, last - 1)
     end else
         ()
 
-fn flip{c,k:nat | c <= SZ_MAX; 4 * k <= c}(
+fn flip{c,q,k:nat | c <= SZ_MAX; 4 * k <= c; k <= q}(
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     count: int(k)
 ):<!wrt> void =
     if count = 0 then

@@ -51,32 +51,18 @@ in
     ot_context_match_bounded_at(b, p, glyphs, taken.count, taken.start, taken.input)
 end
 
-(* The slot lies among the window's slots: its word fits the column (4*a + 4 <= c). *)
-fn glyph_window_slot{c,a:nat | 4 * a + 4 <= c}(nodes: !BufN(c), at: int(a)):<1> GlyphLinkId = let
-    val id = bufn_get32(nodes, at)
-in
-    (* Columns are written only by glyph_window_write with a stored node id (>= 0); the guard is a logged fallback. *)
-    if id >= ~1 then
-        id
-    else let
-        val () = println!("event=glyph_window_node status=rejected reason=invalid_node_id")
-    in
-        ~1
-    end
-end
-
-(* Input slot q of the span's p from start s on: s + q < s + p <= k, and the k slots fit the column. *)
-fn input_slot{c,k,s,p:nat | 4 * k <= c; c <= SZ_MAX; s + p <= k}{q:int}(
-    nodes: !BufN(c),
+(* Input slot q of the span's p from start s on: s + q < s + p <= k, and the column holds the k slots. *)
+fn input_slot{r,s,k,p:nat | r <= SZ_MAX; k <= r; s + p <= k}{q:int}(
+    nodes: !arrayptr(Nat, r),
     taken: @{start = int(s), count = int(k), input = int(p)},
     sequence: int(q)
-):<1> GlyphLinkId =
+):<> GlyphLinkId =
     if sequence < 0 then
         ~1
     else if sequence >= taken.input then
         ~1
     else
-        glyph_window_slot(nodes, taken.start + sequence)
+        arrayptr_get_at<Nat>(nodes, g1int2uint_int_size(taken.start + sequence))
 
 implement glyph_window_node(w, span, sequence) = let
     val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w

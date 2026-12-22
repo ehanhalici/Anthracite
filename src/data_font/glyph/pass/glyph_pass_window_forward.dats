@@ -71,11 +71,18 @@ fn input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}
         selected_prefix(b, m, s, meta, o, first, node, count, input, remaining)
 
 (* at is the first free slot: the slots filled by this walk are at - start of them, the first input of them in
-   the input run (input <= at - start), and at most maximum (a - s <= x, 4*(s+x) <= c): a slot is written only
+   the input run (input <= at - start), and at most maximum (a - s <= x, 4*(s+x) <= c, s+x <= q): a slot is written only
    while fewer than maximum are filled, so the slot after it still fits. *)
 fun walk
     {nb:nat}
-    {n,k,c,s,x,a,p:nat | c <= SZ_MAX; s <= a; a - s <= x; 4 * (s + x) <= c; p <= a - s}
+    {n,k,c,q,s,x,a,p:nat |
+        c <= SZ_MAX;
+        s <= a;
+        a - s <= x;
+        4 * (s + x) <= c;
+        s + x <= q;
+        p <= a - s
+    }
     {gm:nat | gm <= nb}
     .<k>.
 (
@@ -91,7 +98,7 @@ fun walk
     inputMaximum: Nat,
     start: int(s),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     at: int(a),
     input: int(p),
     remaining: &WorkLeft >> WorkLeft

@@ -17,9 +17,14 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 
-(* At most maximum slots are filled (i <= x) and they fit the columns (4*x <= c): a slot is written only while
+(* At most maximum slots are filled (i <= x) and they fit the columns (4*x <= c, x <= q): a slot is written only while
    the count is below maximum, so the count after it still is at most maximum. *)
-fun walk{nb:nat}{n,k,c,x,i:nat | c <= SZ_MAX; 4 * x <= c; i <= x}{gm:nat | gm <= nb} .<k>. (
+fun walk
+    {nb:nat}
+    {n,k,c,q,x,i:nat | c <= SZ_MAX; 4 * x <= c; x <= q; i <= x}
+    {gm:nat | gm <= nb}
+    .<k>.
+(
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -29,7 +34,7 @@ fun walk{nb:nat}{n,k,c,x,i:nat | c <= SZ_MAX; 4 * x <= c; i <= x}{gm:nat | gm <=
     node: GlyphLink(n),
     maximum: int(x),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     count: int(i),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphWindowRows(x) =

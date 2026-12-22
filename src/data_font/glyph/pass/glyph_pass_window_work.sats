@@ -28,21 +28,26 @@ fun glyph_window_span_taken{b,i,l,n:nat}(
     limits: GlyphWindowLimits(b, i, l),
     capacity: int(n)
 ):<> GlyphWindowTaken(n)
-(* Turns the k filled slots around; they fit the columns (4*k <= c). *)
-fun glyph_window_reverse{c:nat | c <= SZ_MAX}{k:nat | 4 * k <= c}(
+(* Turns the k filled slots around; they fit the glyph column (4*k <= c) and the node column (k <= q). *)
+fun glyph_window_reverse{c:nat | c <= SZ_MAX}{q,k:nat | 4 * k <= c; k <= q}(
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     count: int(k)
 ):<!wrt> void
-fun glyph_window_write{n,c,i:nat | 4 * i + 4 <= c}(
+fun glyph_window_write{n,c,q,i:nat | 4 * i + 4 <= c; i < q}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     index: int(i)
 ):<!wrt> void
-(* At most maximum slots are filled, and they fit the columns (4*x <= c). *)
-fun glyph_window_back{nb:nat}{n,c:nat | c <= SZ_MAX}{x:nat | 4 * x <= c}{gm:nat | gm <= nb}(
+(* At most maximum slots are filled, and they fit the columns (4*x <= c, x <= q). *)
+fun glyph_window_back
+    {nb:nat}
+    {n,c:nat | c <= SZ_MAX}
+    {q,x:nat | 4 * x <= c; x <= q}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -51,15 +56,15 @@ fun glyph_window_back{nb:nat}{n,c:nat | c <= SZ_MAX}{x:nat | 4 * x <= c}{gm:nat 
     node: GlyphNode(n),
     maximum: int(x),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphWindowRows(x)
 (* The window slot the node is written to is the first free one: start, the back rows already filled. At most
-   maximum slots (at least the node's) are filled from there, and they fit the columns (4*(s+x) <= c). *)
+   maximum slots (at least the node's) are filled from there, and they fit the columns (4*(s+x) <= c, s+x <= q). *)
 fun glyph_window_forward
     {nb:nat}
     {n,c:nat | c <= SZ_MAX}
-    {s,x:nat | 1 <= x; 4 * (s + x) <= c}
+    {q,s,x:nat | 1 <= x; 4 * (s + x) <= c; s + x <= q}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -72,7 +77,7 @@ fun glyph_window_forward
     inputMaximum: Nat,
     start: int(s),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphWindowRows(x)
 fun glyph_window_check{nb:nat}{n:nat}{gm:nat | gm <= nb}(

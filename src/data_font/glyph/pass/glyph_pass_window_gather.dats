@@ -18,12 +18,12 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window.sats"
 
-(* The subtable's runs lie inside the window's (4*(lb+li+ll) <= c); the back rows are at most lb of them. *)
+(* The subtable's runs lie inside the window's (4*(lb+li+ll) <= c, lb+li+ll <= q); the back rows are at most lb of them. *)
 fn forward
     {nb:nat}
     {n,c:nat | c <= SZ_MAX}
     {gm:nat | gm <= nb}
-    {lb,li,ll:nat | 1 <= li; 4 * (lb + li + ll) <= c}
+    {q,lb,li,ll:nat | 1 <= li; 4 * (lb + li + ll) <= c; lb + li + ll <= q}
 (
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -32,7 +32,7 @@ fn forward
     o: GlyphWindowSelection,
     node: GlyphNode(n),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     limits: GlyphWindowLimits(lb, li, ll),
     back: GlyphWindowRows(lb),
     remaining: &WorkLeft >> WorkLeft
@@ -64,7 +64,7 @@ fn gathered
     {nb:nat}
     {n,c:nat | c <= SZ_MAX}
     {gm:nat | gm <= nb}
-    {lb,li,ll:nat | 1 <= li; 4 * (lb + li + ll) <= c}
+    {q,lb,li,ll:nat | 1 <= li; 4 * (lb + li + ll) <= c; lb + li + ll <= q}
 (
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -73,7 +73,7 @@ fn gathered
     o: GlyphWindowSelection,
     node: GlyphNode(n),
     glyphs: !BufN(c),
-    nodes: !BufN(c),
+    nodes: !arrayptr(Nat, q),
     limits: GlyphWindowLimits(lb, li, ll),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphWindowSpan = let

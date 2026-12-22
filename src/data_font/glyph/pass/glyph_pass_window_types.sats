@@ -11,8 +11,9 @@ typedef GlyphWindowLimits(b:int,i:int,l:int) = @{
     look = int(l)
 }
 
-(* Two uint32 columns of one capacity c; the b + i + l slots of the window's limits fit them
-   (4*(b+i+l) <= c) and c is a size, proven once when the window is built. *)
+(* The glyph words (a uint32 column of c bytes, 4*(b+i+l) <= c) and the node ids (a typed column) of the
+   b + i + l slots of the window's limits; c is a size, proven once when the window is built. A node id is a
+   natural where it is written, so a read of a slot needs no check. *)
 datavtype GlyphContextWindow =
     {b,i,l,c:nat |
         1 <= i;
@@ -21,7 +22,12 @@ datavtype GlyphContextWindow =
         l <= 65535;
         4 * (b + i + l) <= c;
         c <= SZ_MAX
-    } GlyphContextWindow of (BufN(c), BufN(c), GlyphWindowLimits(b, i, l), int(b + i + l))
+    } GlyphContextWindow of (
+        BufN(c),
+        arrayptr(Nat, b + i + l),
+        GlyphWindowLimits(b, i, l),
+        int(b + i + l)
+    )
 
 datatype GlyphWindowStatus =
       WindowReady
