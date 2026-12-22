@@ -1528,6 +1528,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `anth_iand` kalktı.
   - Kanıtsız iki yazma alt baytı adıyla tutar (`pad_byte`, `bidi_raise_level_at`): sınır sütunun içeriğindedir, tipinde değil.
   - Bilerek düz kalanlar: `arith_unproven_*`, `saturating.hats`, ham 32 bitlik sözcükler (`bufn_get32`, `bufn_set32`), `seen_int`.
+- **Son dilim: GL konumu, kabuk yüzleri, muafiyetler (2026-12-22, K18).**
+  - C'den gelen anlamlı bir tanıtıcı `abst@ype T = $extype "tür"` ile adlandırılır (`UniformLoc`); `c_bindings` C'deki türle
+    birebir aynı yazılışı ister, tanımadığı türü de hata sayar.
+  - M008: `os/diag` ve `os/selftest_fixture` yalnız kabukta ve adı yazılı etki dosyalarında serbesttir. Her `src/os` yüzü
+    sınıflandırılır.
+  - `[airlock] files` boştur: `g1ofg0`/`g0ofg1` hiçbir dosyada kullanılmaz.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
