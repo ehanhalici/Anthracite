@@ -121,9 +121,11 @@ datavtype DirList(int) =
     | DirListNil(0) of ()
     | {n:nat} DirListCons(n + 1) of (Buf, FileKind, DirList(n))
 
-(* DirRefused: the directory is there and could not be opened, so what it holds is not known. *)
+(* DirCut: the entries read before the listing broke off, and why it did: others may be missing.
+   DirRefused: the directory is there and could not be opened, so what it holds is not known. *)
 datavtype DirRead =
     | {n:nat} DirListed of (DirList(n))
+    | {n:nat} DirCut of (DirList(n), IngressError)
     | DirMissing of ()
     | DirRefused of IngressError
 
@@ -143,6 +145,7 @@ datavtype StampedList(int) =
     | StampedNil(0) of ()
     | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, SubSecond, StampedList(n))
 
+(* StampedListed holds the entries read before a listing broke off too (the door logged why). *)
 datavtype StampedRead =
     | {n:nat} StampedListed of (StampedList(n))
     | StampedMissing of ()

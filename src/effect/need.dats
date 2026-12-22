@@ -79,6 +79,7 @@ end
 implement dir_read_free(r) =
     case+ r of
     | ~DirListed(xs) => dir_list_free(xs)
+    | ~DirCut(xs, _) => dir_list_free(xs)
     | ~DirMissing() => ()
     | ~DirRefused(_) => ()
 

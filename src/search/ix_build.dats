@@ -526,42 +526,59 @@ in
     IxWalkDir(NeedDir(need_path_of(vault)), IxWalkOf(IxFramesNil(), table, MAX_INDEX_DEPTH))
 end
 
-(* A listing arrives: its notes are asked for their stamps (nothing to ask: the walk goes on);
-   a directory that cannot be opened is skipped. *)
+(* The entries xs of the directory at path: its notes are asked for their stamps (nothing to ask: the
+   walk goes on). *)
+fn walk_listed{s,m,n:nat}(
+    fs: IxFrames(s, m),
+    table: Buf,
+    dl: Nat,
+    path: Buf,
+    xs: DirList(n),
+    ixf: &IxFiles >> _,
+    ixp: &Buf >> _,
+    cover: &IxCover >> _
+):<1> IxWalkStep = let
+    val stamps = note_stamps(xs, MAX_INDEX_FILES + 1, path, NeedsNil())
+    val here = IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs)
+in
+    case+ stamps of
+    | ~NeedsNil() => advance(here, table, ixf, ixp, cover)
+    | NeedsCons(_, _) => IxWalkStamps(stamps, IxWalkOf(here, table, 0))
+end
+
+(* A directory with nothing to list: the walk goes on without it. *)
+fn walk_past{s,m:nat}(
+    fs: IxFrames(s, m),
+    table: Buf,
+    path: Buf,
+    ixf: &IxFiles >> _,
+    ixp: &Buf >> _,
+    cover: &IxCover >> _
+):<1> IxWalkStep = let
+    val () = buf_free(path)
+in
+    advance(fs, table, ixf, ixp, cover)
+end
+
+(* A listing arrives. One that broke off is walked as far as it was told, and a directory that could
+   not be opened is passed; either may hide notes, so the catalog is cut. One that is not there any
+   more hides none. *)
 implement ix_walk_resume(w, a, ixf, ixp, cover) = let
     val+ ~IxWalkOf(fs, table, dl) = w
     val @(r, path) = answer_dir_at(a)
 in
     case+ r of
-    | ~DirListed(xs) => let
-            val stamps = note_stamps(xs, MAX_INDEX_FILES + 1, path, NeedsNil())
+    | ~DirListed(xs) => walk_listed(fs, table, dl, path, xs, ixf, ixp, cover)
+    | ~DirCut(xs, _) => let
+            val () = cover := IxCoverCut()
         in
-            case+ stamps of
-            | ~NeedsNil() => advance(
-                    IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs),
-                    table,
-                    ixf,
-                    ixp,
-                    cover
-                )
-            | NeedsCons(_, _) => IxWalkStamps(
-                    stamps,
-                    IxWalkOf(
-                        IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs),
-                        table,
-                        0
-                    )
-                )
+            walk_listed(fs, table, dl, path, xs, ixf, ixp, cover)
         end
-    | ~DirMissing() => let
-            val () = buf_free(path)
-        in
-            advance(fs, table, ixf, ixp, cover)
-        end
+    | ~DirMissing() => walk_past(fs, table, path, ixf, ixp, cover)
     | ~DirRefused(_) => let
-            val () = buf_free(path)
+            val () = cover := IxCoverCut()
         in
-            advance(fs, table, ixf, ixp, cover)
+            walk_past(fs, table, path, ixf, ixp, cover)
         end
 end
 

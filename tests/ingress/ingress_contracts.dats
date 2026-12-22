@@ -1366,6 +1366,11 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
             in
                 test_miss(igt(files, 0) andalso igt(subs, 0))
             end
+        | ~DirCut(xs, _) => let
+                val () = dir_list_free(xs)
+            in
+                1
+            end
         | ~DirMissing() => 1
         | ~DirRefused(_) => 1
     ): Nat

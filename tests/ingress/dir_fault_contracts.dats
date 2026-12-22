@@ -1,5 +1,5 @@
 (* The runner of tests/ingress/verify_dir_fault.py: reads the directory at argv[2] through the door
-   as argv[1] says (list, stamped, resolve, frames, watch) and prints what the reader was given. The
+   as argv[1] says (list, stamped, resolve, frames, catalog, watch) and prints what the reader was given. The
    script makes the directory, and makes opening it or its listing fail. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -13,7 +13,9 @@ staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ingress/watch.sats"
+staload "search/ix_store.sats"
 staload "ui_workspace/render/ui_render.sats"
+staload "ui_workspace/application/search_effects.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "support/test_os_airlock.sats"
 
@@ -53,6 +55,7 @@ fun print_refused(e: IngressError): void =
 fun list_at(pf: !Ingress | path: string): void =
     case+ answer_dir(ingress_answer(pf | NeedDir(need_path(path)))) of
     | ~DirListed(xs) => print_list(xs)
+    | ~DirCut(xs, _) => print_list(xs)
     | ~DirMissing() => println!("event=dir_fault status=missing")
     | ~DirRefused(e) => print_refused(e)
 
@@ -122,6 +125,20 @@ in
     cache_free(cache)
 end
 
+(* The search catalog of the vault: how many notes it holds, and whether a search over it is told to
+   be partial. *)
+fun catalog_at(pf: !Ingress | vault: string): void = let
+    var files: IxFiles = ix_files_make()
+    var paths = buf_make(0)
+    val root = need_path(vault)
+    val cover = app_ix_walk_vault(pf | root, files, paths)
+    val () = println!("notes=", ix_file_total(files), " cut=", is_catalog_cut(cover))
+    val () = buf_free(root)
+    val () = buf_free(paths)
+in
+    ix_files_free(files)
+end
+
 fun watch_at(pf: !Ingress | path: string): void = let
     var w: Watcher = ingress_watch_open(pf | )
     val root = need_path(path)
@@ -141,6 +158,8 @@ fun read_as(pf: !Ingress | what: string, path: string, rel: string): void =
         resolve_at(pf | path, rel)
     else if cstr_same(what, "frames") then
         frames_at(pf | path, rel)
+    else if cstr_same(what, "catalog") then
+        catalog_at(pf | path)
     else if cstr_same(what, "watch") then
         watch_at(pf | path)
     else

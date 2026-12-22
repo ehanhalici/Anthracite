@@ -303,6 +303,26 @@ def refused_copy_and_removal_tell(exes, root):
     assert not src.exists()
 
 
+def catalog_is_cut(exes, root):
+    """The search catalog keeps the notes a directory told of before its listing failed, and knows it
+    is not whole; so when a directory cannot be opened. A directory that is not there hides nothing."""
+    vault = root / "kasa"
+    filled(vault / "a", 3)
+    filled(vault / FAULTY, MANY)
+    listing = REJECTED.format("dir", "dir_listing_cut")
+    refused = REJECTED.format("dir", "dir_not_listed")
+    expect(run(exes, READER, ["catalog", vault, ""]), [f"notes={MANY + 3} cut=false"])
+    expect(run(exes, READER, ["catalog", vault, ""], 0), [listing, "notes=3 cut=true"])
+    line, told = run(exes, READER, ["catalog", vault, ""], 1)
+    assert line == listing and told.endswith(" cut=true"), (line, told)
+    assert 3 < int(told.split()[0].removeprefix("notes=")) < MANY + 3, told
+    for refusal in REFUSALS:
+        expect(run(exes, READER, ["catalog", vault, ""], refusal=refusal),
+               [refused, "notes=3 cut=true"])
+    expect(run(exes, READER, ["catalog", vault, ""], refusal=errno.ENOENT), ["notes=3 cut=false"])
+    expect(run(exes, READER, ["catalog", root / "yok", ""]), ["notes=0 cut=false"])
+
+
 def main():
     if len(sys.argv) != 4:
         print("usage: verify_dir_fault.py <reader> <copier> <remover>", file=sys.stderr)
@@ -316,7 +336,7 @@ def main():
         for case in (copy_is_undone, removal_tells_what_stays, listings_are_told,
                      link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
                      refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
-                     refused_copy_and_removal_tell):
+                     refused_copy_and_removal_tell, catalog_is_cut):
             place = root / case.__name__
             place.mkdir()
             try:

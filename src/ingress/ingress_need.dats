@@ -803,18 +803,23 @@ fun list_reverse{a,b:nat} .<a>. (xs: DirList(a), acc: DirList(b)): DirList(a + b
     | ~DirListNil() => acc
     | ~DirListCons(name, kind, rest) => list_reverse(rest, DirListCons(name, kind, acc))
 
-(* The entries of an open directory in order; left bounds the listing. A listing cut there, or
-   broken off by a failed read, is logged and holds the entries read until then. *)
+(* A listing that did not reach the end of its directory: logged once, with the entries read until
+   then (acc, the last one first). *)
+fun list_cut{a:nat}(acc: DirList(a), e: IngressError): DirRead = let
+    val () = ingress_reject("dir", e, "dir_listing_cut")
+in
+    DirCut(list_reverse(acc, DirListNil()), e)
+end
+
+(* The entries of an open directory in order; left bounds the listing. *)
 fun list_entries{l,a:nat} .<l>. (
     pf: !Ingress | d: !IngressDir,
     left: int(l),
     acc: DirList(a)
-): [m:nat] DirList(m) =
-    if left = 0 then let
-        val () = ingress_reject("dir", IngressTooLarge(), "dir_listing_cut")
-    in
-        list_reverse(acc, DirListNil())
-    end else let
+): DirRead =
+    if left = 0 then
+        list_cut(acc, IngressTooLarge())
+    else let
         var name = buf_make(INGRESS_NAME_MAX + 1)
         val entry = ingress_dir_next(pf | d, name)
     in
@@ -822,13 +827,12 @@ fun list_entries{l,a:nat} .<l>. (
         | ~DirEnd() => let
                 val () = buf_free(name)
             in
-                list_reverse(acc, DirListNil())
+                DirListed(list_reverse(acc, DirListNil()))
             end
         | ~DirFailed(e) => let
                 val () = buf_free(name)
-                val () = ingress_reject("dir", e, "dir_listing_cut")
             in
-                list_reverse(acc, DirListNil())
+                list_cut(acc, e)
             end
         | ~DirFile() => list_entries(pf | d, left - 1, DirListCons(name, KindFile(), acc))
         | ~DirSub() => list_entries(pf | d, left - 1, DirListCons(name, KindDir(), acc))
@@ -843,10 +847,10 @@ fun dir_of(pf: !Ingress | path: string): DirRead =
             DirRefused(e)
         end
     | ~IngressDirOpened(d) => let
-            val xs = list_entries(pf | d, DIR_LIST_MAX_ENTRIES, DirListNil())
+            val listed = list_entries(pf | d, DIR_LIST_MAX_ENTRIES, DirListNil())
             val () = ingress_dir_close(pf | d)
         in
-            DirListed(xs)
+            listed
         end
 
 (* The time of path as an ordering listing reports it; born is cleared when a creation time was
@@ -910,21 +914,24 @@ fun stamp_entries{l,a:nat} .<l>. (
             stamp_entries(dir, rest, kind, born, StampedCons(name, fkind, t.0, t.1, acc))
         end
 
+fun stamped_of{n:nat}(path: !Buf, xs: DirList(n), kind: StampKind): StampedRead = let
+    var born: bool = true
+    val r = stamp_entries(path, xs, kind, born, StampedNil())
+    val () =
+        if born then
+            ()
+        else
+            ingress_reject("birth_time", IngressIoFailed(), "modification_time")
+in
+    r
+end
+
 fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
     case+ dir_of(pf | buf_cstr(path)) of
     | ~DirMissing() => StampedMissing()
     | ~DirRefused(e) => StampedRefused(e)
-    | ~DirListed(xs) => let
-            var born: bool = true
-            val r = stamp_entries(path, xs, kind, born, StampedNil())
-            val () =
-                if born then
-                    ()
-                else
-                    ingress_reject("birth_time", IngressIoFailed(), "modification_time")
-        in
-            r
-        end
+    | ~DirListed(xs) => stamped_of(path, xs, kind)
+    | ~DirCut(xs, _) => stamped_of(path, xs, kind)
 
 fun resolve_of(vault: !Buf, rel: !Buf): Answer(nk_resolve) = let
     var dst = buf_make(64)
