@@ -56,12 +56,14 @@ in
     None_vt()
 end
 
-(* Record i of the n the table holds (36 * n <= c): its nine words are proven. *)
+(* A word of record i of the n the table holds (36 * n <= c; its nine words are proven): ~1 for a
+   negative one (job_fill stores none). *)
 fn record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
     records: !BufN(c),
     i: int(i),
     field: int(f)
-):<> I32 = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
+):<> [k:int | ~1 <= k; k <= I32_MAX] int(k) =
+    max(~1, bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field))
 
 (* The rows of record i, whose text is alone in scratch; complete = false: there are none. *)
 fn record_segment{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
@@ -310,7 +312,7 @@ end
 fun drain{n:nat} .<n>. (
     f: !Font,
     left: int(n),
-    worker: Nat,
+    worker: WorkerIx,
     stamp: WrapStamp,
     shaped: &VisualShaped >> _
 ):<1> void =
@@ -327,7 +329,7 @@ fun drain{n:nat} .<n>. (
     end
 
 (* Workers w - left .. w - 1 are left to drain, in order. *)
-fun collect{w,n:nat | n <= w} .<n>. (
+fun collect{w,n:nat | n <= w; w <= 32} .<n>. (
     f: !Font,
     left: int(n),
     workers: int(w),
@@ -438,7 +440,7 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
 fn send_job{c:nat | c <= SZ_MAX}(
     f: !Font,
     stamp: WrapStamp,
-    worker: Nat,
+    worker: WorkerIx,
     records: BufN(c),
     text: Buf
 ):<1> void = let
@@ -470,7 +472,7 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     stamp: WrapStamp,
-    worker: Nat,
+    worker: WorkerIx,
     nlines: int(N),
     cursor: int(c)
 ):<1> [v:nat | v <= N] int(v) = let

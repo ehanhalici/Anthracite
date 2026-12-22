@@ -12,7 +12,8 @@ staload "ingress/ingress.sats"
 datavtype WorkerContext =
     WorkerContext of (
         WorkerIngress | Option_vt(Font),
-        int,
+        (* the source id of the main Font it was opened from, 0 before one is *)
+        Nat,
         Option_vt(LiteralPattern),
         Buf,
         FileCache

@@ -356,5 +356,4 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/embed" = 1
 "src/ui_workspace/render" = 315
 "src/ui_workspace/tabs" = 1
-"src/ui_workspace/visual" = 26
-"src/ui_workspace/workers" = 6
+"src/ui_workspace/visual" = 25

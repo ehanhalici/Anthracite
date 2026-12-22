@@ -32,8 +32,11 @@ fun worker_run{k:int}(
     job: WorkerJob(k)
 ): WorkerResult(k) = "ext#anth_worker_run"
 
+(* A worker of the pool (workers_count: at most 32). *)
+typedef WorkerIx = natLt(32)
+
 (* Typed transfer of one job kind through the pool (worker_jobs.dats). *)
-fun wrap_job_submit(worker: int, job: WrapJob): void
-fun wrap_result_take(worker: int): WrapResult
-fun search_job_submit(worker: int, job: SearchJob): void
-fun search_result_take(worker: int): SearchResult
+fun wrap_job_submit(worker: WorkerIx, job: WrapJob): void
+fun wrap_result_take(worker: WorkerIx): WrapResult
+fun search_job_submit(worker: WorkerIx, job: SearchJob): void
+fun search_result_take(worker: WorkerIx): SearchResult

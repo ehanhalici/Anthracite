@@ -555,7 +555,7 @@ in
         result_dispose(result)
 end
 
-fun collect_worker{n,w:nat} .<n>. (left: int(n), worker: int(w)):<1> void =
+fun collect_worker{n,w:nat | w < 32} .<n>. (left: int(n), worker: int(w)):<1> void =
     if left = 0 then
         ()
     else if not(workers_has_result(worker, WORKER_JOB_SEARCH)) then
@@ -569,7 +569,7 @@ fun collect_worker{n,w:nat} .<n>. (left: int(n), worker: int(w)):<1> void =
     end
 
 (* Worker count - left next, in order: left workers remain. *)
-fun collect{n,k:nat | k <= n} .<k>. (count: int(n), left: int(k)):<1> void =
+fun collect{n,k:nat | k <= n; n <= 32} .<k>. (count: int(n), left: int(k)):<1> void =
     if left = 0 then
         ()
     else let
@@ -916,7 +916,7 @@ fn step_in{n,tn:nat}(
     jumps: &Buf >> _,
     rows: &SearchRows >> _
 ):<1> SearchStep = let
-    val workers = runtime_count("workers", workers_count())
+    val workers = workers_count()
     val () = collect(workers, workers)
     val planned = dispatch(SEARCH_JOBS_PER_WORKER - 1, workers, workers, files, paths, query, map)
     val start: SearchMerged = @{files = 0, matched = 0, truncated = false, done = false}
@@ -1002,7 +1002,7 @@ in
 end
 
 implement search_parallel_settle() = let
-    val workers = runtime_count("workers", workers_count())
+    val workers = workers_count()
 in
     collect(workers, workers)
 end
