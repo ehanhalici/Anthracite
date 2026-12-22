@@ -92,6 +92,12 @@ datavtype DirNext =
 (* The room an entry's name takes: at most NAME_MAX (255) bytes and the NUL. *)
 macdef DIR_NAME_BYTES = 256
 
+(* The walks that look below a directory (the watcher, the link search) read at most this many
+   entries of one directory; a longer listing is told as cut. *)
+stadef DIR_ENTRIES_MAX = 1000000
+
+macdef DIR_ENTRIES_MAX = 1000000
+
 (* The entry's name goes to name as a C string. The room c holds the longest name by its type, so
    a name is never cut: a cut one would name another entry. *)
 fun dir_next_entry{c:nat | c >= 256}(d: ptr, name: !BufN(c), c: int(c)):<1> DirNext

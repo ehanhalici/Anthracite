@@ -17,11 +17,10 @@ staload "os/vault_path.sats"
 (* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
 (* A directory entry name is read into NAME_BYTES bytes; its length is a natural up to that. *)
 typedef EntryLength = natLte(NAME_BYTES)
-(* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
-   counter, not a fuel budget); a larger directory is not searched past that. *)
-#define VAULT_SEARCH_ENTRIES 1000000
+(* One directory is read for at most DIR_ENTRIES_MAX entries (a natural counter, not a fuel
+   budget); a larger directory is not searched past that. *)
 (* The subdirectories remembered while one directory is read: at most one an entry. *)
-typedef Remembered = natLte(VAULT_SEARCH_ENTRIES)
+typedef Remembered = natLte(DIR_ENTRIES_MAX)
 
 fn cstring(b: &Buf >> _):<!wrt> string = let
     val () = buf_terminate(b)
@@ -171,7 +170,7 @@ datatype ScanKind =
     | ScanOther
 
 (* The remembered count after one more entry. *)
-fn keep_subdir{c:nat | c < VAULT_SEARCH_ENTRIES}(
+fn keep_subdir{c:nat | c < DIR_ENTRIES_MAX}(
     kind: ScanKind,
     count: int(c),
     subs: &Buf >> _,
@@ -211,7 +210,7 @@ fn scan_ends(dp: ptr, name: !BufN(NAME_BYTES), cut: &VaultSearch >> _):<1> void 
     | ~DirNextUnknown() => search_cut(cut, IngressTooLarge())
 
 (* The entries are one loop (fnx): a directory of any size is read in the same stack. *)
-fnx scan_entries{f,c:nat | f + c <= VAULT_SEARCH_ENTRIES} .<f,0>. (
+fnx scan_entries{f,c:nat | f + c <= DIR_ENTRIES_MAX} .<f,0>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
@@ -242,7 +241,7 @@ fnx scan_entries{f,c:nat | f + c <= VAULT_SEARCH_ENTRIES} .<f,0>. (
             scan_met(left - 1, dp, dir, target, name, ScanOther(), subs, count, found, cut)
 
 (* The entry in name, then the left entries that may follow it. *)
-and scan_met{f,c:nat | f + c + 1 <= VAULT_SEARCH_ENTRIES} .<f,1>. (
+and scan_met{f,c:nat | f + c + 1 <= DIR_ENTRIES_MAX} .<f,1>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
@@ -287,8 +286,7 @@ in
         end
     | ~DirIsOpen() => let
             val name = bufn_make(NAME_BYTES)
-            val scanned =
-                scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found, cut)
+            val scanned = scan_entries(DIR_ENTRIES_MAX, dp, dir, target, name, subs, 0, found, cut)
             val () = dir_close(dp)
             val () = bufn_free(name)
         in

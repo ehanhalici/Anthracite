@@ -43,7 +43,11 @@ macdef READS_PER_POLL = 64
 (* The changes of one poll: READS_PER_POLL reads of RECORDS_PER_READ records. *)
 stadef CHANGES_MAX = 65536
 
+(* The most directories watched at once. The entries of one directory have a limit of their own
+   (DIR_ENTRIES_MAX): most are files, which take no slot. *)
 macdef WATCH_LIMIT = 20000
+(* The most directories walked. The subdirectories of one directory can use it up: the walk then ends
+   as cut (watch_cut), long after the table is full. *)
 macdef TREE_WALK_BUDGET = 1000000
 
 implement changes_free(xs) = let
@@ -352,7 +356,7 @@ fun walk_tree{b,n:nat} .<b>. (
                             walk_tree(pf | budget_spend(budget), w, rest)
                         end
                     | ~IngressDirOpened(d) => let
-                            val more = push_subdirs(pf | WATCH_LIMIT, w, d, dir, rest)
+                            val more = push_subdirs(pf | DIR_ENTRIES_MAX, w, d, dir, rest)
                             val () = ingress_dir_close(pf | d)
                             val () = buf_free(dir)
                         in

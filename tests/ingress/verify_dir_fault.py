@@ -24,8 +24,10 @@ FAULTY = "arızalı"
 MANY = 300
 REJECTED = "event=ingress kind={} status=rejected reason=io_failed fallback={}"
 TOO_LARGE = "event=ingress kind={} status=rejected reason=too_large fallback={}"
-# watch.dats reads this many entries of a directory, "." and ".." among them.
+# watch.dats watches this many directories, and reads ENTRIES_MAX entries of one ("." and ".." among
+# them, os/fs_buf.sats DIR_ENTRIES_MAX).
 WATCH_LIMIT = 20000
+ENTRIES_MAX = 1000000
 READER, COPIER, REMOVER = range(3)
 
 # sys/ptrace.h and the x86-64 struct user_regs_struct (27 words).
@@ -53,10 +55,12 @@ def path_argument(pid, address):
         return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
 
 
-def fail_calls(pid, under, answered, refusal):
+def fail_calls(pid, under, answered, refusal, listed):
     """Runs the stopped process pid to its end and returns its exit code and the number of calls
     failed. A FAULTY directory in or below under does not open (refusal: the errno), or, when
-    refusal is None, answers its first listing calls (answered of them)."""
+    refusal is None, answers its first listing calls (answered of them), or, when listed is given,
+    tells its entries that many times: they fit one call, and the call that would tell the end
+    answers the length of that one again, whose entries still stand in the reader's buffer."""
     calls, failed, inside, passed = {}, 0, False, 0
     refused = False
     regs = Registers()
@@ -92,25 +96,34 @@ def fail_calls(pid, under, answered, refusal):
         if path.name != FAULTY or not path.is_relative_to(under):
             continue
         calls[path] = calls.get(path, 0) + 1
+        if listed is not None:
+            if calls[path] == 1:
+                length = regs[RAX]
+            elif calls[path] <= listed:
+                assert regs[RAX] == 0, "the entries do not fit one call"
+                regs[RAX] = length
+                ptrace(SETREGS, pid, ctypes.byref(regs))
+                failed += 1
+            continue
         if calls[path] > answered:
             regs[RAX] = (1 << 64) - errno.EIO
             ptrace(SETREGS, pid, ctypes.byref(regs))
             failed += 1
 
 
-def run(exes, which, args, answered=None, refusal=None):
+def run(exes, which, args, answered=None, refusal=None, listed=None):
     """The lines a runner prints, its Buf balance checked. answered: how many calls a FAULTY
-    directory answers before it fails; refusal: the errno opening it answers (both None: it never
-    fails). It fails only in or below the first path of args: a copy's source, not what the copy
+    directory answers before it fails; refusal: the errno opening it answers; listed: how many
+    times it tells its entries (all None: it never fails). It fails only in or below the first path of args: a copy's source, not what the copy
     makes."""
     command = [exes[which], *map(str, args)]
     with tempfile.TemporaryFile("w+") as out:
-        if answered is None and refusal is None:
+        if answered is None and refusal is None and listed is None:
             code = subprocess.run(command, stdout=out, timeout=30).returncode
         else:
             under = next(a for a in args if isinstance(a, Path))
             traced = subprocess.Popen(command, stdout=out, preexec_fn=lambda: ptrace(TRACEME, 0))
-            code, failed = fail_calls(traced.pid, under, answered, refusal)
+            code, failed = fail_calls(traced.pid, under, answered, refusal, listed)
             traced.returncode = code
             assert failed > 0, f"no call failed: {command}"
         out.seek(0)
@@ -208,16 +221,37 @@ def watcher_is_not_complete(exes, root):
 
 
 def watcher_limit_is_told(exes, root):
-    """A directory with more entries than the watcher reads is cut, logged once; one that ends at the
-    limit is whole. What the walk met before the limit is still watched."""
+    """The watcher watches WATCH_LIMIT directories; one more is not watched, and told. The files of a
+    directory do not count: one with more of them than that is whole."""
     tree = root / "izlenen"
-    (tree / "kalabalık").mkdir(parents=True)
-    cut = TOO_LARGE.format("watch", "watch_incomplete")
-    for i in range(WATCH_LIMIT - 2):
-        (tree / "kalabalık" / f"{i}").touch()
+    crowd = tree / "kalabalık"
+    crowd.mkdir(parents=True)
+    for i in range(WATCH_LIMIT + 1):
+        (crowd / f"{i}").touch()
     expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
-    (tree / "kalabalık" / "fazla").touch()
-    expect(run(exes, READER, ["watch", tree, ""]), [cut, "complete=false"])
+    many = tree / "klasörler"
+    # the root, the two directories in it, and these
+    for i in range(WATCH_LIMIT - 3):
+        (many / f"{i}").mkdir(parents=True)
+    expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
+    (many / "fazla").mkdir()
+    refused, complete = run(exes, READER, ["watch", tree, ""])
+    assert refused.startswith(f"event=watch status=failed path={tree}/"), refused
+    assert complete == "complete=false", complete
+
+
+def long_listing_is_told(exes, root):
+    """A directory with more entries than a walk reads is cut, logged once; one that ends at the limit
+    is whole."""
+    tree = root / "izlenen"
+    faulty = tree / FAULTY
+    faulty.mkdir(parents=True)
+    for i in range(998):
+        (faulty / f"{i}").touch()
+    times = ENTRIES_MAX // 1000
+    cut = TOO_LARGE.format("watch", "watch_incomplete")
+    expect(run(exes, READER, ["watch", tree, ""], listed=times), ["complete=true"])
+    expect(run(exes, READER, ["watch", tree, ""], listed=times + 1), [cut, "complete=false"])
 
 
 def many_subdirs_are_searched(exes, root):
@@ -382,7 +416,7 @@ def main():
                      link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
                      refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
                      refused_copy_and_removal_tell, catalog_is_cut, watcher_limit_is_told,
-                     many_subdirs_are_searched, deep_search_is_told):
+                     long_listing_is_told, many_subdirs_are_searched, deep_search_is_told):
             place = root / case.__name__
             place.mkdir()
             try:
