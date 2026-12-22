@@ -13,5 +13,5 @@ staload "core_render/render.sats"
 (* Registry IDs must be nonnegative and unique across live faces. They cannot
    change while this face generation is cached. Font owns the exact bytes and
    lazy cache. No font/file clone is created during shaping. *)
-fun font_native_run_check(f: !Font, run: !FontNativeRun):<1> FontRunStatus
+fun font_native_run_check(f: !Font, run: !FontNativeRun):<1> FontRunBound
 fun font_native_run_dispose(run: FontNativeRun):<1> void

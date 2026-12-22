@@ -22,7 +22,7 @@ fun font_run_binding_check(
     f: !Font,
     p: !GlyphPositioned(1),
     binding: FontRunBinding
-):<1> FontRunStatus
+):<1> FontRunBound
 fun font_run_initial(direction: GlyphPositionDirection, extent: FontRunExtent):<> FontRunPen
 fun font_run_origin(
     direction: GlyphPositionDirection,

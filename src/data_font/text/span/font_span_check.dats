@@ -14,7 +14,7 @@ fun check{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     runs: !FontSpanRunsOf(n),
     layout: !FontSpanLayoutOf(n),
     index: int(i)
-):<1> FontRunStatus =
+):<1> FontRunChecked =
     if left = 0 then
         FontRunReady()
     else let
@@ -27,8 +27,6 @@ fun check{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
             | FontRunReady() => check(left - 1, f, runs, layout, index + 1)
             | FontRunFace() => FontRunFace()
             | FontRunScale() => FontRunScale()
-            | FontRunOverflow() => FontRunOverflow()
-            | FontRunRaster() => FontRunRaster()
             | FontRunGraph() => FontRunGraph()
     end
 

@@ -5,18 +5,27 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "core_render/render.sats"
 
-datatype FontRunStatus =
-      FontRunReady
-    | FontRunFace
-    | FontRunScale
-    | FontRunOverflow
-    | FontRunRaster
-    | FontRunGraph
+(* The index names the status, so a step says which of them it can answer and a caller matches only those. *)
+datatype FontRunStatusOf(k:int) =
+      FontRunReady(0)
+    | FontRunFace(1)
+    | FontRunScale(2)
+    | FontRunOverflow(3)
+    | FontRunRaster(4)
+    | FontRunGraph(5)
+
+typedef FontRunStatus = [k:int] FontRunStatusOf(k)
+(* A run bound to the Font it is drawn with: its face is the one it was shaped with, at its size. *)
+typedef FontRunBound = [k:nat | k <= 2] FontRunStatusOf(k)
+(* A layout checked against the Font: every run bound, or one of them missing (FontRunGraph). *)
+typedef FontRunChecked = [k:nat | k <= 2 || k == 5] FontRunStatusOf(k)
+(* A run measured: its advance fits, leaves the int range, or its links are broken. *)
+typedef FontRunMeasured = [k:nat | k == 0 || k == 3 || k == 5] FontRunStatusOf(k)
 
 (* The advance of a run is an int: the measure refuses a run whose pen leaves the int range
    (FontRunOverflow). *)
 typedef FontRunExtent = @{
-    status = FontRunStatus,
+    status = FontRunMeasured,
     xAdvance = I32,
     yAdvance = I32
 }

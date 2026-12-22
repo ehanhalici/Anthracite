@@ -22,8 +22,6 @@ implement font_run_ready(status) =
     | FontRunReady() => true
     | FontRunFace() => false
     | FontRunScale() => false
-    | FontRunOverflow() => false
-    | FontRunRaster() => false
     | FontRunGraph() => false
 
 fn skip_part(item: NativeTextItem):<> FontSpanPart =
@@ -38,24 +36,15 @@ fn skip_part(item: NativeTextItem):<> FontSpanPart =
         x = 0
     }
 
-fn installed{n,i:nat | i < n}(
+(* The run's advance (an int) becomes a part width here, once: negative or wider than a line may be is
+   an overflow. *)
+fn placed{n,i:nat | i < n}{a:int}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
-    run: FontNativeRun
-):<1> Option_vt(FontSpanFailure) = let
-    val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
-    val fresh = font_span_runs_put(runs, index, run)
-    val extent = font_span_runs_measure(runs, index)
-    (* The run's advance (an int) becomes a part width here, once: negative or wider than a line may be is
-       an overflow. *)
-    val advance = extent.xAdvance
-in
-    if not(fresh) then
-        Some_vt(SpanItems())
-    else if not(font_run_ready(extent.status)) then
-        Some_vt(SpanOverflow())
-    else if advance < 0 then
+    advance: int(a)
+):<!wrt> Option_vt(FontSpanFailure) =
+    if advance < 0 then
         Some_vt(SpanOverflow())
     else if advance > SPAN_WIDTH_MAX_VALUE then
         Some_vt(SpanOverflow())
@@ -74,6 +63,24 @@ in
     in
         None_vt()
     end
+
+fn installed{n,i:nat | i < n}(
+    layout: !FontSpanLayoutOf(n),
+    index: int(i),
+    item: NativeTextItem,
+    run: FontNativeRun
+):<1> Option_vt(FontSpanFailure) = let
+    val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
+    val fresh = font_span_runs_put(runs, index, run)
+    val extent = font_span_runs_measure(runs, index)
+in
+    if not(fresh) then
+        Some_vt(SpanItems())
+    else
+        case+ extent.status of
+        | FontRunReady() => placed(layout, index, item, extent.xAdvance)
+        | FontRunOverflow() => Some_vt(SpanOverflow())
+        | FontRunGraph() => Some_vt(SpanOverflow())
 end
 
 fn skipped{n,i:nat | i < n}(
@@ -219,7 +226,7 @@ in
     notdef_stored(f, layout, index, item, read)
 end
 
-fn placed{n,i:nat | i < n}(
+fn placed{n,i:nat | i < n}{a:int}(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,

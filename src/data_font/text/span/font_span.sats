@@ -38,9 +38,9 @@ fun font_span_pixels_of{w:nat}(units: int(w)):<> [p:nat | p <= w; 64 * p <= w + 
 (* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
 fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)):<> [d:int | d >= 0; d <= 1] int(d)
 fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)):<1> void
-fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)):<1> FontRunStatus
-(* Only FontRunReady is ready; every other status is a failure. *)
-fun font_run_ready(status: FontRunStatus):<> bool
+fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)):<1> FontRunChecked
+(* A checked layout may be drawn as it is: only FontRunReady; the others ask for a new layout. *)
+fun font_run_ready(status: FontRunChecked):<> bool
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.
    Interior ligature boundaries are excluded; actual rows are shaped separately. *)
 fun font_span_wrap_tables{n,L:nat | L <= 536870910}(

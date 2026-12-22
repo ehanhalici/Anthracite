@@ -50,7 +50,7 @@ in
     result
 end
 
-fn check(slot: !FontSpanSlot, f: !Font):<1> FontRunStatus =
+fn check(slot: !FontSpanSlot, f: !Font):<1> FontRunChecked =
     case+ slot of
     | None_vt() => FontRunGraph()
     | Some_vt(run) => font_native_run_check(f, run)

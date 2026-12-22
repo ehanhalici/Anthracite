@@ -13,7 +13,7 @@ staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_run_work.sats"
 
-fn primary(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
+fn primary(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunBound =
     if is_off(font_has_ttf(f))
         orelse meta.glyphs <> font_get_glyph_count(f)
         orelse scale.units <> font_get_units(f)
@@ -22,7 +22,7 @@ fn primary(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     else
         FontRunReady()
 
-fn fallback(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
+fn fallback(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunBound =
     if not(font_has_fb(f))
         orelse meta.glyphs <> font_get_fallback_glyph_count(f)
         orelse scale.units <> font_get_fallback_units(f)
@@ -31,7 +31,7 @@ fn fallback(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     else
         FontRunReady()
 
-fn symbol(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
+fn symbol(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunBound =
     if not(font_has_sy(f))
         orelse meta.glyphs <> font_get_symbol_glyph_count(f)
         orelse scale.units <> font_get_symbol_units(f)
@@ -40,7 +40,7 @@ fn symbol(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     else
         FontRunReady()
 
-fn emoji(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
+fn emoji(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunBound =
     if not(font_has_em(f))
         orelse meta.glyphs <> font_get_emoji_glyph_count(f)
         orelse scale.units <> font_get_emoji_units(f)
