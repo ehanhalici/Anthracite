@@ -140,8 +140,7 @@ end
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
 datatype FileField =
     | FieldPathOffset
-    | FieldState
-    | FieldSymbolCount
+    | FieldPathLength
 
 fun file_word{n:nat}{f:int}(files: !IxFilesOf(n), fid: int(f), field: FileField): int =
     case+ ix_file_ix(files, fid) of
@@ -150,28 +149,34 @@ fun file_word{n:nat}{f:int}(files: !IxFilesOf(n), fid: int(f), field: FileField)
         in
             case+ field of
             | FieldPathOffset() => row.path_offset
-            | FieldState() => row.state
-            | FieldSymbolCount() => row.symbol_count
+            | FieldPathLength() => row.path_length
         end
     | ~None_vt() => ~1
 
 fun index_records_kept{n:nat}(files: !IxFilesOf(n)): bool =
     ieq(ix_file_count(files), 2)
-        andalso ieq(file_word(files, 0, FieldSymbolCount()), 23)
+        andalso ieq(file_word(files, 0, FieldPathLength()), 5)
         andalso ieq(file_word(files, 1, FieldPathOffset()), 29)
         andalso ieq(file_word(files, 2, FieldPathOffset()), ~1)
 
-fun index_states_apart{n:nat}(files: !IxFilesOf(n)): bool =
-    ieq(file_word(files, 0, FieldState()), 13) andalso ieq(file_word(files, 1, FieldState()), 61)
+fun size_is{n:nat}{i:nat | i < n}(files: !IxFilesOf(n), fid: int(i), bytes: Nat): bool =
+    case+ ix_file_size(files, fid) of
+    | ~SizeKnown(k) => ieq(k, bytes)
+    | ~SizeUnknown() => false
+
+fun index_sizes_apart(files: !IxFilesOf(2)): bool =
+    size_is(files, 0, 7) andalso size_is(files, 1, 61)
 
 fun test_index_records(): int = let
     var files = ix_files_make()
-    val first = ix_file_add(files, 3, 5, SizeKnown(7), 11LL, 13, 17, 19, 23)
-    val second = ix_file_add(files, 29, 31, SizeKnown(37), 41LL, 43, 47, 53, 59)
+    val first = ix_file_add(files, 3, 5, SizeKnown(7))
+    val second = ix_file_add(files, 29, 31, SizeKnown(37))
     val kept = index_records_kept(files)
     val ok = ieq(first, 0) andalso ieq(second, 1) andalso kept
-    val () = ix_file_set_state(files, 1, 61)
-    val isolated = index_states_apart(files)
+    val size = SizeKnown(61)
+    val () = ix_file_set_size(files, 1, size)
+    val () = ix_file_size_free(size)
+    val isolated = index_sizes_apart(files)
     val () = ix_files_free(files)
 in
     check(ok andalso isolated)

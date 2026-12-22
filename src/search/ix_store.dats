@@ -17,39 +17,25 @@ macdef IX_SIZE_UNKNOWN = arith_neg(1)
 (* Room for one record: the slots double when the records fill them. *)
 macdef IX_FIRST_SLOTS = 1
 
-macdef IX_EMPTY_ROW = @{
-    path_offset = 0,
-    path_length = 0,
-    size = IX_SIZE_UNKNOWN,
-    state = 0,
-    doc_version = 0,
-    symbol_first = 0,
-    symbol_count = 0
-}
+macdef IX_EMPTY_ROW = @{path_offset = 0, path_length = 0, size = IX_SIZE_UNKNOWN}
 
 implement ix_files_make() =
-    IxFiles(
-        mem_array_make_elt<IxFileRow>(i2sz(IX_FIRST_SLOTS), IX_EMPTY_ROW),
-        mem_array_make_elt<llint>(i2sz(IX_FIRST_SLOTS), g0int2int_int_llint(0)),
-        0,
-        IX_FIRST_SLOTS
-    )
+    IxFiles(mem_array_make_elt<IxFileRow>(i2sz(IX_FIRST_SLOTS), IX_EMPTY_ROW), 0, IX_FIRST_SLOTS)
 
 implement ix_files_free(files) = let
-    val+ ~IxFiles(rows, times, n, m) = files
-    val () = mem_array_free<llint>(times, i2sz(m))
+    val+ ~IxFiles(rows, n, m) = files
 in
     mem_array_free<IxFileRow>(rows, i2sz(m))
 end
 
 implement ix_files_clear(files) = let
-    val+ ~IxFiles(rows, times, n, m) = files
+    val+ ~IxFiles(rows, n, m) = files
 in
-    files := IxFiles(rows, times, 0, m)
+    files := IxFiles(rows, 0, m)
 end
 
 implement ix_file_count(ixf) = let
-    val+ IxFiles(rows, times, n, m) = ixf
+    val+ IxFiles(rows, n, m) = ixf
 in
     n
 end
@@ -67,35 +53,17 @@ in
         None_vt()
 end
 
-(* Record i < n <= m: a slot of both arrays. *)
+(* Record i < n <= m: a slot of the array. *)
 implement ix_file_row(ixf, fid) = let
-    val+ IxFiles(rows, times, n, m) = ixf
+    val+ IxFiles(rows, n, m) = ixf
 in
     arrayptr_get_at_gint<IxFileRow>(rows, fid)
 end
 
 fn row_put{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i), row: IxFileRow):<!wrt> void = let
-    val+ IxFiles(rows, times, n, m) = ixf
+    val+ IxFiles(rows, n, m) = ixf
 in
     arrayptr_set_at_gint<IxFileRow>(rows, fid, row)
-end
-
-implement ix_file_set_state(ixf, fid, state) = let
-    val r = ix_file_row(ixf, fid)
-in
-    row_put(
-        ixf,
-        fid,
-        @{
-            path_offset = r.path_offset,
-            path_length = r.path_length,
-            size = r.size,
-            state = state,
-            doc_version = r.doc_version,
-            symbol_first = r.symbol_first,
-            symbol_count = r.symbol_count
-        }
-    )
 end
 
 (* A size as a record holds it. *)
@@ -125,76 +93,39 @@ in
     row_put(
         ixf,
         fid,
-        @{
-            path_offset = r.path_offset,
-            path_length = r.path_length,
-            size = size_word(sz),
-            state = r.state,
-            doc_version = r.doc_version,
-            symbol_first = r.symbol_first,
-            symbol_count = r.symbol_count
-        }
+        @{path_offset = r.path_offset, path_length = r.path_length, size = size_word(sz)}
     )
-end
-
-implement ix_file_size_is(ixf, fid, sz) = let
-    val r = ix_file_row(ixf, fid)
-in
-    r.size = size_word(sz)
-end
-
-implement ix_file_mtime(ixf, fid) = let
-    val+ IxFiles(rows, times, n, m) = ixf
-in
-    arrayptr_get_at_gint<llint>(times, fid)
-end
-
-implement ix_file_set_mtime(ixf, fid, mt) = let
-    val+ IxFiles(rows, times, n, m) = ixf
-in
-    arrayptr_set_at_gint<llint>(times, fid, mt)
 end
 
 implement ix_files_room(ixf) = 32 * ix_file_count(ixf) + 32 <= SZ_MAX_VALUE
 
-(* The arrays with a free slot for record n: as they are while n < m, else grown to 2 * n + 1
+(* The array with a free slot for record n: as it is while n < m, else grown to 2 * n + 1
    slots (32 * n + 32 <= SZ_MAX keeps the count far inside an int). *)
-fn file_slots{l,t:addr}{n,m:nat | n <= m; 32 * n + 32 <= SZ_MAX}(
+fn file_slots{l:addr}{n,m:nat | n <= m; 32 * n + 32 <= SZ_MAX}(
     rows: arrayptr(IxFileRow, l, m),
-    times: arrayptr(llint, t, m),
     n: int(n),
     m: int(m)
-):<1> [l2,t2:addr][k:int | n < k] @(arrayptr(IxFileRow, l2, k), arrayptr(llint, t2, k), int(k)) =
+):<1> [l2:addr][k:int | n < k] @(arrayptr(IxFileRow, l2, k), int(k)) =
     if n < m then
-        @(rows, times, m)
+        @(rows, m)
     else let
         val slots = 2 * n + 1
         val rows2 = mem_array_grow<IxFileRow>(rows, i2sz(m), i2sz(slots), IX_EMPTY_ROW)
-        val times2 = mem_array_grow<llint>(times, i2sz(m), i2sz(slots), g0int2int_int_llint(0))
     in
-        @(rows2, times2, slots)
+        @(rows2, slots)
     end
 
-implement ix_file_add(ixf, poff, plen, sz, mt, st, dver, sfirst, scnt) = let
-    val+ ~IxFiles(rows0, times0, n, m0) = ixf
+implement ix_file_add(ixf, poff, plen, sz) = let
+    val+ ~IxFiles(rows0, n, m0) = ixf
     val size = size_word(sz)
     val () = ix_file_size_free(sz)
-    val @(rows, times, m) = file_slots(rows0, times0, n, m0)
+    val @(rows, m) = file_slots(rows0, n, m0)
     val () = arrayptr_set_at_gint<IxFileRow>(
         rows,
         n,
-        @{
-            path_offset = poff,
-            path_length = plen,
-            size = size,
-            state = st,
-            doc_version = dver,
-            symbol_first = sfirst,
-            symbol_count = scnt
-        }
+        @{path_offset = poff, path_length = plen, size = size}
     )
-    val () = arrayptr_set_at_gint<llint>(times, n, mt)
-    val () = ixf := IxFiles(rows, times, n + 1, m)
+    val () = ixf := IxFiles(rows, n + 1, m)
 in
     n
 end

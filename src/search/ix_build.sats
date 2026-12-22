@@ -6,7 +6,7 @@ staload "effect/need.sats"
 
 (* The vault walk of the search catalog reads nothing itself: depth first, each directory is
    one NeedDir, then one batch of NeedStamp for its notes (the .md files) among the entries the walk
-   will visit; the notes are registered (size, mtime) in listing order, subdirectories
+   will visit; the notes are registered with their sizes in listing order, subdirectories
    below MAX_INDEX_DEPTH are listed in turn, deeper ones and entries past MAX_INDEX_FILES per
    directory set trunc. The shell answers each request (ix_walk_resume / ix_walk_stamped). *)
 datavtype IxFrames(int,int) =

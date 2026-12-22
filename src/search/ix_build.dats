@@ -267,25 +267,9 @@ fn table_reserve{n:nat}(table: &Buf >> _, ixf: !IxFilesOf(n), ixp: &Buf >> _):<1
         ()
     end
 
-(* A known file: its stored size and mtime are compared and refreshed. *)
-fn refresh_known{n:nat}{i:nat | i < n}(
-    ixf: !IxFilesOf(n),
-    i: int(i),
-    sz: !FileSize,
-    mt: llint
-):<1> void = let
-    val same_sz = ix_file_size_is(ixf, i, sz)
-    val prev_mt = ix_file_mtime(ixf, i)
-    val changed = not(same_sz) orelse prev_mt != mt
-    val () =
-        if changed then
-            ix_file_set_state(ixf, i, 1)
-        else
-            ()
-    val () = ix_file_set_size(ixf, i, sz)
-in
-    ix_file_set_mtime(ixf, i, mt)
-end
+(* A known file: its stored size is refreshed. *)
+fn refresh_known{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), i: int(i), sz: !FileSize):<1> void =
+    ix_file_set_size(ixf, i, sz)
 
 (* true when the table names a record of the catalog with this path (then refreshed). *)
 fn refresh_if_known{n:nat}(
@@ -293,13 +277,12 @@ fn refresh_if_known{n:nat}(
     ixp: &Buf >> _,
     table: &Buf >> _,
     path: &Buf >> _,
-    sz: !FileSize,
-    mt: llint
+    sz: !FileSize
 ):<1> bool = let
     val existing = table_find_open(table, ixf, ixp, path)
 in
     if existing >= 0 then
-        (refresh_known(ixf, existing, sz, mt); true)
+        (refresh_known(ixf, existing, sz); true)
     else
         false
 end
@@ -311,10 +294,9 @@ fn register_in{n:nat}(
     ixp: &Buf >> _,
     table: &Buf >> _,
     path: &Buf >> _,
-    sz: FileSize,
-    mt: llint
+    sz: FileSize
 ):<1> bool =
-    if refresh_if_known(ixf, ixp, table, path, sz, mt) then
+    if refresh_if_known(ixf, ixp, table, path, sz) then
         (ix_file_size_free(sz); true)
     else let
         val poff = buf_len(ixp)
@@ -322,7 +304,7 @@ fn register_in{n:nat}(
     in
         if ix_files_room(ixf) then let
             val () = buffer_append_range_of(ixp, path, 0, plen)
-            val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
+            val fid = ix_file_add(ixf, poff, plen, sz)
             val () = table_reserve(table, ixf, ixp)
             val () = table_put_path(table, path, fid)
         in
@@ -339,12 +321,10 @@ fn register_file(
     ixp: &Buf >> _,
     table: &Buf >> _,
     path: &Buf >> _,
-    sz: FileSize,
-    mt: llint
-):<1> bool = register_in(ixf, ixp, table, path, sz, mt)
+    sz: FileSize
+):<1> bool = register_in(ixf, ixp, table, path, sz)
 
-(* A note's size and mtime as the walk registers them: size unknown and mtime -1 for a
-   file that is gone, size unknown above 2 GiB. The mtime is the stat seconds whole (64 bits). *)
+(* A note's size as the walk registers it: unknown for a file that is gone or above 2 GiB. *)
 fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
     case+ st of
     | Some_vt(x) =>
@@ -359,11 +339,6 @@ fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
                 SizeUnknown()
         end
     | None_vt() => SizeUnknown()
-
-fn stamp_mtime(st: !Option_vt(FileStamp)):<> llint =
-    case+ st of
-    | Some_vt(x) => g0int2int_lint_llint(x.seconds)
-    | None_vt() => g0int2int_int_llint(~1)
 
 (* An empty name, or one whose first byte (inside its length) is a dot. *)
 fn empty_or_dot{c:nat}(name: !BufN(c)):<1> bool =
@@ -449,14 +424,13 @@ fn register_note{k:nat}(
     | ~AnswersCons(a, later) => let
             val @(stamp, child) = answer_stamp_at(a)
             val sz = stamp_size(stamp)
-            val mt = stamp_mtime(stamp)
             val () = (
                 case+ stamp of
                 | ~Some_vt(_) => ()
                 | ~None_vt() => ()
             )
             var path = child
-            val taken = register_file(ixf, ixp, table, path, sz, mt)
+            val taken = register_file(ixf, ixp, table, path, sz)
             val () = buf_free(path)
         in
             @(taken, later)
