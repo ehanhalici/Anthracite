@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 
@@ -11,8 +12,8 @@ fun ot_shape_schedule_parse_of{kind:int}{nb,m:nat | m <= nb}(
     domain: OtLayoutDomain(kind),
     request: OtShapeRequest,
     masks: OtShapeMasks,
-    font: int,
-    glyphs: int
+    font: FaceId,
+    glyphs: OtGlyphCount
 ):<1> OtShapeRead(kind)
 fun ot_shape_schedule_info{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> OtShapeInfoOf(n)
 fun ot_shape_schedule_count{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> int(n)

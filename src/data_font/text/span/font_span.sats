@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/mem_bytes.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"

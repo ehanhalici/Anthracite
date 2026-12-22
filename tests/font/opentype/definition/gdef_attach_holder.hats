@@ -5,6 +5,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_attach_types.sats"
 staload "data_font/opentype/definition/gdef_attach.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 (* Test holders of the faces that checked the image the list was bound to: the list was bound to the first
    m bytes of its image, so an image shorter than that cannot be read through its descriptors (every glyph is

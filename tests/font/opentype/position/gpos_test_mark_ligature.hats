@@ -9,6 +9,7 @@ staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 datavtype TestMarkLigature =
     {m:nat} TestMarkLigature of (int(m), GposMarkLigatureOf(m))

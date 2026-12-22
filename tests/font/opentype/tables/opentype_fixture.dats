@@ -15,6 +15,7 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 #include "support/test_text_scan.hats"
 
 fun fixture_exhausted(): int = anth_die_int()

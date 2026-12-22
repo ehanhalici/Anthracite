@@ -1,5 +1,6 @@
 staload "foundation/arith.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "core_render/render.sats"

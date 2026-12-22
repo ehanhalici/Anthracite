@@ -8,7 +8,7 @@ fun table(): Buf =
         "0001 0000 0000"
     )
 
-fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(1), index: int, errors: Nat): Nat =
+fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(1), index: GlyphLinkId, errors: Nat): Nat =
     if left = 0 then
         errors
     else let
@@ -104,7 +104,7 @@ fun kind_code(kind: GdefGlyphKind): int =
     | GlyphMark() => 3
     | GlyphComponent() => 4
 
-fun expanded(r: !GlyphRun(1), node: int, expected: GdefGlyphKind, ignored: bool): bool = let
+fun expanded(r: !GlyphRun(1), node: GlyphLinkId, expected: GdefGlyphKind, ignored: bool): bool = let
     val row = glyph_run_query(r, node)
     val kind = ieq(kind_code(expected), kind_code(row.core.unicodeKind))
 in

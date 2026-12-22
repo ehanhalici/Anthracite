@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 
@@ -24,6 +25,6 @@ fun glyph_metadata_build{n,m:nat}{g:nat | g <= 65535}(
     b: !BufN(n),
     classes: GdefClassMetadata,
     marks: GdefMarkSetsOf(m),
-    font: int,
+    font: FaceId,
     glyphs: int(g)
 ):<1> GlyphMetadataOf(m)

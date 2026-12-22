@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
@@ -12,7 +13,7 @@ fun glyph_nominal_read(
     face: !SfntFace,
     db: !UnicodeDb,
     text: !ScalarText,
-    font: int,
+    font: FaceId,
     mask: uint
 ):<1> GlyphRunCreated
 (* Owner bridge: info was validated against these immutable face bytes. *)
@@ -22,6 +23,6 @@ fun glyph_nominal_read_bytes{nb:nat}(
     info: SfntInfo,
     db: !UnicodeDb,
     text: !ScalarText,
-    font: int,
+    font: FaceId,
     mask: uint
 ):<1> GlyphRunCreated

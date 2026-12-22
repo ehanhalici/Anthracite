@@ -58,7 +58,7 @@ in
 end
 
 (* The glyphs of a run in logical order (the position chain), at most `left` of them. *)
-fun glyphs{n:nat} .<n>. (left: int(n), p: !GlyphPositioned(1), node: int): void =
+fun glyphs{n:nat} .<n>. (left: int(n), p: !GlyphPositioned(1), node: GlyphLinkId): void =
     if left = 0 then
         ()
     else if node < 0 then

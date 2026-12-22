@@ -1,7 +1,7 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
 
-fun check(root: string, words: string, count: int, second: int): Nat = let
+fun check(root: string, words: string, count: int, second: GlyphLinkId): Nat = let
     var errors: Nat = 0
     val b = position_context_fixture(
         root,

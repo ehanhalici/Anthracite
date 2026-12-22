@@ -43,7 +43,7 @@ fun read
     left: int(n),
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
-    font: int,
+    font: FaceId,
     glyphs: OtGlyphCount,
     xs: list_vt(OtPositionGraphEntry(nb), k),
     total: int(total),
@@ -90,7 +90,7 @@ fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535; 2 + 2 * lc
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     lc: int(lc),
-    font: int,
+    font: FaceId,
     glyphs: OtGlyphCount
 ):<1> OtPositionGraphBoundRead(nb) =
     read{nb,m}(
@@ -105,19 +105,8 @@ fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535; 2 + 2 * lc
         g1int2int_int_llint(OT_WORK_BUDGET)
     )
 
-(* The one gate of the plain glyph count of the graph: a count outside 1..65535 is a glyph-domain
-   rejection, otherwise every entry is parsed with the count and its range. *)
-implement ot_position_graph_parse_bound{nb,m}(b, table, font, glyphs0) = let
+implement ot_position_graph_parse_bound{nb,m}(b, table, font, glyphs) = let
     val info = ot_layout_table_info(table)
-    val span = info.span
-    val ls = info.lookups
-    val lc = info.lookupCount
-    val glyphs = ot_glyph_domain_of(glyphs0)
 in
-    if font < 0 then
-        PositionGraphBoundRejected(ot_error(OtGlyphDomain(), span))
-    else if glyphs > 0 then
-        bound{nb,m}(b, ls, lc, font, glyphs)
-    else
-        PositionGraphBoundRejected(ot_error(OtGlyphDomain(), span))
+    bound{nb,m}(b, info.lookups, info.lookupCount, font, glyphs)
 end

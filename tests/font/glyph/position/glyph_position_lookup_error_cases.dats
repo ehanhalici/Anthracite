@@ -15,6 +15,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_position_lookup_counted{n:nat}(
     b: !BufN(n),

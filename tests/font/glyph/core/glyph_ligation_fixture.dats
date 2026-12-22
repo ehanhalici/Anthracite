@@ -18,13 +18,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 
-fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
-    val () = buf_index_borrow(b)
-    val r = glyph_metadata_parse(b, gdef, font, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/glyph/core/glyph_metadata_door.hats"
 
 fun gsub_ligatures_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubLigaturesRead = let
     val () = buf_index_borrow(b)

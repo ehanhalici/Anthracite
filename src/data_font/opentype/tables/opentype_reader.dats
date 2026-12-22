@@ -53,12 +53,6 @@ end
 (* ---- strict from here: every + - * / % below proves that its result fits ---- *)
 #include "foundation/arith_strict.hats"
 
-implement ot_glyph_domain_of(glyphs) = let
-    val g = airlock_int(glyphs)
-in
-    if g <= 0 then 0 else if g <= 65535 then g else 0
-end
-
 implement ot_encoding_of(code) =
     case+ code of
     | 1 => Some_vt(OtList())

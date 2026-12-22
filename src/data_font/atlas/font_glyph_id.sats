@@ -23,6 +23,6 @@ fun font_glyph_id(
     r: !Rend,
     face: FontGlyphFace,
     style: FaceStyle,
-    glyph: int,
+    glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus

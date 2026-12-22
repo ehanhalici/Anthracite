@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_slots.sats"
@@ -35,7 +36,7 @@ datavtype OtSubstitutionGraphEntries(int,int,int) =
    program of the graph is a proven read. *)
 datavtype OtSubstitutionGraphOf(m:int) =
     {n:nat} OtSubstitutionGraphAt(m) of (
-        int,
+        FaceId,
         OtGlyphCount,
         OtContextLimits,
         OtSubstitutionGraphEntries(m, n, n)

@@ -24,7 +24,7 @@ staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
-fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(0), oracle: !Buf, i: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(0), oracle: !Buf, i: GlyphLinkId, acc: Nat): Nat =
     if left = 0 then
         acc
     else let

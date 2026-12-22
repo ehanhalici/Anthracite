@@ -7,6 +7,7 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "font/opentype/substitution/gsub_ligatures_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 #include "font/opentype/ot_query_window.hats"
 
 fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubLigaturesRead = let

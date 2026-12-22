@@ -2,10 +2,6 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
-(* maxp.numGlyphs is uint16; valid glyph IDs stop at numGlyphs - 1.
-   The one gate of a plain glyph count: the count itself inside 1..65535, 0 (never a valid count)
-   for a count outside it. A caller tests the result above zero once and holds the range after. *)
-fun ot_glyph_domain_of(glyphs: int):<> [g:int | 0 <= g; g <= 65535] int(g)
 fun ot_rows_fit(span: OtSpan, header: int, count: int, stride: int):<> bool
 fun ot_encoding_of(code: int):<> Option_vt(OtEncoding)
 fun ot_error(reason: OtErrorReason, span: OtSpan):<> OtError

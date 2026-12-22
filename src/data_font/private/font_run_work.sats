@@ -46,7 +46,7 @@ fun font_run_raster(
     r: !Rend,
     face: FontGlyphFace,
     style: FaceStyle,
-    glyph: int,
+    glyph: natLte(65535),
     scale: GlyphScale,
     origin: FontRunPen,
     position: GlyphPosition,

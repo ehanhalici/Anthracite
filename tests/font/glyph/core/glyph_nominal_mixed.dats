@@ -21,7 +21,7 @@ fun rows{n:nat} .<n>. (
     face: !SfntFace,
     run: !GlyphRun(0),
     expected: !Buf,
-    i: int,
+    i: GlyphLinkId,
     acc: Nat
 ): Nat =
     if left = 0 then

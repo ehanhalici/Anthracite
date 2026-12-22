@@ -16,6 +16,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph.sats"
 staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_graph.sats"
 staload "font/opentype/layout/ot_layout_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 (* A table parsed over the indexed image: the span is bound to it once, the table is bound to the image it
    is parsed from (its capacity). *)
@@ -297,11 +298,18 @@ fun ot_shape_schedule_parse{kind:int}{nb:nat}(
     glyphs: int
 ): OtShapeRead(kind) = let
     val+ OtLayoutStructure(m, inner) = t
+    val info = ot_layout_table_info(inner)
+    and i = ot_face_id_of(font)
+    and g = ot_glyph_domain_of(glyphs)
 in
-    if ot_layout_table_fits(b, m) then
-        ot_shape_schedule_parse_of(b, inner, domain, request, masks, font, glyphs)
-    else
+    if not(ot_layout_table_fits(b, m)) then
         ShapeRejected(ot_layout_refused())
+    else if i < 1 then
+        ShapeRejected(ot_error(OtReference(), info.span))
+    else if g < 1 then
+        ShapeRejected(ot_error(OtReference(), info.span))
+    else
+        ot_shape_schedule_parse_of(b, inner, domain, request, masks, i, g)
 end
 
 (* The graph of the box holds the length of the image it is parsed from. *)
@@ -312,14 +320,21 @@ fun ot_substitution_graph_parse{nb:nat}(
     glyphs: int
 ): OtSubstitutionGraphRead = let
     val+ OtLayoutStructure(m, inner) = table
+    val info = ot_layout_table_info(inner)
+    and i = ot_face_id_of(font)
+    and g = ot_glyph_domain_of(glyphs)
 in
-    if ot_layout_table_fits(b, m) then (
-        case+ ot_substitution_graph_parse_bound(b, inner, font, glyphs) of
-        | ~SubstitutionGraphBoundRejected(e) => SubstitutionGraphRejected(e)
-        | ~SubstitutionGraphBoundAccepted(g) =>
-            SubstitutionGraphAccepted(OtSubstitutionGraph(bufn_capacity(b), g))
-    ) else
+    if not(ot_layout_table_fits(b, m)) then
         SubstitutionGraphRejected(ot_layout_refused())
+    else if i < 1 then
+        SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+    else if g < 1 then
+        SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+    else
+        case+ ot_substitution_graph_parse_bound(b, inner, i, g) of
+        | ~SubstitutionGraphBoundRejected(e) => SubstitutionGraphRejected(e)
+        | ~SubstitutionGraphBoundAccepted(graph) =>
+            SubstitutionGraphAccepted(OtSubstitutionGraph(bufn_capacity(b), graph))
 end
 
 fun ot_position_graph_parse{nb:nat}(
@@ -329,12 +344,19 @@ fun ot_position_graph_parse{nb:nat}(
     glyphs: int
 ): OtPositionGraphRead = let
     val+ OtLayoutStructure(m, inner) = table
+    val info = ot_layout_table_info(inner)
+    and i = ot_face_id_of(font)
+    and g = ot_glyph_domain_of(glyphs)
 in
-    if ot_layout_table_fits(b, m) then (
-        case+ ot_position_graph_parse_bound(b, inner, font, glyphs) of
-        | ~PositionGraphBoundRejected(e) => PositionGraphRejected(e)
-        | ~PositionGraphBoundAccepted(g) =>
-            PositionGraphAccepted(OtPositionGraph(bufn_capacity(b), g))
-    ) else
+    if not(ot_layout_table_fits(b, m)) then
         PositionGraphRejected(ot_layout_refused())
+    else if i < 1 then
+        PositionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+    else if g < 1 then
+        PositionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+    else
+        case+ ot_position_graph_parse_bound(b, inner, i, g) of
+        | ~PositionGraphBoundRejected(e) => PositionGraphRejected(e)
+        | ~PositionGraphBoundAccepted(graph) =>
+            PositionGraphAccepted(OtPositionGraph(bufn_capacity(b), graph))
 end

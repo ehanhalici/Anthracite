@@ -18,13 +18,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 #include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
-fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
-    val () = buf_index_borrow(b)
-    val r = glyph_metadata_parse(b, gdef, font, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/glyph/core/glyph_metadata_door.hats"
 
 fun ot_single_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtSingleLookupRead = let
     val () = buf_index_borrow(b)
@@ -62,7 +56,13 @@ implement lookup_test_table(b, glyphs) =
     | ~SingleLookupRejected(e) => lookup_failed()
     | ~SingleLookupAccepted(t) => t
 
-fun rows{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), expected: !Buf, i: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (
+    n: int(n),
+    run: !GlyphRun(1),
+    expected: !Buf,
+    i: GlyphLinkId,
+    acc: Nat
+): Nat =
     if n = 0 then
         acc
     else let

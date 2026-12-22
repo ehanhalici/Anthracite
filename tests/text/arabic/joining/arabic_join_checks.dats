@@ -20,7 +20,7 @@ fun check{n,a:nat} .<n>. (
     run: !GlyphRun(1),
     text: !ScalarText,
     expected: !Buf,
-    i: int,
+    i: GlyphLinkId,
     acc: int(a)
 ): [r:nat] int(r) =
     if n = 0 then

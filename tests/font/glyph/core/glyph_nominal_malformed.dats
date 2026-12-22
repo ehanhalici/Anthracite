@@ -31,7 +31,13 @@ in
     b
 end
 
-fun rows{n:nat} .<n>. (left: int(n), face: !SfntFace, run: !GlyphRun(0), i: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (
+    left: int(n),
+    face: !SfntFace,
+    run: !GlyphRun(0),
+    i: GlyphLinkId,
+    acc: Nat
+): Nat =
     if left = 0 then
         acc
     else let

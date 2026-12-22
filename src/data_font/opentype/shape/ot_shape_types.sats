@@ -1,6 +1,7 @@
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -51,7 +52,7 @@ typedef OtShapeLookup = @{
 
 (* The font, its glyph count and the row count n of the schedule. *)
 typedef OtShapeInfoOf(n:int) = @{
-    font = int,
+    font = FaceId,
     glyphs = OtGlyphCount,
     count = int(n)
 }

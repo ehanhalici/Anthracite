@@ -97,7 +97,7 @@ fn finish{k:nat | k <= SZ_MAX}(d: GlyphPositionDirection, b: RunBounds(k)):<1> F
 fun sum{n:nat | n <= SZ_MAX} .<n>. (
     left: int(n),
     p: !GlyphPositioned(1),
-    node: int,
+    node: GlyphLinkId,
     b: RunBounds(n)
 ):<1> FontRunExtent =
     if left = 0 then (

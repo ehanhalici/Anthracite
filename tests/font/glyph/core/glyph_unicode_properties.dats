@@ -56,7 +56,7 @@ fun rows{n:nat} .<n>. (
     b: !Buf,
     m: !GlyphMetadata,
     r: !GlyphRun(0),
-    index: int,
+    index: GlyphLinkId,
     errors: Nat
 ): Nat =
     if left = 0 then

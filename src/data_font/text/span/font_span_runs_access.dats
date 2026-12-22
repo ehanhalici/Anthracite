@@ -119,7 +119,7 @@ end
 fun advances_walk{c,d,L,n:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d} .<n>. (
     left: int(n),
     p: !GlyphPositioned(1),
-    node: int,
+    node: GlyphLinkId,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)

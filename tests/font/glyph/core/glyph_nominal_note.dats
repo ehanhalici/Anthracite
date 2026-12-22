@@ -22,7 +22,7 @@ fun rows{n:nat} .<n>. (
     left: int(n),
     run: !GlyphRun(0),
     text: !ScalarText,
-    i: int,
+    i: GlyphLinkId,
     missing: &int >> _,
     clusters: &int >> _,
     acc: Nat

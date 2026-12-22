@@ -6,6 +6,7 @@ staload "data_font/native/shape/native_shape_types.sats"
 staload "data_text/script/script_types.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 
 typedef FontNativeToken = @{
     face = FontGlyphFace,

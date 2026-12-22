@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
@@ -17,13 +18,15 @@ fun native_shape_sub_cache{nb,k:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     m: !GlyphMetadataOf(k),
-    font: FaceId
+    font: FaceId,
+    glyphs: OtGlyphCount
 ):<1> NativeSubRead(nb)
 fun native_shape_pos_cache{nb,k:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     m: !GlyphMetadataOf(k),
-    font: FaceId
+    font: FaceId,
+    glyphs: OtGlyphCount
 ):<1> NativePosRead(nb)
 fun native_shape_sub_dispose{m:nat}(t: NativeSubstitutionOf(m)):<1> void
 fun native_shape_pos_dispose{m:nat}(t: NativePositioningOf(m)):<1> void

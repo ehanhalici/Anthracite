@@ -19,7 +19,13 @@ fun singles{n:nat} .<n>. (n: int(n), run: GlyphRun(1), index: Nat, errors: &Nat 
         singles(n - 1, next, (index + 1), errors)
     end
 
-fun traversal{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), node: int, index: int, errors: Nat): Nat =
+fun traversal{n:nat} .<n>. (
+    n: int(n),
+    run: !GlyphRun(1),
+    node: GlyphLinkId,
+    index: int,
+    errors: Nat
+): Nat =
     if n = 0 then
         (errors + test_miss(ieq(node, ~1)))
     else let
@@ -48,7 +54,7 @@ in
     errors
 end
 
-fun shared{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), node: int, errors: Nat): Nat =
+fun shared{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), node: GlyphLinkId, errors: Nat): Nat =
     if n = 0 then
         (errors + test_miss(ieq(node, ~1)))
     else let

@@ -7,6 +7,7 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/substitution/gsub_sequences.sats"
 staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 staload "font/opentype/substitution/gsub_sequences_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 (* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
 fun gsub_sequences_validated{n,m:nat}{kind:int}(

@@ -24,13 +24,7 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 #include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
 
-fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
-    val () = buf_index_borrow(b)
-    val r = glyph_metadata_parse(b, gdef, font, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/glyph/core/glyph_metadata_door.hats"
 
 fun ot_sequence_lookup_parse_t{kind:int}(
     b: !Buf,
@@ -135,7 +129,7 @@ fun list{n:nat} .<n>. (
     left: int(n),
     run: !GlyphRun(1),
     expected: !Buf,
-    node: int,
+    node: GlyphLinkId,
     previous: int,
     i: int,
     acc: Nat

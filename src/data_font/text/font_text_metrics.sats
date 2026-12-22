@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "flag.sats"
 staload "foundation/arith.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/font_span_types.sats"
 
 (* The table holds 4*b slots of 13 words (52 bytes each): 208*b bytes for b buckets; the arena holds a

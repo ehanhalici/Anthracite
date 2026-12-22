@@ -22,7 +22,7 @@ fn quad_finite(d: double):<> double =
     else
         0.0
 
-fn quad_ratio(num: int, den: int):<1> double =
+fn quad_ratio(num: natLte(65535), den: natLte(65535)):<1> double =
     if den <= 0 then
         0.0
     else

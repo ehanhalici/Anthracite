@@ -8,6 +8,7 @@ staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_cursive.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 datavtype TestCursive =
     {m:nat} TestCursive of (int(m), GposCursiveOf(m))

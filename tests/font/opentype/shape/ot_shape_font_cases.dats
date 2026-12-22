@@ -50,7 +50,7 @@ fun rows{n:nat} .<n>. (
     left: int(n),
     r: !GlyphRun(1),
     o: !Buf,
-    node: int,
+    node: GlyphLinkId,
     index: int,
     acc: Nat
 ): Nat =

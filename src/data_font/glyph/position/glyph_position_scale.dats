@@ -13,8 +13,8 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 
-(* A design value times a ppem times 64: at most 2^31 * 65535 * 64 either way, below 2^47. *)
-stadef SCALED_MAX = 2147483648 * 65535 * 64
+(* A design value times a ppem times 64: at most 65535 * 65535 * 64 either way, below 2^38. *)
+stadef SCALED_MAX = 65535 * 65535 * 64
 
 implement glyph_position_ready(status) =
     case+ status of
@@ -44,7 +44,7 @@ implement glyph_position_difference(a, b) =
 implement glyph_position_negated(a) = glyph_position_checked(llint_sub(0LL, llint_of_any_int(a)))
 
 (* value / units rounded half away from zero, as C divides the shifted magnitude: |value| stays
-   below 2^47, so every step is a proven 64-bit operation. *)
+   below 2^38, so every step is a proven 64-bit operation. *)
 fn rounded{v,u:int | ~SCALED_MAX <= v; v <= SCALED_MAX; 16 <= u; u <= 16384}(
     value: llint(v),
     units: llint(u)
@@ -64,20 +64,24 @@ in
     end
 end
 
-fn scaled{u,q:int | 16 <= u; u <= 16384; 1 <= q; q <= 65535}(
+fn scaled{u,q,d:int | 16 <= u; u <= 16384; 1 <= q; q <= 65535; ~65535 <= d; d <= 65535}(
     units: llint(u),
     ppem: llint(q),
-    design: int,
-    pixels: int
+    design: llint(d),
+    pixels: GlyphDevicePixels
 ):<1> GlyphCoordinate = let
-    val [d:int] d = llint_of_any_int(design)
     prval pf = mul_make{d,q}()
-    prval () = arith_mul_bound_lemma{2147483648,65535}(pf)
-    val numerator = llint_mul(llint_mul(d, ppem), 64LL)
+    prval () = arith_mul_bound_lemma{65535,65535}(pf)
+    val numerator = llint_mul(llint_mul(design, ppem), 64LL)
     val device = llint_mul(llint_of_any_int(pixels), 64LL)
 in
     glyph_position_checked(llint_add(rounded(numerator, units), device))
 end
 
 implement glyph_position_coordinate(units, ppem, design, pixels) =
-    scaled(g1int2int_int_llint(units), g1int2int_int_llint(ppem), design, pixels)
+    scaled(
+        g1int2int_int_llint(units),
+        g1int2int_int_llint(ppem),
+        g1int2int_int_llint(design),
+        pixels
+    )

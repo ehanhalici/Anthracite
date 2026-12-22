@@ -1,12 +1,6 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 
-fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
-    val () = buf_index_borrow(b)
-    val r = glyph_metadata_parse(b, gdef, font, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/glyph/core/glyph_metadata_door.hats"
 
 fun unicode_glyph_test_failed(): GlyphMetadata = anth_die_box()
 

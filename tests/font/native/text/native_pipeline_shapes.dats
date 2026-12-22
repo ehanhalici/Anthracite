@@ -1,6 +1,7 @@
 #include "font/native/text/native_pipeline_test.hats"
 #include "support/test_errors.hats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
 fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: FaceId): NativeShapeCacheRead = let
@@ -59,7 +60,7 @@ fun signed(value: int): int =
 
 fun matches(
     run: !GlyphPositioned(1),
-    node: int,
+    node: GlyphLinkId,
     words: !Buf,
     index: int,
     item: NativeTextItem
@@ -80,7 +81,7 @@ fun rows{n:nat} .<n>. (
     run: !GlyphPositioned(1),
     words: !Buf,
     index: int,
-    node: int,
+    node: GlyphLinkId,
     item: NativeTextItem
 ): bool =
     if left = 0 then

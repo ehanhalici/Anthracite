@@ -36,7 +36,7 @@ in
     r
 end
 
-fun inspect{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), i: int, acc: Nat): Nat =
+fun inspect{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), i: GlyphLinkId, acc: Nat): Nat =
     if n = 0 then
         acc
     else let

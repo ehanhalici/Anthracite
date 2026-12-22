@@ -114,8 +114,8 @@ fun rows{n:nat} .<n>. (
     left: int(n),
     run: !GlyphRun(1),
     read_bits: int,
-    i: int,
-    newId: int,
+    i: GlyphLinkId,
+    newId: GlyphLinkId,
     node: int,
     previous: int,
     acc: Nat

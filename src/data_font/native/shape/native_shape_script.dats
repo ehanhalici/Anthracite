@@ -21,8 +21,8 @@ typedef ScriptMapping = @{
 (* Common horizontal shaping covers Latin/Greek/Cyrillic/Hebrew and the
    common/inherited/unknown pseudo-scripts. Arabic keeps its joining profile.
    Remaining complex scripts keep the explicit unsupported request. *)
-fn mapping_of(code: int):<> ScriptMapping =
-    case+ code of
+fn mapping_of(script: ScriptCode):<> ScriptMapping =
+    case+ script.code of
     | 1281455214 => @{shaper = ScriptCommonShaper(), tag = @{code = 1818326126}}
     | 1198679403 => @{shaper = ScriptCommonShaper(), tag = @{code = 1735550315}}
     | 1132032620 => @{shaper = ScriptCommonShaper(), tag = @{code = 1668903532}}
@@ -34,7 +34,7 @@ fn mapping_of(code: int):<> ScriptMapping =
     | _ => @{shaper = ScriptUnavailableShaper(), tag = @{code = 1145457748}}
 
 implement native_shape_script_request(script, language, direction) = let
-    val mapping = mapping_of(script.code)
+    val mapping = mapping_of(script)
 in
     case+ mapping.shaper of
     | ScriptUnavailableShaper() => NativeScriptRequestUnsupported(script)

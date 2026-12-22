@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 staload "data_font/private/font_native_owner.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/raster/font_position.sats"
 
 fun ready(status: FontRunStatus): bool =

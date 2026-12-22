@@ -28,7 +28,7 @@ in
         1
 end
 
-fun domain(f: !Font, r: !Rend, face: FontGlyphFace, glyph: int): Nat = let
+fun domain(f: !Font, r: !Rend, face: FontGlyphFace, glyph: natLte(65535)): Nat = let
     var g: gmet = @{ax = 99, bx = 99, top = 99, bw = 99, bh = 99, x0 = 99, y0 = 99, ok = On()}
     val status = font_glyph_id(f, r, face, FaceRegular(), glyph, g)
     val outside =
@@ -43,11 +43,21 @@ in
         1
 end
 
+(* The last glyph of a face of count glyphs is drawn. *)
+fun last(f: !Font, r: !Rend, face: FontGlyphFace, count: natLte(65535), errors: &Nat >> _): void =
+    if count < 1 then
+        errors := errors + 1
+    else let
+        val g = id_test_read(f, r, face, count - 1, errors)
+    in
+        ()
+    end
+
 fun bounds(f: !Font, r: !Rend, errors: &Nat >> _): Nat = let
     val primary = font_get_glyph_count(f)
     and fallback = font_get_fallback_glyph_count(f)
-    val a = id_test_read(f, r, GlyphPrimaryFace(), primary - 1, errors)
-    val b = id_test_read(f, r, GlyphFallbackFace(), fallback - 1, errors)
+    val () = last(f, r, GlyphPrimaryFace(), primary, errors)
+    val () = last(f, r, GlyphFallbackFace(), fallback, errors)
 in
     domain(f, r, GlyphPrimaryFace(), primary) + domain(f, r, GlyphFallbackFace(), fallback)
 end
@@ -58,10 +68,8 @@ fun loaded(f: !Font, r: !Rend, latin: string, arabic: string): Nat = let
     var errors: Nat = 0
     val before = id_test_read(f, r, GlyphPrimaryFace(), 14, errors)
     val outside =
-        domain(f, r, GlyphPrimaryFace(), ~1)
-            + domain(f, r, GlyphPrimaryFace(), WORD16_MAX_VALUE)
+        domain(f, r, GlyphPrimaryFace(), WORD16_MAX_VALUE)
             + bounds(f, r, errors)
-            + domain(f, r, GlyphFallbackFace(), ~1)
             + domain(f, r, GlyphFallbackFace(), WORD16_MAX_VALUE)
     val after = id_test_read(f, r, GlyphPrimaryFace(), 14, errors)
 in

@@ -1,5 +1,6 @@
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_slots.sats"
@@ -28,7 +29,7 @@ datavtype OtPositionGraphEntries(int,int,int) =
    bytes needs no comparison below this type. *)
 datavtype OtPositionGraphOf(m:int) =
     {n:nat} OtPositionGraphAt(m) of (
-        int,
+        FaceId,
         OtGlyphCount,
         OtContextLimits,
         OtPositionGraphEntries(m, n, n)

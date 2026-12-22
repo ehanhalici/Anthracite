@@ -39,7 +39,7 @@ end
 fun inspect{n:nat} .<n>. (
     n: int(n),
     run: !GlyphRun(1),
-    i: int,
+    i: GlyphLinkId,
     selection: GlyphSelection,
     delta: int,
     acc: Nat

@@ -10,7 +10,13 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 
-fun check_source(run: !GlyphRun(1), node: int, glyph: int, previous: int, next: int): Nat = let
+fun check_source(
+    run: !GlyphRun(1),
+    node: GlyphLinkId,
+    glyph: int,
+    previous: int,
+    next: int
+): Nat = let
     val v = glyph_run_query(run, node)
     val found =
         case+ v.kind of

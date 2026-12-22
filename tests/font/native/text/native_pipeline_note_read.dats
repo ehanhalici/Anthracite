@@ -1,6 +1,7 @@
 #include "font/native/text/native_pipeline_note.hats"
 #include "support/test_errors.hats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_text/source/text_source.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"

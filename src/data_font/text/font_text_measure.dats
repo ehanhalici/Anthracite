@@ -3,6 +3,7 @@
 #include "foundation/arith_strict.hats"
 staload "core_runtime/performance.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
+staload "data_font/resources/face_id.sats"
 
 (* The width of the prepared layout in pixels; it is recorded in the metrics table as it is answered, so only a ready
    width is ever recorded (a failed layout answers its error and records nothing). *)

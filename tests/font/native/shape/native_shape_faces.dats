@@ -1,6 +1,7 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "data_font/resources/face_id.sats"
 staload "os/cstr.sats"
 
 fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: FaceId): NativeShapeCacheRead = let

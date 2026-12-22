@@ -7,6 +7,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "font/opentype/context/ot_context_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 #include "font/opentype/ot_query_window.hats"
 
 fun ot_context_parse{kind:int}{nb:nat}(

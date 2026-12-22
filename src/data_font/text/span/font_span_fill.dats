@@ -1,6 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "foundation/work_tally.sats"
 

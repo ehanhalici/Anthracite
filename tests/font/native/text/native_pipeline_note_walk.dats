@@ -78,7 +78,7 @@ fun glyphs{n:nat} .<n>. (
     run: !GlyphPositioned(1),
     category: !PropertyMap(6),
     item: NativeTextItem,
-    node: int,
+    node: GlyphLinkId,
     stats: PipelineNoteStats
 ): PipelineNoteStats =
     if left = 0 then

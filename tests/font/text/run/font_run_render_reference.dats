@@ -24,7 +24,7 @@ fun paint(
     f: !Font,
     r: !Rend,
     face: FontGlyphFace,
-    glyph: int,
+    glyph: natLte(65535),
     x: double,
     y: double,
     errors: &Nat >> _

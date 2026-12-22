@@ -9,11 +9,11 @@ datatype GlyphPositionStatus =
     | PositionOverflow
     | PositionVariation
 
-(* The scale of a run as its readers outside the pass take it: three plain numbers. *)
+(* The scale of a run as its readers outside the pass take it: 0 stands for no scale. *)
 typedef GlyphScale = @{
-    units = int,
-    xPpem = int,
-    yPpem = int
+    units = natLte(16384),
+    xPpem = natLte(65535),
+    yPpem = natLte(65535)
 }
 
 (* The scale a positioning pass works with: units per em as the head table allows them (sfnt.sats) and
@@ -27,6 +27,12 @@ typedef GlyphScaleIn = @{
     xPpem = GlyphPpem,
     yPpem = GlyphPpem
 }
+
+(* What is scaled into a coordinate: a design value in font units (an int16 word, a uint16 advance
+   or the difference of two int16 anchors) and the pixels of its device table (a signed byte, or the
+   difference of two). *)
+typedef GlyphDesign = [d:int | ~65535 <= d; d <= 65535] int(d)
+typedef GlyphDevicePixels = [p:int | ~255 <= p; p <= 255] int(p)
 
 (* The sum of one 32-bit value per node a walk has passed (advances, offsets): a walk visits at most
    the SZ_MAX live nodes, k of them still left, so the sum stays within (SZ_MAX - k) * 2^31 either

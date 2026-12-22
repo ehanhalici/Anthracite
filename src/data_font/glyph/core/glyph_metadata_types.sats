@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/private/ot_filled_table.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
@@ -23,7 +24,7 @@ datatype GlyphClassSource =
 
 (* The glyph count is the row count n of the property table the info sits beside (0 for the hollow face). *)
 typedef GlyphMetadataInfoOf(n:int) = @{
-    font = int,
+    font = FaceId,
     glyphs = int(n),
     classes = bool,
     attachments = bool,

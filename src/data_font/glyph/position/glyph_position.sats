@@ -9,26 +9,29 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 fun glyph_position_initialize(
     face: !SfntFace,
     run: GlyphRun(2),
-    xPpem: int,
-    yPpem: int
+    xPpem: natLte(65535),
+    yPpem: natLte(65535)
 ):<1> GlyphPositionRead
 fun glyph_position_initialize_bytes{nb:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     run: GlyphRun(2),
-    xPpem: int,
-    yPpem: int
+    xPpem: natLte(65535),
+    yPpem: natLte(65535)
 ):<1> GlyphPositionRead
 fun glyph_position_scale{phase:int}(positioned: !GlyphPositioned(phase)):<> GlyphScale
 fun glyph_position_direction(positioned: !GlyphPositioned(1)):<> GlyphPositionDirection
 fun glyph_position_meta{phase:int}(positioned: !GlyphPositioned(phase)):<> GlyphRunMeta
-fun glyph_position_query{phase:int}(positioned: !GlyphPositioned(phase), node: int):<1> GlyphView
+fun glyph_position_query{phase:int}(
+    positioned: !GlyphPositioned(phase),
+    node: GlyphLinkId
+):<1> GlyphView
 fun glyph_position_dispose{phase:int}(positioned: GlyphPositioned(phase)):<1> void
 fun glyph_position_coordinate(
     units: GlyphUnits,
     ppem: GlyphPpem,
-    design: int,
-    pixels: int
+    design: GlyphDesign,
+    pixels: GlyphDevicePixels
 ):<1> GlyphCoordinate
 (* Horizontal logical order; direction controls advance reconciliation, not
    lookup flags. An invalid attachment graph/overflow returns the exact owner. *)

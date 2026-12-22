@@ -6,7 +6,7 @@ fn graph{nb:nat}(
     b: !BufN(nb),
     t: OtLayoutTableOf(1, nb),
     font: FaceId,
-    glyphs: natLte(65535)
+    glyphs: OtGlyphCount
 ):<1> NativeSubRead(nb) =
     case+ ot_substitution_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~SubstitutionGraphBoundAccepted(g) =>
@@ -39,7 +39,7 @@ in
         None_vt()
 end
 
-implement native_shape_sub_cache(b, info, m, font) = let
+implement native_shape_sub_cache(b, info, m, font, glyphs) = let
     val read = layout(b, info, m)
 in
     case+ read of
@@ -47,7 +47,7 @@ in
     | ~Some_vt(r) =>
         case+ r of
         | ~LayoutBoundRejected(e) => NativeSubRejected(e)
-        | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
+        | ~LayoutBoundAccepted(t) => graph(b, t, font, glyphs)
 end
 
 implement native_shape_sub_dispose(t) =

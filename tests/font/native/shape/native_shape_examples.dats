@@ -43,7 +43,7 @@ fun signed(value: int): int =
     else
         value
 
-fun row(p: !GlyphPositioned(1), node: int, expected: !Buf, index: int): Nat = let
+fun row(p: !GlyphPositioned(1), node: GlyphLinkId, expected: !Buf, index: int): Nat = let
     val v = glyph_position_query(p, node)
     and at = (index * 8)
     val ok =
@@ -76,7 +76,7 @@ fun rows{n:nat} .<n>. (
     p: !GlyphPositioned(1),
     expected: !Buf,
     index: int,
-    node: int,
+    node: GlyphLinkId,
     acc: Nat
 ): Nat =
     if left = 0 then

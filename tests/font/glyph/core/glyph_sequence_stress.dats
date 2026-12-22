@@ -62,7 +62,7 @@ end
 fun rows{n:nat} .<n>. (
     left: int(n),
     run: !GlyphRun(1),
-    node: int,
+    node: GlyphLinkId,
     previous: int,
     i: int,
     acc: Nat
@@ -141,7 +141,7 @@ in
     b
 end
 
-fun capacity(b: Buf, count: int): Nat = let
+fun capacity(b: Buf, count: Nat): Nat = let
     val t = seq_test_table(b, GsubMultiple())
     and m = seq_test_metadata(b, 3, 128)
     var errors: Nat = 0

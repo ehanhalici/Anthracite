@@ -1,5 +1,6 @@
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "mem.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -42,7 +43,7 @@ fun glyph_substitution_next(
 ):<1> GlyphContextNode
 fun glyph_substitution_ready(status: GlyphPassStatus):<> bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(
-    font: int,
+    font: FaceId,
     glyphs: natLte(65535),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),

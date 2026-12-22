@@ -7,6 +7,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 datavtype TestSingle =
     {m:nat} TestSingle of (int(m), GposSingleOf(m))

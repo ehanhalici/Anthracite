@@ -6,7 +6,7 @@ fn graph{nb:nat}(
     b: !BufN(nb),
     t: OtLayoutTableOf(2, nb),
     font: FaceId,
-    glyphs: natLte(65535)
+    glyphs: OtGlyphCount
 ):<1> NativePosRead(nb) =
     case+ ot_position_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~PositionGraphBoundAccepted(g) => NativePosAccepted(NativePosTables(t, g))
@@ -38,7 +38,7 @@ in
         None_vt()
 end
 
-implement native_shape_pos_cache(b, info, m, font) = let
+implement native_shape_pos_cache(b, info, m, font, glyphs) = let
     val read = layout(b, info, m)
 in
     case+ read of
@@ -46,7 +46,7 @@ in
     | ~Some_vt(r) =>
         case+ r of
         | ~LayoutBoundRejected(e) => NativePosRejected(e)
-        | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
+        | ~LayoutBoundAccepted(t) => graph(b, t, font, glyphs)
 end
 
 implement native_shape_pos_dispose(t) =

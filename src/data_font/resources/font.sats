@@ -67,11 +67,6 @@ stadef EMBEDDED_FONTS_MAX = 67108863
 
 absviewtype Font = ptr
 
-(* The id a face's shaping cache is registered under (font_registry_next, from 1 on), and the same
-   read from a face that may have no cache yet (~1). *)
-typedef FaceId = [i:pos] int(i)
-typedef FaceIdRead = [i:int | i == ~1 || i >= 1] int(i)
-
 fun font_open():<1> Font
 fun font_free(f: Font):<1> void
 fun font_release(slot: Option_vt(Font)):<1> void
@@ -89,8 +84,8 @@ fun font_reports_take(f: !Font):<1> WorkReports
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (the need is None), a file face is the shell's answer to the need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
-   unreadable is not loaded, and the verdict names which. The primary face is read up to FACE_FILE_MAX_BYTES, any
-   other face up to the read limit. *)
+   unreadable is not loaded, and the verdict names which. The primary face is read up to
+   FACE_FILE_MAX_BYTES, any other face up to the read limit. *)
 fun font_face_need_primary(path: string):<1> Option_vt(Need(nk_file))
 fun font_face_need_fallback(path: string):<1> Option_vt(Need(nk_file))
 
@@ -129,8 +124,8 @@ fun font_use_style_face(
 fun font_has_style_face(f: !Font, face: StyleFace):<!ntm> bool
 
 (* The build's default embedded face (IBM Plex Mono Regular) with its embedded style faces, then
-   any other embedded face (without style faces); the last one's refusal when none loads (the shell then asks
-   fontconfig). A style face that does not load leaves its style to the regular face. *)
+   any other embedded face (without style faces); the last one's refusal when none loads (the
+   shell then asks fontconfig). A style face that does not load leaves its style to the regular face. *)
 fun font_load_embedded_default(f: !Font):<1> FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font):<1> bool

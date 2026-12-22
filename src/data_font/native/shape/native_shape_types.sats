@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -34,7 +35,7 @@ datavtype NativeShapeMetadata(m:int) =
 
 typedef NativeFaceIdentity = @{
     font = FaceId,
-    glyphs = natLte(65535),
+    glyphs = OtGlyphCount,
     units = SfntUnits
 }
 

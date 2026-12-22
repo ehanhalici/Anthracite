@@ -37,7 +37,8 @@ typedef OtSpanAt(o:int,l:int) = @{
 typedef OtSpanOf(n:int) = [o,l:nat | o + l <= n] OtSpanAt(o, l)
 
 (* The glyph count of a face (maxp.numGlyphs, a uint16) whose tables are read: 1..65535. A plain count
-   is parsed into it once (ot_glyph_domain_of) where the face enters; no table parser tests it again. *)
+   is read into it once where the face enters (native_shape_cache_parse); no table parser tests it
+   again. *)
 typedef OtGlyphCount = [g:pos | g <= 65535] int(g)
 
 datatype OtChildKind =

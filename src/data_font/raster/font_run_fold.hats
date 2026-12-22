@@ -38,7 +38,7 @@ fun{a,f,r,x:vt@ype} font_run_fold_from{n:nat} .<n>. (
     re: !r,
     xe: !x,
     d: GlyphPositionDirection,
-    node: int,
+    node: GlyphLinkId,
     pen: FontRunPen,
     acc: a
 ):<1> a =

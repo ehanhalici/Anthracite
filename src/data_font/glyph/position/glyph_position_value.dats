@@ -17,7 +17,7 @@ fn field{nb:nat}(
     b: !BufN(nb),
     units: GlyphUnits,
     ppem: GlyphPpem,
-    design: int,
+    design: GlyphDesign,
     device: OtAdjustment,
     old: int
 ):<1> GlyphCoordinate = let

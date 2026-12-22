@@ -1,4 +1,5 @@
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "mem.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
@@ -9,7 +10,7 @@ staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stage_types.sats"
 
 fun glyph_substitution_schedule_check{im,en,sq:nat}{gm:nat}(
-    font: int,
+    font: FaceId,
     glyphs: natLte(65535),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),

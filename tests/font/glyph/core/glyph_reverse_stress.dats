@@ -36,7 +36,7 @@ in
     r
 end
 
-fun rows{n:nat} .<n>. (left: int(n), run: !GlyphRun(1), node: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (left: int(n), run: !GlyphRun(1), node: GlyphLinkId, acc: Nat): Nat =
     if left = 0 then
         acc
     else let

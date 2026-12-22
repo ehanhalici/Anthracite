@@ -2,6 +2,7 @@
    their neighbours; the three native columns hold flat, allocation-free rows. *)
 staload "foundation/arith.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
+staload "data_font/resources/face_id.sats"
 
 (* Size caps for hostile font input. They bound allocations and sums so the signed int arithmetic of the callers
    cannot overflow; they are not recursion fuel and never feed a decreasing metric. All equal 2^28. *)
@@ -97,7 +98,7 @@ typedef GlyphRunMeta = @{
     live = Sz,
     head = GlyphLinkId,
     tail = GlyphLinkId,
-    font = int,
+    font = FaceId,
     glyphs = natLte(65535),
     sourceLength = Nat,
     nextLigature = Sz,

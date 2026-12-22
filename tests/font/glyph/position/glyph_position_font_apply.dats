@@ -124,7 +124,7 @@ fun example(
     joining: !PropertyMap(3),
     text: !ScalarText,
     m: !GlyphMetadata,
-    ppem: int,
+    ppem: natLte(65535),
     oracle: string
 ): Nat = let
     val+ SfntFace(b, info, _) = face

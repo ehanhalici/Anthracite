@@ -1,33 +1,20 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
 (* Immutable parent font bytes must outlive the metadata. Missing GDEF stays
-   explicitly unclassified, not silently guessed to be base or mark. *)
-fun glyph_metadata_parse{nb:nat}(
-    b: !BufN(nb),
-    gdef: OtChild,
-    font: int,
-    glyphs: int
-):<1> GlyphMetadataRead
-(* The same bound to the image: the metadata of the result carries in its type the length k <= n of the image
-   its mark sets were read from. *)
-fun glyph_metadata_parse_of{n:nat}{g:nat | g <= 65535}(
+   explicitly unclassified, not silently guessed to be base or mark. The metadata of the result
+   carries in its type the length k <= n of the image its mark sets were read from. *)
+fun glyph_metadata_parse_of{n:nat}(
     b: !BufN(n),
     gdef: OtChildOf(n),
-    font: int,
-    glyphs: int(g)
+    font: FaceId,
+    glyphs: OtGlyphCount
 ):<1> GlyphMetadataBoundRead(n)
-(* The twin of the face above for a count already proven above zero: no zero check. *)
-fun glyph_metadata_parse_at{n:nat}{g:nat | 0 < g; g <= 65535}(
-    b: !BufN(n),
-    gdef: OtChildOf(n),
-    font: int,
-    glyphs: int(g)
-):<1> GlyphMetadataRead
 fun glyph_metadata_info(metadata: !GlyphMetadata):<> GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata):<1> OtGdefCapabilities
 fun glyph_metadata_property(metadata: !GlyphMetadata, glyph: natLte(65535)):<> GlyphPropertyView
@@ -80,7 +67,7 @@ fun glyph_metadata_allows_glyph{nb,m:nat | m <= nb}(
 fun glyph_metadata_image{m:nat}(metadata: !GlyphMetadataOf(m)):<1> int(m)
 (* The face of an image with no glyphs and no classes: what a holder answers with when its metadata was
    bound to another image (never a stray read). *)
-fun glyph_metadata_hollow{m:nat}(image: int(m), font: int):<1> GlyphMetadataOf(m)
+fun glyph_metadata_hollow{m:nat}(image: int(m), font: FaceId):<1> GlyphMetadataOf(m)
 (* The same metadata read with an image of another length m: its classes and properties do not depend on
    the image, so they carry over when it holds no mark-set descriptors; with descriptors (bound to the old
    image) it is the hollow face. Linear in the glyph count; not a per-query call. *)

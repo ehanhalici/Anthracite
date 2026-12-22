@@ -4,10 +4,11 @@
 
 (* GDEF is the bound face's directory slot, proven inside the image at ingestion: the glyph
    metadata is parsed over the indexed bytes with no span check. *)
-fn metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: FaceId):<1> GlyphMetadataBoundRead(n) = let
+fn gdef_child{n:nat}(b: !BufN(n), info: SfntInfo):<1> OtChildOf(n) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGdef())
-    val gdef: OtChildOf(n) = @{
+in
+    @{
         kind = (
             if slot.present then
                 ChildPresent()
@@ -16,18 +17,17 @@ fn metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: FaceId):<1> GlyphMetadataB
         ): OtChildKind,
         span = @{offset = slot.offset, length = slot.length}
     }
-in
-    glyph_metadata_parse_of(b, gdef, font, info.glyphs)
 end
 
 fn positions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: FaceId,
+    glyphs: OtGlyphCount,
     m: GlyphMetadataOf(k),
     sub: NativeSubstitutionOf(nb)
 ):<1> NativeShapeCacheRead =
-    case+ native_shape_pos_cache(b, info, m, font) of
+    case+ native_shape_pos_cache(b, info, m, font, glyphs) of
     | ~NativePosRejected(e) => let
             val () = native_shape_sub_dispose(sub)
             and () = glyph_metadata_dispose_of(m)
@@ -38,7 +38,7 @@ fn positions{nb,k:nat | k <= nb}(
             NativeShapeMetadata(bufn_capacity(b), m),
             sub,
             pos,
-            @{font = font, glyphs = info.glyphs, units = info.units},
+            @{font = font, glyphs = glyphs, units = info.units},
             NativePlansEmpty()
         ))
 
@@ -46,20 +46,31 @@ fn substitutions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: FaceId,
+    glyphs: OtGlyphCount,
     m: GlyphMetadataOf(k)
 ):<1> NativeShapeCacheRead =
-    case+ native_shape_sub_cache(b, info, m, font) of
+    case+ native_shape_sub_cache(b, info, m, font, glyphs) of
     | ~NativeSubRejected(e) => let
             val () = glyph_metadata_dispose_of(m)
         in
             NativeCacheRejected(e)
         end
-    | ~NativeSubAccepted(sub) => positions(b, info, font, m, sub)
+    | ~NativeSubAccepted(sub) => positions(b, info, font, glyphs, m, sub)
 
-implement native_shape_cache_parse(b, info, font) =
-    case+ metadata(b, info, font) of
-    | ~GlyphMetadataBoundRejected(e) => NativeCacheRejected(e)
-    | ~GlyphMetadataBoundAccepted(m) => substitutions(b, info, font, glyph_metadata_unicode_of(m))
+(* The one place the glyph count of a face is read as an OtGlyphCount: a face with no glyphs has no
+   shaping cache, and every table of the cache is parsed with the count and its range. *)
+implement native_shape_cache_parse(b, info, font) = let
+    val gdef = gdef_child(b, info)
+    val glyphs = info.glyphs
+in
+    if glyphs < 1 then
+        NativeCacheRejected(ot_error(OtGlyphDomain(), gdef.span))
+    else
+        case+ glyph_metadata_parse_of(b, gdef, font, glyphs) of
+        | ~GlyphMetadataBoundRejected(e) => NativeCacheRejected(e)
+        | ~GlyphMetadataBoundAccepted(m) =>
+            substitutions(b, info, font, glyphs, glyph_metadata_unicode_of(m))
+end
 
 implement native_shape_cache_dispose(cache) = let
     val+ ~NativeShapeCache(md, sub, pos, info, plans) = cache

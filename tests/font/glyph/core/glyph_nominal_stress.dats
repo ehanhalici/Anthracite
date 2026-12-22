@@ -26,7 +26,13 @@ fun bytes{c,n,i:nat | 2 * (n + i) <= c} .<n>. (left: int(n), b: !BufN(c), i: int
         bytes(left - 1, b, i + 1)
     end
 
-fun rows{n:nat} .<n>. (left: int(n), face: !SfntFace, run: !GlyphRun(0), i: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (
+    left: int(n),
+    face: !SfntFace,
+    run: !GlyphRun(0),
+    i: GlyphLinkId,
+    acc: Nat
+): Nat =
     if left = 0 then
         acc
     else let

@@ -10,6 +10,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_reverse_lookup_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 fun ot_reverse_lookup_parse{nb:nat}(
     b: !BufN(nb),

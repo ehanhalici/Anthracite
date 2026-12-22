@@ -114,7 +114,7 @@ fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntL
 fun swap_style(f: !Font, face: StyleFace):<!ntm,!wrt> void
 fun drop_style_faces(f: !Font):<1> void
 fun drop_tex(f: !Font):<1> void
-fun cmap_gid(f: !Font, cp: Nat):<1> Nat
+fun cmap_gid(f: !Font, cp: Nat):<1> SfntU16
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
 fun glyph_location{g:nat}(f: !Font, gid: int(g)):<1> SfntWindow
 (* The horizontal metrics of glyph gid of the installed face (0 and 0 without one). *)

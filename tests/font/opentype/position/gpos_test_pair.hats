@@ -6,6 +6,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 datavtype TestPair =
     {m:nat} TestPair of (int(m), GposPairsOf(m))

@@ -104,82 +104,72 @@ in
     GlyphRasterReady()
 end
 
-(* A glyph id is a natural below the face's glyph count, or no glyph of that face. A style face
+(* A glyph id at or past the face's glyph count is no glyph of that face. A style face
    has the primary's glyph count (font_use_style_face). *)
-fn primary{i:int}(
+fn primary(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
-    glyph: int(i),
+    glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus =
-    if glyph < 0 then
-        GlyphRasterDomain()
-    else if ige(glyph, font_get_glyph_count(f)) then
+    if ige(glyph, font_get_glyph_count(f)) then
         GlyphRasterDomain()
     else
         cached(f, r, CachePrimaryGlyph(), primary_reading(f, style), glyph, g)
 
-fn fallback{i:int}(
+fn fallback(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
-    glyph: int(i),
+    glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus =
     if not(font_has_fb(f)) then
         GlyphRasterUnavailable()
-    else if glyph < 0 then
-        GlyphRasterDomain()
     else if ige(glyph, font_get_fallback_glyph_count(f)) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheFallbackGlyph(), synthetic(SwapFallback(), style), glyph, g)
 
-fn symbol{i:int}(
+fn symbol(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
-    glyph: int(i),
+    glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus =
     if not(font_has_sy(f)) then
         GlyphRasterUnavailable()
-    else if glyph < 0 then
-        GlyphRasterDomain()
     else if ige(glyph, font_get_symbol_glyph_count(f)) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheSymbolGlyph(), synthetic(SwapSymbol(), style), glyph, g)
 
-fn emoji{i:int}(
+fn emoji(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
-    glyph: int(i),
+    glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus =
     if not(font_has_em(f)) then
         GlyphRasterUnavailable()
-    else if glyph < 0 then
-        GlyphRasterDomain()
     else if ige(glyph, font_get_emoji_glyph_count(f)) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheEmojiGlyph(), synthetic(SwapEmoji(), style), glyph, g)
 
-(* The one place the caller's plain glyph id is read as an indexed int, once as a 32-bit int. *)
 implement font_glyph_id(f, r, face, style, glyph, g) = let
     val () = reset(g)
-    val id = int_of_llint(llint_of_any_int(glyph))
 in
     case+ face of
     | GlyphPrimaryFace() =>
         if is_off(font_has_ttf(f)) then
             GlyphRasterUnavailable()
         else
-            primary(f, r, style, id, g)
-    | GlyphFallbackFace() => fallback(f, r, style, id, g)
-    | GlyphSymbolFace() => symbol(f, r, style, id, g)
-    | GlyphEmojiFace() => emoji(f, r, style, id, g)
+            primary(f, r, style, glyph, g)
+    | GlyphFallbackFace() => fallback(f, r, style, glyph, g)
+    | GlyphSymbolFace() => symbol(f, r, style, glyph, g)
+    | GlyphEmojiFace() => emoji(f, r, style, glyph, g)
 end

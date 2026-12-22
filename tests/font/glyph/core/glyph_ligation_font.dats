@@ -28,13 +28,7 @@ staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/lookup_holder/ot_ligation_lookup_holder.hats"
 #include "font/opentype/layout/ot_layout_holder.hats"
 
-fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
-    val () = buf_index_borrow(b)
-    val r = glyph_metadata_parse(b, gdef, font, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/glyph/core/glyph_metadata_door.hats"
 
 fun ot_ligation_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtLigationLookupRead = let
     val () = buf_index_borrow(b)

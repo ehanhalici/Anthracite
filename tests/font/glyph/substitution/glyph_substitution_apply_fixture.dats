@@ -1,6 +1,7 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 
@@ -237,7 +238,7 @@ in
 end
 
 fun entry_lend{im:nat}(
-    font: int,
+    font: FaceId,
     glyphs: OtGlyphCount,
     entry: &OtSubstitutionGraphEntryOf(im) >> _
 ): OtSubstitutionGraphOf(im) = let

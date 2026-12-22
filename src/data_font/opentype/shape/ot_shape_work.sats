@@ -1,6 +1,7 @@
 staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -62,7 +63,7 @@ fun ot_shape_fill{kind:int}{n:nat}{nb,m:nat | m <= nb}(
 ):<1> Option_vt(OtError)
 fun ot_shape_schedule_make{kind:int}{n:nat | n <= SZ_MAX}(
     count: int(n),
-    font: int,
+    font: FaceId,
     glyphs: OtGlyphCount
 ):<1> OtShapeSchedule(kind, n)
 (* A slot outside the schedule is not written: false. *)

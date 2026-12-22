@@ -37,18 +37,6 @@ in
         PositionRejected(run, status)
 end
 
-(* The one place a caller's plain size is read as a ppem: 1 .. 65535, or 0 for any other number. *)
-fn ppem_read(size: int):<> natLte(65535) = let
-    val p = llint_of_any_int(size)
-in
-    if p < 1LL then
-        0
-    else if p > 65535LL then
-        0
-    else
-        int_of_llint(p)
-end
-
 implement glyph_position_initialize(face, run, x, y) = let
     val+ SfntFace(b, info, _) = face
     val () = buf_index_borrow(b)
@@ -60,15 +48,13 @@ end
 
 implement glyph_position_initialize_bytes(b, info, run, x, y) = let
     val meta = glyph_run_meta(run)
-    val px = ppem_read(x)
-    and py = ppem_read(y)
 in
     if ine(info.glyphs, meta.glyphs) then
         PositionRejected(run, PositionDomain())
-    else if px < 1 then
+    else if x < 1 then
         PositionRejected(run, PositionDomain())
-    else if py < 1 then
+    else if y < 1 then
         PositionRejected(run, PositionDomain())
     else
-        checked(b, info, run, @{units = info.units, xPpem = px, yPpem = py})
+        checked(b, info, run, @{units = info.units, xPpem = x, yPpem = y})
 end

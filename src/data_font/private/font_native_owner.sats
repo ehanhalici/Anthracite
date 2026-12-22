@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/sfnt/sfnt.sats"

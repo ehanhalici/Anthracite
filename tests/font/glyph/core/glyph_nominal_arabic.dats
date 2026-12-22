@@ -72,7 +72,7 @@ fun rows{n:nat} .<n>. (
     left: int(n),
     run: !GlyphRun(1),
     expected: !Buf,
-    node: int,
+    node: GlyphLinkId,
     previous: int,
     i: int,
     acc: Nat

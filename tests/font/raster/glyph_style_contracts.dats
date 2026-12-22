@@ -108,7 +108,7 @@ fun lean_milli(i: Ink): int =
     else
         0
 
-fun read(f: !Font, r: !Rend, style: FaceStyle, gid: int, errors: &Nat >> _): gmet = let
+fun read(f: !Font, r: !Rend, style: FaceStyle, gid: natLte(65535), errors: &Nat >> _): gmet = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
     val status = font_glyph_id(f, r, GlyphPrimaryFace(), style, gid, g)
     val ready =

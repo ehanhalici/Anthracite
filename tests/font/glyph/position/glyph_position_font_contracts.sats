@@ -16,12 +16,16 @@ datavtype PositionTestStage =
 fun position_test_stage_dispose(stage: PositionTestStage): void
 fun position_font_stage(b: !Buf, info: SfntInfo, m: !GlyphMetadata): PositionTestStage
 fun position_test_stage_build(b: !Buf, span: OtSpan, m: !GlyphMetadata): PositionTestStage
-fun position_font_initialized(face: !SfntFace, run: GlyphRun(2), ppem: int): GlyphPositioned(0)
+fun position_font_initialized(
+    face: !SfntFace,
+    run: GlyphRun(2),
+    ppem: natLte(65535)
+): GlyphPositioned(0)
 fun position_font_apply(
     face: !SfntFace,
     db: !UnicodeDb,
     joining: !PropertyMap(3),
-    ppem: int,
+    ppem: natLte(65535),
     oracle: string
 ): [ne:nat] int(ne)
 fun position_font_scheduled(

@@ -102,7 +102,7 @@ fun outputs{n:nat} .<n>. (
     run: !GlyphRun(1),
     oracle: !Buf,
     at: int,
-    node: int,
+    node: GlyphLinkId,
     i: int,
     acc: Nat
 ): Nat =

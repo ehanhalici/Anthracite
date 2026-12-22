@@ -14,6 +14,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
+#include "font/opentype/tables/opentype_doors.hats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
 fun ot_sequence_lookup_parse{kind:int}{nb:nat}(
