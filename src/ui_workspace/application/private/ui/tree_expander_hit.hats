@@ -17,8 +17,8 @@ fun tree_expander_hit(s: &App_record, source: TreeSource, x: Px): bool =
             val expander_x = arith_add(14, tree_indent_w(row.depth, s.run.tree_indent))
         in
             is_dir_mark(row.dir, DirYes)
-                andalso ige(x, expander_x)
-                andalso ilt(x, arith_add(expander_x, 18))
+                andalso x >= expander_x
+                andalso x < arith_add(expander_x, 18)
         end
     | ~None_vt() => false
 
@@ -36,7 +36,7 @@ fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
         val i = arith_sub(n, left)
         var rp = buf_make(256)
         val () = row_path(s.tree, s.tmeta, i, rp)
-        val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
+        val eq = cstr_same(buffer_c_string(rp), buffer_c_string(target))
         val () = buf_free(rp)
     in
         if eq then
@@ -55,7 +55,7 @@ end
    order changes), so a new note still goes where the user last clicked. *)
 fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
     if is_on(s.treedirty) andalso is_side_files(s.side) then let
-        val had_sel = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
+        val had_sel = s.sel >= 0 andalso s.sel < s.tn
         var kept: Buf = buf_make(256)
         val () =
             if had_sel then
@@ -63,7 +63,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
             else
                 buffer_preserve(kept)
         val () =
-            if igt(s.tn, 0) then
+            if s.tn > 0 then
                 sync_open_dirs_from_tree(s)
             else
                 ()
@@ -89,7 +89,7 @@ macdef SEARCH_LEFT_PIXELS = 8
 macdef SEARCH_CHILD_INDENT_PIXELS = 20
 
 fun norm_search_char(b: natLt(256)): natLt(256) =
-    if ieq(b, 9) orelse ieq(b, 10) orelse ieq(b, 13) then
+    if b = 9 orelse b = 10 orelse b = 13 then
         32
     else
         b
@@ -112,7 +112,7 @@ fun norm_range_in{c,i,e:nat | i <= e; e <= c; c <= SZ_MAX} .<e-i>. (
         prev
     else let
         val c = norm_search_char(bufn_get(src, i))
-        val is_sp = ieq(c, 32)
+        val is_sp = c = 32
         val next_sp =
             if collapse andalso is_sp then (
                 case+ prev of
@@ -157,7 +157,7 @@ fun trim_back_in{c,s,e:nat | e <= c} .<e>. (
 ): [r:nat | r == s || r <= e] int(r) =
     if en <= st then
         st
-    else if ieq(bufn_get(b, arith_sub(en, 1)), 32) then
+    else if bufn_get(b, arith_sub(en, 1)) = 32 then
         trim_back_in(b, st, arith_sub(en, 1))
     else
         en
@@ -181,7 +181,7 @@ fun skip_fwd_in{c,s,e:nat | s <= e; e <= c; c <= SZ_MAX} .<e-s>. (
 ): [r:int | s <= r; r <= e] int(r) =
     if s >= e then
         e
-    else if ieq(bufn_get(b, s), 32) then
+    else if bufn_get(b, s) = 32 then
         skip_fwd_in(b, arith_add(s, 1), e)
     else
         s
@@ -220,21 +220,21 @@ fun normalize_snippet(
     val p2 = arith_add(off, len)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
-        if igt(m_off, 0) then
+        if m_off > 0 then
             norm_range_loop(src, off, p0, norm, PrevSpace(), true)
         else
             PrevOther()
     val m_st = buf_len(norm)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
-        if igt(m_cnt, 0) then
+        if m_cnt > 0 then
             norm_range_loop(src, p0, p1, norm, PrevOther(), false)
         else
             PrevOther()
     val m_en = buf_len(norm)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
-        if ilt(p1, p2) then
+        if p1 < p2 then
             norm_range_loop(src, p1, p2, norm, PrevOther(), true)
         else
             PrevOther()
@@ -253,7 +253,7 @@ fun slice_width{s,e:int}(
     en: int(e),
     seg: &Buf >> _
 ): PxNat =
-    if ige(st, en) then
+    if st >= en then
         0
     else let
         val () = buffer_clear(seg)
@@ -271,7 +271,7 @@ fun find_sp_in{c,i,e:nat | i < e; e <= c; c <= SZ_MAX} .<e-i>. (
 ): [r:int | i < r; r <= e] int(r) = let
     val next = arith_add(i, 1)
 in
-    if ieq(bufn_get(b, i), 32) then
+    if bufn_get(b, i) = 32 then
         next
     else if next >= e then
         e
@@ -317,7 +317,7 @@ fun fit_suffix_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
 ): [k:int | i <= k; k <= e] int(k) =
     if i >= en then
         en
-    else if ile(slice_width(f, r, b, i, en, seg), max_w) then
+    else if slice_width(f, r, b, i, en, seg) <= max_w then
         i
     else let
         val nxt = step_suffix_cut(b, i, en)
@@ -336,7 +336,7 @@ fun fit_suffix_start{s,e:nat | e <= SZ_MAX}(
 ): [k:nat | k <= e] int(k) =
     if st >= en then
         en
-    else if igt(max_w, 0) then
+    else if max_w > 0 then
         fit_suffix_m(f, r, b, st, en, max_w, seg)
     else
         en
@@ -352,7 +352,7 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
 ): [k:nat | k == s || k <= e] int(k) =
     if st >= en then
         st
-    else if ile(max_w, 0) then
+    else if max_w <= 0 then
         st
     else let
         val () = buffer_clear(seg)
@@ -383,7 +383,7 @@ fun draw_buf_range{s,e:int}(
     col: uint,
     seg: &Buf >> _
 ): void =
-    if ilt(st, en) then let
+    if st < en then let
         val () = buffer_clear(seg)
         val () = buffer_append_range_of(seg, b, st, en)
         val slen = buf_len(seg)
@@ -414,7 +414,7 @@ fun draw_match_pre{m:nat | m <= SZ_MAX}(
 ): void = let
     val left_w = arith_sub(mx, tx)
     val s1 = (
-        if igt(m_st, 0) andalso igt(left_w, 4) then
+        if m_st > 0 andalso left_w > 4 then
             fit_suffix_start(f, r, norm, 0, m_st, left_w, seg)
         else
             m_st
@@ -423,13 +423,13 @@ fun draw_match_pre{m:nat | m <= SZ_MAX}(
     val () = draw_buf_range(f, r, norm, s1, m_st, max(tx, arith_sub(mx, pw1)), ty1, col_text(), seg)
     val e0 = trim_sp_back(norm, 0, s1)
     val s0 = (
-        if igt(e0, 0) then
+        if e0 > 0 then
             fit_suffix_start(f, r, norm, 0, e0, tw, seg)
         else
             0
     ): [k:int] int(k)
 in
-    if ilt(s0, e0) then
+    if s0 < e0 then
         draw_buf_range(f, r, norm, s0, e0, tx, ty0, col_muted(), seg)
     else
         ()
@@ -451,7 +451,7 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
     (* clamp: a keyword that fills the card width ends at or past the card edge and leaves no room after it *)
     val rw = max(0, arith_sub(arith_add(tx, tw), rx))
     val e1 = (
-        if ilt(m_en, nlen) andalso igt(rw, 4) then
+        if m_en < nlen andalso rw > 4 then
             fit_prefix_end(f, r, norm, m_en, nlen, rw, seg)
         else
             m_en
@@ -459,13 +459,13 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
     val () = draw_buf_range(f, r, norm, m_en, e1, rx, ty1, col_text(), seg)
     val s2 = skip_sp_fwd(norm, e1, nlen)
     val e2 = (
-        if ilt(s2, nlen) then
+        if s2 < nlen then
             fit_prefix_end(f, r, norm, s2, nlen, tw, seg)
         else
             s2
     ): [k:int] int(k)
 in
-    if ilt(s2, e2) then
+    if s2 < e2 then
         draw_buf_range(f, r, norm, s2, e2, tx, ty2, col_muted(), seg)
     else
         ()
@@ -542,7 +542,7 @@ end
 (* The name a file header shows: its path inside the vault. *)
 fun search_header_label(s: &App_record, off: Nat, length: Nat, label: &Buf >> _): void = let
     val root = buf_len(s.vault)
-    val relative = igt(length, root) andalso buf_range_eq(s.hits, off, s.vault, 0, root)
+    val relative = length > root andalso buf_range_eq(s.hits, off, s.vault, 0, root)
     val skip = (if relative then arith_add(root, 1) else 0): [k:nat | k <= SZ_MAX + 1] int(k)
     val () = buffer_clear(label)
     (* the range is a place in the hits: both words are at most SZ_MAX, or no range is read *)
@@ -554,7 +554,7 @@ fun search_header_label(s: &App_record, off: Nat, length: Nat, label: &Buf >> _)
         else
             buffer_append_range_of(label, s.hits, arith_add(off, skip), arith_add(off, length))
 in
-    if ieq(length, 0) then
+    if length = 0 then
         buffer_append_string(label, "Adsız belge")
     else
         ()
@@ -574,14 +574,14 @@ fun draw_search_header_row{w:nat}(
     var cbuf: Buf = buf_make(16)
     val () = buffer_append_integer(cbuf, match_cnt)
     val expanded =
-        if ilt(row, buf_len(s.ixq)) then
+        if row < buf_len(s.ixq) then
             not(buf_byte_is(s.ixq, row, 1))
         else
             true
     val row_h = (s.search_layout).rowHeight
     val hdr_h = min(row_h, arith_add(font_line_h(f), 10))
     val hdr_y = arith_add(y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
-    val is_sel = ieq(row, s.selected_search_row)
+    val is_sel = row = s.selected_search_row
     val () = ui_cell(
         f,
         r,
@@ -642,7 +642,7 @@ fun draw_search_card_keyword(
     mx: CardX,
     kw_w: PxNat
 ): void =
-    if igt(klen, 0) then let
+    if klen > 0 then let
         val () = rend_rrect(
             r,
             max(tx, arith_sub(mx, 2)),
@@ -667,7 +667,7 @@ fun fit_keyword_end{e:int}(
     mw: CardW,
     seg: &Buf >> _
 ): Nat =
-    if ige(st, en) then
+    if st >= en then
         st
     else let
         val () = buffer_clear(seg)
@@ -701,7 +701,7 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, arith_add(mx, kw_w), seg)
     val () = buffer_clear(seg)
     val () =
-        if ilt(m_st, kfit) then
+        if m_st < kfit then
             buffer_append_range_of(seg, norm, m_st, kfit)
         else
             ()
@@ -728,7 +728,7 @@ fun draw_search_match_row(
     val cy = arith_add(y, 2)
     val cw = max(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
     val ch = max(16, arith_sub(g.rowHeight, 4))
-    val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
+    val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(row = s.selected_search_row))
     val text_lh = min(max(1, font_line_h(f)), arith_ndiv(max(12, arith_sub(ch, 8)), 3))
     var norm: Buf = buffer_make_spare(length, 8, 16)
     var seg: Buf = buffer_make_spare(length, 8, 16)
@@ -817,7 +817,7 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
             else
                 ()
     in
-        if ilt(source, 0) then
+        if source < 0 then
             ()
         else
             search_rows(
@@ -832,7 +832,7 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
     end
 
 fun search_status_text(state: SearchState, hn: natLte(200), qlen: Sz, scope: SearchScope): string =
-    if ieq(qlen, 0) then
+    if qlen = 0 then
         ""
     else
         case+ state of
@@ -840,7 +840,7 @@ fun search_status_text(state: SearchState, hn: natLte(200), qlen: Sz, scope: Sea
         | SEARCH_UNAVAILABLE() => "Arama başlatılamadı"
         | SEARCH_PARTIAL() => "Kısmi sonuç (sınır/okuma)"
         | SEARCH_IDLE() =>
-            if ieq(hn, 0) then
+            if hn = 0 then
                 "Sonuç bulunamadı"
             else if is_scope_document(scope) then
                 "Belge içi (Enter: sonraki)"
@@ -851,12 +851,12 @@ fun search_status_text(state: SearchState, hn: natLte(200), qlen: Sz, scope: Sea
 fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: Sz, sidew: PxPos, h: PxPos): void = let
     val g = s.search_layout
     val hover =
-        ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
-            andalso ilt(s.hoverx, sidew)
-            andalso ige(s.hovery, g.resultsTop)
+        s.hoverx >= arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH)
+            andalso s.hoverx < sidew
+            andalso s.hovery >= g.resultsTop
     val dragged = is_drag_search_scroll(s.drag)
 in
-    if igt(g.rows, 0) andalso igt(total, g.rows) then
+    if g.rows > 0 andalso total > g.rows then
         ui_scroll_bar(
             r,
             arith_sub(sidew, 8),
@@ -1013,7 +1013,7 @@ fun draw_tree_row_at(
     val mark = row.dir
     val off = row.text_off
     val n = row.text_len
-    val is_sel = ieq(s.sel, source)
+    val is_sel = s.sel = source
     val row_h = tree_row_h(s)
 in
     if is_prompt_rename(s.prompt) andalso is_sel then let
@@ -1063,10 +1063,10 @@ in
         val () = tree_row_label(s.tree, off, n, mark, s.scratch)
         val icon = UI_ICON_NONE
         val is_hov =
-            ige(s.hoverx, 6)
-                andalso ilt(s.hoverx, arith_sub(sidew, 6))
-                andalso ige(s.hovery, row_y)
-                andalso ilt(s.hovery, arith_add(row_y, row_h))
+            s.hoverx >= 6
+                andalso s.hoverx < arith_sub(sidew, 6)
+                andalso s.hovery >= row_y
+                andalso s.hovery < arith_add(row_y, row_h)
         val () = ui_cell(
             f,
             r,
@@ -1084,7 +1084,7 @@ in
             toggle_of(is_hov)
         )
         val flashing =
-            ieq(source, s.tree_flash_row)
+            source = s.tree_flash_row
                 andalso s.tree_flash_until_ns > 0LL
                 andalso s.now < s.tree_flash_until_ns
     in
@@ -1137,7 +1137,7 @@ fun file_rows_with_fuel
         prval () = mul_nat_nat_nat(pf1)
         val source = tree_source_for_view(s, arith_add(s.treescroll, viewrow))
     in
-        if ige(source, 0) then (
+        if source >= 0 then (
             draw_tree_row(f, r, s, source, row_y, sidew);
             file_rows_with_fuel(
                 pf1 | left - 1,
@@ -1164,12 +1164,12 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSu
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
     val () = file_rows_with_fuel(MULind(pf) | arith_add(rows, 1), f, r, s, 0, top_y, row_h, sidew)
     val shover =
-        ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
-            andalso ilt(s.hoverx, sidew)
-            andalso ige(s.hovery, top_y)
+        s.hoverx >= arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH)
+            andalso s.hoverx < sidew
+            andalso s.hovery >= top_y
     val sdrag = is_drag_tree_scroll(s.drag)
 in
-    if igt(total, rows) then
+    if total > rows then
         ui_scroll_bar(
             r,
             arith_sub(sidew, 8),

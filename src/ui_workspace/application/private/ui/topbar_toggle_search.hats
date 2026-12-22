@@ -24,13 +24,13 @@ fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px): v
     val bx = topbar_mode_btn_x(w, s.modew)
     val () = s.editor_focused := Off
 in
-    if ige(x, bx) andalso ilt(x, arith_add(bx, s.modew)) then
+    if x >= bx andalso x < arith_add(bx, s.modew) then
         topbar_toggle_view(pf | s)
-    else if ige(x, x1) andalso ilt(x, arith_add(x1, bw)) then
+    else if x >= x1 andalso x < arith_add(x1, bw) then
         topbar_toggle_files(pf | s)
-    else if ige(x, x2) andalso ilt(x, arith_add(x2, bw)) then
+    else if x >= x2 andalso x < arith_add(x2, bw) then
         topbar_toggle_search(pf | s)
-    else if ige(x, x3) andalso ilt(x, arith_add(x3, bw)) then
+    else if x >= x3 andalso x < arith_add(x3, bw) then
         settings_open_window(s)
     else
         ()
@@ -42,7 +42,7 @@ fun editor_wiki_focus_act(s: &App_record >> _, cur_len: TabCount, target_act: Ta
     val () = sync_tab_pane(s.tab_pane, cur_len)
     val pane = tab_pane_at(s.tab_pane, target_act)
     val () =
-        if ieq(pane, 1) then
+        if pane = 1 then
             (s.righti := target_act; s.focus := On)
         else
             (s.active := target_act; s.focus := Off)
@@ -116,8 +116,7 @@ fun editor_click_hit(
     val column = tab_text_column(f, r, ts4, idx2, ox, half)
     val colx_hit = column.x
     val arr_min = gutter_num_end_x(f, r, colx_hit)
-    val on_arrow =
-        is_on(editor) andalso ige(x, arr_min) andalso ilt(x, colx_hit) andalso ige(s.hiti, 0)
+    val on_arrow = is_on(editor) andalso x >= arr_min andalso x < colx_hit andalso s.hiti >= 0
     val on_task = is_on(editor) andalso point_is_task(s.press_on)
     val depth = (if is_alt then ToggleDeep() else ToggleShallow()): ToggleDepth
     val ts4_a = toggle_go(ts4, idx2, s.hiti, depth, toggle_of(on_arrow))
@@ -145,7 +144,7 @@ fun assign_new_tab_pane(
     cur_len: TabCount,
     target_act: TabIx
 ): void =
-    if igt(cur_len, old_len) andalso ige(target_act, old_len) then
+    if cur_len > old_len andalso target_act >= old_len then
         tab_pane_put(s.tab_pane, target_act, origin_pane)
     else
         ()
@@ -237,7 +236,7 @@ fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: TabIx, cur_pos:
     val target_pos = (if last_pos >= 0 then last_pos else cur_pos): Nat
     val ts1 = tabs_select_word_at(ts, idx, target_pos)
     val ts2 = (
-        if ieq(tabs_caret(ts1, idx), tabs_anchor(ts1, idx)) then
+        if tabs_caret(ts1, idx) = tabs_anchor(ts1, idx) then
             tabs_select_word_at(ts1, idx, cur_pos)
         else
             ts1
@@ -261,7 +260,7 @@ fun apply_editor_double_click(
     val now = s.now
     val cur_pos = tabs_caret(ts, idx)
     val is_dbl =
-        ieq(idx, s.last_click_tab)
+        idx = s.last_click_tab
             andalso click_is_double(
                 s.last_click_ns,
                 now,
@@ -328,7 +327,7 @@ fun begin_editor_body_click(
     hit: DownHit
 ): void = let
     val raw_hit = tabs_point_was_raw(ts, idx2, hit.y, doc_oy, doc_lh, s.viewmode)
-    val was_raw = is_on(s.editor_focused) andalso ieq(pane, s.cursor_pane) andalso raw_hit
+    val was_raw = is_on(s.editor_focused) andalso pane = s.cursor_pane andalso raw_hit
     val () = s.click_opens := toggle_of(press_opens(s.viewmode, hit.mods, was_raw, s.press_on))
     val () = s.click_ctrl := toggle_of(hit.mods.ctrl)
     val () = s.editor_focused := On
@@ -340,7 +339,7 @@ end
 (* A left press (it opens, ticks or selects) or a right one (the menu) on the page itself. *)
 fun press_asks_point(hit: DownHit, doc_oy: WindowY): bool =
     is_zone_editor(hit.zone)
-        andalso ige(hit.y, doc_oy)
+        andalso hit.y >= doc_oy
         andalso (is_btn(hit.button, BtnLeft) orelse is_btn(hit.button, BtnRight))
 
 fun handle_editor_body_click(
@@ -373,12 +372,12 @@ fun handle_editor_body_click(
     val () = s.doc_top_y := doc_oy
     val sb_hit =
         is_on(is_left)
-            andalso ige(hit.y, doc_oy)
-            andalso ige(hit.x, arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH))
+            andalso hit.y >= doc_oy
+            andalso hit.x >= arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH)
             andalso doc_pane_total_h(s, pane) > llint_of_any_int(s.doc_vh)
     val idx2 = pane_of(s.focus, s.active, s.righti)
 in
-    if is_on(is_left) andalso ilt(hit.y, doc_oy) then
+    if is_on(is_left) andalso hit.y < doc_oy then
         (s.editor_focused := Off; ts)
     else if is_on(is_pan) then
         (begin_editor_pan_tabs(s, ts, pane, hit.y); ts)
@@ -448,8 +447,7 @@ fun handle_editor_click(
     val sidew = hit.sidew
     val pw0 = arith_sub(w, sidew)
     val half = pane_half(s.split, pw0)
-    val foc =
-        (is_left orelse is_pan) andalso is_on(s.split) andalso ige(hit.x, arith_add(sidew, half))
+    val foc = (is_left orelse is_pan) andalso is_on(s.split) andalso hit.x >= arith_add(sidew, half)
     val () =
         if is_left orelse is_pan then
             (s.focus := toggle_of(foc); s.qfocus := Off)
@@ -469,7 +467,7 @@ fun handle_editor_click(
             half
     ): Px
 in
-    if is_left andalso ilt(hit.y, doc_top_y_of(s)) then
+    if is_left andalso hit.y < doc_top_y_of(s) then
         handle_pane_header_click(pf | f, r, s, ts, pane, hit.x, ox, pw)
     else
         handle_editor_body_click(
@@ -497,7 +495,7 @@ fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: Px, ti: TabIx, pane: Pa
     val () = s.editor_focused := Off
     val () = s.cursor_pane := pane
     val () =
-        if ieq(pane, 1) then
+        if pane = 1 then
             (s.righti := ti; s.focus := On)
         else
             (s.active := ti; s.focus := Off)
@@ -522,14 +520,14 @@ fun handle_down_tab_bar_selection{n:nat}(
     val ntabs = tabs_len(ts)
     (* the arrows of a strip that overflows were taken by the press (press_strip_arrows) *)
     val () =
-        if onbar andalso ige(hit.x, tab_x0) andalso ilt(hit.x, bx) then let
+        if onbar andalso hit.x >= tab_x0 andalso hit.x < bx then let
             val @(st, _) = pane_strip(s, w, mid, pane, ntabs)
             val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
         in
             tab_hit_run(ts, run, hit.x, filter, s.tab_pane, ti, close)
         end else
             ()
-    val on_tab = onbar andalso ige(ti, 0) andalso ilt(ti, ntabs)
+    val on_tab = onbar andalso ti >= 0 andalso ti < ntabs
     (* Orta tuş sekmeyi kapatma düğmesine basılmış gibi kapatır. *)
     val () =
         if on_tab andalso is_btn(hit.button, BtnMiddle) then

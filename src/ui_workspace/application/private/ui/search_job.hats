@@ -59,7 +59,7 @@ fun search_job_begin(pf: !Ingress | s: &App_record >> _): void = let
     val () = s.search_document := pane_of(s.focus, s.active, s.righti)
     val () = s.search_source := search_doc_stamp_of(s.tabs, s.search_document)
 in
-    if ieq(buf_len(s.query), 0) then
+    if buf_len(s.query) = 0 then
         ()
     else
         case+ app_literal_pattern_default(pf | s.query) of
@@ -211,9 +211,9 @@ fun search_drain{n:nat} .<n>. (
     else let
         val total = search_total(s)
     in
-        if ige(s.search_cursor, total) orelse ige(s.hn, SEARCH_RESULT_LIMIT) then
+        if s.search_cursor >= total orelse s.hn >= SEARCH_RESULT_LIMIT then
             s.search_state := (
-                if s.search_skipped orelse ige(s.hn, SEARCH_RESULT_LIMIT) then
+                if s.search_skipped orelse s.hn >= SEARCH_RESULT_LIMIT then
                     SEARCH_PARTIAL
                 else
                     SEARCH_IDLE
@@ -228,14 +228,14 @@ fun search_drain{n:nat} .<n>. (
     end
 
 fun search_refresh_document(pf: !Ingress | s: &App_record >> _): void =
-    if not(is_scope_document(s.scope) andalso igt(buf_len(s.query), 0)) then
+    if not(is_scope_document(s.scope) andalso buf_len(s.query) > 0) then
         ()
     else let
         val index = pane_of(s.focus, s.active, s.righti)
         val current = search_doc_stamp_of(s.tabs, index)
         val changed =
             current.document <> s.search_source.document
-                orelse ine(current.generation, s.search_source.generation)
+                orelse current.generation <> s.search_source.generation
     in
         if changed then search_job_begin(pf | s) else ()
     end
@@ -297,7 +297,7 @@ fun search_parallel_frame(pf: !Ingress | s: &App_record >> _): void = let
 in
     if step.done then
         s.search_state := (
-            if s.search_skipped orelse ige(s.hn, SEARCH_RESULT_LIMIT) then
+            if s.search_skipped orelse s.hn >= SEARCH_RESULT_LIMIT then
                 SEARCH_PARTIAL
             else
                 SEARCH_IDLE

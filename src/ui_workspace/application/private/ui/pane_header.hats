@@ -45,28 +45,22 @@ in
 end
 
 fun validate_pane_left(s: &App_record >> _, n: TabCount): void = let
-    val act_ok =
-        ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(tab_pane_at(s.tab_pane, s.active), 0)
+    val act_ok = s.active >= 0 andalso s.active < n andalso tab_pane_at(s.tab_pane, s.active) = 0
 in
     if not(act_ok) then let
         val f_left = tab_pane_find_first(s.tab_pane, 0)
-        val () = if ige(f_left, 0) then s.active := f_left else ()
+        val () = if f_left >= 0 then s.active := f_left else ()
     in
     end else
         ()
 end
 
 fun validate_pane_right(s: &App_record >> _, n: TabCount): void = let
-    val right_ok =
-        ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(tab_pane_at(s.tab_pane, s.righti), 1)
+    val right_ok = s.righti >= 0 andalso s.righti < n andalso tab_pane_at(s.tab_pane, s.righti) = 1
 in
     if not(right_ok) then let
         val f_right = tab_pane_find_first(s.tab_pane, 1)
-        val () =
-            if ige(f_right, 0) then
-                s.righti := f_right
-            else
-                ()
+        val () = if f_right >= 0 then s.righti := f_right else ()
     in
     end else
         ()
@@ -137,9 +131,9 @@ fun split_pane_multi(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
     val () = s.focus := On
     val () = s.cursor_pane := 1
     val () =
-        if ieq(s.active, ti) then let
+        if s.active = ti then let
             val nxt = tab_pane_find_first(s.tab_pane, 0)
-            val () = if ige(nxt, 0) then s.active := nxt else ()
+            val () = if nxt >= 0 then s.active := nxt else ()
         in
         end else
             ()
@@ -153,7 +147,7 @@ fun toggle_split_pane(pf: !Ingress | s: &App_record >> _): void = let
 in
     if is_on(s.split) then let
         val () =
-            if is_on(s.focus) andalso ige(s.righti, 0) andalso ilt(s.righti, n) then
+            if is_on(s.focus) andalso s.righti >= 0 andalso s.righti < n then
                 s.active := s.righti
             else
                 ()
@@ -163,10 +157,10 @@ in
         val () = s.cursor_pane := 0
     in
         save_app_session(pf | s)
-    end else if ile(n, 1) then
+    end else if n <= 1 then
         split_pane_single(pf | s)
     else let
-        val tgt = if igt(s.active, 0) then 0 else 1
+        val tgt = if s.active > 0 then 0 else 1
     in
         split_pane_multi(pf | s, tgt)
     end
@@ -207,13 +201,13 @@ fun pane_rel_file(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
     val vlen = vault_trimmed_len(vault)
     val plen = buf_len(path)
     val () =
-        if igt(vlen, 0)
-            andalso igt(plen, arith_add(vlen, 1))
+        if vlen > 0
+            andalso plen > arith_add(vlen, 1)
             andalso buf_byte_is(path, vlen, CHAR_SLASH)
             andalso buf_range_eq(path, 0, vault, 0, vlen)
         then
             buffer_append_range_of(dst, path, arith_add(vlen, 1), plen)
-        else if igt(plen, 0) then
+        else if plen > 0 then
             buffer_append_all(dst, path)
         else
             ()
@@ -288,11 +282,7 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         val slen = arith_sub(sl, i)
         val sw = crumb_seg_width(f, r, rel, i, sl)
         val is_last = sl >= n
-        val hov =
-            ige(hy, tb_h)
-                andalso ilt(hy, doc_top)
-                andalso ige(hx, cur_x)
-                andalso ilt(hx, cur_x + sw)
+        val hov = hy >= tb_h andalso hy < doc_top andalso hx >= cur_x andalso hx < cur_x + sw
         val col =
             if hov then
                 col_accent()
@@ -432,7 +422,7 @@ fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: PxSumNat, pw: Px, rel
     val ty = arith_add(hy, arith_ndiv(max(0, arith_sub(s.hdr_h, font_line_h(f))), 2))
     val () = rend_clip_push(r, start0, hy, max(1, arith_sub(max_right, start0)), s.hdr_h)
     val () =
-        if igt(rlen, 0) then let
+        if rlen > 0 then let
             val lead = crumb_leading_offset(rel, rlen)
         in
             draw_crumb_segs_m(f, r, rel, lead, rlen, start0, ty, hy, doc_top, s.hoverx, s.hovery)
@@ -514,10 +504,7 @@ fun doc_title_fits{s,e:nat | s <= e}(
     val () = doc_title_slice(t, st, en, tmp)
     val len = buf_len(tmp)
 in
-    ile(
-        font_width_scaled_buf(f, r, tmp, len, UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN),
-        max_w
-    )
+    font_width_scaled_buf(f, r, tmp, len, UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN) <= max_w
 end
 
 (* A code point starts at an ASCII byte or a lead byte (>= 0xC0), never at a UTF-8
@@ -525,7 +512,7 @@ end
 fun doc_title_cp_start{p:int}(t: !Buf, p: int(p)): bool = let
     val b = buf_peek(t, p)
 in
-    ilt(b, 0x80) orelse ige(b, 0xC0)
+    b < 0x80 orelse b >= 0xC0
 end
 
 (* The last space p in (st, n), or n, before which [st, p) still fits; best when none does. *)
@@ -716,7 +703,7 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
 fun resolve_doc_name_step(ts: !Tabs, tab_idx: TabIx, pbuf: !Buf, tbuf: &Buf >> Buf): void = let
     val plen = buf_len(pbuf)
 in
-    if igt(plen, 0) then
+    if plen > 0 then
         base_name_no_md(pbuf, tbuf)
     else (
         tabs_get_title(ts, tab_idx, tbuf);
@@ -805,7 +792,7 @@ in
 end
 
 fun open_dirs_add_line(open_dirs: &Buf >> _, dir: !Buf): void =
-    if igt(buf_len(dir), 0) andalso not(is_in_lines(open_dirs, dir)) then (
+    if buf_len(dir) > 0 andalso not(is_in_lines(open_dirs, dir)) then (
         buffer_append_all(open_dirs, dir);
         buf_push(open_dirs, CHAR_LF)
     ) else
@@ -814,7 +801,7 @@ fun open_dirs_add_line(open_dirs: &Buf >> _, dir: !Buf): void =
 fun push_slash_if_needed(dst: &Buf >> _, src: !Buf): void = let
     val n = buf_len(src)
 in
-    if igt(n, 0) andalso not(buf_byte_is(src, arith_sub(n, 1), CHAR_SLASH)) then
+    if n > 0 andalso not(buf_byte_is(src, arith_sub(n, 1), CHAR_SLASH)) then
         buf_push(dst, CHAR_SLASH)
     else
         ()
@@ -858,9 +845,9 @@ fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
         val vi = arith_sub(k, left)
         val src = tree_source_for_view(s, vi)
     in
-        if ilt(src, 0) then
+        if src < 0 then
             ~1
-        else if ieq(src, wanted_src) then
+        else if src = wanted_src then
             vi
         else
             tree_view_index_of_source_m(left - 1, k, s, wanted_src)
@@ -876,7 +863,7 @@ in
 end
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: TreeSource): void =
-    if ilt(src_row, 0) then
+    if src_row < 0 then
         ()
     else let
         val () = s.sel := src_row
@@ -894,7 +881,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: TreeSource): void =
    empty), then select and flash the tree row of the vault-relative path rel. *)
 fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void = let
     val () =
-        if igt(s.tn, 0) then
+        if s.tn > 0 then
             sync_open_dirs_from_tree(s)
         else
             ()
@@ -954,7 +941,7 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         val sl = next_slash(rel, i, n)
         val sw = crumb_seg_width(f, r, rel, i, sl)
     in
-        if ige(click_x, cur_x) andalso ilt(click_x, cur_x + sw) then
+        if click_x >= cur_x andalso click_x < cur_x + sw then
             sl
         else if sl < n then let
             val sep_w = font_width(f, r, c_str_ptr(" / "), 3)
@@ -1001,7 +988,7 @@ fun nav_open(
     nsc: DocY,
     nc: Nat
 ): Tabs =
-    if igt(buf_len(np), 0) then let
+    if buf_len(np) > 0 then let
         val ts2 = app_open_note_at(pf | notice, ts, idx, np)
         val ts3 = tabs_set_scroll(ts2, idx, nsc)
     in
@@ -1011,7 +998,7 @@ fun nav_open(
 
 (* The tab a pane shows; without a split the left one's stands for both. *)
 fun pane_tab_ix(s: &App_record, pane: PaneIx): TabIx =
-    if ieq(pane, 1) andalso is_on(s.split) then
+    if pane = 1 andalso is_on(s.split) then
         s.righti
     else
         s.active
@@ -1066,7 +1053,7 @@ fun click_crumb_rel(
     val start0 = crumb_start_x(pane_ox, s.hdr_h)
     val max_right = arith_sub(split_btn_x(pane_ox, pw, s.hdr_h), 6)
 in
-    if igt(rlen, 0) andalso ige(click_x, start0) andalso ilt(click_x, max_right) then let
+    if rlen > 0 andalso click_x >= start0 andalso click_x < max_right then let
         val lead = crumb_leading_offset(rel, rlen)
         val hit_end = crumb_hit_end_m(f, r, rel, lead, rlen, start0, click_x)
     in
@@ -1075,7 +1062,7 @@ in
             ()
         else if hit_end < rlen then
             reveal_seg_if(pf | s, rel, hit_end)
-        else if igt(buf_len(rel_file), 0) then
+        else if buf_len(rel_file) > 0 then
             app_reveal_file_in_tree(pf | s, rel_file)
         else
             ()
@@ -1116,7 +1103,7 @@ fun handle_pane_header_click(
     pane_ox: PxSumNat,
     pw: Px
 ): Tabs = let
-    val () = s.focus := toggle_of(ieq(pane, 1))
+    val () = s.focus := toggle_of(pane = 1)
     val () = s.editor_focused := Off
     val bw = nav_btn_w(s.hdr_h)
     val bx = nav_btn_x_back(pane_ox)
@@ -1125,11 +1112,11 @@ fun handle_pane_header_click(
     val sbw = split_btn_w(s.hdr_h)
     val tab_idx = pane_tab_ix(s, pane)
 in
-    if ige(x, bx) andalso ilt(x, arith_add(bx, bw)) then
+    if x >= bx andalso x < arith_add(bx, bw) then
         tabs_nav_step(pf | s, ts, pane, NavBack)
-    else if ige(x, fx) andalso ilt(x, arith_add(fx, bw)) then
+    else if x >= fx andalso x < arith_add(fx, bw) then
         tabs_nav_step(pf | s, ts, pane, NavForward)
-    else if ige(x, sbx) andalso ilt(x, arith_add(sbx, sbw)) then
+    else if x >= sbx andalso x < arith_add(sbx, sbw) then
         (toggle_split_pane(pf | s); ts)
     else (
         handle_crumb_click(pf | f, r, s, ts, pane_ox, pw, tab_idx, x);

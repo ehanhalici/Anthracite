@@ -29,13 +29,13 @@ fun fit_height(i: natLt(FIT_SIZES)): PxPos =
     | _ => 2160
 
 fun fit_font(i: natLt(FIT_FONTS)): FontPx =
-    if ieq(i, 0) then
+    if i = 0 then
         UI_FONT_PX_MIN
-    else if ieq(i, 1) then
+    else if i = 1 then
         18
-    else if ieq(i, 2) then
+    else if i = 2 then
         28
-    else if ieq(i, 3) then
+    else if i = 3 then
         40
     else
         UI_FONT_PX_MAX
@@ -68,28 +68,27 @@ fun fit_inside(
     dh: SettingsPxNat,
     w: PxPos,
     h: PxPos
-): bool = ige(x, 0) andalso ige(y, 0) andalso sum_at_most(x, dw, w) andalso sum_at_most(y, dh, h)
+): bool = x >= 0 andalso y >= 0 andalso sum_at_most(x, dw, w) andalso sum_at_most(y, dh, h)
 
 fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: FontPx): bool = let
     val right = arith_add(g.mx, g.dw)
     val inside =
         fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "settings_window", w, h, px)
     val rows = fit_check(
-        toggle_of(ile(arith_add(g.cy, arith_mul(g.row_h, SETTINGS_TABS)), arith_add(g.my, g.dh))),
+        toggle_of(arith_add(g.cy, arith_mul(g.row_h, SETTINGS_TABS)) <= arith_add(g.my, g.dh)),
         "settings_column",
         w,
         h,
         px
     )
     val labels = fit_check(
-        toggle_of(ile(arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(g.lh, 2)), g.nav_w)),
+        toggle_of(arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(g.lh, 2)) <= g.nav_w),
         "settings_labels",
         w,
         h,
         px
     )
-    val content =
-        fit_check(toggle_of(ige(g.ch, arith_mul(g.row_h, 3))), "settings_content", w, h, px)
+    val content = fit_check(toggle_of(g.ch >= arith_mul(g.row_h, 3)), "settings_content", w, h, px)
     val control = fit_check(
         toggle_of(gap_at_least(step_minus_x(g), g.cx, fit_text(f, r, "Kaydetme öncesi bekleme"))),
         "settings_control",
@@ -105,7 +104,7 @@ fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px:
         px
     )
     val close =
-        fit_check(toggle_of(ile(arith_add(g.close_x, g.btn_h), right)), "settings_close", w, h, px)
+        fit_check(toggle_of(arith_add(g.close_x, g.btn_h) <= right), "settings_close", w, h, px)
 in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
 end
@@ -131,9 +130,9 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: FontP
     val inside =
         fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "merge_window", w, h, px)
     val columns =
-        fit_check(toggle_of(ile(arith_add(g.x_theirs, g.col_w), right)), "merge_columns", w, h, px)
+        fit_check(toggle_of(arith_add(g.x_theirs, g.col_w) <= right), "merge_columns", w, h, px)
     val room = fit_check(
-        toggle_of(ige(g.col_w, fit_text(f, r, "0123456789ab"))),
+        toggle_of(g.col_w >= fit_text(f, r, "0123456789ab")),
         "merge_column_text",
         w,
         h,
@@ -147,32 +146,30 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: FontP
         px
     )
     val title = fit_check(
-        toggle_of(ige(arith_sub(g.apply_x, g.mx), fit_text(f, r, "Dışarıda değişti:"))),
+        toggle_of(arith_sub(g.apply_x, g.mx) >= fit_text(f, r, "Dışarıda değişti:")),
         "merge_title",
         w,
         h,
         px
     )
     val status = fit_check(
-        toggle_of(ige(
-            arith_sub(g.later_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2))),
-            fit_text(f, r, "3 karar bekliyor")
-        )),
+        toggle_of(arith_sub(g.later_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2)))
+            >= fit_text(f, r, "3 karar bekliyor")),
         "merge_status",
         w,
         h,
         px
     )
     val footer = fit_check(
-        toggle_of(ile(arith_add(g.ok_x, g.ok_w), right)
-            andalso ile(arith_add(g.later_x, g.later_w), g.ok_x)),
+        toggle_of(arith_add(g.ok_x, g.ok_w) <= right
+            andalso arith_add(g.later_x, g.later_w) <= g.ok_x),
         "merge_footer",
         w,
         h,
         px
     )
     val body = fit_check(
-        toggle_of(ige(arith_sub(g.foot_y, g.body_y), arith_mul(g.lh, 3))),
+        toggle_of(arith_sub(g.foot_y, g.body_y) >= arith_mul(g.lh, 3)),
         "merge_body",
         w,
         h,

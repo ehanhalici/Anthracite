@@ -24,7 +24,7 @@ fun link_peek_screen(s: &App_record): bool =
 
 (* The point is on the notes: right of the sidebar, below the tab bar and the title. *)
 fun link_peek_over_notes(s: &App_record, x: Px, y: PxSum): bool =
-    link_peek_screen(s) andalso ige(x, side_open_w(s)) andalso ige(y, s.doc_top_y)
+    link_peek_screen(s) andalso x >= side_open_w(s) andalso y >= s.doc_top_y
 
 (* A box is shown: the pointer is on the link or the box, or it left them and the box closes
    at due_ns. *)
@@ -58,21 +58,21 @@ fun peek_box_drawn(p: LinkPeek): bool =
 (* The point is on the box drawn last. *)
 fun peek_on_box(p: LinkPeek, x: Px, y: PxSum): bool =
     peek_box_drawn(p)
-        andalso ige(x, p.box.x)
-        andalso ilt(x, arith_add(p.box.x, p.box.w))
-        andalso ige(y, p.box.y)
-        andalso ilt(y, arith_add(p.box.y, p.box.h))
+        andalso x >= p.box.x
+        andalso x < arith_add(p.box.x, p.box.w)
+        andalso y >= p.box.y
+        andalso y < arith_add(p.box.y, p.box.h)
 
 (* The point is on the link: in its span on the row it was found on. Below the link the band
    reaches the box (whose top is row_hi); with the box above the link, from the box's bottom
    (row_lo) down, so the way from the link to its box never leaves both. *)
 fun peek_on_link(p: LinkPeek, x: Px, y: PxSum): bool = let
-    val above = peek_box_drawn(p) andalso ilt(p.box.y, p.at_y)
+    val above = peek_box_drawn(p) andalso p.box.y < p.at_y
 in
-    ige(x, p.left)
-        andalso ilt(x, p.right)
-        andalso ilt(y, p.row_hi)
-        andalso (if above then ige(y, p.row_lo) else ige(y, p.top))
+    x >= p.left
+        andalso x < p.right
+        andalso y < p.row_hi
+        andalso (if above then y >= p.row_lo else y >= p.top)
 end
 
 fun peek_keeps(p: LinkPeek, x: Px, y: PxSum): bool =
@@ -196,7 +196,7 @@ fun link_peek_pane(s: &App_record, w: PxPos, x: Px): PeekPane = let
     val half = (if is_on(s.split) then arith_ndiv(pw, 2) else pw): PxNat
     val mid = arith_add(sidew, half)
 in
-    if is_on(s.split) andalso ige(x, mid) then
+    if is_on(s.split) andalso x >= mid then
         @{tab = s.righti, ox = mid, pw = max(1, arith_sub(w, mid))}
     else
         @{tab = s.active, ox = sidew, pw = half}
@@ -218,7 +218,7 @@ fun link_peek_find(
     val top = doc_top_y_of(s)
     val oy = pane_content_top_y(f, r, s.tabs, pane.tab, pane.ox, pane.pw, top, lh)
     val spot =
-        if ilt(y, oy) then
+        if y < oy then
             link_spot_none()
         else
             tabs_link_spot(
@@ -306,10 +306,10 @@ fun link_peek_again(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos)
     val @(tab, spot) = link_peek_find(f, r, s, w, s.peek.at_x, s.peek.at_y)
     val same =
         link_spot_is_note(spot)
-            andalso ieq(tab, s.peek.tab)
-            andalso ieq(spot.node, s.peek.node)
-            andalso ieq(spot.left, s.peek.left)
-            andalso ieq(spot.top, s.peek.top)
+            andalso tab = s.peek.tab
+            andalso spot.node = s.peek.node
+            andalso spot.left = s.peek.left
+            andalso spot.top = s.peek.top
 in
     if same then
         link_peek_paint(f, r, s, w, h)

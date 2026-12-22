@@ -82,20 +82,17 @@ end
 fun selftest_scroll_reveal(pf: !Ingress | s: &App_record >> _): bool = let
     val () = s.last_h := selftest_page(s, 20)
     val () = selftest_reveal(pf | s, "big/n05.md")
-    val fits = ieq(s.treescroll, 0) andalso ige(s.sel, 0)
+    val fits = s.treescroll = 0 andalso s.sel >= 0
     val () = s.last_h := selftest_page(s, 5)
     val () = selftest_reveal(pf | s, "big/n08.md")
     val vi = tree_view_index_of_source(s, s.sel)
-    val shown =
-        igt(s.treescroll, 0)
-            andalso ile(s.treescroll, vi)
-            andalso ilt(vi, arith_add(s.treescroll, 5))
+    val shown = s.treescroll > 0 andalso s.treescroll <= vi andalso vi < arith_add(s.treescroll, 5)
     val before = s.treescroll
     val () = selftest_reveal(pf | s, "big/n07.md")
-    val still = ieq(s.treescroll, before)
+    val still = s.treescroll = before
     val () = s.treedirty := On
     val () = ensure_tree_fresh(pf | s)
-    val rescanned = ieq(s.treescroll, before)
+    val rescanned = s.treescroll = before
     val () = println!(
         "event=sidebar_scroll_reveal fits=",
         fits,
@@ -114,12 +111,12 @@ end
 fun selftest_scroll_refit(pf: !Ingress | f: !Font, r: !Rend, s: &App_record >> _): bool = let
     val () = s.treescroll := 6
     val () = selftest_draw_tree(f, r, s, 20)
-    val grown = ieq(s.treescroll, 0)
+    val grown = s.treescroll = 0
     val () = s.last_h := selftest_page(s, 5)
     val () = s.treescroll := 9
     val () = tree_toggle_source(pf | s, 0)
     val () = selftest_draw_tree(f, r, s, 5)
-    val closed = ieq(s.treescroll, 0)
+    val closed = s.treescroll = 0
     val () = println!("event=sidebar_scroll_refit grown=", grown, " closed=", closed)
 in
     grown andalso closed
@@ -155,10 +152,10 @@ fun selftest_scroll_settings(f: !Font, r: !Rend, s: &App_record >> _): bool = le
     val short = settings_geo(f, r, 800, 300)
     val () = settings_draw(f, r, short, s)
     val full = settings_content_h(f, r, short, s)
-    val bottom = igt(full, short.ch) andalso ieq(s.settings_scroll, arith_sub(full, short.ch))
+    val bottom = full > short.ch andalso s.settings_scroll = arith_sub(full, short.ch)
     val () = s.settings_tab := SetSaving
     val () = settings_draw(f, r, settings_geo(f, r, 2400, 4000), s)
-    val refit = ieq(s.settings_scroll, 0)
+    val refit = s.settings_scroll = 0
     val () = s.settings_tab := SetGeneral
     val () = println!("event=sidebar_scroll_settings bottom=", bottom, " refit=", refit)
 in
@@ -188,14 +185,13 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val x = arith_sub(arith_add(g.mx, g.dw), 2)
     val ty = arith_add(track.top, thumb.off)
     val () = settings_press_content(pf | s, f, r, g, x, selftest_px(arith_add(ty, 3), 0))
-    val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
+    val kept = s.settings_scroll = mid andalso s.scroll_drag_grab_y = 3
     val dragged = selftest_px(arith_add(ty, 13), 0)
     val () = settings_drag(f, r, s, x, dragged, 800, 300)
-    val followed =
-        ieq(s.settings_scroll, list_drag(track, dragged, 3)) andalso igt(s.settings_scroll, mid)
+    val followed = s.settings_scroll = list_drag(track, dragged, 3) andalso s.settings_scroll > mid
     val () = s.drag := DragNone
     val () = settings_press_content(pf | s, f, r, g, x, g.cy)
-    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, px_half(thumb.len))
+    val jumped = s.settings_scroll = 0 andalso s.scroll_drag_grab_y = px_half(thumb.len)
     val () = s.drag := DragNone
     val () = s.settings_scroll := 0
     val () = font_set_px(f, s.fontpx)
@@ -261,20 +257,20 @@ fun selftest_merge_state(
    below it they are exact, and the next drawing brings the scroll back to the layout's end. *)
 fun selftest_merge_cut(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): bool = let
     val rows =
-        ieq(merge_rows_add(1073741823, 4096), 1073741824)
-            andalso ieq(merge_rows_add(1073737728, 4095), 1073741823)
+        merge_rows_add(1073741823, 4096) = 1073741824
+            andalso merge_rows_add(1073737728, 4095) = 1073741823
     val places =
-        ieq(merge_place_after(1073741824, 1073741824), 1073741824)
-            andalso ieq(merge_place_after(1073741800, 23), 1073741823)
+        merge_place_after(1073741824, 1073741824) = 1073741824
+            andalso merge_place_after(1073741800, 23) = 1073741823
     var scroll: WindowH = 0
     var total: WindowH = 0
     val () = selftest_merge_scroll_set(s, 1073741800)
     val () = merge_scroll_by(s, MERGE_SCROLL_STEP)
     val () = selftest_merge_state(s, scroll, total)
-    val stopped = ieq(scroll, 1073741824)
+    val stopped = scroll = 1073741824
     val () = merge_relayout(f, r, g, s)
     val () = selftest_merge_state(s, scroll, total)
-    val ended = ieq(scroll, arith_sub(total, g.body_h))
+    val ended = scroll = arith_sub(total, g.body_h)
     val () = println!(
         "event=merge_cut rows=",
         rows,
@@ -316,14 +312,14 @@ fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = l
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val () = merge_track_press(g, s, selftest_px(arith_add(arith_add(g.body_y, thumb.off), 3), 0))
     val () = selftest_merge_state(s, sc0, total)
-    val kept = ieq(sc0, mid)
+    val kept = sc0 = mid
     val () = merge_track_press(g, s, g.body_y)
     val () = selftest_merge_state(s, sc0, total)
-    val jumped = ieq(sc0, 0)
+    val jumped = sc0 = 0
     val () = merge_close(s)
     val () = println!("event=sidebar_scroll_merge_bar kept=", kept, " jumped=", jumped)
 in
-    cut andalso igt(max_sc, 0) andalso kept andalso jumped
+    cut andalso max_sc > 0 andalso kept andalso jumped
 end
 
 (* A press on the search panel, as the sidebar routes it. *)
@@ -343,17 +339,16 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
     val () = s.last_h := 600
     val () = draw_sidebar_search(f, r, s, s.sidew, 600)
     val g = s.search_layout
-    val over = igt(search_visible_count(s.hmeta, s.ixq), g.rows) andalso igt(g.rows, 0)
+    val over = search_visible_count(s.hmeta, s.ixq) > g.rows andalso g.rows > 0
     val x = arith_sub(s.sidew, 4)
     val handle =
         not(side_split_hit(s, BtnLeft, x, arith_add(g.resultsTop, 10)))
             andalso side_split_hit(s, BtnLeft, x, arith_add(s.tb_h, 2))
     val () = selftest_search_press(pf | s, x, 599)
     val ended =
-        ieq(s.hscroll, arith_sub(search_visible_count(s.hmeta, s.ixq), g.rows))
-            andalso ilt(s.jump_line, 0)
+        s.hscroll = arith_sub(search_visible_count(s.hmeta, s.ixq), g.rows) andalso s.jump_line < 0
     val () = motion_drag(pf | s, f, r, x, g.resultsTop, 800)
-    val dragged = ieq(s.hscroll, 0)
+    val dragged = s.hscroll = 0
     val () = s.drag := DragNone
     val () = println!(
         "event=sidebar_scroll_results over=",
@@ -459,7 +454,7 @@ fun selftest_modal_rest_seen(rest: MotionRest): void =
 fun selftest_modal_probe(pf: !Ingress | a: !App): @(bool, bool) = let
     val () = selftest_modal_prepare(a)
     val () = app_wheel(pf | a, selftest_modal_notch(10, 200), 250)
-    val moved = igt(selftest_modal_tree_scroll(a), 0)
+    val moved = selftest_modal_tree_scroll(a) > 0
     val rest = app_motion(
         pf | a,
         @{x = 700, y = 100, mods = @{ctrl = false, shift = false, alt = false}},

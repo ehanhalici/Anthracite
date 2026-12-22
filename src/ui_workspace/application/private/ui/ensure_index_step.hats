@@ -15,7 +15,7 @@ fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Bu
     )
 
 fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
-    if ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
+    if s.dragi >= 0 andalso s.dragi < tabs_len(s.tabs) then let
         var tbuf = buf_make(64)
         val () = tabs_get_title(s.tabs, s.dragi, tbuf)
         val () = draw_tab_drag_buf(f, r, w, s.hoverx, s.hovery, tbuf)
@@ -36,7 +36,7 @@ fun draw_tab_drag_split_bar(
     val half = px_half(pw)
     val mid = arith_add(ox, half)
     val th = s.tb_h
-    val on_bar = ilt(s.hovery, th)
+    val on_bar = s.hovery < th
     val y0 = (if on_bar then 2 else th): PxSumNat
     val h0 = (
         if on_bar then
@@ -45,7 +45,7 @@ fun draw_tab_drag_split_bar(
             arith_sub(h, th)
     ): PxSum
 in
-    if ieq(dp, 0) andalso ige(s.hoverx, mid) then (
+    if dp = 0 andalso s.hoverx >= mid then (
         if on_bar then
             ui_draw_border(
                 r,
@@ -58,7 +58,7 @@ in
             )
         else
             draw_drop_target(f, r, mid, y0, arith_sub(pw, half), h0, "Sag Bolmeye Tasi")
-    ) else if ieq(dp, 1) andalso ilt(s.hoverx, mid) then (
+    ) else if dp = 1 andalso s.hoverx < mid then (
         if on_bar then
             ui_draw_border(r, ox, y0, arith_sub(half, 4), h0, 2, col_accent())
         else
@@ -84,7 +84,7 @@ fun draw_tab_drag_overlay(
         val dp = tab_pane_at(s.tab_pane, s.dragi)
         val () =
             if not(is_on(s.split)) then (
-                if ige(s.hoverx, mid) andalso ige(s.hovery, th) then
+                if s.hoverx >= mid andalso s.hovery >= th then
                     draw_drop_target(f, r, mid, th, arith_sub(pw, half), eh, "Bolunmus Sayfa Ac")
                 else
                     ()
@@ -148,12 +148,12 @@ typedef OverlaySnap = @{
 
 fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
     val menu_open = not(is_menu_none(ov.menu))
-    val mh = if menu_open then menu_var_height(ov.mv) else 0
-    val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso igt(menu_sub_count(ov.sub), 0)
-    val sh = if sub_open then menu_sub_height(ov.sub) else 0
+    val mh = (if menu_open then menu_var_height(ov.mv) else 0): natLte(400)
+    val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso menu_sub_count(ov.sub) > 0
+    val sh = (if sub_open then menu_sub_height(ov.sub) else 0): natLte(400)
     val floating_p = is_prompt_newfile(ov.prompt) orelse is_prompt_newfolder(ov.prompt)
     val modal = not(modal_is_none(ov.modal))
-    val active = floating_p orelse igt(mh, 0) orelse modal
+    val active = floating_p orelse mh > 0 orelse modal
     val () = if active then rend_capture(r) else ()
     val () =
         if modal then
@@ -166,12 +166,12 @@ fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
         else
             ()
     val () =
-        if igt(mh, 0) then
+        if mh > 0 then
             rend_blur_rect(r, ov.mx, ov.my, ov.mw, mh, 6)
         else
             ()
 in
-    if igt(sh, 0) then
+    if sh > 0 then
         rend_blur_rect(r, ov.sx, ov.sy, ov.sw, sh, 6)
     else
         ()
@@ -180,7 +180,7 @@ end
 fun app_overlay_state(a: !App): OverlaySnap =
     case+ a of
     | @APP(s) => let
-            val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+            val mw = if s.menuw > 0 then s.menuw else UI_MENU_WIDTH
             val result: OverlaySnap = @{
                 side = s.side,
                 prompt = s.prompt,
@@ -530,8 +530,8 @@ fun find_wiki_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
 ): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
         ~1
-    else if ile(doc_node_start_at(doc, k), caret)
-        andalso ilt(caret, doc_node_end_at(doc, k))
+    else if doc_node_start_at(doc, k) <= caret
+        andalso caret < doc_node_end_at(doc, k)
         andalso (is_kind(doc_node_kind_at(doc, k), KWiki)
             orelse is_kind(doc_node_kind_at(doc, k), KEmbed))
     then

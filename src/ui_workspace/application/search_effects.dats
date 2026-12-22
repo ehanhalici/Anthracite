@@ -215,7 +215,7 @@ fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
 ): void =
     if left = 0 then
         ()
-    else if ige(rows, SEARCH_RESULT_LIMIT) then
+    else if rows >= SEARCH_RESULT_LIMIT then
         ()
     else let
         val at = ix_file_row(files, file)
@@ -284,7 +284,7 @@ fun refresh_parallel{n:nat} .<n>. (
 fun settle{n:nat} .<n>. (pf: !Ingress | left: int(n)): void =
     if left = 0 then
         ()
-    else if ile(search_inflight(), 0) then
+    else if search_inflight() <= 0 then
         ()
     else let
         val () = search_parallel_settle()
@@ -368,7 +368,7 @@ implement app_refresh_search(pf | vault, q, hits, meta, rows) = let
     val () = buffer_clear(meta)
     val () = rows := 0
 in
-    if ieq(buf_len(q), 0) then
+    if buf_len(q) = 0 then
         ()
     else
         case+ app_literal_pattern_default(pf | q) of

@@ -32,7 +32,7 @@ fun cycle_prev{n:pos | n <= TABS_MAX}(x: TabIx, n: int(n)): [r:nat] int(r) =
 
 (* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
 fun in_rect(x: Place, y: Place, rx: Place, ry: Place, w: Place, h: Place): bool =
-    ige(x, rx) andalso before_edge(x, rx, w) andalso ige(y, ry) andalso before_edge(y, ry, h)
+    x >= rx andalso before_edge(x, rx, w) andalso y >= ry andalso before_edge(y, ry, h)
 
 (* A pointer position while something is dragged: the search panel is the tallest it reaches. *)
 typedef DragPos = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
@@ -417,7 +417,7 @@ in
     r
 end
 
-fun tab_pane_has(b: &Buf >> _, pane: PaneIx): bool = ige(tab_pane_find_first(b, pane), 0)
+fun tab_pane_has(b: &Buf >> _, pane: PaneIx): bool = tab_pane_find_first(b, pane) >= 0
 
 (* Pane of tab i: the table holds one byte per tab, so a tab outside [0, len) is in
    pane 0 (explicit, as the guarded reads were). The index is tested against
@@ -528,7 +528,7 @@ fun save_session_impl(
     open_dirs: !Buf,
     ts: !Tabs
 ): void =
-    if igt(buf_len(vault), 0) then
+    if buf_len(vault) > 0 then
         config_save_session(
             pf | buffer_c_string(vault),
             @{
@@ -590,7 +590,7 @@ in
 end
 
 fun sync_open_dirs_from_tree(s: &App_record >> _): void =
-    if igt(s.tn, 0) then
+    if s.tn > 0 then
         collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
     else
         ()
@@ -742,7 +742,7 @@ fun restore_session(
             val () = buf_free(old_dirs)
             val tabs = tabs_fallback(restore_tabs(pf | saved, TNil(), toggle_of(sp), tab_pane))
             val () =
-                if ieq(buf_len(tab_pane), 0) then
+                if buf_len(tab_pane) = 0 then
                     buf_push(tab_pane, 0)
                 else
                     ()

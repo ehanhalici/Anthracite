@@ -35,12 +35,12 @@ fun name_tip_over_list(s: &App_record): bool =
         andalso is_drag_none(s.drag)
         andalso no_modal_open(s)
         andalso not(is_side_none(s.side))
-        andalso ige(s.hoverx, 0)
-        andalso ilt(s.hoverx, s.sidew)
-        andalso ige(s.hovery, 0)
-        andalso ilt(s.hovery, s.last_h)
+        andalso s.hoverx >= 0
+        andalso s.hoverx < s.sidew
+        andalso s.hovery >= 0
+        andalso s.hovery < s.last_h
         andalso not(sidebar_bar_at(s, s.hovery)
-            andalso ige(s.hoverx, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)))
+            andalso s.hoverx >= arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 
 fun tree_name_tip_row(
     f: !Font,
@@ -55,7 +55,7 @@ fun tree_name_tip_row(
     val room = ui_cell_label_room(arith_sub(s.sidew, 12), row.depth, 0)
     val n = buf_len(text)
 in
-    if ile(font_width_buf(f, r, text, n), room) then
+    if font_width_buf(f, r, text, n) <= room then
         name_tip_none()
     else
         @{
@@ -106,9 +106,9 @@ fun search_name_tip_row(
     val () = buf_free(count)
     val n = buf_len(text)
 in
-    if ilt(s.hovery, top) orelse ige(s.hovery, arith_add(top, hdr_h)) then
+    if s.hovery < top orelse s.hovery >= arith_add(top, hdr_h) then
         name_tip_none()
-    else if ile(font_width_buf(f, r, text, n), room) then
+    else if font_width_buf(f, r, text, n) <= room then
         name_tip_none()
     else
         @{
@@ -170,18 +170,18 @@ fun click_is_double(
     tol: PxNat
 ): bool =
     click_in_time(prev_ns, now, window)
-        andalso ile(px_apart(x, prev_x), tol)
-        andalso ile(px_apart(y, prev_y), tol)
+        andalso px_apart(x, prev_x) <= tol
+        andalso px_apart(y, prev_y) <= tol
 
 (* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. *)
 fun tip_due_at(s: &App_record): Deadline = due_after(s, s.run.tip_ms)
 
 (* Another row restarts the wait; the same row's wait runs out at its deadline. *)
 fun name_tip_track(s: &App_record >> _, key: TipKey): void =
-    if ine(key, s.tip_key) then let
+    if key <> s.tip_key then let
         val () = s.tip_key := key
     in
-        s.tip_deadline_ns := (if ige(key, 0) then tip_due_at(s) else 0LL)
+        s.tip_deadline_ns := (if key >= 0 then tip_due_at(s) else 0LL)
     end else if s.tip_deadline_ns <= 0LL then
         ()
     else if s.now >= s.tip_deadline_ns then
@@ -191,7 +191,7 @@ fun name_tip_track(s: &App_record >> _, key: TipKey): void =
 
 (* A press hides the box until the pointer reaches another row. *)
 fun name_tip_dismiss(s: &App_record >> _): void =
-    if ige(s.tip_key, 0) then
+    if s.tip_key >= 0 then
         s.tip_deadline_ns := llint_of_int(~1)
     else
         ()
@@ -393,7 +393,7 @@ fun name_tip_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos):
     val tip = name_tip_find(f, r, s, text)
     val () = name_tip_track(s, tip.key)
     val () =
-        if ige(tip.key, 0) andalso s.tip_deadline_ns = 0LL then
+        if tip.key >= 0 andalso s.tip_deadline_ns = 0LL then
             name_tip_show(f, r, text, tip, w, h)
         else
             ()

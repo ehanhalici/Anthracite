@@ -3,7 +3,7 @@ fun on_up_drop(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px, y: Px): void
     | DragNone() => ()
     | DragSplit() => save_app_session(pf | s)
     | DragFile() =>
-        if ige(s.sel, 0) then
+        if s.sel >= 0 then
             on_up_move_file(pf | s, x, y, w)
         else
             ()
@@ -20,12 +20,12 @@ fun on_up_drop(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px, y: Px): void
 fun on_up_clamp_active(s: &App_record >> _): void = let
     val n = tabs_len(s.tabs)
     val () =
-        if ige(s.active, n) then
+        if s.active >= n then
             (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
             s.active := max(0, arith_sub(n, 1))
         else
             ()
-    val () = if ilt(s.active, 0) then s.active := 0 else ()
+    val () = if s.active < 0 then s.active := 0 else ()
 in
 end
 
@@ -103,8 +103,7 @@ implement app_wheel(pf | a, b, h) =
     case+ a of
     | @APP(s) => let
             val upward = is_btn(b.btn, BtnWheelUp)
-            val in_side =
-                not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
+            val in_side = not(is_side_none(s.side)) andalso b.x < s.sidew andalso b.y >= s.tb_h
             val notch = s.run.wheel_rows
             val rows = (if upward then arith_sub(0, notch) else notch): WheelStep
             val step = s.run.wheel_px
@@ -155,7 +154,7 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c; i + rem <= SZ_
         j
     else let
         val c = bufn_get(b, i)
-        val keep = ige(c, 32) orelse ieq(c, 9) orelse ieq(c, 10)
+        val keep = c >= 32 orelse c = 9 orelse c = 10
     in
         if keep then let
             val () = bufn_set(b, j, c)
@@ -252,9 +251,9 @@ implement app_paste(pf | a, b) =
 
 (* The text of the note at path into out; nothing when no tab has the path or it is empty. *)
 fun note_text_at(ts: !Tabs, path: !Buf, out: &Buf >> Buf): void =
-    if ieq(buf_len(path), 0) then
+    if buf_len(path) = 0 then
         ()
-    else if ieq(tabs_copy_doc_text(ts, path, out), 1) then
+    else if tabs_copy_doc_text(ts, path, out) = 1 then
         ()
     else
         buffer_clear(out)
@@ -262,7 +261,7 @@ fun note_text_at(ts: !Tabs, path: !Buf, out: &Buf >> Buf): void =
 (* The edited note's text: the tab that takes the keys, found by its path (empty without one). *)
 fun app_note_text(s: &App_record, out: &Buf >> Buf): void = let
     val idx =
-        if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
+        if is_on(s.split) andalso s.cursor_pane = 1 then
             s.righti
         else
             s.active
@@ -568,7 +567,7 @@ fun selftest_write_notes(pf: !Ingress | root: string): natLte(1) = let
     val () = buf_free(f2)
     val () = buf_free(body)
 in
-    (if ieq(w1, 1) andalso ieq(w2, 1) then 1 else 0)
+    (if w1 = 1 andalso w2 = 1 then 1 else 0)
 end
 
 fun selftest_search(pf: !Ingress | d1: !Buf): natLte(1) = let
@@ -579,11 +578,7 @@ fun selftest_search(pf: !Ingress | d1: !Buf): natLte(1) = let
     var hmeta = buf_make(64)
     var hn: natLte(200) = 0
     val () = app_refresh_search(pf | d1, q, hits, hmeta, hn)
-    val search_ok =
-        if ige(hn, 2) andalso ieq(writes_ok, 1) then
-            1
-        else
-            0
+    val search_ok = if hn >= 2 andalso writes_ok = 1 then 1 else 0
     val () = buf_free(q)
     val () = buf_free(hits)
     val () = buf_free(hmeta)
@@ -609,7 +604,7 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = font_free(f)
     val ii = find_img(doc, 0)
     val @(_, ih) = node_y_height(doc, ii)
-    val ok = if native andalso ieq(ih, 90) then 1 else 0
+    val ok = if native andalso ih = 90 then 1 else 0
     val () = doc_free(doc)
     val () = buf_free(vault)
     val () = cache_free(cache)
@@ -627,9 +622,9 @@ fun selftest_external_link(): natLte(1) = let
     )
     val lnk = find_link(doc, 10)
     var url = buf_make(16)
-    val () = take_if(doc, lnk, url, toggle_of(ige(lnk, 0)))
+    val () = take_if(doc, lnk, url, toggle_of(lnk >= 0))
     val ext = is_external_prefix(url)
-    val ok = if ige(lnk, 0) andalso ext then 1 else 0
+    val ok = if lnk >= 0 andalso ext then 1 else 0
     val () = buf_free(url)
     val () = doc_free(doc)
 in
@@ -645,7 +640,7 @@ fun selftest_quote_prefix(): natLte(1) = let
         | ~StrlenTooLong() => ()
     )
     val pfx = line_quote_prefix(doc, 0, 13)
-    val ok = if ieq(pfx, 2) then 1 else 0
+    val ok = if pfx = 2 then 1 else 0
     val () = doc_free(doc)
 in
     ok

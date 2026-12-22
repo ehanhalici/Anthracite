@@ -5,7 +5,7 @@ fun doc_jump_anchor{nD1,tD1:nat}(
 ): DocY = let
     val alen = buf_len(anchor)
 in
-    if ile(alen, 0) then
+    if alen <= 0 then
         cur_sc
     else let
         val target = doc_resolve_anchor(d, anchor)
@@ -67,7 +67,7 @@ fun tabs_jump_anchor_at{n,i:nat} .<n>. (
     case+ ts of
     | TNil() => buffer_preserve(anchor)
     | @TCons(doc, path, title, sc, rest) => let
-            val nsc = doc_jump_if(pf | doc, anchor, sc, toggle_of(ieq(idx, 0)))
+            val nsc = doc_jump_if(pf | doc, anchor, sc, toggle_of(idx = 0))
         in
             if idx = 0 then let
                 val () = buffer_preserve(anchor)
@@ -102,15 +102,15 @@ fun wiki_target_prep{nD1,tD1:nat}(
 ): [r:int | ~1 <= r; r <= SZ_MAX] int(r) = let
     var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
     var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
-    val has_w = toggle_of(ige(w, 0))
+    val has_w = toggle_of(w >= 0)
     val () = take_if(doc, w, rel, has_w)
     val () = take_anchor_if(doc, w, anchor, has_w)
     val rlen = buf_len(rel)
     val () = render_resolve(pf | vault, rel, full)
     val () = with_md(full, shown)
     (* a link that may not be used resolves to no path: nothing is opened or made for it *)
-    val unresolved = ieq(buf_len(full), 0)
-    val rejected = igt(rlen, 0) andalso unresolved
+    val unresolved = buf_len(full) = 0
+    val rejected = rlen > 0 andalso unresolved
     val () = buf_free(rel)
     val () = buf_free(full)
 in
@@ -125,29 +125,13 @@ fun scheme_prefix{c:nat}(b: &BufN(c) >> BufN(c2), n: Nat): #[c2:nat] bool = let
     val b2 = bufn_get(b, 2)
     val b3 = bufn_get(b, 3)
 in
-    if n >= 7 andalso ieq(b0, 104) andalso ieq(b1, 116) andalso ieq(b2, 116) andalso ieq(b3, 112)
-    then
+    if n >= 7 andalso b0 = 104 andalso b1 = 116 andalso b2 = 116 andalso b3 = 112 then
         true
-    else if n >= 4
-        andalso ieq(b0, 119)
-        andalso ieq(b1, 119)
-        andalso ieq(b2, 119)
-        andalso ieq(b3, CHAR_DOT)
-    then
+    else if n >= 4 andalso b0 = 119 andalso b1 = 119 andalso b2 = 119 andalso b3 = CHAR_DOT then
         true
-    else if n >= 7
-        andalso ieq(b0, 109)
-        andalso ieq(b1, CHAR_LOWER_A)
-        andalso ieq(b2, 105)
-        andalso ieq(b3, 108)
-    then
+    else if n >= 7 andalso b0 = 109 andalso b1 = CHAR_LOWER_A andalso b2 = 105 andalso b3 = 108 then
         true
-    else if n >= 6
-        andalso ieq(b0, 102)
-        andalso ieq(b1, 116)
-        andalso ieq(b2, 112)
-        andalso ieq(b3, CHAR_COLON)
-    then
+    else if n >= 6 andalso b0 = 102 andalso b1 = 116 andalso b2 = 112 andalso b3 = CHAR_COLON then
         true
     else
         false
@@ -172,8 +156,8 @@ fun find_link_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
 ): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
         ~1
-    else if ile(doc_node_start_at(doc, k), caret)
-        andalso ilt(caret, doc_node_end_at(doc, k))
+    else if doc_node_start_at(doc, k) <= caret
+        andalso caret < doc_node_end_at(doc, k)
         andalso is_kind(doc_node_kind_at(doc, k), KLink)
     then
         k
@@ -215,12 +199,12 @@ fun tabs_wiki_prep_here{nD1,tD1:nat}(
     val caret = doc_caret(doc)
     val lnk = find_link(doc, caret)
 in
-    if ige(lnk, 0) then
+    if lnk >= 0 then
         handle_link_click(pf | doc, lnk, vault, anchor, shown)
     else let
         val w = find_wiki(doc, caret)
     in
-        if ilt(w, 0) then
+        if w < 0 then
             ~1
         else
             wiki_target_prep(pf | doc, vault, w, anchor, shown)
@@ -255,7 +239,7 @@ fun tabs_wiki_prep(
         arith_neg(1)
 
 fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: TabIx, anchor: &Buf >> _, alen: Nat): Tabs =
-    if igt(alen, 0) then
+    if alen > 0 then
         tabs_jump_anchor(pf | ts, idx, anchor)
     else let
         val () = buffer_preserve(anchor)

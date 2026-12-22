@@ -30,9 +30,9 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
     case+ o of
     | OptSearch() => let
             val n = s.run.search_threads
-            val () = workers_set_search(toggle_of(igt(n, 1)))
+            val () = workers_set_search(toggle_of(n > 1))
         in
-            workers_set_search_limit(if igt(n, 1) then n else 0)
+            workers_set_search_limit(if n > 1 then n else 0)
         end
     | OptWrap() => workers_set_wrap(toggle_of(opt_on(s.run, OptWrap)))
     | OptTabCache() => let
@@ -131,7 +131,7 @@ fun press_step(
         (* clamp: a step past an end of the range stops there *)
         val bounded = max(opt_min(o), min(opt_limit(o), next))
     in
-        if ine(bounded, v) then
+        if bounded <> v then
             settings_choose(pf | s, o, bounded)
         else
             ()
@@ -313,7 +313,7 @@ in
         arith_neg(1)
     else if below >= arith_mul(row_h, SETTINGS_TABS) then
         arith_neg(1)
-    else if ige(x, left) andalso ilt(x, arith_add(left, arith_sub(g.nav_w, 16))) then
+    else if x >= left andalso x < arith_add(left, arith_sub(g.nav_w, 16)) then
         nav_row_at(below, row_h)
     else
         arith_neg(1)
@@ -372,13 +372,13 @@ fun settings_press_content(
     x: SettingsSum,
     y: DragPos
 ): void =
-    if ige(x, arith_sub(arith_add(g.mx, g.dw), SETTINGS_BAR_W))
-        andalso igt(settings_content_h(f, r, g, s), g.ch)
+    if x >= arith_sub(arith_add(g.mx, g.dw), SETTINGS_BAR_W)
+        andalso settings_content_h(f, r, g, s) > g.ch
     then let
         val () = s.drag := DragSettingsScroll
     in
         settings_scroll_press(f, r, g, s, y)
-    end else if ilt(x, arith_sub(g.cx, 9)) then
+    end else if x < arith_sub(g.cx, 9) then
         ()
     else
         press_items_from(pf | settings_count(s), s, f, r, g, 0, 0LL, x, y)
@@ -400,10 +400,7 @@ fun settings_press(
             settings_close(pf | s)
         else if tab >= 0 then
             settings_select_tab(s, tab)
-        else if ige(y, g.cy)
-            andalso ilt(y, arith_add(g.cy, g.ch))
-            andalso ilt(x, arith_add(g.mx, g.dw))
-        then
+        else if y >= g.cy andalso y < arith_add(g.cy, g.ch) andalso x < arith_add(g.mx, g.dw) then
             settings_press_content(pf | s, f, r, g, x, y)
         else
             ()

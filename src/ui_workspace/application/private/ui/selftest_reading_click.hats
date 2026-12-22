@@ -191,8 +191,7 @@ fun selftest_click_scan{x:nat | x <= 1000} .<1000-x>. (
         None_vt()
     else let
         val @(tab, spot) = link_peek_find(f, r, s, CLICK_TEST_W, x, y)
-        val hit =
-            link_spot_is_note(spot) andalso ieq(c_strcmp(buffer_c_string(s.peek_rel), want), 0)
+        val hit = link_spot_is_note(spot) andalso cstr_same(buffer_c_string(s.peek_rel), want)
     in
         if hit then
             Some_vt(@(spot.left, spot.right))
@@ -262,7 +261,7 @@ in
                 else
                     selftest_click_opened(a, off)
         in
-            ige(span.row, row) andalso opened
+            span.row >= row andalso opened
         end
     | ~None_vt() => false
 end
@@ -574,7 +573,7 @@ fun selftest_spot_ticked(ts: !Tabs): bool =
     | TNil() => false
     | TCons(doc, _, _, _, _) =>
         case+ doc_byte_in(doc, SPOT_TASK_MARK, SPOT_TASK_MARK_END) of
-        | @{found = true, at = b} => ieq(b, CHAR_LOWER_X)
+        | @{found = true, at = b} => (b = CHAR_LOWER_X)
         | @{found = false, at = _} => false
 
 fun spot_menu_is_image(m: MenuKind): bool =
@@ -645,7 +644,7 @@ fun selftest_spot_case(
     var app = APP(state)
     val () = selftest_spot_run(pf | app, f, r, first, last)
     val seen = spot_seen_name(selftest_spot_seen(app, own))
-    val ok = ieq(c_strcmp(seen, want), 0)
+    val ok = cstr_same(seen, want)
     (* saving the note again removes the unsaved copy a tick left *)
     val () = selftest_peek_text(pf | root, name, text)
     val () = println!("event=point_press case=", label, " did=", seen, " ok=", ok)

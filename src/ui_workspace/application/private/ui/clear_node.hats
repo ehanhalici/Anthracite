@@ -96,7 +96,7 @@ fun open_hit_file(
 ): Tabs = let
     val existing = tabs_find_path(ts, path)
 in
-    if ige(existing, 0) then
+    if existing >= 0 then
         (act := existing; ts)
     else let
         val res = app_tabs_open_kept(pf | ts, buffer_clone(path), kept)
@@ -171,19 +171,19 @@ fun handle_vault_select_key{n:nat}(
     val vr = edit_line(s.promptb, s.line_sel, s.clip, s.keymap, ArrowsByText, k, text)
     val () = line_edit_clipboard(s, fx, vr)
 in
-    if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
+    if is_edit_submit(vr) andalso buf_len(s.promptb) > 0 then let
         val target = buffer_c_string(s.promptb)
         val () = ensure_dir_report(pf | target)
         val () = switch_to_vault(pf | s, target)
     in
-    end else if is_edit_cancel(vr) andalso igt(buf_len(s.vault), 0) then
+    end else if is_edit_cancel(vr) andalso buf_len(s.vault) > 0 then
         s.vault_select := Off
     else
         ()
 end
 
 fun prompt_fill_paths(pf: !Ingress | s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = let
-    val sel_valid = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
+    val sel_valid = s.sel >= 0 andalso s.sel < s.tn
     val () = row_if(s.tree, s.tmeta, s.sel, cur, toggle_of(sel_valid))
     val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, s.sel), DirYes)
     val () = fill_dir(pf | dir, cur, s.vault, toggle_of(use_dir), if sel_valid then s.sel else ~1)
@@ -193,16 +193,17 @@ end
 (* The tab showing a new note: the one already open for it, else a new tab in the focused
    pane; the editor takes the keyboard. *)
 fun focus_note_tab(s: &App_record >> _, ts: !Tabs, act: TabIx): void = let
-    val pane =
+    val pane = (
         if is_on(s.split) andalso is_on(s.focus) then
             1
         else
             0
+    ): PaneIx
     val () = app_sync_tab_hists(s, ts)
     val () = sync_tab_pane(s.tab_pane, tabs_len(ts))
     val () = tab_pane_put(s.tab_pane, act, pane)
 in
-    if ieq(pane, 1) then (
+    if pane = 1 then (
         s.righti := act;
         s.cursor_pane := 1;
         s.editor_focused := On
@@ -219,14 +220,14 @@ fun show_created_note(pf: !Ingress | s: &App_record >> _, path: !Buf): void = le
     val existing = tabs_find_path(ts0, path)
     val count = tabs_len(ts0)
     val ts1 = (
-        if ige(existing, 0) then
+        if existing >= 0 then
             ts0
         else
             app_open_note(pf | s.notice, ts0, buffer_clone(path))
     ): Tabs
-    val grown = igt(tabs_len(ts1), count)
+    val grown = tabs_len(ts1) > count
     val () =
-        if ige(existing, 0) then
+        if existing >= 0 then
             focus_note_tab(s, ts1, existing)
         else if grown then
             focus_note_tab(s, ts1, arith_sub(tabs_len(ts1), 1))
@@ -267,9 +268,9 @@ fun trim_buf_ws(b: &Buf >> _): void = let
     val st = trim_ws_l(b, n)
     val en = trim_ws_r(b, st, n)
 in
-    if ieq(st, 0) andalso ieq(en, n) then
+    if st = 0 andalso en = n then
         ()
-    else if ige(st, en) then
+    else if st >= en then
         buffer_clear(b)
     else let
         var tmp = buf_make(max(16, arith_sub(en, st)))
@@ -338,8 +339,8 @@ fun reveal_path_in_tree(pf: !Ingress | s: &App_record >> _, path: !Buf): void = 
     val root = buf_len(s.vault)
     val len = buf_len(path)
     val inside =
-        igt(root, 0)
-            andalso igt(len, arith_add(root, 1))
+        root > 0
+            andalso len > arith_add(root, 1)
             andalso buf_range_eq(path, 0, s.vault, 0, root)
             andalso buf_byte_is(path, root, CHAR_SLASH)
 in
@@ -357,7 +358,7 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
     if is_edit_submit(pr) then let
         val () = trim_buf_ws(s.promptb)
     in
-        if igt(buf_len(s.promptb), 0) then let
+        if buf_len(s.promptb) > 0 then let
             var dir = buf_make(HANDLE_PROMPT_SUBMISSION_DIR_INITIAL_BYTES)
             var cur = buf_make(HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES)
             var made: Buf = buf_make(256)
@@ -433,7 +434,7 @@ fun apply_doc_font_delta(
 ): void = let
     val next = max(UI_FONT_PX_MIN, min(UI_FONT_PX_MAX, arith_add(s.doc_fontpx, delta)))
 in
-    if ine(next, s.doc_fontpx) then
+    if next <> s.doc_fontpx then
         (s.doc_fontpx := next; save_app_session(pf | s))
     else
         ()
@@ -444,7 +445,7 @@ fun handle_sidebar_shortcut_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, k:
         open_search_panel(pf | s, SEARCH_SCOPE_DOCUMENT)
     else if is_cmd(cmd, CMD_OPEN_SEARCH) then let
         val kc = key_press_char(k)
-        val is_doc = ieq(kc, 102) orelse ieq(kc, 70)
+        val is_doc = kc = 102 orelse kc = 70
     in
         open_search_panel(
             pf | s,

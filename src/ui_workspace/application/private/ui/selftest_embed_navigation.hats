@@ -40,9 +40,9 @@ end
 fun selftest_bound_link(pf: !Ingress | vault: !Buf, link: !Buf, expected: !Buf): bool = let
     var full = buf_make(64)
     val () = render_resolve(pf | vault, link, full)
-    val refused = ieq(buf_len(expected), 0)
-    val empty = ieq(buf_len(full), 0)
-    val same = ieq(c_strcmp(buffer_c_string(full), buffer_c_string(expected)), 0)
+    val refused = buf_len(expected) = 0
+    val empty = buf_len(full) = 0
+    val same = cstr_same(buffer_c_string(full), buffer_c_string(expected))
     val ok = if refused then empty else same
     val () = buf_free(full)
 in
@@ -82,7 +82,7 @@ fun selftest_bound_click(pf: !Ingress | vault: !Buf): bool = let
     val count = tabs_len(opened)
     val () = tabs_free(opened)
 in
-    ieq(target, ~1) andalso ieq(count, 1)
+    target = ~1 andalso count = 1
 end
 
 fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
@@ -127,7 +127,7 @@ fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
     var outside = selftest_fixture_path(root, "outside.md")
     var found = buf_make(64)
     val () = render_resolve(pf | vault, outside, found)
-    val kept_in = ine(c_strcmp(buffer_c_string(found), buffer_c_string(outside)), 0)
+    val kept_in = not(cstr_same(buffer_c_string(found), buffer_c_string(outside)))
     val () = buf_free(found)
     val () = buf_free(outside)
     val clicked = selftest_bound_click(pf | vault)
@@ -192,17 +192,17 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
     val opened_len = tabs_len(opened)
     val opened_caret = tabs_caret(opened, 1)
     val first =
-        ieq(target, 1)
-            andalso ieq(opened_len, 2)
+        target = 1
+            andalso opened_len = 2
             andalso (
                 case+ strlen_of("literal Word\n\n# Word\n") of
-                | ~StrlenFits(n) => ieq(opened_caret, n)
+                | ~StrlenFits(n) => (opened_caret = n)
                 | ~StrlenTooLong() => false
             )
     val reused = app_wiki_open(pf | opened, 0, vault, target, kept)
     val () = closed_docs_free(kept)
     val reused_len = tabs_len(reused)
-    val same = ieq(target, 1) andalso ieq(reused_len, 2)
+    val same = target = 1 andalso reused_len = 2
     val () = tabs_free(reused)
     val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(vault)

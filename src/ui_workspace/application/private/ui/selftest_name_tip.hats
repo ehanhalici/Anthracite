@@ -30,22 +30,22 @@ fun selftest_tip_frame{row:nat | row <= 1}(
     val key = s.tip_key
     val deadline = s.tip_deadline_ns
 in
-    ige(key, 0) andalso deadline = 0LL
+    key >= 0 andalso deadline = 0LL
 end
 
 (* Row 0 is the long name, row 1 the short one. *)
 fun selftest_tip_rows(f: !Font, r: !Rend, s: &App_record >> _): bool = let
     val early = selftest_tip_frame(f, r, s, 60, 0, 1000000000LL)
-    val armed = not(early) andalso ige(s.tip_key, 0) andalso s.tip_deadline_ns > 0LL
+    val armed = not(early) andalso s.tip_key >= 0 andalso s.tip_deadline_ns > 0LL
     val shown = selftest_tip_frame(f, r, s, 61, 0, 1000000000LL + NAME_TIP_DELAY_NS)
-    val short = not(selftest_tip_frame(f, r, s, 60, 1, 3000000000LL)) andalso ilt(s.tip_key, 0)
-    val away = not(selftest_tip_frame(f, r, s, 400, 0, 4000000000LL)) andalso ilt(s.tip_key, 0)
+    val short = not(selftest_tip_frame(f, r, s, 60, 1, 3000000000LL)) andalso s.tip_key < 0
+    val away = not(selftest_tip_frame(f, r, s, 400, 0, 4000000000LL)) andalso s.tip_key < 0
     (* why: this frame only arms the tip again for the dismissal checked next *)
     val _ = selftest_tip_frame(f, r, s, 60, 0, 5000000000LL)
     val () = name_tip_dismiss(s)
     val dismissed = not(selftest_tip_frame(f, r, s, 60, 0, 7000000000LL))
     val () = s.sidew := 2000
-    val wide = not(selftest_tip_frame(f, r, s, 60, 0, 8000000000LL)) andalso ilt(s.tip_key, 0)
+    val wide = not(selftest_tip_frame(f, r, s, 60, 0, 8000000000LL)) andalso s.tip_key < 0
     val () = s.sidew := 280
     val () = println!(
         "event=name_tip armed=",
@@ -78,7 +78,7 @@ fun selftest_tip_wrap(f: !Font, r: !Rend): bool = let
     val () = buf_free(text)
     val () = println!("event=name_tip_wrap lines=", lines, " widest=", widest)
 in
-    igt(lines, 2) andalso ile(widest, 150)
+    lines > 2 andalso widest <= 150
 end
 
 (* What the loop is told while the box is due `ahead` nanoseconds from now. *)
@@ -108,14 +108,7 @@ fun selftest_tip_timer(pf: !Ingress | state: App_record): @(App_record, bool) = 
     val (state2, due, delay) = selftest_tip_wait(pf | state1, llint_of_int(~1))
     val () = println!("event=name_tip_timer wait=", waiting, " early=", early, " due=", due)
 in
-    (
-        state2,
-        not(early)
-            andalso igt(waiting, 0)
-            andalso ile(waiting, 500)
-            andalso due
-            andalso ieq(delay, 0)
-    )
+    (state2, not(early) andalso waiting > 0 andalso waiting <= 500 andalso due andalso delay = 0)
 end
 
 fun selftest_name_tip(pf: !Ingress | r: !Rend, root: string): natLte(1) = let

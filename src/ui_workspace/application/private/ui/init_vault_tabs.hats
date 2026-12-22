@@ -4,7 +4,7 @@ fun init_vault_tabs(
     tab_pane: &Buf >> Buf,
     open_dirs: &Buf >> Buf
 ): Restored =
-    if ieq(buf_len(vb), 0) orelse is_on(f_vsel) then
+    if buf_len(vb) = 0 orelse is_on(f_vsel) then
         no_vault_tabs(pf | tab_pane, open_dirs)
     else let
         val () = config_set_active_vault(pf | buffer_c_string(vb))
@@ -91,7 +91,7 @@ end
 (* The vault to open is left in vb: the one given, else the active one of the settings. On when there
    is none (or it is gone), so the vault picker opens. *)
 fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf): Toggle =
-    if igt(buf_len(vb), 0) then let
+    if buf_len(vb) > 0 then let
         val () = config_set_active_vault(pf | buffer_c_string(vb))
     in
         Off
@@ -100,7 +100,7 @@ fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf): Toggle =
         | ~VaultNotNamed(_) => On
         | ~VaultNamed(act) => let
                 val s_act = buffer_c_string(act)
-                val known = igt(buf_len(act), 0) andalso ingress_exists(pf | s_act)
+                val known = buf_len(act) > 0 andalso ingress_exists(pf | s_act)
                 val () =
                     if known then
                         buffer_append_string(vb, s_act)

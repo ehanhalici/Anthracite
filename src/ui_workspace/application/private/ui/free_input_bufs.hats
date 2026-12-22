@@ -132,7 +132,7 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
         val e = (if lf >= 0 then lf else n): [e:int | c <= e; e <= n] int(e)
         val len = arith_sub(e, cur)
         val plen = buf_len(p)
-        val matches = ieq(len, plen) andalso buf_range_eq(lines, cur, p, 0, len)
+        val matches = len = plen andalso buf_range_eq(lines, cur, p, 0, len)
     in
         if matches then
             true
@@ -145,7 +145,7 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
 fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
 fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: Nat): natLte(1) =
-    if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0)) then
+    if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso buf_len(open_dirs) > 0) then
         0
     else let
         var tmp = buf_make(CHECK_ROW_OPEN_TMP_INITIAL_BYTES)
@@ -221,7 +221,7 @@ fun tree_row_is_open(s: &App_record, row: TreeSource): bool =
 typedef HiddenDepth = [d:int | ~1 <= d; d <= TREE_DEPTH_MAX] int(d)
 
 fun tree_row_hidden(depth: TreeDepth, hidden_depth: HiddenDepth): bool =
-    ige(hidden_depth, 0) andalso igt(depth, hidden_depth)
+    hidden_depth >= 0 andalso depth > hidden_depth
 
 fun tree_next_hidden(
     s: &App_record,
@@ -259,7 +259,7 @@ fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
         in
             if hidden then
                 tree_source_m(s, wanted, visible, active_hidden, arith_sub(rem, 1), n)
-            else if ieq(visible, wanted) then
+            else if visible = wanted then
                 source
             else
                 tree_source_m(s, wanted, arith_add(visible, 1), next_hidden, arith_sub(rem, 1), n)
@@ -360,8 +360,7 @@ in
     rows
 end
 
-fun tree_overflows(s: &App_record, h: PxSumPos): bool =
-    igt(tree_visible_count(s), tree_page_rows(s, h))
+fun tree_overflows(s: &App_record, h: PxSumPos): bool = tree_visible_count(s) > tree_page_rows(s, h)
 
 (* The tree scrolled to the wanted first row, within its range. *)
 fun tree_scroll_to(s: &App_record >> _, wanted: Int, h: PxSumPos): void = let
@@ -380,9 +379,9 @@ fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = 
     val rows = tree_page_rows(s, h)
     val around = min(2, arith_ndiv(arith_sub(rows, 1), 2))
     val wanted = (
-        if ilt(vi, s.treescroll) then
+        if vi < s.treescroll then
             arith_sub(vi, around)
-        else if ige(vi, arith_add(s.treescroll, rows)) then
+        else if vi >= arith_add(s.treescroll, rows) then
             arith_sub(arith_add(vi, arith_add(around, 1)), rows)
         else
             s.treescroll
@@ -395,8 +394,7 @@ end
 
    The same rule over the result rows of the last drawn layout (search_layout). *)
 fun search_overflows(s: &App_record): bool =
-    igt(s.search_layout.rows, 0)
-        andalso igt(search_visible_count(s.hmeta, s.ixq), s.search_layout.rows)
+    s.search_layout.rows > 0 andalso search_visible_count(s.hmeta, s.ixq) > s.search_layout.rows
 
 (* ---- The sidebar's resize handle --------------------------------------------------
 
@@ -405,18 +403,18 @@ fun search_overflows(s: &App_record): bool =
    list's. *)
 fun sidebar_bar_at(s: &App_record, y: Place): bool =
     if is_side_files(s.side) then
-        ige(y, tree_top_y_of(s)) andalso tree_overflows(s, s.last_h)
+        y >= tree_top_y_of(s) andalso tree_overflows(s, s.last_h)
     else if is_side_search(s.side) then
-        ige(y, s.search_layout.resultsTop) andalso search_overflows(s)
+        y >= s.search_layout.resultsTop andalso search_overflows(s)
     else
         false
 
 fun side_grab_hit(s: &App_record, x: Place, y: Place): bool =
     not(is_side_none(s.side))
-        andalso ige(y, s.tb_h)
-        andalso ige(x, arith_sub(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-        andalso ilt(x, arith_add(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-        andalso (ige(x, s.sidew) orelse not(sidebar_bar_at(s, y)))
+        andalso y >= s.tb_h
+        andalso x >= arith_sub(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2))
+        andalso x < arith_add(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2))
+        andalso (x >= s.sidew orelse not(sidebar_bar_at(s, y)))
 
 fun side_divider_hovered(s: &App_record): bool = side_grab_hit(s, s.hoverx, s.hovery)
 
@@ -445,7 +443,7 @@ end
 fun tree_source_at_y(s: &App_record, y: DragPos): TreeSource = (tree_hit_at_y(s, y)).source
 
 fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: TreeSource): void =
-    if ige(source, 0) andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let
+    if source >= 0 andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let
         val current = tree_row_open_state(s, source)
         val next =
             case+ current of

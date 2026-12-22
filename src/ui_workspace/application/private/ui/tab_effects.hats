@@ -121,7 +121,7 @@ fun note_disk(pf: !Ingress | path: !Buf): FileRead =
 
 (* A path whose tab holds a note's text (not an image, not untitled). *)
 fun note_has_path(pf: !Ingress | path: !Buf): bool =
-    igt(buf_len(path), 0) andalso not(app_is_image(pf | path))
+    buf_len(path) > 0 andalso not(app_is_image(pf | path))
 
 fun note_write_bytes(pf: !Ingress | to: WriteTo, path: !Buf, b: !Buf): Effected =
     answer_written(ingress_answer(pf | NeedWrite(to, need_path_of(path), need_path_of(b))))
@@ -198,9 +198,9 @@ fun note_adopt{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Insta
 (* After an edit: only the unsaved copy is written; the pause before the note's own write
    starts again. An untitled tab has nothing to write yet, its edits are only counted. *)
 fun note_edited{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Instant): void =
-    if igt(buf_len(path), 0) andalso app_is_image(pf | path) then
+    if buf_len(path) > 0 andalso app_is_image(pf | path) then
         ()
-    else if ile(buf_len(path), 0) then
+    else if buf_len(path) <= 0 then
         doc_set_unsaved(doc, now)
     else let
         val () = note_adopt(pf | doc, path, now)
@@ -283,7 +283,7 @@ in
         | ~FileMissing() => let
                 var base: Buf = buf_make(1)
                 val () = doc_base_copy(doc, base)
-                val existed = igt(buf_len(base), 0)
+                val existed = buf_len(base) > 0
                 val () = buf_free(base)
             in
                 if existed andalso is_write_guarded(mode) then let
@@ -462,7 +462,7 @@ fun app_adopt_tabs(pf: !Ingress | ts: !Tabs, now: Instant): void = adopt_from(pf
 (* A tab with unwritten edits that has something to write: a path, or the text of an
    untitled tab (it is named first). *)
 fun note_writable{n,t:nat}(doc: !DocOf(n, t), path: !Buf): bool =
-    doc_unsaved_at(doc) > 0LL andalso (igt(buf_len(path), 0) orelse igt(doc_text_len(doc), 0))
+    doc_unsaved_at(doc) > 0LL andalso (buf_len(path) > 0 orelse doc_text_len(doc) > 0)
 
 (* The earliest time a tab's note is due to be written, 0 when none is. *)
 fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Duration): Deadline =
@@ -532,7 +532,7 @@ fun numbered_path(base: !Buf, mark: string, i: Nat, out: &Buf >> _): void = let
     val () = buffer_append_all(out, base)
     val () = buffer_append_string(out, mark)
     val () =
-        if igt(i, 0) then let
+        if i > 0 then let
             val () = buffer_append_string(out, " ")
         in
             buffer_append_integer(out, i)
@@ -576,9 +576,9 @@ fun name_cell{n,t:nat}(
     vault: !Buf,
     blank: bool
 ): void =
-    if igt(buf_len(path), 0) orelse ile(buf_len(vault), 0) then
+    if buf_len(path) > 0 orelse buf_len(vault) <= 0 then
         ()
-    else if not(blank) andalso ieq(doc_text_len(doc), 0) then
+    else if not(blank) andalso doc_text_len(doc) = 0 then
         ()
     else let
         var full: Buf = buf_make(256)
@@ -655,7 +655,7 @@ fun tab_named{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
         if idx > 0 then
             tab_named(rest, arith_sub(idx, 1))
         else
-            igt(buf_len(path), 0)
+            buf_len(path) > 0
 
 fun autosave_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
@@ -782,7 +782,7 @@ fun tab_unwritten{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
         if idx > 0 then
             tab_unwritten(rest, arith_sub(idx, 1))
         else
-            doc_unsaved_at(doc) > 0LL andalso igt(buf_len(path), 0)
+            doc_unsaved_at(doc) > 0LL andalso buf_len(path) > 0
 
 fun save_everything_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,

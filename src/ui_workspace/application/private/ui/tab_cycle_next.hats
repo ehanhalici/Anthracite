@@ -70,7 +70,7 @@ fun resolve_search_enter(
                 0
         )
     in
-        open_hit(pf | s, ts0, row, toggle_of(ige(row, 0)))
+        open_hit(pf | s, ts0, row, toggle_of(row >= 0))
     end else
         ts0
 
@@ -133,7 +133,7 @@ fun key_tabs_step{n:nat}(
     val ts: Tabs = resolve_search_enter(pf | s, ts0, hit_go, step)
     val idx = pane_of(s.focus, s.active, s.righti)
     val edit_idx =
-        if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
+        if is_on(s.split) andalso s.cursor_pane = 1 then
             s.righti
         else
             s.active
@@ -204,7 +204,7 @@ fun key_editor_step{n:nat}(
     val () = line_edit_clipboard(s, fx, pr)
     val () = line_edit_clipboard(s, fx, qr)
     val () = search_query_edit(pf | s, qr)
-    val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
+    val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso s.hn > 0
     val () = if hit_go then search_hit_focus(pf | s) else ()
     val () = handle_prompt_submission(pf | s, pr)
     val cmd = key_code_mapped(s, k, toggle_of(act))
@@ -259,7 +259,7 @@ fun on_key{n:nat}(
             end
 
 fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: TabIx): void =
-    if ige(vi, 0) andalso ilt(vi, s.vcnt) then (
+    if vi >= 0 andalso vi < s.vcnt then (
         case+ path_meta_row(s.vmeta, vi) of
         | ~Some_vt(row) => let
                 val poff = row.path_off

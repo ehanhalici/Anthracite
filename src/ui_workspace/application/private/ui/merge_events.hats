@@ -85,7 +85,7 @@ fun merge_set_text(d: &Doc >> Doc, result: !Buf): void = let
     val () = doc_set_caret_extend(d, len)
     val n = buf_len(result)
     val () =
-        if igt(n, 0) then
+        if n > 0 then
             doc_insert_buf(d, result, n)
         else
             doc_delete(d)
@@ -154,7 +154,7 @@ fun merge_take_result(s: &App_record >> _): MergeDone = let
         | MergeClosed() => MergeNotReady()
         | @MergeShown(p, m, _, _, _, _) => let
                 val r = (
-                    if ile(merge_pending(m), 0) then let
+                    if merge_pending(m) <= 0 then let
                         var result: Buf = buf_make(256)
                         val () = merge_result(m, result)
                     in
@@ -180,13 +180,13 @@ fun merge_write(pf: !Ingress | s: &App_record >> _, path: !Buf, result: !Buf): v
     val () = s.tabs := TNil()
     val idx = tabs_find_path(ts, path)
     val merged = (
-        if ige(idx, 0) then
+        if idx >= 0 then
             merge_apply_tabs(pf | ts, idx, result)
         else
             ts
     ): Tabs
     val () =
-        if ige(idx, 0) then let
+        if idx >= 0 then let
             val r = app_tab_save(pf | merged, idx)
         in
             if r.saved then
@@ -318,9 +318,9 @@ fun merge_hit_chunks{k,c,n:nat | k + c <= n; n <= MERGE_CHUNKS}{l:addr} .<k>. (
         val a = merge_side_hit(g, k.kind, c, MergeOurs, top, x, y)
         val b = merge_side_hit(g, k.kind, c, MergeTheirs, top, x, y)
     in
-        if ige(a.chunk, 0) then
+        if a.chunk >= 0 then
             a
-        else if ige(b.chunk, 0) then
+        else if b.chunk >= 0 then
             b
         else
             merge_hit_chunks(left - 1, g, m, rows, arith_add(c, 1), scroll, x, y)
@@ -330,7 +330,7 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: Px, y: Px): MergeHit =
     case+ s.merge of
     | MergeClosed() => @{chunk = ~1, side = MergeBase, take = false}
     | @MergeShown(_, m, scroll, rows, _, _) => let
-            val inside = ige(y, g.body_y) andalso ilt(y, arith_add(g.body_y, g.body_h))
+            val inside = y >= g.body_y andalso y < arith_add(g.body_y, g.body_h)
             val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
             val hit = (
                 if not(inside) then
@@ -422,7 +422,7 @@ fun path_changed{n:nat} .<n>. (xs: !Changes(n), path: !Buf): bool =
     case+ xs of
     | ChangesNil() => false
     | ChangesCons(p, rest) =>
-        if ieq(c_strcmp(buffer_c_string(p), buffer_c_string(path)), 0) then
+        if cstr_same(buffer_c_string(p), buffer_c_string(path)) then
             true
         else
             path_changed(rest, path)
@@ -602,10 +602,10 @@ fun watch_poll(pf: !Ingress | s: &App_record >> _): bool = let
             render_copies_changed(pf | s.cache, copies, copies_lost)
         else
             0
-    ): int
+    ): Nat
     val () = changes_free(copies)
 in
-    changed orelse igt(asked, 0)
+    changed orelse asked > 0
 end
 
 implement app_external_poll(pf | a) =

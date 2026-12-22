@@ -169,7 +169,7 @@ fun selftest_hold_cut{nD1,tD1:nat}{n:nat} .<n>. (
         val after = selftest_hold_frame(pf | f, d, s, r)
         val () = selftest_hold_fresh(s)
         val clean = selftest_hold_frame(pf | f, d, s, r)
-        val ok = ieq(after, clean)
+        val ok = after = clean
         val () =
             if ok then
                 ()
@@ -255,19 +255,19 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
 in
     if native
         andalso watched
-        andalso igt(entries, 0)
-        andalso ieq(held, first)
+        andalso entries > 0
+        andalso held = first
         andalso told
-        andalso igt(changed, held)
+        andalso changed > held
         andalso wrote
         andalso copy_told
         andalso only_copy
-        andalso igt(copied, changed)
+        andalso copied > changed
         andalso saved
-        andalso ieq(after_save, copied)
+        andalso after_save = copied
         andalso cut
         andalso lost_root
-        andalso igt(unwatched, after_save)
+        andalso unwatched > after_save
     then
         1
     else

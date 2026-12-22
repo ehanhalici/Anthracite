@@ -44,12 +44,12 @@ fun down_menu_close(pf: !Ingress | s: &App_record >> _, ts2: !Tabs, ti: TabIx): 
     val () = app_drop_tab_hist(s, ti)
     val n = tabs_len(ts2)
     val () =
-        if ilt(s.active, 0) orelse ige(s.active, n) then
+        if s.active < 0 orelse s.active >= n then
             s.active := 0
         else
             ()
     val () =
-        if ilt(s.righti, 0) orelse ige(s.righti, n) then
+        if s.righti < 0 orelse s.righti >= n then
             s.righti := 0
         else
             ()
@@ -98,7 +98,7 @@ end
 fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: Nat): Tabs = let
     val pane = tab_pane_at(s.tab_pane, existing)
     val () =
-        if ieq(pane, 1) then (
+        if pane = 1 then (
             s.righti := existing;
             s.focus := On;
             s.cursor_pane := 1
@@ -137,8 +137,7 @@ fun push_replaced_step(
     new_p: !Buf
 ): void = let
     val nlen = buf_len(new_p)
-    val changed =
-        igt(nlen, 0) andalso ine(c_strcmp(buffer_c_string(old_p), buffer_c_string(new_p)), 0)
+    val changed = nlen > 0 andalso not(cstr_same(buffer_c_string(old_p), buffer_c_string(new_p)))
 in
     if changed then let
         val hl = app_take_tab_hists(s)
@@ -169,7 +168,7 @@ fun push_replaced_history{k:int | ~1 <= k}(
 fun preview_focus_pane(s: &App_record >> _, act: TabIx): void = let
     val pane = tab_pane_at(s.tab_pane, act)
     val () =
-        if ieq(pane, 1) then
+        if pane = 1 then
             (s.righti := act; s.focus := On)
         else
             (s.active := act; s.focus := Off)
@@ -240,11 +239,12 @@ in
 end
 
 fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
-    val origin_pane =
+    val origin_pane = (
         if is_on(s.split) andalso is_on(s.focus) then
             1
         else
             0
+    ): PaneIx
     val res = app_tabs_open_kept(pf | ts, path, s.closed)
     val () = app_sync_tab_hists(s, res)
     val n = tabs_len(res)
@@ -252,7 +252,7 @@ fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): 
     val () = sync_tab_pane(s.tab_pane, n)
     val () = tab_pane_put(s.tab_pane, act, origin_pane)
     val () =
-        if ieq(origin_pane, 1) andalso is_on(s.split) then (
+        if origin_pane = 1 andalso is_on(s.split) then (
             s.righti := act;
             s.focus := On;
             s.cursor_pane := 1
@@ -314,7 +314,7 @@ fun handle_tree_click(
 ): Tabs = let
     val () = s.editor_focused := Off
     val row = tree_source_at_y(s, y)
-    val valid_row = ige(row, 0) andalso ilt(row, s.tn)
+    val valid_row = row >= 0 andalso row < s.tn
     val on_expander = valid_row andalso tree_expander_hit(s, row, x)
     val is_file =
         valid_row andalso not(on_expander) andalso is_dir_mark(meta_dir(s.tmeta, row), DirNo)
@@ -332,10 +332,10 @@ in
 end
 
 fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: TabIx, x: Px): Tabs =
-    if ilt(row, 0) orelse ige(row, s.hn) then
+    if row < 0 orelse row >= s.hn then
         ts
     else if search_row_is_header(s.hmeta, row) then (
-        if ilt(x, arith_add(SEARCH_LEFT_PIXELS, 20)) then let
+        if x < arith_add(SEARCH_LEFT_PIXELS, 20) then let
             val toggled = search_toggle_group(s.hmeta, s.ixq, row)
             val () =
                 if toggled then
@@ -362,8 +362,8 @@ fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: 
     val button = search_scope_hit(s.search_layout, x, y)
     val on_bar =
         search_overflows(s)
-            andalso ige(y, s.search_layout.resultsTop)
-            andalso ige(x, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
+            andalso y >= s.search_layout.resultsTop
+            andalso x >= arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)
 in
     if on_bar then
         (begin_search_scroll_drag(s, y); ts)
@@ -377,8 +377,8 @@ in
                 (s.scope := scope; run_query_refresh(pf | s))
     in
         ts
-    end else if ige(y, s.search_layout.queryTop)
-        andalso ilt(y, arith_add(s.search_layout.queryTop, s.search_layout.queryHeight))
+    end else if y >= s.search_layout.queryTop
+        andalso y < arith_add(s.search_layout.queryTop, s.search_layout.queryHeight)
     then
         (s.qfocus := On; ts)
     else let
@@ -398,11 +398,10 @@ fun handle_files_click(
 ): Tabs = let
     val top_y = tree_top_y_of(s)
     val need_sb = tree_overflows(s, s.last_h)
-    val on_sb =
-        need_sb andalso ige(y, top_y) andalso ige(x, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
+    val on_sb = need_sb andalso y >= top_y andalso x >= arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)
 in
     (* The header (its buttons: explorer_header_press) leaves the selected row alone. *)
-    if ilt(y, top_y) then (
+    if y < top_y then (
         s.editor_focused := Off;
         down_select_nothing(s);
         ts
@@ -441,7 +440,7 @@ fun open_tree_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): vo
         ()
     else let
         val row = tree_source_at_y(s, hit.y)
-        val valid_row = ige(row, 0) andalso ilt(row, s.tn)
+        val valid_row = row >= 0 andalso row < s.tn
         val mv = (
             if valid_row then
                 MenuVarTreeItem

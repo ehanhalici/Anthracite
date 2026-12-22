@@ -28,10 +28,10 @@ fun explorer_button_has{i:nat | i <= 2}(s: &App_record, i: int(i), x: Px, y: PxS
     val bx = explorer_button_x(s, i)
     val by = explorer_button_y(s)
 in
-    ige(x, bx)
-        andalso ilt(x, arith_add(bx, EXPLORER_BTN_SIZE))
-        andalso ige(y, by)
-        andalso ilt(y, arith_add(by, EXPLORER_BTN_SIZE))
+    x >= bx
+        andalso x < arith_add(bx, EXPLORER_BTN_SIZE)
+        andalso y >= by
+        andalso y < arith_add(by, EXPLORER_BTN_SIZE)
 end
 
 fun explorer_button_at(s: &App_record, x: Px, y: PxSum): ExplorerButton =

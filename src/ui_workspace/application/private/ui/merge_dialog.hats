@@ -279,7 +279,7 @@ fun merge_span_rows{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h
 fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: PxPos): WindowH = let
     val first = col.first
     val second = col.second
-    val marker = (if igt(col.folded, 0) then 1 else 0): natLte(1)
+    val marker = (if col.folded > 0 then 1 else 0): natLte(1)
     val above = merge_span_rows(f, r, m, first.side, first.lo, first.hi, w, marker)
 in
     merge_span_rows(f, r, m, second.side, second.lo, second.hi, w, above)
@@ -361,7 +361,7 @@ fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
     | MergeClosed() => ()
     | @MergeShown(_, m, scroll, rows, width, total) => let
             val laid = (
-                if ine(width, g.col_w) then let
+                if width <> g.col_w then let
                     val+ MergePlaces(places, n) = rows
                 in
                     merge_layout_from(n, f, r, g, m, places, 0, 0)
@@ -451,7 +451,7 @@ fun merge_draw_span{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h
 ): WindowY =
     if line >= hi then
         y
-    else if ige(y, arith_add(g.body_y, g.body_h)) then
+    else if y >= arith_add(g.body_y, g.body_h) then
         y
     else let
         var text: Buf = buf_make(128)
@@ -511,7 +511,7 @@ fun merge_draw_column(
     val second = col.second
     val y1 = merge_draw_span(f, r, g, m, first.side, first.lo, first.hi, tx, y, color)
     val y2 = (
-        if igt(col.folded, 0) then
+        if col.folded > 0 then
             merge_draw_marker(f, r, g, tx, y1, col.folded)
         else
             y1
@@ -787,7 +787,7 @@ fun merge_draw_chunks{k,c,n:nat | k + c <= n; n <= MERGE_CHUNKS}{l:addr} .<k>. (
         val h = place.height
         val () =
             if llint_of_int(y) + llint_of_int(h) > llint_of_int(g.body_y)
-                andalso ilt(y, arith_add(g.body_y, g.body_h))
+                andalso y < arith_add(g.body_y, g.body_h)
             then
                 merge_draw_chunk(f, r, g, m, c, y, h, hx, hy)
             else
@@ -807,7 +807,7 @@ fun merge_draw_header(
     col: uint
 ): void = let
     val needed = arith_add(label_px(f, r, full), arith_mul(MERGE_LINE_PAD, 2))
-    val label = (if ile(needed, g.col_w) then full else brief): string
+    val label = (if needed <= g.col_w then full else brief): string
 in
     ui_draw_fitted_text(f, r, x, g.head_y, g.col_w, g.lh, MERGE_LINE_PAD, 0, Off, label, col)
 end
@@ -854,7 +854,7 @@ end
 fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: Nat, hx: Px, hy: PxSum): void = let
     var status: Buf = buf_make(64)
     val () =
-        if igt(pending, 0) then let
+        if pending > 0 then let
             val () = buffer_append_integer(status, pending)
         in
             buffer_append_string(status, " karar bekliyor")
@@ -885,7 +885,7 @@ fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: Nat, hx: Px, hy:
         Off,
         toggle_of(in_rect(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h))
     )
-    val ready = ile(pending, 0)
+    val ready = pending <= 0
 in
     if ready then
         merge_draw_button(
@@ -969,7 +969,7 @@ in
             end
             val () = rend_clip_pop(r)
             val () =
-                if igt(total, g.body_h) then
+                if total > g.body_h then
                     ui_scroll_bar(
                         r,
                         arith_sub(arith_add(g.mx, g.dw), 15),

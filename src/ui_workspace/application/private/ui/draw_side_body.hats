@@ -81,7 +81,7 @@ fun mode_btn_width(f: !Font, r: !Rend): PxSumNat =
 fun menu_width(f: !Font, r: !Rend): PxSumNat = menu_compute_width(f, r)
 
 fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
-    if igt(s.btnw, 0) then
+    if s.btnw > 0 then
         ()
     else let
         val () = font_set_px(f, s.fontpx)
@@ -104,10 +104,10 @@ fun topbar_btn_x{i:nat | i <= 2}(idx: int(i)): PxNat =
 fun topbar_mode_btn_x(w: PxPos, modew: PxSumNat): TopbarX = arith_sub(w, arith_add(modew, 10))
 
 fun bar_hovered(s: &App_record, x: TopbarX, bw: PxSumNat): bool =
-    ige(s.hoverx, x)
-        andalso ilt(s.hoverx, arith_add(x, bw))
-        andalso ige(s.hovery, 0)
-        andalso ilt(s.hovery, s.tb_h)
+    s.hoverx >= x
+        andalso s.hoverx < arith_add(x, bw)
+        andalso s.hovery >= 0
+        andalso s.hovery < s.tb_h
 
 fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
     val bw = s.btnw
@@ -154,7 +154,7 @@ fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val () = ui_divider(r, 0, arith_sub(th, 1), w, Horizontal)
     val () = draw_topbar_side_buttons(f, r, s)
     val () =
-        if not(is_side_none(s.side)) andalso ige(s.sidew, 124) then
+        if not(is_side_none(s.side)) andalso s.sidew >= 124 then
             ui_divider(r, arith_sub(s.sidew, 1), 0, th, Vertical)
         else
             ui_divider(r, 118, 8, arith_sub(th, 16), Vertical)
@@ -335,12 +335,12 @@ fun choose_tabrow(
         draw_pane_strip(f, r, ts, s, st_l, s.strip_l, pane_of(s.focus, s.active, s.righti), ~1)
 
 fun draw_pane_scroll_hover(s: &App_record, ox: PxSumNat, pw: Px): bool =
-    ige(s.hoverx, arith_sub(arith_add(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
-        andalso ilt(s.hoverx, arith_add(ox, pw))
-        andalso ige(s.hovery, s.doc_top_y)
+    s.hoverx >= arith_sub(arith_add(ox, pw), UI_SCROLLBAR_HIT_WIDTH)
+        andalso s.hoverx < arith_add(ox, pw)
+        andalso s.hovery >= s.doc_top_y
 
 fun pane_hover_y(s: &App_record, ox: PxSumNat, pw: Px): PxSum =
-    if ige(s.hoverx, ox) andalso ilt(s.hoverx, arith_add(ox, pw)) then
+    if s.hoverx >= ox andalso s.hoverx < arith_add(ox, pw) then
         s.hovery
     else
         ~1
@@ -364,7 +364,7 @@ fun draw_editor_right_pane(
         val doc_ph = pane_body_h(h, doc_oy)
         val () = draw_pane_doc_title(f, r, s, ts, mid, rw, shown, doc_lh)
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
-        val r_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 1)
+        val r_drag = is_drag_doc_scroll(s.drag) andalso s.scroll_drag_pane = 1
         val r_hy = pane_hover_y(s, mid, rw)
         var rh: DocY = 0LL
         val ts_out = draw_focus_pane(
@@ -414,7 +414,7 @@ fun draw_editor_left_pane(
     val () = s.doc_vh := doc_ph
     val () = draw_pane_doc_title(f, r, s, ts2, ox, half, shown, doc_lh)
     val l_hov = draw_pane_scroll_hover(s, ox, half)
-    val l_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 0)
+    val l_drag = is_drag_doc_scroll(s.drag) andalso s.scroll_drag_pane = 0
     val l_hy = pane_hover_y(s, ox, half)
     var lh_total: DocY = 0LL
     val ts3 = draw_focus_pane(
@@ -445,7 +445,7 @@ end
 fun search_jump_match_len(s: &App_record): Nat = let
     val r = s.selected_search_row
 in
-    if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
+    if r >= 0 andalso r < s.hn andalso not(search_row_is_header(s.hmeta, r)) then let
         (* a row the table does not hold has no match: its words read as 0 *)
         val q = meta_words(s.hmeta, r)
         val length = q.w3
@@ -457,7 +457,7 @@ end
 
 fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
     val mlen =
-        if ige(s.jump_line, 0) then
+        if s.jump_line >= 0 then
             search_jump_match_len(s)
         else
             0
@@ -470,7 +470,7 @@ fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
         s.now
     )
     val () =
-        if ige(s.jump_line, 0) then (
+        if s.jump_line >= 0 then (
             s.flash_until_ns := s.now + UI_NAVIGATION_FLASH_NS;
             s.editor_focused := On;
             s.cursor_pane := (
@@ -507,7 +507,7 @@ fun draw_editor_panes(
     val () = app_sync_tab_hists(s, ts)
     val c_idx =
         if is_on(s.editor_focused) then (
-            if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
+            if is_on(s.split) andalso s.cursor_pane = 1 then
                 s.righti
             else
                 s.active

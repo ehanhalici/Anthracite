@@ -95,13 +95,13 @@ fun selftest_search_raw(pf: !Ingress | s: &App_record >> _): bool = let
     val rows = s.hn
     val generation = s.search_cursor
     val () = search_query_edit(pf | s, EditNone)
-    val stable = ieq(generation, s.search_cursor) andalso ieq(rows, s.hn)
+    val stable = generation = s.search_cursor andalso rows = s.hn
     val raw =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL
             andalso performance_value(PERF_AST_PARSES) = 0ULL
     val () = performance_enable(0)
 in
-    finished andalso ieq(rows, 3) andalso stable andalso raw
+    finished andalso rows = 3 andalso stable andalso raw
 end
 
 (* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000).
@@ -112,7 +112,7 @@ fun selftest_px{y:nat | y <= 1000} .<1000-y>. (
 ): [p:nat | p <= 1000] int(p) =
     if y >= 1000 then
         0
-    else if ieq(y, v) then
+    else if y = v then
         y
     else
         selftest_px(v, arith_add(y, 1))
@@ -142,14 +142,14 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
                 val caret_line = doc_line_of(doc, doc_caret(doc))
             in
                 scroll > 0LL
-                    andalso ieq(caret_line, line)
+                    andalso caret_line = line
                     andalso gap_is(doc_caret(doc), doc_line_start(doc, caret_line), col)
-                    andalso ieq(f_line, line)
+                    andalso f_line = line
                     andalso gap_is(fen, fst, 6)
             end
     val timed = search_flash_wait(ingress_now(pf | ), s.flash_until_ns) > 0
 in
-    jumped andalso ige(line, 60) andalso timed
+    jumped andalso line >= 60 andalso timed
 end
 
 fun selftest_search_group_click(pf: !Ingress | s: &App_record >> _): bool = let
@@ -157,7 +157,7 @@ fun selftest_search_group_click(pf: !Ingress | s: &App_record >> _): bool = let
         case+ search_result_row(s.hmeta, 0) of
         | ~Some_vt(hdr_hit) => hdr_hit.match_length
         | ~None_vt() => ~1
-    )
+    ): SearchRowAt
     val g = s.search_layout
     val old = s.tabs
     val () = s.tabs := TNil()
@@ -180,11 +180,11 @@ fun selftest_search_group_click(pf: !Ingress | s: &App_record >> _): bool = let
     val () = s.tabs := nav
     val () = tabs_free(empty)
     val nav_ok =
-        ieq(search_visible_count(s.hmeta, s.ixq), 3)
-            andalso ieq(s.jump_line, 0)
-            andalso ieq(s.selected_search_row, 0)
+        search_visible_count(s.hmeta, s.ixq) = 3
+            andalso s.jump_line = 0
+            andalso s.selected_search_row = 0
 in
-    ieq(hdr_cnt, 2) andalso ieq(hidden, 1) andalso ieq(visible, 3) andalso nav_ok
+    hdr_cnt = 2 andalso hidden = 1 andalso visible = 3 andalso nav_ok
 end
 
 fun selftest_search_expired(pf: !Ingress | state: App_record): @(App_record, bool) = let
@@ -201,7 +201,7 @@ fun selftest_search_expired(pf: !Ingress | state: App_record): @(App_record, boo
     val delay = app_idle_wait(pf | app)
     val+ ~APP(s) = app
 in
-    (s, pending andalso ieq(delay, 0))
+    (s, pending andalso delay = 0)
 end
 
 fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
@@ -216,16 +216,16 @@ fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val click = selftest_search_click(pf | state, f, r)
     val groups = selftest_search_group_click(pf | state)
     val vault = selftest_search_query(pf | state, SEARCH_SCOPE_VAULT, "iğne")
-    val vault_hit = ige(state.hn, 2)
+    val vault_hit = state.hn >= 2
     val cancelled = selftest_search_query(pf | state, SEARCH_SCOPE_DOCUMENT, "absent")
-    val empty = ieq(state.hn, 0)
+    val empty = state.hn = 0
     val (state, expired) = selftest_search_expired(pf | state)
     val () = font_free(f)
     val path = selftest_fixture_path(root, "search-jobs.md")
     val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val () = selftest_search_release(state)
-    val balanced = ieq(before, mem_live())
+    val balanced = before = mem_live()
     val ok =
         raw
             andalso native

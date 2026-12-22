@@ -6,21 +6,9 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): natLte(1) = let
     val colx = editor_colx(f, r, 0, 800, TEXT_COLUMNS_DEFAULT)
     val arr_x = arrow_pos_x(f, r, colx)
     val num_end = gutter_num_end_x(f, r, colx)
-    val ok1 =
-        if igt(aw, 0) andalso ilt(num_end, arr_x) then
-            1
-        else
-            0
-    val ok2 =
-        if sum_below(arr_x, aw, colx) andalso gap_at_least(arr_x, num_end, 6) then
-            1
-        else
-            0
-    val ok =
-        if native andalso ieq(ok1, 1) andalso ieq(ok2, 1) then
-            1
-        else
-            0
+    val ok1 = aw > 0 andalso num_end < arr_x
+    val ok2 = sum_below(arr_x, aw, colx) andalso gap_at_least(arr_x, num_end, 6)
+    val ok = if native andalso ok1 andalso ok2 then 1 else 0
     val () = font_free(f)
 in
     ok
@@ -119,7 +107,7 @@ end
 fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): natLte(1) = let
     val n = doc_node_count(doc)
 in
-    if n > 1 andalso anth_iand(ast_style(doc, 1), STYLE_ERROR) != 0 then
+    if n > 1 andalso anth_bit(ast_style(doc, 1), STYLE_ERROR) != 0 then
         1
     else
         0
@@ -141,7 +129,7 @@ fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): natLte(1) = let
     val () = font_free(f)
     val () = doc_free(doc)
 in
-    if native andalso ieq(rend_ok, 1) andalso ieq(err_ok, 1) then
+    if native andalso rend_ok = 1 andalso err_ok = 1 then
         1
     else
         0
@@ -272,10 +260,10 @@ fun selftest_tab_drag_split_reorder(): natLte(1) = let
     val g0 = g3.0
     val g1 = g3.1
     val g2 = g3.2
-    val p_ok = ieq(g0, 0) andalso ieq(g1, 1) andalso ieq(g2, 0)
+    val p_ok = g0 = 0 andalso g1 = 1 andalso g2 = 0
     val () = buf_free(tp)
 in
-    if ieq(l1, 2) andalso ieq(l2, 3) andalso p_ok then
+    if l1 = 2 andalso l2 = 3 andalso p_ok then
         1
     else
         0
@@ -300,11 +288,11 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): natLte(1) = let
     var t = buf_make(4)
     val ts0 = app_tabs_put(tabs_add(TNil(), doc, p, t))
     val ts1 = tabs_select_word_at(ts0, 0, 4)
-    val dbl_ok = ieq(tabs_anchor(ts1, 0), 2) andalso ieq(tabs_caret(ts1, 0), 7)
+    val dbl_ok = tabs_anchor(ts1, 0) = 2 andalso tabs_caret(ts1, 0) = 7
     val () = tabs_free(ts1)
     val () = font_free(f)
 in
-    if native andalso ieq(rend_ok, 1) andalso ieq(rend_raw_ok, 1) andalso dbl_ok then
+    if native andalso rend_ok = 1 andalso rend_raw_ok = 1 andalso dbl_ok then
         1
     else
         0
@@ -321,15 +309,15 @@ fun selftest_flow_checks(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val md_ok = selftest_md_and_dblclick(pf | r)
     val drag_ok = selftest_tab_drag_split_reorder()
 in
-    if ieq(rz_ok, 1)
-        andalso ieq(ext_ok, 1)
-        andalso ieq(pfx_ok, 1)
-        andalso ieq(ga_ok, 1)
-        andalso ieq(vw_ok, 1)
-        andalso ieq(err_ok, 1)
-        andalso ieq(math_ok, 1)
-        andalso ieq(md_ok, 1)
-        andalso ieq(drag_ok, 1)
+    if rz_ok = 1
+        andalso ext_ok = 1
+        andalso pfx_ok = 1
+        andalso ga_ok = 1
+        andalso vw_ok = 1
+        andalso err_ok = 1
+        andalso math_ok = 1
+        andalso md_ok = 1
+        andalso drag_ok = 1
     then
         1
     else
@@ -360,10 +348,10 @@ fun selftest_flow(
     val checks = selftest_flow_checks(pf | r, root)
     val flow_ok =
         if native
-            andalso ige(ii, 0)
-            andalso igt(ih, 8)
+            andalso ii >= 0
+            andalso ih > 8
             andalso height >= llint_add(llint_of_any_int(iy), llint_of_any_int(ih))
-            andalso ieq(checks, 1)
+            andalso checks = 1
         then
             1
         else
@@ -382,7 +370,7 @@ fun selftest_pane_search(): bool = let
     val last = last_three.2
     val () = buf_free(panes)
 in
-    ieq(first, 1) andalso ieq(last, 1)
+    first = 1 andalso last = 1
 end
 
 fun selftest_tabs(pf: !Ingress | d1: !Buf): natLte(1) = let
@@ -405,17 +393,12 @@ fun selftest_tabs(pf: !Ingress | d1: !Buf): natLte(1) = let
     val tsE = wiki_open(pf | tsD, 0, d1, kept)
     val () = closed_docs_free(kept)
     val nw2 = tabs_len(tsE)
-    val dedup_ok = (if ieq(nw2, 2) then 1 else 0)
+    val dedup_ok = nw2 = 2
     val () = tabs_free(tsE)
-    val sp_ok = if selftest_pane_search() then 1 else 0
+    val sp_ok = selftest_pane_search()
 in
     (
-        if ieq(n2, 2)
-            andalso ieq(n1, 1)
-            andalso ieq(nw, 2)
-            andalso ieq(dedup_ok, 1)
-            andalso ieq(sp_ok, 1)
-        then
+        if n2 = 2 andalso n1 = 1 andalso nw = 2 andalso dedup_ok andalso sp_ok then
             1
         else
             0
@@ -461,5 +444,5 @@ fun selftest_session_check_tree(): natLte(1) = let
     val () = buf_free(tree)
     val () = buf_free(open_dirs)
 in
-    (if ieq(c0, 0) andalso ieq(c1, 1) then 1 else 0)
+    (if c0 = 0 andalso c1 = 1 then 1 else 0)
 end

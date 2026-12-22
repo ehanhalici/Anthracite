@@ -170,7 +170,7 @@ fun vault_fit_rows{n,v,u:nat | n <= 8; v + n <= 8; u <= (8 - n) * VAULT_ROW_MAX}
 ): VaultFit =
     if left = 0 then
         @{rows = vi, used = used}
-    else if ige(vi, s.vcnt) then
+    else if vi >= s.vcnt then
         @{rows = vi, used = used}
     else let
         val hgt = arith_add(
@@ -178,7 +178,7 @@ fun vault_fit_rows{n,v,u:nat | n <= 8; v + n <= 8; u <= (8 - n) * VAULT_ROW_MAX}
             VAULT_DIALOG_ROW_GAP
         )
     in
-        if igt(arith_add(used, hgt), avail) andalso igt(vi, 0) then
+        if arith_add(used, hgt) > avail andalso vi > 0 then
             @{rows = vi, used = used}
         else
             vault_fit_rows(
@@ -202,7 +202,7 @@ fun vault_fit_visible(
     lh: PxNat,
     avail: PxSum
 ): VaultFit =
-    if igt(s.vcnt, 0) then
+    if s.vcnt > 0 then
         vault_fit_rows(VAULT_DIALOG_MAX_ROWS, f, r, s, list_w, lh, 0, 0, avail)
     else
         @{rows = 0, used = arith_add(lh, arith_mul(VAULT_DIALOG_ROW_PADDING, 2))}
@@ -390,7 +390,7 @@ fun draw_vault_path_lines
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val next = vault_path_next(plen, off, fit)
     in
-        if ieq(left, 1) then let
+        if left = 1 then let
             val () = ui_draw_fitted_buf(f, r, x, y, text_w, lh, 0, 0, Off, tmp, col_muted())
         in
             buf_free(tmp)
@@ -486,7 +486,7 @@ fun draw_vault_row(
     val w = vault_row_w(g)
     val y = arith_add(g.my, vault_row_top(f, r, s, g, vi))
     val h = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
-    val is_current = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.vault)), 0)
+    val is_current = cstr_same(buffer_c_string(pbuf), buffer_c_string(s.vault))
     val is_hover = in_rect(s.hoverx, s.hovery, x, y, w, h)
     val state = (
         if is_current then
@@ -520,7 +520,7 @@ fun draw_vault_rows{n,i:nat | i + n <= 8} .<n>. (
     end
 
 fun draw_vault_overflow(f: !Font, r: !Rend, g: VaultGeo): void =
-    if igt(g.overflow, 0) then let
+    if g.overflow > 0 then let
         var tb = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
         val () = buffer_append_string(tb, "+")
         val () = buffer_append_integer(tb, g.overflow)
@@ -545,7 +545,7 @@ fun draw_vault_list(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
     val ly = arith_add(g.my, arith_sub(g.rows_y, arith_add(g.lh, VAULT_DIALOG_LINE_GAP)))
     val () = vault_section_label(f, r, arith_add(g.mx, g.list_x), ly, "KASALAR")
 in
-    if ile(g.rows, 0) then
+    if g.rows <= 0 then
         draw_s(
             f,
             r,
@@ -562,7 +562,7 @@ in
 end
 
 fun draw_vault_close(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
-    if igt(buf_len(s.vault), 0) then let
+    if buf_len(s.vault) > 0 then let
         val cx = vault_close_x(g)
         val cy = vault_close_y(g)
         val cs = VAULT_DIALOG_CLOSE_SIZE
@@ -619,7 +619,7 @@ fun draw_vault_hint(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
         arith_add(g.mx, g.list_x),
         arith_add(g.my, g.hint_y),
         (
-            if igt(buf_len(s.vault), 0) then
+            if buf_len(s.vault) > 0 then
                 "Enter: aç    Esc: kapat"
             else
                 "Enter: aç"

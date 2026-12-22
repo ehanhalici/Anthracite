@@ -60,7 +60,7 @@ fun scrollbar_thumb{t:int | t <= DOC_PX_MAX + DOC_PX_MAX}(
 ): ScrollThumb(UI_PX_MAX) = let
     val vis = llint_of_int(t.vis)
 in
-    if ile(t.track_h, 0) then
+    if t.track_h <= 0 then
         @{off = 0, len = t.track_h}
     else if vis <= 0LL then
         @{off = 0, len = t.track_h}
@@ -121,10 +121,7 @@ fun doc_page(h: WindowY): [p:pos | p <= WINDOW_Y_MAX] llint(p) =
     if h > 1 then llint_of_int(h) else 1LL
 
 fun doc_pane_total_h(s: &App_record, pane: PaneIx): DocY =
-    if ieq(pane, 1) then
-        s.doc_h_right
-    else
-        s.doc_h_left
+    if pane = 1 then s.doc_h_right else s.doc_h_left
 
 fun doc_scroll_track(s: &App_record, pane: PaneIx, h: PxSumPos): DocTrack = let
     val track_h = max(1, arith_sub(h, s.doc_top_y))
@@ -143,7 +140,7 @@ fun begin_doc_scroll_drag_tabs(
     val idx = pane_tab_ix(s, pane)
     val track = doc_scroll_track(s, pane, h)
     val p = scrollbar_press(track, tabs_get_scroll(ts, idx), y)
-    val () = s.focus := toggle_of(ieq(pane, 1))
+    val () = s.focus := toggle_of(pane = 1)
     val () = s.drag := DragDocScroll
     val () = s.scroll_drag_pane := pane
     val () = s.scroll_drag_grab_y := p.grab
@@ -220,7 +217,7 @@ end
 
 fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: PaneIx, y: Px): void = let
     val idx = pane_tab_ix(s, pane)
-    val () = s.focus := toggle_of(ieq(pane, 1))
+    val () = s.focus := toggle_of(pane = 1)
     val () = s.drag := DragEditorPan
     val () = s.scroll_drag_pane := pane
     val () = s.pan_start_y := y
@@ -334,7 +331,7 @@ fun chip_look_tab_drag(): ChipLook =
 fun chip_width(f: !Font, r: !Rend, label: !Buf, look: ChipLook): PxSumNat = let
     val n = buf_len(label)
     val tw = (
-        if igt(n, 0) then
+        if n > 0 then
             font_width_buf(f, r, label, n)
         else
             look.empty_w
@@ -389,7 +386,7 @@ fun ui_draw_chip(
     val () = chip_box(r, x, y, w, h, look)
     val n = buf_len(label)
 in
-    if igt(n, 0) then
+    if n > 0 then
         (* why: the drawn width is not needed after painting *)
         seen_int(font_draw_buf(
             f,
@@ -412,7 +409,7 @@ fun draw_tab_tooltip_buf(
     bx: PxSum,
     tbuf: !Buf
 ): void =
-    if igt(buf_len(tbuf), 0) then
+    if buf_len(tbuf) > 0 then
         ui_draw_chip(
             f,
             r,
@@ -431,8 +428,8 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
         andalso no_modal_open(s)
-        andalso ige(s.hovery, 0)
-        andalso ilt(s.hovery, s.tb_h))
+        andalso s.hovery >= 0
+        andalso s.hovery < s.tb_h)
     then
         ()
     else let
@@ -478,7 +475,7 @@ fun draw_file_drag_name(s: &App_record, row: MetaRow, pbuf: !Buf, nbuf: &Buf >> 
 fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val row = s.dragi
 in
-    if ige(row, 0) andalso ilt(row, s.tn) then let
+    if row >= 0 andalso row < s.tn then let
         var pbuf = buf_make(128);
         var nbuf = buf_make(64)
         val () = row_path(s.tree, s.tmeta, row, pbuf)
@@ -493,7 +490,7 @@ end
 
 fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: PxPos): void = let
     val row = tree_source_at_y(s, s.hovery)
-    val valid = ige(row, 0) andalso ilt(row, s.tn) andalso ine(row, s.dragi)
+    val valid = row >= 0 andalso row < s.tn andalso row <> s.dragi
     val top_y = tree_top_y_of(s)
 in
     if valid andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes) then let
@@ -512,7 +509,7 @@ in
             else
                 ()
         end
-    end else if not(valid) andalso ige(s.hovery, s.tb_h) then
+    end else if not(valid) andalso s.hovery >= s.tb_h then
         ui_draw_border(
             r,
             4,
@@ -533,10 +530,10 @@ fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPo
         val th = s.tb_h
         val eh = arith_sub(h, th)
     in
-        if ilt(s.hoverx, sidew) then
+        if s.hoverx < sidew then
             draw_file_drag_sidebar_target(r, s, h)
         else if is_on(s.split) then (
-            if ige(s.hoverx, mid) then
+            if s.hoverx >= mid then
                 draw_drop_target(f, r, mid, th, arith_sub(w, mid), eh, "Sag Bolmede Ac")
             else
                 draw_drop_target(f, r, sidew, th, arith_sub(mid, sidew), eh, "Sol Bolmede Ac")

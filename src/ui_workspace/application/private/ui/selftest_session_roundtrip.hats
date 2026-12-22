@@ -3,12 +3,12 @@ staload "data_font/text/font_text_draw.sats"
 fun prefs_fields_ok(s: !Session): bool =
     case+ s of
     | SessionOf(px, dpx, vm, sp, so, sw, act, ri, ts, od) =>
-        ieq(px, 21) andalso ieq(dpx, 44) andalso ieq(sw, 310)
+        px = 21 andalso dpx = 44 andalso sw = 310
 
 (* Every choice, each away from its default: the top of its range, or the bottom when the
    default is the top. *)
 fun test_choice(o: Opt): OptValue =
-    if ieq(opt_default(o), opt_max(o)) then
+    if opt_default(o) = opt_max(o) then
         opt_min(o)
     else
         opt_max(o)
@@ -28,7 +28,7 @@ fun choices_kept{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (i: int(k), run: RunPre
     else let
         val o = opt_at(i)
     in
-        if ieq(opt_get(run, o), test_choice(o)) then
+        if opt_get(run, o) = test_choice(o) then
             choices_kept(i + 1, run)
         else
             false
@@ -43,7 +43,7 @@ fun selftest_prefs_roundtrip(pf: !Ingress | ): natLte(1) = let
     val @(_, run) = config_load_choices(pf | )
     val ok =
         prefs_fields_ok(s)
-            andalso ieq(tree_sort_code(sort), tree_sort_code(SortModifiedNew))
+            andalso tree_sort_code(sort) = tree_sort_code(SortModifiedNew)
             andalso choices_kept(0, run)
     val () = session_free(s)
 in
@@ -119,30 +119,29 @@ fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
     | STabsCons(p, sc, pn, rest) =>
         case+ rest of
         | STabsNil() => false
-        | STabsCons(p2, sc2, pn2, rest2) =>
-            ieq(tab_pane_code(pn), 0) andalso ieq(tab_pane_code(pn2), 1)
+        | STabsCons(p2, sc2, pn2, rest2) => tab_pane_code(pn) = 0 andalso tab_pane_code(pn2) = 1
 
 fun session_fields_ok(s: !Session): bool =
     case+ s of
     | SessionOf(px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
             val act_ok = (
                 case+ act of
-                  Some_vt(i) => ieq(i, 0)
+                  Some_vt(i) => (i = 0)
                 | None_vt() => false
             ): bool
             val ri_ok = (
                 case+ ri of
-                  Some_vt(i) => ieq(i, 1)
+                  Some_vt(i) => (i = 1)
                 | None_vt() => false
             ): bool
             val panes_ok = second_pane_right(ts)
         in
-            ieq(px, 22)
-                andalso ieq(dpx, 64)
+            px = 22
+                andalso dpx = 64
                 andalso sp
                 andalso so
-                andalso ieq(sw, 260)
-                andalso igt(buf_len(od), 0)
+                andalso sw = 260
+                andalso buf_len(od) > 0
                 andalso act_ok
                 andalso ri_ok
                 andalso panes_ok
@@ -204,11 +203,11 @@ fun selftest_files(pf: !Ingress | root: string): natLte(1) = let
     val () = buf_free(dstp)
 in
     (
-        if ieq(wrote, 1)
-            andalso ieq(move_ok, 1)
-            andalso ieq(tree_ok, 1)
-            andalso ieq(sess_ok, 1)
-            andalso ieq(prefs_ok, 1)
+        if wrote = 1
+            andalso move_ok = 1
+            andalso tree_ok = 1
+            andalso sess_ok = 1
+            andalso prefs_ok = 1
         then
             1
         else
@@ -307,15 +306,14 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = le
     val cw_least = editor_colw(fnt, r, 0, 1400, TEXT_COLUMNS_MIN_VALUE)
     val cw_most = editor_colw(fnt, r, 0, 4000, TEXT_COLUMNS_MAX_VALUE)
     val col_ok =
-        igt(cw_wide, 300)
-            andalso ile(cw_wide, 1200)
-            andalso ilt(cw_narrow, cw_wide)
-            andalso igt(cw_narrow, 200)
-            andalso ilt(cw_least, cw_wide)
-            andalso igt(cw_most, cw_wide)
+        cw_wide > 300
+            andalso cw_wide <= 1200
+            andalso cw_narrow < cw_wide
+            andalso cw_narrow > 200
+            andalso cw_least < cw_wide
+            andalso cw_most > cw_wide
     val ok =
-        if igt(bx, 0) andalso igt(thumb.len, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok
-        then
+        if bx > 0 andalso thumb.len > 0 andalso UI_TAB_FIXED_WIDTH > 0 andalso col_ok then
             1
         else
             0
@@ -424,10 +422,10 @@ fun chk_var_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
             else
                 UI_MENU_PAD_R
         ): PxNat
-        val fits = ile(arith_add(UI_MENU_PAD_L, arith_add(tw, pr)), mw)
+        val fits = arith_add(UI_MENU_PAD_L, arith_add(tw, pr)) <= mw
         val ry = arith_add(40, menu_var_row_y(mv, i))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
-        val hit_ok = ieq(menu_hit_root(mv, 40, 40, mw, 50, mid_y), i)
+        val hit_ok = menu_hit_root(mv, 40, 40, mw, 50, mid_y) = i
     in
         if fits andalso hit_ok then
             chk_var_rows_m(rem - 1, fnt, r, mv, mw, i + 1)
@@ -455,10 +453,10 @@ fun chk_sub_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
     else let
         val lbl = menu_sub_label(sub, i)
         val tw = label_px(fnt, r, lbl)
-        val fits = ile(arith_add(UI_MENU_PAD_L, arith_add(tw, UI_MENU_PAD_R)), sw)
+        val fits = arith_add(UI_MENU_PAD_L, arith_add(tw, UI_MENU_PAD_R)) <= sw
         val ry = arith_add(100, menu_sub_row_y(sub, i))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
-        val hit_ok = ieq(menu_hit_sub(sub, 100, 100, sw, 110, mid_y), i)
+        val hit_ok = menu_hit_sub(sub, 100, 100, sw, 110, mid_y) = i
     in
         if fits andalso hit_ok then
             chk_sub_rows_m(rem - 1, fnt, r, sub, sw, i + 1)
@@ -483,15 +481,15 @@ fun chk_sub_vp_one(
     var sw: PxSumNat = 0
     val () = menu_sub_pos(MenuVarEditText, sub, mx, my, mw, sw_meas, w, h, sx, sy, sw)
     val w_ok =
-        if ile(sw_meas, arith_sub(w, 8)) then
-            ige(sw, sw_meas)
+        if sw_meas <= arith_sub(w, 8) then
+            sw >= sw_meas
         else
-            ile(sw, arith_sub(w, 8))
+            sw <= arith_sub(w, 8)
 in
-    ige(sx, 4)
-        andalso ile(arith_add(sx, sw), arith_sub(w, 4))
-        andalso ige(sy, 4)
-        andalso ile(arith_add(sy, sh), arith_sub(h, 4))
+    sx >= 4
+        andalso arith_add(sx, sw) <= arith_sub(w, 4)
+        andalso sy >= 4
+        andalso arith_add(sy, sh) <= arith_sub(h, 4)
         andalso w_ok
 end
 
@@ -507,13 +505,14 @@ end
 
 fun chk_fit_sized(fnt: !Font, r: !Rend, s: string, slen: Sz, max_w: UiLen): bool = let
     val fit_n = ui_fit_str_bytes(fnt, r, c_str_ptr(s), slen, max_w)
-    val fw =
-        if igt(fit_n, 0) then
+    val fw = (
+        if fit_n > 0 then
             font_width(fnt, r, c_str_ptr(s), fit_n)
         else
             0
+    ): PxNat
 in
-    ige(fit_n, 0) andalso ile(fit_n, slen) andalso ile(fw, max_w)
+    fit_n >= 0 andalso fit_n <= slen andalso fw <= max_w
 end
 
 (* A string too long to be a size (os/cstr.sats) fails the check. *)
@@ -544,11 +543,11 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
         val fit_ok =
             case+ strlen_of(title) of
             | ~StrlenFits(tlen) =>
-                if igt(text_w, ell_w) then let
+                if text_w > ell_w then let
                     val fit_n =
                         ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, arith_sub(text_w, ell_w))
                     val fw =
-                        if igt(fit_n, 0) then
+                        if fit_n > 0 then
                             font_width(fnt, r, c_str_ptr(title), fit_n)
                         else
                             0
@@ -575,7 +574,7 @@ fun chk_span_proof_one{bw,pl,pr:nat | bw <= PX_MAX}(
     prval SpanFits() = pf_span
     val dx = ui_align_in_span_of(cw, cw, On)
 in
-    ige(off, 0) andalso ige(cw, 0) andalso sum_at_most(off, cw, bw) andalso ieq(dx, 0)
+    off >= 0 andalso cw >= 0 andalso sum_at_most(off, cw, bw) andalso dx = 0
 end
 
 fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: FontPx): bool = let
@@ -594,8 +593,8 @@ fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: FontPx): bool = let
     val m1 = "Düzenle"
     val m2 = "Okuma"
     val mode_ok =
-        ile(arith_add(28, arith_add(label_px(fnt, r, m1), 8)), mw)
-            andalso ile(arith_add(28, arith_add(label_px(fnt, r, m2), 8)), mw)
+        arith_add(28, arith_add(label_px(fnt, r, m1), 8)) <= mw
+            andalso arith_add(28, arith_add(label_px(fnt, r, m2), 8)) <= mw
     val fit_ok =
         chk_fit_str_all_w(fnt, r, "Madde işaretli liste")
             andalso chk_fit_str_all_w(fnt, r, "[x] İşaretli liste")
@@ -644,38 +643,30 @@ end
 implement app_selftest(pf | r, root) = let
     var d1 = buf_make(32)
     val () = buffer_append_string(d1, root)
-    val search_ok =
-        if ieq(selftest_search(pf | d1), 1) andalso ieq(selftest_search_ui(pf | r, root), 1) then
-            1
-        else
-            0
+    val search_ok = selftest_search(pf | d1) = 1 andalso selftest_search_ui(pf | r, root) = 1
     val @(flow_ok, ih, doc, cache, vault, scratch) = selftest_flow(pf | r, root)
     val lp_ok = selftest_live_preview_heading(pf | r)
     val chrome_ok = selftest_tabs(pf | d1)
     val contain_ok = selftest_ui_containment(pf | r)
     val files_ok =
-        if ieq(selftest_files(pf | root), 1)
+        selftest_files(pf | root) = 1
             andalso editor_fsm_selftest()
-            andalso ieq(selftest_embed_navigation(pf | root), 1)
-            andalso ieq(selftest_invalid_note(pf | root), 1)
-            andalso ieq(selftest_sidebar_scroll(pf | r, root), 1)
-            andalso ieq(selftest_name_tip(pf | r, root), 1)
-            andalso ieq(selftest_link_peek(pf | r, root), 1)
-            andalso ieq(selftest_reading_click(pf | r, root), 1)
-            andalso ieq(selftest_dialog_fit(pf | r, root), 1)
-            andalso ieq(selftest_answer_hold(pf | r, root), 1)
-        then
-            1
-        else
-            0
+            andalso selftest_embed_navigation(pf | root) = 1
+            andalso selftest_invalid_note(pf | root) = 1
+            andalso selftest_sidebar_scroll(pf | r, root) = 1
+            andalso selftest_name_tip(pf | r, root) = 1
+            andalso selftest_link_peek(pf | r, root) = 1
+            andalso selftest_reading_click(pf | r, root) = 1
+            andalso selftest_dialog_fit(pf | r, root) = 1
+            andalso selftest_answer_hold(pf | r, root) = 1
     val nav_ok = selftest_draw(pf | r, doc, cache, vault, scratch)
     val () = buf_free(d1)
 in
     selftest_report(
-        toggle_of(ieq(search_ok, 1)),
-        toggle_of(ieq(flow_ok, 1) andalso ieq(lp_ok, 1)),
+        toggle_of(search_ok),
+        toggle_of(flow_ok = 1 andalso lp_ok = 1),
         ih,
-        toggle_of(ieq(chrome_ok, 1) andalso ieq(contain_ok, 1) andalso ieq(nav_ok, 1)),
-        toggle_of(ieq(files_ok, 1))
+        toggle_of(chrome_ok = 1 andalso contain_ok = 1 andalso nav_ok = 1),
+        toggle_of(files_ok)
     )
 end

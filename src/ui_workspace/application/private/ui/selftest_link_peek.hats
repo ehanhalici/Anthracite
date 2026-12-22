@@ -15,7 +15,7 @@ fun selftest_peek_note(pf: !Ingress | root: string, name: string, body: !Buf): v
     val path = selftest_fixture_path(root, name)
     val written = app_write_text(pf | path, body)
     val () =
-        if ieq(written, 1) then
+        if written = 1 then
             ()
         else
             println!("event=selftest_fixture status=failed reason=write_failed")
@@ -97,7 +97,7 @@ end
 fun selftest_peek_row{y:nat | y <= 700} .<700-y>. (s: &App_record, y: int(y)): Px =
     if y >= 700 then
         0
-    else if ige(y, s.doc_top_y) then
+    else if y >= s.doc_top_y then
         arith_add(y, 8)
     else
         selftest_peek_row(s, arith_add(y, 1))
@@ -115,8 +115,7 @@ fun selftest_peek_scan{x:nat | x <= 1000} .<1000-x>. (
         None_vt()
     else let
         val @(tab, spot) = link_peek_find(f, r, s, PEEK_TEST_W, x, y)
-        val hit =
-            link_spot_is_note(spot) andalso ieq(c_strcmp(buffer_c_string(s.peek_rel), want), 0)
+        val hit = link_spot_is_note(spot) andalso cstr_same(buffer_c_string(s.peek_rel), want)
     in
         if hit then
             Some_vt(x)
@@ -207,10 +206,10 @@ fun selftest_peek_size(f: !Font, r: !Rend, a: !App): @(bool, bool, bool) =
             val column = editor_colw(f, r, 0, 100000, PEEK_TEST_COLUMNS)
             val () = font_set_px(f, s.fontpx)
             val box = s.peek.box
-            val below = ige(box.y, s.peek.at_y)
+            val below = box.y >= s.peek.at_y
             val laid = link_peek_laid_width(s.peek_note)
-            val wraps = ieq(laid, column) andalso ieq(arith_sub(box.w, column), arith_add(lh, 16))
-            val rows = ieq(box.h, arith_add(arith_mul(PEEK_TEST_LINES, row), 16))
+            val wraps = laid = column andalso arith_sub(box.w, column) = arith_add(lh, 16)
+            val rows = box.h = arith_add(arith_mul(PEEK_TEST_LINES, row), 16)
             val () = println!(
                 "event=link_peek_size column=",
                 column,
@@ -310,10 +309,10 @@ in
         andalso many
         andalso more
         andalso lifted
-        andalso ieq(one, step)
-        andalso igt(far, step)
-        andalso ieq(held, far)
-        andalso ieq(arith_sub(far, back), step)
+        andalso one = step
+        andalso far > step
+        andalso held = far
+        andalso arith_sub(far, back) = step
         andalso open
 end
 
@@ -358,7 +357,7 @@ fun selftest_peek_leave(pf: !Ingress | a: !App, f: !Font, r: !Rend): @(bool, boo
                 val closed =
                     not(peek_is_open(s.peek))
                         andalso not(peek_is_waiting(s.peek))
-                        andalso ieq(link_peek_laid_width(s.peek_note), 0)
+                        andalso link_peek_laid_width(s.peek_note) = 0
                 prval () = fold@(a)
             in
                 closed
@@ -524,7 +523,7 @@ fun selftest_peek_copy_key(pf: !Ingress | a: !App, f: !Font): PeekTake =
 fun selftest_peek_clip_is(a: !App, want: string): bool =
     case+ a of
     | @APP(s) => let
-            val same = ieq(c_strcmp(buffer_c_string(s.clip), want), 0)
+            val same = cstr_same(buffer_c_string(s.clip), want)
             val () = println!("event=link_peek_copy clip=", buffer_c_string(s.clip), " want=", want)
             prval () = fold@(a)
         in
@@ -982,14 +981,14 @@ fun peek_shows_image(v: PeekSeen): bool =
     | PeekShowsOther() => false
 
 (* The box is as high as the layout: nothing is left empty below it. *)
-fun peek_seen_fits(v: PeekSeen): bool = ieq(arith_sub(v.h, 16), v.laid)
+fun peek_seen_fits(v: PeekSeen): bool = arith_sub(v.h, 16) = v.laid
 
 (* The box of the rows chosen: lines rows and its padding. *)
 fun peek_seen_rows(v: PeekSeen, lines: PeekLines, lh: PxNat): bool = let
     val (pf | rows) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(lines, lh)
     prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pf)
 in
-    ieq(v.h, arith_add(rows, 16))
+    v.h = arith_add(rows, 16)
 end
 
 (* The document's line height: the rows the reading view lays the note out in. *)
@@ -1059,8 +1058,8 @@ fun peek_img_short_ok(v: PeekSeen, lh: PxNat): bool = let
     val text = arith_add(PEEK_IMAGE_H, arith_mul(PEEK_SHORT_LINES, lh))
 in
     peek_shows_note(v)
-        andalso ieq(v.image, PEEK_IMAGE_H)
-        andalso ieq(v.laid, text)
+        andalso v.image = PEEK_IMAGE_H
+        andalso v.laid = text
         andalso peek_seen_fits(v)
 end
 
@@ -1076,7 +1075,7 @@ fun selftest_peek_img_lines(pf: !Ingress | a: !App, f: !Font, r: !Rend, lh: PxNa
         val back = selftest_peek_seen(a, "lines10_again")
         val () = app_link_peek_dismiss(a)
     in
-        ieq(ten.image, PEEK_IMAGE_H)
+        ten.image = PEEK_IMAGE_H
             andalso peek_seen_rows(ten, PEEK_TEST_LINES, lh)
             andalso peek_seen_rows(twenty, 20, lh)
             andalso peek_seen_rows(back, PEEK_TEST_LINES, lh)
@@ -1087,10 +1086,10 @@ fun selftest_peek_img_lines(pf: !Ingress | a: !App, f: !Font, r: !Rend, lh: PxNa
    note's, column), scaled down keeping its aspect (600 x 100 is less than 100 high there). *)
 fun peek_img_wide_ok(v: PeekSeen, column: PxNat): bool =
     peek_shows_image(v)
-        andalso ieq(v.w, column)
-        andalso igt(v.image, 0)
-        andalso ilt(v.image, 100)
-        andalso ieq(v.laid, v.image)
+        andalso v.w = column
+        andalso v.image > 0
+        andalso v.image < 100
+        andalso v.laid = v.image
         andalso peek_seen_fits(v)
 
 (* A link to an image higher than the box may be: shown narrower, at most as high as the box
@@ -1100,9 +1099,9 @@ fun peek_img_tall_ok(v: PeekSeen, column: PxNat, lh: PxNat): bool = let
     prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pm)
 in
     peek_shows_image(v)
-        andalso ilt(v.w, column)
-        andalso ile(v.image, most)
-        andalso igt(v.image, arith_ndiv(most, 2))
+        andalso v.w < column
+        andalso v.image <= most
+        andalso v.image > arith_ndiv(most, 2)
         andalso peek_seen_fits(v)
 end
 
@@ -1114,9 +1113,9 @@ fun peek_img_in_note_ok(v: PeekSeen, lh: PxNat): bool = let
     prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pm)
 in
     peek_shows_note(v)
-        andalso ile(v.image, most)
-        andalso igt(v.image, arith_ndiv(most, 2))
-        andalso ile(v.laid, most)
+        andalso v.image <= most
+        andalso v.image > arith_ndiv(most, 2)
+        andalso v.laid <= most
         andalso peek_seen_fits(v)
 end
 
@@ -1284,7 +1283,7 @@ fun peek_line_wraps{nD1,tD1:nat}(
         column
     )
 in
-    igt(bottom, top) andalso ile(widest, column)
+    bottom > top andalso widest <= column
 end
 
 typedef PeekWrapSeen = @{
@@ -1337,10 +1336,10 @@ fun selftest_peek_column(f: !Font, r: !Rend, a: !App, laid: Nat): bool =
             val () = font_set_px(f, s.doc_fontpx)
             val column = editor_colw(f, r, 0, 100000, 50)
             val () = font_set_px(f, s.fontpx)
-            val chosen = ieq(s.run.peek_columns, PEEK_COLUMNS_DEFAULT)
+            val chosen = s.run.peek_columns = PEEK_COLUMNS_DEFAULT
             prval () = fold@(a)
         in
-            chosen andalso ieq(column, laid)
+            chosen andalso column = laid
         end
 
 fun selftest_peek_wrap_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
@@ -1350,7 +1349,7 @@ fun selftest_peek_wrap_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = l
     val column = selftest_peek_column(f, r, a, seen.laid)
     val () = app_link_peek_dismiss(a)
     (* 600 x 100 at a column narrower than 600: less than 100 high *)
-    val image = igt(seen.image, 9) andalso ilt(seen.image, 100)
+    val image = seen.image > 9 andalso seen.image < 100
     val () = println!(
         "event=link_peek_wrap opened=",
         opened,
@@ -1462,7 +1461,7 @@ fun peek_rows_apart{nD1,tD1:nat}{k,n:nat | k <= n; n <= DOC_LINE_MAX} .<n-k>. (
         val bottom = peek_row_bottom(f, d, peek_line_break(next), row, 0LL, scratch)
         val top = visual_offset_point(f, d, next, 0, 0, 0LL, scratch)
     in
-        if igt(bottom, top.y) then let
+        if bottom > top.y then let
             val () = println!(
                 "event=link_peek_rows status=overlap line=",
                 k,
@@ -1552,7 +1551,7 @@ fun peek_rows_seen(f: !Font, a: !App, tag: string): PeekRowsSeen =
 (* The last row of text is in the box: it ends inside the layout, below the box's top and above
    its bottom. *)
 fun peek_rows_last_shown(v: PeekRowsSeen): bool =
-    ile(v.last, v.height) andalso igt(v.shown, 0) andalso ile(v.shown, v.inner)
+    v.last <= v.height andalso v.shown > 0 andalso v.shown <= v.inner
 
 (* The short note: its box holds all of it (no scroll), its wrapped last line inside. *)
 fun selftest_peek_rows_short(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
@@ -1560,10 +1559,7 @@ fun selftest_peek_rows_short(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
         val v = peek_rows_seen(f, a, "short")
         val () = app_link_peek_dismiss(a)
     in
-        v.apart
-            andalso ieq(v.scroll, 0)
-            andalso ige(v.inner, v.height)
-            andalso peek_rows_last_shown(v)
+        v.apart andalso v.scroll = 0 andalso v.inner >= v.height andalso peek_rows_last_shown(v)
     end else
         false
 
@@ -1576,7 +1572,7 @@ fun selftest_peek_rows_long(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
         val v = peek_rows_seen(f, a, "long")
         val () = app_link_peek_dismiss(a)
     in
-        used andalso v.apart andalso igt(v.scroll, 0) andalso peek_rows_last_shown(v)
+        used andalso v.apart andalso v.scroll > 0 andalso peek_rows_last_shown(v)
     end else
         false
 

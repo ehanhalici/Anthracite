@@ -14,7 +14,7 @@ fun mode_btn_left(w: PxPos, modew: PxSumNat): [x:int | ~PX_SUM_MAX - 10 <= x; x 
 typedef TabCount = natLte(TABS_MAX)
 
 fun strip_left(s: &App_record, mid: StripMid, pane: PaneIx): TabStripX =
-    if is_on(s.split) andalso ieq(pane, 1) then
+    if is_on(s.split) andalso pane = 1 then
         arith_add(mid, 4)
     else
         topbar_tabs_x0(s)
@@ -22,7 +22,7 @@ fun strip_left(s: &App_record, mid: StripMid, pane: PaneIx): TabStripX =
 fun strip_avail(s: &App_record, w: PxPos, mid: StripMid, x: TabStripX, pane: PaneIx): TabAvail = let
     val bx = mode_btn_left(w, s.modew)
 in
-    if is_on(s.split) andalso ieq(pane, 1) then
+    if is_on(s.split) andalso pane = 1 then
         max(40, arith_sub(arith_sub(bx, 6), x))
     else if is_on(s.split) then
         max(40, arith_sub(arith_sub(mid, 4), x))
@@ -47,13 +47,8 @@ fun pane_place_in{c,l:nat | l <= c}{t,i,a:nat | i <= t; a <= i} .<t-i>. (
     if i >= t then
         @(acc, place)
     else let
-        val here = (
-            if i < l then
-                ieq(bufn_get(tp, i), pane)
-            else
-                ieq(pane, 0)
-        ): bool
-        val place2 = (if here andalso ieq(i, act) then acc else place): [p:int | p >= ~1] int(p)
+        val here = (if i < l then bufn_get(tp, i) = pane else pane = 0): bool
+        val place2 = (if here andalso i = act then acc else place): [p:int | p >= ~1] int(p)
         val next = arith_sub(t, arith_sub(arith_sub(t, i), 1))
     in
         if here then
@@ -98,7 +93,7 @@ fun pane_strip(
     val avail = strip_avail(s, w, mid, x, pane)
 in
     if is_on(s.split) then let
-        val act = (if ieq(pane, 1) then s.righti else s.active): TabIx
+        val act = (if pane = 1 then s.righti else s.active): TabIx
         val @(count, place) = pane_place(s.tab_pane, total, pane, act)
     in
         @(@{x = x, avail = avail, count = count}, place)
@@ -111,13 +106,13 @@ in
 end
 
 fun strip_memo(s: &App_record, pane: PaneIx): TabStripMemo =
-    if is_on(s.split) andalso ieq(pane, 1) then
+    if is_on(s.split) andalso pane = 1 then
         s.strip_r
     else
         s.strip_l
 
 fun strip_memo_put(s: &App_record >> _, pane: PaneIx, m: TabStripMemo): void =
-    if is_on(s.split) andalso ieq(pane, 1) then
+    if is_on(s.split) andalso pane = 1 then
         s.strip_r := m
     else
         s.strip_l := m
@@ -145,10 +140,7 @@ end
 
 (* The pane whose strip is under x: the right one right of the divider of split panes. *)
 fun strip_pane_at(s: &App_record, mid: StripMid, x: Px): PaneIx =
-    if is_on(s.split) andalso ige(x, mid) then
-        1
-    else
-        0
+    if is_on(s.split) andalso x >= mid then 1 else 0
 
 fun strip_scroll_step(s: &App_record >> _, pane: PaneIx, st: TabStrip, dir: TabStep): void = let
     var m = strip_memo(s, pane)

@@ -165,9 +165,9 @@ fun down_zone(s: &App_record, button: Btn, x: Px, y: Px, sidew: PxNat): DownZone
         DownMenu
     else if side_split_hit(s, button, x, y) then
         DownResize
-    else if ilt(y, s.tb_h) then
+    else if y < s.tb_h then
         DownTopbar
-    else if igt(sidew, 0) andalso ilt(x, sidew) then
+    else if sidew > 0 andalso x < sidew then
         DownSidebar
     else
         DownEditor
@@ -232,10 +232,10 @@ fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: Down
 fun click_on_rename_row(s: &App_record, x: Px, y: DragPos): bool =
     is_prompt_rename(s.prompt)
         andalso is_side_files(s.side)
-        andalso ilt(x, s.sidew)
-        andalso ige(y, tree_top_y_of(s))
-        andalso ige(s.sel, 0)
-        andalso ieq(tree_source_at_y(s, y), s.sel)
+        andalso x < s.sidew
+        andalso y >= tree_top_y_of(s)
+        andalso s.sel >= 0
+        andalso tree_source_at_y(s, y) = s.sel
 
 (* A press with no dialog open: the window size is kept, an embed's selection ends, the hit is
    read (press_hit); a left press on the rename field's own row leaves the field as it is, any

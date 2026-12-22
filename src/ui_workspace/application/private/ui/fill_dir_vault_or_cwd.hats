@@ -1,7 +1,7 @@
 fun fill_dir_vault_or_cwd(pf: !Ingress | dir: &Buf >> _, vault: !Buf): void = let
     val n = buf_len(vault)
 in
-    if igt(n, 0) then
+    if n > 0 then
         buffer_append_range_of(dir, vault, 0, n)
     else
         fill_dir_cwd(pf | dir)
@@ -14,11 +14,11 @@ fun fill_dir(
     use_dir: Toggle,
     sel: TreeSource
 ): void =
-    if is_on(use_dir) andalso igt(buf_len(cur), 0) then let
+    if is_on(use_dir) andalso buf_len(cur) > 0 then let
         val n = buf_len(cur)
     in
         buffer_append_range_of(dir, cur, 0, n)
-    end else if ige(sel, 0) andalso igt(buf_len(cur), 0) then
+    end else if sel >= 0 andalso buf_len(cur) > 0 then
         fill_dir_from_dirname(dir, cur, vault)
     else
         fill_dir_vault_or_cwd(pf | dir, vault)
@@ -38,7 +38,7 @@ fun drop_if(pf: !Ingress | ts: Tabs, ti: TabIx, go: Toggle, kept: &ClosedDocs >>
 fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
     if not(is_on(close)) then
         ts
-    else if ieq(tabs_len(ts), 0) then
+    else if tabs_len(ts) = 0 then
         new_empty_tab(ts)
     else
         ts
@@ -77,7 +77,7 @@ fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =
             buffer_preserve(dst)
         end
     | ~FileBytes(b) =>
-        if igt(buf_len(b), 0) then let
+        if buf_len(b) > 0 then let
             val old = dst
             val () = dst := b
         in
@@ -96,7 +96,7 @@ fun fill_node_path{nD1,tD1:nat}(
 ): void = let
     var rel = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
     var full = buf_make(FILL_NODE_PATH_FULL_INITIAL_BYTES)
-    val () = take_if(doc, ni, rel, toggle_of(ige(ni, 0)))
+    val () = take_if(doc, ni, rel, toggle_of(ni >= 0))
     val () = render_resolve(pf | vault, rel, full)
     val () = with_md(full, dst)
     val () = buf_free(rel)
@@ -128,7 +128,7 @@ fun copy_node_file_walk{n,i:nat | n + i <= TABS_MAX} .<n>. (
     case+ ts of
     | TNil() => buffer_preserve(clip)
     | TCons(doc, _, _, _, rest) =>
-        if ieq(i, idx) then
+        if i = idx then
             copy_node_here(pf | doc, ni, vault, clip)
         else
             copy_node_file_walk(pf | rest, idx, ni, vault, clip, i + 1)
@@ -184,7 +184,7 @@ fun erase_node(doc: &Doc >> Doc, ni: TabIx): void =
     | ~None_vt() => touch_here(doc)
 
 fun erase_or_touch(doc: &Doc >> Doc, idx: TabIx, ni: TabIx): void =
-    if ieq(idx, 0) then
+    if idx = 0 then
         erase_node(doc, ni)
     else
         touch_here(doc)
@@ -236,8 +236,7 @@ fun strip_into_run{k,n:nat | k <= n} .<k>. (
         if c < 0 then
             buffer_preserve(dst)
         else let
-            val drop =
-                ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
+            val drop = c = 42 orelse c = 61 orelse c = 91 orelse c = 93 orelse c = 96
             val () = push_if(dst, toggle_of(not(drop)), c)
         in
             strip_into_run(arith_sub(left, 1), src, dst, n)

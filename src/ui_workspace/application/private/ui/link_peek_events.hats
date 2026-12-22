@@ -44,7 +44,7 @@ end
 
 (* A press at the offset of the press before it, within its double-click time. *)
 fun peek_double(s: &App_record, at: Nat): bool =
-    click_in_time(s.peek.click_ns, s.now, s.run.double_click_ms) andalso ieq(at, s.peek.click_at)
+    click_in_time(s.peek.click_ns, s.now, s.run.double_click_ms) andalso at = s.peek.click_at
 
 fun peek_press_how(b: Pointer): PeekSelect =
     if b.mods.shift then
@@ -88,9 +88,9 @@ end
 
 (* A drag past the box's top or bottom scrolls the note a wheel step toward it. *)
 fun peek_drag_scroll(s: &App_record >> _, y: Px): void =
-    if ilt(y, s.peek.box.y) then
+    if y < s.peek.box.y then
         link_peek_scroll(s.peek_note, PeekWayUp, s.run.wheel_px)
-    else if ige(y, arith_add(s.peek.box.y, s.peek.box.h)) then
+    else if y >= arith_add(s.peek.box.y, s.peek.box.h) then
         link_peek_scroll(s.peek_note, PeekWayDown, s.run.wheel_px)
     else
         ()
@@ -103,7 +103,7 @@ fun link_peek_drag(f: !Font, s: &App_record >> _, x: Px, y: Px): void = let
     val () = peek_drag_scroll(s, y)
     val at = peek_select_at(f, s, x, y, PeekSelectExtend)
 in
-    if ine(at, s.peek.click_at) then
+    if at <> s.peek.click_at then
         s.peek.grip := PeekGripDragged
     else
         ()
@@ -139,7 +139,7 @@ fun link_peek_go(
             val () = tabs_free(ph)
             val count = tabs_len(s.tabs)
             val () =
-                if ige(target, 0) then
+                if target >= 0 then
                     editor_wiki_focus_act(s, count, target)
                 else
                     ()

@@ -22,7 +22,7 @@ fun vault_row_at_loop
         val vi = arith_sub(n, left)
         val hgt = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     in
-        if ige(py, y) andalso ilt(py, arith_add(y, hgt)) then
+        if py >= y andalso py < arith_add(y, hgt) then
             vi
         else
             vault_row_at_loop(
@@ -38,7 +38,7 @@ fun vault_row_at_loop
     end
 
 fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: Px, y: Px): TabIx =
-    if ige(x, vault_row_x(g)) andalso ilt(x, arith_add(vault_row_x(g), vault_row_w(g))) then let
+    if x >= vault_row_x(g) andalso x < arith_add(vault_row_x(g), vault_row_w(g)) then let
         val k = g.rows
     in
         vault_row_at_loop(k, k, f, r, s, g, arith_add(g.my, g.rows_y), y)
@@ -46,7 +46,7 @@ fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: Px, y: Px):
         ~1
 
 fun vault_close_dialog(s: &App_record >> _): void =
-    if igt(buf_len(s.vault), 0) then
+    if buf_len(s.vault) > 0 then
         s.vault_select := Off
     else
         ()
@@ -64,7 +64,7 @@ fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: Px, 
     val on_close = in_rect(x, y, vault_close_x(g), vault_close_y(g), cs, cs)
     val outside = not(in_rect(x, y, g.mx, g.my, g.dw, g.dh))
 in
-    if on_open andalso igt(buf_len(s.promptb), 0) then
+    if on_open andalso buf_len(s.promptb) > 0 then
         vault_open_from_prompt(pf | s)
     else if on_close orelse outside then
         vault_close_dialog(s)
@@ -85,7 +85,7 @@ fun handle_vault_select_click(
     val g = vault_geo(f, r, s, w, h)
     val row = vault_row_at(f, r, s, g, x, y)
 in
-    if ige(row, 0) then
+    if row >= 0 then
         select_vault_row(pf | s, row)
     else
         vault_click_buttons(pf | s, g, x, y)

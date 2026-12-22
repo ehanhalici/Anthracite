@@ -1,7 +1,7 @@
 fun tabs_idx_path_eq(ts: !Tabs, idx: TabIx, target: !Buf): bool = let
     var cp = buf_make(256)
     val () = tabs_get_path(ts, idx, cp)
-    val same = ieq(c_strcmp(buffer_c_string(cp), buffer_c_string(target)), 0)
+    val same = cstr_same(buffer_c_string(cp), buffer_c_string(target))
     val () = buf_free(cp)
 in
     same
@@ -60,7 +60,7 @@ fun app_wiki_dispatch_in_place(
         val () = target_act := ~1
     in
         ts
-    end else if ieq(rlen, 0) then let
+    end else if rlen = 0 then let
         val () = buf_free(shown)
     in
         wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
@@ -135,7 +135,7 @@ fun wiki_open_file(
 ): Tabs = let
     val existing = tabs_find_path(ts, shown)
 in
-    if ige(existing, 0) then let
+    if existing >= 0 then let
         val () = buf_free(shown)
     in
         wiki_open_existing(pf | ts, existing, anchor, alen, target_act)
@@ -158,7 +158,7 @@ fun app_wiki_dispatch(
         val () = target_act := ~1
     in
         ts
-    end else if ieq(rlen, 0) then let
+    end else if rlen = 0 then let
         val () = buf_free(shown)
     in
         wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
@@ -235,7 +235,7 @@ end
 fun close_active_tab(pf: !Ingress | ts: Tabs, idx: TabIx, kept: &ClosedDocs >> _): Tabs = let
     val ts2 = app_tabs_drop_kept(pf | ts, idx, kept)
 in
-    if ieq(tabs_len(ts2), 0) then let
+    if tabs_len(ts2) = 0 then let
         var d: Doc = doc_open()
         var p = buf_make(CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES)
         var t = buf_make(CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
@@ -426,7 +426,7 @@ fun key_dispatch{n:nat}(
         case+ ctrl of
         | On() => ts
         | Off() =>
-            if igt(bufn_len(text), 0) then let
+            if bufn_len(text) > 0 then let
                 val ts2 = tabs_ins_bytes(ts, idx, text)
                 val () = app_tabs_sync(pf | ts2, idx)
             in
@@ -458,7 +458,7 @@ fun fill_dir_cwd(pf: !Ingress | dir: &Buf >> _): void =
 fun fill_dir_from_dirname(dir: &Buf >> _, cur: !Buf, vault: !Buf): void = let
     val () = dirname_of(cur, dir)
     val () =
-        if ieq(buf_len(dir), 0) andalso igt(buf_len(vault), 0) then
+        if buf_len(dir) = 0 andalso buf_len(vault) > 0 then
             buffer_append_range_of(dir, vault, 0, buf_len(vault))
         else
             ()

@@ -58,7 +58,7 @@ fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =
     app_open_note_at(pf | notice, ts, ~1, path)
 
 fun notice_clear(notice: &Buf >> _): void =
-    if igt(buf_len(notice), 0) then
+    if buf_len(notice) > 0 then
         buffer_clear(notice)
     else
         ()
@@ -75,7 +75,7 @@ fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () =
-                if igt(buf_len(s.notice), 0) then let
+                if buf_len(s.notice) > 0 then let
                     val bw = min(NOTICE_MAX_W, arith_sub(w, arith_mul(NOTICE_X, 2)))
                     val y = arith_sub(h, arith_add(NOTICE_H, NOTICE_X))
                     val () = ui_pane_begin(r, NOTICE_X, y, bw, NOTICE_H, col_danger_soft())
@@ -113,14 +113,14 @@ fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) 
     val () = buf_free(body)
     var notice = buf_make(0)
     val ts = app_open_note(pf | notice, TNil(), buffer_clone(path))
-    val no_tab = ieq(tabs_len(ts), 0)
-    val shown = igt(buf_len(notice), 0)
+    val no_tab = tabs_len(ts) = 0
+    val shown = buf_len(notice) > 0
     val () = tabs_free(ts)
     val () = buf_free(notice)
     val kept = (
         case+ ingress_read_file(pf | buf_cstr(path), 64) of
         | ~FileBytes(b) => let
-                val same = ieq(buf_len(b), 3) andalso buf_byte_is(b, 1, 255)
+                val same = buf_len(b) = 3 andalso buf_byte_is(b, 1, 255)
                 val () = buf_free(b)
             in
                 same
@@ -134,7 +134,7 @@ fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) 
     ): bool
     val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
-    val ok = ieq(wrote, 1) andalso no_tab andalso shown andalso kept andalso removed
+    val ok = wrote = 1 andalso no_tab andalso shown andalso kept andalso removed
     val () = println!("event=app_selftest_note invalid_note=", (if ok then 1 else 0): int)
 in
     if ok then 1 else 0

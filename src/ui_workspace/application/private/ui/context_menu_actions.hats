@@ -13,10 +13,8 @@ fun menu_hover_update(
         val mw = menu_width_shown(s)
         val in_sub =
             not(is_sub_none(s.menu_sub))
-                andalso ige(
-                    menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y),
-                    0
-                )
+                andalso menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+                    >= 0
     in
         if in_sub then
             ()
@@ -130,7 +128,7 @@ end
 
 fun exec_copy(s: &App_record >> _, fx: &MouseEffects >> _, ts: Tabs, idx: TabIx): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
-    val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
+    val fallback = buf_len(s.clip) = 0 andalso s.hiti >= 0
     val () =
         if not(fallback) then
             ()
@@ -166,10 +164,10 @@ fun prefill_rename_prompt(s: &App_record >> _): void = let
     val () = s.side := SideFiles
     val () = s.qfocus := Off
     val () = s.editor_focused := Off
-    val () = if ige(row, 0) then s.sel := row else ()
+    val () = if row >= 0 then s.sel := row else ()
     val () = begin_prompt(s, PromptRename)
 in
-    if ige(row, 0) andalso ilt(row, s.tn) then let
+    if row >= 0 andalso row < s.tn then let
         var cur = buf_make(256)
         val () = row_path(s.tree, s.tmeta, row, cur)
         val () = base_name(cur, s.promptb)
@@ -200,7 +198,7 @@ implement app_tree_rename_begin(pf | a, row) =
 fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
     val row = s.menu_tree_idx
 in
-    if ige(row, 0) andalso ilt(row, s.tn) then let
+    if row >= 0 andalso row < s.tn then let
         var cur = buf_make(256)
         var outp = buf_make(256)
         val () = row_path(s.tree, s.tmeta, row, cur)
@@ -222,7 +220,7 @@ end
 fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
     val row = s.menu_tree_idx
 in
-    if ige(row, 0) andalso ilt(row, s.tn) then let
+    if row >= 0 andalso row < s.tn then let
         var cur = buf_make(256)
         val () = row_path(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
@@ -230,12 +228,12 @@ in
         val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, toggle_of(is_d)), On)
         val n = tabs_len(ts1)
         val () =
-            if ilt(s.active, 0) orelse ige(s.active, n) then
+            if s.active < 0 orelse s.active >= n then
                 s.active := 0
             else
                 ()
         val () =
-            if ilt(s.righti, 0) orelse ige(s.righti, n) then
+            if s.righti < 0 orelse s.righti >= n then
                 s.righti := 0
             else
                 ()

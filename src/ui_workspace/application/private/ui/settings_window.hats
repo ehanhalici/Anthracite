@@ -404,11 +404,11 @@ in
     case+ sp.stepping of
     | SteppingFixed() => sp.step
     | SteppingGrowing() =>
-        if ilt(v, 10) then
+        if v < 10 then
             1
-        else if ilt(v, 60) then
+        else if v < 60 then
             5
-        else if ilt(v, 300) then
+        else if v < 300 then
             30
         else
             60
@@ -421,11 +421,11 @@ in
     case+ sp.stepping of
     | SteppingFixed() => sp.step
     | SteppingGrowing() =>
-        if ile(v, 10) then
+        if v <= 10 then
             1
-        else if ile(v, 60) then
+        else if v <= 60 then
             5
-        else if ile(v, 300) then
+        else if v <= 300 then
             30
         else
             60
@@ -443,7 +443,7 @@ fun opt_is_switch(o: Opt): bool =
     | ShowNumber() => false
     | ShowCaret() => false
 
-fun caret_word(v: OptValue): string = if ine(v, 0) then "Blok" else "Çizgi"
+fun caret_word(v: OptValue): string = if v <> 0 then "Blok" else "Çizgi"
 
 (* The most threads a setting can choose: the machine's cores once the pool counted them. *)
 fun thread_limit(): OptValue = let
@@ -675,7 +675,7 @@ fun draw_slider_item(
         1
     )
     val () =
-        if igt(fill_w, 0) then
+        if fill_w > 0 then
             rend_rrect(r, g.cx, sy, fill_w, SETTINGS_SLIDER_TRACK_H, 5, col_accent())
         else
             ()
@@ -876,21 +876,12 @@ fun draw_choice_item(
     val v = opt_get(s.run, o)
 in
     case+ opt_show(o) of
-    | ShowSwitch() => draw_switch_item(
-            f,
-            r,
-            g,
-            y,
-            opt_label(o),
-            toggle_of(ine(v, 0)),
-            it.text,
-            s.hoverx,
-            s.hovery
-        )
+    | ShowSwitch() =>
+        draw_switch_item(f, r, g, y, opt_label(o), toggle_of(v <> 0), it.text, s.hoverx, s.hovery)
     | ShowCaret() =>
         draw_word_item(f, r, g, y, opt_label(o), caret_word(v), it.text, s.hoverx, s.hovery)
     | ShowNumber() =>
-        if ieq(v, 0) andalso ieq(opt_max(o), 32) then
+        if v = 0 andalso opt_max(o) = 32 then
             draw_word_item(f, r, g, y, opt_label(o), "Otomatik", it.text, s.hoverx, s.hovery)
         else
             draw_number_item(f, r, g, y, opt_label(o), v, opt_unit(o), it.text, s.hoverx, s.hovery)
@@ -904,7 +895,7 @@ fun draw_sort_item(
     s: &App_record,
     code: Nat
 ): void = let
-    val chosen = ieq(tree_sort_code(s.tree_sort), code)
+    val chosen = tree_sort_code(s.tree_sort) = code
     val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
     val label = menu_var_label(MenuVarSort(), tree_sort_code(tree_sort_of_code(code)))
 in
@@ -937,7 +928,7 @@ fun draw_key_item(
     var line: Buf = buf_make(96)
     val () = keymap_format_entry(s.keymap, idx, line)
     val () =
-        if igt(buf_len(line), 0) then let
+        if buf_len(line) > 0 then let
             val () = rend_rrect(r, g.cx, y, g.cw, arith_add(g.lh, 6), 8, col_bar())
         in
             ui_draw_fitted_buf(
@@ -984,7 +975,7 @@ in
 end
 
 fun draw_vault_path_item(f: !Font, r: !Rend, g: SettingsGeo, y: WindowY, s: &App_record): void =
-    if igt(buf_len(s.vault), 0) then
+    if buf_len(s.vault) > 0 then
         ui_draw_fitted_buf(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, s.vault, col_muted())
     else
         ui_draw_fitted_text(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, "(Seçilmedi)", col_muted())
@@ -1126,7 +1117,7 @@ fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
             UI_ICON_NONE,
             settings_tab_label(i),
             "",
-            toggle_of(ieq(settings_tab_code(s.settings_tab), i)),
+            toggle_of(settings_tab_code(s.settings_tab) = i),
             toggle_of(in_rect(s.hoverx, s.hovery, x, y, w, g.row_h))
         )
     in
@@ -1185,7 +1176,7 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     val () = draw_items_from(n, f, r, g, s, 0, 0LL)
     val () = rend_clip_pop(r)
 in
-    if igt(total, g.ch) then
+    if total > g.ch then
         ui_scroll_bar(
             r,
             arith_sub(arith_add(g.mx, g.dw), 15),
