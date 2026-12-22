@@ -8,8 +8,8 @@ staload "core_platform/platform.sats"
 staload "core_platform/input.sats"
 staload "core_runtime/platform_wait.sats"
 
-implement platform_wait_logged(p, ms) = let
-    val ready = plat_wait(p, ms)
+implement platform_wait_logged(pf | p, ms) = let
+    val ready = ingress_wait(pf | p, ms)
 in
     if ready < 0 then
         println!("event=plat_wait status=failed result=", ready)
@@ -20,7 +20,7 @@ end
 fun drain{k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat):<1> void =
     if left = 0 then
         ()
-    else if plat_pending(p) = 0 then
+    else if ingress_pending(pf | p) = 0 then
         ()
     else let
         val () = ingress_event_free(ingress_next_event(pf | p))

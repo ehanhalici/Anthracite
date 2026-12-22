@@ -114,7 +114,7 @@ fun drain_batch{batch:nat} .<batch>. (
     if batch_left = 0 then
         dirty
     else let
-        val pending = plat_pending(p)
+        val pending = ingress_pending(pf | p)
     in
         if not(event_batch_has_budget(batch_left, pending)) then
             dirty
@@ -181,7 +181,7 @@ fn frame_draw(
     val () = frame_draw_if_needed(pf | p, a, f, r, dirty, trace)
 in
     platform_wait_logged(
-        p,
+        pf | p,
         (
             if app_work_pending(pf | a) then
                 0
@@ -224,7 +224,7 @@ fn first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Togg
     val () = println!("event=workspace_frame status=presented")
 in
     platform_wait_logged(
-        p,
+        pf | p,
         (
             if app_work_pending(pf | a) then
                 0

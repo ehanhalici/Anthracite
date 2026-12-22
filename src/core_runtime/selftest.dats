@@ -413,7 +413,7 @@ in
         val () = platform_drain(pf | 64, p)
         (* elapsed is below the timeout here, so the remainder is at least 1 *)
         val rem = arith_sub(SELFTEST_POLL_TIMEOUT_MS, elapsed)
-        val () = platform_wait_logged(p, rem)
+        val () = platform_wait_logged(pf | p, rem)
     in
         wait_self_poll(pf | left - 1, p, started)
     end

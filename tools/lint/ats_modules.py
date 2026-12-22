@@ -74,7 +74,8 @@ TEST_OWNERS = {
 # os/fs.sats also holds the process reads (mono_ns, rss_kb, c_getenv, c_getenv_opt, c_argc,
 # c_argv, c_cwd, fs_instance_lock/unlock, c_fc_font, c_fc_arabic_font); os/fs_buf.sats their
 # Buf forms (c_cwd_buf, c_fc_font_buf, c_fc_arabic_font_buf). core_platform/x11_events.sats
-# holds the raw event reads of a Plat (plat_next, plat_reply, plat_read).
+# holds the raw event reads of a Plat (plat_next, plat_reply, plat_read) and the wait for its
+# events (plat_wait, plat_pending): the shell waits through ingress_wait / ingress_pending.
 RAW_FACES = (
     "src/os/fs.sats",
     "src/os/fs_buf.sats",

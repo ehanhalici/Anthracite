@@ -134,6 +134,11 @@ vtypedef Event = [d:bool] EventOf(d)
 vtypedef DeliveredEvent = EventOf(true)
 
 fun ingress_next_event(pf: !Ingress | p: !Plat): Event
+(* The events queued on the display and ready to read; 0 when a termination signal came. *)
+fun ingress_pending(pf: !Ingress | p: !Plat):<1> [n:nat] int(n)
+(* Waits for an event (or another descriptor of plat_also_wake) for at most ms: how many are ready,
+   or ~1 when the poll failed (the caller logs it). *)
+fun ingress_wait(pf: !Ingress | p: !Plat, ms: WaitMs):<1> [r:int | r >= ~1] int(r)
 fun ingress_event_kind{d:bool}(ev: !EventOf(d)): EvKind
 fun ingress_event_free(ev: Event): void
 (* Answers a selection request with the bytes of data. *)

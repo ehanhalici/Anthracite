@@ -352,6 +352,10 @@ implement ingress_next_event(pf | p) =
         decode(p, ev)
     end
 
+implement ingress_pending(pf | p) = plat_pending(p)
+
+implement ingress_wait(pf | p, ms) = plat_wait(p, ms)
+
 implement ingress_event_kind(ev) =
     case+ ev of
     | EvNone() => KindNone()

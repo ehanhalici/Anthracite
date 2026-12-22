@@ -136,8 +136,8 @@ fun clip_wait_steps{k:nat} .<k>. (
         ClipTimedOut()
     else if ingress_now(pf | ) >= deadline then
         ClipTimedOut()
-    else if plat_pending(p) = 0 then let
-        val () = platform_wait_logged(p, CLIP_WAIT_MS)
+    else if ingress_pending(pf | p) = 0 then let
+        val () = platform_wait_logged(pf | p, CLIP_WAIT_MS)
     in
         clip_wait_steps(pf | left - 1, p, data, deadline)
     end else let

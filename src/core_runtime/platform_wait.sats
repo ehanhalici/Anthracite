@@ -1,8 +1,8 @@
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
 
-(* plat_wait for at most ms: a failed poll is logged, and the caller's deadline or step budget
+(* ingress_wait for at most ms: a failed poll is logged, and the caller's deadline or step budget
    bounds the retries. *)
-fun platform_wait_logged(p: !Plat, ms: WaitMs):<1> void
+fun platform_wait_logged(pf: !Ingress | p: !Plat, ms: WaitMs):<1> void
 (* Handles the pending events and drops them, at most left of them. *)
 fun platform_drain{k:nat}(pf: !Ingress | left: int(k), p: !Plat):<1> void
