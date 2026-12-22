@@ -1413,6 +1413,26 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `config_save_prefs`'tedir; atlanan kayıt günlüğe yazılır (`kind=config.prefs fallback=prefs_not_saved`). O oturumda
     değiştirilen ayarlar kaydedilmez.
 
+- **Belge ağacı tipli (kullanıcı kararı 2026-12-22, K2).**
+  - Düğüm tablosu `NodeRec(n)` dizisidir: kaydın metin aralıkları belgenin boyuna bağlıdır. Tablo ayrıştırma boyunca
+    yalnız büyür (`n0 <= n1`); bu yüzden eski bir düğüm numarası yeniden denetlenmez.
+  - Artımlı ayrıştırmanın düğüm eşlemesi eski tabloda ikili aramadır; başlangıçların artan sırada olmasına dayanır
+    (`ast_verify`'ın ilk kuralı).
+  - Katlama bölgesi `owner + 1 < fend <= SZ_MAX` taşır; tablo `FoldTableOf(n)`'dir. Bağlantı hedefleri dizini
+    `AnchorsUnbuilt | AnchorsBuilt`'tir.
+
+- **Çizim ve yazı tipi tipli (kullanıcı kararı 2026-12-22, K5).**
+  - Çizim yeri `DrawPlace`'tir (±120 · PX_MAX): pencere yüksekliği ve bir boy daha eklenince taşmaz, bu yüzden
+    kırpmanın 64 bitlik kelepçesi silindi. Yürürlükteki kırpma `RenderClipBox`'tır (pencerenin içinde, boyu 0 ya da
+    fazla); yığın ham tampon değil tipli dizidir.
+  - Glif kutusunun atlasın içinde olduğu `gmet`'in tipindedir (`GLYPH_BOX`); önbellek satırı `GlyphCacheRow`'dur.
+    Çizen ve toplayan yerler kutuyu yeniden denetlemez.
+  - Yazı boyu `FontPx`, yüz kimliği `FaceId` (`FaceIdRead` henüz önbelleği olmayan yüz için ~1 de olabilir), gömme
+    seviyesi `BidiLevel`, anahat noktası `OutlineCoord`, kontur sonu `ContourEnd`, dosya sözcükleri `SfntU16`/`SfntU32`.
+  - CFF'nin 16.16 sayısı `Cff16`'dır: aralığı yoktur, çünkü 32 bitlik her sözcük geçerli bir 16.16 sayısıdır. Kaydın işi
+    onu font birimi ve pikselden ayırmaktır; toplama doyan aritmetikle yapılır, font birimine tek yerden (`fx_round`)
+    ve aralıklı tiple çıkılır.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

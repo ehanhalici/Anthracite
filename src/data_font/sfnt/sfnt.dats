@@ -42,7 +42,8 @@ end
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). The readers
    above are the one part of the file that is not strict: sfnt_u16, sfnt_s16 and sfnt_u32 serve the
-   callers whose image index carries no SZ_MAX bound; they go with those callers. The module's own code reads through the proven twins below. *)
+   callers whose image index carries no SZ_MAX bound; they go with those callers. The module's own
+   code reads through the proven twins below. *)
 #include "foundation/arith_strict.hats"
 #include "mem_array.hats"
 

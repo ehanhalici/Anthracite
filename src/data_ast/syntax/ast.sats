@@ -23,7 +23,6 @@ macdef FL_EXTERNAL = 2048
 macdef FL_TRUNCATED = 4096
 macdef FL_ERROR = 8192
 macdef FL_ALIGN_SHIFT = 13
-macdef FL_FOLDABLE = 16384
 macdef FL_UNDERLINE = 32768
 macdef FL_KBD = 65536
 macdef FL_SUB = 131072
