@@ -14,8 +14,8 @@ staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tabs/ui_tab_history.sats"
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a tab
-   number is parsed by its caller (tab_ix) and every walk counts it down; an entry number is a cursor, on an
-   entry by the type of the history (TabHists). *)
+   number is parsed by its caller (tab_ix) and every walk counts it down; an entry number is a
+   cursor, on an entry by the type of the history (TabHists). *)
 #include "foundation/arith_strict.hats"
 
 fn th_clone_buf(src: !Buf):<1> Buf = let

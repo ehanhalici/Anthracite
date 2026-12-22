@@ -1446,6 +1446,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Uçtaki davranış değişti (gerçek bir kasa ulaşmaz): 2^28 - 1 karakterden uzun metin süreci durdurmak yerine
     reddedilir; dizin 2^26 - 1 işarette, bir işçinin sonucu 2^25 satırda kesilir; sırası bozuk bir eşleşme aralığı o
     dosyanın satırlarını bitirir.
+- **Sekme, menü ve araç takımı tipli (kullanıcı kararı 2026-12-22, K7).**
+  - Sekme, düğüm ve imleç numarası `TabIx`'tir (~1 ya da doğal sayı). Düz int'i tek kapı `tab_ix` ayrıştırır ve bunu
+    çağıran yapar; sekme modülünün içi yeniden denetlemez.
+  - Menü satırı kendi menüsünün satır sayısına bağlıdır (`MenuVariantOf(n)`, `MenuRowHit(n)`): olmayan satır için dal
+    yoktur. Simge `UiIcon`'dur; başparmağın boyu izine bağlıdır (`ThumbLen(h)`).
+  - Ağaç satırının derinliği tek kapıdan (`depth_read`) geçer; `meta_depth` ayırma yapmadan `DepthRead` döner.
+  - `state`'in olayları düz kaldı: sınaması yüklere INT_MIN ve INT_MAX verir.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
