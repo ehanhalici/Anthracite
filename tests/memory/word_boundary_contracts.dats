@@ -18,7 +18,8 @@ macdef SECOND_WORD = 84281096 (* 0x05060708 *)
    (mem_i32 ...) are still probed with out-of-range indices.
    The "out-of-bounds Buf access stops the process" probe (buf_bounds_abort) has no replacement
    run-time probe: bufn_set32 / bufn_get32 require 4*i+4 <= n, so an out-of-range word index is
-   rejected by the type checker and cannot be written. *)
+   rejected by the type checker and cannot be written. The float store (bufn_set_f32, mem_set_f32)
+   is the same: bufn_set_f32_range_type_error. *)
 fun rejected_index(index: int): int = let
     val b = bufn_make(8)
     val () = bufn_set32(b, 0, FIRST_WORD)
@@ -28,11 +29,21 @@ fun rejected_index(index: int): int = let
     (* The C ABI accessors reject without overflow. *)
     val reads = ieq(mem_i32(p, capacity, index), 0)
     val () = mem_set_i32(p, capacity, index, ~1)
-    val () = mem_set_f32(p, capacity, index, 1.0f)
     val unchanged = ieq(bufn_get32(b, 0), FIRST_WORD) andalso ieq(bufn_get32(b, 1), SECOND_WORD)
     val () = bufn_free(b)
 in
     if reads andalso unchanged then 0 else 1
+end
+
+(* A float stored in the last word of a capacity: its bits (1.0 is 0x3F800000), the word before kept. *)
+fun float_word(): int = let
+    val b = bufn_make(8)
+    val () = bufn_set32(b, 0, FIRST_WORD)
+    val () = bufn_set_f32(b, 1, 1.0f)
+    val ok = ieq(bufn_get32(b, 0), FIRST_WORD) andalso ieq(bufn_get32(b, 1), 1065353216)
+    val () = bufn_free(b)
+in
+    if ok then 0 else 1
 end
 
 (* Walk to the last whole word i of the capacity (4*i+4 <= n), store and read it back, and check
@@ -71,7 +82,7 @@ implement main0() = let
         rejected_index(TEST_INT_MAX / WORD32_BYTES)
             + rejected_index((TEST_INT_MAX / WORD32_BYTES) + 1)
     val near_end = rejected_index(2) + rejected_index(~1)
-    val errors = (extremes + multiply) + (near_end + capacities(12, 1, 0))
+    val errors = (extremes + multiply) + (near_end + capacities(12, 1, 0)) + float_word()
     val ok = ieq(errors, 0) andalso ieq(before, mem_live())
     val () = println!("event=word_boundary_contracts ok=", ok)
 in

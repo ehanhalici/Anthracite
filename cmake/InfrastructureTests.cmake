@@ -226,6 +226,12 @@ add_test(NAME bufn_copy_range_type_error COMMAND "${CMAKE_COMMAND}"
   "-DCASE=bufn_copy_reject_range" "-DEXPECT=S2Ecst\\(<=\\); S2Eapp\\(S2Ecst\\(\\+\\)"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
 set_tests_properties(bufn_copy_range_type_error PROPERTIES LABELS negative)
+# The float store has no run-time index test: a word past the capacity is a type error.
+add_test(NAME bufn_set_f32_range_type_error COMMAND "${CMAKE_COMMAND}"
+  "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  "-DCASE=bufn_set_f32_reject_range" "-DEXPECT=S2Ecst\\(<=\\); S2Eapp\\(S2Ecst\\(\\+\\)"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+set_tests_properties(bufn_set_f32_range_type_error PROPERTIES LABELS negative)
 add_executable(copy_boundary_contracts EXCLUDE_FROM_ALL tests/memory/copy_boundary_contracts.c)
 target_compile_options(copy_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(copy_boundary_contracts PRIVATE -fsanitize=undefined)

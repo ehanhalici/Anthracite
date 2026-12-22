@@ -553,7 +553,10 @@ implement bufn_set32(b, i, v) =
 implement bufn_set_f32(b, i, v) =
     case+ b of
     | @BUF(A, cap, len) => let
-            val () = mem_set_f32(arrayptr2ptr(A), cap, i, v)
+            val p = arrayptr2ptr(A)
+            prval pf = arrayptr_takeout(A)
+            val () = mem_set_f32(pf | p, i, v)
+            prval () = arrayptr_addback(pf | A)
         in
             fold@(b)
         end

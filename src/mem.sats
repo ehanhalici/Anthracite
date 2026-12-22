@@ -186,7 +186,13 @@ fun byte_of_uint(u: uint):<> byte = "mac#atspre_uint2byte"
 (* The word read by a C int: 32 bits (tools/lint/tcb.toml, c_int_is_32_bits), so an I32. *)
 fun mem_i32(p: ptr, n: int, i: int):<> I32 = "mac#anth_mem_i32"
 fun mem_set_i32(p: ptr, n: int, i: int, v: int):<!wrt> void = "mac#anth_mem_set_i32"
-fun mem_set_f32(p: ptr, n: int, i: int, v: float):<!wrt> void = "mac#anth_mem_set_f32"
+(* Word i of the n bytes at l, both proven: the view says the bytes are there, 4 * i + 4 <= n that the
+   word lies in them, so the C store tests nothing. *)
+fun mem_set_f32{l:addr}{n:nat}{i:nat | 4 * i + 4 <= n}(
+    pf: !array_v(byte, l, n) | p: ptr(l),
+    i: int(i),
+    v: float
+):<!wrt> void = "mac#anth_mem_set_f32"
 fun ptr_string(p: ptr):<> string = "mac#anth_ptr_string"
 fun u_zero():<> uint
 fun u_of{n:nat}(n: int(n)):<> uint
