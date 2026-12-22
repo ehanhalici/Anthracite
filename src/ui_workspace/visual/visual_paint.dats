@@ -156,7 +156,7 @@ in
         0
     else let
         val old = font_get_px(f)
-        val () = font_set_px_val(f, row.px)
+        val () = font_set_px_of(f, row.px)
         val result = fixed_row(f, r, d, rows, i, range, paint, rule, place, c, scratch)
         val () = font_set_px_of(f, old)
     in

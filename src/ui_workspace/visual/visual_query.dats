@@ -65,7 +65,7 @@ in
     if not(ok_at andalso ok_i andalso ok_row) then
         @{x = colx, y = oy}
     else let
-        val () = font_set_px_val(f, row.px)
+        val () = font_set_px_of(f, row.px)
         (* clamp: a caret before its row stands at the row's start *)
         val into = max(0, at - row.start)
         val hit = visual_plan_query(f, rows, i, colx, QueryCaret(into), scratch)
@@ -212,7 +212,7 @@ in
         val @(ok_row, row) = visual_rows_at(rows, index)
     in
         if ok_row then let
-            val () = font_set_px_val(f, row.px)
+            val () = font_set_px_of(f, row.px)
             val hit = visual_plan_query(f, rows, index, colx, at, scratch)
         in
             source(rows, row.start + hit.value, 0, doc_text_len(d) + 1)

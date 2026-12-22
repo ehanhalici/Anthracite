@@ -712,7 +712,7 @@ fn wrap_projected_line{a,b:nat | a <= b; b <= SZ_MAX}(
     val () = buf_clear(scratch)
     val () = buffer_append_range_of(scratch, text, a, b)
     val old_px = font_get_px(f)
-    val () = font_set_px_val(f, rs.px)
+    val () = font_set_px_of(f, rs.px)
     val stored =
         case+ font_text_paragraph_analysis(f, scratch, b - a) of
         | ~NativeAnalysisRejected(error) => append_known(rows, a, b, line, 0, 0, rs)
