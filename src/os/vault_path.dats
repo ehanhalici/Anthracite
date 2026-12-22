@@ -8,6 +8,7 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "os/fs_buf.sats"
 staload "os/cstr.sats"
+staload "effect/need.sats"
 staload "os/vault_path.sats"
 
 #define NAME_BYTES 256
@@ -161,26 +162,29 @@ in
     buf_push(subs, 0)
 end
 
+(* What the listing says an entry is; a kind it does not report is not taken for a directory. *)
+datatype ScanKind =
+    | ScanSub
+    | ScanOther
+
 (* The remembered count after one more entry: a subdirectory is kept while the fan-out has room. *)
 fn keep_subdir(
-    entry: DirNext,
+    kind: ScanKind,
     count: Remembered,
     subs: &Buf >> _,
     dir: !Buf,
     name: !BufN(NAME_BYTES),
     length: EntryLength
 ):<1> Remembered =
-    case+ entry of
-    | DirNextSub() =>
+    case+ kind of
+    | ScanSub() =>
         if count < VAULT_SEARCH_FANOUT then let
             val () = remember(subs, dir, name, length)
         in
             count + 1
         end else
             count
-    | DirNextFile() => count
-    | DirNextUnknown() => count
-    | DirNextEnd() => count
+    | ScanOther() => count
 
 fn hidden(name: !BufN(NAME_BYTES)):<1> bool = bufn_get(name, 0) = CHAR_DOT
 
@@ -188,19 +192,19 @@ fn hidden(name: !BufN(NAME_BYTES)):<1> bool = bufn_get(name, 0) = CHAR_DOT
    counter, not a fuel budget); a larger directory is not searched past that. *)
 macdef VAULT_SEARCH_ENTRIES = 1000000
 
-fn entry_ends(entry: DirNext):<> bool =
-    case+ entry of
-    | DirNextEnd() => true
-    | DirNextFile() => false
-    | DirNextSub() => false
-    | DirNextUnknown() => false
+(* A listing broke off: the first one's reason stays. *)
+fn search_cut(cut: &VaultSearch >> _, e: IngressError):<1> void =
+    case+ cut of
+    | ~VaultSearchWhole() => cut := VaultSearchCut(e)
+    | VaultSearchCut(_) => ()
 
 (* The end of one directory read: a match was found, or the count of subdirectories remembered. *)
 datavtype Scanned =
     | Matched
     | Unmatched of Remembered
 
-fun scan_entries{f:nat} .<f>. (
+(* The entries are one loop (fnx): a directory of any size is read in the same stack. *)
+fnx scan_entries{f:nat} .<f,0>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
@@ -208,40 +212,68 @@ fun scan_entries{f:nat} .<f>. (
     name: !BufN(NAME_BYTES),
     subs: &Buf >> _,
     count: Remembered,
-    found: &Buf >> _
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
 ):<1> Scanned =
     if left = 0 then
         Unmatched(count)
-    else let
-        val entry = dir_next_entry(dp, name, NAME_BYTES)
-    in
-        if entry_ends(entry) then
-            Unmatched(count)
-        else let
-            val length = entry_length(name, 0)
-        in
-            if hidden(name) then
-                scan_entries(left - 1, dp, dir, target, name, subs, count, found)
-            else if name_matches(name, length, target) then let
-                val () = join_name(found, dir, name, length)
+    else
+        case+ dir_next_entry(dp, name, NAME_BYTES) of
+        | ~DirNextEnd() => Unmatched(count)
+        | ~DirNextFailed(e) => let
+                val () = search_cut(cut, e)
             in
-                Matched()
-            end else let
-                val kept = keep_subdir(entry, count, subs, dir, name, length)
-            in
-                scan_entries(left - 1, dp, dir, target, name, subs, kept, found)
+                Unmatched(count)
             end
-        end
-    end
+        | ~DirNextSub() =>
+            scan_met(left - 1, dp, dir, target, name, ScanSub(), subs, count, found, cut)
+        | ~DirNextFile() =>
+            scan_met(left - 1, dp, dir, target, name, ScanOther(), subs, count, found, cut)
+        | ~DirNextUnknown() =>
+            scan_met(left - 1, dp, dir, target, name, ScanOther(), subs, count, found, cut)
 
-fn scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, found: &Buf >> _):<1> Scanned = let
+(* The entry in name, then the left entries that may follow it. *)
+and scan_met{f:nat} .<f,1>. (
+    left: int f,
+    dp: ptr,
+    dir: !Buf,
+    target: !Buf,
+    name: !BufN(NAME_BYTES),
+    kind: ScanKind,
+    subs: &Buf >> _,
+    count: Remembered,
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
+):<1> Scanned = let
+    val length = entry_length(name, 0)
+in
+    if hidden(name) then
+        scan_entries(left, dp, dir, target, name, subs, count, found, cut)
+    else if name_matches(name, length, target) then let
+        val () = join_name(found, dir, name, length)
+    in
+        Matched()
+    end else let
+        val kept = keep_subdir(kind, count, subs, dir, name, length)
+    in
+        scan_entries(left, dp, dir, target, name, subs, kept, found, cut)
+    end
+end
+
+fn scan_dir(
+    dir: &Buf >> _,
+    target: !Buf,
+    subs: &Buf >> _,
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
+):<1> Scanned = let
     val dp = dir_open(cstring(dir))
 in
     if ptr_is_null(dp) then
         Unmatched(0)
     else let
         val name = bufn_make(NAME_BYTES)
-        val scanned = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found)
+        val scanned = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found, cut)
         val () = dir_close(dp)
         val () = bufn_free(name)
     in
@@ -272,14 +304,15 @@ fun search_dir{d:nat} .<d,1>. (
     depth: int d,
     dir: &Buf >> _,
     target: !Buf,
-    found: &Buf >> _
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
 ):<1> bool =
     if depth = 0 then
         false
     else let
         var subs = buf_make(NAME_BYTES)
-        val scanned = scan_dir(dir, target, subs, found)
-        val hit = search_after(depth, scanned, subs, target, found)
+        val scanned = scan_dir(dir, target, subs, found, cut)
+        val hit = search_after(depth, scanned, subs, target, found, cut)
         val () = buf_free(subs)
     in
         hit
@@ -290,31 +323,33 @@ and search_after{d:pos} .<d,0>. (
     scanned: Scanned,
     subs: !Buf,
     target: !Buf,
-    found: &Buf >> _
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
 ):<1> bool =
     case+ scanned of
     | ~Matched() => true
-    | ~Unmatched(pending) => search_subs(depth - 1, pending, subs, 0, target, found)
+    | ~Unmatched(pending) => search_subs(depth - 1, pending, subs, 0, target, found, cut)
 and search_subs{d,k:nat} .<d,k+2>. (
     depth: int d,
     left: int k,
     subs: !Buf,
     at: Sz,
     target: !Buf,
-    found: &Buf >> _
+    found: &Buf >> _,
+    cut: &VaultSearch >> _
 ):<1> bool =
     if left = 0 then
         false
     else let
         var sub = buf_make(NAME_BYTES)
         val next = take_path(subs, at, sub)
-        val hit = search_dir(depth, sub, target, found)
+        val hit = search_dir(depth, sub, target, found, cut)
         val () = buf_free(sub)
     in
         if hit then
             true
         else
-            search_subs(depth, left - 1, subs, next, target, found)
+            search_subs(depth, left - 1, subs, next, target, found, cut)
     end
 
 (* ---- public ---- *)
@@ -344,18 +379,18 @@ in
 end
 
 (* An empty target name is never searched for. *)
-fn search_named(root: &Buf >> _, target: !Buf, found: &Buf >> _):<1> bool =
+fn search_named(root: &Buf >> _, target: !Buf, found: &Buf >> _, cut: &VaultSearch >> _):<1> bool =
     if buf_len(target) = 0 then
         false
     else
-        search_dir(VAULT_SEARCH_DEPTH + 1, root, target, found)
+        search_dir(VAULT_SEARCH_DEPTH + 1, root, target, found, cut)
 
-fn search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _):<1> bool = let
+fn search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _, cut: &VaultSearch >> _):<1> bool = let
     var target = buf_make(NAME_BYTES)
     val () = base_name(rel, target)
     var root = buf_make(NAME_BYTES)
     val () = append_from(root, vault, 0)
-    val hit = search_named(root, target, dst)
+    val hit = search_named(root, target, dst, cut)
     val () = buf_free(target)
     val () = buf_free(root)
 in
@@ -467,35 +502,41 @@ in
     link
 end
 
-fn resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _):<1> void =
+fn resolve_inside(vault: !Buf, link: !Buf, dst: &Buf >> _, cut: &VaultSearch >> _):<1> void =
     if in_vault(vault, link, dst) then
         ()
-    else if search_vault(vault, link, dst) then
+    else if search_vault(vault, link, dst, cut) then
         ()
     else
         join(dst, vault, link)
 
-implement vault_resolve(vault, rel, dst) =
-    if buf_len(rel) = 0 then
-        buf_clear(dst)
-    else if buf_len(vault) = 0 then (
-        if copy_rel(rel, dst) then
-            ()
-        else
-            join(dst, vault, rel)
-    ) else let
-        val link = link_from_root(vault, rel)
-        val () =
-            if link_allowed(link) then
-                resolve_inside(vault, link, dst)
-            else let
-                val () = println!("event=vault_path status=rejected reason=outside_vault_or_hidden")
-            in
-                buf_clear(dst)
-            end
-    in
-        buf_free(link)
-    end
+implement vault_resolve(vault, rel, dst) = let
+    var cut: VaultSearch = VaultSearchWhole()
+    val () =
+        if buf_len(rel) = 0 then
+            buf_clear(dst)
+        else if buf_len(vault) = 0 then (
+            if copy_rel(rel, dst) then
+                ()
+            else
+                join(dst, vault, rel)
+        ) else let
+            val link = link_from_root(vault, rel)
+            val () =
+                if link_allowed(link) then
+                    resolve_inside(vault, link, dst, cut)
+                else let
+                    val () =
+                        println!("event=vault_path status=rejected reason=outside_vault_or_hidden")
+                in
+                    buf_clear(dst)
+                end
+        in
+            buf_free(link)
+        end
+in
+    cut
+end
 
 implement vault_media_file(vault, sub, rel, dst) = let
     val () = buf_clear(dst)

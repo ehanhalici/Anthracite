@@ -303,6 +303,15 @@ target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_en
 add_test(NAME copy_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
 set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# A directory whose listing fails part way: the script traces the runners and makes the kernel's
+# answer to getdents64 an EIO.
+anthracite_contract_test(dir_fault_contracts tests/ingress/dir_fault_contracts.dats)
+target_link_libraries(dir_fault_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME dir_fault_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_dir_fault.py" "$<TARGET_FILE:dir_fault_contracts>"
+  "$<TARGET_FILE:copy_tree_contracts>" "$<TARGET_FILE:remove_tree_contracts>")
+set_tests_properties(dir_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
 target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine

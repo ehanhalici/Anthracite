@@ -124,10 +124,11 @@ end
 (* An entry whose kind the directory does not report is asked of the file system by its full path. *)
 fun entry_kind(parent: !Buf, name: !Buf, entry: DirNext): DirEntry =
     case+ entry of
-    | DirNextEnd() => DirEnd()
-    | DirNextSub() => DirSub()
-    | DirNextFile() => DirFile()
-    | DirNextUnknown() => let
+    | ~DirNextEnd() => DirEnd()
+    | ~DirNextFailed(e) => DirFailed(e)
+    | ~DirNextSub() => DirSub()
+    | ~DirNextFile() => DirFile()
+    | ~DirNextUnknown() => let
             val full = child_of_name(parent, name)
             val sub = path_is_dir(buf_cstr(full))
             val () = buf_free(full)

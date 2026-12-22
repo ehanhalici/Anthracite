@@ -64,7 +64,7 @@ fun ingress_is_dir(pf: !Ingress | path: string): bool
 fun ingress_exists(pf: !Ingress | path: string): bool
 
 (* Directory listing: one entry at a time into name (a file or a subdirectory),
-   DirEnd after the last. The handle is linear: it is closed exactly once. *)
+   DirEnd after the last, DirFailed when the listing breaks off before it. The handle is linear: it is closed exactly once. *)
 datavtype IngressDir =
     IngressDirOf of (ptr, Buf)
 

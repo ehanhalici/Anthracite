@@ -403,8 +403,8 @@ fnx copy_steps{b,s:nat} .<b,5>. (budget: Budget(b), st: CopyStack(s)): Effected 
             | BudgetLeft() => copy_entry(budget, st)
         )
 
-(* The next entry of the innermost directory, with a step left: the end of the directory, or an
-   entry. *)
+(* The next entry of the innermost directory, with a step left: the end of the directory, an entry,
+   or a listing that broke off, which ends the copy. *)
 and copy_entry{b,s:pos} .<b,4>. (budget: Budget(b), here: CopyStack(s)): Effected = let
     val+ CopyStackCons(dp, _, _, _, _, _) = here
     val room = bufn_make(DIR_NAME_BYTES)
@@ -412,7 +412,13 @@ and copy_entry{b,s:pos} .<b,4>. (budget: Budget(b), here: CopyStack(s)): Effecte
     val name = buf_index_close(room)
 in
     case+ entry of
-    | DirNextEnd() => let
+    | ~DirNextFailed(e) => let
+            (* what is not listed is not copied: the copy is not whole *)
+            val () = buf_free(name)
+        in
+            copy_ended(e, here)
+        end
+    | ~DirNextEnd() => let
             val () = buf_free(name)
             val+ ~CopyStackCons(ended, src, dst, _, _, rest) = here
             val () = dir_close(ended)
@@ -421,9 +427,9 @@ in
         in
             copy_steps(budget_spend(budget), rest)
         end
-    | DirNextSub() => copy_met(budget, name, ToldDir(), here)
-    | DirNextFile() => copy_met(budget, name, NotTold(), here)
-    | DirNextUnknown() => copy_met(budget, name, NotTold(), here)
+    | ~DirNextSub() => copy_met(budget, name, ToldDir(), here)
+    | ~DirNextFile() => copy_met(budget, name, NotTold(), here)
+    | ~DirNextUnknown() => copy_met(budget, name, NotTold(), here)
 end
 
 (* An entry of the innermost directory, when the directory may still have one. *)
@@ -533,8 +539,10 @@ macdef COPY_TREE_BUDGET = 16777216
    Each directory is listed and every entry ("." and ".." skipped) removed where the listing meets
    it: a subdirectory with its tree, anything else by its name, so a symbolic link goes and what it
    names stays. An entry that cannot be removed is passed over and the walk goes on; its directory
-   is then not empty, so neither that directory nor any above it goes. The end of the root's own
-   removal therefore tells of the whole tree: EffectDone means nothing of it is left. *)
+   is then not empty, so neither that directory nor any above it goes. A listing that breaks off is
+   logged and its directory taken as listed: an entry it did not tell of keeps the directory the same
+   way. The end of the root's own removal therefore tells of the whole tree: EffectDone means nothing
+   of it is left. *)
 
 macdef REMOVE_TREE_BUDGET = 1073741824
 
@@ -618,14 +626,20 @@ fnx remove_steps{b:nat}{s:pos} .<b,2>. (budget: Budget(b), st: RemoveStack(s)): 
             val name = buf_index_close(room)
         in
             case+ entry of
-            | DirNextEnd() => let
+            | ~DirNextEnd() => let
                     val () = buf_free(name)
                 in
                     remove_listed(budget, st)
                 end
-            | DirNextSub() => remove_named(budget, name, EntryDir(), st)
-            | DirNextFile() => remove_named(budget, name, EntryOther(), st)
-            | DirNextUnknown() => remove_named(budget, name, EntryUntold(), st)
+            | ~DirNextFailed(e) => let
+                    val () = buf_free(name)
+                    val () = ingress_reject("remove_tree", e, "dir_listing_cut")
+                in
+                    remove_listed(budget, st)
+                end
+            | ~DirNextSub() => remove_named(budget, name, EntryDir(), st)
+            | ~DirNextFile() => remove_named(budget, name, EntryOther(), st)
+            | ~DirNextUnknown() => remove_named(budget, name, EntryUntold(), st)
         end
 
 (* The innermost directory, its entries all met: removed itself. *)
@@ -772,7 +786,8 @@ fun list_reverse{a,b:nat} .<a>. (xs: DirList(a), acc: DirList(b)): DirList(a + b
     | ~DirListNil() => acc
     | ~DirListCons(name, kind, rest) => list_reverse(rest, DirListCons(name, kind, acc))
 
-(* The entries of an open directory in order; left bounds the listing (a cut is logged). *)
+(* The entries of an open directory in order; left bounds the listing. A listing cut there, or
+   broken off by a failed read, is logged and holds the entries read until then. *)
 fun list_entries{l,a:nat} .<l>. (
     pf: !Ingress | d: !IngressDir,
     left: int(l),
@@ -787,13 +802,19 @@ fun list_entries{l,a:nat} .<l>. (
         val entry = ingress_dir_next(pf | d, name)
     in
         case+ entry of
-        | DirEnd() => let
+        | ~DirEnd() => let
                 val () = buf_free(name)
             in
                 list_reverse(acc, DirListNil())
             end
-        | DirFile() => list_entries(pf | d, left - 1, DirListCons(name, KindFile(), acc))
-        | DirSub() => list_entries(pf | d, left - 1, DirListCons(name, KindDir(), acc))
+        | ~DirFailed(e) => let
+                val () = buf_free(name)
+                val () = ingress_reject("dir", e, "dir_listing_cut")
+            in
+                list_reverse(acc, DirListNil())
+            end
+        | ~DirFile() => list_entries(pf | d, left - 1, DirListCons(name, KindFile(), acc))
+        | ~DirSub() => list_entries(pf | d, left - 1, DirListCons(name, KindDir(), acc))
     end
 
 fun dir_of(pf: !Ingress | path: string): DirRead =
@@ -884,7 +905,11 @@ fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
 
 fun resolve_of(vault: !Buf, rel: !Buf): Buf = let
     var dst = buf_make(64)
-    val () = vault_resolve(vault, rel, dst)
+    val () = (
+        case+ vault_resolve(vault, rel, dst) of
+        | ~VaultSearchWhole() => ()
+        | ~VaultSearchCut(e) => ingress_reject("vault_search", e, "dir_listing_cut")
+    )
 in
     dst
 end

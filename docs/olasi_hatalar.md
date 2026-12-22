@@ -7,13 +7,6 @@ Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
-## BUG-053: Klasör listelerken okuma hatası dizin sonu sayılıyor
-
-- **Kanıt (kod okuması):** `os/fs.cats` `anth_dirnext`, `readdir` NULL dönünce 0 veriyor; `errno`'ya bakmadığı için okuma
-  hatası ile dizinin sonu ayrılmıyor.
-- **Etki:** Disk ya da ağ hatasında klasör kopyası eksik kalıp "tamam" diyebilir; ağaç ve arama kataloğu eksik görünebilir.
-- **Öneri:** `DirNext` sonucuna `IngressError` taşıyan bir hata durumu eklenir; kopya bu durumda geri alınır.
-
 ## BUG-054: Katlı başlığın satır başı değişince katlama düşüyor
 
 - **Kanıt (kod okuması):** Başlık düzeyi değiştirme (`tabs_set_line_prefix`) öneki satır başından silip yeniden yazıyor;

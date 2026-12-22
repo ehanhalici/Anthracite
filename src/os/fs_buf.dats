@@ -224,16 +224,26 @@ implement keep_birth_time(path, seconds, nanoseconds) =
 implement dir_next_entry(d, name, n) = let
     (* written by the listing whenever it reports an entry, the only case it is read *)
     var isdir: int = 0
-    val got = external_flag("dir_next_buf", dir_next(d, bufn_ptr(name), n, isdir))
+    val answer = dir_next(d, bufn_ptr(name), n, isdir)
+    val got = int_of_llint(llint_of_any_int(answer))
 in
-    if got = 0 then
+    if got = 1 then (
+        if isdir = 1 then
+            DirNextSub()
+        else if isdir = 0 then
+            DirNextFile()
+        else
+            DirNextUnknown()
+    ) else if got = 0 then
         DirNextEnd()
-    else if isdir = 1 then
-        DirNextSub()
-    else if isdir = 0 then
-        DirNextFile()
-    else
-        DirNextUnknown()
+    else if got = ~1 then
+        DirNextFailed(IngressIoFailed())
+    else let
+        (* no answer the listing gives: logged, and never read as the end *)
+        val () = int_range_rejected("dir_next_buf", answer)
+    in
+        DirNextFailed(IngressOutOfRange())
+    end
 end
 
 #define VFS_PATH_BYTES 512

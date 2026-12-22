@@ -68,13 +68,16 @@ fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<!wrt> 
 
 (* ---- Directories ----------------------------------------------------------------- *)
 
-(* The next entry of an open directory: its kind, or the end. DirNextUnknown is an entry whose
-   kind the file system does not report. *)
-datatype DirNext =
-    | DirNextEnd
-    | DirNextFile
-    | DirNextSub
-    | DirNextUnknown
+(* The next entry of an open directory: its kind, the end, or why the listing broke off (entries may
+   then be missing: it is never read as the end). DirNextUnknown is an entry whose kind the file
+   system does not report. Only a failure holds a cell, freed by the match, as EffectFailed's is; the
+   value is linear, so a caller cannot drop a failure unseen. *)
+datavtype DirNext =
+    | DirNextEnd of ()
+    | DirNextFile of ()
+    | DirNextSub of ()
+    | DirNextUnknown of ()
+    | DirNextFailed of IngressError
 
 (* The room an entry's name takes: at most NAME_MAX (255) bytes and the NUL. *)
 macdef DIR_NAME_BYTES = 256

@@ -192,10 +192,13 @@ static inline int anth_make_temp_dir(char *dst, int capacity_bytes) {
 }
 
 static inline void anth_dirclose(void *d) { if (d) closedir((DIR *)d); }
+/* 1: an entry (name and isdir are written), 0: the end, -1: the read failed. readdir answers
+   NULL for both of the last two; only errno, cleared before, tells them apart. */
 static inline int anth_dirnext(void *d, char *name, int namemax, int *isdir) {
   if (!d) return 0;
+  errno = 0;
   struct dirent *e = readdir((DIR *)d);
-  if (!e) return 0;
+  if (!e) return errno == 0 ? 0 : -1;
   int i = 0;
   for (; e->d_name[i] && i + 1 < namemax; i++) name[i] = e->d_name[i];
   name[i] = 0;

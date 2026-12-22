@@ -10,8 +10,8 @@ staload "foundation/arith.sats"
    appeared. Nothing here reads a file: the shell asks for what it needs.
 
    The watcher owns its descriptor, a table of the watched directories and the bytes of their
-   paths. The last field says whether something escaped it (a directory it could not watch, or
-   changes the kernel dropped). *)
+   paths. The last field says whether something escaped it (a directory it could not watch or
+   list to its end, or changes the kernel dropped). *)
 stadef WATCH_LIMIT = 20000
 
 (* A watched directory: the number the kernel gave its watch (~1 once the kernel dropped it), and

@@ -105,11 +105,14 @@ fun stat_exists(r: !StatRead):<> bool
 fun stat_is_dir(r: !StatRead):<> bool
 fun stat_read_free(r: StatRead):<> void
 
-(* One entry of a directory being read entry by entry (ingress_dir_next). *)
-datatype DirEntry =
-      DirFile
-    | DirSub
-    | DirEnd
+(* One entry of a directory being read entry by entry (ingress_dir_next), the end, or why the
+   listing broke off before it: entries may then be missing. Linear, as EffectEnd is: only a failure
+   holds a cell, and no reader can take it for the end. *)
+datavtype DirEntry =
+    | DirFile of ()
+    | DirSub of ()
+    | DirEnd of ()
+    | DirFailed of IngressError
 
 (* A whole directory listing, in the order the system returned it: each entry's name (at
    most INGRESS_NAME_MAX bytes, "." and ".." included as the system reports them) and

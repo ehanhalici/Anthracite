@@ -255,9 +255,11 @@ fun count_entries{k:nat} .<k>. (
         val () = buf_free(name)
     in
         case+ entry of
-        | DirEnd() => @(files, subs)
-        | DirFile() => count_entries(pf | left - 1, d, (if dot then files else (files + 1)), subs)
-        | DirSub() => count_entries(pf | left - 1, d, files, (if dot then subs else (subs + 1)))
+        | ~DirEnd() => @(files, subs)
+        (* no entry a listing gives: neither count is then what the caller expects *)
+        | ~DirFailed(_) => @(~1, ~1)
+        | ~DirFile() => count_entries(pf | left - 1, d, (if dot then files else (files + 1)), subs)
+        | ~DirSub() => count_entries(pf | left - 1, d, files, (if dot then subs else (subs + 1)))
     end
 
 fun effect_cases(pf: !Ingress | dir: string): Nat = let

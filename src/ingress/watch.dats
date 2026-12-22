@@ -250,9 +250,11 @@ fun pending_free{n:nat} .<n>. (xs: Pending(n)): void =
             pending_free(rest)
         end
 
-(* The subdirectories of an open directory, put on the stack. *)
+(* The subdirectories of an open directory, put on the stack. Those a listing that broke off did not
+   tell of stay unwatched: the watcher then missed something. *)
 fun push_subdirs{k,n:nat} .<k>. (
     pf: !Ingress | left: int(k),
+    w: !Watcher >> _,
     d: !IngressDir,
     dir: !Buf,
     stack: Pending(n)
@@ -264,26 +266,33 @@ fun push_subdirs{k,n:nat} .<k>. (
         val entry = ingress_dir_next(pf | d, name)
     in
         case+ entry of
-        | DirEnd() => let
+        | ~DirEnd() => let
                 val () = buf_free(name)
             in
                 stack
             end
-        | DirFile() => let
+        | ~DirFailed(e) => let
+                val () = buf_free(name)
+                val () = ingress_reject("watch", e, "watch_incomplete")
+                val () = watch_missed(w)
+            in
+                stack
+            end
+        | ~DirFile() => let
                 val () = buf_free(name)
             in
-                push_subdirs(pf | left - 1, d, dir, stack)
+                push_subdirs(pf | left - 1, w, d, dir, stack)
             end
-        | DirSub() =>
+        | ~DirSub() =>
             if buf_peek(name, 0) = 46 then let
                 val () = buf_free(name)
             in
-                push_subdirs(pf | left - 1, d, dir, stack)
+                push_subdirs(pf | left - 1, w, d, dir, stack)
             end else let
                 val child = child_of_name(dir, name)
                 val () = buf_free(name)
             in
-                push_subdirs(pf | left - 1, d, dir, PendingCons(child, stack))
+                push_subdirs(pf | left - 1, w, d, dir, PendingCons(child, stack))
             end
     end
 
@@ -314,7 +323,7 @@ fun walk_tree{b,n:nat} .<b>. (
                             walk_tree(pf | budget_spend(budget), w, rest)
                         end
                     | ~Some_vt(d) => let
-                            val more = push_subdirs(pf | WATCH_LIMIT, d, dir, rest)
+                            val more = push_subdirs(pf | WATCH_LIMIT, w, d, dir, rest)
                             val () = ingress_dir_close(pf | d)
                             val () = buf_free(dir)
                         in
