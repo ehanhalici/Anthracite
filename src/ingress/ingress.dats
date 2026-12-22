@@ -95,13 +95,13 @@ implement ingress_stat(pf | path) = let
     val size = file_size(path)
 in
     if path_is_dir(path) then
-        Stat(KindDir(), 0)
+        StatDir()
     else if not(path_exists(path)) then
         StatMissing()
     else if size >= 0 then
-        Stat(KindFile(), size)
+        StatFile(size)
     else
-        StatRejected(IngressOutOfRange())
+        StatFileUnsized(IngressOutOfRange())
 end
 
 implement ingress_is_dir(pf | path) = path_is_dir(path)

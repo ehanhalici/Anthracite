@@ -18,13 +18,21 @@ fn version_of(code: natLte(65535)):<> Option_vt(GdefVersion) =
     | 3 => Some_vt(Gdef13())
     | _ => None_vt()
 
-fn offsets_valid{n:nat}(h: GdefHeaderInfoOf(n)):<> bool =
-    ot_child_valid(h.classes)
-        andalso ot_child_valid(h.attach)
-        andalso ot_child_valid(h.carets)
-        andalso ot_child_valid(h.markAttach)
-        andalso ot_child_valid(h.markSets)
-        andalso ot_child_valid(h.variations)
+(* Two children as one: invalid when either is. *)
+fn both(a: OtChildKind, b: OtChildKind):<> OtChildKind =
+    case+ a of
+    | ChildInvalid() => a
+    | ChildMissing() => b
+    | ChildPresent() => b
+
+fn offsets_kind{n:nat}(h: GdefHeaderInfoOf(n)):<> OtChildKind =
+    both(
+        h.classes.kind,
+        both(
+            h.attach.kind,
+            both(h.carets.kind, both(h.markAttach.kind, both(h.markSets.kind, h.variations.kind)))
+        )
+    )
 
 (* The span holds the version's header (floor = 12, 14 or 18 bytes): every offset is a proven
    read; a version without mark sets / variations has offset 0 (missing). *)
@@ -47,10 +55,10 @@ fn header{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 12 <= l}{f,ms,vs:int}(
         variations = ot_child_at{n,o,l}(s, variations, floor)
     }
 in
-    if offsets_valid{n}(h) then
-        GdefHeaderAcceptedOf(h)
-    else
-        GdefHeaderRejectedOf(ot_error(OtBounds(), s))
+    case+ offsets_kind{n}(h) of
+    | ChildMissing() => GdefHeaderAcceptedOf(h)
+    | ChildPresent() => GdefHeaderAcceptedOf(h)
+    | ChildInvalid() => GdefHeaderRejectedOf(ot_error(OtBounds(), s))
 end
 
 fn parse_version{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 12 <= l}(

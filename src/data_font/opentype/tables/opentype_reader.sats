@@ -4,7 +4,6 @@ staload "data_font/opentype/tables/opentype_types.sats"
 
 fun ot_encoding_of(code: natLte(65535)):<> Option_vt(OtEncoding)
 fun ot_error(reason: OtErrorReason, span: OtSpan):<> OtError
-fun ot_child_valid(child: OtChild):<> bool
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 fun ot_span_in{m:nat}{o,l:nat}(m: int(m), span: OtSpanAt(o, l)):<> bool(o <= m && l <= m - o)
 (* A stored descriptor as its indexed form: one name for its offset and one for its length, so

@@ -20,12 +20,6 @@ implement ot_encoding_of(code) =
 
 implement ot_error(reason, s) = @{reason = reason, offset = s.offset}
 
-implement ot_child_valid(child) =
-    case+ child.kind of
-    | ChildMissing() => true
-    | ChildPresent() => true
-    | ChildInvalid() => false
-
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 implement ot_span_in(m, s) =
     if s.offset <= m then

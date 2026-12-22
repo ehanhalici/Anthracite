@@ -74,7 +74,7 @@ fun search_worker_limit():<!ref> natLte(I32_MAX) = "ext#anth_search_worker_limit
 (* The cores the pool found on this machine, 0 before it started. *)
 fun workers_host_cores():<!ref> WorkerCount = "ext#anth_workers_host_cores"
 (* The same for a caller that is not ATS (the C stress test): size < 0 is automatic,
-   a size above WORKER_POOL_LIMIT is the limit; flags are 0 or not 0. *)
+   a size above WORKER_POOL_LIMIT stops the process; flags are 0 or not 0. *)
 fun workers_configure_flat(
     size: int,
     jitter: int,

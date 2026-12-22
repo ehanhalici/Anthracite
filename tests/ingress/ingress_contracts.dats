@@ -111,8 +111,9 @@ fun missing_cases(pf: !Ingress | dir: string): Nat = let
     val stat = (
         case+ ingress_stat(pf | buf_cstr(path)) of
         | ~StatMissing() => 0
-        | ~Stat(kind, size) => 1
-        | ~StatRejected(e) => 1
+        | ~StatDir() => 1
+        | ~StatFile(size) => 1
+        | ~StatFileUnsized(e) => 1
     ): Nat
     val exists = test_miss(not(ingress_exists(pf | buf_cstr(path))))
     val () = buf_free(path)
@@ -148,14 +149,10 @@ fun valid_cases(pf: !Ingress | dir: string): Nat = let
     ): Nat
     val stat = (
         case+ ingress_stat(pf | buf_cstr(path)) of
-        | ~Stat(kind, size) => test_miss(same_size(size, text)
-                andalso (
-                    case+ kind of
-                      KindFile() => true
-                    | KindDir() => false
-                ))
+        | ~StatFile(size) => test_miss(same_size(size, text))
+        | ~StatDir() => 1
         | ~StatMissing() => 1
-        | ~StatRejected(e) => 1
+        | ~StatFileUnsized(e) => 1
     ): Nat
     var d: Doc = doc_open()
     val note = (
@@ -1251,16 +1248,13 @@ fun dir_count{n:nat} .<n>. (xs: !DirList(n), files: Nat, subs: Nat): @(Nat, Nat)
                 )
         )
 
-(* The size of a file; 0 for a directory, nothing or a rejected size. *)
+(* The size of a file; 0 for a directory, nothing or a size that could not be read. *)
 fun stat_size(r: !StatRead): Nat =
     case+ r of
-    | Stat(kind, n) => (
-            case+ kind of
-              KindFile() => n
-            | KindDir() => 0
-        )
+    | StatFile(n) => n
+    | StatDir() => 0
     | StatMissing() => 0
-    | StatRejected(_) => 0
+    | StatFileUnsized(_) => 0
 
 (* Each request is answered by its kind, in order for a batch, as the door's own functions
    answer it: a written file reads back, a note shadow write lands in the unsaved copy (the

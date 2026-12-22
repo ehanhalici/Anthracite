@@ -43,25 +43,24 @@ implement note_read_free(r) =
 
 implement stat_exists(r) =
     case+ r of
-    | Stat(_, _) => true
+    | StatDir() => true
+    | StatFile(_) => true
+    | StatFileUnsized(_) => true
     | StatMissing() => false
-    | StatRejected(_) => true
 
 implement stat_is_dir(r) =
     case+ r of
-    | Stat(kind, _) => (
-            case+ kind of
-              KindDir() => true
-            | KindFile() => false
-        )
+    | StatDir() => true
+    | StatFile(_) => false
+    | StatFileUnsized(_) => false
     | StatMissing() => false
-    | StatRejected(_) => false
 
 implement stat_read_free(r) =
     case+ r of
-    | ~Stat(_, _) => ()
+    | ~StatDir() => ()
+    | ~StatFile(_) => ()
+    | ~StatFileUnsized(_) => ()
     | ~StatMissing() => ()
-    | ~StatRejected(_) => ()
 
 implement dir_list_free(xs) = let
     fun walk{n:nat} .<n>. (xs: DirList(n)):<!ntm,!ref,!wrt> void =

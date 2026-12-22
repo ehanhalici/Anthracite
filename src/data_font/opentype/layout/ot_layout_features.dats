@@ -64,6 +64,23 @@ fn feature_params_check{n:nat}(
             None_vt()
         end
 
+(* The lookup indices of a feature whose parameters lie in the table, then the parameters themselves. *)
+fn feature_body_check{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l; c <= 65535}(
+    b: !BufN(n),
+    tag: OtTag,
+    s: OtSpanAt(o, l),
+    count: int(c),
+    parameters: OtChildSzOf(n),
+    lookups: natLte(65535),
+    remaining: &WorkLeft >> WorkLeft
+):<1> Option_vt(OtError) =
+    if not(ot_layout_charge(remaining, count + 1)) then
+        Some_vt(ot_error(OtCapacity(), s))
+    else if not(indices_valid(b, s, count, 0, lookups)) then
+        Some_vt(ot_error(OtReference(), s))
+    else
+        feature_params_check(b, tag, parameters)
+
 fn feature_validate{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     tag: OtTag,
@@ -79,14 +96,11 @@ fn feature_validate{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     in
         if 4 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))
-        else if not(ot_child_valid(parameters)) then
-            Some_vt(ot_error(OtBounds(), s))
-        else if not(ot_layout_charge(remaining, count + 1)) then
-            Some_vt(ot_error(OtCapacity(), s))
-        else if not(indices_valid(b, s, count, 0, lookups)) then
-            Some_vt(ot_error(OtReference(), s))
         else
-            feature_params_check(b, tag, parameters)
+            case+ parameters.kind of
+            | ChildInvalid() => Some_vt(ot_error(OtBounds(), s))
+            | ChildMissing() => feature_body_check(b, tag, s, count, parameters, lookups, remaining)
+            | ChildPresent() => feature_body_check(b, tag, s, count, parameters, lookups, remaining)
     end
 
 fun validate

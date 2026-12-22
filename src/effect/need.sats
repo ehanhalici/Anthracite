@@ -95,12 +95,14 @@ datatype FileKind =
       KindFile
     | KindDir
 
+(* What is at a path: a directory, a file and its size, a file whose size could not be read as a count
+   (and why), or nothing. *)
 datavtype StatRead =
-    | Stat of (FileKind, [n:nat] int(n))
+    | StatDir of ()
+    | StatFile of Nat
+    | StatFileUnsized of IngressError
     | StatMissing of ()
-    | StatRejected of IngressError
 
-(* Something is at the path (a rejected size is still something). *)
 fun stat_exists(r: !StatRead):<> bool
 fun stat_is_dir(r: !StatRead):<> bool
 fun stat_read_free(r: StatRead):<> void
