@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_ast/layout/visual_rows.sats"
 #include "data_ast/layout/layout_gate.hats"
 
@@ -45,8 +46,12 @@ fn projection(a: VisualProjection, b: VisualProjection):<> bool =
 (* Faces load lazily while shaping. Rows built while a face was not loaded yet
    never needed it (shaping would have loaded it), so a later load of that face
    keeps them valid; any other face change does not. *)
-fn same_face(font: int, generation: int, current: int, current_generation: int):<1> bool =
-    ilt(font, 0) orelse (ieq(font, current) andalso ieq(generation, current_generation))
+fn same_face(
+    font: FaceIdRead,
+    generation: Nat,
+    current: FaceIdRead,
+    current_generation: Nat
+):<> bool = font < 0 orelse (font = current andalso generation = current_generation)
 
 (* The view range moves with every edit (its end is the text length when unbounded); it only
    decides per line whether the line is shaped, which the carried line's target records. *)
@@ -429,7 +434,7 @@ end
    a probe outside the table (impossible inside [0, n)) ends the search with a miss. *)
 fun search{lo,hi:nat | lo <= hi; hi < VISUAL_ROW_INDEX_BOUND_S} .<hi-lo>. (
     rows: !VisualRows,
-    x: int,
+    x: Nat,
     lo: int(lo),
     hi: int(hi)
 ):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S) =
@@ -444,7 +449,7 @@ fun search{lo,hi:nat | lo <= hi; hi < VISUAL_ROW_INDEX_BOUND_S} .<hi-lo>. (
     in
         if not(ok) then
             @{found = false, at = 0}
-        else if ile(row.start, x) then
+        else if row.start <= x then
             search(rows, x, mid + 1, hi)
         else
             search(rows, x, lo, mid)

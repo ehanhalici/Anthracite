@@ -4,6 +4,7 @@ staload "foundation/arith.sats"
 staload "foundation/mem_bytes.sats"
 staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
+staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 
@@ -87,14 +88,14 @@ typedef VisualKey = @{
     px = RowFontPx,
     height = RowLinePx,
     ascent = PxNat,
-    primary = int,
-    fallback = int,
-    symbol = int,
-    emoji = int,
-    primaryGeneration = int,
-    fallbackGeneration = int,
-    symbolGeneration = int,
-    emojiGeneration = int,
+    primary = FaceIdRead,
+    fallback = FaceIdRead,
+    symbol = FaceIdRead,
+    emoji = FaceIdRead,
+    primaryGeneration = Nat,
+    fallbackGeneration = Nat,
+    symbolGeneration = Nat,
+    emojiGeneration = Nat,
     projection = VisualProjection,
     sourceStart = DocPos,
     sourceFinish = DocPos,
@@ -218,7 +219,7 @@ fun visual_rows_offset(rows: !VisualRows, source: intGte(~1)):<1> WordBelow(SZ_M
 fun visual_rows_first(rows: !VisualRows, line: DocLineCount):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 fun visual_rows_close_line(rows: !VisualRows, line: DocLineCount):<1> void
 (* false: the table has no rows. *)
-fun visual_rows_find(rows: !VisualRows, offset: int):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
+fun visual_rows_find(rows: !VisualRows, offset: Nat):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
 fun visual_rows_append(rows: &VisualRows >> VisualRows, row: VisualRow):<1> bool
 
