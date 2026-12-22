@@ -1,15 +1,3 @@
-implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
-    case+ d of
-    | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val m = bufn_len(s.folds)
-            val kept = folds_edit_at(s.folds, m, 0, 0, at, del_bytes, ins_bytes)
-            val () = bufn_set_len(s.folds, 4 * kept)
-            val () = buf_unindex_var(s.folds)
-        in
-            fold@(d)
-        end
-
 fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = d_folds_clear(d)
 
 fn d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int(tD1) =

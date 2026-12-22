@@ -1,11 +1,10 @@
-(* The lines, the folds and the nodes after del bytes at `at` were removed. *)
+(* The lines and the nodes after del bytes at `at` were removed (the folds have followed). *)
 fun reparse_cut{t:nat}{a:nat | a <= t}(d: &DocText(t) >> Doc, at: int(a), del: Sz):<1> void = let
     prval () = doc_bounds(d)
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)
     val () = lines_apply_edit(d, at, del, 0)
-    val () = folds_apply_edit(d, at, del, 0)
     val () = ast_reparse_v2(d, at, del, 0)
     val () = fold_apply(d)
 in
@@ -48,6 +47,7 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     b: int(b)
 ):<1> void = let
     prval () = doc_bounds(d)
+    val () = folds_apply_edit(d, a, arith_sub(b, a), 0)
     val () = cut_span(d, a, b)
     val () = d_bump_ver(d)
 in

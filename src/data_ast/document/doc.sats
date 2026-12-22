@@ -575,11 +575,13 @@ fun doc_is_line_hidden{nD1,tD1:nat}(
 ):<1> [h:nat | h <= 1] int(h)
 (* The number of fold regions of the document. *)
 fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Sz
-fun folds_apply_edit{nD1,tD1:nat}(
+(* The folds after one step of an edit at `at`: a cut, asked for while its bytes are still in the
+   text and the line table, or an insertion, asked for once both hold its bytes. *)
+fun folds_apply_edit{nD1,tD1:nat}{a,x,y:nat | a + x + y <= DOC_TEXT_MAX; x == 0 || y == 0}(
     d: !DocOf(nD1, tD1),
-    at: Sz,
-    del_bytes: Sz,
-    ins_bytes: Sz
+    at: int(a),
+    del_bytes: int(x),
+    ins_bytes: int(y)
 ):<1> void
 (* The parsed span in bytes (0 before a parse). *)
 fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> Sz

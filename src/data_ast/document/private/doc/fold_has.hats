@@ -23,21 +23,21 @@ in
     bufn_set32(folds, k, off)
 end
 
-implement fold_add(d, off) =
-    if fold_has(d, off) then
-        ()
-    else
-        case+ d of
-        | @DOC(s) => let
-                val () = buf_index_var(s.folds)
-                val [k:int] k = bufn_len(s.folds)
-                val () = fold_put(s.folds, k / 4, off)
-                val () = bufn_reserve(s.folds, k + 4)
-                val () = bufn_set_len(s.folds, k + 4)
-                val () = buf_unindex_var(s.folds)
-            in
-                fold@(d)
-            end
+(* A fold the table does not hold yet. *)
+fun fold_push{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void =
+    case+ d of
+    | @DOC(s) => let
+            val () = buf_index_var(s.folds)
+            val [k:int] k = bufn_len(s.folds)
+            val () = fold_put(s.folds, k / 4, off)
+            val () = bufn_reserve(s.folds, k + 4)
+            val () = bufn_set_len(s.folds, k + 4)
+            val () = buf_unindex_var(s.folds)
+        in
+            fold@(d)
+        end
+
+implement fold_add(d, off) = if fold_has(d, off) then () else fold_push(d, off)
 
 (* The regions leave the document (doc_put_regions brings them back): an empty table stays. *)
 fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> FoldTable =

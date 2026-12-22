@@ -399,32 +399,3 @@ in
     end else
         ()
 end
-
-(* One pass over the words with a read cursor r and a write cursor w <= r: words
-   before the edit stay, words inside the deleted span [at, at + del) are
-   dropped, later words move by ins - del. The result is the number of words kept. *)
-fun folds_edit_at{c,m,r,w:nat | m <= c; m <= SZ_MAX; 4 * r <= m; w <= r} .<m-4*r>. (
-    b: !BufN(c),
-    m: int(m),
-    r: int(r),
-    w: int(w),
-    at: Sz,
-    del: Sz,
-    ins: Sz
-):<1> [k:nat | 4 * k <= m] int(k) =
-    if 4 * r + 4 <= m then let
-        val off = stored_size("fold_offset", bufn_get32(b, r))
-    in
-        if off >= at andalso off < arith_add(at, del) then
-            folds_edit_at(b, m, r + 1, w, at, del, ins)
-        else let
-            val () =
-                if off < at then
-                    bufn_set32(b, w, off)
-                else
-                    bufn_set32(b, w, arith_add(off, arith_sub(ins, del)))
-        in
-            folds_edit_at(b, m, r + 1, w + 1, at, del, ins)
-        end
-    end else
-        w

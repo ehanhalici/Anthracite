@@ -44,6 +44,7 @@ fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz):<1> vo
             fold@(d)
         end
 
+(* The whole text replaced; the folds and the foldability are left to the caller. *)
 fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val () = doc_gap_reset(d, n)
     val () = d_set_nlines(d, 1)
@@ -53,9 +54,8 @@ fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<
     val () = gap_put(d, src, n)
     val () = d_bump_ver(d)
     val () = rebuild_lines(d)
-    val () = ast_parse_all(d)
 in
-    fold_apply(d)
+    ast_parse_all(d)
 end
 
 (* A callout written "[!type]-" starts folded: its fold is the line offset the
@@ -86,6 +86,7 @@ fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> v
     val () = put_rhist(d, HNil())
     val () = fold_clear(d)
     val () = replace_all_raw(d, src, n)
+    val () = fold_apply(d)
     val () = fold_closed_callouts_all(d)
 in
     fold_apply(d)
@@ -126,10 +127,21 @@ fun same_at_end{n,t,c,m:nat | m <= c; m <= SZ_MAX}{k,e:nat | k <= e; e <= t; e <
             k
     end
 
+(* What turns the text into a snapshot: del bytes at `at` give way to ins bytes. *)
+typedef SnapshotEdit = [a,x,y:nat | a + x <= DOC_TEXT_MAX; a + y <= DOC_TEXT_MAX] @{
+    at = int(a),
+    del = int(x),
+    ins = int(y)
+}
+
 (* An undo or a redo is one edit too: the bytes between the common start and the common end of the
    text and the snapshot. When equal bytes leave its place open ("ab" to "abab"), it is the one at
    the earlier of the two carets, where the edit was made. *)
-fun folds_follow_snapshot{n,t,c:nat}(d: !DocOf(n, t), snap: !BufN(c), snap_c: DocPos):<1> void = let
+fun snapshot_edit_in{n,t,c:nat}(
+    d: !DocOf(n, t),
+    snap: !BufN(c),
+    snap_c: DocPos
+):<1> SnapshotEdit = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val m = bufn_len(snap)
@@ -138,30 +150,71 @@ fun folds_follow_snapshot{n,t,c:nat}(d: !DocOf(n, t), snap: !BufN(c), snap_c: Do
     val before_caret = same_until(d, snap, 0, near)
     val tail = same_at_end(d, snap, t, m, 0, arith_sub(room, before_caret))
     val at = same_until(d, snap, before_caret, arith_sub(room, tail))
-    val del = arith_sub(arith_sub(t, tail), at)
-    val ins = arith_sub(arith_sub(m, tail), at)
 in
-    folds_apply_edit(d, at, del, ins)
+    @{at = at, del = arith_sub(arith_sub(t, tail), at), ins = arith_sub(arith_sub(m, tail), at)}
 end
 
-fun folds_restore{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> void = let
+fun snapshot_edit{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> SnapshotEdit = let
     val () = buf_index_borrow(snap)
-    val () = folds_follow_snapshot(d, snap, snap_c)
+    val edit = snapshot_edit_in(d, snap, snap_c)
+    val () = buf_unindex_borrow(snap)
 in
-    buf_unindex_borrow(snap)
+    edit
+end
+
+(* The fold of a line that began inside the undone bytes and whose rest is now a line of its own
+   (two lines pasted in front of a heading): the rest is unchanged text, so its fold moves with
+   it. *)
+datatype RestFold =
+    | RestFolded
+    | RestNotFolded
+
+fun rest_fold{nD1,tD1:nat}{a,x:nat | a + x <= DOC_TEXT_MAX}(
+    d: !DocOf(nD1, tD1),
+    at: int(a),
+    del: int(x)
+):<1> RestFold = let
+    val stop = arith_add(at, del)
+    val start = line_start_at(d, stop)
+in
+    if start > at
+        andalso start < stop
+        andalso fold_has(d, start)
+        andalso line_start_at(d, at) = at
+        andalso line_outlives_cut(d, stop, 0)
+    then
+        RestFolded()
+    else
+        RestNotFolded()
+end
+
+fun rest_fold_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rest: RestFold, at: DocPos):<1> void =
+    case+ rest of
+    | RestFolded() => fold_add(d, line_start_at(d, at))
+    | RestNotFolded() => ()
+
+(* The snapshot becomes the text and the folds follow: the cut half of the edit is asked of the old
+   text, the inserted half of the new one. *)
+fun replace_all_followed(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos):<1> void = let
+    val edit = snapshot_edit(d, snap, snap_c)
+    val rest = rest_fold(d, edit.at, edit.del)
+    val () = folds_apply_edit(d, edit.at, edit.del, 0)
+    val () = replace_all_raw(d, snap, buf_len(snap))
+    val () = folds_apply_edit(d, edit.at, 0, edit.ins)
+in
+    rest_fold_put(d, rest, arith_add(edit.at, edit.ins))
 end
 
 fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos):<1> void = let
     val () =
         if fold_count(d) > 0 then
-            folds_restore(d, snap_b, snap_c)
+            replace_all_followed(d, snap_b, snap_c)
         else
-            ()
-    val sn = buf_len(snap_b)
-    val () = replace_all_raw(d, snap_b, sn)
+            replace_all_raw(d, snap_b, buf_len(snap_b))
+    val () = fold_apply(d)
     val () = doc_set_caret_move(d, snap_c)
-    val () = buf_free(snap_b)
 in
+    buf_free(snap_b)
 end
 
 implement doc_undo(d) = let
@@ -192,6 +245,8 @@ in
         end
 end
 
+(* The marks go around the selection, the closing one first so that a stays its start; the wrapped
+   bytes are not touched, so a fold on one of their lines stays. *)
 fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     d: &DocOf(nn, tt) >> Doc,
     a: int(a),
@@ -202,20 +257,15 @@ fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     suflen: Sz
 ):<1> void = let
     prval () = doc_bounds(d)
-    val slen = arith_sub(b, a)
-    var sel_buf = buf_make(slen + 1)
-    val () = doc_text_range(d, a, b, sel_buf)
-    val () = remove_cut(d, a, b)
-    val () = doc_insert_sized_str(d, pre, plen)
-    val () = doc_insert_at(d, sel_buf, slen)
+    val () = doc_set_caret_move(d, b)
     val () = doc_insert_sized_str(d, suf, suflen)
-    val () = buf_free(sel_buf)
+    val () = doc_set_caret_move(d, a)
+    val () = doc_insert_sized_str(d, pre, plen)
     (* The caret goes to the end of the wrapped text; each step stops at the new text length,
        which is where the move itself would stop. *)
     val t2 = doc_text_len(d)
-    val p1 = min(t2, arith_add(a, plen))
-    val p2 = min(t2, arith_add(p1, slen))
-    val new_pos = min(t2, arith_add(p2, suflen))
+    val p1 = min(t2, arith_add(b, plen))
+    val new_pos = min(t2, arith_add(p1, suflen))
 in
     doc_set_caret_move(d, new_pos)
 end
