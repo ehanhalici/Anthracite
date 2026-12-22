@@ -32,6 +32,30 @@ def assert_blocked(res, expected_pid):
     )
 
 
+def wait_for_pid(proc, lock_path):
+    """Whether proc writes its pid to the lock file, which it does once it holds the lock. The file is
+    only read: a lock tried here could be held just when proc asks for it, and proc would then end as
+    a second instance."""
+    for _ in range(100):
+        if lock_path.exists() and lock_path.read_bytes() == f"{proc.pid}\n".encode():
+            return True
+        if proc.poll() is not None:
+            return False
+        time.sleep(0.05)
+    return False
+
+
+def is_locked(lock_path):
+    """Whether another process holds the lock; asked only of one that has it already."""
+    with open(lock_path, "rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            assert exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN), exc
+            return True
+    return False
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: verify_single_instance.py <executable>", file=sys.stderr)
@@ -98,29 +122,8 @@ def main():
                 env=live_env,
             )
             try:
-                locked_by_first = False
-                for _ in range(100):
-                    if proc.poll() is not None:
-                        break
-                    if lock_path.exists():
-                        pfd = os.open(str(lock_path), os.O_RDONLY)
-                        try:
-                            try:
-                                fcntl.flock(pfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                                fcntl.flock(pfd, fcntl.LOCK_UN)
-                            except OSError as exc:
-                                # The first instance takes the lock before it writes its pid, so
-                                # "locked" is not yet "ready": wait for the pid it publishes.
-                                if exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN):
-                                    published = os.pread(pfd, 32, 0)
-                                    if published == f"{proc.pid}\n".encode():
-                                        locked_by_first = True
-                                        break
-                        finally:
-                            os.close(pfd)
-                    time.sleep(0.05)
-
-                assert locked_by_first, "first instance failed to acquire instance.lock in time"
+                assert wait_for_pid(proc, lock_path), "first instance failed to acquire instance.lock in time"
+                assert is_locked(lock_path), "the first instance published its pid without the lock"
 
                 res_dup = run_probe(exe, [str(vault)], live_env)
                 assert_blocked(res_dup, proc.pid)
