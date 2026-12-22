@@ -8,7 +8,7 @@ fun fit_bytes_m{c:nat | c <= SZ_MAX}{i,n:int | 0 <= i; i <= n; n <= c} .<n-i>. (
     p: ptr,
     src: !BufN(c),
     n: int(n),
-    max_w: int,
+    max_w: UiLen,
     i: int(i),
     last_fit: [l:nat | l <= n] int(l)
 ):<1> [k:nat | k <= n] int(k) =
@@ -37,7 +37,7 @@ fn fit_in_copy{n:nat}(
     p: ptr,
     copy: &Buf >> _,
     n: int(n),
-    max_w: int
+    max_w: UiLen
 ):<1> [k:nat | k <= n] int(k) = let
     val () = buf_index_var(copy)
     val () = bufn_reserve(copy, n)

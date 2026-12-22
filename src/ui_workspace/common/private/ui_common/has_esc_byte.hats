@@ -1,10 +1,8 @@
 implement scan_skip(name) = ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
 
-(* A row of a metadata table, indexed once as the 32-bit int it is (llint_of_any_int): the number
-   of whole rows the capacity holds bounds the row, so the words of a row below it are proven; a
-   row the table does not hold is not found. *)
-fn quad_in{n:nat}(m: !BufN(n), row: int):<> MetaWords = let
-    val r = int_of_llint(llint_of_any_int(row))
+(* The number of whole rows the capacity holds bounds the row, so the words of a row below it are
+   proven; a row the table does not hold is not found. *)
+fn quad_in{n:nat}(m: !BufN(n), r: MetaRow):<> MetaWords = let
     val rows = arith_ndiv(bufn_capacity(m), 16)
 in
     if r < 0 then
@@ -21,8 +19,7 @@ in
         @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
 end
 
-fn triple_in{n:nat}(m: !BufN(n), row: int):<> Option_vt(@(int, int, int)) = let
-    val r = int_of_llint(llint_of_any_int(row))
+fn triple_in{n:nat}(m: !BufN(n), r: MetaRow):<> Option_vt(@(int, int, int)) = let
     val rows = arith_ndiv(bufn_capacity(m), 12)
 in
     if r < 0 then

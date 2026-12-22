@@ -103,7 +103,7 @@ fun ui_draw_border
 fun ui_draw_shadow(r: !Rend, x: UiIn, y: UiIn, w: UiLen, h: WindowY, rad: UiPad):<1> void
 fun ui_draw_icon(f: !Font, r: !Rend, icon: UiIcon, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void
 
-fun ui_divider(r: !Rend, x: UiIn, y: UiIn, len: int, is_vert: Axis):<1> void
+fun ui_divider(r: !Rend, x: UiIn, y: UiIn, len: UiLen, is_vert: Axis):<1> void
 fun ui_badge(f: !Font, r: !Rend, x: UiX, y: UiY, s: string, bg_col: uint, text_col: uint):<1> void
 fun ui_button(
     f: !Font,
@@ -312,7 +312,7 @@ fun ui_fit_str_bytes{n:int}(
     r: !Rend,
     p: ptr,
     n: int(n),
-    max_w: int
+    max_w: UiLen
 ):<1> [k:nat | k == 0 || k <= n] int(k)
 
 dataprop SPAN_FITS(bw:int,off:int,cw:int) =

@@ -34,7 +34,7 @@ fun is_image_path(path: !Buf):<1> bool
    shell answers NeedNoteState(path, true) and image_by_state decides by the signature. *)
 fun image_by_name(path: !Buf):<1> Option_vt(bool)
 fun image_by_state(path: !Buf, s: NoteState):<1> bool
-fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint):<1> void
+fun draw_s(f: !Font, r: !Rend, x: DrawPlace, y: int, s: string, c: uint):<1> void
 fun join2(a: !Buf, b: !Buf):<1> Buf
 (* A buffer for a bytes, b bytes and spare more: the sum of two sizes fits an int; past SZ_MAX
    buf_make ends the process whether the spare is added or not, so it is added below it only. *)
@@ -57,7 +57,7 @@ fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
    is read (meta_words): a row at or past it is not found. *)
 typedef MetaRow = [r:int | ~1 <= r] int(r)
 
-fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf):<1> void
+fun row_path(text: !Buf, meta: &Buf >> _, row: MetaRow, dst: &Buf >> Buf):<1> void
 fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<> bool
 fun texture_is_valid(t: uint):<> bool
 fun scan_skip(name: !Buf):<1> bool
@@ -92,14 +92,14 @@ typedef MetaWords = [b:bool] @{
     w3 = I32
 }
 
-fun meta_words(meta: &Buf >> _, row: int):<> MetaWords
+fun meta_words(meta: &Buf >> _, row: MetaRow):<> MetaWords
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
-fun meta_triple(meta: &Buf >> _, row: int):<> Option_vt(@(int, int, int))
-fun tree_meta_row(meta: &Buf >> _, row: int):<1> Option_vt(TreeRow)
-fun path_meta_row(meta: &Buf >> _, row: int):<> Option_vt(PathRow)
+fun meta_triple(meta: &Buf >> _, row: MetaRow):<> Option_vt(@(int, int, int))
+fun tree_meta_row(meta: &Buf >> _, row: MetaRow):<1> Option_vt(TreeRow)
+fun path_meta_row(meta: &Buf >> _, row: MetaRow):<> Option_vt(PathRow)
 (* DirAsk (kind unknown) for a row the table does not hold. *)
-fun meta_dir(meta: &Buf >> _, row: int):<1> DirMark
+fun meta_dir(meta: &Buf >> _, row: MetaRow):<1> DirMark
 
 (* The depth of a tree row read without a box: found is false for a row the table does not hold (or
    one whose depth is no depth, as tree_meta_row). *)
