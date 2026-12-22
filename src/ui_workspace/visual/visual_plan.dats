@@ -9,6 +9,7 @@ staload "ui_workspace/common/ui_common.sats"
 staload "os/cstr.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
+staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/span/font_span_paint.sats"
@@ -130,6 +131,22 @@ in
         MAX_QUERY_PIXELS * SHAPE_UNITS_PER_PIXEL
 end
 
+(* A row whose paint stopped is named in the work report as an unshaped one is, and has no width. *)
+fn unpainted(f: !Font, reason: string, line: DocLine):<!wrt> int(0) = let
+    val () = font_report(f, ReportShapedRefused(reason, line))
+in
+    0
+end
+
+implement visual_painted_width(f, status, line, units) =
+    case+ status of
+    | FontRunReady() => font_span_pixels_of(units)
+    | FontRunFace() => unpainted(f, "paint_face", line)
+    | FontRunScale() => unpainted(f, "paint_scale", line)
+    | FontRunOverflow() => unpainted(f, "paint_overflow", line)
+    | FontRunRaster() => unpainted(f, "paint_raster", line)
+    | FontRunGraph() => unpainted(f, "paint_graph", line)
+
 fn painted(
     f: !Font,
     r: !Rend,
@@ -146,12 +163,8 @@ fn painted(
     val baseline = if paint.selection then y else y + row.ascent
     (* One pass in the run's face style: a styled run reads its style face's glyphs. *)
     val status = font_span_paint(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
-    val units = font_span_width(layout)
 in
-    if font_run_ready(status) then
-        font_span_pixels_of(units)
-    else
-        0
+    visual_painted_width(f, status, row.line, font_span_width(layout))
 end
 
 implement visual_plan_paint(f, r, rows, index, paint, colx, y, color, scratch) = let

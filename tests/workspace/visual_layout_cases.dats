@@ -26,6 +26,8 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
+staload "data_font/text/run/font_run.sats"
+staload "foundation/work_tally.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/visual/visual_paint.sats"
@@ -569,6 +571,62 @@ fun nested_clips(r: !Rend): Nat = let
     val () = bufn_free(pixels)
 in
     (errors + test_miss(restored))
+end
+
+fun refusal_is(report: WorkReport, reason: string, line: int): bool =
+    case+ report of
+    | ~ReportShapedRefused(why, at) => why = reason andalso ieq(at, line)
+    | ~ReportWrapKeptOneRow() => false
+    | ~ReportWrapStoredUnwrapped() => false
+    | ~ReportRowsFull() => false
+    | ~ReportBrokenRow(_) => false
+    | ~ReportLineOutsideTable(_) => false
+    | ~ReportNegativePosition(_, _) => false
+    | ~ReportSpanShaping(_, _, _, _, _) => false
+    | ~ReportSpanCoverage(_) => false
+    | ~ReportSpanCoverageNone() => false
+
+fun no_reports(reports: WorkReports): bool =
+    case+ reports of
+    | ~WorkReportsNil() => true
+    | ~WorkReportsCons(report, rest) => let
+            val () = work_reports_free(WorkReportsCons(report, rest))
+        in
+            false
+        end
+
+(* The list holds one report, which names reason and line. *)
+fun one_refusal(reports: WorkReports, reason: string, line: int): bool =
+    case+ reports of
+    | ~WorkReportsNil() => false
+    | ~WorkReportsCons(report, rest) => let
+            val named = refusal_is(report, reason, line)
+            val alone = no_reports(rest)
+        in
+            named andalso alone
+        end
+
+(* A paint that stopped with status gives the row of line 7 no width and is reported once. *)
+fun stopped_paint(f: !Font, status: FontRunStatus, reason: string): Nat = let
+    val width = visual_painted_width(f, status, 7, 640)
+    val named = one_refusal(font_reports_take(f), reason, 7)
+in
+    test_miss(ieq(width, 0) andalso named)
+end
+
+(* A finished paint covers its pixels (640 and 641 units of 1/64) and reports nothing. *)
+fun painted_widths(f: !Font): Nat = let
+    val () = font_work_publish(f)
+    val whole = visual_painted_width(f, FontRunReady(), 7, 640)
+    val part = visual_painted_width(f, FontRunReady(), 7, 641)
+    val quiet = no_reports(font_reports_take(f))
+in
+    test_miss(ieq(whole, 10) andalso ieq(part, 11) andalso quiet)
+        + stopped_paint(f, FontRunFace(), "paint_face")
+        + stopped_paint(f, FontRunScale(), "paint_scale")
+        + stopped_paint(f, FontRunOverflow(), "paint_overflow")
+        + stopped_paint(f, FontRunRaster(), "paint_raster")
+        + stopped_paint(f, FontRunGraph(), "paint_graph")
 end
 
 fun warm_layout(f: !Font, r: !Rend): Nat = let
@@ -2279,6 +2337,7 @@ implement native_visual_layout_cases(f, r) = let
             + owned_row_plans(f, r)
             + strong_one_pass(f, r)
             + nested_clips(r)
+            + painted_widths(f)
             + warm_layout(f, r)
             + hanging_indent(f, r)
     val sequential = deferred_in_mode(f, r, "0")
