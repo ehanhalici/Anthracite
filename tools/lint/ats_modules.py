@@ -73,8 +73,6 @@ EXTERN_RE = re.compile(r'^[ \t]*extern[ \t]+(?:fun|fn)[ \t]*(?:\{[^}]*\}[ \t]*)*
 TEST_OWNERS = {
     "folds": "src/data_ast/folding",
     "font": "src/data_font",
-    "image": "src/data_image",
-    "search": "src/search",
     "text": "src/data_text",
 }
 # Faces through which data from outside the process enters (or leaves) the program.
@@ -111,7 +109,7 @@ SHELL_FACES = (
 )
 # src/os/cstr.sats reads C strings already in memory: no input, no output.
 PLAIN_OS_FACES = ("src/os/cstr.sats",)
-SHELL_FACE_MODULES = RAW_FACE_OWNERS + ("src", "src/core_runtime")
+SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/ingress")
 # The files of src/ui_workspace/application that carry out the effects the pure modules ask for.
 EFFECT_FILES = (
     "src/ui_workspace/application/render_effects.dats",

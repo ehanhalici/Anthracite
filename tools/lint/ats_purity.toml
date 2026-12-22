@@ -15,9 +15,10 @@ App = "src/ui_workspace/application/private/ui/iand.hats"
 Ingress = "src/ingress/ingress.dats"
 WorkerIngress = "src/ingress/ingress.dats"
 
-# ATS004: the only files that may convert between g0 and g1 integers.
+# ATS004: files that may convert between g0 and g1 integers. Empty: src/airlock.sats binds its
+# own identity (anth_airlock_int) and no file names g1ofg0 / g0ofg1 any more.
 [airlock]
-files = ["src/airlock.sats", "src/airlock.cats"]
+files = []
 
 # ATS007 / ATS008 / ATS009: files allowed to hold inline C, C bindings and
 # $extval/$extype. Each one is an OS, X11, GL, allocator or test-oracle adapter.
@@ -46,7 +47,6 @@ files = [
   "src/data_font/resources/font_registry.sats",
   "src/data_font/resources/font_embedded_c.sats",
   "src/search/parallel/search_parallel.sats",
-  "src/ui_workspace/visual/visual_wrap_parallel.sats",
   "src/ui_workspace/workers/worker_jobs.sats",
   # Runtime kernel (docs/skill.md §5): ATS2 logic over one-line C macros of
   # kernel.cats; the C imports stay next to the static bounds they need.
@@ -91,11 +91,10 @@ loop_free = [
   "tests/performance/performance_counter_contracts.c",
 ]
 
-# Frozen legacy C (docs/skill.md §5 "Kapsam dışı eski C"): loop keyword counts
+# Frozen legacy C (docs/skill.md §5 "Kaldırılan eski C"): loop keyword counts
 # may only shrink. Lower the number when a loop moves to ATS2.
 [legacy_c_loops]
 "src/os/fs.cats" = 9
-"src/os/diag.cats" = 3
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32
@@ -134,8 +133,8 @@ reason = "Session event loop: runs until the window closes (plat_running). A fra
 [payload_datatypes]
 
 # ATS013: modules allowed to read and write through raw pointers with the C
-# accessors of mem.sats. Buf owns the first; the rest are ptr+length entry
-# points still to migrate to Buf (do not add new ones).
+# accessors of mem.sats. Buf owns the first; the second is the contract test of the
+# accessors' own C bounds (do not add new ones).
 [raw_memory]
 files = [
   "src/mem.dats",
@@ -205,8 +204,8 @@ name = "anth_airlock_int"
 reason = "airlock identity: one macro serves int, int(i) and string with different ATS indices"
 
 # ATS016: run-time index checks (airlock_below / airlock_word / airlock_span /
-# bufn_index) per file. Each is an index the type checker did not prove; the
-# count may only fall. Regenerate: ats_purity.py --freeze-checks
+# bufn_index / slot_check) per file. The gates are deleted and the table is empty: a name
+# that comes back is refused. Regenerate: ats_purity.py --freeze-checks
 [runtime_index_checks]
 
 # ATS017-ATS020 per-file ratchets (module scan lowers them; python3 tools/lint/ats_purity.py --freeze KEY).
@@ -292,7 +291,8 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
 
-# ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
+# ATS033: use of a plain-int kind name of foundation/int_kinds.sats (the file is deleted; counted
+# again should it come back).
 [int_kind_uses]
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).

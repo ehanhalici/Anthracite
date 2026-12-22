@@ -159,7 +159,8 @@ class Policy(unittest.TestCase):
         self.assertEqual(self.check([fact("cbind", "src/airlock.sats", "f|mac|f_c")]), [])
         self.assertEqual(self.check([fact("cbind", "src/x.dats", "d|mac|anth_die_int")]), [("ATS008", "src/x.dats")])
         self.assertEqual(self.check([fact("lift", "src/x.dats", "g1ofg0")]), [("ATS004", "src/x.dats")])
-        self.assertEqual(self.check([fact("lift", "src/airlock.sats", "g1ofg0")]), [])
+        self.assertIn(("ATS004", "src/airlock.sats"),
+                      errors(run([fact("lift", "src/airlock.sats", "g1ofg0")] + APPROVED)))
 
     def test_unscanned_file_is_an_error(self):
         self.assertEqual(self.check([], reached={"src/hidden.inc"}), [("COVER", "src/hidden.inc")])

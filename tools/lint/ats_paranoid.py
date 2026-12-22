@@ -121,9 +121,8 @@ RULES: dict = {
              "kullanılmıyor: sessiz varsayılan. Testlerde ({test}) çoğu zaman bilinçli hata "
              "sayımıdır; src'de hata kaybıdır."),
     "PX19": ("ORTA", "açık yüzde çıplak int (dönüş ya da adlı tür takma adı)",
-             "Dönüş tipi int: çağıran değerin aralığı hakkında hiçbir şey bilmiyor. ScreenX, "
-             "ByteOffset, StoredWord gibi adlı türler yalnızca belgedir, çözücü için düz int'tir "
-             "({adlı-tür})."),
+             "Dönüş tipi int: çağıran değerin aralığı hakkında hiçbir şey bilmiyor. "
+             "`typedef Ad = int` yalnızca belgedir, çözücü için düz int'tir ({adlı-tür})."),
     "PX20": ("BİLGİ", "~1 nöbetçisi",
              "Bir 'yok' durumu sayıyla kodlanıyor. Dönüş tipi bunu ayırmıyorsa (aralık tipi ya da "
              "datatype değilse) çağıran nöbetçiyi geçerli bir değer gibi kullanabilir."),
@@ -285,8 +284,8 @@ P43 = rx(r"\b(?:TODO|FIXME|XXX|HACK|KLUDGE|WORKAROUND)\b|\b(?:geçici|gecici|şi
 SATS_INT_FIELD = re.compile(r"\b\w+\s*=\s*(?:int|uint|size_t|lint)\b(?!\s*\()")
 P31 = rx(r"\btest_miss\s*\(\s*true\s*\)|\b(?:errors|err|acc|total)\s*:=\s*0\b"
          r"|\bimplement\s+\w+\s*\([^()]*\)\s*=\s*0\s*$|\bimplement\s+\w+\s*\(\s*\)\s*=\s*0\b")
-SATS_INT_RETURN = re.compile(r"(?m)^[ \t]*(?:fun|fn|castfn)\b[^=;]*?\)\s*:\s*(int|ScreenX|ScreenY|PixelDelta|"
-                             r"FontUnitDelta|ByteOffset|StoredWord|Int|uint|size_t|lint|llint)\s*(?:=|$)")
+SATS_INT_RETURN = re.compile(r"(?m)^[ \t]*(?:fun|fn|castfn)\b[^=;]*?\)\s*:\s*(int|Int|uint|size_t|lint|llint)"
+                             r"\s*(?:=|$)")
 SATS_INT_PARAM = re.compile(r"\b\w+\s*:\s*(?:int|uint|size_t|Int|lint)\b(?!\s*\()")
 NAMED_KIND = re.compile(r"(?m)^[ \t]*typedef\s+(\w+)\s*=\s*(?:int|uint|size_t|lint)\s*$")
 C_FILE_RISK = re.compile(r"\b(?:for|while|do|goto)\b|\b(?:malloc|calloc|realloc|free|alloca|memcpy|memmove|"
@@ -428,8 +427,7 @@ def scan_rules(src: gate.Source, cfg: gate.Config, add, proof_impls: frozenset =
     if path.endswith(".sats"):
         for m in SATS_INT_RETURN.finditer(code):
             kind = m.group(1)
-            tags = base + (("adlı-tür",) if kind not in ("int", "uint", "size_t", "lint", "llint", "Int") else ())
-            tags += (("C-sınırı",) if re.search(r'=\s*"', src.raw[m.start():m.end() + 40].split("\n")[0]) else ())
+            tags = base + (("C-sınırı",) if re.search(r'=\s*"', src.raw[m.start():m.end() + 40].split("\n")[0]) else ())
             add(src, m.start(), "PX19", f"dönüş tipi {kind}: aralık tipte yok", tags)
         for m in re.finditer(r"@\{[^{}]*\}", code):
             for f in SATS_INT_FIELD.finditer(m.group(0)):

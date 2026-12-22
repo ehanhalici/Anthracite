@@ -115,7 +115,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS001 | `$UNSAFE`, `$UN`, `unsafe.sats` |
 | ATS002 | `castfn`, `praxi`, `castvwtp*`, `$solver_assert`, kanıtı (`primplement`) olmayan `prfun` |
 | ATS003 | Onaylı sahipler (`ats_purity.toml [assume]`) dışında `assume`; her biri tam bir kez ve belirlenen dosyada |
-| ATS004 | Airlock dışında `g1ofg0`/`g0ofg1` (yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
+| ATS004 | `g1ofg0`/`g0ofg1`: hiçbir dosyada (`[airlock] files` boş) (yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
 | ATS005 | `case`, `case-`, `val-`, `+` olmadan kurucu bağlama, `$showtype` |
 | ATS006 | Datatype üzerinde `\| _ =>`, değişken veya `(_, _)` jokeri; yalnız tüm dalları int/char sabiti olan eşlemede izinli |
 | ATS007 | Boundary dosyaları dışında `%{ %}`; kernel kök hücre birimlerinde yalnız `#include`, `#define X 1`, `ANTH_*()` |
@@ -422,7 +422,7 @@ kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
 | M001 | Kendisini içermeyen bir modülün özel dosyasını `staload`/`#include` etmek |
 | M002 | Kendisini içermeyen bir modülün `.sats`'ında bildirilen fonksiyonu `implement` etmek (bildirim, uygulayan modülün açık yüzüne taşınır) |
 | M003 | Başka bir modülde uygulanan fonksiyonu `extern fun` ile yerel bildirip açık yüzü atlamak |
-| M004 | `tests/<alan>/` altındaki bir testin, alanın sınadığı modül dışında bir modülün özel dosyasını içe alması (`folds`→`data_ast/folding`, `font`→`data_font`, `image`→`data_image`, `search`→`search`, `text`→`data_text`; diğer test alanları yalnız açık yüzü görür) |
+| M004 | `tests/<alan>/` altındaki bir testin, alanın sınadığı modül dışında bir modülün özel dosyasını içe alması (`folds`→`data_ast/folding`, `font`→`data_font`, `text`→`data_text`; diğer test alanları yalnız açık yüzü görür) |
 | M005 | Ham dış dünya yüzlerini (`RAW_FACES`) `src/ingress/`, `src/os/`, `src/core_platform/` dışında içe almak (tablo `ingress.toml [raw_face_importers]`, boş) |
 | M006 | Ingress yüzünü (`src/ingress/*.sats`) kabuk dışında içe almak; testler muaf |
 | M007 | Etki yüzlerini (`os/diag.sats`, `core_runtime/performance.sats`, `core_render/gl.sats`) etki bölgesi dışında içe almak: modül başına sayılır, `ingress.toml [effect_face_importers]`'ta dondurulur; üstü de altı da reddedilir (tablo indirilene kadar), `--freeze-effects` döker |

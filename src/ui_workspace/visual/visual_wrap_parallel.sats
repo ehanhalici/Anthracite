@@ -14,10 +14,6 @@ staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 
-%{#
-#include "core_runtime/kernel/kernel.cats"
-%}
-
 (* source: Font source id; workers reopen their font when it changes. *)
 typedef WrapStamp = @{
     document = ptr,
