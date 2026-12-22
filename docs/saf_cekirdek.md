@@ -762,7 +762,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   tipi bu uçlara ulaşmaz (CFF konumu 16.16 sabit noktada ±2^31, ±32768 birimin ötesi). `TextHit.distance`
   `llint` oldu (iki int'in farkı int'e sığmaz). `fx_round` 64 bitte tam (eski `ile(v, ~2147450880)` kolu
   aynı değeri verdiğinden kalktı). Ulaşılamaz bir değer aralığı kontrolü (`checked_nat/upto/flag`) yerinde,
-  adlı ve günlükle kalır (`stored_nat`, `paragraph_end`, `text_nat_of`, `hit_nat`, `external_flag`;
+  adlı ve günlükle kalır (`paragraph_end`, `hit_nat`, `external_flag`;
   `event=int_range` metni aynı); düz int'i bir kez 32 bit olarak tipleyen `int_of_llint(llint_of_any_int(..))`
   kullanılır. `source_grapheme_query` `nat_ix` yerine aynı kapıdan tipler; `font_text_slice_source` kaynağı
   indeksleyip kapasite karşılaştırmasıyla kanıtlı `buf_append_range` ile kopyalar (kapasite dalı sayısı aynı).
@@ -1432,6 +1432,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - CFF'nin 16.16 sayısı `Cff16`'dır: aralığı yoktur, çünkü 32 bitlik her sözcük geçerli bir 16.16 sayısıdır. Kaydın işi
     onu font birimi ve pikselden ayırmaktır; toplama doyan aritmetikle yapılır, font birimine tek yerden (`fx_round`)
     ve aralıklı tiple çıkılır.
+
+- **Metin tabloları, resim ve arama tipli (kullanıcı kararı 2026-12-22, K3).**
+  - Karakterin tek tipi `UnicodeScalar`'dır (0..0x10FFFF). UTF-8 çözücü onu baytlardan kanıtlar (ilk bayt ikinciyi
+    sınırlar), tablo dosyaları yüklenirken bir kez ayrıştırılır; sonrasında hiçbir okuma yeniden denetlemez. Vekil
+    kod noktalarını tip dışlamaz, tabloların kapıları değerle reddeder.
+  - Metin, betik, ayna, ayraç ve normalleştirme sütunları ham sözcük tamponu değil tipli dizilerdir. Sınıf kodu
+    `PropertyValue(kind)`'dır: kodu okuyan, tablonun tutamayacağı bir değer için dal taşımaz.
+  - JPEG taraması `JpgCoding` ve `JpgData` ile tiplidir; bileşen kümesi 0..15'tir. Çözücülerin yalnız testlerin
+    kullandığı boy yüzleri `tests/support/test_decoded.hats`'tadır.
+  - Arama dizini `IxFileRow` dizisidir; satır deposu `SearchStoreOf(r)`, eşleşme satır aralığı birleştirmede bir kez
+    denetlenir.
+  - Uçtaki davranış değişti (gerçek bir kasa ulaşmaz): 2^28 - 1 karakterden uzun metin süreci durdurmak yerine
+    reddedilir; dizin 2^26 - 1 işarette, bir işçinin sonucu 2^25 satırda kesilir; sırası bozuk bir eşleşme aralığı o
+    dosyanın satırlarını bitirir.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

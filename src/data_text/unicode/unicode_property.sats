@@ -32,7 +32,8 @@ typedef PropertyError = @{
 
 (* The values of a domain, by its serialized code: a class code of the domain's table, a script's
    ISO 15924 tag (four letters, checked at load), or a flag. PROPERTY_VALUE is the bound of
-   property_domain_max as a static fact: the readers of a value (word_kind_of, bidi_class_of, line_class_of ...) take a code
+   property_domain_max as a static fact: the readers of a value (word_kind_of,
+   bidi_class_of, line_class_of ...) take a code
    of their own domain, so they have no arm for a code no table holds. *)
 stadef PROPERTY_VALUE(kind:int,v:int) =
     (kind == 1 && v <= 18)
@@ -48,7 +49,8 @@ stadef PROPERTY_VALUE(kind:int,v:int) =
 typedef PropertyValue(kind:int) = [v:nat | PROPERTY_VALUE(kind,v)] int(v)
 
 (* The loaded table, parsed once (property_parse): n ranges, sorted and contiguous from 0, each with
-   its first and last scalar and its value (at most m, itself a value of the domain), and the value of every
+   its first and last scalar and its value (at most m, itself a value of the domain),
+   and the value of every
    scalar below UNICODE_DENSE_SCALARS. The ranges are in the element types, so a lookup reads them
    back with no check. *)
 datavtype PropertyMap(int) =

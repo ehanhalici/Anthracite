@@ -311,9 +311,9 @@ fn file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)):<1> Nat =
             0
         end
 
-(* clamp: a sum of file sizes past the int range stays at its end; only the spread of the
-   chunks is computed from it. *)
-fn bytes_sum(a: Nat, b: Nat):<> Nat = if a <= 2147483647 - b then a + b else 2147483647
+(* clamp: a sum of file sizes or a count past the int range stays at its end; only the spread of
+   the chunks and the logged counts are computed from it. *)
+fn held_sum(a: Nat, b: Nat):<> Nat = if a <= 2147483647 - b then a + b else 2147483647
 
 (* left files remain from i on, i + left <= n: every id is a catalog record. *)
 fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
@@ -325,7 +325,7 @@ fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     if left = 0 then
         sum
     else
-        total_bytes(left - 1, files, i + 1, bytes_sum(sum, file_bytes(files, i)))
+        total_bytes(left - 1, files, i + 1, held_sum(sum, file_bytes(files, i)))
 
 (* Chunks never split a file; a file bigger than the target is its own chunk. *)
 fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
@@ -339,11 +339,11 @@ fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
         ()
     else let
         val size = file_bytes(files, i)
-        val fresh = (i = 0) orelse (used > 0 andalso bytes_sum(used, size) > target)
+        val fresh = (i = 0) orelse (used > 0 andalso held_sum(used, size) > target)
         val () = if fresh then search_plan_push(i) else ()
         val before = (if fresh then 0 else used): Nat
     in
-        plan(left - 1, files, i + 1, bytes_sum(before, size), target)
+        plan(left - 1, files, i + 1, held_sum(before, size), target)
     end
 
 implement search_parallel_available() = search_parallel_enabled()
@@ -696,15 +696,12 @@ fn merge_path{tn,n,r:nat}(
             take_rows(text, store, record, hits, meta, jumps, rows)
         end
 
-(* clamp: a count at the end of the int range stays there. *)
-fn count_up(n: Nat):<> Nat = if n < 2147483647 then n + 1 else n
-
 fn merged_add(acc: SearchMerged, out: SearchAppendResult):<1> SearchMerged =
     @{
-        files = count_up(acc.files),
+        files = held_sum(acc.files, 1),
         matched =
             if out.matches > 0 then
-                count_up(acc.matched)
+                held_sum(acc.matched, 1)
             else
                 acc.matched,
         truncated = acc.truncated orelse out.truncated,

@@ -11,7 +11,7 @@ staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/atlas/font_glyph.sats"
 staload "foundation/pixel.sats"
-staload "data_text/unicode/unicode_property.sats"
+staload "data_text/unicode/unicode_scalar.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "font/resources/font_fixture.sats"
@@ -23,7 +23,7 @@ staload "font/text/run/font_run_render_contracts.sats"
 staload "font/native/ownership/font_native_contracts.sats"
 #include "font/raster/font_numeric_guards.hats"
 
-fun glyph(f: !Font, r: !Rend, cp: PropertyScalar): gmet = let
+fun glyph(f: !Font, r: !Rend, cp: UnicodeScalar): gmet = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
     val () = font_glyph(f, r, cp, g)
 in

@@ -17,7 +17,6 @@ esintisi tasarım bağlamıdır; bağımlılık veya birebir API uyumluluğu de�
 | [widgets](../src/ui_workspace/widgets) | Hücre, panel, ikon, scrollbar ve metin girişi |
 | [visual](../src/ui_workspace/visual) | Sarma, izdüşüm, hit-test, navigasyon ve seçim |
 | [render](../src/ui_workspace/render), [embed](../src/ui_workspace/embed) | Belge çizimi, medya ve embed sahipliği |
-| [text](../src/ui_workspace/text) | Native metin servisleriyle UI köprüsü |
 
 ## Durum ve sahiplik
 
