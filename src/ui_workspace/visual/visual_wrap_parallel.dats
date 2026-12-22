@@ -43,6 +43,8 @@ macdef WRAP_JOB_MAX_LINES = 32
 macdef WRAP_JOBS_PER_WORKER = 2
 macdef WRAP_RESULTS_PER_FRAME = 64
 macdef WRAP_INITIAL_BYTES = 256
+(* ROW_PX_MAX. *)
+macdef ROW_PX_LARGEST = 96
 
 (* ---- worker side ---- *)
 
@@ -53,14 +55,9 @@ fn record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
     field: int(f)
 ):<> I32 = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
 
-(* A stored extent of a row, or ~1 for a word that is none (job_fill stores no such word). *)
-fn extent_of(v: I32):<> [k:int | ~1 <= k; k <= PX_SUM_MAX] int(k) =
-    if v < 0 then
-        ~1
-    else if v <= PX_SUM_MAX_VALUE then
-        v
-    else
-        ~1
+(* A stored word of 0 .. m, or ~1 for a word that is none (job_fill stores no such word). *)
+fn word_upto{v:int}{m:nat}(v: int(v), m: int(m)):<> [k:int | ~1 <= k; k <= m] int(k) =
+    if v < 0 then ~1 else if v <= m then v else ~1
 
 fn refused(complete: &bool >> _):<!wrt> Option_vt(VisualParagraph) = let
     val () = complete := false
@@ -77,9 +74,11 @@ fn record_segment{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
     rows: &Buf >> _,
     complete: &bool >> _
 ):<1> Option_vt(VisualParagraph) = let
-    val height = extent_of(record_get(records, i, WRAP_JOB_HEIGHT))
-    val ascent = extent_of(record_get(records, i, WRAP_JOB_ASCENT))
-    val top = extent_of(record_get(records, i, WRAP_JOB_TOP))
+    val height = word_upto(record_get(records, i, WRAP_JOB_HEIGHT), PX_SUM_MAX_VALUE)
+    val ascent = word_upto(record_get(records, i, WRAP_JOB_ASCENT), PX_SUM_MAX_VALUE)
+    val top = word_upto(record_get(records, i, WRAP_JOB_TOP), PX_SUM_MAX_VALUE)
+    val px = word_upto(record_get(records, i, WRAP_JOB_PX), ROW_PX_LARGEST)
+    val target = record_get(records, i, WRAP_JOB_TARGET)
 in
     if height < 0 then
         refused(complete)
@@ -87,17 +86,16 @@ in
         refused(complete)
     else if top < 0 then
         refused(complete)
+    else if px < 0 then
+        refused(complete)
+    else if target < 0 then
+        refused(complete)
     else
         visual_wrap_segment(
             f,
             scratch,
-            record_get(records, i, WRAP_JOB_TARGET),
-            @{
-                px = record_get(records, i, WRAP_JOB_PX),
-                height = height,
-                ascent = ascent,
-                top = top
-            },
+            target,
+            @{px = px, height = height, ascent = ascent, top = top},
             rows,
             complete
         )
@@ -398,7 +396,7 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
     rows: !VisualRows,
     records: &Buf >> _,
     text: &Buf >> _,
-    cur: &int >> _,
+    cur: &natLte(nD1) >> _,
     previous: &LineSeen(N) >> _
 ):<1> [v:nat | v <= N] int(v) =
     if left = 0 then
@@ -480,7 +478,7 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     val start = start_line(first, nlines)
     var records = buf_make(WRAP_INITIAL_BYTES)
     var text = buf_make(WRAP_JOB_TEXT_BYTES)
-    var cur: int = 0
+    var cur: natLte(nD1) = 0
     var previous: LineSeen(N) = ~1
     val next = fill(nlines - cursor, nlines, start, f, d, rows, records, text, cur, previous)
     val () = buf_index_var(records)

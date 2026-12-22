@@ -8,16 +8,18 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 #include "data_ast/layout/layout_gate.hats"
 
-(* A table of words lies in one Buf (SZ_MAX bytes): a word index is below 2^28. *)
-macdef VISUAL_TABLE_WORD_BOUND = 268435456
 (* The first value past the sizes (Sz), past the row extents (PxSumNat). *)
 macdef SIZE_BOUND = 1073741824
 macdef ROW_EXTENT_BOUND = 134217729
 (* The first value past the widths (ROW_WIDTH_MAX). *)
 macdef ROW_WIDTH_BOUND = 33554433
+(* The first value past the lines (DocLine), past the font sizes (ROW_PX_MAX). *)
+macdef LINE_BOUND = 268435455
+macdef ROW_PX_BOUND = 97
 
 implement visual_rows_dispose(rows) = let
     val+ ~VisualRows(text, map, lines, data, n, key, plans) = rows
@@ -94,9 +96,7 @@ fn row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
     f: int(f)
 ):<> int = bufn_get32(d, b + f)
 
-(* Row i of n: the data table holds its n records by its type. The
-   caller's row index is parsed once against n by a static branch; false = i is
-   not a row of the table (no row was read). *)
+(* The row that stands for no row. *)
 fn no_row():<> VisualRow =
     @{
         start = 0,
@@ -117,7 +117,7 @@ fn no_row():<> VisualRow =
 fn row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
     b: int(b)
-):<1> @(bool, VisualRow) = let
+):<1> [k:bool] @(bool(k), VisualRow) = let
     val start = index_below(SIZE_BOUND, row_word(d, b, 0))
     val finish = index_below(SIZE_BOUND, row_word(d, b, 1))
     val height = index_below(ROW_EXTENT_BOUND, row_word(d, b, 6))
@@ -125,8 +125,10 @@ fn row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     val ordinal = index_below(SIZE_BOUND, row_word(d, b, 4))
     val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
     val indent = index_below(ROW_WIDTH_BOUND, row_word(d, b, 9))
+    val line = index_below(LINE_BOUND, row_word(d, b, 3))
+    val px = index_below(ROW_PX_BOUND, row_word(d, b, 5))
 
-    fn broken(word: int):<1> @(bool, VisualRow) = let
+    fn broken(word: Nat):<1> @(bool(false), VisualRow) = let
         val () = println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
     in
         @(false, no_row())
@@ -146,6 +148,10 @@ in
         broken(b)
     else if indent < 0 then
         broken(b)
+    else if line < 0 then
+        broken(b)
+    else if px < 0 then
+        broken(b)
     else @(
         true,
         @{
@@ -153,9 +159,9 @@ in
             finish = finish,
             (* A width outside the widths is the pending one (VISUAL_ROW_PENDING_WIDTH). *)
             width = index_below(ROW_WIDTH_BOUND, row_word(d, b, 2)),
-            line = row_word(d, b, 3),
+            line = line,
             ordinal = ordinal,
-            px = row_word(d, b, 5),
+            px = px,
             height = height,
             ascent = ascent,
             top = top,
@@ -164,18 +170,17 @@ in
     )
 end
 
-fn row_read{c,n:nat | c <= SZ_MAX; 40 * n <= c}(
+(* Row i of n: the data table holds its n records by its type; false = i is not a row of the
+   table (no row was read). *)
+fn row_read{c,n,i:nat | c <= SZ_MAX; 40 * n <= c}(
     d: !BufN(c),
     n: int(n),
-    i: int
-):<1> @(bool, VisualRow) = let
-    val k = index_below(n, i)
-in
-    if k >= 0 then
-        row_read_at(d, 10 * k)
+    i: int(i)
+):<1> [b:bool | ~b || i < n] @(bool(b), VisualRow) =
+    if i < n then
+        row_read_at(d, 10 * i)
     else
         @(false, no_row())
-end
 
 fn row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
@@ -206,29 +211,13 @@ in
     row_put_at(d, 10 * k, row)
 end
 
-(* The word index w of a table, parsed once against the table's own capacity, or NO_INDEX. *)
-fn word_slot{c:nat | c <= SZ_MAX}(
-    b: !BufN(c),
-    w: int
-):<> [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
-    val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
-in
-    if k < 0 then
-        NO_INDEX
-    else if 4 * k + 4 <= bufn_capacity(b) then
-        k
-    else
-        NO_INDEX
-end
-
 (* Word w of a table: found with its value v, or not found when w is not a word of the table. A
    word outside [0, m) is no value of the table either (the writers store sizes and row counts):
    the same miss. *)
-fn word_at{c:nat | c <= SZ_MAX}{m:pos}(b: !BufN(c), w: int, m: int(m)):<> WordBelow(m) = let
-    val k = word_slot(b, w)
+fn word_at{c:nat | c <= SZ_MAX}{m:pos}(b: !BufN(c), w: Nat, m: int(m)):<> WordBelow(m) = let
     val v = (
-        if k >= 0 then
-            index_below(m, bufn_get32(b, k))
+        if w < bufn_capacity(b) / 4 then
+            index_below(m, bufn_get32(b, w))
         else
             NO_INDEX
     ): [v:int | ~1 <= v; v < m] int(v)
@@ -240,18 +229,13 @@ in
 end
 
 (* The pair (line, line + 1): the number of rows of a line. *)
-fn word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int):<> RowGapRead = let
-    val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
+fn word_pair_gap{c:nat | c <= SZ_MAX}(b: !BufN(c), line: DocLineCount):<> RowGapRead = let
+    val @{found = ok0, at = lo} = word_at(b, line, VISUAL_ROW_INDEX_BOUND)
+    val @{found = ok1, at = hi} = word_at(b, line + 1, VISUAL_ROW_INDEX_BOUND)
 in
-    if k >= 0 then let
-        val @{found = ok0, at = lo} = word_at(b, k, VISUAL_ROW_INDEX_BOUND)
-        val @{found = ok1, at = hi} = word_at(b, k + 1, VISUAL_ROW_INDEX_BOUND)
-    in
-        if ok0 andalso ok1 then
-            @{found = true, at = hi - lo}
-        else
-            @{found = false, at = 0}
-    end else
+    if ok0 andalso ok1 then
+        @{found = true, at = hi - lo}
+    else
         @{found = false, at = 0}
 end
 
@@ -286,27 +270,17 @@ in
         0
 end
 
-(* A negative count is rejected visibly; the stored count stays as it was. *)
-fn pending_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), count: int):<1> void = let
+fn pending_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), count: Nat):<1> void = let
     val k = pending_slot(lines)
 in
-    if k >= 0 then (
-        if ige(count, 0) then
-            bufn_set32(lines, k, count)
-        else
-            println!(
-                "event=visual_rows_set_pending status=rejected reason=negative_count value=",
-                count
-            )
-    ) else
-        ()
+    if k >= 0 then bufn_set32(lines, k, count) else ()
 end
 
 (* The table holds 2 * lines + 2 words (visual_projection_make); a shorter one has no lines.
    The words of the lines are then in the table: 8 * lines + 8 bytes of the capacity. *)
 fn table_lines{c:nat | c <= SZ_MAX}(
     lines: !BufN(c)
-):<!wrt> [n:nat | n == 0 || 8 * n + 8 <= c] int(n) = let
+):<!wrt> [n:nat | n <= DOC_LINE_MAX; n == 0 || 8 * n + 8 <= c] int(n) = let
     val q = bufn_len(lines) / 4
 in
     if q >= 2 then (q - 2) / 2 else 0
@@ -316,15 +290,18 @@ end
    the table. *)
 fn target_word{c:nat | c <= SZ_MAX}(
     lines: !BufN(c),
-    line: int
+    line: DocLine
 ):<!wrt> [k:int | ~1 <= k; 4 * k + 4 <= c] int(k) = let
     val n = table_lines(lines)
-    val at = index_below(n, line)
 in
-    if at >= 0 then n + 1 + at else NO_INDEX
+    if line < n then n + 1 + line else NO_INDEX
 end
 
-fn target_put{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int, target: int):<1> void = let
+fn target_put{c:nat | c <= SZ_MAX}(
+    lines: !BufN(c),
+    line: DocLine,
+    target: LineTarget
+):<1> void = let
     val k = target_word(lines, line)
 in
     if k >= 0 then
@@ -333,7 +310,7 @@ in
         println!("event=visual_rows_set_target status=rejected reason=line_outside line=", line)
 end
 
-fn target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: int):<1> WordRead = let
+fn target_read{c:nat | c <= SZ_MAX}(lines: !BufN(c), line: DocLine):<1> WordRead = let
     val k = target_word(lines, line)
 in
     if k >= 0 then let
@@ -403,40 +380,29 @@ end
 (* The line table is grown to hold word `line` first, so the store is proven. *)
 implement visual_rows_close_line(rows, line) = let
     val+ @VisualRows(t, m, l, d, n, k, plans) = rows
-    val at = index_below(VISUAL_LINE_COUNT_BOUND, line)
-    val () = (
-        if at >= 0 then let
-            val () = buf_index_var(l)
-            val () = bufn_reserve(l, 4 * at + 4)
-            val () = bufn_set32(l, at, n)
-            val () = buf_unindex_var(l)
-        in
-            ()
-        end else let
-            val reason = (
-                if ilt(line, 0) then
-                    "negative_line"
-                else
-                    "beyond_lines"
-            ): string
-        in
-            println!(
-                "event=visual_rows_close_line status=rejected reason=",
-                reason,
-                " value=",
-                line
-            )
-        end
-    )
+    val () = buf_index_var(l)
+    val () = bufn_reserve(l, 4 * line + 4)
+    val () = bufn_set32(l, line, n)
+    val () = buf_unindex_var(l)
     prval () = fold@(rows)
 in
     ()
 end
 
+(* Word `source` of the projection map; a negative source is a miss. *)
+fn offset_at{c:nat | c <= SZ_MAX}(map: !BufN(c), source: int):<> WordBelow(SZ_MAX + 1) = let
+    val at = index_below(SIZE_BOUND, source)
+in
+    if at >= 0 then
+        word_at(map, at, SIZE_BOUND)
+    else
+        @{found = false, at = 0}
+end
+
 implement visual_rows_offset(rows, source) = let
     val+ @VisualRows(t, m, l, d, n, k, plans) = rows
     val () = buf_index_var(m)
-    val v = word_at(m, source, SIZE_BOUND)
+    val v = offset_at(m, source)
     val () = buf_unindex_var(m)
     prval () = fold@(rows)
 in
@@ -463,7 +429,7 @@ end
 
 (* The rows of [lo, hi) are searched: every step moves lo up past mid or hi down to mid, so
    the range hi - lo shrinks by at least one (the measure); an empty range ends the search.
-   The rows are read from the data table with the same parsed-index read as visual_rows_at;
+   The rows are read with visual_rows_at;
    a probe outside the table (impossible inside [0, n)) ends the search with a miss. *)
 fun search{lo,hi:nat | lo <= hi; hi < VISUAL_ROW_INDEX_BOUND_S} .<hi-lo>. (
     rows: !VisualRows,
@@ -498,40 +464,27 @@ in
         search(rows, offset, 0, n)
 end
 
-(* A line outside the line table, or whose first row is outside the row data, is
-   reported as LineOutsideTable: the caller owns the miss. *)
-fn line_is_pending{cl,cd:nat | cl <= SZ_MAX; cd <= SZ_MAX}(
+(* A line outside the line table is reported as LineOutsideTable: the caller owns the miss. The
+   rows of the data are held by its type, so the width of a line's first row is read untested. *)
+fn line_is_pending{cl,cd,n:nat | cl <= SZ_MAX; 40 * n <= cd; cd <= SZ_MAX}(
     l: !BufN(cl),
     d: !BufN(cd),
-    n: RowCount,
-    line: int
+    n: int(n),
+    line: DocLineCount
 ):<> LinePending = let
-    val at = index_below(VISUAL_TABLE_WORD_BOUND, line)
+    val @{found = ok0, at = first} = word_at(l, line, VISUAL_ROW_INDEX_BOUND)
+    val @{found = ok1, at = next} = word_at(l, line + 1, VISUAL_ROW_INDEX_BOUND)
 in
-    if at < 0 then
+    if not(ok0 andalso ok1) then
         LineOutsideTable()
-    else let
-        val @{found = ok0, at = first} = word_at(l, at, VISUAL_ROW_INDEX_BOUND)
-        val @{found = ok1, at = next} = word_at(l, at + 1, VISUAL_ROW_INDEX_BOUND)
-    in
-        if not(ok0 andalso ok1) then
-            LineOutsideTable()
-        else if first >= n then
-            LineSettled()
-        else if first >= next then
-            LineSettled()
-        else let
-            val w = word_slot(d, VISUAL_ROW_WORDS * first + VISUAL_ROW_WIDTH)
-        in
-            if w >= 0 then (
-                if bufn_get32(d, w) = VISUAL_ROW_PENDING_WIDTH then
-                    LinePending()
-                else
-                    LineSettled()
-            ) else
-                LineOutsideTable()
-        end
-    end
+    else if first >= n then
+        LineSettled()
+    else if first >= next then
+        LineSettled()
+    else if bufn_get32(d, 10 * first + VISUAL_ROW_WIDTH) = VISUAL_ROW_PENDING_WIDTH then
+        LinePending()
+    else
+        LineSettled()
 end
 
 implement visual_rows_line_pending(rows, line) = let
@@ -571,3 +524,12 @@ implement visual_rows_set_pending(rows, count) = let
 in
     ()
 end
+
+implement visual_rows_settle(rows, before, settled) =
+    if settled <= before then
+        visual_rows_set_pending(rows, before - settled)
+    else
+        println!(
+            "event=visual_rows_set_pending status=rejected reason=negative_count value=",
+            before - settled
+        )

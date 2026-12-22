@@ -636,7 +636,7 @@ fun same_row(a: VisualRow, b: VisualRow): bool =
         andalso ieq(a.top, b.top)
         andalso ieq(a.indent, b.indent)
 
-fun has_plan(rows: !VisualRows, i: int): bool = let
+fun has_plan(rows: !VisualRows, i: RowIndex): bool = let
     val+ VisualRows(t, m, l, data, n, k, plans) = rows
     val slot = visual_plans_lend(plans, i)
     val owned = (
@@ -657,7 +657,7 @@ fun row_pixels(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
-    i: int,
+    i: RowIndex,
     image: !Buf,
     scratch: &Buf >> Buf
 ): void = let
@@ -682,7 +682,7 @@ fun inked_row(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
-    i: int,
+    i: RowIndex,
     scratch: &Buf >> Buf,
     a: !Buf,
     b: !Buf
@@ -712,8 +712,8 @@ fun plan_check(
     r: !Rend,
     rows: !VisualRows,
     ref: !VisualRows,
-    i: int,
-    j: int,
+    i: RowIndex,
+    j: RowIndex,
     all: bool,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -734,8 +734,8 @@ fun rows_equal{n:nat} .<n>. (
     r: !Rend,
     rows: !VisualRows,
     ref: !VisualRows,
-    i: int,
-    j: int,
+    i: Nat,
+    j: Nat,
     all: bool,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -748,7 +748,15 @@ fun rows_equal{n:nat} .<n>. (
         val @(ok_a, ra) = visual_rows_at(rows, i)
         val @(ok_b, rb) = visual_rows_at(ref, j)
         val same = test_miss(ok_a andalso ok_b andalso same_row(ra, rb))
-        val plan = plan_check(f, r, rows, ref, i, j, all, scratch, a, b)
+        val plan = (
+            if ok_a then
+                if ok_b then
+                    plan_check(f, r, rows, ref, i, j, all, scratch, a, b)
+                else
+                    1
+            else
+                1
+        ): Nat
     in
         rows_equal(left - 1, f, r, rows, ref, i + 1, j + 1, all, scratch, a, b, acc + same + plan)
     end
@@ -758,7 +766,7 @@ fun line_rows_check(
     r: !Rend,
     rows: !VisualRows,
     ref: !VisualRows,
-    line: int,
+    line: DocLine,
     all: bool,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -783,7 +791,7 @@ fun line_check(
     r: !Rend,
     rows: !VisualRows,
     ref: !VisualRows,
-    line: int,
+    line: DocLine,
     all: bool,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -794,13 +802,13 @@ fun line_check(
     | LineOutsideTable() => 1
     | LineSettled() => line_rows_check(f, r, rows, ref, line, all, scratch, a, b)
 
-fun lines_check{n:nat} .<n>. (
+fun lines_check{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
     ref: !VisualRows,
-    line: int,
+    line: int(l),
     all: bool,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -815,7 +823,7 @@ fun lines_check{n:nat} .<n>. (
         lines_check(left - 1, f, r, rows, ref, line + 1, all, scratch, a, b, acc + e)
     end
 
-fun stored_check{b:bool}{n:nat}(
+fun stored_check{b:bool}{n:nat | n <= DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     state: !option_vt(VisualRows, b),

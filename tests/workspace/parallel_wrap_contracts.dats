@@ -55,7 +55,7 @@ fun same_row(a: VisualRow, b: VisualRow): bool =
         andalso ieq(a.top, b.top)
         andalso ieq(a.indent, b.indent)
 
-fun same_rows{n:nat} .<n>. (left: int(n), a: !VisualRows, b: !VisualRows, i: int, acc: Nat): Nat =
+fun same_rows{n:nat} .<n>. (left: int(n), a: !VisualRows, b: !VisualRows, i: Nat, acc: Nat): Nat =
     if left = 0 then
         acc
     else let

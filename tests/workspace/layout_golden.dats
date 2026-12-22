@@ -76,7 +76,7 @@ fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     line: int(l),
-    cur: &int >> _,
+    cur: &natLte(nD1) >> _,
     scratch: &Buf >> _,
     shaped: &VisualShaped >> _
 ): void =
@@ -118,7 +118,7 @@ fun built_rows{nD1,tD1:nat}(
     val () = font_work_publish(f)
     val () = visual_rows_dispose(previous)
     var shaped = visual_shaped_make(doc_nlines(d))
-    var cur: int = 0
+    var cur: natLte(nD1) = 0
     var scratch: Buf = buf_make(SCRATCH_BYTES)
     val () = shape_pending(doc_nlines(d), f, d, rows, 0, cur, scratch, shaped)
     val () = buf_free(scratch)
@@ -138,7 +138,7 @@ fun indent_note(indent: int): void =
     else
         println!(" indent=", indent)
 
-fun row_dump(rows: !VisualRows, i: int): void = let
+fun row_dump(rows: !VisualRows, i: Nat): void = let
     val @(ok, r) = visual_rows_at(rows, i)
 in
     if ok then (
@@ -167,7 +167,7 @@ in
         println!("  row ", i, " missing")
 end
 
-fun line_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int): void =
+fun line_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: Nat): void =
     if left = 0 then
         ()
     else let
@@ -176,7 +176,7 @@ fun line_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int): void =
         line_rows(left - 1, rows, i + 1)
     end
 
-fun line_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): void = let
+fun line_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: DocLine): void = let
     val @{found = has_first, at = first} = visual_rows_first(rows, line)
     val @{found = has_count, at = count} = visual_rows_count(rows, line)
     val @{found = has_target, value = target} = visual_rows_target(rows, line)
@@ -202,11 +202,11 @@ in
         ()
 end
 
-fun lines_dump{nD1,tD1:nat}{n:nat} .<n>. (
+fun lines_dump{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     left: int(n),
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    line: int
+    line: int(l)
 ): void =
     if left = 0 then
         ()
@@ -286,7 +286,7 @@ end
 fun row_sums{n:nat} .<n>. (
     left: int(n),
     rows: !VisualRows,
-    i: int,
+    i: Nat,
     starts: int,
     widths: int
 ): @(int, int) =

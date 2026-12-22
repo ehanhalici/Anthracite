@@ -26,7 +26,7 @@ fun visual_plan_paint(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
-    index: int,
+    index: RowIndex,
     paint: TextPaint,
     colx: ColX,
     y: PaintY,
@@ -44,7 +44,7 @@ typedef VisualHit = @{
 fun visual_plan_query(
     f: !Font,
     rows: !VisualRows,
-    index: int,
+    index: RowIndex,
     colx: ColX,
     query: TextQuery,
     scratch: &Buf >> _

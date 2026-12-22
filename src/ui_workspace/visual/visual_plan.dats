@@ -80,7 +80,7 @@ in
 end
 
 (* A cached plan is used in place when it still fits the font; otherwise it is disposed. *)
-fn borrowed(f: !Font, plans: !VisualPlans, index: int):<1> VisualPlanSlot = let
+fn borrowed(f: !Font, plans: !VisualPlans, index: RowIndex):<1> VisualPlanSlot = let
     val slot = visual_plans_lend(plans, index)
     val fits = (
         case+ slot of

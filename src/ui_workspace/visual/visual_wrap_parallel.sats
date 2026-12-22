@@ -67,6 +67,6 @@ fun visual_wrap_parallel_step{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
-    below: [l:nat | l <= DOC_LINE_MAX] int(l)
+    below: DocLineCount
 ):<1> VisualWrapped
 fun visual_wrap_parallel_available():<1> bool

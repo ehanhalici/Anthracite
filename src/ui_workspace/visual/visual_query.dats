@@ -18,16 +18,16 @@ staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 
 (* The bound before lo: lo - 1, and 0 when lo is the first position (an empty prefix has no position before it). *)
-fn bound_before{l:nat}(lo: int(l)):<> [r:nat] int(r) = if lo >= 1 then lo - 1 else 0
+fn bound_before{l:nat}(lo: int(l)):<> [r:nat | r <= l] int(r) = if lo >= 1 then lo - 1 else 0
 
 (* The binary searches below halve [lo, hi) each step: hi - lo is the measure. Their upper ends
    are a text length + 1 or a line count, so every bound stays below SZ_MAX + 1. *)
 fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     rows: !VisualRows,
-    value: int,
+    value: Nat,
     lo: int(lo),
     hi: int(hi)
-):<1> [r:nat] int(r) =
+):<1> [r:nat | r <= hi] int(r) =
     if lo >= hi then
         bound_before(lo)
     else let
@@ -36,27 +36,27 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     in
         if not(ok) then
             bound_before(lo)
-        else if ile(at, value) then
+        else if at <= value then
             source(rows, value, mid + 1, hi)
         else
             source(rows, value, lo, mid)
     end
 
 implement visual_row_top(d, row) =
-    doc_line_top(d, doc_line_ix(d, row.line))
-        + (llint_of_int(row.top) + docpx_rows(row.ordinal, row.height))
+    doc_line_top(d, row.line) + (llint_of_int(row.top) + docpx_rows(row.ordinal, row.height))
 
+(* The point of the projected position `place` (the top left of the text when it is not found). *)
 fn caret{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    offset: int,
+    place: WordBelow(SZ_MAX + 1),
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ):<1> VisualPoint = let
-    val @{found = ok_at, at = at} = visual_rows_offset(rows, offset)
+    val @{found = ok_at, at = at} = place
     val @{found = ok_i, at = i} = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
 in
@@ -74,14 +74,14 @@ fn fixed_caret{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    offset: int,
+    place: WordBelow(SZ_MAX + 1),
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ):<1> VisualPoint = let
     val old = font_get_px(f)
-    val point = caret(f, d, rows, offset, colx, oy, scroll, scratch)
+    val point = caret(f, d, rows, place, colx, oy, scroll, scratch)
     val () = font_set_px_of(f, old)
 in
     point
@@ -92,7 +92,11 @@ implement visual_caret_point(f, d, colx, oy, scroll, lh0, scratch) = let
     val result =
         case+ state of
         | None_vt() => @{x = colx, y = oy}
-        | Some_vt(rows) => fixed_caret(f, d, rows, doc_caret(d), colx, oy, scroll, scratch)
+        | Some_vt(rows) => let
+                val place = visual_rows_offset(rows, doc_caret(d))
+            in
+                fixed_caret(f, d, rows, place, colx, oy, scroll, scratch)
+            end
     val () = doc_visual_put(d, state)
 in
     result
@@ -129,7 +133,11 @@ implement visual_offset_point(f, d, offset, colx, oy, scroll, scratch) = let
     val result =
         case+ state of
         | None_vt() => @{x = colx, y = oy}
-        | Some_vt(rows) => fixed_caret(f, d, rows, offset, colx, oy, scroll, scratch)
+        | Some_vt(rows) => let
+                val place = visual_rows_offset(rows, offset)
+            in
+                fixed_caret(f, d, rows, place, colx, oy, scroll, scratch)
+            end
     val () = doc_visual_put(d, state)
 in
     result
@@ -140,7 +148,7 @@ fun line{nD1,tD1:nat}{v:int}{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     y: llint(v),
     lo: int(lo),
     hi: int(hi)
-):<1> [r:nat] int(r) =
+):<1> [r:nat | r <= hi] int(r) =
     if lo >= hi then
         bound_before(lo)
     else let
@@ -192,15 +200,21 @@ fn click{nD1,tD1:nat}(
     val rel_y = yy - doc_line_top(d, li) - llint_of_int(row0.top)
     val @{found = ok_count, at = line_rows} = visual_rows_count(rows, li)
     val index = base_i + row_under(rel_y, max(1, row0.height), line_rows)
-    val @(ok_row, row) = visual_rows_at(rows, index)
 in
-    if not(ok_first andalso ok_row0 andalso ok_count andalso ok_row) then
+    if not(ok_first andalso ok_row0 andalso ok_count) then
+        0
+    else if index < 0 then
         0
     else let
-        val () = font_set_px_val(f, row.px)
-        val hit = visual_plan_query(f, rows, index, colx, QueryClick(x), scratch)
+        val @(ok_row, row) = visual_rows_at(rows, index)
     in
-        source(rows, row.start + hit.value, 0, doc_text_len(d) + 1)
+        if ok_row then let
+            val () = font_set_px_val(f, row.px)
+            val hit = visual_plan_query(f, rows, index, colx, QueryClick(x), scratch)
+        in
+            source(rows, row.start + hit.value, 0, doc_text_len(d) + 1)
+        end else
+            0
     end
 end
 

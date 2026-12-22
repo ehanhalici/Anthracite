@@ -77,7 +77,7 @@ fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     rows: !VisualRows,
     line: int(l),
     stop: int,
-    cur: &int >> _,
+    cur: &natLte(nD1) >> _,
     scratch: &Buf >> _,
     shaped: &VisualShaped >> _
 ): void =
@@ -107,7 +107,7 @@ fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
 (* The pending lines of the first half of the document, shaped off the document. *)
 fun first_half{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), rows: !VisualRows): VisualShaped = let
     var shaped = visual_shaped_make(doc_nlines(d))
-    var cur: int = 0
+    var cur: natLte(nD1) = 0
     var scratch: Buf = buf_make(SCRATCH_BYTES)
     val () = shape_pending(doc_nlines(d), f, d, rows, 0, doc_nlines(d) / 2, cur, scratch, shaped)
     val () = buf_free(scratch)
@@ -123,7 +123,7 @@ fun pending_into{nD1,tD1:nat}{b:bool}(
 ): void =
     case+ state of
     | Some_vt(rows) => let
-            var cur: int = 0
+            var cur: natLte(nD1) = 0
             var scratch: Buf = buf_make(SCRATCH_BYTES)
             val () =
                 shape_pending(doc_nlines(d), f, d, rows, 0, doc_nlines(d), cur, scratch, shaped)

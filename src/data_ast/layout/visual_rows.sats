@@ -3,6 +3,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/mem_bytes.sats"
 staload "foundation/pixel.sats"
+staload "data_ast/document/doc.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 
@@ -22,8 +23,15 @@ macdef VISUAL_ROW_MAX_COUNT = 53687091
 
 stadef VISUAL_ROW_MAX_S = 53687091
 
+(* The first value past the row indices (the row table never holds VISUAL_ROW_MAX_COUNT + 1 rows). *)
+macdef VISUAL_ROW_INDEX_BOUND = 53687092
+
+stadef VISUAL_ROW_INDEX_BOUND_S = 53687092
+
 (* A count of rows, or the index of one: 10 words and 40 bytes a row still fit an int. *)
 typedef RowCount = [n:nat | n <= VISUAL_ROW_MAX_S] int(n)
+(* The index of a row: every table of rows is smaller than this bound, so 40 * row fits an int. *)
+typedef RowIndex = [i:nat | i < VISUAL_ROW_INDEX_BOUND_S] int(i)
 (* The rows between two line words of the table. *)
 typedef RowGap = [v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MAX_S] int(v)
 
@@ -46,23 +54,12 @@ typedef RowGapRead = [b:bool][v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MA
     at = int(v)
 }
 
-(* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
-macdef VISUAL_LINE_COUNT_BOUND = 268435456
-
-stadef VISUAL_LINE_COUNT_BOUND_S = 268435456
-
 (* Row plans kept per document (row index mod entries, tagged by row): large,
    since RAM is cheap and a kept plan saves reshaping the row on every revisit;
    bounded by VISUAL_ROW_PLAN_BUDGET_BYTES of plan memory. *)
 macdef VISUAL_ROW_PLAN_CACHE_ENTRIES = 4096
 
 stadef VISUAL_ROW_PLAN_SLOTS = 4096
-
-(* A row index is below this bound (the row table never holds VISUAL_ROW_MAX_COUNT + 1 rows):
-   a caller's row index is parsed once against it, and 40 * row stays below 2^31. *)
-macdef VISUAL_ROW_INDEX_BOUND = 53687092
-
-stadef VISUAL_ROW_INDEX_BOUND_S = 53687092
 
 macdef VISUAL_ROW_PLAN_BUDGET_BYTES = 67108864LL
 (* A line that has not been shaped yet holds one placeholder row covering the
@@ -85,7 +82,7 @@ typedef RowFontPx = [p:nat | p <= ROW_PX_MAX] int(p)
 typedef RowLinePx = [h:nat | h <= ROW_LINE_PX_MAX] int(h)
 
 typedef VisualKey = @{
-    version = int,
+    version = DocCounter,
     width = PxNat,
     px = RowFontPx,
     height = RowLinePx,
@@ -99,10 +96,10 @@ typedef VisualKey = @{
     symbolGeneration = int,
     emojiGeneration = int,
     projection = VisualProjection,
-    sourceStart = int,
-    sourceFinish = int,
-    rawStart = int,
-    rawFinish = int,
+    sourceStart = DocPos,
+    sourceFinish = DocPos,
+    rawStart = RawFirst,
+    rawFinish = RawLast,
     build = int
 }
 
@@ -122,9 +119,9 @@ typedef VisualRow = @{
     start = Sz,
     finish = Sz,
     width = RowWidth,
-    line = int,
+    line = DocLine,
     ordinal = Sz,
-    px = int,
+    px = RowFontPx,
     height = PxSumNat,
     ascent = PxSumNat,
     top = PxSumNat,
@@ -133,10 +130,10 @@ typedef VisualRow = @{
 
 datavtype VisualPlanSlot =
       VisualPlanEmpty
-    | VisualPlanOwned of (int, FontSpanLayout, MemBytes)
+    | VisualPlanOwned of (RowIndex, FontSpanLayout, MemBytes)
 
 datavtype VisualParagraph =
-    VisualParagraph of (NativeTextAnalysis, Sz, int, MemBytes)
+    VisualParagraph of (NativeTextAnalysis, Sz, Sz, MemBytes)
 
 vtypedef VisualParagraphSlot = Option_vt(VisualParagraph)
 
@@ -171,34 +168,35 @@ datavtype VisualRows =
 
 (* count slots, at most VISUAL_ROW_PLAN_SLOTS; lines is a line count of a document, so its
    paragraph table is made with a slot per line. *)
-fun visual_plans_make{c:nat | c <= VISUAL_ROW_PLAN_SLOTS}{l:nat | l < VISUAL_LINE_COUNT_BOUND_S}(
+fun visual_plans_make{c:nat | c <= VISUAL_ROW_PLAN_SLOTS}(
     count: int(c),
-    lines: int(l)
+    lines: DocLineCount
 ):<1> VisualPlans
-fun visual_plans_take(plans: !VisualPlans, row: int):<1> Option_vt(FontSpanLayout)
-fun visual_plans_put(plans: !VisualPlans, row: int, layout: FontSpanLayout):<1> void
+fun visual_plans_take(plans: !VisualPlans, row: RowIndex):<1> Option_vt(FontSpanLayout)
+fun visual_plans_put(plans: !VisualPlans, row: RowIndex, layout: FontSpanLayout):<1> void
 (* Hit path without boxes: lend moves the row's VisualPlanOwned box out of its slot
    (VisualPlanEmpty when the slot holds another row or nothing; a stale plan is
    disposed), the caller reads the layout in place, and return puts the same box
    back into the slot of the row it names (disposed when over the byte budget). *)
-fun visual_plans_lend(plans: !VisualPlans, row: int):<1> VisualPlanSlot
+fun visual_plans_lend(plans: !VisualPlans, row: RowIndex):<1> VisualPlanSlot
 fun visual_plans_return(plans: !VisualPlans, slot: VisualPlanSlot):<1> void
 fun visual_plan_slot_release(slot: VisualPlanSlot):<1> void
 fun visual_plans_dispose(plans: VisualPlans):<1> void
 fun visual_plans_bytes(plans: !VisualPlans):<1> MemBytes
-(* A slot per line of a document: count is a line count (below VISUAL_LINE_COUNT_BOUND). *)
-fun visual_paragraphs_make{n:nat | n < VISUAL_LINE_COUNT_BOUND_S}(
-    count: int(n)
-):<1> VisualParagraphs
+(* A slot per line of a document. *)
+fun visual_paragraphs_make(count: DocLineCount):<1> VisualParagraphs
 fun visual_paragraphs_dispose(paragraphs: VisualParagraphs):<1> void
-fun visual_paragraphs_take(paragraphs: !VisualParagraphs, line: int):<1> Option_vt(VisualParagraph)
+fun visual_paragraphs_take(
+    paragraphs: !VisualParagraphs,
+    line: DocLine
+):<1> Option_vt(VisualParagraph)
 fun visual_paragraphs_put(
     paragraphs: !VisualParagraphs,
-    line: int,
+    line: DocLine,
     paragraph: VisualParagraph
 ):<1> void
-fun visual_paragraph_take(plans: !VisualPlans, line: int):<1> Option_vt(VisualParagraph)
-fun visual_paragraph_put(plans: !VisualPlans, line: int, paragraph: VisualParagraph):<1> void
+fun visual_paragraph_take(plans: !VisualPlans, line: DocLine):<1> Option_vt(VisualParagraph)
+fun visual_paragraph_put(plans: !VisualPlans, line: DocLine, paragraph: VisualParagraph):<1> void
 fun visual_paragraph_dispose(paragraph: VisualParagraph):<1> void
 fun visual_rows_dispose(rows: VisualRows):<1> void
 fun visual_rows_matches(rows: !VisualRows, key: VisualKey):<1> bool
@@ -207,12 +205,17 @@ fun visual_key_context_matches(a: VisualKey, b: VisualKey):<1> bool
    found with the value v, or not found when the index is not in the table (no row, line or
    source position of these rows); the caller handles the miss. A stored word that is not a value
    of its type (no writer stores one) is a miss as well. *)
-fun visual_rows_count(rows: !VisualRows, line: int):<1> RowGapRead
-fun visual_rows_at(rows: !VisualRows, index: int):<1> @(bool, VisualRow)
+fun visual_rows_count(rows: !VisualRows, line: DocLineCount):<1> RowGapRead
+(* The table is a Buf, so an index it holds is a RowIndex. *)
+fun visual_rows_at{i:nat}(
+    rows: !VisualRows,
+    index: int(i)
+):<1> [b:bool | ~b || i < VISUAL_ROW_INDEX_BOUND_S] @(bool(b), VisualRow)
+(* source: any int, as the painters and the embed selection hold it; a negative one is a miss. *)
 fun visual_rows_offset(rows: !VisualRows, source: int):<1> WordBelow(SZ_MAX + 1)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
-fun visual_rows_first(rows: !VisualRows, line: int):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
-fun visual_rows_close_line(rows: !VisualRows, line: int):<1> void
+fun visual_rows_first(rows: !VisualRows, line: DocLineCount):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
+fun visual_rows_close_line(rows: !VisualRows, line: DocLineCount):<1> void
 (* false: the table has no rows. *)
 fun visual_rows_find(rows: !VisualRows, offset: int):<1> WordBelow(VISUAL_ROW_INDEX_BOUND_S)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
@@ -225,13 +228,13 @@ datatype LinePending =
     | LineSettled
     | LineOutsideTable
 
-fun visual_rows_line_pending(rows: !VisualRows, line: int):<> LinePending
+fun visual_rows_line_pending(rows: !VisualRows, line: DocLineCount):<> LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
 fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
     lines: &Buf >> _,
     data: !BufN(c),
     n: int(n),
-    line: int
+    line: DocLineCount
 ):<> LinePending
 
 (* Line table (visual_projection_make): word l (l <= lines) is the first row of line l, word
@@ -240,20 +243,25 @@ fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
    style and the projected bytes of a line before it carries the line's rows. *)
 macdef VISUAL_LINE_TARGET_NONE = arith_neg(1)
 
+(* The width a line is wrapped to, or VISUAL_LINE_TARGET_NONE. *)
+typedef LineTarget = [t:int | t >= ~1] int(t)
+
 (* The lines of the table (0 for a table without target words). *)
-fun visual_rows_lines(rows: !VisualRows):<!wrt> Sz
+fun visual_rows_lines(rows: !VisualRows):<!wrt> DocLineCount
 (* Not found for a line outside the table. *)
-fun visual_rows_target(rows: !VisualRows, line: int):<1> WordRead
+fun visual_rows_target(rows: !VisualRows, line: DocLine):<1> WordRead
 (* A line outside the table is rejected visibly and nothing is stored. *)
-fun visual_rows_set_target(rows: !VisualRows, line: int, target: int):<1> void
+fun visual_rows_set_target(rows: !VisualRows, line: DocLine, target: LineTarget):<1> void
 (* visual_key_context_matches without the raw (caret) lines and the view range: rows built
    under a and b may share a line's rows when that line's own inputs are equal (the range only
    decides whether a line is shaped, which its stored target records). *)
 fun visual_key_carry_matches(a: VisualKey, b: VisualKey):<1> bool
 (* Pending-line count lives in the last word of the line table (see visual_projection_make). *)
 fun visual_rows_pending(rows: !VisualRows):<1> [n:nat] int(n)
-(* A negative count is rejected visibly and the stored count stays. *)
-fun visual_rows_set_pending(rows: !VisualRows, count: int):<1> void
+fun visual_rows_set_pending(rows: !VisualRows, count: Nat):<1> void
+(* `settled` of the `before` pending lines are settled. More than were pending are rejected
+   visibly and the stored count stays. *)
+fun visual_rows_settle(rows: !VisualRows, before: Nat, settled: Nat):<1> void
 (* The plan slots move into the result (which holds no paragraphs); `plans` keeps its paragraph
    analyses and gets empty slots of the same count. A splice moves the plans of the rows it copies
    from the result to their new row index, so no plan is kept under an index that changed. *)

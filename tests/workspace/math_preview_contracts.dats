@@ -51,7 +51,7 @@ in
     if ok then 0 else 1
 end
 
-fun proj_key(raw_line: int): VisualKey =
+fun proj_key(raw_line: RawFirst): VisualKey =
     @{
         version = 1,
         width = 600,
@@ -74,7 +74,7 @@ fun proj_key(raw_line: int): VisualKey =
         build = 1
     }
 
-fun check_projection(source: string, raw_line: int, expected: string): int = let
+fun check_projection(source: string, raw_line: RawFirst, expected: string): int = let
     var d: Doc = doc_open()
     var input = buf_make(0)
     val () = buffer_append_string(input, source)

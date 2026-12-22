@@ -25,7 +25,7 @@ typedef VisualRowSpan = [b:bool][y,h:nat |
     b || (y == 0 && h == 0)
 ] @{
     found = bool(b),
-    line = int,
+    line = DocLine,
     y = llint(y),
     height = int(h)
 }

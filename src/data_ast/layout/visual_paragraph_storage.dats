@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
@@ -13,7 +14,6 @@ staload "mem.sats"
 #include "mem_array.hats"
 staload "foundation/mem_bytes.sats"
 staload _ = "foundation/mem_bytes.dats"
-#include "data_ast/layout/layout_gate.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
 fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
@@ -104,23 +104,19 @@ in
     old
 end
 
-(* Slot `at` of n: the line index is parsed once against the static count n. *)
 fn take_at{l:addr}{n:nat}(
     pf: array_v(VisualParagraphSlot, l, n) | p: ptr(l),
     n: int(n),
-    line: int,
+    line: DocLine,
     bytes: &MemBytes >> _
-):<1>(array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) = let
-    val s = index_below(n, line)
-in
-    if s >= 0 then let
-        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
+):<1>(array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) =
+    if line < n then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(line))
         val r = take_slot(!cell, bytes)
     in
         (restore(at) | r)
     end else
         (pf | None_vt())
-end
 
 implement visual_paragraphs_take(paragraphs, line) = let
     val+ @VisualParagraphs(pf, gc | p, n, bytes) = paragraphs
@@ -148,14 +144,12 @@ end
 fn put_at{l:addr}{n:nat}(
     pf: array_v(VisualParagraphSlot, l, n) | p: ptr(l),
     n: int(n),
-    line: int,
+    line: DocLine,
     paragraph: VisualParagraph,
     bytes: &MemBytes >> _
-):<1>(array_v(VisualParagraphSlot, l, n) | void) = let
-    val s = index_below(n, line)
-in
-    if s >= 0 then let
-        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
+):<1>(array_v(VisualParagraphSlot, l, n) | void) =
+    if line < n then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(line))
         val () = put_slot(!cell, paragraph, bytes)
     in
         (restore(at) | ())
@@ -164,7 +158,6 @@ in
     in
         (pf | ())
     end
-end
 
 implement visual_paragraphs_put(paragraphs, line, paragraph) = let
     val+ @VisualParagraphs(pf, gc | p, n, bytes) = paragraphs

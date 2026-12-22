@@ -43,7 +43,7 @@ in
     b
 end
 
-fun row_is(rows: !VisualRows, i: int, start: int, finish: int): bool = let
+fun row_is(rows: !VisualRows, i: Nat, start: int, finish: int): bool = let
     val @(ok, row) = visual_rows_at(rows, i)
     val () = println!("row ", i, " ", row.start, "..", row.finish, " width=", row.width)
 in

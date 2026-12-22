@@ -12,13 +12,13 @@ staload "ui_workspace/common/ui_common.sats"
 (* Inclusive source-line range. The first line is a line index or the line count (a range that
    starts after the last line is empty); the last is any int, a negative one leaves it empty. *)
 typedef VisualLineRange = @{
-    first = [f:nat | f <= DOC_LINE_MAX] int(f),
+    first = DocLineCount,
     last = int
 }
 
 (* Per-row font size and vertical metrics of one source line. *)
 typedef VisualRowStyle = @{
-    px = int,
+    px = RowFontPx,
     height = PxSumNat,
     ascent = PxSumNat,
     top = PxSumNat
@@ -28,7 +28,7 @@ typedef VisualRowStyle = @{
    that get one trivial row (empty or outside the view range). mapped=false: the line
    start or end lies outside the projection map; no row can be made for it (a,b are not meaningful). *)
 typedef VisualLineInput = [a,b:nat | a <= b; b <= SZ_MAX] @{
-    line = [l:nat | l < DOC_LINE_MAX] int(l),
+    line = DocLine,
     a = int(a),
     b = int(b),
     target = Nat,
@@ -186,11 +186,11 @@ fun visual_wrap_lines{nD1,tD1:nat}(
     range: VisualLineRange,
     budget: WrapBudget
 ):<1> VisualWrapped
-fun visual_wrap_line_input{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
+fun visual_wrap_line_input{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    line: int(l),
-    cur: &int >> _
+    line: DocLine,
+    cur: &natLte(nD1) >> _
 ):<1> VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..its length) without
    any document: appends its rows to `out` (offsets relative to the line,
@@ -199,7 +199,7 @@ fun visual_wrap_line_input{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
 fun visual_wrap_segment(
     f: !Font,
     text: !Buf,
-    target: int,
+    target: Nat,
     style: VisualRowStyle,
     out: &Buf >> _,
     complete: &bool >> _
@@ -210,7 +210,7 @@ fun visual_wrap_segment(
    VISUAL_ROW_MAX_COUNT are left out; the caller disposes them. *)
 fun visual_text_rows(f: !Font, text: !Buf, width: PxPos):<1> VisualRows
 (* lines: the document's line count (doc_nlines). *)
-fun visual_shaped_make{n:nat | n <= DOC_LINE_MAX}(lines: int(n)):<1> VisualShaped
+fun visual_shaped_make(lines: DocLineCount):<1> VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped):<1> void
 fun visual_shaped_count(shaped: !VisualShaped):<> [n:nat] int(n)
 (* Records rows (relative to `a`) and the paragraph of `line`. *)

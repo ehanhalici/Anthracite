@@ -91,7 +91,7 @@ in
     end
 end
 
-fun rows{n:nat} .<n>. (left: int(n), snapshot: !VisualRows, i: int, acc: Nat): Nat =
+fun rows{n:nat} .<n>. (left: int(n), snapshot: !VisualRows, i: Nat, acc: Nat): Nat =
     if left = 0 then
         acc
     else let
@@ -261,17 +261,16 @@ fun none_para(opt: Option_vt(VisualParagraph)): bool =
             false
         end
 
+(* Empty tables hold no plan and no paragraph; a negative row or line is refused by the types. *)
 fun storage_bounds_guard(): Nat = let
     val plans = visual_plans_make(0, 0)
     val paras = visual_paragraphs_make(0)
-    val p0 = none_plan(visual_plans_take(plans, ~1))
     val p1 = none_plan(visual_plans_take(plans, 0))
-    val g0 = none_para(visual_paragraphs_take(paras, ~1))
     val g1 = none_para(visual_paragraphs_take(paras, 0))
     val () = visual_plans_dispose(plans)
     val () = visual_paragraphs_dispose(paras)
 in
-    test_miss(p0 andalso p1 andalso g0 andalso g1)
+    test_miss(p1 andalso g1)
 end
 
 fun unshapeable_metrics_guard(f: !Font): Nat = let
@@ -690,11 +689,11 @@ in
     test_miss(plain_quads > 0ULL andalso strong_quads = plain_quads andalso ieq(plain, strong))
 end
 
-fun rtl_row_plans{n:nat} .<n>. (
+fun rtl_row_plans{n,i:nat | i + n <= VISUAL_ROW_MAX_S} .<n>. (
     left: int(n),
     f: !Font,
     rows: !VisualRows,
-    index: int,
+    index: int(i),
     scratch: &Buf >> _,
     acc: Nat
 ): Nat =
@@ -723,14 +722,8 @@ fun rtl_row_plans{n:nat} .<n>. (
         rtl_row_plans(left - 1, f, rows, index + 1, scratch, acc + errors)
     end
 
-fun rtl_checked(count: int, f: !Font, rows: !VisualRows, scratch: &Buf >> Buf): Nat = let
-    val n = airlock_int(count)
-in
-    if n >= 0 then
-        rtl_row_plans(n, f, rows, 0, scratch, 0)
-    else
-        1
-end
+fun rtl_checked(count: RowCount, f: !Font, rows: !VisualRows, scratch: &Buf >> Buf): Nat =
+    rtl_row_plans(count, f, rows, 0, scratch, 0)
 
 fun paragraph_bidi_rows(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
@@ -759,7 +752,7 @@ end
 
 (* Hanging indent: the rows of one line, the first at the column edge, every later one `hang`
    after it and no wider than the view minus that hang. *)
-fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, acc: Nat): Nat =
+fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: Nat, hang: int, acc: Nat): Nat =
     if left = 0 then
         acc
     else let
@@ -789,7 +782,7 @@ fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, 
     end
 
 (* Line `line` wraps (two rows or more) and its rows hang by `hang`. *)
-fun line_hangs(rows: !VisualRows, line: int, hang: int): Nat = let
+fun line_hangs(rows: !VisualRows, line: DocLineCount, hang: int): Nat = let
     val @{found = ok_first, at = first} = visual_rows_first(rows, line)
     val @{found = ok_count, at = count} = visual_rows_count(rows, line)
     val n = airlock_int(count)
@@ -808,7 +801,7 @@ in
 end
 
 (* The hang of a line: the indent of its second row (0 when it has none). *)
-fun second_row(rows: !VisualRows, line: int): VisualRow = let
+fun second_row(rows: !VisualRows, line: DocLineCount): VisualRow = let
     val @{found = ok_first, at = first} = visual_rows_first(rows, line)
     val @(ok, row) = visual_rows_at(rows, first + 1)
 in
@@ -1985,7 +1978,7 @@ in
     print_newline()
 end
 
-fun same_rows{n:nat} .<n>. (left: int(n), a: !VisualRows, b: !VisualRows, i: int, acc: Nat): Nat =
+fun same_rows{n:nat} .<n>. (left: int(n), a: !VisualRows, b: !VisualRows, i: Nat, acc: Nat): Nat =
     if left = 0 then
         acc
     else let
