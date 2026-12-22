@@ -39,6 +39,13 @@ Rules:
         in_effect_region). Counted per module and frozen in tools/lint/ingress.toml
         [effect_face_importers]: a count above the table fails, a count below it fails
         too until the table is lowered (`--freeze-effects` prints the current one).
+  M008  shell faces (SHELL_FACES: the diagnostics log, the self-test fixture) imported outside
+        their owners, the process shell (SHELL_FACE_MODULES) and the named effect files
+        (EFFECT_FILES). Unlike M007 it also looks inside src/ui_workspace/application, whose
+        files are mostly event and state logic. Every other importer is listed by file, with
+        its faces, in tools/lint/ingress.toml [shell_face_importers]; the table only shrinks
+        (`--freeze-shell-faces` prints the current one). Every .sats of src/os must also be
+        classified (RAW_FACES, SHELL_FACES or PLAIN_OS_FACES), so a new one cannot stay unseen.
 
 Shared headers are open to everyone: every file under src/foundation/ and the
 .hats files directly in src/ (common.hats).
@@ -46,7 +53,7 @@ Shared headers are open to everyone: every file under src/foundation/ and the
   ats_modules.py              check the working tree
   ats_modules.py --staged     check the index snapshot (pre-commit hook)
   ats_modules.py --root DIR   check the tree under DIR (rule tests)
-  --graph / --freeze-ingress / --freeze-effects
+  --graph / --freeze-ingress / --freeze-effects / --freeze-shell-faces
 
 Exit status 1 when a violation is found.
 """
@@ -96,6 +103,20 @@ EFFECT_FACES = (
 )
 # The renderer owns the GL context, so it belongs to the effect region with the raw owners.
 EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/core_render",)
+# Faces of the shell alone (M008): what they do shows outside the program (a log line on stderr,
+# a directory made for a self-test).
+SHELL_FACES = (
+    "src/os/diag.sats",
+    "src/os/selftest_fixture.sats",
+)
+# src/os/cstr.sats reads C strings already in memory: no input, no output.
+PLAIN_OS_FACES = ("src/os/cstr.sats",)
+SHELL_FACE_MODULES = RAW_FACE_OWNERS + ("src", "src/core_runtime")
+# The files of src/ui_workspace/application that carry out the effects the pure modules ask for.
+EFFECT_FILES = (
+    "src/ui_workspace/application/render_effects.dats",
+    "src/ui_workspace/application/tree_effects.dats",
+)
 IMPL_RE = re.compile(r'^[ \t]*implement[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 DECL_RE = re.compile(r'^[ \t]*(?:fun|fn|prfun|castfn)[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 ATS_SRC = (".sats", ".dats", ".hats", ".dats.in")
@@ -286,6 +307,38 @@ def effect_rules(tree, texts, errors):
     return current
 
 
+def shell_face_importers(tree, texts=None):
+    """M008: {file: [shell faces]} of the importers outside the owners, the shell and EFFECT_FILES."""
+    current = {}
+    for r in tree.src_files():
+        mod = module_of(r)
+        if r in EFFECT_FILES or any(within(mod, m) for m in SHELL_FACE_MODULES):
+            continue
+        text = texts[r] if texts is not None else strip_comments(tree.texts[r])
+        faces = {resolve(tree, r, target) for _, target in IMPORT_RE.findall(text)} & set(SHELL_FACES)
+        if faces:
+            current[r] = sorted(faces)
+    return current
+
+
+def shell_face_rules(tree, texts, errors):
+    table = load_tables(tree).get("shell_face_importers", {})
+    current = shell_face_importers(tree, texts)
+    for r in sorted(set(current) | set(table)):
+        faces, listed = set(current.get(r, [])), set(table.get(r, []))
+        for t in sorted(faces - listed):
+            errors.append(f"{r}: M008 imports shell face {t}: return data and let the shell or a named "
+                          f"effect file ({', '.join(EFFECT_FILES)}) log it")
+        if listed - faces or (r in table and not listed):
+            errors.append(f"{r}: M008 table lists {', '.join(sorted(listed - faces)) or 'no face'}, not imported: "
+                          f"lower [shell_face_importers] in tools/lint/ingress.toml")
+    for r in tree.src_files():
+        if r.startswith("src/os/") and r.endswith(".sats") and r not in RAW_FACES + SHELL_FACES + PLAIN_OS_FACES:
+            errors.append(f"{r}: M008 unclassified src/os face: add it to RAW_FACES, SHELL_FACES or "
+                          f"PLAIN_OS_FACES in tools/lint/ats_modules.py")
+    return current
+
+
 def check(tree, graph=False):
     errors = []
     deps = defaultdict(set)
@@ -338,8 +391,9 @@ def check(tree, graph=False):
     notes = []
     current = ingress_rules(tree, texts, errors, notes)
     effects = effect_rules(tree, texts, errors)
+    shell_faces = shell_face_rules(tree, texts, errors)
     errors.extend(notes)
-    return errors, deps, current, effects
+    return errors, deps, current, effects, shell_faces
 
 
 def main(argv):
@@ -347,7 +401,7 @@ def main(argv):
     if "--root" in argv:
         root = os.path.abspath(argv[argv.index("--root") + 1])
     tree = index_tree(root) if "--staged" in argv else disk_tree(root)
-    errors, deps, current, effects = check(tree)
+    errors, deps, current, effects, shell_faces = check(tree)
     if "--freeze-ingress" in argv:
         print("[raw_face_importers]")
         for r, faces in sorted(current.items()):
@@ -357,6 +411,11 @@ def main(argv):
         print("[effect_face_importers]")
         for mod, n in sorted(effects.items()):
             print(f'"{mod}" = {n}')
+        return 0
+    if "--freeze-shell-faces" in argv:
+        print("[shell_face_importers]")
+        for r, faces in sorted(shell_faces.items()):
+            print(f'"{r}" = [' + ", ".join(f'"{x}"' for x in faces) + "]")
         return 0
     if "--graph" in argv:
         for m in sorted(deps):

@@ -1537,6 +1537,8 @@ def new_table_counts(table: str) -> tuple | None:
     if table == "effect_face_importers":   # M007 of ats_modules, in tools/lint/ingress.toml
         counts = modules.effect_face_counts(modules.index_tree(str(ROOT)))
         return "tools/lint/ats_modules.py", {m: n for m, n in counts.items() if n}
+    if table == "shell_face_importers":    # M008 of ats_modules, in tools/lint/ingress.toml
+        return "tools/lint/ats_modules.py", modules.shell_face_importers(modules.index_tree(str(ROOT)))
     return None
 
 

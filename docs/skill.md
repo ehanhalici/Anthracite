@@ -183,7 +183,7 @@ yerlerdir; kodu değişmeyen kuralın tablosu kıpırdayamaz. İstisna listeleri
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 
-**Ingress duvarı** (`src/ingress/`, modül kuralları M005/M006, ATS023): dış dünyaya
+**Ingress duvarı** (`src/ingress/`, modül kuralları M005/M006/M008, ATS023): dış dünyaya
 (dosya sistemi, X11 olayları, pano, ortam, argümanlar, saat, fontconfig) yalnızca
 `src/ingress/` dokunur ve her işlemi doğrusal `Ingress` yetkisini (`absview`,
 derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
@@ -237,9 +237,10 @@ Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_pa
 kilit ve fontconfig çağrıları `os/fs.sats`/`os/fs_buf.sats`'tadır) içe alan ve henüz
 taşınmamış dosyalar
 `tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur).
-Duvarın bilinen açıkları (henüz taşınmadı): `os/diag.sats` (günlük yazma) ve
-`os/selftest_fixture.sats` (selftest fixture dizini ve `ANTHRACITE_CONFIG_DIR`) ham yüz
-listesinde değildir. Olay beklemek ve saymak `Ingress` ister (`ingress_wait`, `ingress_pending`).
+Kabuk yüzleri `os/diag.sats` (günlük yazma) ve `os/selftest_fixture.sats` (selftest
+fixture dizini) ham yüz değildir; M008 onları kabuğa ve adı yazılı etki dosyalarına
+kapatır. Bugün dışarıda kalan iki dosya (`ui_workspace/application/ui.dats`,
+`ui_workspace/common/ui_common.dats`) dondurulmuş tablodadır. Olay beklemek ve saymak `Ingress` ister (`ingress_wait`, `ingress_pending`).
 Saf C dize/sayı yardımcıları (`c_strlen_size` ve onu sınayıp `StrlenFits`/`StrlenTooLong` veren `strlen_of`, `cstr_is_empty`, `c_strcmp`, `c_str_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
@@ -425,6 +426,7 @@ kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
 | M005 | Ham dış dünya yüzlerini (`RAW_FACES`) `src/ingress/`, `src/os/`, `src/core_platform/` dışında içe almak (tablo `ingress.toml [raw_face_importers]`, boş) |
 | M006 | Ingress yüzünü (`src/ingress/*.sats`) kabuk dışında içe almak; testler muaf |
 | M007 | Etki yüzlerini (`os/diag.sats`, `core_runtime/performance.sats`, `core_render/gl.sats`) etki bölgesi dışında içe almak: modül başına sayılır, `ingress.toml [effect_face_importers]`'ta dondurulur; üstü de altı da reddedilir (tablo indirilene kadar), `--freeze-effects` döker |
+| M008 | Kabuk yüzlerini (`os/diag.sats`, `os/selftest_fixture.sats`) sahipleri, `src` kökü, `core_runtime` ve adı yazılı etki dosyaları (`EFFECT_FILES`: `application/render_effects.dats`, `application/tree_effects.dats`) dışında içe almak. M007'den farkı `ui_workspace/application`'ın içini de görmesi ve dosya başına bakmasıdır; tablo `ingress.toml [shell_face_importers]` yalnız iner, `--freeze-shell-faces` döker. Sınıflandırılmamış yeni bir `src/os/*.sats` yüzü de reddedilir |
 
 Kapı pre-commit kancasında (`--staged`: index anlık görüntüsü) ve `ats_modules` /
 `ats_modules_rules` ctest'lerinde koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt

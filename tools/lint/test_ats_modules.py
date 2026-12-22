@@ -100,7 +100,8 @@ CASES = [
         "src/ingress/i.dats": 'staload "os/diag.sats"\n'}, 0, ""),
     ("frozen effect importers pass at the frozen count", {
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
-        "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n',
+        "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n'
+                                   '[shell_face_importers]\n"src/data/d.dats" = ["src/os/diag.sats"]\n',
         "src/data/d.dats": 'staload "os/diag.sats"\n'}, 0, ""),
     ("a fallen effect count must lower the table", {
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
@@ -110,6 +111,48 @@ CASES = [
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
         "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n"src/other" = 0\n',
         "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "row holds 0"),
+    ("shell face in an application file is closed", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/ui_workspace/application/state.dats": 'staload "os/diag.sats"\n'}, 1, "M008"),
+    ("self-test fixture in a pure module is closed", {
+        "src/os/selftest_fixture.sats": "fun selftest_fixture_open(): bool\n",
+        "src/data/d.dats": 'staload "os/selftest_fixture.sats"\n'}, 1, "M008"),
+    ("shell faces in a worker module are closed", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/ui_workspace/workers/w.dats": 'staload "os/diag.sats"\n'}, 1, "M008"),
+    ("shell faces in the shell, the owners and the named effect files are open", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/os/selftest_fixture.sats": "fun selftest_fixture_open(): bool\n",
+        "src/main.dats": 'staload "os/diag.sats"\n',
+        "src/core_runtime/selftest.dats": 'staload "os/diag.sats"\nstaload "os/selftest_fixture.sats"\n',
+        "src/ingress/i.dats": 'staload "os/diag.sats"\n',
+        "src/ui_workspace/application/render_effects.dats": 'staload "os/diag.sats"\n',
+        "src/ui_workspace/application/tree_effects.dats": 'staload "os/diag.sats"\n'}, 0, ""),
+    ("a listed shell face importer is tolerated", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "tools/lint/ingress.toml": '[shell_face_importers]\n"src/ui_workspace/application/ui.dats" = '
+                                   '["src/os/diag.sats"]\n',
+        "src/ui_workspace/application/ui.dats": 'staload "os/diag.sats"\n'}, 0, ""),
+    ("a listed file may not import a second shell face", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/os/selftest_fixture.sats": "fun selftest_fixture_open(): bool\n",
+        "tools/lint/ingress.toml": '[shell_face_importers]\n"src/ui_workspace/application/ui.dats" = '
+                                   '["src/os/diag.sats"]\n',
+        "src/ui_workspace/application/ui.dats": 'staload "os/diag.sats"\nstaload "os/selftest_fixture.sats"\n'},
+     1, "selftest_fixture.sats: return data"),
+    ("a shell face row no longer imported must be lowered", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "tools/lint/ingress.toml": '[shell_face_importers]\n"src/ui_workspace/application/ui.dats" = '
+                                   '["src/os/diag.sats"]\n',
+        "src/ui_workspace/application/ui.dats": "\n"}, 1, "lower [shell_face_importers]"),
+    ("an empty shell face row is deleted", {
+        "tools/lint/ingress.toml": '[shell_face_importers]\n"src/data/d.dats" = []\n',
+        "src/data/d.dats": "\n"}, 1, "lists no face"),
+    ("a new src/os face must be classified", {
+        "src/os/socket.sats": "fun sock_open(): int\n"}, 1, "unclassified"),
+    ("the C string reads of src/os are open", {
+        "src/os/cstr.sats": "fun cstr_byte(s: string): int\n",
+        "src/data/d.dats": 'staload "os/cstr.sats"\n'}, 0, ""),
     ("comments are ignored", {
         "src/a/private/x.sats": "\n",
         "src/b/b.dats": '(* staload "a/private/x.sats" *)\n'}, 0, ""),
@@ -143,6 +186,8 @@ STAGED_CASES = [
     ("staged private import is closed", {
         "src/data_text/zz_staged_probe.dats": 'staload "data_font/private/zz_none.sats"\n',
         "src/data_font/private/zz_none.sats": "\n"}, 1, "M001"),
+    ("staged shell face import is closed", {
+        "src/data_text/zz_staged_probe.dats": 'staload "os/selftest_fixture.sats"\n'}, 1, "M008"),
     ("staged clean file passes", {
         "src/data_text/zz_staged_probe.dats": "\n"}, 0, ""),
 ]

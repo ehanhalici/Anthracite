@@ -25,3 +25,11 @@
 "src/ui_workspace/render" = 1
 "src/ui_workspace/visual" = 5
 "src/ui_workspace/widgets" = 1
+
+# M008 (tools/lint/ats_modules.py): files outside the shell and the named effect files that import
+# the diagnostics log or the self-test fixture. This table only shrinks: a file leaves it when the
+# log line or the fixture call moves to the shell. Regenerate with
+#   python3 tools/lint/ats_modules.py --freeze-shell-faces
+[shell_face_importers]
+"src/ui_workspace/application/ui.dats" = ["src/os/diag.sats", "src/os/selftest_fixture.sats"]
+"src/ui_workspace/common/ui_common.dats" = ["src/os/diag.sats"]
