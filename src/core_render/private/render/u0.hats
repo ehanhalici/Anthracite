@@ -274,13 +274,13 @@ end
 
 (* The float of an integer sum or difference, taken in double: both operands are exact in a
    double, so the result is the one of the int operation without its overflow. *)
-fun f_sum(a: int, b: int): float = anth_d2f(n_i2d(a) + n_i2d(b))
+fun f_sum(a: RectTop, b: WindowY): float = anth_d2f(n_i2d(a) + n_i2d(b))
 
-fun f_sum3(a: int, b: int, c: int): float = anth_d2f(n_i2d(a) + n_i2d(b) + n_i2d(c))
+fun f_sum3(a: DrawPlace, b: WindowY, c: WindowH): float = anth_d2f(n_i2d(a) + n_i2d(b) + n_i2d(c))
 
-fun f_diff(a: int, b: int): float = anth_d2f(n_i2d(a) - n_i2d(b))
+fun f_diff(a: DrawPlace, b: WindowH): float = anth_d2f(n_i2d(a) - n_i2d(b))
 
-fun i2f(i: int): float = anth_d2f(n_i2d(i))
+fun i2f(i: RectTop): float = anth_d2f(n_i2d(i))
 
 implement rend_begin(r, w, h) =
     case+ r of

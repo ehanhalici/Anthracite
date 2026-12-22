@@ -104,7 +104,7 @@ fn fixed_row{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [w:nat] int(w) = let
+):<1> RowPixels = let
     val () = font_count(f, CountPaintRows)
     val @(ok, row) = visual_rows_at(rows, i)
 in
@@ -149,7 +149,7 @@ fn row_paint{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [w:nat] int(w) = let
+):<1> RowPixels = let
     val @(ok, row) = visual_rows_at(rows, i)
 in
     if not(ok) then
@@ -164,7 +164,7 @@ in
     end
 end
 
-fn wider{a,b:nat}(a: int(a), b: int(b)):<1> [r:nat] int(r) = if a >= b then a else b
+fn wider(a: RowPixels, b: RowPixels):<1> RowPixels = if a >= b then a else b
 
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
 fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
@@ -180,8 +180,8 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _,
-    widest: [w:nat] int(w)
-):<1> [r:nat] int(r) =
+    widest: RowPixels
+):<1> RowPixels =
     if left = 0 then
         widest
     else let
@@ -205,7 +205,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
                         0
                     else
                         row_paint(f, r, d, rows, i, range, paint, rule, place, c, scratch)
-                ): [w:nat] int(w)
+                ): RowPixels
             in
                 walk(
                     left - 1,
@@ -237,7 +237,7 @@ fn paint_walk{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [r:nat] int(r) = let
+):<1> RowPixels = let
     val @{found = ok_a, at = off_a} = visual_rows_offset(rows, operation.range.start)
     val @{found = ok_b, at = off_b} = visual_rows_offset(rows, operation.range.finish)
     val range: RowRange = @{start = off_a, finish = off_b}
@@ -265,7 +265,7 @@ fn paint_rule{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [r:nat] int(r) = let
+):<1> RowPixels = let
 #ifdef ANTHRACITE_PHASE_PROBE
 #then
     val t0 = performance_mark()
@@ -288,7 +288,7 @@ fn paint{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [r:nat] int(r) = paint_rule(f, r, d, rows, operation, RuleNone(), place, c, scratch)
+):<1> RowPixels = paint_rule(f, r, d, rows, operation, RuleNone(), place, c, scratch)
 
 implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
     val state = doc_visual_take(d)

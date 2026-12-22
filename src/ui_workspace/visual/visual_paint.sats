@@ -3,6 +3,7 @@ staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_paint.sats"
 staload "core_render/render.sats"
@@ -26,7 +27,7 @@ fun visual_draw_slice{nD1,tD1:nat}(
     place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
-):<1> [w:nat] int(w)
+):<1> RowPixels
 (* The same in a face style: each glyph is drawn once, in that style (font_glyph_id), at the
    regular layout's positions. *)
 fun visual_draw_styled{nD1,tD1:nat}(
@@ -39,7 +40,7 @@ fun visual_draw_styled{nD1,tD1:nat}(
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
-):<1> [w:nat] int(w)
+):<1> RowPixels
 fun visual_draw_selection{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,

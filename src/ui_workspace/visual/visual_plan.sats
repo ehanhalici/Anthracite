@@ -32,7 +32,7 @@ fun visual_plan_paint(
     y: PaintY,
     color: uint,
     scratch: &Buf >> _
-):<1> [w:nat] int(w)
+):<1> RowPixels
 
 (* What is asked of a row: the caret at a byte of it, or the byte under a click at x (QueryCaret,
    QueryClick of font_hit.sats). A click may be left of the column. *)

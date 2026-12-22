@@ -205,7 +205,7 @@ fn draw_leaf_effects(
     r: !Rend,
     x0: LeafX,
     yy: WindowY,
-    tw: Nat,
+    tw: RowPixels,
     lh: PxSumNat,
     style: StyleBits
 ):<1> void =
@@ -531,7 +531,7 @@ fn draw_leaf_text{nD1,tD1:nat}(
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
     pen_line: &DocLine >> _
-):<1> @(LeafX, WindowY, Nat) = let
+):<1> @(LeafX, WindowY, RowPixels) = let
     val line = doc_line_of(d, st)
     val yy = docpx_window(view.y, doc_line_top(d, line), view.scroll)
     val x0 = (
@@ -561,7 +561,7 @@ fn draw_leaf_rules{nD1,tD1:nat}(
     en: DocPos,
     style: StyleBits,
     scratch: &Buf >> _,
-    at: @(LeafX, WindowY, Nat)
+    at: @(LeafX, WindowY, RowPixels)
 ):<1> void =
     if visual_layout_refresh(f, r, d) then
         visual_leaf_rules(f, r, d, st, en, read_place(view), style, scratch)

@@ -72,18 +72,20 @@ datatype WidgetLook =
 fun widget_look(active: Toggle, hover: Toggle):<1> WidgetLook
 fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint):<> uint
 
-(* The right side is drawn at x + w - th: the caller's x and w have a sum that fits. *)
+(* The right side is drawn at x + w - th and the bottom one at y + h - th: the caller's box ends
+   where a rectangle can start (DrawPlace, RectTop). *)
 fun ui_draw_border
     {x,w,y,h:int |
         ~UI_IN_MAX <= x;
         x <= UI_IN_MAX;
         ~UI_PX_MAX <= w;
         w <= UI_PX_MAX;
-        ~2147483646 <= x + w;
-        x + w <= 2147483647;
+        x + w <= DRAW_PLACE_MAX;
         ~UI_IN_MAX <= y;
+        y <= UI_IN_MAX;
         ~WINDOW_Y_MAX <= h;
-        y + h <= 2147483647
+        h <= WINDOW_Y_MAX;
+        y + h <= WINDOW_Y_MAX + WINDOW_Y_MAX
     }
 (
     r: !Rend,
@@ -136,7 +138,7 @@ fun ui_expander(
 typedef ThumbOff(h:int) = [o:nat | o == 0 || o <= h] int(o)
 
 (* A thumb is longer than its track only at the minimum; one with nothing to scroll is its track. *)
-typedef ThumbLen(h:int) = [l:int | ~2147483647 <= l; l == 18 || l <= h] int(l)
+typedef ThumbLen(h:int) = [l:int | ~UI_PX_MAX <= l; l == 18 || l <= h] int(l)
 
 typedef ScrollThumb(h:int) = @{
     off = ThumbOff(h),

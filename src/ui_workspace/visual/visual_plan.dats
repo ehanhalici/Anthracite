@@ -140,7 +140,7 @@ fn painted(
     colx: ColX,
     y: PaintY,
     color: uint
-):<1> [w:nat] int(w) = let
+):<1> RowPixels = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val x = base_x(layout, row, key.width, colx)
     val baseline = if paint.selection then y else y + row.ascent

@@ -169,10 +169,10 @@ implement rend_blur_rect(r, x, y, w, h, radius) =
 
 fun rect_push_quad(
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: DrawPlace,
+    y: DrawPlace,
+    w: WindowY,
+    h: WindowY,
     pad: WindowH,
     c_top: uint,
     c_bot: uint
@@ -199,8 +199,8 @@ fun rect_push_quad(
 
 fun rect_draw(
     r: !Rend,
-    w: int,
-    h: int,
+    w: WindowY,
+    h: WindowY,
     rtl: WindowH,
     rtr: WindowH,
     rbr: WindowH,

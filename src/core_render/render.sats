@@ -12,25 +12,45 @@ datatype Shade =
     | ShadeRgba
 
 (* Where something is drawn: a place in the window and a few extents on (a picture centred in its
-   pane, a text inside a widget far right of the window). It leaves room in an int for the height of
-   the window and an extent (PxNat) beside it. *)
-stadef DRAW_PLACE_MAX = 120 * PX_MAX
+   pane, a text inside a widget far right of the window). An int holds the height of the
+   window less such a place and an extent (PxNat): the scissor's origin. *)
+stadef DRAW_PLACE_MAX = 126 * PX_MAX
 
 typedef DrawPlace = [v:int | ~DRAW_PLACE_MAX <= v; v <= DRAW_PLACE_MAX] int(v)
+
+(* Where a rectangle starts from the top: such a place, or the bottom edge of a box of a document,
+   which starts at a window distance (WindowY) and is at most as tall as a view (WindowH). *)
+typedef RectTop = [v:int | ~DRAW_PLACE_MAX <= v; v < WINDOW_Y_MAX + WINDOW_Y_MAX] int(v)
 
 fun rend_open(): Rend
 fun rend_close(r: Rend): void
 fun rend_begin(r: !Rend, w: PxPos, h: PxPos): void
 fun rend_flush(r: !Rend): void
-fun rend_rect(r: !Rend, x: int, y: int, w: int, h: int, c: uint): void
-fun rend_rect_grad(r: !Rend, x: int, y: int, w: int, h: int, c_top: uint, c_bot: uint): void
-fun rend_rrect(r: !Rend, x: int, y: int, w: int, h: int, rad: WindowH, c: uint): void
+fun rend_rect(r: !Rend, x: DrawPlace, y: RectTop, w: WindowY, h: WindowY, c: uint): void
+fun rend_rect_grad(
+    r: !Rend,
+    x: DrawPlace,
+    y: RectTop,
+    w: WindowY,
+    h: WindowY,
+    c_top: uint,
+    c_bot: uint
+): void
+fun rend_rrect(
+    r: !Rend,
+    x: DrawPlace,
+    y: DrawPlace,
+    w: WindowY,
+    h: WindowY,
+    rad: WindowH,
+    c: uint
+): void
 fun rend_rrect_ex(
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: DrawPlace,
+    y: DrawPlace,
+    w: WindowY,
+    h: WindowY,
     rtl: WindowH,
     rtr: WindowH,
     rbr: WindowH,
@@ -92,7 +112,14 @@ fun render_clip_intersection(parent: RenderClipBox, child: RenderClip):<> Render
 fun rend_clip_push(r: !Rend, x: DrawPlace, y: DrawPlace, width: WindowY, height: WindowY): void
 fun rend_clip_pop(r: !Rend): void
 fun rend_capture(r: !Rend): void
-fun rend_blur_rect(r: !Rend, x: int, y: int, w: int, h: int, radius: PxPos): void
+fun rend_blur_rect(
+    r: !Rend,
+    x: DrawPlace,
+    y: DrawPlace,
+    w: WindowY,
+    h: WindowY,
+    radius: PxPos
+): void
 fun rend_tex_r8(r: !Rend, tex: uint, w: PxPos, h: PxPos): uint
 (* Writes a rectangle of an R8 texture without flushing the batch: the caller writes only texels
    no queued quad samples, or flushes first. *)

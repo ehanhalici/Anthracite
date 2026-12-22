@@ -83,7 +83,7 @@ typedef Column = @{
     ink = QueryInk
 }
 
-fn draw_caret(r: !Rend, col: Column, x: Int, y: RowY):<1> void = let
+fn draw_caret(r: !Rend, col: Column, x: CaretX, y: RowY):<1> void = let
     (* clamp: after blanks that hang past the column the caret stays at its edge *)
     val at = min(x, col.left + col.width - QUERY_CARET_WIDTH)
 in

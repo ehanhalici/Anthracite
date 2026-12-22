@@ -175,7 +175,7 @@ fn draw_view_styled{nD1,tD1:nat}(
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
-):<1> Nat =
+):<1> RowPixels =
     if visual_layout_refresh(f, r, d) then
         visual_draw_styled(f, r, d, a, b, read_place(view), style, c, scratch)
     else
@@ -190,7 +190,7 @@ fn draw_view_slice{nD1,tD1:nat}(
     view: ReadView,
     c: uint,
     scratch: &Buf >> _
-):<1> Nat =
+):<1> RowPixels =
     if visual_layout_refresh(f, r, d) then
         visual_draw_slice(f, r, d, a, b, read_place(view), c, scratch)
     else
