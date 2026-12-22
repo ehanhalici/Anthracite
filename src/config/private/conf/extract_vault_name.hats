@@ -172,7 +172,7 @@ fun search_conf_dir_rec_left{n,k,c:nat} .<k>. (
             false
         else let
             val ok_p = extract_str_after(content, p_pos + KEY_PATH_LEN, pbuf)
-            val matches = ok_p andalso ieq(c_strcmp(buffer_c_string(pbuf), vault), 0)
+            val matches = ok_p andalso cstr_same(buffer_c_string(pbuf), vault)
         in
             if matches then
                 conf_dir_of_entry(content, p_pos, dst)
@@ -230,14 +230,14 @@ in
 end
 
 fn mark_existing_vault(p_cur: !Buf, vault: string, already_in: &bool >> bool):<1> void =
-    if ieq(c_strcmp(buffer_c_string(p_cur), vault), 0) then
+    if cstr_same(buffer_c_string(p_cur), vault) then
         already_in := true
     else
         ()
 
 fn append_vault_entry(new_json: &Buf >> Buf, vi: Nat, p_cur: !Buf, n_cur: !Buf):<1> void = let
     val () =
-        if igt(vi, 0) then
+        if vi > 0 then
             buffer_append_string(new_json, ",\n")
         else
             ()
@@ -286,7 +286,7 @@ fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv}
 
 fn append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: VaultCnt):<1> void = let
     val () =
-        if igt(nvaults, 0) then
+        if nvaults > 0 then
             buffer_append_string(new_json, ",\n")
         else
             ()

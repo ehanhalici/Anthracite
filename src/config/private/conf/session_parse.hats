@@ -132,9 +132,9 @@ fn flag_field{n,k:nat | k <= SZ_MAX}(
 ):<1> bool =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) =>
-        if ieq(v, 0) then
+        if v = 0 then
             false
-        else if ieq(v, 1) then
+        else if v = 1 then
             true
         else
             rejected_or(rj, kind, ConfOutOfRange(), fallback, fb)
@@ -261,9 +261,9 @@ fn tab_pane_in{n,f,w:nat}(
 ):<1> TabPane =
     case+ int_field_in(b, KEY_PANE, KEY_PANE_LEN, from, before) of
     | ~IntAt(v) =>
-        if ieq(v, 0) then
+        if v = 0 then
             PaneLeft()
-        else if ieq(v, 1) then
+        else if v = 1 then
             PaneRight()
         else let
             val () = reject_push(rj, "config.pane", ConfOutOfRange(), "session_fallback_pane")
@@ -384,7 +384,7 @@ in
             val () = buffer_clear(tmp)
             val () = push_range(tmp, content, q1 + 1, q2)
             val () =
-                if igt(buf_len(tmp), 0) then (
+                if buf_len(tmp) > 0 then (
                     buffer_append_all(open_dirs, tmp);
                     buf_push(open_dirs, CHAR_LF)
                 ) else

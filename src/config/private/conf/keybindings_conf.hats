@@ -17,7 +17,7 @@ fn apply_parsed_keybinding(
     case+ keymap_parse_sequence(kbuf, 0, buf_len(kbuf)) of
     | ~None_vt() => binding_skipped(rj)
     | ~Some_vt(seq) =>
-        if ieq(c_strcmp(buffer_c_string(cbuf), "unbind"), 0) then
+        if cstr_same(buffer_c_string(cbuf), "unbind") then
             keymap_unbind(km, seq)
         else let
             val cmd = keymap_cmd_by_name(cbuf, 0, buf_len(cbuf))

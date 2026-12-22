@@ -20,7 +20,7 @@ macdef CONFIG_PATH_BYTES = 256
 implement config_read(pf | path) =
     case+ ingress_read_file(pf | path, CONFIG_FILE_MAX_BYTES) of
     | ~FileBytes(b) =>
-        if igt(buf_len(b), 0) then
+        if buf_len(b) > 0 then
             ConfigBytes(b)
         else let
             val () = buf_free(b)

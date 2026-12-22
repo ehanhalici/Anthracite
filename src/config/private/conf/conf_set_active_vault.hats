@@ -103,7 +103,7 @@ fn open_dirs_item{n,c,e:nat | c <= e; e <= n; e <= SZ_MAX}(
     idx: Nat
 ):<1> void = let
     val () =
-        if igt(idx, 0) then
+        if idx > 0 then
             buffer_append_string(dst, ",\n")
         else
             ()
@@ -143,7 +143,7 @@ fn open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf):<1> void = let
     val n = buf_len(open_dirs)
     val () = buffer_append_string(dst, ",\n  \"open_dirs\": [")
     val () =
-        if igt(n, 0) then let
+        if n > 0 then let
             val copy = buf_index_open(conf_copy_of(open_dirs))
             val () = buffer_append_string(dst, "\n")
             val () = open_dirs_walk(copy, bufn_len(copy), dst, 0, 0)

@@ -61,14 +61,6 @@ end
 
 typedef PathHash = [h:nat | h < PATH_HASH_MODULUS_S] int(h)
 
-(* The byte of the path at i as C reads it (an unsigned char, 0 past the end): the one gate of
-   the hash, so the hash step below works on a proven 0..255. *)
-fn path_byte(text: string, i: Sz):<1> [b:nat | b < 256] int(b) = let
-    val b = int_of_llint(llint_of_any_int(c_str_byte(text, i)))
-in
-    if b < 0 then 0 else if b < 256 then b else 0
-end
-
 fun hash_text{n,i:nat | i + n <= SZ_MAX} .<n>. (
     left: int(n),
     text: string,
@@ -82,7 +74,7 @@ fun hash_text{n,i:nat | i + n <= SZ_MAX} .<n>. (
             left - 1,
             text,
             i + 1,
-            arith_nmod(h * PATH_HASH_MULTIPLIER + path_byte(text, i), PATH_HASH_MODULUS)
+            arith_nmod(h * PATH_HASH_MULTIPLIER + cstr_byte(text, i), PATH_HASH_MODULUS)
         )
 
 (* The bucket of a path: the hash (a natural) taken modulo the bucket count, so the walks below
@@ -97,13 +89,13 @@ fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
     i: int(i)
 ):<1> bool =
     if i < m then
-        ieq(bufn_get(b, i), c_str_byte(text, i)) andalso same_text(b, m, text, i + 1)
+        bufn_get(b, i) = cstr_byte(text, i) andalso same_text(b, m, text, i + 1)
     else
         true
 
 fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool =
     case+ strlen_of(path) of
-    | ~StrlenFits(n) => ieq(m, n) andalso same_text(b, m, path, 0)
+    | ~StrlenFits(n) => m = n andalso same_text(b, m, path, 0)
     | ~StrlenTooLong() => false
 
 fn copy_of(b: !Buf):<1> Buf = let
@@ -123,7 +115,7 @@ fn path_bytes{n:nat | n <= SZ_MAX}(path: string, n: int(n)):<1> Buf = let
         if left = 0 then
             ()
         else let
-            val () = buf_push(b, path_byte(path, i))
+            val () = buf_push(b, cstr_byte(path, i))
         in
             fill(left - 1, b, i + 1)
         end

@@ -63,7 +63,7 @@ fn prefs_choice{n,k:nat | k <= SZ_MAX}(
 ):<1> RunPrefs =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) =>
-        if ige(v, opt_min(o)) andalso ile(v, opt_max(o)) then
+        if v >= opt_min(o) andalso v <= opt_max(o) then
             opt_set(run, o, v)
         else let
             val () = reject_push(rj, opt_kind(o), ConfOutOfRange(), "prefs_run_default")
@@ -93,7 +93,7 @@ implement prefs_run(b, rj) = prefs_choices(b, 0, run_prefs_default(), rj)
 implement prefs_tree_sort(b, rj) =
     case+ int_field(b, KEY_TREE_SORT, KEY_TREE_SORT_LEN) of
     | ~IntAt(v) =>
-        if ige(v, 0) andalso ile(v, 5) then
+        if v >= 0 andalso v <= 5 then
             tree_sort_of_code(v)
         else
             rejected_or(

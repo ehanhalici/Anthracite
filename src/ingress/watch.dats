@@ -275,7 +275,7 @@ fun push_subdirs{k,n:nat} .<k>. (
                 push_subdirs(pf | left - 1, d, dir, stack)
             end
         | DirSub() =>
-            if ieq(buf_peek(name, 0), 46) then let
+            if buf_peek(name, 0) = 46 then let
                 val () = buf_free(name)
             in
                 push_subdirs(pf | left - 1, d, dir, stack)
@@ -388,7 +388,7 @@ fun drop_watches{c,i:nat | i <= c; c <= WATCH_LIMIT} .<c-i>. (
    the tabs' (a lone "/" stays). *)
 fun slash_end{m:nat}{l:nat | l <= m}(b: !BufN(m), l: int(l)): [k:nat | k <= l] int(k) =
     if l > 1 then
-        (if ieq(bufn_get(b, l - 1), 47) then l - 1 else l)
+        (if bufn_get(b, l - 1) = 47 then l - 1 else l)
     else
         l
 
@@ -478,7 +478,7 @@ end
 (* What happened, as the bits of a record's mask (word_at). *)
 typedef EventMask = [m:nat | m < 2147483648] int(m)
 
-fun has_bit(mask: EventMask, bit: EventMask): bool = ine(anth_iand(mask, bit), 0)
+fun has_bit(mask: EventMask, bit: EventMask): bool = anth_bit(mask, bit) <> 0
 
 (* The length of the zero padded name in the used bytes at s: up to the first zero. *)
 fun name_length{m:nat | m <= SZ_MAX}{s,u,i:nat | s + u <= m; i <= u} .<u-i>. (
@@ -519,7 +519,7 @@ fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
     n: int(n)
 ): Option_vt(Buf) = let
     val path = child_of(dir, b, s, n)
-    val hidden = (if n > 0 then ieq(bufn_get(b, s), 46) else false): bool
+    val hidden = (if n > 0 then bufn_get(b, s) = 46 else false): bool
     val appeared = has_bit(mask, IN_CREATE_BIT) orelse has_bit(mask, IN_MOVED_TO_BIT)
     val () =
         if not(hidden) andalso appeared andalso has_bit(mask, IN_ISDIR_BIT) then
@@ -682,7 +682,7 @@ fun folder_length{m:nat | m <= SZ_MAX}{l,i,s:nat | l <= m; i <= l; s <= l} .<l-i
 ): [r:nat | r <= l] int(r) =
     if i >= l then
         last
-    else if ieq(bufn_get(b, i), 47) then
+    else if bufn_get(b, i) = 47 then
         folder_length(b, l, i + 1, i)
     else
         folder_length(b, l, i + 1, last)
@@ -714,7 +714,7 @@ fun same_path(change: !Buf, name: !Buf): bool = let
     val n = buf_len(name)
 in
     if n > 0 then
-        ieq(buf_len(change), n) andalso buf_range_eq(change, 0, name, 0, n)
+        buf_len(change) = n andalso buf_range_eq(change, 0, name, 0, n)
     else
         false
 end

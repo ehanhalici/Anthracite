@@ -10,7 +10,7 @@ fun match_n{n,m,p,i,k:nat | p + k <= m; m <= n; m <= SZ_MAX; i <= k} .<k-i>. (
     k: int(k)
 ):<1> bool =
     if i < k then (
-        if ieq(bufn_get(b, p + i), c_str_byte(s, i)) then
+        if bufn_get(b, p + i) = cstr_byte(s, i) then
             match_n(b, m, p, s, i + 1, k)
         else
             false
@@ -57,7 +57,7 @@ fun key_len_upto{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
 ):<1> [k:nat | i <= k; k <= c] int(k) =
     if i >= c then
         i
-    else if ieq(c_str_byte(s, i), 0) then
+    else if cstr_byte(s, i) = 0 then
         i
     else
         key_len_upto(s, c, i + 1)
@@ -72,7 +72,7 @@ fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     ch: TextByte
 ):<1> [q:nat | i <= q; q <= e] int(q) =
     if i < e then (
-        if ieq(bufn_get(b, i), ch) then
+        if bufn_get(b, i) = ch then
             i
         else
             scan_char(b, e, i + 1, ch)
@@ -86,8 +86,7 @@ in
     if p <= m then scan_char(b, m, p, ch) else p
 end
 
-fn space_char(c: TextByte):<1> bool =
-    ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
+fn space_char(c: TextByte):<1> bool = c = CHAR_SPACE orelse c = CHAR_TAB orelse c = CHAR_LF
 
 fun scan_space{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
@@ -136,7 +135,7 @@ fn digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)):<1> b
     if i < m then (let
         val c = bufn_get(b, i)
     in
-        ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE)
+        c >= CHAR_ZERO andalso c <= CHAR_NINE
     end) else
         false
 
@@ -154,7 +153,7 @@ fn signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
     start: int(s)
 ):<1> ConfInt =
     if start < m then (let
-        val neg = ieq(bufn_get(b, start), CHAR_MINUS)
+        val neg = bufn_get(b, start) = CHAR_MINUS
         val first = (if neg then start + 1 else start): [f:nat | f <= m] int(f)
     in
         if not(digit_at(b, m, first)) then

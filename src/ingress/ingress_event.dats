@@ -27,7 +27,7 @@ fun has_esc_run{m:nat | m <= SZ_MAX}{n,i:nat | n <= m; i <= n} .<n-i>. (
 ): bool =
     if i >= n then
         false
-    else if ieq(bufn_get(b, i), CHAR_ESC) then
+    else if bufn_get(b, i) = CHAR_ESC then
         true
     else
         has_esc_run(b, n, i + 1)
@@ -43,9 +43,9 @@ fun compact_loop{m:nat | m <= SZ_MAX}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>
     if r < n then let
         val byte = bufn_get(b, r)
         val keep =
-            (ige(byte, CHAR_SPACE) andalso ine(byte, CHAR_DEL))
-                orelse ieq(byte, CHAR_TAB)
-                orelse ieq(byte, CHAR_LF)
+            (byte >= CHAR_SPACE andalso byte <> CHAR_DEL)
+                orelse byte = CHAR_TAB
+                orelse byte = CHAR_LF
     in
         if keep then let
             val () = bufn_set(b, w, byte)
@@ -104,12 +104,18 @@ end
 
 (* ---- Decoders --------------------------------------------------------------- *)
 
-implement ingress_mods_of(state) =
+(* The modifier masks of X are bits of the unsigned word it reports the held keys in. *)
+fn mask_held(state: uint, mask: uint):<> bool = g0uint_land(state, mask) <> 0u
+
+implement ingress_mods_of(state) = let
+    val held = g0int2uint_int_uint(state)
+in
     @{
-        ctrl = anth_iand(state, mod_ctrl()) <> 0,
-        shift = anth_iand(state, mod_shift()) <> 0,
-        alt = anth_iand(state, mod_alt()) <> 0
+        ctrl = mask_held(held, g0int2uint_int_uint(mod_ctrl())),
+        shift = mask_held(held, g0int2uint_int_uint(mod_shift())),
+        alt = mask_held(held, g0int2uint_int_uint(mod_alt()))
     }
+end
 
 fun dropped(kind: string, e: IngressError): Event = let
     val () = ingress_reject(kind, e, "drop")
@@ -157,15 +163,15 @@ datatype ButtonRead =
     | ReadNoButton
 
 fun button_read(button: int): ButtonRead =
-    if ieq(button, 1) then
+    if button = 1 then
         ReadLeft()
-    else if ieq(button, 2) then
+    else if button = 2 then
         ReadMiddle()
-    else if ieq(button, 3) then
+    else if button = 3 then
         ReadRight()
-    else if ieq(button, 4) then
+    else if button = 4 then
         ReadWheelUp()
-    else if ieq(button, 5) then
+    else if button = 5 then
         ReadWheelDown()
     else
         ReadNoButton()
@@ -232,10 +238,7 @@ end
 (* The key's own control code (Escape types ESC) is not text: no rejection. The C
    side wrote the bytes without setting the length, so the capacity view reads them. *)
 fun lone_escape_in{m:nat}(b: !BufN(m), n: TextCount(m)): bool =
-    if n = 1 then
-        ieq(bufn_get(b, 0), CHAR_ESC)
-    else
-        false
+    if n = 1 then bufn_get(b, 0) = CHAR_ESC else false
 
 (* The text the key typed, n raw bytes the C side wrote: none for the key's own control code,
    else what the text filter keeps. Its length is set while the buffer is indexed, so it is

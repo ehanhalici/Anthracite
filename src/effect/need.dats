@@ -96,7 +96,7 @@ end
 
 implement file_stamp_same(a, b) =
     a.seconds = b.seconds
-        andalso ieq(a.nanoseconds, b.nanoseconds)
+        andalso a.nanoseconds = b.nanoseconds
         andalso a.length = b.length
         andalso a.device = b.device
         andalso a.inode = b.inode
@@ -105,7 +105,7 @@ implement source_stamp_same(a, b) =
     a.shadow = b.shadow
         andalso a.exists = b.exists
         andalso a.seconds = b.seconds
-        andalso ieq(a.nanoseconds, b.nanoseconds)
+        andalso a.nanoseconds = b.nanoseconds
         andalso a.length = b.length
         andalso a.device = b.device
         andalso a.inode = b.inode
@@ -313,10 +313,10 @@ implement image_signature(h) = let
     and b2 = buf_peek(h, 2)
     and b3 = buf_peek(h, 3)
 in
-    ieq(buf_len(h), 4)
-        andalso ((ieq(b0, 137) andalso ieq(b1, 80) andalso ieq(b2, 78) andalso ieq(b3, 71))
-            orelse (ieq(b0, 255) andalso ieq(b1, 216) andalso ieq(b2, 255))
-            orelse (ieq(b0, 66) andalso ieq(b1, 77)))
+    buf_len(h) = 4
+        andalso ((b0 = 137 andalso b1 = 80 andalso b2 = 78 andalso b3 = 71)
+            orelse (b0 = 255 andalso b1 = 216 andalso b2 = 255)
+            orelse (b0 = 66 andalso b1 = 77))
 end
 
 implement answer_stamp_at(a) =

@@ -66,7 +66,7 @@ fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l; c <= SZ_MAX} .<l-i>
 ):<1> bool =
     if i >= l then
         true
-    else if ine(bufn_get(ixp, o + i), bufn_get(p, i)) then
+    else if bufn_get(ixp, o + i) <> bufn_get(p, i) then
         false
     else
         path_match(ixp, o, p, l, i + 1)
@@ -145,7 +145,7 @@ fun free_slot{n,tc,k:nat | 4 * k + 4 <= tc; tc <= SZ_MAX} .<n>. (
 ):<1> [j:nat | 4 * j + 4 <= tc] int(j) =
     if left = 0 then
         slot
-    else if ieq(bufn_get32(table, slot), 0) then
+    else if bufn_get32(table, slot) = 0 then
         slot
     else
         free_slot(left - 1, table, next_slot(bufn_capacity(table), slot))
@@ -345,7 +345,7 @@ fn empty_or_dot{c:nat}(name: !BufN(c)):<1> bool =
     if bufn_len(name) = 0 then
         true
     else
-        ieq(bufn_get(name, 0), CHAR_DOT)
+        bufn_get(name, 0) = CHAR_DOT
 
 fn is_dot_or_empty(name: &Buf >> _):<1> bool = let
     val () = buf_index_var(name)

@@ -212,9 +212,9 @@ implement ingress_rmdir(pf | path) = remove_dir(path)
 (* ---- Process ---------------------------------------------------------------- *)
 
 implement ingress_args_of(count, first, second) =
-    if count > 2 andalso c_strcmp(first, "--fold-dump") = 0 then
+    if count > 2 andalso cstr_same(first, "--fold-dump") then
         RunFoldDump(second)
-    else if count > 1 andalso c_strcmp(first, "--selftest") = 0 then
+    else if count > 1 andalso cstr_same(first, "--selftest") then
         RunSelfTest()
     else if count > 1 then
         RunNormal(Some_vt(first))
@@ -253,9 +253,9 @@ fun switch_value(
     unset_value: bool,
     fallback: string
 ): bool =
-    if c_strcmp(v, "1") = 0 then
+    if cstr_same(v, "1") then
         true
-    else if c_strcmp(v, "0") = 0 then
+    else if cstr_same(v, "0") then
         false
     else let
         val () = env_reject(name, IngressMalformed(), fallback)

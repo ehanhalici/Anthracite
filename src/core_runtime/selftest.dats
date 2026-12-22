@@ -106,12 +106,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
     )
     val () = doc_free(dvfs)
     val () = buf_free(disk_path)
-    val vfs_ok = (
-        if ieq(vfs_ok1, 1) andalso ieq(vfs_ok2, 1) then
-            1
-        else
-            0
-    ): Passed
+    val vfs_ok = (if vfs_ok1 = 1 andalso vfs_ok2 = 1 then 1 else 0): Passed
     val () = println!("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
 in
     vfs_ok
@@ -251,7 +246,7 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> Passed = l
     val () = selftest_big_load(pf | )
     val saves = selftest_note_saves(pf | root)
     val doc_result = (
-        if ieq(core_doc, 1) andalso ieq(core_ast, 1) andalso ieq(saves, 1) then
+        if core_doc = 1 andalso core_ast = 1 andalso saves = 1 then
             1
         else
             0
@@ -281,10 +276,7 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> Passed = l
     val () = println!("img_selftest=", image_result)
     val () = println!("app_selftest=", app_result)
     val ok: Passed =
-        if ieq(font_result, 1)
-            andalso ieq(doc_result, 1)
-            andalso ieq(image_result, 1)
-            andalso ieq(app_result, 1)
+        if font_result = 1 andalso doc_result = 1 andalso image_result = 1 andalso app_result = 1
         then
             1
         else
@@ -424,7 +416,7 @@ fun self_poll_ms(pf: !Ingress | p: !Plat):<1> Nat = wait_self_poll(pf | 16, p, i
 
 implement runtime_selftest_memory_check(before) = let
     val after = mem_live()
-    val ok: [r:nat | r <= 1] int(r) = if ieq(before, after) then 1 else 0
+    val ok = (if before = after then 1 else 0): Passed
     val () = print("event=selftest_memory before_bytes=")
     val () = print_int(before)
     val () = print(" after_bytes=")
@@ -435,7 +427,7 @@ implement runtime_selftest_memory_check(before) = let
     val () = print_int(ok)
     val () = print_newline()
     val () =
-        if ieq(ok, 0) then
+        if ok = 0 then
             println!("event=selftest_memory status=failed")
         else
             ()
@@ -454,26 +446,24 @@ implement runtime_selftest(pf | p, r, started_at) = let
     val waited = self_poll_ms(pf | p)
     val rss = ingress_rss_kb(pf | )
     val live = mem_live()
-    val poll_ok: Passed = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
-    val rss_ok: Passed =
+    val poll_ok = (if waited >= SELFTEST_MIN_POLL_MS then 1 else 0): Passed
+    val rss_ok = (
         if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then
             1
         else
             0
+    ): Passed
     val () = print_budget_metrics(elapsed, rss, live, waited, clip_result, poll_ok, rss_ok)
     val () = font_free(f)
     val () = plat_stop(p)
-    val all_ok: [r:nat | r <= 1] int(r) =
-        if ieq(core_ok, 1)
-            andalso ieq(clip_result, 1)
-            andalso ieq(poll_ok, 1)
-            andalso ieq(rss_ok, 1)
-        then
+    val all_ok = (
+        if core_ok = 1 andalso clip_result = 1 andalso poll_ok = 1 andalso rss_ok = 1 then
             1
         else
             0
+    ): Passed
     val () =
-        if ieq(all_ok, 0) then
+        if all_ok = 0 then
             println!("event=selftest status=failed")
         else
             ()

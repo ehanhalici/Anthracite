@@ -179,7 +179,7 @@ end
 fun write_base(pf: !Ingress | path: string, b: !Buf): Effected = let
     val bp = base_path_of(path)
     val r = (
-        if igt(buf_len(bp), 0) then
+        if buf_len(bp) > 0 then
             ingress_write_file(pf | buf_cstr(bp), b)
         else
             EffectFailed(IngressMissing())
@@ -202,7 +202,7 @@ fun forget_copy(path: string): void =
 fun forget_base(path: string): void = let
     val bp = base_path_of(path)
     val () =
-        if igt(buf_len(bp), 0) then
+        if buf_len(bp) > 0 then
             forget_copy(buf_cstr(bp))
         else
             ()
@@ -213,7 +213,7 @@ end
 fun read_base(pf: !Ingress | path: string): FileRead = let
     val bp = base_path_of(path)
     val r = (
-        if igt(buf_len(bp), 0) andalso path_exists(buf_cstr(bp)) then
+        if buf_len(bp) > 0 andalso path_exists(buf_cstr(bp)) then
             ingress_read_file(pf | buf_cstr(bp), INGRESS_NOTE_MAX_BYTES)
         else
             FileMissing()
@@ -464,7 +464,7 @@ and copy_named{b,s:pos} .<b,0>. (
     val () = buf_terminate(name)
     val ns = buf_cstr(name)
 in
-    if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
+    if cstr_same(ns, ".") orelse cstr_same(ns, "..") then let
         val () = buf_free(name)
     in
         copy_steps(budget_spend(budget), here)
@@ -630,7 +630,7 @@ and remove_named{b,s:pos} .<b,0>. (
     val () = buf_terminate(name)
     val ns = buf_cstr(name)
 in
-    if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
+    if cstr_same(ns, ".") orelse cstr_same(ns, "..") then let
         val () = buf_free(name)
     in
         remove_steps(budget_spend(budget), here)

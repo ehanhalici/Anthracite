@@ -449,9 +449,9 @@ fn sticky_worker(chunk: Nat):<1> [w:int | ~1 <= w; w < 32] int(w) = let
     val count = workers_count()
     val home = home_worker(chunk, count)
 in
-    if igt(count, 0)
+    if count > 0
         andalso workers_has_room(home)
-        andalso ilt(workers_queued(home), SEARCH_JOBS_PER_WORKER)
+        andalso workers_queued(home) < SEARCH_JOBS_PER_WORKER
     then
         home
     else
@@ -462,7 +462,7 @@ end
 fn at_limit():<1> bool = let
     val limit = search_worker_limit()
 in
-    igt(limit, 0) andalso ige(search_inflight(), limit)
+    limit > 0 andalso search_inflight() >= limit
 end
 
 (* Up to SEARCH_JOBS_PER_WORKER jobs a worker: the left jobs of this round of workers jobs,
@@ -526,7 +526,7 @@ fn keep(result: SearchResult):<1> void = let
     val stamp = result_stamp(result)
 in
     if search_active()
-        andalso ieq(stamp.generation, search_generation())
+        andalso stamp.generation = search_generation()
         andalso not(search_has_parked(stamp.chunk))
     then
         search_result_park(stamp.chunk, result)
@@ -602,7 +602,7 @@ fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESUL
     val taken = k - 1
     val () = rows := used + k
 in
-    @{matches = taken, truncated = ilt(taken, done.matches) orelse done.truncated}
+    @{matches = taken, truncated = taken < done.matches orelse done.truncated}
 end
 
 (* The record's row range is validated against the sealed rows once; a range the store does
@@ -717,7 +717,7 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 32 * n <= SZ_MAX} .<k>. (
         val () = result_dispose(result)
     in
         FilesDone(acc)
-    end else if ige(rows, SEARCH_RESULT_LIMIT) then let
+    end else if rows >= SEARCH_RESULT_LIMIT then let
         val () = result_dispose(result)
     in
         FilesDone(acc)
@@ -810,7 +810,7 @@ fun merge_chunks{nf,tn,n:nat} .<n>. (
 ):<1> FilesMerged =
     if left = 0 then
         FilesDone(acc)
-    else if ige(rows, SEARCH_RESULT_LIMIT) then
+    else if rows >= SEARCH_RESULT_LIMIT then
         FilesDone(acc)
     else let
         val chunk = search_merged()
@@ -868,9 +868,7 @@ end
 (* The end of a step: a finished run is cancelled (a broken chunk plan ends it as cut short). *)
 fn step_end(merged: SearchMerged, rows: SearchRows, planned: bool):<1> SearchMerged = let
     val finished =
-        ige(search_merged(), search_chunks())
-            orelse ige(rows, SEARCH_RESULT_LIMIT)
-            orelse not(planned)
+        search_merged() >= search_chunks() orelse rows >= SEARCH_RESULT_LIMIT orelse not(planned)
     val () = if finished then search_parallel_cancel() else ()
 in
     @{

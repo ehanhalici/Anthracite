@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 #include "foundation/utf8_encoding.hats"
-#include "foundation/saturating.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "mem_array.hats"
@@ -359,8 +358,7 @@ fn meta_words_put{c,a:nat | 16 * a + 16 <= c; c <= SZ_MAX}(
     match_length: Nat
 ):<!wrt> void = let
     val () = bufn_set32(metadata, 4 * at + SEARCH_RESULT_MATCH, row.match)
-    val () =
-        bufn_set32(metadata, 4 * at + SEARCH_RESULT_TEXT, saturating_sum(row.text_offset, shift))
+    val () = bufn_set32(metadata, 4 * at + SEARCH_RESULT_TEXT, row.text_offset + shift)
     val () = bufn_set32(metadata, 4 * at + SEARCH_RESULT_LENGTH, row.text_length)
 in
     bufn_set32(metadata, 4 * at + SEARCH_RESULT_MATCH_LENGTH, match_length)

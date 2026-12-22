@@ -159,7 +159,7 @@ end
 
 (* The faces and the engine of a worker's Font. *)
 fn worker_started(w: !WorkerIngress | f: !Font, primary: !Buf, fallback: !Buf):<1> EngineStart =
-    if ieq(buf_len(primary), 0) then
+    if buf_len(primary) = 0 then
         EngineNoPrimaryFace()
     else
         case+ font_worker_load_file(w | f, buf_cstr(primary)) of
@@ -167,7 +167,7 @@ fn worker_started(w: !WorkerIngress | f: !Font, primary: !Buf, fallback: !Buf):<
         | ~FaceLoaded() => let
                 (* a fallback face that does not load leaves its glyphs missing *)
                 val () =
-                    if igt(buf_len(fallback), 0) then
+                    if buf_len(fallback) > 0 then
                         face_load_free(font_worker_load_fallback_file(w | f, buf_cstr(fallback)))
                     else
                         ()
