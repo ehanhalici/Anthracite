@@ -7,10 +7,15 @@ file(MAKE_DIRECTORY "${scratch}")
 # Phase 3 reads and writes configuration: only in a scratch directory of its own (beside the
 # listed one, whose entries are counted), never the user's.
 file(MAKE_DIRECTORY "${scratch}-config")
+# Notes past the size limits as sparse files: their size is only named, no disk or memory of it is used.
+file(MAKE_DIRECTORY "${scratch}-large")
+foreach(size 50000001 1073741824 2147483648)
+  execute_process(COMMAND truncate -s ${size} "${scratch}-large/${size}.md" COMMAND_ERROR_IS_FATAL ANY)
+endforeach()
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "ANTHRACITE_CONFIG_DIR=${scratch}-config"
     "${EXECUTABLE}" "${scratch}"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics TIMEOUT 30)
-file(REMOVE_RECURSE "${scratch}" "${scratch}-config")
+file(REMOVE_RECURSE "${scratch}" "${scratch}-config" "${scratch}-large")
 if(NOT result EQUAL 0 OR NOT output MATCHES "event=ingress_contracts errors=0 buf_errors=0")
   message(FATAL_ERROR "Ingress contracts failed (${result}): ${output}\n${diagnostics}")
 endif()

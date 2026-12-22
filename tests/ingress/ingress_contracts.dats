@@ -239,6 +239,37 @@ in
     errors
 end
 
+(* The sparse note "<dir>-large/<name>" (made by run_ingress_contracts.cmake) is refused for the
+   reason, before any of it is read. *)
+fun large_note_refused(pf: !Ingress | dir: string, name: string, reason: string): Nat = let
+    var path = buf_make(64)
+    val () = buf_push_cstr(path, dir)
+    val () = buf_push_cstr(path, "-large/")
+    val () = buf_push_cstr(path, name)
+    val before = mem_live()
+    val refused = (
+        case+ ingress_read_note(pf | buf_cstr(path)) of
+        | ~NoteRejected(e) => (ingress_error_name(e) = reason)
+        | ~NoteRead(t) => (doc_note_free(t); false)
+        | ~NoteMissing() => false
+    ): bool
+    val unread = ieq(before, mem_live())
+    val () = buf_free(path)
+in
+    test_miss(refused andalso unread)
+end
+
+(* One byte past the note limit; one past the largest text (2^30 - 1); one past an int. *)
+fun large_note_cases(pf: !Ingress | dir: string): Nat = let
+    val note = large_note_refused(pf | dir, "50000001.md", "too_large")
+    val text = large_note_refused(pf | dir, "1073741824.md", "too_large")
+    val word = large_note_refused(pf | dir, "2147483648.md", "io_failed")
+    val errors = note + text + word
+    val () = println!("event=ingress_contract case=large_notes errors=", errors)
+in
+    errors
+end
+
 fun count_entries{k:nat} .<k>. (
     pf: !Ingress | left: int(k),
     d: !IngressDir,
@@ -1524,6 +1555,7 @@ implement main0() = let
             missing_cases(pf | dir)
                 + valid_cases(pf | dir)
                 + invalid_cases(pf | dir)
+                + large_note_cases(pf | dir)
                 + effect_cases(pf | dir)
                 + need_cases(pf | dir)
                 + failure_cases(pf | dir)
