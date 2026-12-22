@@ -48,6 +48,11 @@ macdef cstr_same(a, b) = (c_strcmp(,(a), ,(b)) = 0)
    is changes no value and gives the range 0..255 to the caller. *)
 macdef cstr_byte(s, i) = byte_nat(byte_of_int(c_str_byte(,(s), ,(i))))
 
+(* The byte of s at i, an index its type places before the NUL: one load. c_str_byte looks for the
+   NUL from the start at every call, so it is for a first few bytes; a walk along a string holds it
+   as the string(n) it is (airlock_string) and reads it here. *)
+macdef str_byte(s, i) = byte_nat(byte_of_int(char2u2int0(string_get_at_gint(,(s), ,(i)))))
+
 (* Whether a C string is empty: its first byte is the NUL. No length is measured, so a caller
    that only asks this has no too-long case. *)
 macdef cstr_is_empty(s) = (cstr_byte(,(s), 0) = 0)

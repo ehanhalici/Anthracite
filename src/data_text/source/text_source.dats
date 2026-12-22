@@ -5,6 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "airlock.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 
@@ -105,23 +106,21 @@ fn token_delimiter(c: [v:int | ~1 <= v; v < 256] int(v)):<1> bool =
 (* The token byte k = q - start is read only while the bytes before it were not NUL, so the scan
    never reads past the token's terminator; it stops at the terminator, at endpos or at a
    mismatch, and the static span endpos - q is the measure. *)
-fun token_from{len,p,q:nat | p <= q; q <= len} .<len-q>. (
+fun token_from{len,p,q,k:nat | p <= q; q <= len; q - p <= k} .<len-q>. (
     b: !Buf,
     start: int(p),
     q: int(q),
     endpos: int(len),
-    token: string
-):<1> bool = let
-    val t = cstr_byte(token, q - start)
-in
-    if t = 0 then
+    token: string(k)
+):<1> bool =
+    if string_is_atend_gint(token, q - start) then
         q = endpos orelse token_delimiter(buf_peek(b, q))
     else if q >= endpos then
         false
-    else if buf_peek(b, q) <> t then
+    else if buf_peek(b, q) <> str_byte(token, q - start) then
         false
     else
         token_from(b, start, endpos - ((endpos - q) - 1), endpos, token)
-end
 
-implement text_token_is(b, start, endpos, token) = token_from(b, start, start, endpos, token)
+implement text_token_is(b, start, endpos, token) =
+    token_from(b, start, start, endpos, airlock_string(token))

@@ -1011,23 +1011,21 @@ fun{} str_loop
     {n:nat | n <= SZ_MAX}
     {m:nat | m <= n}
     {o:nat | o <= m}
-    {j:nat | j <= o}
+    {k:nat}
+    {j:nat | j <= o; j <= k}
     .<m-o>.
-(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)):<> bool = let
-    val y = cstr_byte(s, j)
-in
-    if y = 0 then
+(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string(k), j: int(j)):<> bool =
+    if string_is_atend_gint(s, j) then
         true
     else if o < len then let
         val x = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(o)))
     in
-        if str$same<>(x, y) then
+        if str$same<>(x, str_byte(s, j)) then
             str_loop<> {l}{n}{m}(A, len, o + 1, s, j + 1)
         else
             false
     end else
         false
-end
 
 fn{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     A: !arrayptr(byte, l, n + 1),
@@ -1040,7 +1038,7 @@ fn{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     else if off > len then
         false
     else
-        str_loop<> {l}{n}{m}(A, len, off, s, 0)
+        str_loop<> {l}{n}{m}(A, len, off, airlock_string(s), 0)
 
 (* The exact and the ASCII-caseless comparison; cap states the static capacity n for the
    template calls. *)
@@ -1096,28 +1094,26 @@ implement buf_terminate(b) =
             fold@(b)
         end
 
-fun cstr_len_loop{j:nat | j <= SZ_MAX} .<SZ_MAX-j>. (
-    s: string,
-    j: int(j)
-):<> [n:nat | n <= SZ_MAX] int(n) =
-    if cstr_byte(s, j) = 0 then
-        j
-    else if j < SZ_MAX_VALUE then
-        cstr_len_loop(s, j + 1)
+fn str_len{n:nat}(s: string(n)):<> [k:nat | k <= n; k <= SZ_MAX] int(k) = let
+    val n = string1_length(s)
+in
+    if n <= i2sz(SZ_MAX_VALUE) then
+        sz2i(n)
     else
-        (* clamp: SZ_MAX bytes and no NUL; no C string the program reads is that long *)
-        j
+        (* clamp: more than SZ_MAX bytes; no C string the program reads is that long *)
+        SZ_MAX_VALUE
+end
 
-implement cstr_len(s) = cstr_len_loop(s, 0)
+implement cstr_len(s) = str_len(airlock_string(s))
 
-fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
+fun push_str_loop{n:nat}{j,k:nat | j + k <= n; j + k <= SZ_MAX} .<k>. (
     b: &Buf >> _,
-    s: string,
+    s: string(n),
     j: int(j),
     k: int(k)
 ):<1> void =
     if k > 0 then let
-        val () = buf_push(b, cstr_byte(s, j))
+        val () = buf_push(b, str_byte(s, j))
     in
         push_str_loop(b, s, j + 1, k - 1)
     end else
@@ -1128,7 +1124,8 @@ fn clamp_to{m:nat}{x:int}(m: int(m), x: int(x)):<> [h:nat | h <= m] int(h) =
     if x < 0 then 0 else if x < m then x else m
 
 implement buf_push_cstr_range(b, s, from, to) = let
-    val sl = cstr_len(s)
+    val s = airlock_string(s)
+    val sl = str_len(s)
     val lo = clamp_to(sl, from)
     val hi = clamp_to(sl, to)
 in
@@ -1138,4 +1135,8 @@ in
         ()
 end
 
-implement buf_push_cstr(b, s) = push_str_loop(b, s, 0, cstr_len(s))
+implement buf_push_cstr(b, s) = let
+    val s = airlock_string(s)
+in
+    push_str_loop(b, s, 0, str_len(s))
+end

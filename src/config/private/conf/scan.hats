@@ -1,29 +1,30 @@
 (* The scanners read an indexed view of the text (BufN): it holds m bytes inside
    its capacity n and every position below is a static index <= m <= SZ_MAX, so each byte
    read and each sum of positions is proven. *)
-fun match_n{n,m,p,i,k:nat | p + k <= m; m <= n; m <= SZ_MAX; i <= k} .<k-i>. (
+fun match_n{n,m,p,i,k,l:nat | p + k <= m; m <= n; m <= SZ_MAX; i <= k; i <= l} .<k-i>. (
     b: !BufN(n),
     m: int(m),
     p: int(p),
-    s: string,
+    s: string(l),
     i: int(i),
     k: int(k)
 ):<1> bool =
-    if i < k then (
-        if bufn_get(b, p + i) = cstr_byte(s, i) then
-            match_n(b, m, p, s, i + 1, k)
-        else
-            false
-    ) else
+    if i >= k then
         true
+    else if string_is_atend_gint(s, i) then
+        false
+    else if bufn_get(b, p + i) = str_byte(s, i) then
+        match_n(b, m, p, s, i + 1, k)
+    else
+        false
 
 (* Start positions p .. m-sl-1 are tried. *)
-fun search_n{n,m,p,sl:nat | p <= m; m <= n; m <= SZ_MAX; sl <= SZ_MAX} .<m-p>. (
+fun search_n{n,m,p,sl,l:nat | p <= m; m <= n; m <= SZ_MAX; sl <= SZ_MAX} .<m-p>. (
     b: !BufN(n),
     m: int(m),
     p: int(p),
     sl: int(sl),
-    s: string
+    s: string(l)
 ):<1> [r:int | ~1 <= r; r + sl <= SZ_MAX] int(r) =
     if p + sl < m then (
         if match_n(b, m, p, s, 0, sl) then
@@ -44,20 +45,20 @@ fn find_substr{n,k,f:nat | k <= SZ_MAX}(
     val m = bufn_len(b)
 in
     if from_i <= m then
-        search_n(b, m, from_i, klen, s)
+        search_n(b, m, from_i, klen, airlock_string(s))
     else
         ~1
 end
 
 (* The bytes of s before its NUL, at most c of them: a key as long as the text cannot be in it. *)
-fun key_len_upto{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
-    s: string,
+fun key_len_upto{c,i,l:nat | i <= c; i <= l; c <= SZ_MAX} .<c-i>. (
+    s: string(l),
     c: int(c),
     i: int(i)
 ):<1> [k:nat | i <= k; k <= c] int(k) =
     if i >= c then
         i
-    else if cstr_byte(s, i) = 0 then
+    else if string_is_atend_gint(s, i) then
         i
     else
         key_len_upto(s, c, i + 1)

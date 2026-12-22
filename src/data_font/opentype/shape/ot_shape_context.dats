@@ -3,16 +3,16 @@ staload "os/cstr.sats"
 
 (* Byte index i < c holds from the invariant i + n <= c; a tag list is at most 64 bytes, so the
    index stays below 64 and its successor adds without a check. *)
-fun copy{c,i,n:nat | i + n <= c; i + n <= 64} .<n>. (
+fun copy{c,i,n,k:nat | i + n <= c; i + n <= k; i + n <= 64} .<n>. (
     left: int(n),
-    text: string,
+    text: string(k),
     b: !BufN(c),
     index: int(i)
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val () = bufn_set(b, index, cstr_byte(text, index))
+        val () = bufn_set(b, index, str_byte(text, index))
     in
         copy(left - 1, text, b, index + 1)
     end

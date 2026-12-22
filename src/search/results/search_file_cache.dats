@@ -61,9 +61,9 @@ end
 
 typedef PathHash = [h:nat | h < PATH_HASH_MODULUS_S] int(h)
 
-fun hash_text{n,i:nat | i + n <= SZ_MAX} .<n>. (
+fun hash_text{n,i,k:nat | i + n <= k; i + n <= SZ_MAX} .<n>. (
     left: int(n),
-    text: string,
+    text: string(k),
     i: int(i),
     h: PathHash
 ):<1> PathHash =
@@ -74,29 +74,32 @@ fun hash_text{n,i:nat | i + n <= SZ_MAX} .<n>. (
             left - 1,
             text,
             i + 1,
-            arith_nmod(h * PATH_HASH_MULTIPLIER + cstr_byte(text, i), PATH_HASH_MODULUS)
+            arith_nmod(h * PATH_HASH_MULTIPLIER + str_byte(text, i), PATH_HASH_MODULUS)
         )
 
 (* The bucket of a path: the hash (a natural) taken modulo the bucket count, so the walks below
    hold a proven bucket. *)
-fn bucket_ix{n:nat | n <= SZ_MAX}(path: string, length: int(n)):<1> [k:nat | k < 128] int(k) =
+fn bucket_ix{n:nat | n <= SZ_MAX}(path: string(n), length: int(n)):<1> [k:nat | k < 128] int(k) =
     arith_nmod(hash_text(length, path, 0, 7), SEARCH_FILE_CACHE_BUCKETS)
 
-fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
+(* The m bytes of b are those of text from i on, up to its end. *)
+fun same_text{n,m,i,k:nat | m <= n; n <= SZ_MAX; i <= m; i <= k} .<m-i>. (
     b: !BufN(n),
     m: int(m),
-    text: string,
+    text: string(k),
     i: int(i)
 ):<1> bool =
-    if i < m then
-        bufn_get(b, i) = cstr_byte(text, i) andalso same_text(b, m, text, i + 1)
+    if string_is_atend_gint(text, i) then
+        i = m
+    else if i >= m then
+        false
+    else if bufn_get(b, i) = str_byte(text, i) then
+        same_text(b, m, text, i + 1)
     else
-        true
+        false
 
 fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool =
-    case+ strlen_of(path) of
-    | ~StrlenFits(n) => m = n andalso same_text(b, m, path, 0)
-    | ~StrlenTooLong() => false
+    same_text(b, m, airlock_string(path), 0)
 
 fn copy_of(b: !Buf):<1> Buf = let
     val () = buf_index_borrow(b)
@@ -108,14 +111,18 @@ in
     c
 end
 
-fn path_bytes{n:nat | n <= SZ_MAX}(path: string, n: int(n)):<1> Buf = let
+fn path_bytes{n:nat | n <= SZ_MAX}(path: string(n), n: int(n)):<1> Buf = let
     var b = buf_make(max(1, n))
 
-    fun fill{k,i:nat | i + k <= SZ_MAX} .<k>. (left: int(k), b: &Buf >> _, i: int(i)):<1> void =
+    fun fill{k,i:nat | i + k <= n; i + k <= SZ_MAX} .<k>. (
+        left: int(k),
+        b: &Buf >> _,
+        i: int(i)
+    ):<1> void =
         if left = 0 then
             ()
         else let
-            val () = buf_push(b, cstr_byte(path, i))
+            val () = buf_push(b, str_byte(path, i))
         in
             fill(left - 1, b, i + 1)
         end
@@ -235,7 +242,7 @@ in
 end
 
 fn entry_make{n:nat | n <= SZ_MAX}(
-    path: string,
+    path: string(n),
     length: int(n),
     now: SourceStamp,
     data: Buf
@@ -261,7 +268,7 @@ fn held_after{t:nat}{s:nat | s <= SZ_MAX}(
 (* Delayed cleanup: when the budget is passed the whole cache goes at once. *)
 fn keep{n:nat | n <= SZ_MAX}(
     cache: &FileCache >> _,
-    path: string,
+    path: string(n),
     length: int(n),
     now: SourceStamp,
     data: !Buf
@@ -284,7 +291,7 @@ fn released(held: Sz, size: Sz):<> Sz = if held >= size then held - size else 0
 
 fn cached{n:nat | n <= SZ_MAX}(
     cache: &FileCache >> _,
-    path: string,
+    path: string(n),
     length: int(n),
     now: SourceStamp
 ):<1> Option_vt(Buf) = let
@@ -302,19 +309,25 @@ implement search_file_cache_lookup(cache, path, now, limit) =
         CacheSkip()
     else if now.length > g0int2int_int_lint(limit) then
         CacheSkip()
-    else (
-    (* a path too long to be a size (os/cstr.sats) is no path of any buffer *)
-    (
-        case+ strlen_of(path) of
-        | ~StrlenFits(n) => (
-                case+ cached(cache, path, n, now) of
-                | ~Some_vt(data) => CacheHit(data)
-                | ~None_vt() => CacheMiss()
-            )
-        | ~StrlenTooLong() => CacheSkip()
-    ))
+    else let
+        val path = airlock_string(path)
+        val n = string1_length(path)
+    in
+        if n <= i2sz(SZ_MAX_VALUE) then (
+            case+ cached(cache, path, sz2i(n), now) of
+            | ~Some_vt(data) => CacheHit(data)
+            | ~None_vt() => CacheMiss()
+        ) else
+            (* a path too long to be a size is no path of any buffer *)
+            CacheSkip()
+    end
 
-implement search_file_cache_keep(cache, path, now, data) =
-    case+ strlen_of(path) of
-    | ~StrlenFits(n) => keep(cache, path, n, now, data)
-    | ~StrlenTooLong() => ()
+implement search_file_cache_keep(cache, path, now, data) = let
+    val path = airlock_string(path)
+    val n = string1_length(path)
+in
+    if n <= i2sz(SZ_MAX_VALUE) then
+        keep(cache, path, sz2i(n), now, data)
+    else
+        ()
+end

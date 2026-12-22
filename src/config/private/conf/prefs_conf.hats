@@ -83,7 +83,7 @@ fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     else let
         val o = opt_at(i)
         val key = opt_key(o)
-        val len = key_len_upto(key, bufn_len(b), 0)
+        val len = key_len_upto(airlock_string(key), bufn_len(b), 0)
     in
         prefs_choices(b, i + 1, prefs_choice(b, key, len, o, run, rj), rj)
     end

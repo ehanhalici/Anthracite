@@ -266,6 +266,7 @@ fun buf_terminate(b: !Buf):<!wrt> void
 fun buf_push_cstr_range{f,t:int}(b: &Buf >> _, s: string, from: int(f), to: int(t)):<1> void
 (* Append the bytes of s before its NUL. *)
 fun buf_push_cstr(b: &Buf >> _, s: string):<1> void
-(* The bytes of s before its NUL, counted by walking s (no length is taken from C); a string
-   longer than SZ_MAX counts as SZ_MAX (clamp: no C string the program reads is that long). *)
+(* The bytes of s before its NUL, compared with SZ_MAX as the size they are before they become an
+   int; a string longer than SZ_MAX counts as SZ_MAX (clamp: no C string the program reads is that
+   long). *)
 fun cstr_len(s: string):<> [n:nat | n <= SZ_MAX] int(n)

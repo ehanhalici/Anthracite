@@ -154,6 +154,13 @@ anthracite_contract_test(bufn_copy_contracts tests/memory/bufn_copy_contracts.da
 add_test(NAME bufn_copy_contracts COMMAND bufn_copy_contracts)
 set_tests_properties(bufn_copy_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "event=bufn_copy_contracts errors=0")
+# A C string is read once along, however long: a read that starts over for each byte does not end
+# within the timeout.
+anthracite_contract_test(c_string_contracts tests/memory/c_string_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME c_string_contracts COMMAND c_string_contracts)
+set_tests_properties(c_string_contracts PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION
+  "event=c_string_contracts errors=0")
 find_program(ANTHRACITE_BUFN_PATSOPT patsopt REQUIRED)
 add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

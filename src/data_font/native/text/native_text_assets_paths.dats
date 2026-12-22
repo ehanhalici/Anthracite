@@ -28,9 +28,9 @@ fn file(kind: NativeAssetKind):<> AssetPath =
     | AssetLines() => @{root = GeneratedAssetRoot(), name = "unicode18-line.bin"}
     | AssetEastAsian() => @{root = GeneratedAssetRoot(), name = "unicode18-east-asian.bin"}
 
-fun copy{n,o,i,c:nat | o + i + n <= c; c <= I32_MAX} .<n>. (
+fun copy{n,o,i,c,k:nat | o + i + n <= c; i + n <= k; c <= I32_MAX} .<n>. (
     left: int(n),
-    text: string,
+    text: string(k),
     b: !BufN(c),
     index: int(i),
     offset: int(o)
@@ -38,15 +38,15 @@ fun copy{n,o,i,c:nat | o + i + n <= c; c <= I32_MAX} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = bufn_set(b, offset + index, cstr_byte(text, index))
+        val () = bufn_set(b, offset + index, str_byte(text, index))
     in
         copy(left - 1, text, b, index + 1, offset)
     end
 
 (* The path is root + '/' + name: the separator sits at root_size, the name starts at offset, the table is offset+size+1 long. *)
 fn joined{r,s:nat | r <= SZ_MAX; s <= 64}(
-    root: string,
-    name: string,
+    root: string(r),
+    name: string(s),
     root_size: int(r),
     size: int(s)
 ):<1> Buf =
@@ -83,12 +83,13 @@ implement native_asset_path(location, kind) = let
         | GeneratedAssetRoot() => location.generated
         | SourceAssetRoot() => location.source
     val size = sz2i(string1_length(path.name))
+    val root = airlock_string(root)
+    val root_size = string1_length(root)
 in
-    (
-        case+ strlen_of(root) of
-        | ~StrlenFits(root_size) => joined(root, path.name, root_size, size)
-        | ~StrlenTooLong() => rejected()
-    )
+    if root_size <= i2sz(SZ_MAX_VALUE) then
+        joined(root, path.name, sz2i(root_size), size)
+    else
+        rejected()
 end
 
 implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}
