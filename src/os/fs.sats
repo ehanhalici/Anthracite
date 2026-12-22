@@ -30,7 +30,7 @@ fun fs_read(fd: int, buf: ptr, n: int):<!wrt> int = "mac#anth_read"
 fun fs_atomic_write(
     path: string,
     buf: ptr,
-    n: int
+    n: Nat
 ):<!ntm,!ref,!wrt> int = "ext#anth_counted_atomic_write"
 fun fs_atomic_write_uncounted(path: string, buf: ptr, n: int):<!wrt> int = "mac#anth_atomic_write"
 fun fs_close(fd: int):<!wrt> void = "mac#anth_close"

@@ -7,7 +7,6 @@ staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 #include "foundation/arith_strict.hats"
 #include "foundation/quotient.hats"
-#include "foundation/saturating.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "search/ix_store.sats"
@@ -27,26 +26,6 @@ macdef SEARCH_JOBS_PER_WORKER = 2
 macdef SEARCH_CHUNKS_PER_WORKER = 2
 macdef SEARCH_RESULTS_PER_STEP = 256
 macdef SEARCH_INITIAL_BYTES = 256
-
-(* A count from the worker runtime (workers, chunks) is never negative; the test
-   is the proof, and the logged fallback 0 (no work) is never reached by a
-   runtime that counts. *)
-fn runtime_count(what: string, value: int):<1> [n:nat] int(n) = let
-    val v = int_of_llint(llint_of_any_int(value))
-in
-    if v >= 0 then
-        v
-    else let
-        val () = println!(
-            "event=search_parallel status=rejected reason=negative_count what=",
-            what,
-            " value=",
-            v
-        )
-    in
-        0
-    end
-end
 
 fn append_whole(dst: &Buf >> _, src: !Buf):<1> void = let
     val () = buf_index_borrow(src)
@@ -349,9 +328,7 @@ fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
 implement search_parallel_available() = search_parallel_enabled()
 
 (* The chunks the active workers are given in all. *)
-fn chunks_wanted(workers: Nat):<> Nat =
-    (* clamp: twice a count past half of the int range stays at its end *)
-    if workers <= 1073741823 then SEARCH_CHUNKS_PER_WORKER * workers else 2147483647
+fn chunks_wanted(workers: WorkerCount):<> Nat = SEARCH_CHUNKS_PER_WORKER * workers
 
 (* The bytes of one chunk when the total is spread over the wanted chunks (a count below one
    is one chunk). *)
@@ -366,8 +343,7 @@ fn begin_in{n:nat}(files: !IxFilesOf(n)):<1> void = let
     (* the new generation: chunk_job reads it again with search_generation() *)
     val _ = search_begin(count)
     val total = total_bytes(count, files, 0, 0)
-    val spread =
-        chunk_spread(total, chunks_wanted(runtime_count("active_workers", workers_active())))
+    val spread = chunk_spread(total, chunks_wanted(workers_active()))
     val chunk = workers_chunk_bytes()
     val target = (
         if spread < 1 then
@@ -437,15 +413,13 @@ fn chunk_job{nf:nat}(
     paths: !Buf,
     query: !Buf,
     map: !Buf,
-    chunk: Nat
+    chunk: SearchChunk
 ):<1> Option_vt(SearchJob) = let
-    val first = int_of_llint(llint_of_any_int(search_first(chunk)))
-    val last = int_of_llint(llint_of_any_int(search_first(saturating_sum(chunk, 1))))
+    val first = search_first(chunk)
+    val last = search_first(chunk + 1)
     val count = ix_file_count(files)
 in
-    if first < 0 then
-        None_vt()
-    else if last < first then
+    if last < first then
         None_vt()
     else if last > count then
         None_vt()
@@ -506,26 +480,29 @@ fun dispatch{m,n,w,nf:nat} .<m,n>. (
             true
         else
             dispatch(rounds - 1, workers, workers, files, paths, query, map)
-    ) else if ige(search_dispatched(), search_chunks()) then
-        true
-    else if at_limit() then
-        true
-    else let
-        val chunk = runtime_count("dispatched", search_dispatched())
-        val worker = sticky_worker(chunk)
+    ) else let
+        val chunk = search_dispatched()
     in
-        if worker < 0 then
+        if chunk >= search_chunks() then
             true
-        else
-            case+ chunk_job(files, paths, query, map, chunk) of
-            | ~None_vt() => false
-            | ~Some_vt(job) => let
-                    val () = search_job_submit(worker, job)
-                    val () = search_sent()
-                    val () = search_set_dispatched(saturating_sum(chunk, 1))
-                in
-                    dispatch(rounds, left - 1, workers, files, paths, query, map)
-                end
+        else if at_limit() then
+            true
+        else let
+            val worker = sticky_worker(chunk)
+        in
+            if worker < 0 then
+                true
+            else
+                case+ chunk_job(files, paths, query, map, chunk) of
+                | ~None_vt() => false
+                | ~Some_vt(job) => let
+                        val () = search_job_submit(worker, job)
+                        val () = search_sent()
+                        val () = search_set_dispatched(chunk + 1)
+                    in
+                        dispatch(rounds, left - 1, workers, files, paths, query, map)
+                    end
+        end
     end
 
 (* ---- main side: collect ---- *)
@@ -833,36 +810,39 @@ fun merge_chunks{nf,tn,n:nat} .<n>. (
         FilesDone(acc)
     else if ige(rows, SEARCH_RESULT_LIMIT) then
         FilesDone(acc)
-    else if ige(search_merged(), search_chunks()) then
-        FilesDone(acc)
-    else if not(search_has_parked(search_merged())) then
-        FilesDone(acc)
     else let
         val chunk = search_merged()
-        val result = search_result_unpark(chunk)
-        val () = search_set_merged(saturating_sum(chunk, 1))
     in
-        case+ merge_files(
-            result_count(result),
-            result,
-            0,
-            files,
-            paths,
-            tabs,
-            pattern,
-            hits,
-            meta,
-            jumps,
-            rows,
-            acc
-        ) of
-        | ~FilesDone(next) =>
-            merge_chunks(left - 1, files, paths, tabs, pattern, hits, meta, jumps, rows, next)
-        | ~FilesAsk(need, cursor) => FilesAsk(need, cursor)
+        if chunk >= search_chunks() then
+            FilesDone(acc)
+        else if not(search_has_parked(chunk)) then
+            FilesDone(acc)
+        else let
+            val result = search_result_unpark(chunk)
+            val () = search_set_merged(chunk + 1)
+        in
+            case+ merge_files(
+                result_count(result),
+                result,
+                0,
+                files,
+                paths,
+                tabs,
+                pattern,
+                hits,
+                meta,
+                jumps,
+                rows,
+                acc
+            ) of
+            | ~FilesDone(next) =>
+                merge_chunks(left - 1, files, paths, tabs, pattern, hits, meta, jumps, rows, next)
+            | ~FilesAsk(need, cursor) => FilesAsk(need, cursor)
+        end
     end
 
 (* Chunk count - left next, in order: left chunks remain. *)
-fun drop_parked{n,k:nat | k <= n} .<k>. (count: int(n), left: int(k)):<1> void =
+fun drop_parked{n,k:nat | k <= n; n <= 4096} .<k>. (count: int(n), left: int(k)):<1> void =
     if left = 0 then
         ()
     else let
@@ -877,7 +857,7 @@ fun drop_parked{n,k:nat | k <= n} .<k>. (count: int(n), left: int(k)):<1> void =
     end
 
 implement search_parallel_cancel() = let
-    val chunks = runtime_count("chunks", search_chunks())
+    val chunks = search_chunks()
     val () = drop_parked(chunks, chunks)
 in
     search_finish()
@@ -920,18 +900,8 @@ fn step_in{n,tn:nat}(
     val () = collect(workers, workers)
     val planned = dispatch(SEARCH_JOBS_PER_WORKER - 1, workers, workers, files, paths, query, map)
     val start: SearchMerged = @{files = 0, matched = 0, truncated = false, done = false}
-    val merged = merge_chunks(
-        runtime_count("chunks", search_chunks()),
-        files,
-        paths,
-        tabs,
-        pattern,
-        hits,
-        meta,
-        jumps,
-        rows,
-        start
-    )
+    val merged =
+        merge_chunks(search_chunks(), files, paths, tabs, pattern, hits, meta, jumps, rows, start)
 in
     step_merged(merged, rows, planned)
 end
@@ -984,7 +954,7 @@ in
     case+ m of
     | ~FilesDone(merged) => step_merged(
             merge_chunks(
-                runtime_count("chunks", search_chunks()),
+                search_chunks(),
                 files,
                 paths,
                 tabs,

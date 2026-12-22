@@ -13,6 +13,7 @@
    thread instead. *)
 staload "foundation/arith.sats"
 staload "mem.sats"
+staload "core_runtime/workers.sats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
@@ -25,8 +26,8 @@ staload "ui_workspace/tabs/ui_tab.sats"
 %}
 
 typedef SearchStamp = @{
-    generation = int,
-    chunk = Nat
+    generation = Nat,
+    chunk = SearchChunk
 }
 
 (* One file of a job: its catalog record and its path (path_length bytes at path_offset of the
@@ -77,8 +78,8 @@ datavtype SearchResultOf(n:int,r:int) =
 vtypedef SearchResult = [n,r:nat] SearchResultOf(n, r)
 
 (* Typed transfer through the pool (ui_workspace/workers/worker_jobs.dats). *)
-fn search_result_park(chunk: int, result: SearchResult):<> void = "mac#anth_k_park_box"
-fn search_result_unpark(chunk: int):<> SearchResult = "mac#anth_k_unpark_box"
+fn search_result_park(chunk: SearchChunk, result: SearchResult):<> void = "mac#anth_k_park_box"
+fn search_result_unpark(chunk: SearchChunk):<> SearchResult = "mac#anth_k_unpark_box"
 
 (* Worker side: the worker keeps one compiled pattern, keyed by its query. A job with a new
    query asks for the case map (search_job_pattern_need; none when the key is the job's

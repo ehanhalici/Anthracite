@@ -74,7 +74,6 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportBrokenRow(v) => ()
     | ~ReportShapedRefused(reason, line) => ()
     | ~ReportLineOutsideTable(line) => ()
-    | ~ReportWrapStartNegative(v) => ()
     | ~ReportNegativePosition(what, v) => ()
     | ~ReportSpanShaping(code, detail, start, finish, script) => ()
     | ~ReportSpanCoverage(scalar) => ()

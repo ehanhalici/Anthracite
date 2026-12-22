@@ -123,16 +123,16 @@ stadef REG_IS_FLAG(i:int) =
         || i == REG_SEARCH_ACTIVE
 stadef REG_IS_POOL(i:int) =
     i == REG_SLOTS || i == REG_COUNT || i == REG_ACTIVE_COUNT || i == REG_HOST_CORES
-stadef REG_IS_CHUNKS(i:int) = i == REG_SEARCH_CHUNKS || i == REG_SEARCH_CAPACITY
-stadef REG_IS_INT(i:int) =
-    i == REG_WRAP_BUILD
-        || i == REG_WRAP_START
-        || i == REG_WRAP_CURSOR
-        || i == REG_WRAP_TOTAL
-        || i == REG_SEARCH_LIMIT
-        || i == REG_SEARCH_GENERATION
+stadef REG_IS_CHUNKS(i:int) =
+    i == REG_SEARCH_CHUNKS
+        || i == REG_SEARCH_CAPACITY
         || i == REG_SEARCH_DISPATCHED
         || i == REG_SEARCH_MERGED
+stadef REG_IS_LINE(i:int) = i == REG_WRAP_START || i == REG_WRAP_CURSOR
+stadef REG_IS_TALLY(i:int) =
+    i == REG_WRAP_TOTAL
+        || i == REG_SEARCH_LIMIT
+        || i == REG_SEARCH_GENERATION
         || i == REG_SEARCH_INFLIGHT
 (* 0 or 1 *)
 typedef RegFlag = [v:nat | v <= 1] llint(v)
@@ -145,8 +145,12 @@ typedef RegChunks = [v:nat | v <= SEARCH_CHUNKS] llint(v)
 (* Nanoseconds per clock tick: 10^9 over the ticks per second, 0 past 10^9 of them *)
 stadef TICK_NS_MAX = 1000000000
 typedef RegTick = [v:nat | v <= TICK_NS_MAX] llint(v)
-(* An int the main thread keeps for the shell (a wrap or search position, count or limit) *)
-typedef RegInt = [v:int | I32_MIN <= v; v <= I32_MAX] llint(v)
+(* A line of the wrap sweep, or a count of them *)
+typedef RegLine = [v:nat | v <= SZ_MAX] llint(v)
+(* A count of jobs in flight or of searches begun, or the search's job limit *)
+typedef RegTally = [v:nat | v <= I32_MAX] llint(v)
+(* The build number the wrap record holds: any int, only compared *)
+typedef RegBuild = [v:int | I32_MIN <= v; v <= I32_MAX] llint(v)
 
 (* A decimal number of at most 18 digits (parse_number), and the end of a CPU range after it. *)
 stadef PARSED_LIMIT = 1000000000000000000
@@ -220,16 +224,17 @@ extern fun k_set_tail_cache{w,r:nat | w < POOL_MAX; r < RINGS}(
     r: int r,
     v: uint
 ):<!wrt> void = "mac#anth_k_ring_set_tail_cache"
+(* The kind word of a slot, written only as a WorkerKind (ring_push). *)
 extern fun k_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
     w: int w,
     r: int r,
     s: int s
-):<!ref> int = "mac#anth_k_ring_kind"
+):<!ref> WorkerKind = "mac#anth_k_ring_kind"
 extern fun k_set_slot_kind{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
     w: int w,
     r: int r,
     s: int s,
-    v: int
+    v: WorkerKind
 ):<!wrt> void = "mac#anth_k_ring_set_kind"
 extern fun k_slot_payload{w,r,s:nat | w < POOL_MAX; r < RINGS; s < RING_SLOTS}(
     w: int w,
@@ -329,11 +334,18 @@ extern fun k_set_reg_chunks{i:int | REG_IS_CHUNKS(i)}(
     i: int i,
     v: RegChunks
 ):<!wrt> void = "mac#anth_k_set_reg"
-extern fun k_reg_int{i:int | REG_IS_INT(i)}(i: int i):<!ref> RegInt = "mac#anth_k_reg"
-extern fun k_set_reg_int{i:int | REG_IS_INT(i)}(
+extern fun k_reg_line{i:int | REG_IS_LINE(i)}(i: int i):<!ref> RegLine = "mac#anth_k_reg"
+extern fun k_set_reg_line{i:int | REG_IS_LINE(i)}(
     i: int i,
-    v: RegInt
+    v: RegLine
 ):<!wrt> void = "mac#anth_k_set_reg"
+extern fun k_reg_tally{i:int | REG_IS_TALLY(i)}(i: int i):<!ref> RegTally = "mac#anth_k_reg"
+extern fun k_set_reg_tally{i:int | REG_IS_TALLY(i)}(
+    i: int i,
+    v: RegTally
+):<!wrt> void = "mac#anth_k_set_reg"
+extern fun k_reg_build(i: int REG_WRAP_BUILD):<!ref> RegBuild = "mac#anth_k_reg"
+extern fun k_set_reg_build(i: int REG_WRAP_BUILD, v: RegBuild):<!wrt> void = "mac#anth_k_set_reg"
 extern fun k_reg_forced(i: int REG_FORCED):<!ref> RegForced = "mac#anth_k_reg"
 extern fun k_set_reg_forced(i: int REG_FORCED, v: RegForced):<!wrt> void = "mac#anth_k_set_reg"
 extern fun k_reg_tick(i: int REG_TICK_NS):<!ref> RegTick = "mac#anth_k_reg"
@@ -373,12 +385,13 @@ extern fun k_set_cpu_total{t,c:nat | t < 2; c < MAX_CPUS}(
     c: int c,
     v: Count64
 ):<!wrt> void = "mac#anth_k_set_cpu_total"
+(* The first file of each chunk, written only as a size (search_plan_push, search_plan_close). *)
 extern fun k_search_first{i:nat | i <= SEARCH_CHUNKS}(
     i: int i
-):<!ref> int = "mac#anth_k_search_first"
+):<!ref> Sz = "mac#anth_k_search_first"
 extern fun k_set_search_first{i:nat | i <= SEARCH_CHUNKS}(
     i: int i,
-    v: int
+    v: Sz
 ):<!wrt> void = "mac#anth_k_set_search_first"
 extern fun k_parked{i:nat | i < SEARCH_CHUNKS}(i: int i):<!ref> ptr = "mac#anth_k_parked"
 extern fun k_set_parked{i:nat | i < SEARCH_CHUNKS}(
@@ -482,8 +495,18 @@ in
     fn kernel_affinity{s:nat | s < CPU_SETS}(pf: !KernelIo | s: int s):<!wrt> bool =
         k_getaffinity(s) = 0
 
-    (* The CPU the thread runs on, below 0 when the system cannot tell. *)
-    fn kernel_cpu(pf: !KernelIo | (*none*) ):<!ref> I32 = int_of_llint(llint_of_any_int(k_getcpu()))
+    (* The CPU the thread runs on: ~1 when the system cannot tell, MAX_CPUS for one past the CPU
+       table. *)
+    fn kernel_cpu(pf: !KernelIo | (*none*) ):<!ref> [c:int | ~1 <= c; c <= MAX_CPUS] int(c) = let
+        val c = int_of_llint(llint_of_any_int(k_getcpu()))
+    in
+        if c < 0 then
+            ~1
+        else if c < MAX_CPUS then
+            c
+        else
+            MAX_CPUS
+    end
 
     fn kernel_ticks_per_second(pf: !KernelIo | (*none*) ):<!ref> I64 = k_clk_tck()
 
@@ -502,32 +525,17 @@ fn uint_of(i: Nat):<> uint = g0int2uint_int_uint(i)
 (* An indexed int as an llint, the same value. *)
 fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
 
-(* x when 0 <= x < m, else 0: x a C int (c_int_is_32_bits) of a ring counter. *)
-fn below{m:pos}(x: int, m: int m):<> natLt(m) = let
-    val x = int_of_llint(llint_of_any_int(x))
+(* A ring counter word as the int below m it is, else 0. *)
+fn counter_below{m:pos}(x: uint, m: int m):<> natLt(m) = let
+    val x = int_of_llint(llint_of_any_int(g0uint2int_uint_int(x)))
 in
     if x < 0 then 0 else if x < m then x else 0
 end
 
-(* x when 0 <= x < m, else ~1: x an int a caller passed (a worker, a chunk, a thread's start
-   argument). *)
-fn maybe_below{m:nat}(x: int, m: int m):<> [i:int | i >= ~1; i < m] int(i) = let
-    val x = int_of_llint(llint_of_any_int(x))
-in
-    if x < 0 then ~1 else if x < m then x else ~1
-end
-
 fn ring_index(x: uint):<> natLt(RING_SLOTS) =
-    below(g0uint2int_uint_int(g0uint_land_uint(x, uint_of(RING_SLOTS - 1))), RING_SLOTS)
+    counter_below(g0uint_land_uint(x, uint_of(RING_SLOTS - 1)), RING_SLOTS)
 
 fn ring_room(tail: uint, head: uint):<> bool = g0uint_sub_uint(tail, head) < uint_of(RING_SLOTS)
-
-(* The kind word of a claimed slot: WORKER_JOB_SEARCH, or else a wrap job. *)
-fn job_kind(word: int):<> WorkerKind =
-    if word = WORKER_JOB_SEARCH then
-        WORKER_JOB_SEARCH
-    else
-        WORKER_JOB_WRAP
 
 (* The ring a kind's results return on, the one after the job ring and the kinds before it. *)
 fn result_ring{k:nat | k < 2}(kind: int(k)):<> int(RING_JOBS + 1 + k) = kind + 1
@@ -535,31 +543,42 @@ fn result_ring{k:nat | k < 2}(kind: int(k)):<> int(RING_JOBS + 1 + k) = kind + 1
 (* A job taken from a ring: whether there was one, its kind and its payload. *)
 typedef JobClaim = @(bool, WorkerKind, ptr)
 
-(* An int register as the int it holds, and an int the shell hands over stored in one. *)
-fn reg_get{i:int | REG_IS_INT(i)}(i: int i):<!ref> I32 = int_of_llint(k_reg_int(i))
+(* A line register and a tally register as the ints they hold. *)
+fn reg_line{i:int | REG_IS_LINE(i)}(i: int i):<!ref> Sz = int_of_llint(k_reg_line(i))
 
-fn reg_put{i:int | REG_IS_INT(i)}(i: int i, v: int):<!wrt> void =
-    k_set_reg_int(i, llint_of_any_int(v))
+fn set_reg_line{i:int | REG_IS_LINE(i)}(i: int i, line: Sz):<!wrt> void =
+    k_set_reg_line(i, llint_of(line))
+
+fn reg_tally{i:int | REG_IS_TALLY(i)}(i: int i):<!ref> natLte(I32_MAX) =
+    int_of_llint(k_reg_tally(i))
+
+(* A chunk count register as the int it holds. *)
+fn reg_chunks{i:int | REG_IS_CHUNKS(i)}(i: int i):<!ref> natLte(SEARCH_CHUNKS) =
+    int_of_llint(k_reg_chunks(i))
+
+fn set_reg_chunks{i:int | REG_IS_CHUNKS(i)}(i: int i, n: natLte(SEARCH_CHUNKS)):<!wrt> void =
+    k_set_reg_chunks(i, llint_of(n))
 
 (* Which way a counting register moves. *)
 datatype RegStep =
     | RegUp of ()
     | RegDown of ()
 
-(* One step of a counting register, held at the ends of the int range (clamp: a count of jobs in
-   flight or of searches begun does not reach 2^31; it used to wrap there). *)
-fn reg_bump{i:int | REG_IS_INT(i)}(i: int i, step: RegStep):<!ref,!wrt> void = let
-    val v = k_reg_int(i)
+(* One step of a tally register, held at 0 and at the end of the int range (clamp: a job is taken
+   only after it was sent, so a count of jobs in flight does not pass 0, and neither it nor the
+   searches begun reach 2^31). *)
+fn reg_bump{i:int | REG_IS_TALLY(i)}(i: int i, step: RegStep):<!ref,!wrt> void = let
+    val v = k_reg_tally(i)
 in
     case+ step of
     | RegUp() =>
         if v < 2147483647LL then
-            k_set_reg_int(i, v + 1LL)
+            k_set_reg_tally(i, v + 1LL)
         else
             ()
     | RegDown() =>
-        if v > 0LL - 2147483648LL then
-            k_set_reg_int(i, v - 1LL)
+        if v > 0LL then
+            k_set_reg_tally(i, v - 1LL)
         else
             ()
 end
@@ -580,8 +599,8 @@ typedef maybe_wid = [i:int | i >= ~1; i < POOL_MAX] int i
 typedef maybe_cpu = [i:int | i >= ~1; i < MAX_CPUS] int i
 typedef maybe_chunk = [i:int | i >= ~1; i < SEARCH_CHUNKS] int i
 
-(* A worker index the main thread may address: below the started count. *)
-fn started_worker(i: int):<!ref> maybe_wid = maybe_below(i, pool_count())
+(* A worker the main thread may address: one of the started ones. *)
+fn started_worker(w: wid):<!ref> maybe_wid = if w < pool_count() then w else ~1
 
 fn wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: Count64):<!ref,!wrt> void =
     k_wstat_store(w, f, count64_add(k_wstat(w, f), v))
@@ -644,7 +663,7 @@ fun job_claim_at{b:nat} .<b>. (budget: Budget(b), v: wid, head: uint):<!ref,!wrt
                 val payload = k_slot_payload(v, RING_JOBS, s)
             in
                 if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then
-                    @(true, job_kind(kind), payload)
+                    @(true, kind, payload)
                 else
                     job_claim_at(budget_spend(budget), v, k_head_acquire(v, RING_JOBS))
             end
@@ -879,10 +898,22 @@ in
     worker_loop(w)
 end
 
+(* The worker a thread's start argument names, ~1 for none. *)
+fn start_worker(arg: ptr):<> maybe_wid = let
+    val w = int_of_llint(llint_of_any_int(k_worker_index(arg)))
+in
+    if w < 0 then
+        ~1
+    else if w < POOL_MAX then
+        w
+    else
+        ~1
+end
+
 (* The start argument is checked once: outside [0, POOL_MAX) the thread ends at once, touching no
    lock, ring or counter. *)
 implement worker_main(arg) = let
-    val w: maybe_wid = maybe_below(k_worker_index(arg), POOL_MAX)
+    val w = start_worker(arg)
     val () = if w >= 0 then worker_run(w) else ()
 in
     the_null_ptr
@@ -1608,9 +1639,9 @@ implement workers_set_search(on) =
         | Off() => 1LL
     )
 
-implement workers_set_search_limit(limit) = reg_put(REG_SEARCH_LIMIT, limit)
+implement workers_set_search_limit(limit) = k_set_reg_tally(REG_SEARCH_LIMIT, llint_of(limit))
 
-implement search_worker_limit() = reg_get(REG_SEARCH_LIMIT)
+implement search_worker_limit() = reg_tally(REG_SEARCH_LIMIT)
 
 implement workers_host_cores() = reg_pool(REG_HOST_CORES)
 
@@ -1982,11 +2013,8 @@ in
         0
     else
         (* clamp: the producer pushes only with room, so tail - head is at most RING_SLOTS *)
-        below(
-            g0uint2int_uint_int(g0uint_sub_uint(
-                k_tail_relaxed(w, RING_JOBS),
-                k_head_acquire(w, RING_JOBS)
-            )),
+        counter_below(
+            g0uint_sub_uint(k_tail_relaxed(w, RING_JOBS), k_head_acquire(w, RING_JOBS)),
             RING_SLOTS + 1
         )
 end
@@ -2070,7 +2098,7 @@ in
 end
 
 (* Sums over the pool, for tests and benchmarks. *)
-fn total_field(field: int):<> natLt(WSTATS) =
+fn total_field(field: WorkerTotal):<> natLt(WSTATS) =
     if field = WORKER_TOTAL_JOBS then
         STAT_JOBS
     else if field = WORKER_TOTAL_STEALS then
@@ -2099,32 +2127,39 @@ fun sum_field
 
 implement workers_total(field) = sum_field(0, pool_count(), total_field(field), 0LL)
 
-implement visual_next_build() = k_visual_next_build()
+(* The C counter goes round through the negative ints after 2^31 builds: those read 2^31 higher, so
+   the numbers go round 0 .. 2^31 - 1. *)
+implement visual_next_build() = let
+    val v = int_of_llint(llint_of_any_int(k_visual_next_build()))
+in
+    if v >= 0 then v else v + 2147483647 + 1
+end
 
 (* ---- main-thread dispatch record for background line shaping ---- *)
 implement wrap_plan(document, build, start) = let
-    val fresh = not(k_wrap_document() = document) orelse reg_get(REG_WRAP_BUILD) <> build
+    val build = llint_of_any_int(build)
+    val fresh = not(k_wrap_document() = document) orelse k_reg_build(REG_WRAP_BUILD) <> build
     val () =
         if fresh then let
             val () = k_set_wrap_document(document)
-            val () = reg_put(REG_WRAP_BUILD, build)
-            val () = reg_put(REG_WRAP_START, start)
+            val () = k_set_reg_build(REG_WRAP_BUILD, build)
+            val () = set_reg_line(REG_WRAP_START, start)
         in
-            reg_put(REG_WRAP_CURSOR, 0)
+            set_reg_line(REG_WRAP_CURSOR, 0)
         end else
             ()
 in
-    reg_get(REG_WRAP_CURSOR)
+    reg_line(REG_WRAP_CURSOR)
 end
 
-implement wrap_set_cursor(cursor) = reg_put(REG_WRAP_CURSOR, cursor)
+implement wrap_set_cursor(cursor) = set_reg_line(REG_WRAP_CURSOR, cursor)
 
-implement wrap_start() = reg_get(REG_WRAP_START)
+implement wrap_start() = reg_line(REG_WRAP_START)
 
 fun pick{i:nat | i <= POOL_MAX}{b:int | b >= ~1; b < POOL_MAX} .<POOL_MAX-i>. (
     i: int i,
     n: natLte(POOL_MAX),
-    cap: int,
+    cap: RingDepth,
     best: int b,
     depth: natLte(RING_SLOTS)
 ):<1> [r:int | r >= ~1; r < POOL_MAX] int(r) =
@@ -2150,7 +2185,7 @@ implement wrap_sent(worker) = reg_bump(REG_WRAP_TOTAL, RegUp())
 
 implement wrap_received(worker) = reg_bump(REG_WRAP_TOTAL, RegDown())
 
-implement wrap_outstanding() = reg_get(REG_WRAP_TOTAL)
+implement wrap_outstanding() = reg_tally(REG_WRAP_TOTAL)
 
 implement wrap_disable() = k_set_reg_flag(REG_WRAP_DISABLED, 1LL)
 
@@ -2163,9 +2198,11 @@ implement wrap_enabled() =
    One search runs at a time. Its files are split into chunks (first file of
    each chunk); finished chunk results that arrive ahead of their turn are
    parked until every earlier chunk has been merged. *)
-fn search_chunk_count():<!ref> natLte(SEARCH_CHUNKS) = int_of_llint(k_reg_chunks(REG_SEARCH_CHUNKS))
+fn search_chunk_count():<!ref> natLte(SEARCH_CHUNKS) = reg_chunks(REG_SEARCH_CHUNKS)
 
-fn planned_chunk(chunk: int):<!ref> maybe_chunk = maybe_below(chunk, search_chunk_count())
+(* A chunk the running search planned. *)
+fn planned_chunk(chunk: SearchChunk):<!ref> maybe_chunk =
+    if chunk < search_chunk_count() then chunk else ~1
 
 fun clear_parked{i:nat | i <= SEARCH_CHUNKS} .<SEARCH_CHUNKS-i>. (i: int i):<!wrt> void =
     if i < SEARCH_CHUNKS then let
@@ -2175,47 +2212,43 @@ fun clear_parked{i:nat | i <= SEARCH_CHUNKS} .<SEARCH_CHUNKS-i>. (i: int i):<!wr
     end else
         ()
 
-(* The chunks a search may plan: the caller's capacity, a C int (c_int_is_32_bits), held to
-   1..SEARCH_CHUNKS. *)
-fn search_capacity(capacity: int):<> RegChunks = let
-    val c = int_of_llint(llint_of_any_int(capacity))
-in
-    if c < 1 then
-        1LL
-    else if c > SEARCH_CHUNKS then
-        llint_of(SEARCH_CHUNKS)
+(* The chunks a search may plan: the caller's capacity held to 1..SEARCH_CHUNKS. *)
+fn search_capacity(capacity: Sz):<> natLte(SEARCH_CHUNKS) =
+    if capacity < 1 then
+        1
+    else if capacity > SEARCH_CHUNKS then
+        SEARCH_CHUNKS
     else
-        llint_of(c)
-end
+        capacity
 
 implement search_begin(capacity) = let
     val () = reg_bump(REG_SEARCH_GENERATION, RegUp())
     val () = k_set_reg_flag(REG_SEARCH_ACTIVE, 1LL)
-    val () = k_set_reg_chunks(REG_SEARCH_CHUNKS, 0LL)
-    val () = reg_put(REG_SEARCH_DISPATCHED, 0)
-    val () = reg_put(REG_SEARCH_MERGED, 0)
-    val () = k_set_reg_chunks(REG_SEARCH_CAPACITY, search_capacity(capacity))
+    val () = set_reg_chunks(REG_SEARCH_CHUNKS, 0)
+    val () = set_reg_chunks(REG_SEARCH_DISPATCHED, 0)
+    val () = set_reg_chunks(REG_SEARCH_MERGED, 0)
+    val () = set_reg_chunks(REG_SEARCH_CAPACITY, search_capacity(capacity))
     val () = clear_parked(0)
 in
-    reg_get(REG_SEARCH_GENERATION)
+    reg_tally(REG_SEARCH_GENERATION)
 end
 
 implement search_plan_push(first_file) = let
     val n = search_chunk_count()
 in
-    if llint_of(n) >= k_reg_chunks(REG_SEARCH_CAPACITY) then
+    if n >= reg_chunks(REG_SEARCH_CAPACITY) then
         ()
     else if n < SEARCH_CHUNKS then let
         val () = k_set_search_first(n, first_file)
     in
-        k_set_reg_chunks(REG_SEARCH_CHUNKS, llint_of(n + 1))
+        set_reg_chunks(REG_SEARCH_CHUNKS, n + 1)
     end else
         ()
 end
 
 implement search_plan_close(files) = k_set_search_first(search_chunk_count(), files)
 
-implement search_generation() = reg_get(REG_SEARCH_GENERATION)
+implement search_generation() = reg_tally(REG_SEARCH_GENERATION)
 
 implement search_active() = reg_flag(REG_SEARCH_ACTIVE)
 
@@ -2223,26 +2256,19 @@ implement search_finish() = k_set_reg_flag(REG_SEARCH_ACTIVE, 0LL)
 
 implement search_chunks() = search_chunk_count()
 
-(* chunk: the caller's chunk number, a C int (c_int_is_32_bits). *)
-implement search_first(chunk) = let
-    val c = int_of_llint(llint_of_any_int(chunk))
-    val n = search_chunk_count()
-in
-    if c < 0 then
-        0
-    else if c <= n then
-        k_search_first(c)
+implement search_first(chunk) =
+    if chunk <= search_chunk_count() then
+        k_search_first(chunk)
     else
         0
-end
 
-implement search_dispatched() = reg_get(REG_SEARCH_DISPATCHED)
+implement search_dispatched() = reg_chunks(REG_SEARCH_DISPATCHED)
 
-implement search_set_dispatched(n) = reg_put(REG_SEARCH_DISPATCHED, n)
+implement search_set_dispatched(n) = set_reg_chunks(REG_SEARCH_DISPATCHED, n)
 
-implement search_merged() = reg_get(REG_SEARCH_MERGED)
+implement search_merged() = reg_chunks(REG_SEARCH_MERGED)
 
-implement search_set_merged(n) = reg_put(REG_SEARCH_MERGED, n)
+implement search_set_merged(n) = set_reg_chunks(REG_SEARCH_MERGED, n)
 
 implement search_has_parked(chunk) = let
     val c = planned_chunk(chunk)
@@ -2304,6 +2330,6 @@ implement search_sent() = reg_bump(REG_SEARCH_INFLIGHT, RegUp())
 
 implement search_got() = reg_bump(REG_SEARCH_INFLIGHT, RegDown())
 
-implement search_inflight() = reg_get(REG_SEARCH_INFLIGHT)
+implement search_inflight() = reg_tally(REG_SEARCH_INFLIGHT)
 
 implement search_parallel_enabled() = not(reg_flag(REG_SEARCH_OFF)) andalso workers_ensure() > 0

@@ -61,8 +61,6 @@ datavtype WorkReport =
     | ReportShapedRefused of (string, int)
     (* a line the row tables do not hold, met while looking for a pending line *)
     | ReportLineOutsideTable of (Nat)
-    (* the stored start line of parallel wrapping, rejected as negative (its value) *)
-    | ReportWrapStartNegative of (int)
     (* a position the projection read as negative: which read, and the value *)
     | ReportNegativePosition of (string, NegativeWord)
     (* Shaping a span: a part the face could not shape

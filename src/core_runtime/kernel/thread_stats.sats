@@ -9,6 +9,7 @@
 
 staload "foundation/arith.sats"
 staload "foundation/instant.sats"
+staload "core_runtime/performance.sats"
 
 #define STATS_SLOTS 128
 #define STATS_WORDS 40
@@ -21,7 +22,8 @@ fun thread_stats_claimed():<!ref> natLte(STATS_SLOTS)
 (* The thread that asks first is the main thread (the process starts on it;
    the worker pool claims it before starting any worker). *)
 fun thread_is_main():<!ref,!wrt> bool = "ext#anth_thread_is_main"
-fun performance_sum(key: int):<!ref> ullint = "ext#anth_performance_sum"
+(* performance_value for the developer-only sampler (perf_sampler.c), which walks the counters. *)
+fun performance_sum(key: PerfCounter):<!ref> ullint = "ext#anth_performance_sum"
 (* Buf accounting: bytes are charged to the allocating thread; a free lowers
    the owner's live bytes, whichever thread frees. thread_stats_freed is called
    right after the block went back to the arena, on the freeing thread: the

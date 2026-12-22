@@ -4,6 +4,7 @@
    next to the pointer and the box behind it cannot disagree. The kernel moves
    the box as an opaque pointer; each slot is filled and emptied once. *)
 
+staload "core_runtime/workers.sats"
 staload "search/parallel/search_parallel.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "ui_workspace/workers/worker_context.sats"
@@ -17,12 +18,12 @@ datavtype WorkerResult(int) =
     | ResultSearch(1) of SearchResult
 
 fun worker_job_submit{k:nat | k < 2}(
-    worker: int,
+    worker: WorkerIx,
     kind: int k,
     job: WorkerJob(k)
 ): void = "mac#anth_k_submit_box"
 fun worker_result_take{k:nat | k < 2}(
-    worker: int,
+    worker: WorkerIx,
     kind: int k
 ): WorkerResult(k) = "mac#anth_k_take_box"
 
@@ -31,9 +32,6 @@ fun worker_run{k:int}(
     context: !WorkerContext,
     job: WorkerJob(k)
 ): WorkerResult(k) = "ext#anth_worker_run"
-
-(* A worker of the pool (workers_count: at most 32). *)
-typedef WorkerIx = natLt(32)
 
 (* Typed transfer of one job kind through the pool (worker_jobs.dats). *)
 fun wrap_job_submit(worker: WorkerIx, job: WrapJob): void

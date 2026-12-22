@@ -462,10 +462,6 @@ in
     end
 end
 
-(* The stored start line within the n lines; a rejected one (~1) starts at line 0. *)
-fn start_line{k,n:int | ~1 <= k; n > 0}(first: int(k), n: int(n)):<> [r:nat | r < n] int(r) =
-    if first >= 0 then first % n else 0
-
 (* nlines - cursor lines are left to visit. *)
 fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     f: !Font,
@@ -476,14 +472,8 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     nlines: int(N),
     cursor: int(c)
 ):<1> [v:nat | v <= N] int(v) = let
-    val first_line = wrap_start()
-    val first = tab_ix(first_line)
-    val () =
-        if first < 0 then
-            font_report(f, ReportWrapStartNegative(first_line))
-        else
-            ()
-    val start = start_line(first, nlines)
+    (* the stored start line, within the lines the document has now *)
+    val start = wrap_start() % nlines
     var records = buf_make(WRAP_INITIAL_BYTES)
     var text = buf_make(WRAP_JOB_TEXT_BYTES)
     var cur: natLte(nD1) = 0
@@ -497,7 +487,7 @@ end
 
 (* Up to WRAP_JOBS_PER_WORKER jobs per worker slot: `slots` slots are left after the current
    one, which has `jobs` jobs left. *)
-fun dispatch{nD1,tD1:nat}{w,j,N,c:nat | N <= DOC_LINE_MAX} .<w,j>. (
+fun dispatch{nD1,tD1:nat}{w,j,N,c:nat | N <= DOC_LINE_MAX; c <= SZ_MAX} .<w,j>. (
     slots: int(w),
     jobs: int(j),
     f: !Font,
@@ -506,7 +496,7 @@ fun dispatch{nD1,tD1:nat}{w,j,N,c:nat | N <= DOC_LINE_MAX} .<w,j>. (
     stamp: WrapStamp,
     nlines: int(N),
     cursor: int(c)
-):<1> [v:nat] int(v) =
+):<1> Sz =
     if jobs = 0 then (
         if slots = 0 then
             cursor
@@ -532,21 +522,6 @@ in
     @{document = doc_identity(d), build = key.build, px = key.px, source = font_source_id(f)}
 end
 
-(* The stored cursor is parsed by the caller: ~1 dispatches nothing (the runtime only ever stores 0
-   or a cursor returned here). *)
-fn dispatch_from{nD1,tD1:nat}{w:nat}(
-    workers: int(w),
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    rows: !VisualRows,
-    stamp: WrapStamp,
-    cursor: intGte(~1)
-):<1> intGte(~1) =
-    if cursor >= 0 then
-        dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), cursor)
-    else
-        cursor
-
 implement visual_wrap_parallel_available() = wrap_enabled()
 
 implement visual_wrap_parallel_step(f, d, rows, below) = let
@@ -556,8 +531,8 @@ implement visual_wrap_parallel_step(f, d, rows, below) = let
     val () = collect(f, workers, workers, stamp, shaped)
     val wrapped = visual_wrap_apply(f, d, rows, shaped)
     val () = visual_shaped_dispose(shaped)
-    val cursor = tab_ix(wrap_plan(stamp.document, stamp.build, below))
-    val sent = dispatch_from(workers, f, d, rows, stamp, cursor)
+    val cursor = wrap_plan(stamp.document, stamp.build, below)
+    val sent = dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), cursor)
     (* Every line visited and nothing in flight, yet lines still pending (their
      results were for an older build): sweep again from the start. *)
     val again =

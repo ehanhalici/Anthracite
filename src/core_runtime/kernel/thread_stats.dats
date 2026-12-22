@@ -213,9 +213,9 @@ end
 (* ---- counters ---- *)
 fn perf_on():<!ref> bool = k_perf_enabled() <> 0
 
-implement performance_enable(enabled) = k_perf_set_enabled(if enabled <> 0 then 1 else 0)
+implement performance_enable(enabled) = k_perf_set_enabled(enabled)
 
-(* The counter a key names; ~1 for a key that names none. *)
+(* The counter a C caller's key names; ~1 for a key that names none. *)
 fn counter_ix(key: int):<> [k:int | ~1 <= k; k < WORD_LIVE] int(k) = let
     val k = int_of_llint(llint_of_any_int(key))
 in
@@ -232,14 +232,20 @@ implement performance_note(key, amount) =
         ()
     else if amount <= 0 then
         ()
-    else let
-        val k = counter_ix(key)
-    in
-        if k < 0 then
-            ()
-        else
-            row_add(thread_stats_slot(), k, llint_of_any_int(amount))
-    end
+    else
+        row_add(thread_stats_slot(), key, llint_of_any_int(amount))
+
+implement performance_note_flat(key, amount) = let
+    val k = counter_ix(key)
+    val n = int_of_llint(llint_of_any_int(amount))
+in
+    if k < 0 then
+        ()
+    else if n > 0 then
+        performance_note(k, n)
+    else
+        ()
+end
 
 implement performance_note_total(key, amount) =
     if not(perf_on()) then
@@ -249,33 +255,28 @@ implement performance_note_total(key, amount) =
     else
         row_add(thread_stats_slot(), key, uint_step(amount))
 
-implement performance_sum(key) = let
+implement performance_value(key) = to_ull(sum_rows(key, 0, thread_stats_claimed(), 0LL))
+
+implement performance_sum(key) = performance_value(key)
+
+implement performance_value_flat(key) = let
     val k = counter_ix(key)
 in
     if k < 0 then
         to_ull(0LL)
     else
-        to_ull(sum_rows(k, 0, thread_stats_claimed(), 0LL))
+        performance_value(k)
 end
 
-implement performance_value(key) = performance_sum(key)
-
 implement performance_here(key) = let
-    val k = counter_ix(key)
-    val s = thread_stats_slot()
+    val v = stat_word(k_stats_load(thread_stats_slot(), key))
 in
-    if k < 0 then
+    if v < 0LL then
         0
-    else let
-        val v = stat_word(k_stats_load(s, k))
-    in
-        if v < 0LL then
-            0
-        else if v > 2147483647LL then
-            2147483647 (* clamp: a thread's own count past the int range *)
-        else
-            int_of_llint(v)
-    end
+    else if v > 2147483647LL then
+        2147483647 (* clamp: a thread's own count past the int range *)
+    else
+        int_of_llint(v)
 end
 
 (* ---- phases (main thread only; other threads' calls are ignored) ---- *)
@@ -323,20 +324,6 @@ implement performance_mark() =
     else
         0LL
 
-(* The phase a number names; ~1 for a number that names none. *)
-typedef PhaseIx = [p:int | ~1 <= p; p < PERF_PHASE_COUNT] int(p)
-
-fn phase_ix(phase: int):<> PhaseIx = let
-    val p = int_of_llint(llint_of_any_int(phase))
-in
-    if p < 0 then
-        ~1
-    else if p >= PERF_PHASE_COUNT then
-        ~1
-    else
-        p
-end
-
 implement performance_mark_end(phase, t0) =
     if not(perf_on()) then
         ()
@@ -347,18 +334,14 @@ implement performance_mark_end(phase, t0) =
     else
         ()
 
-(* A word of a phase; 0 for no phase. *)
-fn phase_word{t:nat | t < 3}(t: int t, p: PhaseIx):<!ref> ullint =
-    if p < 0 then
-        to_ull(0LL)
-    else
-        to_ull(k_phase_load(t, p))
+(* A word of a phase. *)
+fn phase_word{t:nat | t < 3}(t: int t, p: PerfPhase):<!ref> ullint = to_ull(k_phase_load(t, p))
 
-implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase_ix(phase))
+implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase)
 
-implement performance_phase_count(phase) = phase_word(PHASE_CALLS, phase_ix(phase))
+implement performance_phase_count(phase) = phase_word(PHASE_CALLS, phase)
 
-implement performance_phase_max(phase) = phase_word(PHASE_MAX, phase_ix(phase))
+implement performance_phase_max(phase) = phase_word(PHASE_MAX, phase)
 
 implement performance_set_sample_tag(tag) = k_sample_tag_set(tag)
 

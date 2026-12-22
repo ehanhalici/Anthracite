@@ -41,10 +41,10 @@ macdef BACKGROUND_SAMPLE_INDEX = 9998
 (* Deferred wrapping finishes in ~cost/6 ms frames; Debug needs ~70 for the fixture. *)
 macdef SETTLE_FRAME_LIMIT = 1000
 
-fun counter(name: string, key: int): void =
+fun counter(name: string, key: PerfCounter): void =
     println!("event=performance_counter name=", name, " value=", performance_value(key))
 
-fun phase_row(name: string, phase: int): void = let
+fun phase_row(name: string, phase: PerfPhase): void = let
     val calls = performance_phase_count(phase)
     val total = performance_phase_total(phase)
     val mx = performance_phase_max(phase)
@@ -259,7 +259,7 @@ fun type_phase(scenario: int, index: int): string =
         "type_prepare"
 
 (* The main thread's own share (workers shape too) and the lines still waiting for shaping. *)
-fun main_counter(name: string, key: int): void =
+fun main_counter(name: string, key: PerfCounter): void =
     println!("event=performance_counter name=", name, " value=", performance_here(key))
 
 fun report_main{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let

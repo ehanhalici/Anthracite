@@ -33,6 +33,17 @@
 %}
 
 staload "flag.sats"
+staload "foundation/arith.sats"
+
+(* A worker of the pool by its number: at most POOL_MAX = 32 (kernel/workers.dats). The pool may
+   hold fewer; it answers for a worker it did not start as if it had no ring. *)
+typedef WorkerIx = natLt(32)
+typedef WorkerCount = natLte(32)
+(* Jobs waiting in one ring: at most its 256 slots (kernel/workers.dats, RING_SLOTS). *)
+typedef RingDepth = natLte(256)
+(* A chunk of the running search and a count of them: at most SEARCH_PLAN_CHUNKS = 4096. *)
+typedef SearchChunk = natLt(4096)
+typedef SearchChunkCount = natLte(4096)
 
 (* The pool's configuration. The pool size, jitter and counters take effect only when
    the pool has not started yet (workers_ensure starts it once); wrap and search may be
@@ -56,10 +67,12 @@ fun workers_configure(config: WorkerConfig):<1> void
 fun workers_set_wrap(on: Toggle):<!wrt> void
 fun workers_set_search(on: Toggle):<!wrt> void
 (* How many search jobs may run at once (main thread): 0 sets no limit. *)
-fun workers_set_search_limit(limit: int):<!wrt> void = "ext#anth_workers_set_search_limit"
-fun search_worker_limit():<!ref> int = "ext#anth_search_worker_limit"
+fun workers_set_search_limit(
+    limit: natLte(I32_MAX)
+):<!wrt> void = "ext#anth_workers_set_search_limit"
+fun search_worker_limit():<!ref> natLte(I32_MAX) = "ext#anth_search_worker_limit"
 (* The cores the pool found on this machine, 0 before it started. *)
-fun workers_host_cores():<!ref> int = "ext#anth_workers_host_cores"
+fun workers_host_cores():<!ref> WorkerCount = "ext#anth_workers_host_cores"
 (* The same for a caller that is not ATS (the C stress test): size < 0 is automatic,
    a size above WORKER_POOL_LIMIT is the limit; flags are 0 or not 0. *)
 fun workers_configure_flat(
@@ -73,45 +86,49 @@ fun workers_configure_flat(
 macdef WORKER_JOB_WRAP = 0
 macdef WORKER_JOB_SEARCH = 1
 
-fun workers_ensure():<1> int = "ext#anth_workers_ensure"
-(* The workers of the pool: at most POOL_MAX = 32 (kernel/workers.dats, pool_count). *)
-fun workers_count():<!ref> [n:nat | n <= 32] int(n) = "ext#anth_workers_count"
-fun workers_active():<1> int = "ext#anth_workers_active"
-fun workers_is_active(worker: int):<1> bool = "ext#anth_workers_is_active"
+fun workers_ensure():<1> WorkerCount = "ext#anth_workers_ensure"
+(* The workers of the pool (kernel/workers.dats, pool_count). *)
+fun workers_count():<!ref> WorkerCount = "ext#anth_workers_count"
+fun workers_active():<1> WorkerCount = "ext#anth_workers_active"
+fun workers_is_active(worker: WorkerIx):<1> bool = "ext#anth_workers_is_active"
 (* Half of the smallest L2 share of a started worker, at most half of the default L2 (1 MiB). *)
 fun workers_chunk_bytes():<!ref> [c:int | 1 <= c; c <= 524288] int(c) = "ext#anth_workers_chunk_bytes"
-fun workers_has_room(worker: int):<!ref,!wrt> bool = "ext#anth_workers_has_room"
-(* The jobs waiting in the worker's ring: at most its 256 slots (kernel/workers.dats, RING_SLOTS),
-   0 for a worker that is not started. *)
-fun workers_queued(worker: int):<!ref> [q:nat | q <= 256] int(q) = "ext#anth_workers_queued"
+fun workers_has_room(worker: WorkerIx):<!ref,!wrt> bool = "ext#anth_workers_has_room"
+(* The jobs waiting in the worker's ring, 0 for a worker that is not started. *)
+fun workers_queued(worker: WorkerIx):<!ref> RingDepth = "ext#anth_workers_queued"
 
 (* A job kind: WORKER_JOB_WRAP or WORKER_JOB_SEARCH. *)
 typedef WorkerKind = natLt(2)
 
 fun workers_has_result(
-    worker: int,
+    worker: WorkerIx,
     kind: WorkerKind
 ):<!ref,!wrt> bool = "ext#anth_workers_has_result"
 (* Raw transfer (main thread): call submit only after has_room, take only
    after has_result; misuse aborts. Typed wrappers bind anth_k_submit_box (the kind is the static
    index of the job, ui_workspace/workers/worker_jobs.sats). *)
 fun workers_submit(
-    worker: int,
+    worker: WorkerIx,
     kind: WorkerKind,
     job: ptr
 ):<!ref,!wrt> void = "ext#anth_workers_submit"
-fun workers_take(worker: int, kind: WorkerKind):<!ref,!wrt> ptr = "ext#anth_workers_take"
-fun visual_next_build():<!wrt> int = "ext#anth_visual_next_build"
-(* Background line-shaping dispatch record (main thread only). *)
-fun wrap_plan(document: ptr, build: int, start: int):<!ref,!wrt> int = "ext#anth_wrap_plan"
-fun wrap_set_cursor(cursor: int):<!wrt> void = "ext#anth_wrap_set_cursor"
-fun wrap_start():<!ref> int = "ext#anth_wrap_start"
+fun workers_take(worker: WorkerIx, kind: WorkerKind):<!ref,!wrt> ptr = "ext#anth_workers_take"
+(* The number of a new build: it differs from every one of the last 2^31 handed out. *)
+fun visual_next_build():<!wrt> Nat = "ext#anth_visual_next_build"
+(* Background line-shaping dispatch record (main thread only): the build being shaped, the line its
+   sweep starts at and how many lines of the sweep were visited (the cursor). wrap_plan starts the
+   record over for a build it does not hold and answers its cursor. *)
+fun wrap_plan(document: ptr, build: int, start: Sz):<!ref,!wrt> Sz = "ext#anth_wrap_plan"
+fun wrap_set_cursor(cursor: Sz):<!wrt> void = "ext#anth_wrap_set_cursor"
+fun wrap_start():<!ref> Sz = "ext#anth_wrap_start"
 (* An active worker with ring room and fewer than `cap` queued jobs (0..31), or ~1 when none qualifies. *)
-fun wrap_pick_worker(cap: int):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_wrap_pick_worker"
-fun workers_pick(cap: int):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_workers_pick"
-fun wrap_sent(worker: int):<!ref,!wrt> void = "ext#anth_wrap_sent"
-fun wrap_received(worker: int):<!ref,!wrt> void = "ext#anth_wrap_received"
-fun wrap_outstanding():<!ref> int = "ext#anth_wrap_outstanding"
+fun wrap_pick_worker(
+    cap: RingDepth
+):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_wrap_pick_worker"
+fun workers_pick(cap: RingDepth):<1> [r:int | r >= ~1; r < 32] int(r) = "ext#anth_workers_pick"
+fun wrap_sent(worker: WorkerIx):<!ref,!wrt> void = "ext#anth_wrap_sent"
+fun wrap_received(worker: WorkerIx):<!ref,!wrt> void = "ext#anth_wrap_received"
+fun wrap_outstanding():<!ref> Nat = "ext#anth_wrap_outstanding"
 fun wrap_disable():<!wrt> void = "ext#anth_wrap_disable"
 fun wrap_enabled():<1> bool = "ext#anth_wrap_enabled"
 
@@ -119,25 +136,27 @@ fun wrap_enabled():<1> bool = "ext#anth_wrap_enabled"
    chunks: the planner stops opening chunks there (the last one grows). *)
 macdef SEARCH_PLAN_CHUNKS = 4096
 
-fun search_begin(capacity: int):<!ref,!wrt> int = "ext#anth_search_begin"
-fun search_plan_push(first_file: int):<!ref,!wrt> void = "ext#anth_search_plan_push"
-fun search_plan_close(files: int):<!ref,!wrt> void = "ext#anth_search_plan_close"
-fun search_generation():<!ref> int = "ext#anth_search_generation"
+(* A new run of at most capacity chunks; its generation. *)
+fun search_begin(capacity: Sz):<!ref,!wrt> Nat = "ext#anth_search_begin"
+fun search_plan_push(first_file: Sz):<!ref,!wrt> void = "ext#anth_search_plan_push"
+fun search_plan_close(files: Sz):<!ref,!wrt> void = "ext#anth_search_plan_close"
+fun search_generation():<!ref> Nat = "ext#anth_search_generation"
 fun search_active():<!ref> bool = "ext#anth_search_active"
 fun search_finish():<!wrt> void = "ext#anth_search_finish"
-fun search_chunks():<!ref> int = "ext#anth_search_chunks"
-fun search_first(chunk: int):<!ref> int = "ext#anth_search_first"
-fun search_dispatched():<!ref> int = "ext#anth_search_dispatched"
-fun search_set_dispatched(n: int):<!wrt> void = "ext#anth_search_set_dispatched"
-fun search_merged():<!ref> int = "ext#anth_search_merged"
-fun search_set_merged(n: int):<!wrt> void = "ext#anth_search_set_merged"
-fun search_has_parked(chunk: int):<!ref> bool = "ext#anth_search_has_parked"
-fun search_park_raw(chunk: int, result: ptr):<!ref,!wrt> void = "ext#anth_search_park"
-fun search_unpark_raw(chunk: int):<!ref,!wrt> ptr = "ext#anth_search_unpark"
+fun search_chunks():<!ref> SearchChunkCount = "ext#anth_search_chunks"
+(* The first file of a chunk; of the chunk after the last one, the file count. *)
+fun search_first(chunk: SearchChunkCount):<!ref> Sz = "ext#anth_search_first"
+fun search_dispatched():<!ref> SearchChunkCount = "ext#anth_search_dispatched"
+fun search_set_dispatched(n: SearchChunkCount):<!wrt> void = "ext#anth_search_set_dispatched"
+fun search_merged():<!ref> SearchChunkCount = "ext#anth_search_merged"
+fun search_set_merged(n: SearchChunkCount):<!wrt> void = "ext#anth_search_set_merged"
+fun search_has_parked(chunk: SearchChunk):<!ref> bool = "ext#anth_search_has_parked"
+fun search_park_raw(chunk: SearchChunk, result: ptr):<!ref,!wrt> void = "ext#anth_search_park"
+fun search_unpark_raw(chunk: SearchChunk):<!ref,!wrt> ptr = "ext#anth_search_unpark"
 fun search_parallel_enabled():<1> bool = "ext#anth_search_parallel_enabled"
 fun search_sent():<!ref,!wrt> void = "ext#anth_search_sent"
 fun search_got():<!ref,!wrt> void = "ext#anth_search_got"
-fun search_inflight():<!ref> int = "ext#anth_search_inflight"
+fun search_inflight():<!ref> Nat = "ext#anth_search_inflight"
 
 (* Pool sums: 0 jobs, 1 steals, 2 busy ns, 3 cycles, 4 instructions, 5 cache misses. *)
 macdef WORKER_TOTAL_JOBS = 0
@@ -147,7 +166,9 @@ macdef WORKER_TOTAL_CYCLES = 3
 macdef WORKER_TOTAL_INSTRUCTIONS = 4
 macdef WORKER_TOTAL_CACHE_MISSES = 5
 
-fun workers_total(field: int):<!ref> llint = "ext#anth_workers_total"
+typedef WorkerTotal = natLt(6)
+
+fun workers_total(field: WorkerTotal):<!ref> llint = "ext#anth_workers_total"
 (* Worker thread entry (pthread start routine). An index outside [0, POOL_MAX) ends the thread at
    once: no lock, ring or counter is touched. *)
 fun worker_main(index: ptr):<1> ptr = "ext#anth_worker_main"
