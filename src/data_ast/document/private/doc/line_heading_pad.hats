@@ -190,6 +190,32 @@ in
     b
 end
 
+(* The words of a fold table in a buffer of their own; an empty table keeps nothing. *)
+fun folds_packed{c:nat}(folds: !BufN(c)):<1> KeptFolds = let
+    val m = bufn_len(folds)
+in
+    if m > 0 then let
+        val table = bufn_make(m)
+        val () = bufn_copy(table, 0, folds, 0, m)
+        val () = bufn_set_len(table, m)
+    in
+        Some_vt(buf_index_close(table))
+    end else
+        None_vt()
+end
+
+(* The folds of the text as it stands. *)
+fun folds_kept_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> KeptFolds =
+    case+ d of
+    | @DOC(s) => let
+            val () = buf_index_var(s.folds)
+            val kept = folds_packed(s.folds)
+            val () = buf_unindex_var(s.folds)
+        in
+            fold@(d);
+            kept
+        end
+
 fn get_last_op{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> EditOp =
     case+ d of
     | @DOC(s) => let
@@ -231,7 +257,7 @@ fun push_undo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
     val cur_c = doc_caret(d)
     var u = take_uhist(d)
     val u2 = hist_trim(u)
-    val u3 = HCons(snap, cur_c, u2)
+    val u3 = HCons(snap, cur_c, folds_kept_curr(d), u2)
 in
     put_uhist(d, u3)
 end
@@ -242,7 +268,7 @@ fun push_redo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
     val cur_c = doc_caret(d)
     var r = take_rhist(d)
     val r2 = hist_trim(r)
-    val r3 = HCons(cur_snap, cur_c, r2)
+    val r3 = HCons(cur_snap, cur_c, folds_kept_curr(d), r2)
 in
     put_rhist(d, r3)
 end

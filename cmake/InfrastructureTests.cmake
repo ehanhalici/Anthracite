@@ -268,6 +268,10 @@ anthracite_contract_test(fold_anchor_contracts tests/folds/fold_anchor_contracts
 target_link_libraries(fold_anchor_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME fold_anchor_contracts COMMAND fold_anchor_contracts)
+anthracite_contract_test(fold_restore_contracts tests/folds/fold_restore_contracts.dats)
+target_link_libraries(fold_restore_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME fold_restore_contracts COMMAND fold_restore_contracts)
 anthracite_contract_test(callout_contracts tests/folds/callout_contracts.dats)
 target_link_libraries(callout_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -231,7 +231,7 @@ fun wrap_over(
     held: string,
     want: string,
     want_caret: DocPos
-): natLte(4) = let
+): natLte(6) = let
     var d = open_folded()
     val a = at_line(d, from)
     val b = at_line(d, "# Son")
@@ -241,14 +241,16 @@ fun wrap_over(
     val e2 = held_wrong(d, name, held)
     val () = doc_undo(d)
     val e3 = text_wrong(d, name, SOURCE, b)
+    val e4 = target_wrong(d, name)
     val () = doc_redo(d)
-    val e4 = text_wrong(d, name, want, want_caret)
+    val e5 = text_wrong(d, name, want, want_caret)
+    val e6 = held_wrong(d, name, held)
     val () = doc_free(d)
 in
-    (e1 + e2) + (e3 + e4)
+    (e1 + e2 + e3) + (e4 + e5 + e6)
 end
 
-fun wraps(): natLte(12) = let
+fun wraps(): natLte(18) = let
     val bold = wrap_over(
         "wrap_bold",
         TARGET,

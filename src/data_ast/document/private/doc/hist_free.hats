@@ -2,11 +2,17 @@
    there. *)
 fn counter_next(c: DocCounter):<> DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
 
+fun kept_folds_free(kept: KeptFolds):<1> void =
+    case+ kept of
+    | ~None_vt() => ()
+    | ~Some_vt(table) => buf_free(table)
+
 fun hist_free_n{n:nat} .<n>. (h: HistN(n)):<1> void =
     case+ h of
     | ~HNil() => ()
-    | ~HCons(b, _, rest) => let
+    | ~HCons(b, _, kept, rest) => let
             val () = buf_free(b)
+            val () = kept_folds_free(kept)
         in
             hist_free_n(rest)
         end
@@ -17,7 +23,7 @@ fun hist_free(h: Hist):<1> void = hist_free_n(h)
 fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)):<1> #[m:nat | m <= n] void =
     case+ h of
     | HNil() => ()
-    | @HCons(_, _, rest) =>
+    | @HCons(_, _, _, rest) =>
         case+ rest of
         | HNil() => let
                 prval () = fold@(h)
@@ -26,7 +32,7 @@ fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)):<1> #[m:nat | m <
             in
                 hist_free_n(last)
             end
-        | HCons(_, _, _) => let
+        | HCons(_, _, _, _) => let
                 val () = hist_drop_oldest_n(rest)
                 prval () = fold@(h)
             in
@@ -43,7 +49,7 @@ end
 fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: DocCounter):<!ntm> DocCounter =
     case+ h of
     | HNil() => acc
-    | HCons(_, _, rest) => hist_len_n(rest, counter_next(acc))
+    | HCons(_, _, _, rest) => hist_len_n(rest, counter_next(acc))
 
 fn hist_len(h: !Hist):<!ntm> DocCounter = hist_len_n(h, 0)
 

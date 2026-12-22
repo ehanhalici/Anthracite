@@ -46,11 +46,15 @@ staload "data_ast/folding/fold_region.sats"
 #define DOC_OP_TYPING 1
 #define DOC_OP_BATCH 2
 
+(* The fold table of a snapshot, its words packed; None when no line was folded. *)
+vtypedef KeptFolds = Option_vt(Buf)
+
 (* HistN(n): a snapshot chain of exactly n entries, so every walk has the
-   length as its termination metric (no fuel). Hist hides the length. *)
+   length as its termination metric (no fuel). Hist hides the length. An entry
+   is the text, the caret and the folds. *)
 datavtype HistN(int) =
     | HNil(0) of ()
-    | {n:nat} HCons(n + 1) of (Buf, DocPos, HistN(n))
+    | {n:nat} HCons(n + 1) of (Buf, DocPos, KeptFolds, HistN(n))
 
 vtypedef Hist = [n:nat] HistN(n)
 

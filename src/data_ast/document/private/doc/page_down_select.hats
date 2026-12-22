@@ -193,24 +193,94 @@ fun rest_fold_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rest: RestFold, at: DocPos):
     | RestFolded() => fold_add(d, line_start_at(d, at))
     | RestNotFolded() => ()
 
+(* The line at the start of an undone edit: the same line before and after it, whose fold is the
+   user's present choice, or one that comes back with the snapshot. *)
+datatype StartLine =
+    | StartLineStayed
+    | StartLineReturned
+
+(* The bytes a snapshot brought back: [at, at + ins). *)
+typedef Returned = [a,y:nat | a + y <= DOC_TEXT_MAX] @{
+    at = int(a),
+    ins = int(y),
+    start = StartLine
+}
+
+(* Did the line that begins at off come back with the returned bytes? *)
+fn line_returned(back: Returned, off: DocPos):<> bool =
+    if off <= back.at then (
+        case+ back.start of
+        | StartLineStayed() => false
+        | StartLineReturned() => off = back.at andalso back.ins > 0
+    ) else
+        off < arith_add(back.at, back.ins)
+
+(* The words of the snapshot's table from i on: the folds of the returned lines are added. *)
+fun folds_return_from{nD1,tD1:nat}{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
+    d: !DocOf(nD1, tD1),
+    table: !BufN(c),
+    m: int(m),
+    i: int(i),
+    back: Returned
+):<1> void =
+    if 4 * i + 4 <= m then let
+        val off = stored_size("kept_fold", bufn_get32(table, i))
+        val () =
+            if line_returned(back, off) then
+                fold_add(d, off)
+            else
+                ()
+    in
+        folds_return_from(d, table, m, i + 1, back)
+    end else
+        ()
+
+fun folds_return{nD1,tD1:nat}(d: !DocOf(nD1, tD1), table: !Buf, back: Returned):<1> void = let
+    val () = buf_index_borrow(table)
+    val () = folds_return_from(d, table, bufn_len(table), 0, back)
+in
+    buf_unindex_borrow(table)
+end
+
 (* The snapshot becomes the text and the folds follow: the cut half of the edit is asked of the old
-   text, the inserted half of the new one. *)
-fun replace_all_followed(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos):<1> void = let
+   text, the inserted half of the new one, and the returned lines bring their own. *)
+fun replace_all_followed(
+    d: &Doc >> Doc,
+    snap: !Buf,
+    snap_c: DocPos,
+    kept: !KeptFolds
+):<1> void = let
     val edit = snapshot_edit(d, snap, snap_c)
     val rest = rest_fold(d, edit.at, edit.del)
+    val outlives_cut = line_outlives_cut(d, edit.at, edit.del)
     val () = folds_apply_edit(d, edit.at, edit.del, 0)
     val () = replace_all_raw(d, snap, buf_len(snap))
     val () = folds_apply_edit(d, edit.at, 0, edit.ins)
+    val () = rest_fold_put(d, rest, arith_add(edit.at, edit.ins))
+    val start =
+        if outlives_cut andalso line_outlives_cut(d, edit.at, edit.ins) then
+            StartLineStayed()
+        else
+            StartLineReturned()
 in
-    rest_fold_put(d, rest, arith_add(edit.at, edit.ins))
+    case+ kept of
+    | Some_vt(table) => folds_return(d, table, @{at = edit.at, ins = edit.ins, start = start})
+    | None_vt() => ()
 end
 
-fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos):<1> void = let
-    val () =
+(* Without a fold in the text or in the snapshot there is nothing to follow. *)
+fun restore_text(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos, kept: !KeptFolds):<1> void =
+    case+ kept of
+    | Some_vt(_) => replace_all_followed(d, snap, snap_c, kept)
+    | None_vt() =>
         if fold_count(d) > 0 then
-            replace_all_followed(d, snap_b, snap_c)
+            replace_all_followed(d, snap, snap_c, kept)
         else
-            replace_all_raw(d, snap_b, buf_len(snap_b))
+            replace_all_raw(d, snap, buf_len(snap))
+
+fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos, kept: KeptFolds):<1> void = let
+    val () = restore_text(d, snap_b, snap_c, kept)
+    val () = kept_folds_free(kept)
     val () = fold_apply(d)
     val () = doc_set_caret_move(d, snap_c)
 in
@@ -222,10 +292,10 @@ implement doc_undo(d) = let
 in
     case+ u of
     | ~HNil() => put_uhist(d, HNil())
-    | ~HCons(snap_b, snap_c, rest_u) => let
+    | ~HCons(snap_b, snap_c, kept, rest_u) => let
             val () = put_uhist(d, rest_u)
             val () = push_redo_current(d)
-            val () = restore_snapshot(d, snap_b, snap_c)
+            val () = restore_snapshot(d, snap_b, snap_c, kept)
         in
             set_last_op_and_reset_count(d, OpNone)
         end
@@ -236,10 +306,10 @@ implement doc_redo(d) = let
 in
     case+ r of
     | ~HNil() => put_rhist(d, HNil())
-    | ~HCons(snap_b, snap_c, rest_r) => let
+    | ~HCons(snap_b, snap_c, kept, rest_r) => let
             val () = put_rhist(d, rest_r)
             val () = push_undo_current(d)
-            val () = restore_snapshot(d, snap_b, snap_c)
+            val () = restore_snapshot(d, snap_b, snap_c, kept)
         in
             set_last_op_and_reset_count(d, OpNone)
         end
