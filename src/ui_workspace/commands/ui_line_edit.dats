@@ -331,7 +331,7 @@ fn crlf_at{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(
     e: int(e)
 ):<1> bool =
     if j + 1 < e then
-        ieq(bufn_get(p, j), CHAR_CR) andalso ieq(bufn_get(p, j + 1), CHAR_LF)
+        bufn_get(p, j) = CHAR_CR andalso bufn_get(p, j + 1) = CHAR_LF
     else
         false
 

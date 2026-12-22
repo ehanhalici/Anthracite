@@ -1,9 +1,6 @@
 implement tabs_jump_span(ts, idx, line, col, mlen, now) = let
     implement tab_get$work<TabJump> (doc, path, title, scroll) =
-        if ige(line, 0) then
-            doc_jump_loc(doc, line, col, mlen, now)
-        else
-            TabJumpDone()
+        doc_jump_loc(doc, line, col, mlen, now)
 
     implement tab_get$none<TabJump> () = TabJumpDone()
 in
@@ -45,7 +42,7 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (
     case+ ts of
     | TNil() => 0
     | TCons(doc, path, title, sc, rest) =>
-        if ieq(c_strcmp(buffer_c_string(path), buffer_c_string(p)), 0) then let
+        if cstr_same(buffer_c_string(path), buffer_c_string(p)) then let
             val dlen = doc_text_len(doc)
             val () = buf_ensure(dst, dlen + 2)
             val () = doc_text_range(doc, 0, dlen, dst)

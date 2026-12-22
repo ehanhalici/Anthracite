@@ -174,7 +174,7 @@ fn shaped_job(f: !Font, job: WrapJob):<1> WrapResult = let
     val () = buf_free(primary)
     val () = buf_free(fallback)
     val () =
-        if ine(font_get_px(f), stamp.px) then
+        if font_get_px(f) <> stamp.px then
             font_set_px(f, stamp.px)
         else
             ()
@@ -291,7 +291,7 @@ fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
         end
 
 fn same_stamp(a: WrapStamp, b: WrapStamp):<1> bool =
-    a.document = b.document andalso ieq(a.build, b.build)
+    a.document = b.document andalso a.build = b.build
 
 fn absorb(f: !Font, result: WrapResult, stamp: WrapStamp, shaped: &VisualShaped >> _):<1> void = let
     val+ ~WrapResult(made, rows, info, paragraphs, count, status) = result
@@ -536,9 +536,7 @@ implement visual_wrap_parallel_step(f, d, rows, below) = let
     (* Every line visited and nothing in flight, yet lines still pending (their
      results were for an older build): sweep again from the start. *)
     val again =
-        sent >= doc_nlines(d)
-            andalso ieq(wrap_outstanding(), 0)
-            andalso igt(visual_rows_pending(rows), 0)
+        sent >= doc_nlines(d) andalso wrap_outstanding() = 0 andalso visual_rows_pending(rows) > 0
     val () = wrap_set_cursor(if again then 0 else sent)
 in
     wrapped

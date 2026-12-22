@@ -70,6 +70,9 @@ macdef PAD_DASH = 128
    the widest of its cells), so none is negative; the arithmetic of the gaps does not prove it. *)
 typedef PadEntry = [v:int | ~SZ_MAX <= v; v < 256] int(v)
 
+(* The byte the pad keeps of an entry: its low eight bits, as any int is stored in a byte. *)
+fn pad_byte(v: PadEntry):<> ByteValue = byte_nat(byte_of_int(v))
+
 (* mask[i, i + left) = v; the entry proves i + left <= capacity (bufn_reserve
    states it as a static index, a no-op while the mask covers the document). *)
 fun span_fill{c,n,i:nat | i + n <= c; c <= SZ_MAX} .<n>. (
@@ -117,7 +120,7 @@ end
 fn pad_set_k{k:nat | k <= SZ_MAX}(pad: &Buf >> _, k: int(k), v: PadEntry):<1> void = let
     val () = buf_index_var(pad)
     val () = bufn_reserve(pad, k + 1)
-    val () = bufn_set(pad, k, v)
+    val () = bufn_set(pad, k, pad_byte(v))
     val () = buf_unindex_var(pad)
 in
 end
@@ -130,7 +133,7 @@ fn pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: PadEntry):<1> void =
     else let
         val () = buf_index_var(pad)
         val () = bufn_reserve(pad, SZ_MAX_VALUE + 1)
-        val () = bufn_set(pad, k, v)
+        val () = bufn_set(pad, k, pad_byte(v))
         val () = buf_unindex_var(pad)
     in
     end
@@ -260,7 +263,7 @@ fun seg_end{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_PIPE) then
+        if doc_byte_at(d, p) = CHAR_PIPE then
             p
         else
             seg_end(d, p + 1, e)
@@ -318,8 +321,8 @@ in
         val z = plain_last(d, a, q)
     in
         if a < z then let
-            val lc = ieq(doc_byte_at(d, a), CHAR_COLON)
-            val rc = ieq(doc_byte_at(d, z - 1), CHAR_COLON)
+            val lc = doc_byte_at(d, a) = CHAR_COLON
+            val rc = doc_byte_at(d, z - 1) = CHAR_COLON
         in
             if lc andalso rc then
                 AlignCentre()
@@ -346,7 +349,7 @@ fn delim_body{n,t:nat}{a,e:nat | a <= e; e <= t}(
 in
     if a >= e then
         a
-    else if ieq(doc_byte_at(d, a), CHAR_PIPE) then
+    else if doc_byte_at(d, a) = CHAR_PIPE then
         a + 1
     else
         a
@@ -865,7 +868,7 @@ fn is_bullet_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool =
     case+ list_mark_item(d, i) of
     | @{found = false, at = _} => false
     | @{found = true, at = li} =>
-        not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
+        not(in_ordered_list(d, li)) andalso doc_find_child(d, li, KTask) < 0
 
 (* "12. " of an ordered item: read mode keeps the number as written. *)
 fn is_ordered_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool =
@@ -894,7 +897,7 @@ in
         orelse is_kind(k, KLinkTitle)
         orelse is_kind(k, KTableDelim)
         orelse is_kind(p_k, KMathb)
-        orelse ine(anth_iand(doc_node_flags_at(d, i), FL_READ_HIDDEN), 0)
+        orelse anth_bit(doc_node_flags_at(d, i), FL_READ_HIDDEN) <> 0
 end
 
 (* A quote or callout inside another one is indented: every marker after the
@@ -909,7 +912,7 @@ fun indent_markers{n,t:nat}{p,e:nat | p <= e; e <= t}{k:nat | k <= p} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_GT) then let
+        if doc_byte_at(d, p) = CHAR_GT then let
             val () =
                 if seen > 0 then
                     mask_fill_at(mask, p, p + 1, MASK_INDENT)
@@ -974,9 +977,9 @@ fn mask_fill_script{n,t:nat}{i:nat | i < n}{s,e:nat}(
 ):<1> void = let
     val sty = ast_style(d, i)
 in
-    if ine(anth_iand(sty, STYLE_SUP), 0) then
+    if anth_bit(sty, STYLE_SUP) <> 0 then
         mask_fill_at(mask, st, en, MASK_SUP)
-    else if ine(anth_iand(sty, STYLE_SUB), 0) then
+    else if anth_bit(sty, STYLE_SUB) <> 0 then
         mask_fill_at(mask, st, en, MASK_SUB)
     else
         ()
@@ -996,12 +999,12 @@ in
     if p < e then let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_LF) then
+        if b = CHAR_LF then
             hide_yaml_dashes(d, mask, p + 1, e, true)
         else if at_start andalso is_space_tab(b) then
             hide_yaml_dashes(d, mask, p + 1, e, true)
         else if at_start
-            andalso ieq(b, CHAR_MINUS)
+            andalso b = CHAR_MINUS
             andalso (
                 if p + 1 < e then
                     is_space_tab(doc_byte_at(d, p + 1))
@@ -1129,7 +1132,7 @@ fn apply_node_mask{n,t:nat}{i:nat | i < n}(
     val l_hid = doc_is_line_hidden(d, line)
     val is_raw = line >= key.rawStart andalso line <= key.rawFinish
 in
-    if ieq(l_hid, 1) orelse is_on(doc_node_hidden_at(d, i)) then (
+    if l_hid = 1 orelse is_on(doc_node_hidden_at(d, i)) then (
         if st < en then
             mask_fill_at(mask, st, en, 0)
         else
@@ -1180,7 +1183,7 @@ fn emit_sub{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
     at: int(a),
     b: int(v)
 ):<!wrt> [r:nat | a < r; r <= a + 3] int(r) =
-    if b >= 48 andalso b <= 57 then let
+    if (b >= 48) * (b <= 57) then let
         val () = bufn_set(text, at, 226)
         val () = bufn_set(text, at + 1, 130)
         val () = bufn_set(text, at + 2, 128 + (b - 48))
@@ -1199,7 +1202,7 @@ fn emit_sup{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
     at: int(a),
     b: int(v)
 ):<!wrt> [r:nat | a < r; r <= a + 3] int(r) =
-    if b >= 48 andalso b <= 57 then (
+    if (b >= 48) * (b <= 57) then (
         if b >= 52 orelse b = 48 then let
             val () = bufn_set(text, at, 226)
             val () = bufn_set(text, at + 1, 129)
@@ -1319,11 +1322,11 @@ in
             text,
             at,
             (
-                if byte >= CHAR_LOWER_A andalso byte <= CHAR_LOWER_A + 25 then
+                if (byte >= CHAR_LOWER_A) * (byte <= CHAR_LOWER_Z) then
                     byte - 32
                 else
                     byte
-            )
+            ): ByteValue
         )
     in
         at + 1

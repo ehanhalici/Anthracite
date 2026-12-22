@@ -7,7 +7,7 @@ end
 
 (* A tab opened at idx replaces tab idx when there is one, else it is appended. *)
 fn open_doc_at(ts: Tabs, idx: TabIx, doc: Doc, path: Buf):<1> TabsPut =
-    if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
+    if idx >= 0 andalso idx < tabs_len(ts) then
         replace_loaded(ts, idx, doc, path)
     else
         open_loaded(ts, doc, path)
@@ -100,7 +100,7 @@ fun tabs_insert_at{n,i:nat | i <= n; n < TABS_MAX} .<n>. (
 
 (* Tab from_i moves to to_i: the others keep their order, the count stays. *)
 implement tabs_move(ts, from_i, to_i) =
-    if ieq(from_i, to_i) then
+    if from_i = to_i then
         ts
     else let
         val n = tabs_len(ts)

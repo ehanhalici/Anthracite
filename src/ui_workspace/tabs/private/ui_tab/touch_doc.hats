@@ -21,7 +21,7 @@ fn save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf):<1> TabSave =
     | ~Some_vt(image) =>
         if image then
             TabSaveNothing(true)
-        else if ile(buf_len(path), 0) then
+        else if buf_len(path) <= 0 then
             TabSaveNothing(false)
         else
             save_write(doc, path)
@@ -172,7 +172,7 @@ in
 end
 
 fn delete_selection(d: &Doc >> Doc):<1> void =
-    if ine(doc_caret(d), doc_anchor(d)) then
+    if doc_caret(d) <> doc_anchor(d) then
         doc_delete(d)
     else
         ()
@@ -191,7 +191,7 @@ fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> voi
 fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: TabIx, v: natLt(256)):<1> bool =
     case+ text_ix(doc_text_len(d), p) of
     | @{found = false, at = _} => false
-    | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
+    | @{found = true, at = q} => doc_byte_at(d, q) = v
 
 (* The motions over the note's lines. *)
 fn run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd):<1> void =
@@ -267,9 +267,9 @@ fn doc_kill_line(d: &Doc >> Doc):<1> void = let
         ) else
             line_end
     ): DocPos
-    val stop = if text_end > c then text_end else line_end
+    val stop = (if text_end > c then text_end else line_end): DocPos
 in
-    if igt(stop, c) then
+    if stop > c then
         doc_delete_range(d, c, stop)
     else
         ()

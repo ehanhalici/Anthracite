@@ -91,7 +91,7 @@ fn sign_of{a,b:int}(a: int(a), b: int(b)):<> Sign(a, b) =
 fn is_digit_at{i:int}(b: !Buf, i: int(i)):<1> bool = let
     val c = buf_peek(b, i)
 in
-    ige(c, 48) andalso ile(c, 57)
+    c >= 48 andalso c <= 57
 end
 
 (* The end of the digit run starting at i. *)
@@ -114,7 +114,7 @@ fun zeros_end{k,i:nat | i <= k; k <= SZ_MAX} .<k-i>. (
 ):<1> [z:nat | i <= z; z <= k] int(z) =
     if i >= k then
         i
-    else if ieq(buf_peek(b, i), 48) then
+    else if buf_peek(b, i) = 48 then
         zeros_end(b, k, i + 1)
     else
         i
@@ -132,7 +132,7 @@ fun bytes_compare{n,i,j:nat | i + n <= SZ_MAX; j + n <= SZ_MAX} .<n>. (
     else let
         val c = sign_of(buf_peek(a, i), buf_peek(b, j))
     in
-        if ine(c, 0) then
+        if c <> 0 then
             c
         else
             bytes_compare(a, i + 1, b, j + 1, n - 1)
@@ -179,7 +179,7 @@ fun names_from{la,lb,i,j:nat | i <= la; j <= lb; la <= SZ_MAX; lb <= SZ_MAX} .<l
         val m = digits_end(b, lb, j)
         val c = runs_compare(a, i, k, b, j, m)
     in
-        if ine(c, 0) then
+        if c <> 0 then
             c
         else if k > i then
             names_from(a, la, k, b, lb, m)
@@ -190,7 +190,7 @@ fun names_from{la,lb,i,j:nat | i <= la; j <= lb; la <= SZ_MAX; lb <= SZ_MAX} .<l
         val y = utf8_advance(b, lb, j)
         val c = sign_of(scalar_rank(x.value), scalar_rank(y.value))
     in
-        if ine(c, 0) then
+        if c <> 0 then
             c
         else
             names_from(a, la, x.next, b, lb, y.next)
@@ -218,7 +218,7 @@ fn raw_compare(a: !Buf, b: !Buf):<1> Cmp = let
     val n = (if na < nb then na else nb): Sz
     val c = bytes_compare(a, 0, b, 0, n)
 in
-    if ine(c, 0) then c else sign_of(na, nb)
+    if c <> 0 then c else sign_of(na, nb)
 end
 
 (* Display names compared as a Turkish reader orders them: letters by the Turkish alphabet
@@ -228,7 +228,7 @@ end
 fn tree_name_compare(a: !Buf, akind: FileKind, b: !Buf, bkind: FileKind):<1> Cmp = let
     val c = names_from(a, shown_length(a, akind), 0, b, shown_length(b, bkind), 0)
 in
-    if ine(c, 0) then c else raw_compare(a, b)
+    if c <> 0 then c else raw_compare(a, b)
 end
 
 (* ---- Entries -------------------------------------------------------------------- *)
@@ -268,7 +268,7 @@ fn key_compare(
         | SortCreatedOld() => time_compare(s, ns, t, nt)
     ): Cmp
 in
-    if ine(key, 0) then
+    if key <> 0 then
         key
     else
         tree_name_compare(a, k, b, l)
@@ -288,7 +288,7 @@ fn entry_compare(
 ):<1> Cmp = let
     val kinds = sign_of(kind_place(k), kind_place(l))
 in
-    if ine(kinds, 0) then
+    if kinds <> 0 then
         kinds
     else
         key_compare(sort, a, k, s, ns, b, l, t, nt)
@@ -315,7 +315,7 @@ fun merge{a,b,c:nat} .<a+b>. (
         case+ r of
         | ~StampedNil() => onto(StampedCons(ln, lk, ls, lns, lt), acc)
         | ~StampedCons(rn, rk, rs, rns, rt) =>
-            if ile(entry_compare(sort, ln, lk, ls, lns, rn, rk, rs, rns), 0) then
+            if entry_compare(sort, ln, lk, ls, lns, rn, rk, rs, rns) <= 0 then
                 merge(sort, lt, StampedCons(rn, rk, rs, rns, rt), StampedCons(ln, lk, ls, lns, acc))
             else
                 merge(sort, StampedCons(ln, lk, ls, lns, lt), rt, StampedCons(rn, rk, rs, rns, acc))

@@ -56,7 +56,7 @@ fun tabs_find_path_walk{n,c:nat | n + c <= TABS_MAX} .<n>. (
     case+ ts of
     | TNil() => ~1
     | TCons(doc, path, title, sc, rest) => let
-            val found = c_strcmp(buffer_c_string(path), buffer_c_string(p)) = 0
+            val found = cstr_same(buffer_c_string(path), buffer_c_string(p))
         in
             if found then
                 cur

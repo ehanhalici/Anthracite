@@ -245,17 +245,17 @@ fn km_append_key_name(dst: &Buf >> _, key: KmKey):<1> void =
 
 implement keymap_format_chord(mods, key, dst) = let
     val () =
-        if anth_iand(mods, KEYMOD_CTRL) != 0 then
+        if anth_bit(mods, KEYMOD_CTRL) != 0 then
             buffer_append_string(dst, "Ctrl+")
         else
             ()
     val () =
-        if anth_iand(mods, KEYMOD_ALT) != 0 then
+        if anth_bit(mods, KEYMOD_ALT) != 0 then
             buffer_append_string(dst, "Alt+")
         else
             ()
     val () =
-        if anth_iand(mods, KEYMOD_SHIFT) != 0 then
+        if anth_bit(mods, KEYMOD_SHIFT) != 0 then
             buffer_append_string(dst, "Shift+")
         else
             ()

@@ -18,11 +18,11 @@ fun fit_bytes_m{c:nat | c <= SZ_MAX}{i,n:int | 0 <= i; i <= n; n <= c} .<n-i>. (
         if e >= n then let
             val w = font_width(f, r, p, n)
         in
-            if ile(w, max_w) then n else last_fit
+            if w <= max_w then n else last_fit
         end else let
             val w = font_width(f, r, p, e)
         in
-            if ile(w, max_w) then
+            if w <= max_w then
                 fit_bytes_m(f, r, p, src, n, max_w, e, e)
             else
                 last_fit
@@ -50,9 +50,9 @@ end
 implement ui_fit_str_bytes(f, r, p, n, max_w) =
     if n <= 0 then
         0
-    else if ile(max_w, 0) then
+    else if max_w <= 0 then
         0
-    else if ile(font_width(f, r, p, n), max_w) then
+    else if font_width(f, r, p, n) <= max_w then
         n
     else let
         (* the bytes are read from a checked copy, never through the raw pointer *)
@@ -105,7 +105,7 @@ in
         if cw > ell_w then let
             val fit_n = ui_fit_str_bytes(f, r, p, n, cw - ell_w)
             val adv = (
-                if igt(fit_n, 0) then
+                if fit_n > 0 then
                     font_draw(f, r, cx, ty, p, fit_n, col)
                 else
                     0
@@ -116,7 +116,7 @@ in
             val fit_n = ui_fit_str_bytes(f, r, p, n, cw)
         in
             (* The drawn width carries no meaning here: nothing follows the cut text. *)
-            if igt(fit_n, 0) then seen_int(font_draw(f, r, cx, ty, p, fit_n, col)) else ()
+            if fit_n > 0 then seen_int(font_draw(f, r, cx, ty, p, fit_n, col)) else ()
         end
     end
 end
@@ -140,7 +140,7 @@ fn ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
         val (pf_span | off, cw) = ui_inner_span(bw, pad_l, pad_r)
         prval SpanFits() = pf_span
     in
-        if ile(cw, 0) orelse ile(n, 0) orelse ile(bh, 0) then
+        if cw <= 0 orelse n <= 0 orelse bh <= 0 then
             ()
         else let
             val cx = bx + off
@@ -339,7 +339,7 @@ fn ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: natLte(100)):<1>
     )
     val fill_w = quotient(track_w * progress_pct, 100)
     val () =
-        if igt(fill_w, 0) then
+        if fill_w > 0 then
             rend_rrect(r, track_x, track_y, fill_w, LOADING_TRACK_HEIGHT, rad, col_accent())
         else
             ()

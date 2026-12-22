@@ -115,7 +115,7 @@ fun he_update_at{n,i:nat | i < n} .<n>. (
 in
     if i = 0 then let
         val () =
-            if igt(buf_len(path), 0) then
+            if buf_len(path) > 0 then
                 (buf_free(ep); ep := th_clone_buf(path))
             else
                 ()
@@ -274,7 +274,7 @@ fun th_insert_at{n,k,i:nat | k <= 1; n + k <= TABS_MAX} .<n>. (
             end
 
 implement tab_hist_move(hl, from_i, to_i) =
-    if ieq(from_i, to_i) then
+    if from_i = to_i then
         hl
     else let
         val n = tab_hist_len(hl)
@@ -406,7 +406,7 @@ fn he_push_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}(
     next_sc: DocY,
     next_c: Nat
 ):<1> #[m2,c2:nat | c2 < m2; m2 <= TAB_HISTORY_MAX] void =
-    if cur = 0 andalso ieq(buf_len(cur_p), 0) then let
+    if cur = 0 andalso buf_len(cur_p) = 0 then let
         val () = he_free(es)
         val () = es := HECons(th_clone_buf(next_p), next_sc, next_c, HENil())
     in

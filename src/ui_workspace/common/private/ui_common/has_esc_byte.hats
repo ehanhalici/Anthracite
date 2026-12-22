@@ -1,4 +1,4 @@
-implement scan_skip(name) = ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
+implement scan_skip(name) = buf_len(name) = 0 orelse buf_byte_is(name, 0, CHAR_DOT)
 
 (* The number of whole rows the capacity holds bounds the row, so the words of a row below it are
    proven; a row the table does not hold is not found. *)
@@ -240,25 +240,25 @@ fn drag_code(x: DragKind):<> natLte(11) =
     | DragSearchScroll() => 10
     | DragSettingsScroll() => 11
 
-implement is_drag_none(x) = ieq(drag_code(x), 0)
+implement is_drag_none(x) = drag_code(x) = 0
 
-implement is_drag_tab(x) = ieq(drag_code(x), 1)
+implement is_drag_tab(x) = drag_code(x) = 1
 
-implement is_drag_file(x) = ieq(drag_code(x), 2)
+implement is_drag_file(x) = drag_code(x) = 2
 
-implement is_drag_split(x) = ieq(drag_code(x), 3)
+implement is_drag_split(x) = drag_code(x) = 3
 
-implement is_drag_doc_scroll(x) = ieq(drag_code(x), 5)
+implement is_drag_doc_scroll(x) = drag_code(x) = 5
 
-implement is_drag_tree_scroll(x) = ieq(drag_code(x), 6)
+implement is_drag_tree_scroll(x) = drag_code(x) = 6
 
-implement is_drag_editor_font_slider(x) = ieq(drag_code(x), 8)
+implement is_drag_editor_font_slider(x) = drag_code(x) = 8
 
-implement is_drag_doc_font_slider(x) = ieq(drag_code(x), 9)
+implement is_drag_doc_font_slider(x) = drag_code(x) = 9
 
-implement is_drag_search_scroll(x) = ieq(drag_code(x), 10)
+implement is_drag_search_scroll(x) = drag_code(x) = 10
 
-implement is_drag_settings_scroll(x) = ieq(drag_code(x), 11)
+implement is_drag_settings_scroll(x) = drag_code(x) = 11
 
 implement view_mode_code(v) =
     case+ v of

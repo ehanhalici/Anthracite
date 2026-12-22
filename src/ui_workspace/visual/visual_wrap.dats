@@ -238,7 +238,7 @@ fun block_kind_at{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
 fn byte_before_is{n,t:nat}{s:nat}(d: !DocOf(n, t), stop: int(s), v: DocByte):<1> bool =
     case+ text_ix(doc_text_len(d), stop - 1) of
     | @{found = false, at = _} => false
-    | @{found = true, at = p} => ieq(doc_byte_at(d, p), v)
+    | @{found = true, at = p} => doc_byte_at(d, p) = v
 
 fn line_target_width_kind(k: NodeKind, default_w: Nat):<1> Nat =
     if is_kind(k, KQuote) orelse is_kind(k, KCallout) then
@@ -1033,10 +1033,10 @@ fn old_line{j:int}(old: !VisualRows, j: int(j)):<1> OldLineAt(j) =
     end
 
 fn same_style(row: VisualRow, style: VisualRowStyle):<1> bool =
-    ieq(row.px, style.px)
-        andalso ieq(row.height, style.height)
-        andalso ieq(row.ascent, style.ascent)
-        andalso ieq(row.top, style.top)
+    row.px = style.px
+        andalso row.height = style.height
+        andalso row.ascent = style.ascent
+        andalso row.top = style.top
 
 (* Every input of the shaping is equal: wrap target, style and the projected bytes. Equal
    implies found. *)
@@ -1518,8 +1518,8 @@ fun splice
         val line = nlines - left
         val chosen =
             not(full)
-                andalso ige(line, range.first)
-                andalso ile(line, range.last)
+                andalso line >= range.first
+                andalso line <= range.last
                 andalso old_line_pending(f, old_lines, old_data, old_n, line)
                 andalso within_budget(budget, count)
         val stored: bool =

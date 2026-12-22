@@ -28,7 +28,7 @@ fun km_free{n:nat} .<n>. (km: KeymapOf(n)):<> void =
 implement keymap_free(km) = km_free(km)
 
 fn km_is(e: KmSeq, m1: KmMods, k1: KmKey, m2: KmMods, k2: KmKey):<1> bool =
-    ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso ieq(e.m2, m2) andalso ieq(e.k2, k2)
+    e.m1 = m1 andalso e.k1 = k1 andalso e.m2 = m2 andalso e.k2 = k2
 
 fn km_same(e: KmSeq, s: KmSeq):<1> bool = km_is(e, s.m1, s.k1, s.m2, s.k2)
 
@@ -55,7 +55,7 @@ fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: KmMods, k
     | KmNil() => ()
     | @KmCons(e, cmd, rest) => let
             val () =
-                if ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso e.k2 > 0 then
+                if e.m1 = m1 andalso e.k1 = k1 andalso e.k2 > 0 then
                     cmd := CMD_NONE
                 else
                     ()
@@ -179,8 +179,7 @@ fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: KmMods, k1: KmKey):<1> boo
     case+ km of
     | KmNil() => false
     | KmCons(e, cmd, rest) =>
-        if ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso e.k2 > 0 andalso not(is_cmd(cmd, CMD_NONE))
-        then
+        if e.m1 = m1 andalso e.k1 = k1 andalso e.k2 > 0 andalso not(is_cmd(cmd, CMD_NONE)) then
             true
         else
             km_has_prefix(rest, m1, k1)
@@ -193,8 +192,7 @@ fn km_resolve_second(
     mods: KmMods,
     key: KmKey
 ):<1> Cmd = let
-    val cancel =
-        ieq(key, KEYCODE_ESCAPE) orelse (ine(anth_iand(mods, KEYMOD_CTRL), 0) andalso ieq(key, 103))
+    val cancel = key = KEYCODE_ESCAPE orelse (anth_bit(mods, KEYMOD_CTRL) <> 0 andalso key = 103)
     val m1 = cm
     val k1 = ck
     val () = (ca := Off; cm := 0; ck := 0)
@@ -219,11 +217,11 @@ fn km_resolve_first(
         CMD_NONE
     end else let
         val matched = km_lookup_cmd(km, mods, key, 0, 0)
-        val no_ca = ieq(anth_iand(mods, KEYMOD_CTRL + KEYMOD_ALT), 0)
+        val no_ca = anth_bit(mods, KEYMOD_CTRL + KEYMOD_ALT) = 0
     in
         if not(is_cmd(matched, CMD_NONE)) then
             matched
-        else if no_ca andalso ilt(key, 256) then
+        else if no_ca andalso key < 256 then
             CMD_TEXT_INPUT
         else
             CMD_NONE
@@ -233,7 +231,7 @@ implement keymap_resolve(km, ca, cm, ck, mods, key, act) =
     if is_off(act) then let
         val () = (ca := Off; cm := 0; ck := 0)
     in
-        if ieq(key, KEYCODE_ESCAPE) then
+        if key = KEYCODE_ESCAPE then
             CMD_ESCAPE
         else
             CMD_NONE

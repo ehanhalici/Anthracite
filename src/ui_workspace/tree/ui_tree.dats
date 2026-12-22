@@ -266,7 +266,7 @@ fn rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: boo
     val () = buffer_append_string_if(out_new, toggle_of(need_md), ".md")
     val () = buf_free(dir)
 in
-    if ieq(c_strcmp(buffer_c_string(old), buffer_c_string(out_new)), 0) then
+    if cstr_same(buffer_c_string(old), buffer_c_string(out_new)) then
         TreeOpNone()
     else
         TreeOpAsk(
@@ -280,9 +280,7 @@ fn rn_valid(trimmed: !Buf):<1> bool = let
     val tlen = buf_len(trimmed)
     val ts = buffer_c_string(trimmed)
 in
-    not(ieq(c_strcmp(ts, "."), 0)
-        orelse ieq(c_strcmp(ts, ".."), 0)
-        orelse rn_has_slash(trimmed, tlen))
+    not(cstr_same(ts, ".") orelse cstr_same(ts, "..") orelse rn_has_slash(trimmed, tlen))
 end
 
 (* The name trimmed of blanks, when it is a usable file name. *)
@@ -291,7 +289,7 @@ fn rn_trimmed(name: !Buf):<1> Option_vt(Buf) = let
     val st = rn_trim_left(name, n)
     val en = rn_trim_right(name, st, n)
 in
-    if ige(st, en) then
+    if st >= en then
         None_vt()
     else let
         var trimmed = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
@@ -339,7 +337,7 @@ fn last_dot{n:nat}(b: !Buf, n: int(n)):<> [k:int | ~1 <= k] int(k) = buf_rfind_b
 fn split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf):<1> void = let
     val n = buf_len(name)
     val dot = (
-        if is_dir orelse ile(n, 1) then
+        if is_dir orelse n <= 1 then
             ~1
         else
             last_dot(name, n)
@@ -347,7 +345,7 @@ fn split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf)
     val () = buffer_clear(stem)
     val () = buffer_clear(ext)
 in
-    if igt(dot, 0) then (
+    if dot > 0 then (
         buffer_append_range_of(stem, name, 0, dot);
         buffer_append_range_of(ext, name, dot, n)
     ) else
@@ -405,7 +403,7 @@ implement tree_dup_plan(src_path, is_dir, out_path) = let
     val () = buffer_clear(out_path)
     val slen = buf_len(src_path)
 in
-    if ile(slen, 0) then
+    if slen <= 0 then
         DupNone()
     else let
         var dir = buf_make(64)
@@ -417,7 +415,7 @@ in
         val () = split_stem_ext(name, is_dir, stem, ext)
         val () = buf_free(name)
     in
-        if igt(buf_len(dir), 0) then
+        if buf_len(dir) > 0 then
             dup_next(1000, dir, stem, ext, 1, is_dir, out_path)
         else let
             val () = buf_free(dir)
@@ -465,14 +463,14 @@ fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
         val c = buf_peek(b, i)
     in
         if at_seg_start
-            andalso ieq(c, 46)
+            andalso c = 46
             andalso i + 1 < en
             andalso buf_byte_is(b, i + 1, 46)
             andalso (i + 2 = en orelse buf_byte_is(b, i + 2, 47))
         then
             true
         else
-            has_dotdot_segment_m(b, i + 1, en, ieq(c, 47), rem - 1)
+            has_dotdot_segment_m(b, i + 1, en, c = 47, rem - 1)
     end
 
 (* The vault length without one trailing slash. *)

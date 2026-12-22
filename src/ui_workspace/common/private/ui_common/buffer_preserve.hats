@@ -156,7 +156,7 @@ in
 end
 
 implement buffer_equal_from(a, b, i) =
-    if ine(buf_len(a), buf_len(b)) then
+    if buf_len(a) <> buf_len(b) then
         false
     else let
         val n = buf_len(a)
@@ -227,7 +227,7 @@ implement is_image_path(b) =
 implement image_by_name(b) =
     if is_image_path(b) then
         Some_vt(true)
-    else if ends_ci(b, ".md") orelse ile(buf_len(b), 0) then
+    else if ends_ci(b, ".md") orelse buf_len(b) <= 0 then
         Some_vt(false)
     else
         None_vt()

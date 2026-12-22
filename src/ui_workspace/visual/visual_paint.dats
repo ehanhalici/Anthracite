@@ -115,7 +115,7 @@ in
         val a = max(range.start, from)
         val b = min(range.finish, row.finish)
         val sel_h =
-            if igt(paint.height, 0) then
+            if paint.height > 0 then
                 paint.height
             else
                 row.height
@@ -193,14 +193,14 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
             (* how far the row is below the view's top *)
             val below = docpx_offset(visual_row_top(d, row), place.scroll)
         in
-            if row.start >= range.finish orelse igt(below, place.h) then
+            if row.start >= range.finish orelse below > place.h then
                 widest
             else let
                 (* a hidden line (no height) or a row outside the view paints nothing *)
                 val width = (
                     if doc_line_extent(d, row.line) <= 0LL
                         orelse below + row.height < 0
-                        orelse igt(below, place.h)
+                        orelse below > place.h
                     then
                         0
                     else
@@ -395,22 +395,22 @@ end
 implement visual_leaf_rules(f, r, d, a, b, place, style, scratch) = let
     val range: TextRange = @{start = a, finish = b}
     val () =
-        if ine(anth_iand(style, STYLE_LINK), 0) then
+        if anth_bit(style, STYLE_LINK) <> 0 then
             leaf_rule(f, r, d, range, place, RuleUnder(), 1, col_link(), scratch)
         else
             ()
     val () =
-        if ine(anth_iand(style, STYLE_UNDER), 0) then
+        if anth_bit(style, STYLE_UNDER) <> 0 then
             leaf_rule(f, r, d, range, place, RuleUnder(), 1, col_text(), scratch)
         else
             ()
     val () =
-        if ine(anth_iand(style, STYLE_STRIKE), 0) then
+        if anth_bit(style, STYLE_STRIKE) <> 0 then
             leaf_rule(f, r, d, range, place, RuleMiddle(), 1, col_muted(), scratch)
         else
             ()
 in
-    if ine(anth_iand(style, STYLE_ERROR), 0) then
+    if anth_bit(style, STYLE_ERROR) <> 0 then
         leaf_rule(f, r, d, range, place, RuleUnder(), 2, col_danger(), scratch)
     else
         ()

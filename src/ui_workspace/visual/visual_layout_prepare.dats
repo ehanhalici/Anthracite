@@ -482,7 +482,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     val height = layout_height(f, d, mode, lh, width)
     val wrapped = visual_layout_wrap_range(f, r, d, width, mode, band_range(view_band(d, view)))
 in
-    if ieq(wrapped, 0) then
+    if wrapped = 0 then
         height
     else
         case+ budget_check(budget) of
@@ -493,7 +493,7 @@ end
 implement visual_layout_prepare_band(f, r, d, width, mode, lh, view) = let
     (* Start workers (and their font loading) while this frame shapes the band. *)
     val () =
-        if igt(visual_layout_pending(d), 0) orelse not(visual_wrap_parallel_available()) then
+        if visual_layout_pending(d) > 0 orelse not(visual_wrap_parallel_available()) then
             ()
         else
             ()
@@ -570,7 +570,7 @@ in
 end
 
 implement visual_layout_background(f, r, d, width, mode, view, quota) =
-    if ile(visual_layout_pending(d), 0) orelse not(stored_matches(f, d, width, mode)) then
+    if visual_layout_pending(d) <= 0 orelse not(stored_matches(f, d, width, mode)) then
         0
     else if visual_wrap_parallel_available() then let
         (* the workers shaped what this step splices: no line of the quota is spent here *)

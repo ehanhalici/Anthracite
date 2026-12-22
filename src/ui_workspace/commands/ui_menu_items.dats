@@ -28,9 +28,9 @@ implement sub_menu_code(s) =
     | SubParagraph() => 2
     | SubInsert() => 3
 
-implement is_sub_none(s) = ieq(sub_menu_code(s), 0)
+implement is_sub_none(s) = sub_menu_code(s) = 0
 
-implement sub_menu_eq(a, b) = ieq(sub_menu_code(a), sub_menu_code(b))
+implement sub_menu_eq(a, b) = sub_menu_code(a) = sub_menu_code(b)
 
 (* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
 fn wrap_edit_code(e: WrapEdit):<> [r:nat | r <= 8] int(r) =
@@ -141,20 +141,20 @@ implement menu_var_action(mv, idx) =
     case+ mv of
     | MenuVarEditText() => edit_text_action(idx)
     | MenuVarImage() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             CtxClip(ClipImgCopy())
-        else if ieq(idx, 1) then
+        else if idx = 1 then
             CtxClip(ClipImgReveal())
         else
             CtxClip(ClipImgRemove())
     | MenuVarReadText() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             CtxClip(ClipCopy())
         else
             CtxClip(ClipSelectAll())
     | MenuVarTreeItem() => tree_item_action(idx)
     | MenuVarTreeEmpty() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             CtxTree(TreeActNewNote())
         else
             CtxTree(TreeActNewDir())
@@ -184,11 +184,11 @@ fn sub_insert_action{i:nat | i < 6}(i: int(i)):<> ContextAction =
 implement menu_sub_action(sub, idx) =
     case+ sub of
     | SubFormat() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             CtxWrap(WrapBold())
-        else if ieq(idx, 1) then
+        else if idx = 1 then
             CtxWrap(WrapItalic())
-        else if ieq(idx, 2) then
+        else if idx = 2 then
             CtxWrap(WrapStrike())
         else
             CtxWrap(WrapHighlight())
@@ -198,11 +198,11 @@ implement menu_sub_action(sub, idx) =
 implement menu_var_submenu(mv, idx) =
     case+ mv of
     | MenuVarEditText() =>
-        if ieq(idx, 2) then
+        if idx = 2 then
             SubFormat
-        else if ieq(idx, 3) then
+        else if idx = 3 then
             SubParagraph
-        else if ieq(idx, 4) then
+        else if idx = 4 then
             SubInsert
         else
             SubNone
@@ -226,13 +226,13 @@ fn edit_text_label{i:nat | i < 10}(i: int(i)):<> string =
     | _ => "Tümünü seç"
 
 fn tree_item_label{i:nat | i < 5}(i: int(i)):<1> string =
-    if ieq(i, 0) then
+    if i = 0 then
         "Yeni not"
-    else if ieq(i, 1) then
+    else if i = 1 then
         "Yeni klasör"
-    else if ieq(i, 2) then
+    else if i = 2 then
         "Kopyasını oluştur"
-    else if ieq(i, 3) then
+    else if i = 3 then
         "Yeniden adlandır"
     else
         "Sil"
@@ -250,15 +250,15 @@ implement menu_var_label(mv, idx) =
     case+ mv of
     | MenuVarEditText() => edit_text_label(idx)
     | MenuVarImage() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             "Görseli Kopyala"
-        else if ieq(idx, 1) then
+        else if idx = 1 then
             "Dosya Konumunu Aç"
         else
             "Dokümandan Kaldır"
-    | MenuVarReadText() => if ieq(idx, 0) then "Kopyala" else "Tümünü seç"
+    | MenuVarReadText() => if idx = 0 then "Kopyala" else "Tümünü seç"
     | MenuVarTreeItem() => tree_item_label(idx)
-    | MenuVarTreeEmpty() => if ieq(idx, 0) then "Yeni not" else "Yeni klasör"
+    | MenuVarTreeEmpty() => if idx = 0 then "Yeni not" else "Yeni klasör"
     | MenuVarSort() => sort_label(idx)
 
 fn sub_para_label{i:nat | i < 9}(i: int(i)):<> string =
@@ -285,11 +285,11 @@ fn sub_insert_label{i:nat | i < 6}(i: int(i)):<> string =
 implement menu_sub_label(sub, idx) =
     case+ sub of
     | SubFormat() =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             "Kalın"
-        else if ieq(idx, 1) then
+        else if idx = 1 then
             "İtalik"
-        else if ieq(idx, 2) then
+        else if idx = 2 then
             "Üstü çizgili"
         else
             "Vurgula"

@@ -23,7 +23,7 @@ datatype FontSources =
     | SourcesChanged
 
 fun font_sources(held: Nat, job: !WrapJob): FontSources =
-    if ieq(held, wrap_job_source(job)) then
+    if held = wrap_job_source(job) then
         SourcesSame
     else
         SourcesChanged

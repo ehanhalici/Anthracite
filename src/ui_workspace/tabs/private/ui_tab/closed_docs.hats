@@ -75,7 +75,7 @@ fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
         | ClosedNone() => ()
         | ClosedOff() => ()
         | @ClosedKept(path, stamp, bytes, doc, rest) =>
-            if ige(count, max_count) then let
+            if count >= max_count then let
                 prval () = fold@(kept)
             in
                 kept := closed_drop_all(kept)

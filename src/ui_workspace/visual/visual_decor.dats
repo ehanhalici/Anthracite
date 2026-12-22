@@ -14,12 +14,12 @@ staload "ui_workspace/visual/visual_decor.sats"
 
 implement visual_leaf_background(f, r, d, a, b, place, lh, style, scratch) = let
     val () =
-        if ine(anth_iand(style, STYLE_HIGH), 0) then
+        if anth_bit(style, STYLE_HIGH) <> 0 then
             visual_draw_band(f, r, d, a, b, place, 0, lh, col_highbg(), scratch)
         else
             ()
 in
-    if ine(anth_iand(style, STYLE_CODE), 0) then
+    if anth_bit(style, STYLE_CODE) <> 0 then
         visual_draw_band(f, r, d, a, b, place, 0, lh, col_codebg(), scratch)
     else
         ()

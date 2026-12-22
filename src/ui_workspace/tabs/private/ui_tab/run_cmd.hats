@@ -38,7 +38,7 @@ end
 
 implement tabs_ins(ts, idx, p, n) = let
     implement tab_at$work<>(doc, path, title, scroll) =
-        if igt(n, 0) then
+        if n > 0 then
             (doc_insert(doc, p, n); doc_request_follow(doc))
         else
             ()
@@ -168,7 +168,7 @@ implement tab_path_moved(p, tail, old_p, new_p) = let
     var moved: Buf = buf_make(max(4, buf_len(new_p) + tail))
     val () = buffer_append_all(moved, new_p)
     val () =
-        if igt(plen, olen) then
+        if plen > olen then
             buffer_append_range_of(moved, p, olen, plen)
         else
             ()
@@ -209,7 +209,7 @@ in
 end
 
 fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf):<1> Buf =
-    if ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
+    if buf_len(path) = 0 andalso buf_len(vault) > 0 then let
         var nb = buffer_make_for(buf_len(vault), buf_len(title), 8)
         val () = child_path(vault, title, nb)
         val need_md = not(ends(nb, ".md"))
@@ -223,14 +223,14 @@ fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf):<1> Buf =
 (* The flush of one tab (see tabs_flush_plan): an untitled tab without text has nothing to
    keep, so no flush creates a file for it (Ctrl+S names the active one first). *)
 fn untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1)):<1> bool =
-    ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
+    buf_len(path) = 0 andalso doc_text_len(doc) = 0
 
 datatype FlushScope =
     | FlushAll
     | FlushDirty
 
 fn flush_dirty_plan(path: !Buf):<1> TabSave =
-    if ile(buf_len(path), 0) then
+    if buf_len(path) <= 0 then
         TabSaveNothing(false)
     else
         case+ image_by_name(path) of
@@ -383,11 +383,11 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= tD1; c + rem == 8} .<rem
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, i)
     in
-        if ige(c, 48) andalso ile(c, 57) then
+        if c >= 48 andalso c <= 57 then
             md_digit_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
         else if i + 1 >= n then
             0
-        else if cnt > 0 andalso ieq(c, 46) andalso byte_is(d, i + 1, 32) then
+        else if cnt > 0 andalso c = 46 andalso byte_is(d, i + 1, 32) then
             cnt + 2
         else
             0
@@ -411,9 +411,9 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= tD1; c + rem == 8} .<rem>
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, i)
     in
-        if ieq(c, 35) then
+        if c = 35 then
             md_hash_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
-        else if cnt > 0 andalso ieq(c, 32) then
+        else if cnt > 0 andalso c = 32 then
             cnt + 1
         else
             0
@@ -463,18 +463,18 @@ fn md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= tD1}(
         prval () = doc_bounds(d)
         val b0 = doc_byte_at(d, ls)
     in
-        if ieq(b0, 35) then
+        if b0 = 35 then
             md_hash_prefix_m(d, ls, n, 0, 8)
-        else if ieq(b0, 45) then let
+        else if b0 = 45 then let
             val task = md_task_prefix(d, ls, n)
         in
             if task > 0 then
                 task
             else
                 md_mark_prefix(d, ls, n)
-        end else if ieq(b0, 42) orelse ieq(b0, 62) then
+        end else if b0 = 42 orelse b0 = 62 then
             md_mark_prefix(d, ls, n)
-        else if ige(b0, 48) andalso ile(b0, 57) then
+        else if b0 >= 48 andalso b0 <= 57 then
             md_digit_prefix_m(d, ls, n, 0, 8)
         else
             0
@@ -511,7 +511,7 @@ fn doc_apply_line_prefix{p:nat | p <= LINE_PREFIX_MAX}(
     val body = ls + old_len
     val () = doc_set_caret_move(d, ls)
     val () =
-        if igt(old_len, 0) then
+        if old_len > 0 then
             doc_delete_range(d, ls, min(n, body))
         else
             ()
@@ -544,9 +544,9 @@ fn tab_path_matches_target(path: !Buf, target: !Buf, kind: DiscardTarget):<1> bo
     val plen = buf_len(path)
     val tlen = buf_len(target)
 in
-    if ile(tlen, 0) orelse ilt(plen, tlen) then
+    if tlen <= 0 orelse plen < tlen then
         false
-    else if ieq(plen, tlen) then
+    else if plen = tlen then
         buffer_equal_from(path, target, 0)
     else
         case+ kind of

@@ -27,16 +27,16 @@ staload "ui_workspace/widgets/ui_widgets.sats"
 
 fn var_sep_before{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), i: int(i)):<1> Toggle =
     case+ mv of
-    | MenuVarEditText() => toggle_of(ieq(i, 2) orelse ieq(i, 5))
-    | MenuVarTreeItem() => toggle_of(ieq(i, 4))
+    | MenuVarEditText() => toggle_of(i = 2 orelse i = 5)
+    | MenuVarTreeItem() => toggle_of(i = 4)
     | MenuVarImage() => Off
     | MenuVarReadText() => Off
     | MenuVarTreeEmpty() => Off
-    | MenuVarSort() => toggle_of(ieq(i, 2) orelse ieq(i, 4))
+    | MenuVarSort() => toggle_of(i = 2 orelse i = 4)
 
 fn sub_sep_before{n:int}{i:nat | i < n}(sub: SubmenuOf(n), i: int(i)):<1> Toggle =
     case+ sub of
-    | SubParagraph() => toggle_of(ieq(i, 3))
+    | SubParagraph() => toggle_of(i = 3)
     | SubNone() => Off
     | SubFormat() => Off
     | SubInsert() => Off
@@ -46,31 +46,19 @@ fn var_sep_count_before{n:int}{i:nat | i <= n}(
     i: int(i)
 ):<1> [s:nat | s <= 2] int(s) =
     case+ mv of
-    | MenuVarEditText() =>
-        if ige(i, 5) then
-            2
-        else if ige(i, 2) then
-            1
-        else
-            0
-    | MenuVarTreeItem() => if ige(i, 4) then 1 else 0
+    | MenuVarEditText() => if i >= 5 then 2 else if i >= 2 then 1 else 0
+    | MenuVarTreeItem() => if i >= 4 then 1 else 0
     | MenuVarImage() => 0
     | MenuVarReadText() => 0
     | MenuVarTreeEmpty() => 0
-    | MenuVarSort() =>
-        if ige(i, 4) then
-            2
-        else if ige(i, 2) then
-            1
-        else
-            0
+    | MenuVarSort() => if i >= 4 then 2 else if i >= 2 then 1 else 0
 
 fn sub_sep_count_before{n:int}{i:nat | i <= n}(
     sub: SubmenuOf(n),
     i: int(i)
 ):<1> [s:nat | s <= 1] int(s) =
     case+ sub of
-    | SubParagraph() => if ige(i, 3) then 1 else 0
+    | SubParagraph() => if i >= 3 then 1 else 0
     | SubNone() => 0
     | SubFormat() => 0
     | SubInsert() => 0
@@ -104,7 +92,7 @@ fun hit_root_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     else let
         val ry = my + menu_var_row_y(mv, i)
     in
-        if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
+        if y >= ry andalso y < ry + UI_MENU_ITEM_HEIGHT then
             i
         else
             hit_root_m(rem - 1, mv, my, i + 1, y)
@@ -122,7 +110,7 @@ fun hit_sub_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     else let
         val ry = sy + menu_sub_row_y(sub, i)
     in
-        if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
+        if y >= ry andalso y < ry + UI_MENU_ITEM_HEIGHT then
             i
         else
             hit_sub_m(rem - 1, sub, sy, i + 1, y)
@@ -131,7 +119,7 @@ fun hit_sub_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
 implement menu_hit_root(mv, mx, my, mw, x, y) = let
     val n = menu_var_count(mv)
 in
-    if ilt(x, mx) orelse ige(x, mx + mw) then
+    if x < mx orelse x >= mx + mw then
         ~1
     else
         hit_root_m(n, mv, my, 0, y)
@@ -140,7 +128,7 @@ end
 implement menu_hit_sub(sub, sx, sy, sw, x, y) = let
     val n = menu_sub_count(sub)
 in
-    if n <= 0 orelse ilt(x, sx) orelse ige(x, sx + sw) then
+    if n <= 0 orelse x < sx orelse x >= sx + sw then
         ~1
     else
         hit_sub_m(n, sub, sy, 0, y)
@@ -269,8 +257,8 @@ end
 
 fn var_is_danger{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), i: int(i)):<1> Toggle =
     case+ mv of
-    | MenuVarTreeItem() => toggle_of(ieq(i, 4))
-    | MenuVarImage() => toggle_of(ieq(i, 2))
+    | MenuVarTreeItem() => toggle_of(i = 4)
+    | MenuVarImage() => toggle_of(i = 2)
     | MenuVarEditText() => Off
     | MenuVarReadText() => Off
     | MenuVarTreeEmpty() => Off
@@ -317,11 +305,11 @@ fun draw_root_rows_m{n:nat | n <= MENU_ROWS_MAX}{m,i:nat | m + i == n} .<m>. (
             mw,
             menu_var_label(mv, idx),
             var_sep_before(mv, idx),
-            toggle_of(ieq(hit_i, idx) orelse sub_open),
+            toggle_of(hit_i = idx orelse sub_open),
             toggle_of(not(is_sub_none(row_sub))),
             var_is_danger(mv, idx)
         )
-        val () = draw_row_mark(f, r, mx, iy, mw, toggle_of(ieq(checked, idx)))
+        val () = draw_row_mark(f, r, mx, iy, mw, toggle_of(checked = idx))
     in
         draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, idx + 1, hit_i, checked)
     end
@@ -349,7 +337,7 @@ fun draw_sub_rows_m{n:nat | n <= MENU_ROWS_MAX}{m,i:nat | m + i == n} .<m>. (
             sw,
             menu_sub_label(sub, idx),
             sub_sep_before(sub, idx),
-            toggle_of(ieq(hit_i, idx)),
+            toggle_of(hit_i = idx),
             Off,
             Off
         )

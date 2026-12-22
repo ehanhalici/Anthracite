@@ -189,7 +189,7 @@ fn line_edit_selection(
     val sel_st = min(cursor, mark)
     val sel_en = max(cursor, mark)
     val x_st = (
-        if igt(sel_st, 0) then
+        if sel_st > 0 then
             font_width_buf(f, r, b, sel_st)
         else
             0
@@ -203,7 +203,7 @@ end
 fn line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: Sz, n: Sz):<1> PxNat = let
     val cur_clamped = min(cursor, n)
 in
-    if igt(cur_clamped, 0) then
+    if cur_clamped > 0 then
         font_width_buf(f, r, b, cur_clamped)
     else
         0
@@ -251,17 +251,17 @@ fn line_edit_draw_box(
             x
     ): UiIn
     val () =
-        if ieq(n, 0) andalso is_off(is_focused) then
+        if n = 0 andalso is_off(is_focused) then
             draw_s(f, r, x + pad_l, ty, placeholder, col_muted())
         else let
             val () =
-                if ine(mark, cursor) andalso igt(n, 0) then
+                if mark <> cursor andalso n > 0 then
                     line_edit_selection(f, r, tx, y, h, pad_l, b, cursor, mark, n)
                 else
                     ()
             (* The drawn width carries no meaning here: the caret is placed from the cursor, not from it. *)
             val () = seen_int(
-                if igt(n, 0) then
+                if n > 0 then
                     font_draw_buf(f, r, tx + pad_l, ty, b, n, col_text())
                 else
                     0
@@ -438,17 +438,14 @@ implement ui_segmented_pair(f, r, x, y, w, h, left_lbl, right_lbl, right_active,
     val rx = lx + hw
     val sy = y + 3
     val left_state =
-        if is_on(right_active) then (
-            if ieq(hover_idx, 0) then
-                LookHover()
-            else
-                LookIdle()
-        ) else
+        if is_on(right_active) then
+            (if hover_idx = 0 then LookHover() else LookIdle())
+        else
             LookActive()
     val right_state =
         if is_on(right_active) then
             LookActive()
-        else if ieq(hover_idx, 1) then
+        else if hover_idx = 1 then
             LookHover()
         else
             LookIdle()
@@ -463,11 +460,11 @@ fn fit_step{c:nat}{i:nat | i < c}(
 ):<1> [k:int | 1 <= k; k <= 4] int(k) = let
     val b = bufn_get(src, i)
 in
-    if ilt(b, 128) then
+    if b < 128 then
         1
-    else if ilt(b, 224) then
+    else if b < 224 then
         2
-    else if ilt(b, 240) then
+    else if b < 240 then
         3
     else
         4
