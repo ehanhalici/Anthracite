@@ -16,14 +16,13 @@
 "src/data_ast/layout" = 1
 "src/data_ast/parser/block" = 1
 "src/data_font/atlas" = 1
-"src/data_font/raster" = 5
 "src/data_font/resources" = 6
 "src/data_font/text" = 1
 "src/data_font/text/span" = 1
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 1
-"src/ui_workspace/visual" = 5
+"src/ui_workspace/visual" = 4
 "src/ui_workspace/widgets" = 1
 
 # M008 (tools/lint/ats_modules.py): files outside the shell and the named effect files that import
