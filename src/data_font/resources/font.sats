@@ -134,16 +134,13 @@ fun font_has_ttf(f: !Font):<> Toggle
 fun font_set_px(f: !Font, px: PxNat):<1> void
 
 (* A pixel size: at most FONT_PX_MAX. The sizes a Font is set to come from font_set_px (8..80, the
-   configured and zoomed size) and from the scaled draws (1..96); a size read back from outside the
-   Font enters through font_set_px_val, which refuses one out of range. *)
+   configured and zoomed size), from the scaled draws (1..96) and from the rows of a document
+   (RowFontPx, data_ast/layout/visual_rows.sats): each carries its range in its type. *)
 stadef FONT_PX_MAX = 96
 typedef FontPx = [n:nat | n <= FONT_PX_MAX] int(n)
 
 fun font_get_px(f: !Font):<> FontPx
-(* A size outside 0..FONT_PX_MAX is rejected visibly (event=font_set_px_val) and the stored size
-   stays. *)
-fun font_set_px_val(f: !Font, v: int):<1> void
-(* A size already in range. *)
+(* The size is in range by its type: nothing is tested or refused. *)
 fun font_set_px_of(f: !Font, v: FontPx):<!wrt> void
 (* Line height and ascender in pixels, as the metric setters compute them from the size and the
    face's metrics: screen coordinates. *)

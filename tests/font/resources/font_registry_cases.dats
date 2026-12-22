@@ -23,17 +23,10 @@ implement native_font_registry_cases() = let
     val () = font_free(f)
     val () = font_free(g)
     val fourth = font_registry_next()
-    (* A negative pixel size is rejected visibly: the stored size stays. *)
-    val h = font_open()
-    val before = font_get_px(h)
-    val () = font_set_px_val(h, ~5)
-    val rejected = ieq(font_get_px(h), before)
-    val () = font_free(h)
     (* An embedded face reference that is not in the table reads as ~1. *)
     val absent = ieq(embedded_font_find("embedded:no-such-face"), ~1)
     val ok =
-        rejected
-            andalso absent
+        absent
             andalso unique(first, second, third)
             andalso igt(allocated, 0)
             andalso igt(other, allocated)

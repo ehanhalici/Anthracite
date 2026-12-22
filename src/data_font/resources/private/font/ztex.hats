@@ -377,19 +377,6 @@ implement font_set_px_of(f, v) =
             fold@(f)
         end
 
-(* The one parse of a size from outside the Font: the value is tested once, one out of range is
-   logged and refused (the stored value stays), never clamped. *)
-implement font_set_px_val(f, v) = let
-    val i = int_of_llint(llint_of_any_int(v))
-in
-    if i < 0 then
-        println!("event=font_set_px_val status=rejected reason=negative_px")
-    else if i > 96 then
-        println!("event=font_set_px_val status=rejected reason=px_above_max px=", i)
-    else
-        font_set_px_of(f, i)
-end
-
 implement font_set_ascender(f, v) =
     case+ f of
     | @FONT(s) => let
