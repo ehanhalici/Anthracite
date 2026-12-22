@@ -549,7 +549,7 @@ fun is_parse_stopped(status: ParseStatus):<> bool
 fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> ParseStatus
 (* Record why the parse stopped (the first reason wins). *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: ParseStatus):<1> void
-fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef):<1> bool
+fun doc_is_foldable{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool
 (* The foldable node that starts on the line, or ~1 when there is none. *)
 fun doc_line_node_foldable{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

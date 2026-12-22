@@ -25,25 +25,21 @@ fn caret_cell_w{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scratch: &Buf >> _
 ):<1> PxPos = let
-    val tl = doc_text_len(d)
+    val q = doc_caret(d)
 in
-    case+ text_ix(tl, doc_caret(d)) of
-    | @{found = false, at = _} => zero_advance(f, r)
-    | @{found = true, at = q} => let
-            val b = doc_byte_at(d, q)
-        in
-            if b = 10 then
-                zero_advance(f, r)
-            else let
-                val e = doc_cp_next(d, q)
-                val () = buffer_clear(scratch)
-                val () = doc_buf_push_range_m(d, q, e, scratch)
-                val n = buf_len(scratch)
-                val w = font_width_buf(f, r, scratch, n)
-            in
-                if w > 0 then w else zero_advance(f, r)
-            end
-        end
+    if q >= doc_text_len(d) then
+        zero_advance(f, r)
+    else if doc_byte_at(d, q) = 10 then
+        zero_advance(f, r)
+    else let
+        val e = doc_cp_next(d, q)
+        val () = buffer_clear(scratch)
+        val () = doc_buf_push_range_m(d, q, e, scratch)
+        val n = buf_len(scratch)
+        val w = font_width_buf(f, r, scratch, n)
+    in
+        if w > 0 then w else zero_advance(f, r)
+    end
 end
 
 fn draw_caret{nD1,tD1:nat}(

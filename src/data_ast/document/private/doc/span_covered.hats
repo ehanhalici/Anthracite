@@ -182,16 +182,21 @@ in
         ~1
 end
 
-(* Is node i in the table and in fold state want? A node outside the table is in no state. *)
-fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: NodeRef, want: Toggle):<1> bool =
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = k} => toggle_int(doc_node_collapsed_at(d, k)) = toggle_int(want)
-    | @{found = false, at = _} => false
+(* Is node i in fold state want? No node (~1) is in no state. *)
+fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: NodeRefOf(n), want: Toggle):<1> bool =
+    if i >= 0 then
+        toggle_int(doc_node_collapsed_at(d, i)) = toggle_int(want)
+    else
+        false
 
-fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: NodeRef):<1> Option_vt(DocPos) =
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = k} => Some_vt(doc_node_start_at(d, k))
-    | @{found = false, at = _} => None_vt()
+fun node_foldable{n,t:nat}(d: !DocOf(n, t), i: NodeRefOf(n)):<1> bool =
+    if i >= 0 then doc_is_foldable(d, i) else false
+
+fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: NodeRefOf(n)):<1> Option_vt(DocPos) =
+    if i >= 0 then
+        Some_vt(doc_node_start_at(d, i))
+    else
+        None_vt()
 
 fun selftest_check_head_preserve():<1> CheckPassed = let
     var d: Doc = doc_open()
@@ -226,24 +231,9 @@ fun selftest_check_list_leaf():<1> CheckPassed = let
     val p_i = find_kind_node(d, KLi, 0)
     val c_i = find_kind_node_after(d, KLi, p_i)
     val s_i = find_kind_node_after(d, KLi, c_i)
-    val p_fold = (
-        if p_i >= 0 then
-            doc_is_foldable(d, p_i)
-        else
-            false
-    )
-    val c_fold = (
-        if c_i >= 0 then
-            doc_is_foldable(d, c_i)
-        else
-            false
-    )
-    val s_fold = (
-        if s_i >= 0 then
-            doc_is_foldable(d, s_i)
-        else
-            false
-    )
+    val p_fold = node_foldable(d, p_i)
+    val c_fold = node_foldable(d, c_i)
+    val s_fold = node_foldable(d, s_i)
     val ok = (
         if p_fold then
             (if c_fold then 0 else if s_fold then 0 else 1)
@@ -261,20 +251,15 @@ fun selftest_check_delimited():<1> CheckPassed = let
     (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val code_i = find_kind_node(d, KCode, 0)
-    val fold_ok = (
-        if code_i >= 0 then
-            doc_is_foldable(d, code_i)
-        else
-            false
-    )
-    val () = if code_i >= 0 then doc_toggle(d, code_i) else ()
-    (* Stamps the fold state the check reads; the height is unused. *)
-    val _ = doc_layout(d, 18)
+    val fold_ok = node_foldable(d, code_i)
     val st = (
         case+ node_start_of(d, code_i) of
           ~Some_vt(v) => v
         | ~None_vt() => 0
     ): DocPos
+    val () = if code_i >= 0 then doc_toggle(d, code_i) else ()
+    (* Stamps the fold state the check reads; the height is unused. *)
+    val _ = doc_layout(d, 18)
     val first_line = doc_line_of(d, st)
     val first_line_hid = doc_is_line_hidden(d, first_line)
     val ok = (

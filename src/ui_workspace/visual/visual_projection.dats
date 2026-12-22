@@ -836,8 +836,14 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
     end
 
 (* The node under the parent link of node i, or none (~1). *)
-fn parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeIxRead(n) =
-    node_ix(doc_node_count(d), doc_node_parent_at(d, i))
+fn parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeIxRead(n) = let
+    val p = doc_node_parent_at(d, i)
+in
+    if p >= 0 then
+        @{found = true, at = p}
+    else
+        @{found = false, at = 0}
+end
 
 fn parent_kind_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeKind = (
     case+ parent_of(d, i) of

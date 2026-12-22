@@ -409,13 +409,7 @@ in
         1
 end
 
-implement doc_is_foldable(d, i) = let
-    val n = doc_node_count(d)
-in
-    case+ node_ix(n, i) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = k} => (node_get(d, k)).foldable = 1
-end
+implement doc_is_foldable(d, i) = (node_get(d, i)).foldable = 1
 
 (* No node is foldable or collapsed until its region stamps it (stamp_regions). *)
 fun clear_folds_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (

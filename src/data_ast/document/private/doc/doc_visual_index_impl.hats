@@ -89,26 +89,17 @@ in
 end
 
 (* The index words of the rows start at word base: the word of node index is base + index, a word
-   of the table when 4 * (base + index) + 4 <= len; a node index past 2^28 words is no word. *)
-fn bottom_at{c:nat}(data: !BufN(c), base: Nat, index: Nat):<> WordRead = let
-    val len = bufn_len(data)
-    val word = (
-        case+ text_ix(268435456, index) of
-        | @{found = false, at = _} => ~1
-        | @{found = true, at = i} =>
-            case+ text_ix(268435456, base) of
-            | @{found = false, at = _} => ~1
-            | @{found = true, at = bs} => arith_add(bs, i)
-    ): [w:int | ~1 <= w; w <= 536870910] int(w)
+   of the table when the table holds more words than that. *)
+fn bottom_at{c:nat}{b:nat | b <= SZ_MAX}(data: !BufN(c), base: int(b), index: Nat):<> WordRead = let
+    val words = bufn_len(data) / 4
 in
-    if word >= 0 then
-        if 4 * word + 4 <= len then let
-            val [v:int] v = bufn_get32(data, word)
-        in
-            @{found = true, value = v}
-        end else
-            @{found = false, value = 0}
-    else
+    if index >= words then
+        @{found = false, value = 0}
+    else if base + index < words then let
+        val [v:int] v = bufn_get32(data, base + index)
+    in
+        @{found = true, value = v}
+    end else
         @{found = false, value = 0}
 end
 
