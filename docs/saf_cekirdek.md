@@ -1395,6 +1395,24 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - X11 olayının ham alanları çözücünün girişinde bir kez okunur (`TextCount(m)`, `PxRead`, `ButtonRead`, `KeyCharRead`).
   - Davranış, günlük metinleri ve sıraları aynıdır.
 
+- **OpenType ve glif koşusu tipli (kullanıcı kararı 2026-12-22, K4).**
+  - Yüzün glif sayısı `OtGlyphCount`'tur (1..65535). Yalnız kapılarda (`ot_glyph_domain_of`) ayrıştırılır, tablo
+    okuyucuları yeniden denetlemez. Dosyadan okunan glif kimliği `natLte(65535)`'tir; `g < glyphs` taşınmaz, çünkü her
+    sözcük için yeni bir denetim isterdi.
+  - Tablo sözcükleri `natLte(65535)`. Bağlam eşleşmesinin girdi boyu pencereye kanıtla bağlıdır (`s + w <= k`).
+  - Glif düğümü `GlyphLinkId`'dir (düğüm ya da ~1). Bayt sütunundaki ham sözcük tek kapıdan, `glyph_storage_node`'dan
+    geçer; bulunduysa sözcüğün kendisi `n`'nin altındadır.
+  - Konumlandırma ölçeği `glyph_position_initialize_bytes`'ta bir kez ayrıştırılır (birim 16..16384, punto 1..65535);
+    glif başına aralık denetimi yoktur.
+  - `GlyphPosition` koordinatları bilerek düz kalır: 32 bit toplamlardır, aralık vermek kırpma isterdi.
+
+- **Başarısız kayıt hiçbir şeyi silmez, okunamayan ayar dosyası ezilmez (kullanıcı kararı 2026-12-22, davranış
+  değişikliği).**
+  - Notun kaydı başarısız olursa kaydedilmemiş kopyası ve düzenleme tabanı kalır; ikisini yalnız yazılan kayıt siler.
+  - Var olan ama okunamayan `config.json` (yetkisiz, 10 MB üstü) hiçbir kayıtta değiştirilmez. Denetim tek yazıcıda,
+    `config_save_prefs`'tedir; atlanan kayıt günlüğe yazılır (`kind=config.prefs fallback=prefs_not_saved`). O oturumda
+    değiştirilen ayarlar kaydedilmez.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
