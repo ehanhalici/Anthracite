@@ -1,3 +1,4 @@
+staload "mem.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
 
@@ -6,6 +7,7 @@ staload "core_platform/platform.sats"
    once into a typed Event; the rest of the program never sees a raw event. Implemented in
    core_platform/platform.dats. *)
 fun plat_next(p: !Plat, ev: &event? >> event):<!wrt> void
-fun plat_reply(p: !Plat, ev: &event, data: ptr, n: int):<!wrt> void
+(* Answers a selection request with the whole contents of data. *)
+fun plat_reply(p: !Plat, ev: &event, data: !Buf):<!wrt> void
 (* The bytes of the selection property copied into dst: at most cap, 0 when none. *)
 fun plat_read{c:nat}(p: !Plat, ev: &event, dst: ptr, cap: int(c)):<1> [n:nat | n <= c] int(n)

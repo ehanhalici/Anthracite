@@ -363,9 +363,7 @@ in
 end
 
 fun draw_self_frame(p: !Plat, r: !Rend, f: !Font):<1> void = let
-    var w: int = 0
-    var h: int = 0
-    val () = platform_dimensions(p, w, h)
+    val @(w, h) = platform_dimensions(p)
     val () = rend_begin(r, w, h)
     val () = rend_rect(r, 0, 0, w, h, col_bg())
     val () = (

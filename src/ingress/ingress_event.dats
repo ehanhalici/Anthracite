@@ -328,7 +328,7 @@ in
 end
 
 fun decode(p: !Plat, ev: &event): Event =
-    case+ event_of(ev_kind(ev)) of
+    case+ event_of(ev) of
     | KindNone() => EvNone()
     | KindClose() => EvClose()
     | KindExpose() => EvExpose()
@@ -402,5 +402,5 @@ implement ingress_answer_request(pf | p, req, data) = let
     val+ ~SelRequestOf(raw) = req
     var ev: event = raw
 in
-    plat_reply(p, ev, buf_ptr(data), buf_len(data))
+    plat_reply(p, ev, data)
 end

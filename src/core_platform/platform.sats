@@ -11,21 +11,21 @@ fun plat_ok(p: !Plat):<> bool
    the default size. *)
 #define PLAT_DEFAULT_W 1100
 #define PLAT_DEFAULT_H 720
-fun platform_dimensions(
-    p: !Plat,
-    w: &int? >> int(w),
-    h: &int? >> int(h)
-):<!wrt> #[w,h:pos | w <= PX_MAX; h <= PX_MAX] void
+fun platform_dimensions(p: !Plat):<> @(PxPos, PxPos)
 fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<!wrt> void
 fun plat_running(p: !Plat):<!ref> Toggle
 fun plat_stop(p: !Plat):<!wrt> void
 (* Events queued and ready to read; 0 when a termination signal was received. *)
 fun plat_pending(p: !Plat):<1> [n:nat] int(n)
+
+(* How long a wait may last: milliseconds, 0 not at all, ~1 until something happens. *)
+typedef WaitMs = [m:int | m >= ~1] int(m)
+
 (* Events ready (>= 0), or ~1 when the poll failed (the caller logs it). *)
-fun plat_wait(p: !Plat, ms: int):<1> [r:int | r >= ~1] int(r)
+fun plat_wait(p: !Plat, ms: WaitMs):<1> [r:int | r >= ~1] int(r)
 (* From now on plat_wait also wakes when fd has something to read (the file change
-   notifications). *)
-fun plat_also_wake(p: !Plat, fd: int):<1> void
+   notifications); ~1 is no descriptor and changes nothing. *)
+fun plat_also_wake(p: !Plat, fd: [d:int | d >= ~1] int(d)):<1> void
 (* The raw event reads (plat_next, plat_reply, plat_read) are in core_platform/x11_events.sats,
    a raw face: only src/ingress decodes events (tools/lint/ats_modules.py M005). *)
 fun plat_ensure_im(p: !Plat):<!wrt> void

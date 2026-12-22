@@ -87,9 +87,7 @@ fn dispatch{d:bool}(
     r: !Rend,
     ev: EventOf(d)
 ):<1> Repaint = let
-    var w: int = 0
-    var h: int = 0
-    val () = platform_dimensions(p, w, h)
+    val @(w, h) = platform_dimensions(p)
 in
     case+ plat_route(p, ev) of
     | RouteDropped() => let
@@ -144,9 +142,7 @@ end
 fn frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void = let
     val started = ingress_now(pf | )
     val pf0 = performance_mark()
-    var w: int = 0
-    var h: int = 0
-    val () = platform_dimensions(p, w, h)
+    val @(w, h) = platform_dimensions(p)
     val () = rend_begin(r, w, h)
     val () = app_draw(pf | a, f, r, w, h)
     val () = rend_flush(r)

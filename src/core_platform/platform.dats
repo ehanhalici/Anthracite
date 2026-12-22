@@ -66,7 +66,16 @@ in
     end
 end
 
-implement event_of(n) =
+(* A descriptor Xlib or the kernel answered; every negative word is none, ~1. *)
+fn descriptor(x: int):<> FdRead = let
+    val d = x_answer(x)
+in
+    if d >= 0 then d else ~1
+end
+
+implement event_of(ev) = let
+    val n = ev_kind(ev)
+in
     if n = EV_CLOSE then
         KindClose
     else if n = EV_RESIZE then
@@ -91,6 +100,7 @@ implement event_of(n) =
         KindSelClear
     else
         KindNone
+end
 
 datavtype Plat_ =
     PLAT of @{
@@ -103,7 +113,7 @@ datavtype Plat_ =
         ic = ptr,
         w = PxPos,
         h = PxPos,
-        fd = int,
+        fd = FdRead,
         running = Toggle,
         wm = ulint,
         clip = ulint,
@@ -195,7 +205,7 @@ in
         ic = ic,
         w = PLAT_DEFAULT_W,
         h = PLAT_DEFAULT_H,
-        fd = x_fd(dpy),
+        fd = descriptor(x_fd(dpy)),
         running = On,
         wm = wm,
         clip = clip,
@@ -338,13 +348,13 @@ implement plat_ok(p) =
             k
         end
 
-implement platform_dimensions(p, w, h) =
+implement platform_dimensions(p) =
     case+ p of
     | @PLAT(r) => let
-            val () = w := r.w
-            val () = h := r.h
+            val size = @(r.w, r.h)
         in
-            fold@(p)
+            fold@(p);
+            size
         end
 
 implement plat_set_wh(p, w, h) =
@@ -411,7 +421,7 @@ macdef EPOLL_CLOSE_ON_EXEC = 524288
 macdef EPOLL_ADD = 1
 macdef EPOLL_RECORD_BYTES = 16
 
-fn epoll_add(set: int, fd: int):<1> bool = let
+fn epoll_add(set: Fd, fd: FdRead):<1> bool = let
     var record: Buf = buf_make(EPOLL_RECORD_BYTES)
     val () = buf_push(record, 1)
     val () = buf_extend(record, EPOLL_RECORD_BYTES - 1)
@@ -421,8 +431,9 @@ in
     ok
 end
 
-fn epoll_of(x_fd: int, fd: int):<1> int = let
-    val set = os_epoll_create(EPOLL_CLOSE_ON_EXEC)
+(* The descriptor of a set of both, or x_fd alone when the set cannot be made. *)
+fn epoll_of(x_fd: FdRead, fd: Fd):<1> FdRead = let
+    val set = descriptor(os_epoll_create(EPOLL_CLOSE_ON_EXEC))
 in
     if set < 0 then
         x_fd
@@ -508,10 +519,10 @@ implement plat_paste(p, which) =
             fold@(p)
         end
 
-implement plat_reply(p, ev, data, n) =
+implement plat_reply(p, ev, data) =
     case+ p of
     | @PLAT(r) => let
-            val () = x_sel_reply(r.dpy, ev, data, n, r.utf8, r.targets, r.png)
+            val () = x_sel_reply(r.dpy, ev, buf_ptr(data), buf_len(data), r.utf8, r.targets, r.png)
         in
             fold@(p)
         end

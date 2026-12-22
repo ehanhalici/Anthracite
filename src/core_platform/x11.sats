@@ -18,8 +18,8 @@ macdef EV_SEL_REQ = $extval(int, "ANTH_EV_SEL_REQ")
 macdef EV_SEL_NOTIFY = $extval(int, "ANTH_EV_SEL_NOTIFY")
 macdef EV_SEL_CLEAR = $extval(int, "ANTH_EV_SEL_CLEAR")
 
-(* The kind code of the C event (anth_event.kind) as a value. *)
-fun event_of(n: int):<> EvKind
+(* What the C event is: its kind word (anth_event.kind), read here only, as a value. *)
+fun event_of(ev: &event):<> EvKind
 
 fun ev_kind(ev: &event):<> int = "mac#anth_ev_kind"
 

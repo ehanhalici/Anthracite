@@ -4,7 +4,7 @@
 
 staload "core_platform/input.sats"
 
-fn kind_code(k: EvKind):<> int =
+fn kind_code(k: EvKind):<> natLte(11) =
     case+ k of
     | KindNone() => 0
     | KindClose() => 1
@@ -87,7 +87,8 @@ implement key_code(k) =
 
 implement key_press_is(k, key) = key_press_key(k) = key_code(key)
 
-fn btn_code(b: Btn):<> int =
+(* The X11 number of a button. *)
+fn btn_code(b: Btn):<> [n:int | 1 <= n; n <= 5] int(n) =
     case+ b of
     | BtnLeft() => 1
     | BtnMiddle() => 2
