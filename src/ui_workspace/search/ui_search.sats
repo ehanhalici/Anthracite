@@ -24,6 +24,9 @@ stadef SEARCH_PX_MAX = 5 * PX_SUM_MAX
 typedef SearchPx = [v:nat | v <= SEARCH_PX_MAX] int(v)
 typedef SearchRowH = [v:int | 15 <= v; v <= SEARCH_PX_MAX] int(v)
 
+(* A place a pointer is compared with the panel at. *)
+typedef SearchPoint = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
+
 (* The query box shows at most this many rows of its text; it grows by rows that fit the panel,
    so by less than the panel's height. *)
 macdef QUERY_ROWS_MAX = 5
@@ -60,7 +63,11 @@ fun search_geometry_ex(
     query_rows: Nat
 ):<1> SearchGeometry
 (* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
-fun search_scope_hit(geometry: SearchGeometry, x: int, y: int):<> [r:int | r >= ~1; r <= 1] int(r)
+fun search_scope_hit(
+    geometry: SearchGeometry,
+    x: SearchPoint,
+    y: SearchPoint
+):<> [r:int | r >= ~1; r <= 1] int(r)
 (* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows. *)
 fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: Sz):<1> [r:int | r >= ~1] int(r)
 (* The top of the result row's place under y, at or above y; the results top when y is above it. *)

@@ -28,10 +28,10 @@ staload "foundation/arith.sats"
 fn tree_row_store{k:nat | k < 4000}(
     meta: &Buf >> _,
     k: int(k),
-    depth: int,
+    depth: TreeDepth,
     isdir: DirMark,
-    text_off: int,
-    path_len: int
+    text_off: Sz,
+    path_len: Sz
 ):<1> void = let
     val () = buf_index_var(meta)
     val () = bufn_reserve(meta, 16 * k + 16)
@@ -49,7 +49,7 @@ fn tree_add{k:nat | k < 4000}(
     text: &Buf >> _,
     n: &TreeRows >> _,
     k: int(k),
-    depth: int,
+    depth: TreeDepth,
     isdir: DirMark,
     path: !Buf
 ):<1> void = let
@@ -354,7 +354,13 @@ in
         buffer_append_range_of(stem, name, 0, n)
 end
 
-fn make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Buf):<1> void = let
+fn make_dup_candidate(
+    dir: !Buf,
+    stem: !Buf,
+    ext: !Buf,
+    n: natLte(1000),
+    dst: &Buf >> Buf
+):<1> void = let
     val () = buffer_clear(dst)
     val dlen = buf_len(dir)
     val () = buffer_append_all(dst, dir)

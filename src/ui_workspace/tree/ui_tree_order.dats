@@ -79,13 +79,12 @@ fn scalar_rank(c: Utf8Value):<> Rank =
     ) else
         c
 
-fn sign_of(a: int, b: int):<1> Cmp =
-    if ilt(a, b) then
-        ~1
-    else if igt(a, b) then
-        1
-    else
-        0
+(* Which of two numbers comes first: ~1 the left one, 1 the right one, 0 neither. *)
+typedef Sign(a:int,b:int) =
+    [r:int | (r == ~1 && a < b) || (r == 0 && a == b) || (r == 1 && a > b)] int(r)
+
+fn sign_of{a,b:int}(a: int(a), b: int(b)):<> Sign(a, b) =
+    if a < b then ~1 else if a > b then 1 else 0
 
 (* ---- Digit runs ----------------------------------------------------------------- *)
 
@@ -234,12 +233,12 @@ end
 
 (* ---- Entries -------------------------------------------------------------------- *)
 
-fn kind_place(k: FileKind):<> int =
+fn kind_place(k: FileKind):<> natLte(1) =
     case+ k of
       KindDir() => 0
     | KindFile() => 1
 
-fn time_compare(s: lint, ns: int, t: lint, nt: int):<1> Cmp =
+fn time_compare(s: lint, ns: SubSecond, t: lint, nt: SubSecond):<1> Cmp =
     if s < t then
         ~1
     else if s > t then
@@ -253,11 +252,11 @@ fn key_compare(
     a: !Buf,
     k: FileKind,
     s: lint,
-    ns: int,
+    ns: SubSecond,
     b: !Buf,
     l: FileKind,
     t: lint,
-    nt: int
+    nt: SubSecond
 ):<1> Cmp = let
     val key = (
         case+ sort of
@@ -281,11 +280,11 @@ fn entry_compare(
     a: !Buf,
     k: FileKind,
     s: lint,
-    ns: int,
+    ns: SubSecond,
     b: !Buf,
     l: FileKind,
     t: lint,
-    nt: int
+    nt: SubSecond
 ):<1> Cmp = let
     val kinds = sign_of(kind_place(k), kind_place(l))
 in

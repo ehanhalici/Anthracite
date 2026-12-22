@@ -39,7 +39,7 @@ fn text_width(panel_w: PxPos):<> PxPos =
 implement query_rows(f, query, panel_w) = visual_text_rows(f, query, text_width(panel_w))
 
 (* The row of a caret; 0 when the query is empty. *)
-fn caret_row(rows: !VisualRows, caret: int):<1> RowCount = let
+fn caret_row(rows: !VisualRows, caret: Nat):<1> RowCount = let
     val @{found = _, at = at} = visual_rows_find(rows, caret)
 in
     at
@@ -51,6 +51,9 @@ in
     count
 end
 
+(* Where a caret stands in its row's column. *)
+typedef CaretX = [x:int | x >= COLX_MIN] int(x)
+
 (* The x of a caret in the row: a caret before the row reads as its start. *)
 fn caret_x(
     f: !Font,
@@ -60,7 +63,7 @@ fn caret_x(
     left: PxNat,
     caret: Nat,
     scratch: &Buf >> _
-):<1> [x:int | x >= COLX_MIN] int(x) = let
+):<1> CaretX = let
     val at = max(0, caret - row.start)
     val hit = visual_plan_query(f, rows, index, left, QueryCaret(at), scratch)
 in
@@ -133,6 +136,9 @@ in
     ))
 end
 
+(* A row, or ~1 for none (the box without the focus has no caret). *)
+typedef RowOrNone = [r:int | ~1 <= r; r <= VISUAL_ROW_MAX_S] int(r)
+
 (* The rows from index on while room is left for a whole one; the caret is drawn in its row. *)
 fun draw_rows
     {i,c:nat | i <= c; c <= VISUAL_ROW_MAX_S}
@@ -146,7 +152,7 @@ fun draw_rows
     index: int(i),
     count: int(c),
     sel: LineSelection,
-    caret_at: int,
+    caret_at: RowOrNone,
     col: Column,
     room: int(m),
     y: int(y),
@@ -211,7 +217,7 @@ fn draw_text(
             caret_row(rows, sel.caret)
         else
             ~1
-    ): int
+    ): RowOrNone
     val room = max(0, g.queryHeight - 2 * QUERY_TEXT_TOP)
 in
     if count = 0 then (
@@ -274,7 +280,7 @@ fn offset_under(
     query: !Buf,
     rows: !VisualRows,
     index: RowCount,
-    x: int,
+    x: CaretX,
     scratch: &Buf >> _
 ):<1> Option_vt(Nat) = let
     val @(ok, row) = visual_rows_at(rows, index)
