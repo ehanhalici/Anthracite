@@ -4,6 +4,7 @@ staload "core_platform/input.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 
 fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind):<1> void
@@ -45,8 +46,8 @@ fun edit_line_paste{n:nat}(
 fun line_selection_end(b: !Buf):<> LineSelection
 (* The caret and the other end of the selection within the text (ui_line_edit_draw's cursor and
    mark): an offset beyond the text reads as its end. *)
-fun edit_line_caret(b: !Buf, sel: LineSelection):<> [c:nat] int(c)
-fun edit_line_mark(b: !Buf, sel: LineSelection):<> [m:nat] int(m)
+fun edit_line_caret(b: !Buf, sel: LineSelection):<> Sz
+fun edit_line_mark(b: !Buf, sel: LineSelection):<> Sz
 
 datatype TextItem =
       TextCut

@@ -37,27 +37,29 @@ typedef UiStep = [v:int | ~UI_STEP_MAX <= v; v <= UI_STEP_MAX] int(v)
 (* The free pixels a widget keeps between its edge and its text. *)
 typedef UiPad = natLte(40)
 
-#define UI_ICON_NONE 0
-#define UI_ICON_RIGHT_ARROW 1
-#define UI_ICON_DOWN_ARROW 2
-#define UI_ICON_LEFT_ARROW 3
-#define UI_ICON_UP_ARROW 4
-#define UI_ICON_CHECK 5
-#define UI_ICON_CHECK_EMPTY 6
-#define UI_ICON_CLOSE 7
-#define UI_ICON_FOLDER 8
-#define UI_ICON_FILE 9
-#define UI_ICON_SEARCH 10
-#define UI_ICON_SETTINGS 11
-#define UI_ICON_PLUS 12
-#define UI_ICON_SPLIT 13
-#define UI_ICON_SIDEBAR 14
-#define UI_ICON_EDIT 15
-#define UI_ICON_EYE 16
-#define UI_ICON_CHEVRON_RIGHT 17
-#define UI_ICON_NEW_FOLDER 18
-#define UI_ICON_SORT 19
-#define UI_ICON_TICK 20
+(* The icons; UI_ICON_NONE draws nothing. *)
+datatype UiIcon =
+    | UI_ICON_NONE
+    | UI_ICON_RIGHT_ARROW
+    | UI_ICON_DOWN_ARROW
+    | UI_ICON_LEFT_ARROW
+    | UI_ICON_UP_ARROW
+    | UI_ICON_CHECK
+    | UI_ICON_CHECK_EMPTY
+    | UI_ICON_CLOSE
+    | UI_ICON_FOLDER
+    | UI_ICON_FILE
+    | UI_ICON_SEARCH
+    | UI_ICON_SETTINGS
+    | UI_ICON_PLUS
+    | UI_ICON_SPLIT
+    | UI_ICON_SIDEBAR
+    | UI_ICON_EDIT
+    | UI_ICON_EYE
+    | UI_ICON_CHEVRON_RIGHT
+    | UI_ICON_NEW_FOLDER
+    | UI_ICON_SORT
+    | UI_ICON_TICK
 
 (* Two-state visual flags and orientation (Toggle lives in flag.sats). *)
 datatype Axis =
@@ -97,10 +99,11 @@ fun ui_draw_border
     th: [t:pos | t <= 2] int(t),
     col: uint
 ):<1> void
-fun ui_draw_shadow(r: !Rend, x: int, y: UiIn, w: int, h: int, rad: UiPad):<1> void
-fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void
+(* The box may be as tall as a view (a name tip of many lines), so its height is a window distance. *)
+fun ui_draw_shadow(r: !Rend, x: UiIn, y: UiIn, w: UiLen, h: WindowY, rad: UiPad):<1> void
+fun ui_draw_icon(f: !Font, r: !Rend, icon: UiIcon, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void
 
-fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis):<1> void
+fun ui_divider(r: !Rend, x: UiIn, y: UiIn, len: int, is_vert: Axis):<1> void
 fun ui_badge(f: !Font, r: !Rend, x: UiX, y: UiY, s: string, bg_col: uint, text_col: uint):<1> void
 fun ui_button(
     f: !Font,
@@ -137,9 +140,12 @@ fun ui_expander(
    start goes from 0 (scroll 0) to the track's end (the last page): it is never past the track. *)
 typedef ThumbOff(h:int) = [o:nat | o == 0 || o <= h] int(o)
 
+(* A thumb is longer than its track only at the minimum; one with nothing to scroll is its track. *)
+typedef ThumbLen(h:int) = [l:int | ~2147483647 <= l; l == 18 || l <= h] int(l)
+
 typedef ScrollThumb(h:int) = @{
     off = ThumbOff(h),
-    len = [l:int | ~2147483647 <= l; l <= 2147483647] int(l)
+    len = ThumbLen(h)
 }
 
 stadef SCROLL_SHOWS(t:int,v:int) =
@@ -153,8 +159,8 @@ fun scroll_thumb{h:int | ~2147483647 <= h; h <= 2147483647}{t,v:int | SCROLL_SHO
     scroll: DocYD
 ):<> ScrollThumb(h)
 (* The scroll that puts the thumb's start at pixels down the track (kept on the track). *)
-fun scroll_at_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
-    track: int,
+fun scroll_at_thumb{h:int | ~2147483647 <= h; h <= 2147483647}{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int(h),
     total: llint(t),
     vis: llint(v),
     at: DocYD
@@ -167,7 +173,7 @@ fun ui_scroll_bar(
     h: UiLen,
     is_vert: Axis,
     total_len: DocYD,
-    visible_len: int,
+    visible_len: UiLen,
     scroll_pos: DocYD,
     is_hover: Toggle,
     is_dragging: Toggle
@@ -180,12 +186,12 @@ fun ui_line_edit_draw(
     w: UiLen,
     h: UiLen,
     b: !Buf,
-    cursor: int,
-    mark: int,
+    cursor: Sz,
+    mark: Sz,
     is_focused: Toggle,
     placeholder: string
 ):<1> void
-fun ui_pane_begin(r: !Rend, x: int, y: UiIn, w: int, h: int, bg_col: uint):<1> void
+fun ui_pane_begin(r: !Rend, x: UiIn, y: UiIn, w: UiLen, h: UiLen, bg_col: uint):<1> void
 fun ui_pane_draw_header(
     f: !Font,
     r: !Rend,
@@ -210,7 +216,7 @@ fun ui_menu_bar_button(
 fun ui_icon_button(
     f: !Font,
     r: !Rend,
-    icon: int,
+    icon: UiIcon,
     text: string,
     x: Px,
     y: Px,
@@ -222,13 +228,17 @@ fun ui_icon_button(
 fun ui_icon_only_button(
     f: !Font,
     r: !Rend,
-    icon: int,
+    icon: UiIcon,
     x: UiX,
     y: UiY,
     sz: PxNat,
     is_active: Toggle,
     is_hover: Toggle
 ):<1> void
+
+(* The half under the pointer: 0 the left one, 1 the right one, ~1 none. *)
+typedef SegmentHover = [i:int | ~1 <= i; i <= 1] int(i)
+
 fun ui_segmented_pair(
     f: !Font,
     r: !Rend,
@@ -239,7 +249,7 @@ fun ui_segmented_pair(
     left_lbl: string,
     right_lbl: string,
     right_active: Toggle,
-    hover_idx: int
+    hover_idx: SegmentHover
 ):<1> void
 (* The search box without its text: the frame, and the magnifier centered in the top icon_h
    pixels (the first row of a box of several). *)
@@ -266,7 +276,7 @@ fun ui_cell(
     depth: TreeDepth,
     is_expandable: Toggle,
     is_expanded: Toggle,
-    icon: int,
+    icon: UiIcon,
     label: string,
     value_text: string,
     is_selected: Toggle,
@@ -288,7 +298,7 @@ fun ui_code_slice(
     y: Px,
     w: PxNat,
     h: PxNat,
-    line_num: int,
+    line_num: intGte(1),
     code_text: string,
     is_active: Toggle,
     has_bp: Toggle,

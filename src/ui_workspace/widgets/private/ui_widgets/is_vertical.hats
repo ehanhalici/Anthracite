@@ -21,8 +21,16 @@ macdef LOADING_TRACK_Y_OFFSET = 54
 macdef LOADING_STATUS_Y_OFFSET = 76
 
 (* A rectangle placed at an offset (dx, dy) from the origin (x, y) of the thing it is part of. *)
-fn rect_at(r: !Rend, x: UiIn, y: UiIn, dx: UiStep, dy: UiStep, w: int, h: int, col: uint):<1> void =
-    rend_rect(r, x + dx, y + dy, w, h, col)
+fn rect_at(
+    r: !Rend,
+    x: UiIn,
+    y: UiIn,
+    dx: UiStep,
+    dy: UiStep,
+    w: UiLen,
+    h: UiLen,
+    col: uint
+):<1> void = rend_rect(r, x + dx, y + dy, w, h, col)
 
 (* Where a part of the given size starts so that it is centered in room pixels from at: the part
    starts at most half the room on. *)
@@ -446,48 +454,52 @@ in
 end
 
 implement ui_draw_icon(f, r, icon, x, y, sz, col) =
-    if ieq(icon, UI_ICON_RIGHT_ARROW) then
-        draw_arrow_right(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_DOWN_ARROW) then
-        draw_arrow_down(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_LEFT_ARROW) then
-        draw_arrow_left(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_UP_ARROW) then
-        draw_arrow_up(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_CHECK) then
-        draw_check(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_CHECK_EMPTY) then
-        ui_draw_border(r, x, y, sz, sz, 1, col)
-    else if ieq(icon, UI_ICON_CLOSE) then
-        draw_close_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_FOLDER) then
-        draw_folder_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_FILE) then
-        draw_file_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_SEARCH) then
-        draw_search_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_SETTINGS) then
-        draw_settings_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_PLUS) then
-        draw_plus_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_SPLIT) then
-        draw_split_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_SIDEBAR) then
-        draw_sidebar_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_EDIT) then
-        draw_edit_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_EYE) then
-        draw_eye_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_CHEVRON_RIGHT) then
-        draw_chevron_thin_r(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_NEW_FOLDER) then
-        draw_new_folder_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_SORT) then
-        draw_sort_icon(r, x, y, sz, col)
-    else if ieq(icon, UI_ICON_TICK) then
-        draw_tick_icon(r, x, y, sz, col)
-    else
-        ()
+    case+ icon of
+    | UI_ICON_NONE() => ()
+    | UI_ICON_RIGHT_ARROW() => draw_arrow_right(r, x, y, sz, col)
+    | UI_ICON_DOWN_ARROW() => draw_arrow_down(r, x, y, sz, col)
+    | UI_ICON_LEFT_ARROW() => draw_arrow_left(r, x, y, sz, col)
+    | UI_ICON_UP_ARROW() => draw_arrow_up(r, x, y, sz, col)
+    | UI_ICON_CHECK() => draw_check(r, x, y, sz, col)
+    | UI_ICON_CHECK_EMPTY() => ui_draw_border(r, x, y, sz, sz, 1, col)
+    | UI_ICON_CLOSE() => draw_close_icon(r, x, y, sz, col)
+    | UI_ICON_FOLDER() => draw_folder_icon(r, x, y, sz, col)
+    | UI_ICON_FILE() => draw_file_icon(r, x, y, sz, col)
+    | UI_ICON_SEARCH() => draw_search_icon(r, x, y, sz, col)
+    | UI_ICON_SETTINGS() => draw_settings_icon(r, x, y, sz, col)
+    | UI_ICON_PLUS() => draw_plus_icon(r, x, y, sz, col)
+    | UI_ICON_SPLIT() => draw_split_icon(r, x, y, sz, col)
+    | UI_ICON_SIDEBAR() => draw_sidebar_icon(r, x, y, sz, col)
+    | UI_ICON_EDIT() => draw_edit_icon(r, x, y, sz, col)
+    | UI_ICON_EYE() => draw_eye_icon(r, x, y, sz, col)
+    | UI_ICON_CHEVRON_RIGHT() => draw_chevron_thin_r(r, x, y, sz, col)
+    | UI_ICON_NEW_FOLDER() => draw_new_folder_icon(r, x, y, sz, col)
+    | UI_ICON_SORT() => draw_sort_icon(r, x, y, sz, col)
+    | UI_ICON_TICK() => draw_tick_icon(r, x, y, sz, col)
+
+fn icon_is_shown(icon: UiIcon):<> bool =
+    case+ icon of
+    | UI_ICON_NONE() => false
+    | UI_ICON_RIGHT_ARROW() => true
+    | UI_ICON_DOWN_ARROW() => true
+    | UI_ICON_LEFT_ARROW() => true
+    | UI_ICON_UP_ARROW() => true
+    | UI_ICON_CHECK() => true
+    | UI_ICON_CHECK_EMPTY() => true
+    | UI_ICON_CLOSE() => true
+    | UI_ICON_FOLDER() => true
+    | UI_ICON_FILE() => true
+    | UI_ICON_SEARCH() => true
+    | UI_ICON_SETTINGS() => true
+    | UI_ICON_PLUS() => true
+    | UI_ICON_SPLIT() => true
+    | UI_ICON_SIDEBAR() => true
+    | UI_ICON_EDIT() => true
+    | UI_ICON_EYE() => true
+    | UI_ICON_CHEVRON_RIGHT() => true
+    | UI_ICON_NEW_FOLDER() => true
+    | UI_ICON_SORT() => true
+    | UI_ICON_TICK() => true
 
 implement ui_divider(r, x, y, len, is_vert) =
     if is_vertical(is_vert) then

@@ -63,7 +63,7 @@ fun draw_explorer_button(
     r: !Rend,
     s: &App_record,
     i: natLte(2),
-    icon: int,
+    icon: UiIcon,
     active: bool
 ): void =
     ui_icon_only_button(

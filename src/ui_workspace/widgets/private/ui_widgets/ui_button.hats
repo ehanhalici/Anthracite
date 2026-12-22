@@ -55,7 +55,7 @@ fn scroll_thumb_draw_v(
     y: UiY,
     w: UiLen,
     thumb_off: ThumbOff(UI_PX_MAX),
-    thumb_len: int,
+    thumb_len: ThumbLen(UI_PX_MAX),
     thumb_col: uint,
     wide: Toggle
 ):<1> void = let
@@ -67,12 +67,12 @@ in
 end
 
 (* The thumb's length on a track: vis of total of it. *)
-fn thumb_length{t,v:int | SCROLL_SHOWS(t,v)}(
-    track: int,
+fn thumb_length{h:int | ~2147483647 <= h; h <= 2147483647}{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int(h),
     total: llint(t),
     vis: llint(v)
-):<> [l:int | 18 <= l; l <= I32_MAX] int(l) = let
-    val room = llint_of_any_int(track)
+):<> [l:int | 18 <= l; l == 18 || l <= h] int(l) = let
+    val room = llint_of_int(track)
 in
     if room > 0LL then
         max(18, int_of_llint(docpx_scaled(room, vis, total)))
@@ -114,8 +114,8 @@ in
         @{off = 0, len = len}
 end
 
-implement scroll_at_thumb{t,v}(track, total, vis, at) = let
-    val free = llint_of_any_int(track) - llint_of_int(thumb_length(track, total, vis))
+implement scroll_at_thumb{h}{t,v}(track, total, vis, at) = let
+    val free = llint_of_int(track) - llint_of_int(thumb_length(track, total, vis))
     val most = total - vis
 in
     (* clamp: a drag above or below the track keeps the thumb on the track *)
@@ -142,7 +142,7 @@ implement ui_scroll_bar(
     is_dragging
 ) = let
     val active = is_on(is_hover) orelse is_on(is_dragging)
-    val vis = llint_of_any_int(visible_len)
+    val vis = llint_of_int(visible_len)
     val () =
         if active then
             rend_rrect(r, x, y, w, h, 3, col_press_overlay())
@@ -182,9 +182,9 @@ fn line_edit_selection(
     h: UiLen,
     pad_l: UiPad,
     b: !Buf,
-    cursor: int,
-    mark: int,
-    n: int
+    cursor: Sz,
+    mark: Sz,
+    n: Sz
 ):<1> void = let
     val sel_st = min(cursor, mark)
     val sel_en = max(cursor, mark)
@@ -200,7 +200,7 @@ in
 end
 
 (* How far the caret is from the start of the text, in pixels. *)
-fn line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int):<1> PxNat = let
+fn line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: Sz, n: Sz):<1> PxNat = let
     val cur_clamped = min(cursor, n)
 in
     if igt(cur_clamped, 0) then
@@ -226,8 +226,8 @@ fn line_edit_draw_box(
     h: UiLen,
     pad_l: UiPad,
     b: !Buf,
-    cursor: int,
-    mark: int,
+    cursor: Sz,
+    mark: Sz,
     is_focused: Toggle,
     placeholder: string
 ):<1> void = let
@@ -380,11 +380,11 @@ implement ui_icon_button(f, r, icon, text, x, y, w, h, is_active, is_hover) = le
     val icon_col = look_color(look, col_accent_hi(), col_heading(), col_muted())
     val text_col = look_color(look, col_white(), col_heading(), col_text())
     val () =
-        if igt(icon, 0) then
+        if icon_is_shown(icon) then
             ui_draw_icon(f, r, icon, x + 8, centered_at(y, h, 12), 12, icon_col)
         else
             ()
-    val pl = (if igt(icon, 0) then 26 else 8): UiPad
+    val pl = (if icon_is_shown(icon) then 26 else 8): UiPad
 in
     ui_draw_fitted_text(f, r, x, y, w, h, pl, 8, Off, text, text_col)
 end

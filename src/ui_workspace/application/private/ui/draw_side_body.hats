@@ -262,7 +262,7 @@ fun draw_strip_arrow(
     r: !Rend,
     s: &App_record,
     x: TabRight,
-    icon: int,
+    icon: UiIcon,
     live: Toggle
 ): void = let
     val th = s.tb_h

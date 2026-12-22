@@ -85,7 +85,7 @@ fn ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
     f: !Font,
     r: !Rend,
     cx: int(x),
-    ty: int,
+    ty: UiIn,
     cw: int(cw),
     centered: Toggle,
     p: ptr,
@@ -268,7 +268,7 @@ implement ui_cell(
         else
             ()
     val icon_at = indent + CELL_EXPANDER_WIDTH
-    val has_icon = igt(icon, 0)
+    val has_icon = icon_is_shown(icon)
     val () =
         if has_icon then
             ui_draw_icon(
@@ -376,7 +376,7 @@ end
 macdef CODE_GUTTER_WIDTH = 44
 macdef CODE_BP_DOT_SIZE = 8
 
-fn format_line_num(n: int, b: &Buf >> Buf):<1> void = let
+fn format_line_num(n: intGte(1), b: &Buf >> Buf):<1> void = let
     val () = buffer_clear(b)
     val s0 =
         if ilt(n, 10) then
@@ -388,7 +388,7 @@ fn format_line_num(n: int, b: &Buf >> Buf):<1> void = let
         else
             ""
     val () = buffer_append_string(b, s0)
-    val () = buffer_append_integer(b, if igt(n, 0) then n else 0)
+    val () = buffer_append_integer(b, n)
 in
 end
 
@@ -401,7 +401,14 @@ fn code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle):<1> voi
     end else
         ()
 
-fn code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int):<1> void = let
+fn code_draw_line_num(
+    f: !Font,
+    r: !Rend,
+    x: Px,
+    y: Px,
+    h: PxNat,
+    line_num: intGte(1)
+):<1> void = let
     var num_b = buf_make(CODE_DRAW_LINE_NUM_NUM_B_INITIAL_BYTES)
     val () = format_line_num(line_num, num_b)
     val num_len = buf_len(num_b)
