@@ -296,9 +296,10 @@ fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): Effected =
     | WriteNoteBase() => write_base(pf | path, b)
 
 (* The tree copy of the file tree's duplicate (as it was in ui_tree): a directory is made,
-   then each entry ("." and ".." skipped) is copied, a subdirectory (by its kind, or by a stat
-   of it) with its tree; the copy stops, failed, at the first entry that fails. At most 16
-   levels and COPY_TREE_ENTRIES entries per directory: one more is refused, never passed over. *)
+   then each entry ("." and ".." skipped) is copied, a subdirectory with its tree. A symbolic link
+   is neither followed nor made again: it is logged and passed over. The copy ends, failed, at the
+   first other entry that fails, and what it made is then removed (copy_undone). At most 16 levels
+   and COPY_TREE_ENTRIES entries per directory: one more is refused, never passed over. *)
 macdef COPY_TREE_DEPTH = 16
 macdef COPY_TREE_ENTRIES = 65536
 
@@ -337,78 +338,74 @@ fun copy_stack_close{s:nat} .<s>. (st: CopyStack(s)): void =
             copy_stack_close(rest)
         end
 
-(* The stack with one more directory open, or why it could not be opened (the stack below is
-   closed then: the copy ends). *)
+(* The stack with one more directory open, or why there is none (the stack below is closed then:
+   the copy ends). CopyNotMade: this copy made nothing at the destination, so what may be there is
+   not its own. CopyMadeOnly: the destination is made, and the source could not be listed. *)
 datavtype CopyOpen(int) =
     | {s:nat} CopyOpened(s) of (CopyStack(s))
-    | {s:nat} CopyNotOpened(s) of (IngressError)
+    | {s:nat} CopyNotMade(s) of (IngressError)
+    | {s:nat} CopyMadeOnly(s) of (IngressError)
 
-fun copy_not_opened{s:nat}(
-    e: IngressError,
-    src: Buf,
-    dst: Buf,
-    below: CopyStack(s)
-): CopyOpen(s + 1) = let
+fun copy_open_end{s:nat}(src: Buf, dst: Buf, below: CopyStack(s)): void = let
     val () = buf_free(src)
     val () = buf_free(dst)
-    val () = copy_stack_close(below)
 in
-    CopyNotOpened(e)
+    copy_stack_close(below)
 end
 
 (* A directory at depth levels left: made at dst, opened at src. *)
 fun copy_open{s:nat}(depth: Nat, src: Buf, dst: Buf, below: CopyStack(s)): CopyOpen(s + 1) =
-    if depth <= 0 then
-        copy_not_opened(IngressTooLarge(), src, dst, below)
-    else
+    if depth <= 0 then let
+        val () = copy_open_end(src, dst, below)
+    in
+        CopyNotMade(IngressTooLarge())
+    end else
         case+ make_dir(buf_cstr(dst)) of
-        | ~EffectFailed(e) => copy_not_opened(e, src, dst, below)
+        | ~EffectFailed(e) => let
+                val () = copy_open_end(src, dst, below)
+            in
+                CopyNotMade(e)
+            end
         | ~EffectDone() => let
                 val dp = dir_open(buf_cstr(src))
             in
-                if dp = the_null_ptr then
-                    copy_not_opened(IngressIoFailed(), src, dst, below)
-                else
+                if dp = the_null_ptr then let
+                    val () = copy_open_end(src, dst, below)
+                in
+                    CopyMadeOnly(IngressIoFailed())
+                end else
                     CopyOpened(CopyStackCons(dp, src, dst, depth, COPY_TREE_ENTRIES, below))
             end
 
-(* Whether the listing itself told that an entry is a directory. *)
+(* Whether the listing itself told that an entry is a directory (a link never is one there). *)
 datatype ToldKind =
     | ToldDir
     | NotTold
 
-fun is_subdir(path: string, told: ToldKind): bool =
-    path_is_dir(path)
-        orelse (
-            case+ told of
-            | ToldDir() => true
-            | NotTold() => false
-        )
-
-(* A copy past one of its bounds: logged, and the copy fails. *)
-fun copy_refused{s:nat}(st: CopyStack(s)): Effected = let
-    val () = println!(
-        "event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied"
-    )
+(* The copy ends, failed; copy_tree logs why and removes what was made. *)
+fun copy_ended{s:nat}(e: IngressError, st: CopyStack(s)): Effected = let
     val () = copy_stack_close(st)
 in
-    EffectFailed(IngressTooLarge())
+    EffectFailed(e)
 end
+
+fun copy_link_skipped(path: string): void =
+    println!("event=ingress kind=copy_tree status=skipped reason=symbolic_link path=", path)
 
 (* One entry of the innermost directory per step; the budget bounds the steps of one copy. The steps
    are one loop (fnx): a directory of any size is copied in the same stack. *)
-fnx copy_steps{b,s:nat} .<b,3>. (budget: Budget(b), st: CopyStack(s)): Effected =
+fnx copy_steps{b,s:nat} .<b,5>. (budget: Budget(b), st: CopyStack(s)): Effected =
     case+ st of
     | ~CopyStackNil() => EffectDone()
     | CopyStackCons(_, _, _, _, _, _) => (
             case+ budget_check(budget) of
-            | BudgetExhausted() => copy_refused(st)
+            | BudgetExhausted() => copy_ended(IngressTooLarge(), st)
             | BudgetLeft() => copy_entry(budget, st)
         )
 
 (* The next entry of the innermost directory, with a step left: the end of the directory, or an
    entry. *)
-and copy_entry{b,s:pos} .<b,2>. (budget: Budget(b), here: CopyStack(s)): Effected = let
+and copy_entry{b,s:pos} .<b,4>. (budget: Budget(b), here: CopyStack(s)): Effected = let
     val+ CopyStackCons(dp, _, _, _, _, _) = here
     val room = bufn_make(DIR_NAME_BYTES)
     val entry = dir_next_entry(dp, room, DIR_NAME_BYTES)
@@ -430,7 +427,7 @@ in
 end
 
 (* An entry of the innermost directory, when the directory may still have one. *)
-and copy_met{b,s:pos} .<b,1>. (
+and copy_met{b,s:pos} .<b,3>. (
     budget: Budget(b),
     name: Buf,
     told: ToldKind,
@@ -448,13 +445,13 @@ in
         prval () = fold@(here)
         val () = buf_free(name)
     in
-        copy_refused(here)
+        copy_ended(IngressTooLarge(), here)
     end
 end
 
-(* The entry name of the innermost directory: a dot entry is passed over, a file copied, a
-   subdirectory (told so by the listing, or by a stat) opened below it. *)
-and copy_named{b,s:pos} .<b,0>. (
+(* The entry name of the innermost directory: a dot entry is passed over, a subdirectory opened
+   below it, anything else copied as a file. *)
+and copy_named{b,s:pos} .<b,2>. (
     budget: Budget(b),
     name: Buf,
     told: ToldKind,
@@ -475,32 +472,61 @@ in
         val c_dst = path_join(dst, name)
         val () = buf_free(name)
     in
-        if is_subdir(buf_cstr(c_src), told) then (
-            case+ copy_open(below, c_src, c_dst, here) of
-            | ~CopyOpened(st2) => copy_steps(budget_spend(budget), st2)
-            | ~CopyNotOpened(e) => EffectFailed(e)
-        ) else let
-            val r = copy_file(buf_cstr(c_src), buf_cstr(c_dst))
-            val () = buf_free(c_src)
-            val () = buf_free(c_dst)
-        in
-            case+ r of
-            | ~EffectDone() => copy_steps(budget_spend(budget), here)
-            | ~EffectFailed(e) => let
-                    val () = copy_stack_close(here)
-                in
-                    EffectFailed(e)
-                end
-        end
+        case+ told of
+        | ToldDir() => copy_below(budget, below, c_src, c_dst, here)
+        | NotTold() => (
+                case+ copy_file(buf_cstr(c_src), buf_cstr(c_dst)) of
+                | ~EffectDone() => let
+                        val () = buf_free(c_src)
+                        val () = buf_free(c_dst)
+                    in
+                        copy_steps(budget_spend(budget), here)
+                    end
+                | ~EffectFailed(e) => copy_not_file(budget, e, below, c_src, c_dst, here)
+            )
     end
 end
 
-macdef COPY_TREE_BUDGET = 16777216
+(* An entry that was not copied as a file (copy_file takes a regular file alone, so only here, not
+   once per file, is asked what the entry is): a link is passed over, a directory the listing did
+   not tell of is opened, and anything else ends the copy. *)
+and copy_not_file{b,s:pos} .<b,1>. (
+    budget: Budget(b),
+    e: IngressError,
+    below: Nat,
+    src: Buf,
+    dst: Buf,
+    here: CopyStack(s)
+): Effected =
+    if path_is_link(buf_cstr(src)) then let
+        val () = copy_link_skipped(buf_cstr(src))
+        val () = buf_free(src)
+        val () = buf_free(dst)
+    in
+        copy_steps(budget_spend(budget), here)
+    end else if path_is_dir(buf_cstr(src)) then
+        copy_below(budget, below, src, dst, here)
+    else let
+        val () = buf_free(src)
+        val () = buf_free(dst)
+    in
+        copy_ended(e, here)
+    end
 
-fun copy_tree(depth: Nat, src: !Buf, dst: !Buf): Effected =
-    case+ copy_open(depth, need_path_of(src), need_path_of(dst), CopyStackNil()) of
-    | ~CopyOpened(st) => copy_steps(budget_make(COPY_TREE_BUDGET), st)
-    | ~CopyNotOpened(e) => EffectFailed(e)
+(* The subdirectory at src, opened below the innermost directory. *)
+and copy_below{b,s:pos} .<b,0>. (
+    budget: Budget(b),
+    depth: Nat,
+    src: Buf,
+    dst: Buf,
+    here: CopyStack(s)
+): Effected =
+    case+ copy_open(depth, src, dst, here) of
+    | ~CopyOpened(st) => copy_steps(budget_spend(budget), st)
+    | ~CopyNotMade(e) => EffectFailed(e)
+    | ~CopyMadeOnly(e) => EffectFailed(e)
+
+macdef COPY_TREE_BUDGET = 16777216
 
 (* ---- A directory removed with everything below it ----------------------------------
 
@@ -656,6 +682,36 @@ in
     end else
         remove_steps(budget_make(REMOVE_TREE_BUDGET), RemoveStackCons(dp, path, RemoveStackNil()))
 end
+
+(* ---- The copy of a directory, whole or not at all ---------------------------------- *)
+
+(* A copy that failed after it made its root at dst: the root is removed with everything below it,
+   and the one line of the failure tells whether anything stays. A root that is a link by now is
+   another program's: it is not entered. *)
+fun copy_undone(dst: !Buf, e: IngressError): Effected = let
+    val gone =
+        if path_is_link(buf_cstr(dst)) then
+            false
+        else
+            effect_took(remove_tree(dst))
+    val () = ingress_reject("copy_tree", e, if gone then "not_copied" else "partial_copy_left")
+in
+    EffectFailed(e)
+end
+
+fun copy_tree(depth: Nat, src: !Buf, dst: !Buf): Effected =
+    case+ copy_open(depth, need_path_of(src), need_path_of(dst), CopyStackNil()) of
+    | ~CopyOpened(st) => (
+            case+ copy_steps(budget_make(COPY_TREE_BUDGET), st) of
+            | ~EffectDone() => EffectDone()
+            | ~EffectFailed(e) => copy_undone(dst, e)
+        )
+    | ~CopyNotMade(e) => let
+            val () = ingress_reject("copy_tree", e, "not_copied")
+        in
+            EffectFailed(e)
+        end
+    | ~CopyMadeOnly(e) => copy_undone(dst, e)
 
 fun run_op(pf: !Ingress | fop: FsOp): Effected =
     case+ fop of

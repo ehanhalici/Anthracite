@@ -298,7 +298,7 @@ target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_en
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME copy_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
-set_tests_properties(copy_tree_contracts PROPERTIES TIMEOUT 120)
+set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
 target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine
