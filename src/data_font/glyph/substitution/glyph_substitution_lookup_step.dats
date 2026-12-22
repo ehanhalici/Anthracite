@@ -9,7 +9,7 @@ fn present(kind: GlyphViewKind):<> bool =
 fn dispatch
     {nb,im:nat | im <= nb}
     {c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -23,7 +23,7 @@ fn dispatch
     output: &Buf >> Buf,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
@@ -44,7 +44,7 @@ fn dispatch
 fn selected
     {nb,im:nat | im <= nb}
     {c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -58,7 +58,7 @@ fn selected
     output: &Buf >> Buf,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     maximum: Nat,
     remaining: &WorkLeft >> WorkLeft

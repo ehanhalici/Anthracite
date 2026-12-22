@@ -4,7 +4,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fn stepped
     {nb:nat}
     {n,c,d,j:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm,tm:nat | gm <= nb; tm <= nb}
 (
     b: !BufN(nb),
@@ -17,7 +17,7 @@ fn stepped
     node: GlyphLinkId,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
@@ -44,12 +44,7 @@ fn stepped
             glyph_substitution_done(r.status, r.next, r.matched, @{node = ~1, first = 0, added = 0})
         end
 
-fn apply
-    {nb:nat}
-    {n,c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
-    {gm,tm:nat | gm <= nb; tm <= nb}
-(
+fn apply{nb:nat}{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; q <= d}{gm,tm:nat | gm <= nb; tm <= nb}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     t: !OtLigationTables(tm, n, n),
@@ -59,7 +54,7 @@ fn apply
     node: GlyphLinkId,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep = let

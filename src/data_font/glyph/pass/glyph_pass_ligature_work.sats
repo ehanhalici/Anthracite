@@ -34,7 +34,7 @@ typedef GlyphLigatureStep(n:int) = @{
     status = GlyphPassStatus
 }
 
-(* nodes and weights are BufN tables of c / d bytes holding q words each (4*q <= c, 4*q <= d); the
+(* nodes is a table of c bytes and weights a column of d component counts, each holding q entries (4*q <= c, q <= d); the
    node count is parsed once per match against q (1 <= k <= q) and every walk over them is then proven. *)
 fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -68,25 +68,25 @@ fun glyph_ligature_affinity{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     candidate: GlyphNode(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureAffinity
-fun glyph_ligature_weights{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
+fun glyph_ligature_weights{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
-    weights: !BufN(d)
+    weights: !arrayptr(GlyphComponents, d)
 ):<1> bool
-fun glyph_ligature_bind{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fun glyph_ligature_bind{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k)
 ):<1> bool
-fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphLigatureKind
@@ -94,7 +94,7 @@ fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
 fun glyph_ligature_step
     {nb:nat}
     {n,k,c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm,tm:nat | gm <= nb; tm <= nb}
 (
     b: !BufN(nb),
@@ -108,7 +108,7 @@ fun glyph_ligature_step
     node: GlyphNode(n),
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n)

@@ -36,12 +36,12 @@ fn weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: Nat):<1> GlyphCo
     end
 
 (* The entry of the step with left entries still to weigh is k - left. *)
-fun walk{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k}{gm:nat} .<l>. (
+fun walk{n,c,d,k,l:nat | 4 * k <= c; k <= d; l <= k}{gm:nat} .<l>. (
     left: int(l),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k)
 ):<1> bool =
     if left = 0 then
@@ -53,7 +53,7 @@ fun walk{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k}{gm:nat} .<l>. (
         | @{found = false, at = _} => false
         | @{found = true, at = at} => let
                 var core: GlyphCore = glyph_storage_core(s, at)
-                val () = bufn_set32(weights, i, weight(m, core, i))
+                val () = arrayptr_set_at<GlyphComponents>(weights, i2sz(i), weight(m, core, i))
             in
                 walk(left - 1, m, s, nodes, weights, count)
             end

@@ -10,7 +10,7 @@ staload "data_font/glyph/substitution/glyph_substitution_lookup_work.sats"
 fun illegal
     {nb,im:nat | im <= nb}
     {c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -20,7 +20,7 @@ fun illegal
     options: GlyphSubstitutionOptions,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =

@@ -4,7 +4,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 
 (* The sum of two counts, held at SZ_MAX. *)
 fun glyph_count_sum(a: Sz, b: Sz):<> Sz
-(* A component count read from a table of weights, held to 0 .. GLYPH_COMPONENT_LIMIT. *)
+(* A component number held to 0 .. GLYPH_COMPONENT_LIMIT. *)
 fun glyph_components_of{v:int}(v: int(v)):<> [r:nat |
     r <= GLYPH_COMPONENT_MAX;
     (v < 0 && r == 0)
@@ -92,11 +92,11 @@ datatype GlyphMergeKind =
       MergeLigature
     | MergeAssociation
 
-fun glyph_run_merge_counted{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fun glyph_run_merge_counted{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphMergeKind

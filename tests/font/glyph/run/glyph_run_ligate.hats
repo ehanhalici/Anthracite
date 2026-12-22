@@ -3,6 +3,7 @@
 #ifndef ANTHRACITE_TEST_GLYPH_RUN_LIGATE_HATS
 #define ANTHRACITE_TEST_GLYPH_RUN_LIGATE_HATS
 staload "mem.sats"
+#include "mem_array.hats"
 staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -10,11 +11,11 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
 (* The entry of the step with left entries still to weigh is k - left. *)
-fun ligate_weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
+fun ligate_weights{n,c,d,k,l:nat | 4 * k <= c; k <= d; l <= k} .<l>. (
     left: int(l),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
-    values: !BufN(d),
+    values: !arrayptr(GlyphComponents, d),
     count: int(k)
 ):<!wrt> bool =
     if left = 0 then
@@ -26,17 +27,18 @@ fun ligate_weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
         | @{found = false, at = _} => false
         | @{found = true, at = node} => let
                 val core = glyph_storage_core(s, node)
-                val () = bufn_set32(values, i, glyph_component_weight(core))
+                val () =
+                    arrayptr_set_at<GlyphComponents>(values, i2sz(i), glyph_component_weight(core))
             in
                 ligate_weights(left - 1, s, nodes, values, count)
             end
     end
 
-fn ligate_weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fn ligate_weighed{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    values: !BufN(d),
+    values: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphMetaOutcome =
@@ -52,9 +54,9 @@ fn glyph_run_merge{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphMetaOutcome = let
-    val values = bufn_make(4 * count)
+    val values = mem_array_make_elt<GlyphComponents>(i2sz(count), 0)
     val updated = ligate_weighed(s, meta, nodes, values, count, glyph)
-    val () = bufn_free(values)
+    val () = mem_array_free<GlyphComponents>(values, i2sz(count))
 in
     updated
 end

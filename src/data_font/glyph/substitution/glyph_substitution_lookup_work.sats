@@ -46,7 +46,7 @@ fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
 fun glyph_substitution_ligature
     {nb,im:nat | im <= nb}
     {c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -57,7 +57,7 @@ fun glyph_substitution_ligature
     node: GlyphLinkId,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
@@ -100,7 +100,7 @@ fun glyph_substitution_context_closed{nb,im,n:nat | im <= nb}(
 fun glyph_substitution_step
     {nb,im,n:nat | im <= nb}
     {c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm:nat | gm <= nb}
 (
     b: !BufN(nb),
@@ -115,7 +115,7 @@ fun glyph_substitution_step
     output: &Buf >> Buf,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     maximum: Nat,
     remaining: &WorkLeft >> WorkLeft

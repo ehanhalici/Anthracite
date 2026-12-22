@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
+#include "mem_array.hats"
 
 fn make(
     window: GlyphContextWindow,
@@ -11,7 +12,7 @@ fn make(
     val slots = c.input
     val glyphs = bufn_make(4 * slots)
     and nodes = bufn_make(4 * slots)
-    and weights = bufn_make(4 * slots)
+    and weights = mem_array_make_elt<GlyphComponents>(i2sz(slots), 0)
 in
     GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, slots, c.rows)
 end
@@ -49,7 +50,7 @@ implement glyph_substitution_workspace_dispose(w) = let
     and () = bufn_free(glyphs)
     and () = bufn_free(nodes)
 in
-    bufn_free(weights)
+    mem_array_free<GlyphComponents>(weights, i2sz(slots))
 end
 
 (* Every scratch row is rewritten before it is read (frames on push, ligature tables per match); the context

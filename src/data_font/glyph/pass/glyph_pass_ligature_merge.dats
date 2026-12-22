@@ -29,11 +29,11 @@ fn single{n,c:nat | 4 <= c}(
             @{status = GlyphPassApplied(), meta = meta}
         end
 
-fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fn merged{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphMergeKind
@@ -45,11 +45,11 @@ fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
         | ~MetaUpdated(updated) => @{status = GlyphPassApplied(), meta = updated}
         | ~MetaRejected() => @{status = GlyphPassReference(), meta = meta}
 
-fn compound{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fn compound{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphLigatureMerge =

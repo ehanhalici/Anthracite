@@ -57,12 +57,12 @@ end
 
 (* The node table was proven live and ordered by glyph_run_selection; an id outside the run is still reported (false).
    The entry of the step with remaining entries still to merge is k - remaining (the owner, entry 0, is merged into). *)
-fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
+fun merge{n,c,d,k,r:nat | 4 * k <= c; k <= d; r + 1 <= k} .<r>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     owner: Nat,
     summary: MergeSummary
 ):<1> @(bool, MergeSummary) =
@@ -106,7 +106,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
                                 core.cluster,
                         components = glyph_components_sum(
                             summary.components,
-                            glyph_components_of(bufn_get32(weights, count - remaining))
+                            arrayptr_get_at<GlyphComponents>(weights, i2sz(count - remaining))
                         ),
                         tail = tail,
                         ignorable = summary.ignorable andalso core.ignorable
@@ -185,11 +185,11 @@ in
         })
 end
 
-fn finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
+fn finish{n,c,d,k:nat | 4 * k <= c; k <= d; 1 <= k}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphMergeKind,
@@ -207,7 +207,7 @@ fn finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
             start = old.sourceStart,
             limit = old.sourceEnd,
             cluster = old.cluster,
-            components = glyph_components_of(bufn_get32(weights, 0)),
+            components = arrayptr_get_at<GlyphComponents>(weights, i2sz(0)),
             tail = meta.tail,
             ignorable = old.ignorable
         }

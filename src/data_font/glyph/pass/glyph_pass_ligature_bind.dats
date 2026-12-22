@@ -52,12 +52,12 @@ in
 end
 
 (* The table entry of the step with e entries still to meet is k - e (the owner, entry 0, is bound first). *)
-fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
+fun walk{n,c,d,k,r,e:nat | 4 * k <= c; k <= d; e <= k} .<r>. (
     left: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     owner: Nat,
     node: GlyphLink(n),
@@ -86,7 +86,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
                 links.next,
                 entries - 1,
                 glyph_components_sum(offset, weight),
-                glyph_components_of(bufn_get32(weights, count - entries))
+                arrayptr_get_at<GlyphComponents>(weights, i2sz(count - entries))
             )
         else let
             val () = bound(s, meta, node, owner, offset, weight)
@@ -109,7 +109,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
 
 implement glyph_ligature_bind(s, meta, nodes, weights, count) = let
     val first = bufn_get32(nodes, 0)
-    and weight = glyph_components_of(bufn_get32(weights, 0))
+    and weight = arrayptr_get_at<GlyphComponents>(weights, i2sz(0))
 in
     case+ glyph_storage_node(s, first) of
     | @{found = false, at = _} => false

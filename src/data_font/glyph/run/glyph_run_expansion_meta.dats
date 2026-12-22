@@ -8,8 +8,8 @@ staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-(* clamp: the weights are component counts written by glyph_run_selection, 0 .. GLYPH_COMPONENT_LIMIT; a
-   value outside counts as the nearest end *)
+(* clamp: a mark's component inside a ligature is a sum of component counts, one less than which may
+   pass either end of 0 .. GLYPH_COMPONENT_LIMIT; it counts as the nearest end *)
 implement glyph_components_of(v) =
     if v < 0 then
         0

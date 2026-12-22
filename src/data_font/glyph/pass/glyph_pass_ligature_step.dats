@@ -31,12 +31,12 @@ fn finished{n:nat}(
     | GlyphPassReference() => rejected{n}(next, GlyphPassReference())
     | GlyphPassCapacity() => rejected{n}(next, GlyphPassCapacity())
 
-fn weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
+fn weighed{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphLigatureKind,
@@ -52,12 +52,12 @@ fn weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
         finished{n}(result, last, next)
     end
 
-fn applied{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
+fn applied{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     next: GlyphLink(n),
@@ -72,12 +72,12 @@ in
     | LigatureMarks() => weighed(m, s, meta, nodes, weights, count, glyph, kind, next, last)
 end
 
-fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
+fn merged{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     count: int(k),
     glyph: natLte(65535),
     next: GlyphLink(n)
@@ -103,12 +103,12 @@ fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
 
 (* The matched component count is a uint16 of the font: it is checked once against the q slots of
    both tables (1 <= count <= q); a count outside them is a rejected node set, as before. *)
-fn merge{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}{gm:nat}(
+fn merge{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; q <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta >> _,
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     count: natLte(65535),
     glyph: natLte(65535),
@@ -127,7 +127,7 @@ end
 fn queried
     {nb:nat}
     {n,k,c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm,tm:nat | gm <= nb; tm <= nb}
 (
     b: !BufN(nb),
@@ -138,7 +138,7 @@ fn queried
     input: GlyphLigatureInput(c),
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     next: GlyphLink(n),
     remaining: &WorkLeft >> WorkLeft
@@ -169,7 +169,7 @@ fn queried
 fn prepared
     {nb:nat}
     {n,k,c,d:nat}
-    {q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
     {gm,tm:nat | gm <= nb; tm <= nb}
 (
     b: !BufN(nb),
@@ -184,7 +184,7 @@ fn prepared
     maximum: Nat,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    weights: !BufN(d),
+    weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n) = let

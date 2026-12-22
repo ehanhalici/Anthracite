@@ -12,17 +12,18 @@ staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
    and this value is updated by hand. *)
 macdef GLYPH_SUBSTITUTION_COLUMN_BYTES = 120
 
-(* glyphs and nodes share one capacity c; nodes and weights are the ligature scratch tables, BufN so the match walks over them are proven.
-   The slot count q (the longest input sequence) is kept beside them: every table holds q words. *)
+(* glyphs and nodes share one capacity c; nodes and weights are the ligature scratch tables, so the match walks over them are proven:
+   nodes is a word table, weights a typed column of component counts. The slot count q (the longest input sequence) is kept beside
+   them: every table holds q entries. *)
 datavtype GlyphSubstitutionWorkspace =
-    {c,d:nat}{q:pos | q <= 65535; 4 * q <= c; 4 * q <= d} GlyphSubstitutionWorkspace of (
+    {c:nat}{q:pos | q <= 65535; 4 * q <= c} GlyphSubstitutionWorkspace of (
         GlyphContextWindow,
         GlyphSubstitutionStack,
         GlyphContextArena,
         Buf,
         BufN(c),
         BufN(c),
-        BufN(d),
+        arrayptr(GlyphComponents, q),
         int(q),
         Nat
     )
