@@ -48,7 +48,7 @@ typedef VaultGeo = @{
     dw = Px,
     dh = VaultPx,
     rows = VaultRows,
-    overflow = int,
+    overflow = Nat,
     list_x = PxNat,
     list_w = Px,
     rows_y = [v:nat | v <= VAULT_ROWS_Y_MAX] int(v),
@@ -64,7 +64,7 @@ typedef VaultFit = @{
     used = [u:nat | u <= 8 * VAULT_ROW_MAX] int(u)
 }
 
-fun vault_row_fill(s: &App_record, vi: int, name: &Buf >> _, path: &Buf >> _): void = let
+fun vault_row_fill(s: &App_record, vi: Nat, name: &Buf >> _, path: &Buf >> _): void = let
 
 in
     case+ path_meta_row(s.vmeta, vi) of
@@ -96,7 +96,7 @@ fun vault_path_lines_loop{n,a:nat | a + n <= 3}{p,o:nat | p <= SZ_MAX} .<n>. (
     path: !Buf,
     plen: int(p),
     off: int(o),
-    text_w: int,
+    text_w: UiLen,
     acc: int(a)
 ): [v:nat | v <= a + n] int(v) =
     if left = 0 then
@@ -122,7 +122,7 @@ fun vault_row_lines(
     r: !Rend,
     s: &App_record,
     list_w: Px,
-    vi: int
+    vi: Nat
 ): [k:int | 1 <= k; k <= 3] int(k) = let
     var nbuf = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
     var pbuf = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
@@ -166,7 +166,7 @@ fun vault_fit_rows{n,v,u:nat | n <= 8; v + n <= 8; u <= (8 - n) * VAULT_ROW_MAX}
     lh: PxNat,
     vi: int(v),
     used: int(u),
-    avail: int
+    avail: PxSum
 ): VaultFit =
     if left = 0 then
         @{rows = vi, used = used}
@@ -200,7 +200,7 @@ fun vault_fit_visible(
     s: &App_record,
     list_w: Px,
     lh: PxNat,
-    avail: int
+    avail: PxSum
 ): VaultFit =
     if igt(s.vcnt, 0) then
         vault_fit_rows(VAULT_DIALOG_MAX_ROWS, f, r, s, list_w, lh, 0, 0, avail)
@@ -262,7 +262,7 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo 
             0
         ) else
             int_of_llint(llint_sub(count, shown))
-    ): int
+    ): Nat
     val list_end = arith_add(rows_y, fit.used)
     val label_y = arith_add(list_end, gap)
     val input_y = arith_add(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))
@@ -340,7 +340,7 @@ fun vault_row_top(
 
 (* ---- Çizim ---- *)
 
-fun vault_section_label(f: !Font, r: !Rend, x: int, y: int, text: string): void =
+fun vault_section_label(f: !Font, r: !Rend, x: DrawPlace, y: DrawPlace, text: string): void =
     draw_s(f, r, x, y, text, col_muted())
 
 (* A vault row: the open vault, one under the pointer, or another. *)
@@ -349,7 +349,14 @@ datatype VaultRowState =
     | VaultRowHover
     | VaultRowPlain
 
-fun vault_row_background(r: !Rend, x: int, y: int, w: int, h: int, state: VaultRowState): void =
+fun vault_row_background(
+    r: !Rend,
+    x: VaultPx,
+    y: VaultRowY,
+    w: PxSum,
+    h: VaultPx,
+    state: VaultRowState
+): void =
     case+ state of
     | VaultRowCurrent() => rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_accent_soft())
     | VaultRowHover() => rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_surface())

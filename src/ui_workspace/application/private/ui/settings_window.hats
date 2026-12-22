@@ -126,7 +126,10 @@ in
     min(chosen, max(UI_FONT_PX_MIN, min(by_w, by_h)))
 end
 
-fun settings_tab_label(i: int): string =
+(* The number of a category, in the order of the left column. *)
+typedef SettingsTabIx = natLt(7)
+
+fun settings_tab_label(i: SettingsTabIx): string =
     case+ i of
     | 1 => "Görünüm"
     | 2 => "Editör"
@@ -204,7 +207,7 @@ fun settings_tab_at(i: int): SettingsTab =
     | 6 => SetShortcuts
     | _ => SetGeneral
 
-fun settings_tab_code(t: SettingsTab): int =
+fun settings_tab_code(t: SettingsTab): SettingsTabIx =
     case+ t of
     | SetGeneral() => 0
     | SetAppearance() => 1
@@ -234,7 +237,7 @@ datatype ItemKind =
    heading, a note or the hint under a control. *)
 typedef SetItem = @{
     kind = ItemKind,
-    n = int,
+    n = Nat,
     opt = Opt,
     text = string
 }
@@ -242,7 +245,7 @@ typedef SetItem = @{
 fun item_of(kind: ItemKind, text: string): SetItem =
     @{kind = kind, n = 0, opt = OptAutosave, text = text}
 
-fun item_row(kind: ItemKind, n: int): SetItem = @{kind = kind, n = n, opt = OptAutosave, text = ""}
+fun item_row(kind: ItemKind, n: Nat): SetItem = @{kind = kind, n = n, opt = OptAutosave, text = ""}
 
 fun item_choice(o: Opt, hint: string): SetItem = @{kind = ItemChoice, n = 0, opt = o, text = hint}
 
@@ -253,21 +256,23 @@ fun item_note(text: string): SetItem = item_of(ItemNote, text)
 macdef GENERAL_FIXED = 9
 
 fun general_item(i: Nat): SetItem =
-    case+ i of
-    | 0 => item_heading("Kasa")
-    | 1 => item_of(ItemVaultPath, "")
-    | 2 => item_of(ItemVaultButton, "")
-    | 3 => item_heading("Pencere düzeni")
-    | 4 => item_of(ItemReadMode, "Notu biçimlenmiş gösterir; kapalıyken düzenlenir.")
-    | 5 => item_of(ItemSplit, "İki notu yan yana gösterir.")
-    | 6 => item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
-    | 7 => item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
-    | 8 => item_heading("Dosya sıralaması (dizinler her zaman üstte)")
-    | _ => item_row(ItemSortRow, arith_sub(i, GENERAL_FIXED))
+    if i >= GENERAL_FIXED then
+        item_row(ItemSortRow, arith_sub(i, GENERAL_FIXED))
+    else
+        case+ i of
+        | 0 => item_heading("Kasa")
+        | 1 => item_of(ItemVaultPath, "")
+        | 2 => item_of(ItemVaultButton, "")
+        | 3 => item_heading("Pencere düzeni")
+        | 4 => item_of(ItemReadMode, "Notu biçimlenmiş gösterir; kapalıyken düzenlenir.")
+        | 5 => item_of(ItemSplit, "İki notu yan yana gösterir.")
+        | 6 => item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
+        | 7 => item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
+        | _ => item_heading("Dosya sıralaması (dizinler her zaman üstte)")
 
 macdef APPEARANCE_ITEMS = 10
 
-fun appearance_item(i: int): SetItem =
+fun appearance_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("Yazı boyutu")
     | 1 => item_of(ItemEditorSize, "")
@@ -281,7 +286,7 @@ fun appearance_item(i: int): SetItem =
     | _ =>
         item_choice(OptMergeContext, "Her değişikliğin iki yanında gösterilen aynı satır sayısı.")
 
-fun editor_item(i: int): SetItem =
+fun editor_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("Yazma")
     | 1 => item_choice(OptIndent, "Tab tuşunun eklediği boşluk sayısı.")
@@ -305,7 +310,7 @@ fun editor_item(i: int): SetItem =
     | 10 => item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
     | _ => item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
 
-fun saving_item(i: int): SetItem =
+fun saving_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("Otomatik kayıt")
     | 1 => item_choice(OptAutosaveOn, "Kapalıyken yalnız aşağıdaki durumlarda yazılır.")
@@ -319,7 +324,7 @@ fun saving_item(i: int): SetItem =
             "Başka bir programın değiştirdiği notun üstüne yazılmaz: fark penceresi açılır; karar verilmeden çıkılırsa sizin metniniz \"(kaydedilmemiş)\" kopyasına yazılır."
         )
 
-fun performance_item(i: int): SetItem =
+fun performance_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("İşlemci")
     | 1 => item_choice(
@@ -337,7 +342,7 @@ fun performance_item(i: int): SetItem =
     | 6 => item_choice(OptClosedMax, "Bellekte tutulan kapalı sekme sayısı.")
     | _ => item_choice(OptClosedMb, "Kapalı sekmelerin kullanabileceği en çok bellek (tahmini).")
 
-fun advanced_item(i: int): SetItem =
+fun advanced_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("Tanılama (yeniden başlatınca uygulanır, çıktılar terminale yazılır)")
     | 1 => item_choice(OptTraceFrames, "Her karenin süresini yazar.")
@@ -350,14 +355,15 @@ fun advanced_item(i: int): SetItem =
         )
 
 fun shortcuts_item(i: Nat): SetItem =
-    if ieq(i, 0) then
-        item_of(ItemKeysButton, "")
-    else if ieq(i, 1) then
-        item_note("Kısayollar yapılandırma dizinindeki keybindings.json dosyasından okunur.")
-    else
+    if i >= 2 then
         item_row(ItemKeyRow, arith_sub(i, 2))
+    else if i = 0 then
+        item_of(ItemKeysButton, "")
+    else
+        item_note("Kısayollar yapılandırma dizinindeki keybindings.json dosyasından okunur.")
 
-fun settings_count(s: &App_record): int =
+(* The items of the open category. *)
+fun settings_count(s: &App_record): [k:nat | k <= KEYMAP_MAX + 15] int(k) =
     case+ s.settings_tab of
     | SetGeneral() => arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => APPEARANCE_ITEMS
@@ -365,7 +371,7 @@ fun settings_count(s: &App_record): int =
     | SetSaving() => 7
     | SetPerformance() => 8
     | SetAdvanced() => 7
-    | SetShortcuts() => 2 + keymap_count(s.keymap)
+    | SetShortcuts() => arith_add(2, keymap_count(s.keymap))
 
 fun settings_item(s: &App_record, i: Nat): SetItem =
     case+ s.settings_tab of
@@ -392,7 +398,7 @@ in
 end
 
 (* The step of a "+" press: the autosave pause grows faster the longer it is. *)
-fun opt_step_up(o: Opt, v: int): OptValue = let
+fun opt_step_up(o: Opt, v: OptValue): OptValue = let
     val sp = opt_spec(o)
 in
     case+ sp.stepping of
@@ -409,7 +415,7 @@ in
 end
 
 (* The step of a "-" press (the autosave pause shrinks the same way, its bounds included). *)
-fun opt_step_down(o: Opt, v: int): OptValue = let
+fun opt_step_down(o: Opt, v: OptValue): OptValue = let
     val sp = opt_spec(o)
 in
     case+ sp.stepping of
@@ -437,7 +443,7 @@ fun opt_is_switch(o: Opt): bool =
     | ShowNumber() => false
     | ShowCaret() => false
 
-fun caret_word(v: int): string = if ine(v, 0) then "Blok" else "Çizgi"
+fun caret_word(v: OptValue): string = if ine(v, 0) then "Blok" else "Çizgi"
 
 (* The most threads a setting can choose: the machine's cores once the pool counted them. *)
 fun thread_limit(): OptValue = let
@@ -457,17 +463,13 @@ in
     | LimitCores() => thread_limit()
 end
 
-(* The category's items as a count an int holds. *)
-fun settings_items(s: &App_record): [k:int | I32_MIN <= k; k <= I32_MAX] int(k) =
-    int_of_llint(llint_of_any_int(settings_count(s)))
-
 (* ---- Heights -------------------------------------------------------------------- *)
 
 (* An item: a wrapped text of at most SETTINGS_WRAP_FUEL lines, a button and a line. *)
 stadef SETTINGS_ITEM_H_MAX = 64 * PX_MAX + SETTINGS_PX_MAX + PX_MAX
 typedef SettingsItemH = [h:nat | h <= SETTINGS_ITEM_H_MAX] int(h)
 
-fun text_rows(f: !Font, r: !Rend, text: string, w: int): [r:int | 1 <= r; r <= 64] int(r) = let
+fun text_rows(f: !Font, r: !Rend, text: string, w: UiLen): [r:int | 1 <= r; r <= 64] int(r) = let
     var b: Buf = buf_make(256)
     var seg: Buf = buf_make(256)
     val () = buffer_append_string(b, text)
@@ -536,12 +538,9 @@ fun height_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
 
 (* The height of the content with its pad below, as far down as a window can reach. *)
 fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): WindowY = let
-    val n = settings_items(s)
+    val n = settings_count(s)
 in
-    if n >= 0 then
-        docpx_offset(height_from(n, f, r, g, s, 0, 12LL), 0LL)
-    else
-        0
+    docpx_offset(height_from(n, f, r, g, s, 0, 12LL), 0LL)
 end
 
 (* ---- Drawing --------------------------------------------------------------------- *)
@@ -550,9 +549,9 @@ fun settings_text(
     f: !Font,
     r: !Rend,
     text: string,
-    x: int,
+    x: DrawPlace,
     y: WindowY,
-    w: int,
+    w: UiLen,
     lh: PxNat,
     col: uint
 ): void = let
@@ -728,8 +727,8 @@ fun draw_step_item(
     title: string,
     value: !Buf,
     hint: string,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ): void = let
     val by = arith_add(y, 6)
     val mx = step_minus_x(g)
@@ -794,8 +793,8 @@ fun draw_switch_item(
     title: string,
     on: Toggle,
     hint: string,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ): void = let
     val by = arith_add(y, 6)
     val bx = switch_x(g)
@@ -833,11 +832,11 @@ fun draw_number_item(
     g: SettingsGeo,
     y: WindowY,
     title: string,
-    v: int,
+    v: PxNat,
     unit: string,
     hint: string,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ): void = let
     var b: Buf = buf_make(32)
     val () = buffer_append_integer(b, v)
@@ -855,8 +854,8 @@ fun draw_word_item(
     title: string,
     word: string,
     hint: string,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ): void = let
     var b: Buf = buf_make(32)
     val () = buffer_append_string(b, word)
@@ -874,7 +873,7 @@ fun draw_choice_item(
     it: SetItem
 ): void = let
     val o = it.opt
-    val v: int = opt_get(s.run, o)
+    val v = opt_get(s.run, o)
 in
     case+ opt_show(o) of
     | ShowSwitch() => draw_switch_item(
@@ -903,7 +902,7 @@ fun draw_sort_item(
     g: SettingsGeo,
     y: WindowY,
     s: &App_record,
-    code: int
+    code: Nat
 ): void = let
     val chosen = ieq(tree_sort_code(s.tree_sort), code)
     val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
@@ -933,10 +932,10 @@ fun draw_key_item(
     g: SettingsGeo,
     y: WindowY,
     s: &App_record,
-    idx: int
+    idx: Nat
 ): void = let
     var line: Buf = buf_make(96)
-    val () = keymap_format_entry(s.keymap, tab_ix(idx), line)
+    val () = keymap_format_entry(s.keymap, idx, line)
     val () =
         if igt(buf_len(line), 0) then let
             val () = rend_rrect(r, g.cx, y, g.cw, arith_add(g.lh, 6), 8, col_bar())
@@ -966,8 +965,8 @@ fun draw_button_item(
     g: SettingsGeo,
     y: WindowY,
     label: string,
-    hx: int,
-    hy: int
+    hx: Px,
+    hy: PxSum
 ): void = let
     val bw = min(g.button_w, g.cw)
 in
@@ -1182,12 +1181,8 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
     val () = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
-    val n = settings_items(s)
-    val () =
-        if n >= 0 then
-            draw_items_from(n, f, r, g, s, 0, 0LL)
-        else
-            ()
+    val n = settings_count(s)
+    val () = draw_items_from(n, f, r, g, s, 0, 0LL)
     val () = rend_clip_pop(r)
 in
     if igt(total, g.ch) then

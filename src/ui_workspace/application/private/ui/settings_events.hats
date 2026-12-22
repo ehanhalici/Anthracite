@@ -355,14 +355,8 @@ fun settings_press_content(
         settings_scroll_press(f, r, g, s, y)
     end else if ilt(x, arith_sub(g.cx, 9)) then
         ()
-    else let
-        val n = settings_items(s)
-    in
-        if n >= 0 then
-            press_items_from(pf | n, s, f, r, g, 0, 0LL, x, y)
-        else
-            ()
-    end
+    else
+        press_items_from(pf | settings_count(s), s, f, r, g, 0, 0LL, x, y)
 
 fun settings_press(
     pf: !Ingress | s: &App_record >> _,
