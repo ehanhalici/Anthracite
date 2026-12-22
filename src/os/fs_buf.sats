@@ -76,8 +76,12 @@ datatype DirNext =
     | DirNextSub
     | DirNextUnknown
 
-(* The entry's name goes to name as a C string, cut to n - 1 bytes with its NUL. *)
-fun dir_next_entry{c,n:nat | n <= c}(d: ptr, name: !BufN(c), n: int(n)):<1> DirNext
+(* The room an entry's name takes: at most NAME_MAX (255) bytes and the NUL. *)
+macdef DIR_NAME_BYTES = 256
+
+(* The entry's name goes to name as a C string. The room c holds the longest name by its type, so
+   a name is never cut: a cut one would name another entry. *)
+fun dir_next_entry{c:nat | c >= 256}(d: ptr, name: !BufN(c), c: int(c)):<1> DirNext
 
 (* ---- The unsaved copies ----------------------------------------------------------- *)
 

@@ -298,10 +298,9 @@ fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): Effected =
 (* The tree copy of the file tree's duplicate (as it was in ui_tree): a directory is made,
    then each entry ("." and ".." skipped) is copied, a subdirectory (by its kind, or by a stat
    of it) with its tree; the copy stops, failed, at the first entry that fails. At most 16
-   levels and COPY_TREE_ENTRIES entries per directory. *)
+   levels and COPY_TREE_ENTRIES entries per directory: one more is refused, never passed over. *)
 macdef COPY_TREE_DEPTH = 16
 macdef COPY_TREE_ENTRIES = 65536
-macdef COPY_TREE_NAME_BYTES = 256
 
 fun path_join(a: !Buf, name: !Buf): Buf = let
     val na = buf_len(a)
@@ -386,62 +385,72 @@ fun is_subdir(path: string, told: ToldKind): bool =
             | NotTold() => false
         )
 
-(* One entry of the innermost directory per step; the budget bounds the steps of one copy (a
-   cut is logged and the copy fails). *)
-fun copy_steps{b,s:nat} .<b,2>. (budget: Budget(b), st: CopyStack(s)): Effected =
+(* A copy past one of its bounds: logged, and the copy fails. *)
+fun copy_refused{s:nat}(st: CopyStack(s)): Effected = let
+    val () = println!(
+        "event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied"
+    )
+    val () = copy_stack_close(st)
+in
+    EffectFailed(IngressTooLarge())
+end
+
+(* One entry of the innermost directory per step; the budget bounds the steps of one copy. The steps
+   hand each other at most four words, so every hand-over is a jump: a directory of any size is
+   copied in the same stack. *)
+fun copy_steps{b,s:nat} .<b,3>. (budget: Budget(b), st: CopyStack(s)): Effected =
     case+ st of
     | ~CopyStackNil() => EffectDone()
-    | ~CopyStackCons(dp, src, dst, depth, rem, rest) => (
+    | CopyStackCons(_, _, _, _, _, _) => (
             case+ budget_check(budget) of
-            | BudgetExhausted() => let
-                    val () = println!(
-                        "event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied"
-                    )
-                in
-                    copy_stack_close(CopyStackCons(dp, src, dst, depth, rem, rest));
-                    EffectFailed(IngressTooLarge())
-                end
-            | BudgetLeft() =>
-                if rem <= 0 then let
-                    val () = dir_close(dp)
-                    val () = buf_free(src)
-                    val () = buf_free(dst)
-                in
-                    copy_steps(budget_spend(budget), rest)
-                end else
-                    copy_entry(budget, dp, src, dst, depth, rem, rest)
+            | BudgetExhausted() => copy_refused(st)
+            | BudgetLeft() => copy_entry(budget, st)
         )
 
-(* The next entry of the innermost directory (dp, with a step and an entry left): the end of
-   the directory, or an entry. *)
-and copy_entry{b,s:nat | b > 0}{r:pos} .<b,1>. (
-    budget: Budget(b),
-    dp: ptr,
-    src: Buf,
-    dst: Buf,
-    depth: Levels,
-    rem: int(r),
-    rest: CopyStack(s)
-): Effected = let
-    val room = bufn_make(COPY_TREE_NAME_BYTES)
-    val entry = dir_next_entry(dp, room, 255)
+(* The next entry of the innermost directory, with a step left: the end of the directory, or an
+   entry. *)
+and copy_entry{b,s:pos} .<b,2>. (budget: Budget(b), here: CopyStack(s)): Effected = let
+    val+ CopyStackCons(dp, _, _, _, _, _) = here
+    val room = bufn_make(DIR_NAME_BYTES)
+    val entry = dir_next_entry(dp, room, DIR_NAME_BYTES)
     val name = buf_index_close(room)
 in
     case+ entry of
     | DirNextEnd() => let
             val () = buf_free(name)
-            val () = dir_close(dp)
+            val+ ~CopyStackCons(ended, src, dst, _, _, rest) = here
+            val () = dir_close(ended)
             val () = buf_free(src)
             val () = buf_free(dst)
         in
             copy_steps(budget_spend(budget), rest)
         end
-    | DirNextSub() =>
-        copy_named(budget, name, ToldDir(), CopyStackCons(dp, src, dst, depth, rem - 1, rest))
-    | DirNextFile() =>
-        copy_named(budget, name, NotTold(), CopyStackCons(dp, src, dst, depth, rem - 1, rest))
-    | DirNextUnknown() =>
-        copy_named(budget, name, NotTold(), CopyStackCons(dp, src, dst, depth, rem - 1, rest))
+    | DirNextSub() => copy_met(budget, name, ToldDir(), here)
+    | DirNextFile() => copy_met(budget, name, NotTold(), here)
+    | DirNextUnknown() => copy_met(budget, name, NotTold(), here)
+end
+
+(* An entry of the innermost directory, when the directory may still have one. *)
+and copy_met{b,s:pos} .<b,1>. (
+    budget: Budget(b),
+    name: Buf,
+    told: ToldKind,
+    here: CopyStack(s)
+): Effected = let
+    val+ @CopyStackCons(_, _, _, _, rem, _) = here
+    val left = rem
+in
+    if left > 0 then let
+        val () = rem := left - 1
+        prval () = fold@(here)
+    in
+        copy_named(budget, name, told, here)
+    end else let
+        prval () = fold@(here)
+        val () = buf_free(name)
+    in
+        copy_refused(here)
+    end
 end
 
 (* The entry name of the innermost directory: a dot entry is passed over, a file copied, a
@@ -502,9 +511,6 @@ fun copy_tree(depth: Nat, src: !Buf, dst: !Buf): Effected =
    is then not empty, so neither that directory nor any above it goes. The end of the root's own
    removal therefore tells of the whole tree: EffectDone means nothing of it is left. *)
 
-(* The longest name a directory entry has (NAME_MAX, 255 bytes) with its NUL: a name is never cut,
-   for a cut name would name another entry. *)
-macdef REMOVE_TREE_NAME_BYTES = 256
 macdef REMOVE_TREE_BUDGET = 1073741824
 
 (* The open directories of the removal, innermost first: handle and path. *)
@@ -581,8 +587,8 @@ fun remove_steps{b:nat}{s:pos} .<b,2>. (budget: Budget(b), st: RemoveStack(s)): 
         end
     | BudgetLeft() => let
             val+ @RemoveStackCons(dp, _, _) = st
-            val room = bufn_make(REMOVE_TREE_NAME_BYTES)
-            val entry = dir_next_entry(dp, room, REMOVE_TREE_NAME_BYTES)
+            val room = bufn_make(DIR_NAME_BYTES)
+            val entry = dir_next_entry(dp, room, DIR_NAME_BYTES)
             prval () = fold@(st)
             val name = buf_index_close(room)
         in

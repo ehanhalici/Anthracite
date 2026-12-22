@@ -291,6 +291,13 @@ add_test(NAME remove_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
 set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
+anthracite_contract_test(copy_tree_contracts tests/ingress/copy_tree_contracts.dats)
+target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME copy_tree_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
+set_tests_properties(copy_tree_contracts PROPERTIES TIMEOUT 120)
+
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
