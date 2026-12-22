@@ -118,7 +118,7 @@ implement menu_sub_count(sub) =
     | SubParagraph() => 9
     | SubInsert() => 6
 
-fn edit_text_action(i: int):<> ContextAction =
+fn edit_text_action{i:nat | i < 10}(i: int(i)):<> ContextAction =
     case+ i of
     | 0 => CtxWrap(WrapWikiLink())
     | 1 => CtxWrap(WrapExtLink())
@@ -127,16 +127,15 @@ fn edit_text_action(i: int):<> ContextAction =
     | 7 => CtxClip(ClipPaste())
     | 8 => CtxClip(ClipPastePlain())
     | 9 => CtxClip(ClipSelectAll())
-    | _ => CtxNone()
+    | _ (* 2, 3, 4: the submenus *) => CtxNone()
 
-fn tree_item_action(i: int):<> ContextAction =
+fn tree_item_action{i:nat | i < 5}(i: int(i)):<> ContextAction =
     case+ i of
     | 0 => CtxTree(TreeActNewNote())
     | 1 => CtxTree(TreeActNewDir())
     | 2 => CtxTree(TreeActDuplicate())
     | 3 => CtxTree(TreeActRename())
-    | 4 => CtxTree(TreeActDelete())
-    | _ => CtxNone()
+    | _ (* 4 *) => CtxTree(TreeActDelete())
 
 implement menu_var_action(mv, idx) =
     case+ mv of
@@ -146,32 +145,22 @@ implement menu_var_action(mv, idx) =
             CtxClip(ClipImgCopy())
         else if ieq(idx, 1) then
             CtxClip(ClipImgReveal())
-        else if ieq(idx, 2) then
-            CtxClip(ClipImgRemove())
         else
-            CtxNone()
+            CtxClip(ClipImgRemove())
     | MenuVarReadText() =>
         if ieq(idx, 0) then
             CtxClip(ClipCopy())
-        else if ieq(idx, 1) then
-            CtxClip(ClipSelectAll())
         else
-            CtxNone()
+            CtxClip(ClipSelectAll())
     | MenuVarTreeItem() => tree_item_action(idx)
     | MenuVarTreeEmpty() =>
         if ieq(idx, 0) then
             CtxTree(TreeActNewNote())
-        else if ieq(idx, 1) then
+        else
             CtxTree(TreeActNewDir())
-        else
-            CtxNone()
-    | MenuVarSort() =>
-        if ige(idx, 0) andalso ile(idx, 5) then
-            CtxSort(tree_sort_of_code(idx))
-        else
-            CtxNone()
+    | MenuVarSort() => CtxSort(tree_sort_of_code(idx))
 
-fn sub_para_action(i: int):<> ContextAction =
+fn sub_para_action{i:nat | i < 9}(i: int(i)):<> ContextAction =
     case+ i of
     | 0 => CtxPrefix(PrefixBulletList())
     | 1 => CtxPrefix(PrefixNumberList())
@@ -181,22 +170,19 @@ fn sub_para_action(i: int):<> ContextAction =
     | 5 => CtxPrefix(PrefixHeading3())
     | 6 => CtxPrefix(PrefixHeading4())
     | 7 => CtxPrefix(PrefixHeading5())
-    | 8 => CtxPrefix(PrefixHeading6())
-    | _ => CtxNone()
+    | _ (* 8 *) => CtxPrefix(PrefixHeading6())
 
-fn sub_insert_action(i: int):<> ContextAction =
+fn sub_insert_action{i:nat | i < 6}(i: int(i)):<> ContextAction =
     case+ i of
     | 0 => CtxWrap(WrapFootnote())
     | 1 => CtxInsert(InsertTable())
     | 2 => CtxInsert(InsertCallout())
     | 3 => CtxInsert(InsertHr())
     | 4 => CtxWrap(WrapCodeBlock())
-    | 5 => CtxWrap(WrapMathBlock())
-    | _ => CtxNone()
+    | _ (* 5 *) => CtxWrap(WrapMathBlock())
 
 implement menu_sub_action(sub, idx) =
     case+ sub of
-    | SubNone() => CtxNone()
     | SubFormat() =>
         if ieq(idx, 0) then
             CtxWrap(WrapBold())
@@ -204,10 +190,8 @@ implement menu_sub_action(sub, idx) =
             CtxWrap(WrapItalic())
         else if ieq(idx, 2) then
             CtxWrap(WrapStrike())
-        else if ieq(idx, 3) then
-            CtxWrap(WrapHighlight())
         else
-            CtxNone()
+            CtxWrap(WrapHighlight())
     | SubParagraph() => sub_para_action(idx)
     | SubInsert() => sub_insert_action(idx)
 
@@ -228,7 +212,7 @@ implement menu_var_submenu(mv, idx) =
     | MenuVarTreeEmpty() => SubNone
     | MenuVarSort() => SubNone
 
-fn edit_text_label(i: int):<> string =
+fn edit_text_label{i:nat | i < 10}(i: int(i)):<> string =
     case+ i of
     | 0 => "Bağlantı ekle"
     | 1 => "Dış bağlantı ekle"
@@ -241,7 +225,7 @@ fn edit_text_label(i: int):<> string =
     | 8 => "Düz metin olarak yapıştır"
     | _ => "Tümünü seç"
 
-fn tree_item_label(i: int):<1> string =
+fn tree_item_label{i:nat | i < 5}(i: int(i)):<1> string =
     if ieq(i, 0) then
         "Yeni not"
     else if ieq(i, 1) then
@@ -253,7 +237,7 @@ fn tree_item_label(i: int):<1> string =
     else
         "Sil"
 
-fn sort_label(i: int):<> string =
+fn sort_label{i:nat | i < 6}(i: int(i)):<> string =
     case+ i of
     | 0 => "İsme göre sırala (A'dan Z'ye)"
     | 1 => "İsme göre sırala (Z'den A'ya)"
@@ -277,7 +261,7 @@ implement menu_var_label(mv, idx) =
     | MenuVarTreeEmpty() => if ieq(idx, 0) then "Yeni not" else "Yeni klasör"
     | MenuVarSort() => sort_label(idx)
 
-fn sub_para_label(i: int):<> string =
+fn sub_para_label{i:nat | i < 9}(i: int(i)):<> string =
     case+ i of
     | 0 => "Madde işaretli liste"
     | 1 => "Numaralı liste"
@@ -289,7 +273,7 @@ fn sub_para_label(i: int):<> string =
     | 7 => "Başlık 5"
     | _ => "Başlık 6"
 
-fn sub_insert_label(i: int):<> string =
+fn sub_insert_label{i:nat | i < 6}(i: int(i)):<> string =
     case+ i of
     | 0 => "Dipnot"
     | 1 => "Tablo"
@@ -300,7 +284,6 @@ fn sub_insert_label(i: int):<> string =
 
 implement menu_sub_label(sub, idx) =
     case+ sub of
-    | SubNone() => ""
     | SubFormat() =>
         if ieq(idx, 0) then
             "Kalın"

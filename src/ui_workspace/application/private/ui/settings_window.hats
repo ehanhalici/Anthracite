@@ -907,13 +907,7 @@ fun draw_sort_item(
 ): void = let
     val chosen = ieq(tree_sort_code(s.tree_sort), code)
     val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
-    val [c:int] c = tab_ix(code)
-    val label = (
-        if c >= 0 then
-            menu_var_label(MenuVarSort(), c)
-        else
-            ""
-    ): string
+    val label = menu_var_label(MenuVarSort(), tree_sort_code(tree_sort_of_code(code)))
 in
     ui_cell(
         f,

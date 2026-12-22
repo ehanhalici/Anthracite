@@ -41,14 +41,11 @@ fn var_has_mark(mv: MenuVariant):<> Toggle =
     | MenuVarTreeItem() => Off
     | MenuVarTreeEmpty() => Off
 
-fun measure_var_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
-    rem: int(rem),
-    f: !Font,
-    r: !Rend,
-    mv: MenuVariant,
-    i: int(i),
-    best: int(b)
-):<1> PxSumNat =
+fun measure_var_w_m
+    {n:nat | n <= MENU_ROWS_MAX}
+    {rem,b,i:nat | rem + i == n; b <= PX_SUM_MAX}
+    .<rem>.
+(rem: int(rem), f: !Font, r: !Rend, mv: MenuVariantOf(n), i: int(i), best: int(b)):<1> PxSumNat =
     if rem = 0 then
         best
     else let
@@ -64,14 +61,11 @@ fun measure_var_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
 implement menu_var_measure_width(f, r, mv) =
     measure_var_w_m(menu_var_count(mv), f, r, mv, 0, UI_MENU_WIDTH)
 
-fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
-    rem: int(rem),
-    f: !Font,
-    r: !Rend,
-    sub: SubmenuL1,
-    i: int(i),
-    best: int(b)
-):<1> PxSumNat =
+fun measure_sub_w_m
+    {n:nat | n <= MENU_ROWS_MAX}
+    {rem,b,i:nat | rem + i == n; b <= PX_SUM_MAX}
+    .<rem>.
+(rem: int(rem), f: !Font, r: !Rend, sub: SubmenuOf(n), i: int(i), best: int(b)):<1> PxSumNat =
     if rem = 0 then
         best
     else let

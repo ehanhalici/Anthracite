@@ -411,11 +411,11 @@ in
     )
 end
 
-fun chk_var_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
-    rem: int(n),
+fun chk_var_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
+    rem: int(m),
     fnt: !Font,
     r: !Rend,
-    mv: MenuVariant,
+    mv: MenuVariantOf(n),
     mw: PxSumNat,
     i: int(j)
 ): bool =
@@ -449,11 +449,11 @@ in
     chk_var_rows_m(n, fnt, r, mv, mw, 0)
 end
 
-fun chk_sub_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
-    rem: int(n),
+fun chk_sub_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
+    rem: int(m),
     fnt: !Font,
     r: !Rend,
-    sub: SubmenuL1,
+    sub: SubmenuOf(n),
     sw: PxSumNat,
     i: int(j)
 ): bool =

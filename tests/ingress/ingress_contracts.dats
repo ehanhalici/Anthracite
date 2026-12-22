@@ -894,7 +894,7 @@ end
 
 (* The commands of codes 1 to n, each by the name it is written with; a command without a name
    (text_input, a code no command has) is read by none. *)
-fun command_name_misses{n:nat} .<n>. (n: int(n), misses: Nat): Nat =
+fun command_name_misses{n:nat | n <= CMD_CODE_LAST} .<n>. (n: int(n), misses: Nat): Nat =
     if n = 0 then
         misses
     else let

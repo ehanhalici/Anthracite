@@ -397,7 +397,11 @@ fun is_ctx_new_dir(a: ContextAction): bool = same_action(a, CtxTree(TreeActNewDi
 
 fun is_ctx_hl(a: ContextAction): bool = same_action(a, CtxWrap(WrapHighlight()))
 
-fun hit_all_root_m{n,j:nat} .<n>. (rem: int(n), mv: MenuVariant, i: int(j)): bool =
+fun hit_all_root_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
+    rem: int(m),
+    mv: MenuVariantOf(n),
+    i: int(j)
+): bool =
     if rem = 0 then
         true
     else let
@@ -410,7 +414,11 @@ fun hit_all_root_m{n,j:nat} .<n>. (rem: int(n), mv: MenuVariant, i: int(j)): boo
             false
     end
 
-fun hit_all_sub_m{n,j:nat} .<n>. (rem: int(n), sub: SubmenuL1, i: int(j)): bool =
+fun hit_all_sub_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
+    rem: int(m),
+    sub: SubmenuOf(n),
+    i: int(j)
+): bool =
     if rem = 0 then
         true
     else let

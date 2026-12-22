@@ -27,13 +27,13 @@ fun km_free{n:nat} .<n>. (km: KeymapOf(n)):<> void =
 
 implement keymap_free(km) = km_free(km)
 
-fn km_is(e: KmSeq, m1: int, k1: int, m2: int, k2: int):<1> bool =
+fn km_is(e: KmSeq, m1: KmMods, k1: KmKey, m2: KmMods, k2: KmKey):<1> bool =
     ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso ieq(e.m2, m2) andalso ieq(e.k2, k2)
 
 fn km_same(e: KmSeq, s: KmSeq):<1> bool = km_is(e, s.m1, s.k1, s.m2, s.k2)
 
 (* The first entry holding the single chord (m1, k1) loses its command. *)
-fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int):<1> void =
+fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: KmMods, k1: KmKey):<1> void =
     case+ km of
     | KmNil() => ()
     | @KmCons(e, cmd, rest) =>
@@ -50,7 +50,7 @@ fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: 
         end
 
 (* Every two-chord entry starting with (m1, k1) loses its command. *)
-fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int):<1> void =
+fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: KmMods, k1: KmKey):<1> void =
     case+ km of
     | KmNil() => ()
     | @KmCons(e, cmd, rest) => let
@@ -160,7 +160,13 @@ in
     ctrl + alt + shift
 end
 
-fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2: int):<1> Cmd =
+fun km_lookup_cmd{n:nat} .<n>. (
+    km: !KeymapOf(n),
+    m1: KmMods,
+    k1: KmKey,
+    m2: KmMods,
+    k2: KmKey
+):<1> Cmd =
     case+ km of
     | KmNil() => CMD_NONE
     | KmCons(e, cmd, rest) =>
@@ -169,7 +175,7 @@ fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2:
         else
             km_lookup_cmd(rest, m1, k1, m2, k2)
 
-fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int):<1> bool =
+fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: KmMods, k1: KmKey):<1> bool =
     case+ km of
     | KmNil() => false
     | KmCons(e, cmd, rest) =>

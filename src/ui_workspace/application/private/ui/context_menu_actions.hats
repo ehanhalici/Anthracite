@@ -21,10 +21,11 @@ fun menu_hover_update(
         if in_sub then
             ()
         else let
-            val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
+            val [n:int] mv = s.menu_var
+            val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y)
         in
-            if ige(hit_r, 0) then let
-                val next_sub = menu_var_submenu(s.menu_var, hit_r)
+            if hit_r >= 0 then let
+                val next_sub = menu_var_submenu(mv, hit_r)
             in
                 if not(is_sub_none(next_sub)) then let
                     val () = font_set_px(f, s.fontpx)
@@ -290,21 +291,24 @@ fun handle_menu_click_v2(
     y: int,
     keep_open: &bool >> _
 ): Tabs = let
-    val hit_s =
-        if is_sub_none(s.menu_sub) then
+    val [m:int] sub = s.menu_sub
+    val hit_s = (
+        if is_sub_none(sub) then
             ~1
         else
-            menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+            menu_hit_sub(sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+    ): MenuRowHit(m)
 in
-    if ige(hit_s, 0) then (
+    if hit_s >= 0 then (
         keep_open := false;
-        execute_context_action(pf | s, fx, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
+        execute_context_action(pf | s, fx, ts0, idx, menu_sub_action(sub, hit_s))
     ) else let
         val mw = menu_width_shown(s)
-        val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
+        val [n:int] mv = s.menu_var
+        val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y)
     in
-        if ige(hit_r, 0) then let
-            val sub_hit = menu_var_submenu(s.menu_var, hit_r)
+        if hit_r >= 0 then let
+            val sub_hit = menu_var_submenu(mv, hit_r)
         in
             if not(is_sub_none(sub_hit)) then let
                 val () = font_set_px(f, s.fontpx)
@@ -328,7 +332,7 @@ in
                 ts0
             end else (
                 keep_open := false;
-                execute_context_action(pf | s, fx, ts0, idx, menu_var_action(s.menu_var, hit_r))
+                execute_context_action(pf | s, fx, ts0, idx, menu_var_action(mv, hit_r))
             )
         end else
             (keep_open := false; ts0)

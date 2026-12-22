@@ -41,7 +41,8 @@ fn line_sel_range{n:nat}(sel: LineSelection, n: int(n)):<1> TextSpan(n) =
     text_span(line_pos_within(sel.caret, n), line_pos_within(sel.mark, n))
 
 (* How the caret rules read a line. *)
-fn line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)):<> int = buf_peek(b, p)
+fn line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)):<> [v:int | ~1 <= v; v < 256] int(v) =
+    buf_peek(b, p)
 
 fn line_back{n:nat}{p:nat | p <= n}(
     b: !Buf,
@@ -65,9 +66,9 @@ fn line_reader{n:nat}(n: int(n)):<> TextReader(Buf, n) =
 
 (* A byte a line keeps: printable ASCII and every byte of a UTF-8 sequence; control bytes and
    DEL are dropped. *)
-fn line_byte_kept(by: int):<1> bool = ige(by, CHAR_SPACE) andalso ine(by, CHAR_DEL)
+fn line_byte_kept(by: natLt(256)):<1> bool = by >= CHAR_SPACE andalso by != CHAR_DEL
 
-fn is_line_break(by: int):<1> bool = ieq(by, CHAR_LF) orelse ieq(by, CHAR_CR)
+fn is_line_break(by: natLt(256)):<1> bool = by = CHAR_LF orelse by = CHAR_CR
 
 (* Bytes [lo, hi) of a text of n bytes are cut out: b keeps [0, lo), the result holds [hi, n)
    until line_join puts it back after whatever is pushed at lo. *)

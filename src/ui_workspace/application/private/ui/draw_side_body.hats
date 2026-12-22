@@ -32,21 +32,22 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
     | @APP(s) => let
             val () = font_set_px(f, s.fontpx)
             val mw = menu_width_shown(s)
+            val [n:int] mv = s.menu_var
             val checked = (
-                case+ s.menu_var of
+                case+ mv of
                 | MenuVarSort() => tree_sort_code(s.tree_sort)
                 | MenuVarEditText() => ~1
                 | MenuVarImage() => ~1
                 | MenuVarReadText() => ~1
                 | MenuVarTreeItem() => ~1
                 | MenuVarTreeEmpty() => ~1
-            ): int
+            ): MenuRowHit(n)
             val () =
                 if not(is_menu_none(s.menu)) then
                     draw_menu_v2(
                         f,
                         r,
-                        s.menu_var,
+                        mv,
                         s.menu_sub,
                         s.menux,
                         s.menuy,

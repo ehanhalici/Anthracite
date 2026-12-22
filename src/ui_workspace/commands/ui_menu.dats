@@ -25,7 +25,7 @@ staload "foundation/pixel.sats"
 
 staload "ui_workspace/widgets/ui_widgets.sats"
 
-fn var_sep_before(mv: MenuVariant, i: int):<1> Toggle =
+fn var_sep_before{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), i: int(i)):<1> Toggle =
     case+ mv of
     | MenuVarEditText() => toggle_of(ieq(i, 2) orelse ieq(i, 5))
     | MenuVarTreeItem() => toggle_of(ieq(i, 4))
@@ -34,14 +34,17 @@ fn var_sep_before(mv: MenuVariant, i: int):<1> Toggle =
     | MenuVarTreeEmpty() => Off
     | MenuVarSort() => toggle_of(ieq(i, 2) orelse ieq(i, 4))
 
-fn sub_sep_before(sub: SubmenuL1, i: int):<1> Toggle =
+fn sub_sep_before{n:int}{i:nat | i < n}(sub: SubmenuOf(n), i: int(i)):<1> Toggle =
     case+ sub of
     | SubParagraph() => toggle_of(ieq(i, 3))
     | SubNone() => Off
     | SubFormat() => Off
     | SubInsert() => Off
 
-fn var_sep_count_before(mv: MenuVariant, i: int):<1> [s:nat | s <= 2] int(s) =
+fn var_sep_count_before{n:int}{i:nat | i <= n}(
+    mv: MenuVariantOf(n),
+    i: int(i)
+):<1> [s:nat | s <= 2] int(s) =
     case+ mv of
     | MenuVarEditText() =>
         if ige(i, 5) then
@@ -62,53 +65,44 @@ fn var_sep_count_before(mv: MenuVariant, i: int):<1> [s:nat | s <= 2] int(s) =
         else
             0
 
-fn sub_sep_count_before(sub: SubmenuL1, i: int):<1> [s:nat | s <= 1] int(s) =
+fn sub_sep_count_before{n:int}{i:nat | i <= n}(
+    sub: SubmenuOf(n),
+    i: int(i)
+):<1> [s:nat | s <= 1] int(s) =
     case+ sub of
     | SubParagraph() => if ige(i, 3) then 1 else 0
     | SubNone() => 0
     | SubFormat() => 0
     | SubInsert() => 0
 
-(* The row offset of a row at most MENU_ROWS_MAX; a later row has the offset of the last. *)
-fn var_row_at{i:nat | i <= 10}(mv: MenuVariant, idx: int(i)):<1> [y:nat | y <= 366] int(y) =
+implement menu_var_row_y(mv, idx) =
     UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + var_sep_count_before(mv, idx) * UI_MENU_SEP_H
 
-fn sub_row_at{i:nat | i <= 10}(sub: SubmenuL1, idx: int(i)):<1> [y:nat | y <= 366] int(y) =
+implement menu_sub_row_y(sub, idx) =
     UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + sub_sep_count_before(sub, idx) * UI_MENU_SEP_H
 
-implement menu_var_row_y(mv, idx) = var_row_at(mv, min(idx, 10))
-
-implement menu_sub_row_y(sub, idx) = sub_row_at(sub, min(idx, 10))
-
-implement menu_var_height(mv) = let
-    val n = menu_var_count(mv)
-in
-    if n > 0 then
-        var_row_at(mv, n) + UI_MENU_PAD_Y
-    else
-        0
-end
+implement menu_var_height(mv) = menu_var_row_y(mv, menu_var_count(mv)) + UI_MENU_PAD_Y
 
 implement menu_sub_height(sub) = let
     val n = menu_sub_count(sub)
 in
     if n > 0 then
-        sub_row_at(sub, n) + UI_MENU_PAD_Y
+        menu_sub_row_y(sub, n) + UI_MENU_PAD_Y
     else
         0
 end
 
-fun hit_root_m{rem,i:nat | rem + i <= 10} .<rem>. (
+fun hit_root_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     rem: int(rem),
-    mv: MenuVariant,
+    mv: MenuVariantOf(n),
     my: PxSum,
     i: int(i),
     y: int
-):<1> [r:int | r >= ~1; r < i + rem] int(r) =
+):<1> MenuRowHit(n) =
     if rem = 0 then
         ~1
     else let
-        val ry = my + var_row_at(mv, i)
+        val ry = my + menu_var_row_y(mv, i)
     in
         if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
             i
@@ -116,17 +110,17 @@ fun hit_root_m{rem,i:nat | rem + i <= 10} .<rem>. (
             hit_root_m(rem - 1, mv, my, i + 1, y)
     end
 
-fun hit_sub_m{rem,i:nat | rem + i <= 10} .<rem>. (
+fun hit_sub_m{n:nat | n <= MENU_ROWS_MAX}{rem,i:nat | rem + i == n} .<rem>. (
     rem: int(rem),
-    sub: SubmenuL1,
+    sub: SubmenuOf(n),
     sy: PxSum,
     i: int(i),
     y: int
-):<1> [r:int | r >= ~1; r < i + rem] int(r) =
+):<1> MenuRowHit(n) =
     if rem = 0 then
         ~1
     else let
-        val ry = sy + sub_row_at(sub, i)
+        val ry = sy + menu_sub_row_y(sub, i)
     in
         if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
             i
@@ -137,7 +131,7 @@ fun hit_sub_m{rem,i:nat | rem + i <= 10} .<rem>. (
 implement menu_hit_root(mv, mx, my, mw, x, y) = let
     val n = menu_var_count(mv)
 in
-    if n <= 0 orelse ilt(x, mx) orelse ige(x, mx + mw) then
+    if ilt(x, mx) orelse ige(x, mx + mw) then
         ~1
     else
         hit_root_m(n, mv, my, 0, y)
@@ -169,12 +163,12 @@ in
 end
 
 (* How far below the root menu's top the row that opens the submenu starts. *)
-fn sub_top_offset{r:int | ~1 <= r; r <= 4}(
-    mv: MenuVariant,
-    r_idx: int(r)
+fn sub_top_offset{n:nat | n <= MENU_ROWS_MAX}(
+    mv: MenuVariantOf(n),
+    r_idx: MenuRowHit(n)
 ):<1> [y:int | ~8 <= y; y <= 358] int(y) =
     if r_idx >= 0 then
-        var_row_at(mv, r_idx) - UI_MENU_PAD_Y
+        menu_var_row_y(mv, r_idx) - UI_MENU_PAD_Y
     else
         0
 
@@ -273,7 +267,7 @@ in
         ()
 end
 
-fn var_is_danger(mv: MenuVariant, i: int):<1> Toggle =
+fn var_is_danger{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), i: int(i)):<1> Toggle =
     case+ mv of
     | MenuVarTreeItem() => toggle_of(ieq(i, 4))
     | MenuVarImage() => toggle_of(ieq(i, 2))
@@ -296,25 +290,25 @@ fn draw_row_mark(f: !Font, r: !Rend, px: Px, iy: RowY, pw: PxSumNat, marked: Tog
     else
         ()
 
-fun draw_root_rows_m{n,i:nat | n + i <= 10} .<n>. (
-    left: int(n),
+fun draw_root_rows_m{n:nat | n <= MENU_ROWS_MAX}{m,i:nat | m + i == n} .<m>. (
+    left: int(m),
     f: !Font,
     r: !Rend,
-    mv: MenuVariant,
+    mv: MenuVariantOf(n),
     sub: SubmenuL1,
     mx: Px,
     my: PxSum,
     mw: PxSumNat,
     idx: int(i),
-    hit_i: int,
-    checked: int
+    hit_i: MenuRowHit(n),
+    checked: MenuRowHit(n)
 ):<1> void =
     if left = 0 then
         ()
     else let
         val row_sub = menu_var_submenu(mv, idx)
         val sub_open = not(is_sub_none(sub)) andalso sub_menu_eq(row_sub, sub)
-        val iy = my + var_row_at(mv, idx)
+        val iy = my + menu_var_row_y(mv, idx)
         val () = draw_menu_row(
             f,
             r,
@@ -332,21 +326,21 @@ fun draw_root_rows_m{n,i:nat | n + i <= 10} .<n>. (
         draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, idx + 1, hit_i, checked)
     end
 
-fun draw_sub_rows_m{n,i:nat | n + i <= 10} .<n>. (
-    left: int(n),
+fun draw_sub_rows_m{n:nat | n <= MENU_ROWS_MAX}{m,i:nat | m + i == n} .<m>. (
+    left: int(m),
     f: !Font,
     r: !Rend,
-    sub: SubmenuL1,
+    sub: SubmenuOf(n),
     sx: Px,
     sy: PxSum,
     sw: PxSumNat,
     idx: int(i),
-    hit_i: int
+    hit_i: MenuRowHit(n)
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val iy = sy + sub_row_at(sub, idx)
+        val iy = sy + menu_sub_row_y(sub, idx)
         val () = draw_menu_row(
             f,
             r,
@@ -367,12 +361,8 @@ implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy, checked) =
     val n = menu_var_count(mv)
     val mh = menu_var_height(mv)
     val hit_r = menu_hit_root(mv, mx, my, mw, hx, hy)
-    val () =
-        if n > 0 then (
-            ui_pane_begin(r, mx, my, mw, mh, col_menu());
-            draw_root_rows_m(n, f, r, mv, sub, mx, my, mw, 0, hit_r, checked)
-        ) else
-            ()
+    val () = ui_pane_begin(r, mx, my, mw, mh, col_menu())
+    val () = draw_root_rows_m(n, f, r, mv, sub, mx, my, mw, 0, hit_r, checked)
     val sn = menu_sub_count(sub)
     val sh = menu_sub_height(sub)
     val hit_s = menu_hit_sub(sub, sx, sy, sw, hx, hy)

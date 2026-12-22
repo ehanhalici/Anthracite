@@ -65,19 +65,30 @@ datatype TreeItem =
     | TreeRename
     | TreeDelete
 
-datatype MenuVariant =
-    | MenuVarEditText
-    | MenuVarImage
-    | MenuVarReadText
-    | MenuVarTreeItem
-    | MenuVarTreeEmpty
-    | MenuVarSort
+(* A menu and a submenu carry the number of their rows, so a row number belongs to its own menu:
+   every function of a row takes one below that number. *)
+stadef MENU_ROWS_MAX = 10
 
-datatype SubmenuL1 =
-    | SubNone
-    | SubFormat
-    | SubParagraph
-    | SubInsert
+datatype MenuVariantOf(int) =
+    | MenuVarEditText(10)
+    | MenuVarImage(3)
+    | MenuVarReadText(2)
+    | MenuVarTreeItem(5)
+    | MenuVarTreeEmpty(2)
+    | MenuVarSort(6)
+
+typedef MenuVariant = [n:pos | n <= MENU_ROWS_MAX] MenuVariantOf(n)
+
+datatype SubmenuOf(int) =
+    | SubNone(0)
+    | SubFormat(4)
+    | SubParagraph(9)
+    | SubInsert(6)
+
+typedef SubmenuL1 = [n:nat | n < MENU_ROWS_MAX] SubmenuOf(n)
+
+(* A row of a menu of n rows, or ~1 for none. *)
+typedef MenuRowHit(n:int) = [r:int | ~1 <= r; r < n] int(r)
 
 (* Context menu actions, grouped by what they change so every dispatch is an
    exhaustive case+ without a wildcard arm. *)
@@ -146,41 +157,48 @@ fun tree_row(t: TreeItem):<> [r:nat | r <= 3] int(r)
 
 fun is_sub_none(s: SubmenuL1):<1> bool
 fun sub_menu_eq(a: SubmenuL1, b: SubmenuL1):<1> bool
-fun menu_var_count(mv: MenuVariant):<> [n:nat | n <= 10] int(n)
-fun menu_sub_count(sub: SubmenuL1):<> [n:nat | n <= 9] int(n)
-(* Pixel offset of row idx from the menu top (separators included); a row past the tenth, which
-   no menu has, reads as the tenth. *)
-fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)):<1> [y:nat | y <= 366] int(y)
-fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)):<1> [y:nat | y <= 366] int(y)
+fun menu_var_count{n:int}(mv: MenuVariantOf(n)):<> [0 < n; n <= MENU_ROWS_MAX] int(n)
+fun menu_sub_count{n:int}(sub: SubmenuOf(n)):<> [0 <= n; n < MENU_ROWS_MAX] int(n)
+(* Pixel offset of row idx from the menu top (separators included); the count itself is the offset
+   of the bottom. *)
+fun menu_var_row_y{n,i:nat | i <= n; n <= MENU_ROWS_MAX}(
+    mv: MenuVariantOf(n),
+    idx: int(i)
+):<1> [y:nat | y <= 366] int(y)
+fun menu_sub_row_y{n,i:nat | i <= n; n <= MENU_ROWS_MAX}(
+    sub: SubmenuOf(n),
+    idx: int(i)
+):<1> [y:nat | y <= 366] int(y)
 fun menu_var_height(mv: MenuVariant):<1> [h:nat | h <= 400] int(h)
 fun menu_sub_height(sub: SubmenuL1):<1> [h:nat | h <= 400] int(h)
-fun menu_var_action(mv: MenuVariant, idx: int):<1> ContextAction
-fun menu_sub_action(sub: SubmenuL1, idx: int):<1> ContextAction
-fun menu_var_submenu(mv: MenuVariant, idx: int):<1> SubmenuL1
-fun menu_var_label(mv: MenuVariant, idx: int):<1> string
-fun menu_sub_label(sub: SubmenuL1, idx: int):<1> string
+(* CtxNone for a row that opens a submenu. *)
+fun menu_var_action{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), idx: int(i)):<1> ContextAction
+fun menu_sub_action{n:int}{i:nat | i < n}(sub: SubmenuOf(n), idx: int(i)):<1> ContextAction
+fun menu_var_submenu{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), idx: int(i)):<1> SubmenuL1
+fun menu_var_label{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), idx: int(i)):<1> string
+fun menu_sub_label{n:int}{i:nat | i < n}(sub: SubmenuOf(n), idx: int(i)):<1> string
 (* The root row that opens sub, or ~1 when no row of mv opens it. *)
-fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1):<> [r:int | r >= ~1; r <= 4] int(r)
+fun menu_var_row_for_sub{n:int}(mv: MenuVariantOf(n), sub: SubmenuL1):<> MenuRowHit(n)
 fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant):<1> PxSumNat
 fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1):<1> PxSumNat
 (* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
-fun menu_hit_root(
-    mv: MenuVariant,
+fun menu_hit_root{n:int}(
+    mv: MenuVariantOf(n),
     mx: Px,
     my: PxSum,
     mw: PxSumNat,
     x: int,
     y: int
-):<1> [r:int | r >= ~1; r <= 9] int(r)
+):<1> MenuRowHit(n)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
-fun menu_hit_sub(
-    sub: SubmenuL1,
+fun menu_hit_sub{n:int}(
+    sub: SubmenuOf(n),
     sx: Px,
     sy: PxSum,
     sw: PxSumNat,
     x: int,
     y: int
-):<1> [r:int | r >= ~1; r <= 8] int(r)
+):<1> MenuRowHit(n)
 (* The submenu beside the root menu, kept inside a window of w by h like the root menu. *)
 fun menu_sub_pos(
     mv: MenuVariant,
@@ -209,10 +227,10 @@ fun menu_clamp_root(
 fun menu_fit_width(w: PxPos, measured: PxSumNat):<> PxSumNat
 fun menu_compute_width(f: !Font, r: !Rend):<1> PxSumNat
 (* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
-fun draw_menu_v2(
+fun draw_menu_v2{n:int}(
     f: !Font,
     r: !Rend,
-    mv: MenuVariant,
+    mv: MenuVariantOf(n),
     sub: SubmenuL1,
     mx: Px,
     my: PxSum,
@@ -220,7 +238,7 @@ fun draw_menu_v2(
     sx: Px,
     sy: PxSum,
     sw: PxSumNat,
-    hx: int,
-    hy: int,
-    checked: int
+    hx: Px,
+    hy: PxSum,
+    checked: MenuRowHit(n)
 ):<1> void

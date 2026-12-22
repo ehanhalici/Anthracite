@@ -70,7 +70,8 @@ datatype Cmd =
 (* The stable number of a command: 0 (none) to CMD_CODE_LAST. *)
 #define CMD_CODE_LAST 70
 fun cmd_code(k: Cmd):<> [r:nat | r <= CMD_CODE_LAST] int(r)
-fun cmd_of_code(n: int):<> Cmd
+(* CMD_NONE for a number no command has (27, 29, 32 to 34, 42). *)
+fun cmd_of_code(n: natLte(CMD_CODE_LAST)):<> Cmd
 fun is_cmd(a: Cmd, b: Cmd):<> bool
 
 (* The commands that mean the same in the note and in a one-line box: a caret motion, and a delete

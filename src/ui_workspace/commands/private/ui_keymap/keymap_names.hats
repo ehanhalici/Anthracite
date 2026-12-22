@@ -88,7 +88,7 @@ implement keymap_cmd_name(cmd) =
 
 (* The command of code n or below that is named by the bytes [st, en): a command is read by the
    very name it is written with. *)
-fun km_cmd_named{lo,hi:nat | lo < hi; hi <= SZ_MAX}{n:nat} .<n>. (
+fun km_cmd_named{lo,hi:nat | lo < hi; hi <= SZ_MAX}{n:nat | n <= CMD_CODE_LAST} .<n>. (
     b: !Buf,
     st: int(lo),
     en: int(hi),
