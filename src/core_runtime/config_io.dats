@@ -256,18 +256,36 @@ in
     @(sort, run)
 end
 
+(* Whether config.json may be replaced: a file that is there but was refused (unreadable, too large)
+   holds choices this session never saw, so it is left as it is. *)
+fn prefs_replaceable(pf: !Ingress | path: string):<1> bool =
+    case+ ingress_read_file(pf | path, CONFIG_FILE_MAX_BYTES) of
+    | ~FileBytes(b) => let
+            val () = buf_free(b)
+        in
+            true
+        end
+    | ~FileMissing() => true
+    | ~FileRejected(e) => let
+            val () = ingress_reject("config.prefs", e, "prefs_not_saved")
+        in
+            false
+        end
+
 implement config_save_prefs(pf | font_px, doc_font_px, sidew, sort, run) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val place = config_path(pf | "/config.json", path)
     val p = buffer_c_string(path)
     val () = (
         case+ place of
-        | ConfigPlaced() => let
+        | ConfigPlaced() =>
+            if prefs_replaceable(pf | p) then let
                 val json = conf_prefs_json(font_px, doc_font_px, sidew, sort, run)
                 val () = write_checked(pf | "prefs_save", p, json)
             in
                 buf_free(json)
-            end
+            end else
+                ()
         | ConfigNoPlace() => ()
     )
 in

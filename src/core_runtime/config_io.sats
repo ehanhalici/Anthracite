@@ -54,6 +54,8 @@ datavtype PrefsLoad =
     | PrefsLacking of ConfigLack
 
 fun config_load_prefs(pf: !Ingress | s: &Session >> Session):<1> PrefsLoad
+(* config.json from the choices of the session; a config.json that is there but refused is kept
+   (logged, fallback prefs_not_saved). *)
 fun config_save_prefs(
     pf: !Ingress | font_px: FontPx,
     doc_font_px: FontPx,

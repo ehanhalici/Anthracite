@@ -1433,6 +1433,52 @@ fun failed_as(r: Effected, want: string): Nat =
     | ~EffectDone() => 1
     | ~EffectFailed(e) => test_miss(ieq(c_strcmp(ingress_error_name(e), want), 0))
 
+fun note_shadowed(pf: !Ingress | path: !Buf): bool = let
+    val s = answer_note_state(ingress_answer(pf | NeedNoteState(need_path_of(path), false)))
+in
+    s.shadow
+end
+
+fun note_put(pf: !Ingress | to: WriteTo, path: !Buf, text: string): bool =
+    effect_took(answer_written(ingress_answer(
+        pf | NeedWrite(to, need_path_of(path), bytes_of(text))
+    )))
+
+(* A note save that fails (its directory is not there) leaves the unsaved copy and the base of the
+   edits; the save that succeeds later removes both. *)
+fun unsaved_kept_case(pf: !Ingress | dir: string): Nat = let
+    val folder = path_in(dir, "sonradan")
+    val path = path_in(dir, "sonradan/not.md")
+    val put =
+        note_put(pf | WriteNoteShadow(), path, "yeni\n")
+            andalso note_put(pf | WriteNoteBase(), path, "eski\n")
+    val failed = not(note_put(pf | WriteNotePhysical(), path, "yeni\n"))
+    val kept = note_shadowed(pf | path)
+    val base = (
+        case+ answer_note_base(ingress_answer(pf | NeedNoteBase(need_path_of(path)))) of
+        | ~FileBytes(b) => let
+                val same = same_text(b, "eski\n")
+                val () = buf_free(b)
+            in
+                same
+            end
+        | ~FileMissing() => false
+        | ~FileRejected(_) => false
+    ): bool
+    val made = effect_took(ingress_mkdir(pf | buf_cstr(folder)))
+    val saved = note_put(pf | WriteNotePhysical(), path, "yeni\n")
+    val cleared = not(note_shadowed(pf | path))
+    val gone =
+        effect_took(ingress_unlink(pf | buf_cstr(path)))
+            andalso effect_took(ingress_rmdir(pf | buf_cstr(folder)))
+    val () = buf_free(folder)
+    val () = buf_free(path)
+in
+    test_miss(put)
+        + test_miss(failed andalso kept andalso base)
+        + test_miss(made andalso saved andalso cleared andalso gone)
+end
+
 (* A refused effect says why, as far as the door knows it: a system call that failed is io_failed
    (errno is not read), a note write that names no note is missing. *)
 fun failure_cases(pf: !Ingress | dir: string): Nat = let
@@ -1453,7 +1499,8 @@ fun failure_cases(pf: !Ingress | dir: string): Nat = let
         ~AnswerWrite(r) => failed_as(r, "missing")
     ): Nat
     val () = buf_free(nowhere)
-    val errors = made + ensured + removed + unlinked + wrote + copied + unnamed
+    val kept = unsaved_kept_case(pf | dir)
+    val errors = made + ensured + removed + unlinked + wrote + copied + unnamed + kept
     val () = println!("event=ingress_contract case=failures errors=", errors)
 in
     errors

@@ -802,6 +802,47 @@ fun prefs_ok(s: !Session): bool =
             andalso ieq(doc_pixels, SESSION_FONT_PIXELS)
             andalso ieq(width, 240)
 
+(* b doubled k times. *)
+fun doubled{k:nat} .<k>. (left: int(k), b: Buf): Buf =
+    if left = 0 then
+        b
+    else let
+        var twice: Buf = buf_make(TEST_BUFFER_BYTES)
+        val n = buf_len(b)
+        val () = buf_append(twice, buf_ptr(b), n)
+        val () = buf_append(twice, buf_ptr(b), n)
+        val () = buf_free(b)
+    in
+        doubled(left - 1, twice)
+    end
+
+fun prefs_saved(pf: !Ingress | path: string): int = let
+    val () = config_save_prefs(pf | 21, 44, 310, SortNameAsc, run_prefs_default())
+in
+    file_size(path)
+end
+
+(* A config.json the session could not read (here: past the size limit) is not replaced by a save;
+   one it can read is. *)
+fun prefs_kept_contracts(pf: !Ingress | ): Nat = let
+    var base: Buf = buf_make(TEST_BUFFER_BYTES)
+    val ok_dir = effect_took(ingress_config_dir(pf | base))
+    val () = buffer_append_string(base, "/config.json")
+    val path = buffer_c_string(base)
+    var seed: Buf = buf_make(TEST_BUFFER_BYTES)
+    val () = buffer_append_string(seed, "{\"font_px\": 22}\n")
+    val small = effect_took(ingress_write_file(pf | path, seed))
+    val replaced = ine(prefs_saved(pf | path), buf_len(seed))
+    val big = doubled(20, seed)
+    val size = buf_len(big)
+    val written = effect_took(ingress_write_file(pf | path, big))
+    val kept = ieq(prefs_saved(pf | path), size)
+    val () = buf_free(big)
+    val () = buf_free(base)
+in
+    check(ok_dir andalso small andalso replaced) + check(written andalso kept)
+end
+
 fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
     var base: Buf = buf_make(TEST_BUFFER_BYTES)
     val ok_dir = effect_took(ingress_config_dir(pf | base))
@@ -850,7 +891,12 @@ fun configuration(pf: !Ingress | root: string): Nat = let
             + tree_dup_delete_contracts(pf | root)
             + tree_order_contracts(pf | root)
 in
-    prefs_reject_contracts(pf | ) + check(selected) + load_session(pf | root) + strip_err + ui_err
+    prefs_kept_contracts(pf | )
+        + prefs_reject_contracts(pf | )
+        + check(selected)
+        + load_session(pf | root)
+        + strip_err
+        + ui_err
 end
 
 fun document_case(index: int): string =

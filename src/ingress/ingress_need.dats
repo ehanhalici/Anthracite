@@ -262,8 +262,8 @@ in
     buf_free(vfs)
 end
 
-(* The note itself, then its unsaved copy is removed (a failed removal is reported). The base of
-   the edits goes only with a save that was written. *)
+(* The note itself, then its unsaved copy is removed (a failed removal is reported) with the base of
+   the edits. A save that was not written keeps both: they are then the only copy of the edits. *)
 fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
     if cstr_is_empty(path) then
         EffectFailed(IngressMissing())
@@ -285,11 +285,7 @@ fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
             in
                 EffectDone()
             end
-        | ~EffectFailed(e) => let
-                val () = forget_shadow(path)
-            in
-                EffectFailed(e)
-            end
+        | ~EffectFailed(e) => EffectFailed(e)
     end
 
 fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): Effected =
