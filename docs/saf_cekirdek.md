@@ -1537,6 +1537,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     düzenleme sayılır: ortak baş ve sonun dışındaki aralık, belirsizlikte iki imleçten öndeki. Yükleme tabloyu temizler.
   - Klasör kopyası ya bütündür ya da geri alınır. İçindeki sembolik bağ atlanır ve günlüğe yazılır; kopya yalnız kendi açtığı
     kökü siler (`CopyNotMade` / `CopyMadeOnly`). Geri alınamazsa günlük `partial_copy_left` der.
+- **Klasör okuma hatası ve katlamanın satırı (kullanıcı kararı 2026-12-22, BUG-053, BUG-054, BUG-055).**
+  - Kırılan klasör okuması "son" sayılmaz: `DirNext` ve `DirEntry` doğrusaldır, hata `IngressError` taşır. Kopya geri alınır;
+    silmenin sonucunu kökün kendi `rmdir`'i söyler; okuyanlar eldeki girdileri kullanır ve kesilmeyi günlüğe yazar; izleyici
+    eksik olduğunu bildirir. Test, sistem çağrısının hatasını `ptrace` ile üretir (ATS035 yeni C dosyasına izin vermez).
+  - Katlama kendi satırının başına bağlıdır; satır silinir ya da önceki satıra bağlanırsa düşer. `folds_apply_edit` silmeyi
+    baytlar gitmeden, eklemeyi geldikten sonra ister; geri alma ikisini sırayla sorar.
+  - Geçmiş hücresi katlama tablosunu taşır (katlama başına 4 bayt, katlama yoksa `None_vt`). Geri almada yalnız geri gelen
+    satırların katlaması görüntüden eklenir, ötekilerde kullanıcının bugünkü seçimi kalır. Aralığın hemen ardındaki satır,
+    önceden satır başı değilse geri gelen satırdır.
+  - `doc_wrap` seçili baytlara dokunmaz, yalnız imleri ekler.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
