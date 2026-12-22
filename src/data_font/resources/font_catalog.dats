@@ -99,7 +99,7 @@ fun list_from{n,i,c:nat | i + n <= EMBEDDED_FONTS_MAX; 16 * i <= c; c <= SZ_MAX}
         list_from(rem - 1, index + 1, paths, names, meta)
     end
 
-implement font_list_embedded(paths, names, meta, cnt) = let
+implement font_list_embedded(paths, names, meta) = let
     val () = buf_clear(paths)
     val () = buf_clear(names)
     val () = buf_clear(meta)
@@ -107,7 +107,7 @@ implement font_list_embedded(paths, names, meta, cnt) = let
     val () = buf_index_var(meta)
     val () = list_from(total, 0, paths, names, meta)
 in
-    cnt := total
+    total
 end
 
 (* The first embedded face of index and after that loads, last when none does. *)

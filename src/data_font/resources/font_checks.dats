@@ -180,8 +180,7 @@ fn embedded_listing_selftest():<1> natLte(1) = let
     var paths = buf_make(1024)
     var names = buf_make(512)
     var meta = buf_make(256)
-    var cnt: int?
-    val () = font_list_embedded(paths, names, meta, cnt)
+    val cnt = font_list_embedded(paths, names, meta)
     val ok = embedded_entries_ok(names, meta, cnt)
     val () = buf_free(paths)
     val () = buf_free(names)

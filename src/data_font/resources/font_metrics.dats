@@ -124,12 +124,11 @@ in
 end
 
 (* The configured or zoomed size: below 8 is 8, above 80 is 80. *)
-fn configured_px{i:int}(p: int(i)):<> [n:int | 8 <= n; n <= 80] int(n) =
+fn configured_px(p: PxNat):<> [n:int | 8 <= n; n <= 80] int(n) =
     if p < 8 then 8 else if p > 80 then 80 else p
 
-(* The configured or zoomed size is parsed once, here. *)
-implement font_set_px(f, px0) = let
-    val px = configured_px(int_of_llint(llint_of_any_int(px0)))
+implement font_set_px(f, size) = let
+    val px = configured_px(size)
 in
     if font_get_px(f) = px then
         ()

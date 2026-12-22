@@ -136,14 +136,14 @@ fun print_set(f: !Font, w: Weight, set: string): void =
     else
         print_latin(f, w)
 
-fun print_size(f: !Font, name: string, set: string, px: int): void = let
+fun print_size(f: !Font, name: string, set: string, px: FontPx): void = let
     val () = font_set_px(f, px)
     val () = println!("section ", name, "_", px)
 in
     print_set(f, WeightRegular(), set)
 end
 
-fun print_bold(f: !Font, name: string, set: string, px: int): void = let
+fun print_bold(f: !Font, name: string, set: string, px: FontPx): void = let
     val () = font_set_px(f, px)
     val () = println!("section ", name, "_bold_", px)
 in

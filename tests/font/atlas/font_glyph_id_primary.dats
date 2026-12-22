@@ -43,7 +43,7 @@ in
     (errors + test_miss(ok))
 end
 
-fun size(f: !Font, r: !Rend, face: !SfntFace, ppem: int): Nat = let
+fun size(f: !Font, r: !Rend, face: !SfntFace, ppem: FontPx): Nat = let
     val () = rend_flush(r)
     and () = font_set_px(f, ppem)
 in

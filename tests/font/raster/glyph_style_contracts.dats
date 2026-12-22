@@ -191,7 +191,7 @@ in
         + test_miss(advance)
 end
 
-fun at_size(f: !Font, r: !Rend, ppem: int): Nat = let
+fun at_size(f: !Font, r: !Rend, ppem: FontPx): Nat = let
     val () = font_set_px(f, ppem)
 in
     glyph(f, r, 111, ppem)

@@ -130,7 +130,8 @@ fun font_load_embedded_default(f: !Font):<1> FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font):<1> bool
 fun font_has_ttf(f: !Font):<> Toggle
-fun font_set_px(f: !Font, px: int):<1> void
+(* The configured, zoomed or fitted size: one below 8 is 8, one above 80 is 80. *)
+fun font_set_px(f: !Font, px: PxNat):<1> void
 
 (* A pixel size: at most FONT_PX_MAX. The sizes a Font is set to come from font_set_px (8..80, the
    configured and zoomed size) and from the scaled draws (1..96); a size read back from outside the
@@ -154,13 +155,13 @@ fun font_atlas_w(f: !Font):<> int(FONT_ATLAS_SIDE)
 fun font_atlas_h(f: !Font):<> int(FONT_ATLAS_SIDE)
 (* Lists the embedded faces in name order. paths holds "embedded:<name>" references,
    names the bare face names; meta has four words per face: path offset and bytes,
-   name offset and bytes. meta comes back indexed by a capacity that holds the cnt records. *)
+   name offset and bytes. The answer is the number of records; meta comes back indexed by a
+   capacity that holds them. *)
 fun font_list_embedded(
     paths: &Buf >> _,
     names: &Buf >> _,
-    meta: &Buf >> BufN(m),
-    cnt: &int? >> int(n)
-):<1> #[n,m:nat | n <= EMBEDDED_FONTS_MAX; 16 * n <= m; m <= SZ_MAX] void
+    meta: &Buf >> BufN(m)
+):<1> #[n,m:nat | n <= EMBEDDED_FONTS_MAX; 16 * n <= m; m <= SZ_MAX] int(n)
 (* 1 when every self check passed, 0 otherwise. *)
 fun font_selftest(r: !Rend):<1> [r:int | r >= 0; r <= 1] int(r)
 (* Which face files the Font was loaded from (0 = none yet). Appends copies of

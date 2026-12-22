@@ -302,7 +302,7 @@ in
         + test_miss(shared)
 end
 
-fun at_size(f: !Font, r: !Rend, ppem: int, pictures: bool): Nat = let
+fun at_size(f: !Font, r: !Rend, ppem: FontPx, pictures: bool): Nat = let
     val () = font_set_px(f, ppem)
 in
     pair(f, r, 105, ppem, pictures)
