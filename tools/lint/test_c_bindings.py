@@ -26,6 +26,26 @@ def verdict(ats: str, params: list, result: str) -> tuple:
     return cb.compare(binding, {binding["c"]: (params, result, False)}, set())
 
 
+class Proofs(unittest.TestCase):
+    """Proof arguments and proof results are erased: the C side has only the rest."""
+    PUT = 'fun put{w:nat}(pf: !Held(w, 0) | w: int w, v: uint):<!wrt> void = "mac#c_put"\n'
+    LOCK = 'fun lock{w:nat}(w: int w):<!ref> (Held(w, 0) | void) = "mac#c_lock"\n'
+
+    def test_the_dynamic_part_is_compared(self):
+        self.assertEqual(verdict(self.PUT, ["int", "unsigned int"], "void"), ([], []))
+        self.assertEqual(verdict(self.LOCK, ["int"], "void"), ([], []))
+
+    def test_a_wrong_dynamic_part_is_an_error(self):
+        self.assertEqual(len(verdict(self.PUT, ["int", "long"], "void")[0]), 1)
+        self.assertEqual(len(verdict(self.PUT, ["int"], "void")[0]), 1)
+        self.assertEqual(len(verdict(self.LOCK, ["int"], "int")[0]), 1)
+
+    def test_a_bar_inside_brackets_is_no_proof_bar(self):
+        text = 'fun get(i: [i:nat | i < 8] int i): [v:int | v >= 0] int v = "mac#c_get"\n'
+        self.assertEqual(verdict(text, ["int"], "int"), ([], []))
+        self.assertEqual(len(verdict(text, ["long"], "int")[0]), 1)
+
+
 class Extype(unittest.TestCase):
     def accepted(self, *case):
         self.assertEqual(verdict(*case), ([], []))

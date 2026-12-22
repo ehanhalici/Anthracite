@@ -5,7 +5,9 @@ against the real C declaration, as clang sees it.
 The boundary files come from tools/lint/ats_purity.toml. A probe translation
 unit pulls in the ATS C prelude plus every boundary file's %{# ... %} block (the
 same headers the generated C sees); clang's JSON AST gives each function's
-parameter and result types. Compared per binding:
+parameter and result types. The proofs of an ATS signature
+(`pf: !RingHeld(w, r) | w: int w`, `(RingHeld(w, r) | void)`) are erased and have no C counterpart:
+only what stands behind the bar is compared. Compared per binding:
 
   error  : unresolved C symbol, parameter count, class (integer / floating /
            pointer / void) or integer width differs; a binding to a
@@ -137,6 +139,19 @@ def c_class(qual: str) -> tuple:
     return ("int", width, not t.startswith("unsigned") and t != "_Bool")
 
 
+def without_proofs(text: str) -> str:
+    """The dynamic part of a parameter list or a result: what follows its own `|`, if it has one."""
+    t = text.strip()
+    inner = t[1:-1] if t.startswith("(") and t.endswith(")") else t
+    depth = 0
+    for at, ch in enumerate(inner):
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if ch == "|" and depth == 0:
+            return inner[at + 1:]
+    return text
+
+
 def split_params(text: str) -> list[str]:
     out, depth, cur = [], 0, ""
     for ch in text:
@@ -177,8 +192,8 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
                 continue
             name = decl.group(1)
             found.append({"path": src.path, "line": src.position(offset)[0], "ats": name,
-                          "c": m.group(2) or name, "params": split_params(decl.group(3)),
-                          "result": re.sub(r"^<[^>]*>\s*", "", decl.group(4))})
+                          "c": m.group(2) or name, "params": split_params(without_proofs(decl.group(3))),
+                          "result": without_proofs(re.sub(r"^<[^>]*>\s*", "", decl.group(4)))})
     return found
 
 
