@@ -57,14 +57,12 @@ fn draw_caret{nD1,tD1:nat}(
     shape: CaretShape,
     scratch: &Buf >> _
 ):<1> void = let
-    var cx: int = 0
-    var cy: int = 0
-    val () = caret_xy(f, r, d, colx, oy, scroll, lh, scratch, cx, cy)
+    val at = caret_point(f, r, d, colx, oy, scroll, scratch)
     val bar = if igt(lh, 0) then lh else 1
 in
     case+ shape of
-    | CaretBar() => rend_rect(r, cx, cy, 2, bar, col_caret())
-    | CaretBlock() => rend_rect(r, cx, cy, caret_cell_w(f, r, d, scratch), bar, COL_CARET_BLOCK)
+    | CaretBar() => rend_rect(r, at.x, at.y, 2, bar, col_caret())
+    | CaretBlock() => rend_rect(r, at.x, at.y, caret_cell_w(f, r, d, scratch), bar, COL_CARET_BLOCK)
 end
 
 fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
@@ -177,8 +175,6 @@ fn draw_doc_content{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode,
-    py: &int >> _,
-    pa: &int >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     hovy: int
@@ -189,22 +185,7 @@ in
     if doc_nnodes(d) > 0 then let
         val start_i = first_vis_node(d, view.scroll)
     in
-        draw_nodes_impl(
-            f,
-            r,
-            d,
-            view,
-            vault,
-            c,
-            scratch,
-            start_i,
-            py,
-            pa,
-            pen_x,
-            pen_line,
-            viewmode,
-            hovy
-        )
+        draw_nodes_impl(f, r, d, view, vault, c, scratch, start_i, pen_x, pen_line, viewmode, hovy)
     end else if visual_layout_refresh(f, r, d) then
         (* the drawn width is not needed here *)
         seen_int(visual_draw_slice(
@@ -223,8 +204,6 @@ end
 
 (* The reading view (heading_top_pad.hats declares it). *)
 implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, hovy) = let
-    var py: int = view.y
-    var pa: int = 0
     (* Where the text of line pen_line goes on after an inline formula, when the document has no
        rows yet to place it; the column's left edge when nothing was drawn before it. *)
     var pen_x: PenPos = pen_of(view.column.x)
@@ -233,10 +212,7 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
         case+ selection of
         | ReadSelectionOwn() => draw_selection(f, r, d, view.column.x, view.y, view.scroll, scratch)
         | ReadSelectionNone() => ()
-    val () =
-        draw_doc_content(f, r, d, view, vault, c, scratch, viewmode, py, pa, pen_x, pen_line, hovy)
-    val () = (* the last pen position after the final node is not needed *) seen_int(py)
-    val () = seen_int(pa)
+    val () = draw_doc_content(f, r, d, view, vault, c, scratch, viewmode, pen_x, pen_line, hovy)
 in
 end
 

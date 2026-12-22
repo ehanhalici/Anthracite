@@ -170,8 +170,6 @@ implement draw_nodes(
     c,
     scratch,
     i,
-    py,
-    pa,
     viewmode,
     cols
 ) = let
@@ -188,5 +186,5 @@ implement draw_nodes(
     var pen_x: PenPos = pen_of(view.column.x)
     var pen_line: int = 0
 in
-    draw_nodes_impl(f, r, d, view, vault, c, scratch, i, py, pa, pen_x, pen_line, viewmode, ~1)
+    draw_nodes_impl(f, r, d, view, vault, c, scratch, i, pen_x, pen_line, viewmode, ~1)
 end

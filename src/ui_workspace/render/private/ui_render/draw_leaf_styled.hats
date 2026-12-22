@@ -178,8 +178,6 @@ fn draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    py: &int >> _,
-    pa: &int >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode
@@ -192,10 +190,11 @@ fn draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
         else
             ()
 in
-    if is_heading(k) then (
-        pen_x := pen_of(view.column.x);
-        draw_node_heading(d, i, y, py, pa)
-    ) else if is_kind(k, KHr) andalso prev_line then (
+    (* a heading node only gives its place: its text is painted by its leaves, like every other
+       line, so a heading is drawn once and a link inside it is not painted twice *)
+    if is_heading(k) then
+        pen_x := pen_of(view.column.x)
+    else if is_kind(k, KHr) andalso prev_line then (
         pen_x := pen_of(view.column.x);
         rend_rect(r, view.column.x, y + 4, view.column.w, 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
@@ -243,8 +242,6 @@ fn draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    py: &int >> _,
-    pa: &int >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
@@ -271,24 +268,7 @@ in
     else let
         val () = draw_arrow(f, r, d, i, view.column.x, y, max(view.lh, h), hovy, viewmode)
     in
-        draw_node_content(
-            f,
-            r,
-            d,
-            i,
-            k,
-            view,
-            y,
-            h,
-            vault,
-            c,
-            scratch,
-            py,
-            pa,
-            pen_x,
-            pen_line,
-            viewmode
-        )
+        draw_node_content(f, r, d, i, k, view, y, h, vault, c, scratch, pen_x, pen_line, viewmode)
     end
 end
 
@@ -303,8 +283,6 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     scratch: &Buf >> _,
     i: int(i),
     nn: int(nD1),
-    py: &int >> _,
-    pa: &int >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
@@ -317,22 +295,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         if doc_node_top_at(d, i) > bottom then
             ()
         else let
-            val () = draw_node(
-                f,
-                r,
-                d,
-                i,
-                view,
-                vault,
-                c,
-                scratch,
-                py,
-                pa,
-                pen_x,
-                pen_line,
-                viewmode,
-                hovy
-            )
+            val () = draw_node(f, r, d, i, view, vault, c, scratch, pen_x, pen_line, viewmode, hovy)
         in
             draw_nodes_m(
                 f,
@@ -344,8 +307,6 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 scratch,
                 i + 1,
                 nn,
-                py,
-                pa,
                 pen_x,
                 pen_line,
                 viewmode,
@@ -364,8 +325,6 @@ fn draw_nodes_impl{nD1,tD1:nat}{i:int}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     i: int(i),
-    py: &int >> _,
-    pa: &int >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
@@ -386,8 +345,6 @@ in
             scratch,
             from.start,
             sn,
-            py,
-            pa,
             pen_x,
             pen_line,
             viewmode,
@@ -431,25 +388,16 @@ end
 
 (* Before any layout there is no row to stand on: the caret sits at the
    column origin of its line. *)
-fn caret_xy{nD1,tD1:nat}(
+fn caret_point{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    lh: PxSumNat,
-    scratch: &Buf >> _,
-    x: &int >> _,
-    y: &int >> _
-):<1> void =
-    if visual_layout_refresh(f, r, d) then let
-        val point = visual_caret_point(f, d, colx, oy, scroll, scratch)
-        val () = x := point.x
-    in
-        y := point.y
-    end else let
-        val () = x := colx
-    in
-        y := docpx_window(oy, doc_line_top(d, doc_line_of(d, doc_caret(d))), scroll)
-    end
+    scratch: &Buf >> _
+):<1> VisualPoint =
+    if visual_layout_refresh(f, r, d) then
+        visual_caret_point(f, d, colx, oy, scroll, scratch)
+    else
+        @{x = colx, y = docpx_window(oy, doc_line_top(d, doc_line_of(d, doc_caret(d))), scroll)}

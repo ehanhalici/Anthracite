@@ -41,8 +41,6 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): natLte(1) = let
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
-    var py: int = 0;
-    var pa: int = 0
     val () = draw_nodes(
         f,
         r,
@@ -57,8 +55,6 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): natLte(1) = let
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
@@ -77,8 +73,6 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewEdit)
-    var py: int = 0;
-    var pa: int = 0
     val () = draw_nodes(
         f,
         r,
@@ -93,8 +87,6 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewEdit,
         TEXT_COLUMNS_DEFAULT
     )
@@ -113,8 +105,6 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
@@ -162,8 +152,6 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
-    var py: int = 0;
-    var pa: int = 0
     val () = draw_nodes(
         f,
         r,
@@ -178,8 +166,6 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
@@ -198,8 +184,6 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewEdit,
         TEXT_COLUMNS_DEFAULT
     )

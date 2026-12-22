@@ -224,8 +224,6 @@ fun selftest_draw_doc{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    var py: int = 0
-    var pa: int = 0
     val () = draw_nodes(
         fnt,
         r,
@@ -240,8 +238,6 @@ fun selftest_draw_doc{nD1,tD1:nat}(
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewEdit,
         TEXT_COLUMNS_DEFAULT
     )
@@ -259,8 +255,6 @@ fun selftest_draw_doc{nD1,tD1:nat}(
         cache,
         scratch,
         0,
-        py,
-        pa,
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )

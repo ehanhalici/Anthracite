@@ -1,20 +1,5 @@
 staload "data_font/text/font_text_draw.sats"
 
-(* A heading node only gives its place: its text is painted by its leaves, like every
-   other line, so a heading is drawn once and a link inside it is not painted twice. *)
-fn draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    y: int,
-    py: &int >> _,
-    pa: &int >> _
-):<!ntm,!wrt> void = let
-    val () = py := y
-    val a = doc_node_start_at(d, i)
-    val () = pa := a
-in
-end
-
 (* An image that is missing or cannot be decoded is named in its box, never
    left as a blank frame. *)
 (* The note drawn in place of an image that is not there. *)

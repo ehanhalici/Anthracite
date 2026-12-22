@@ -425,18 +425,6 @@ fun tabs_point_was_raw(
     lh: PxSumNat,
     viewmode: ViewMode
 ):<1> bool
-fun caret_xy{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    colx: ColX,
-    oy: WindowY,
-    scroll: DocYD,
-    lh: PxSumNat,
-    scratch: &Buf >> _,
-    cx: &int >> _,
-    cy: &int >> _
-):<!wrt> void
 fun line_quote_prefix{nD1,tD1:nat}{s,e:int}(
     d: !DocOf(nD1, tD1),
     ls: int(s),
@@ -575,8 +563,6 @@ fun draw_nodes{nD1,tD1:nat}{i:int}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     i: int(i),
-    py: &int >> _,
-    pa: &int >> _,
     viewmode: ViewMode,
     cols: TextColumns
 ):<1> void
