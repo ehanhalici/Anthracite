@@ -162,7 +162,7 @@ in
     end
 end
 
-fn wider{a,b:nat}(a: int(a), b: int(b)):<1> [r:nat] int(r) = if ige(a, b) then a else b
+fn wider{a,b:nat}(a: int(a), b: int(b)):<1> [r:nat] int(r) = if a >= b then a else b
 
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
 fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (

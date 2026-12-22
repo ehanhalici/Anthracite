@@ -58,7 +58,7 @@ in
         | @{found = true, at = x} => doc_set_caret_move(d, doc_node_start_at(d, x))
         | @{found = false, at = _} => ()
     ) else if visual_layout_refresh(f, r, d) then let
-        val target = visual_click_source(f, d, x, y, colx, oy, scroll, lh, scratch)
+        val target = visual_click_source(f, d, x, y, colx, oy, scroll, scratch)
     in
         if is_on(keep) then
             doc_set_caret_extend(d, target)

@@ -10,10 +10,11 @@ staload "core_render/render.sats"
 staload "ui_workspace/common/ui_common.sats"
 
 (* Inclusive source-line range. The first line is a line index or the line count (a range that
-   starts after the last line is empty); the last is any int, a negative one leaves it empty. *)
+   starts after the last line is empty); the last may lie past the last line, and ~1 leaves the
+   range empty. *)
 typedef VisualLineRange = @{
     first = DocLineCount,
-    last = int
+    last = intGte(~1)
 }
 
 (* Per-row font size and vertical metrics of one source line. *)

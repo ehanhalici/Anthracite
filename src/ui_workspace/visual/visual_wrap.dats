@@ -1606,14 +1606,13 @@ fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
 fn line_min{a,b:int}(a: int(a), b: int(b)):<> [m:int | m <= a; m <= b] int(m) =
     if a < b then a else b
 
-(* The range's last line is parsed once: a negative one leaves the range empty. *)
 (* The table is rebuilt only when a line of the range is pending (has_pending_in); the first such
    line is then always chosen (full is false and within_budget passes at count 0, even when its
    shaping does not fit the table), so a rebuild returns count > 0 and the caller marks it. *)
 implement visual_wrap_lines{nD1,tD1}(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
     val first = range.first
-    val last = line_min(nlines - 1, tab_ix(range.last))
+    val last = line_min(nlines - 1, range.last)
     val nothing = no_lines()
 in
     if visual_rows_pending(rows) = 0 then

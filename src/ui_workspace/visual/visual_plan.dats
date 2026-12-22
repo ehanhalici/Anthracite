@@ -114,8 +114,11 @@ fn row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat):<1> RowPixel
 fn base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: ColX):<1> BaseX =
     colx + row_inset(layout, row, width)
 
+(* The units of a click right of its row's start. *)
+typedef ClickUnits = [u:nat | u <= 2147483584] int(u)
+
 (* A click at x in the units of a row whose text starts at base. *)
-fn click_units(x: int, base: int):<> int = let
+fn click_units(x: int, base: BaseX):<> ClickUnits = let
     val off = llint_of_any_int(x) - llint_of_any_int(base)
 in
     if off <= 0LL then

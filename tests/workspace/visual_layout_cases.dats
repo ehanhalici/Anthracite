@@ -171,8 +171,8 @@ end
 fun caret{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): Nat = let
     var scratch = buf_make(256)
     val () = doc_set_caret_move(d, 0)
-    val click = visual_click_source(f, d, 20, 20, 20, 20, 0LL, lh, scratch)
-    val point = visual_caret_point(f, d, 20, 20, 0LL, lh, scratch)
+    val click = visual_click_source(f, d, 20, 20, 20, 20, 0LL, scratch)
+    val point = visual_caret_point(f, d, 20, 20, 0LL, scratch)
     val () = buf_free(scratch)
 in
     test_miss(ieq(click, 0) andalso ieq(point.x, 20) andalso ieq(point.y, 20))
@@ -188,9 +188,9 @@ fun font_scope{nD1,tD1:nat}(
     var scratch = buf_make(256)
     val old = font_get_px(f)
     val () = doc_set_caret_move(d, 2)
-    val expected = visual_caret_point(f, d, 20, 20, 0LL, lh, scratch)
+    val expected = visual_caret_point(f, d, 20, 20, 0LL, scratch)
     val () = font_set_px(f, 48)
-    val actual = visual_caret_point(f, d, 20, 20, 0LL, font_line_h(f), scratch)
+    val actual = visual_caret_point(f, d, 20, 20, 0LL, scratch)
     val restored =
         ieq(font_get_px(f), 48) andalso ieq(expected.x, actual.x) andalso ieq(expected.y, actual.y)
     val pixels = selection(f, r, d, font_line_h(f), endpos)
@@ -405,8 +405,8 @@ fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
     val height = doc_layout_mode(f, d, font_document_line_px(f, font_line_h(f)), Off, 280)
     var scratch = buf_make(64)
-    val point = visual_caret_point(f, d, 0, 20, 5000000000LL, 24, scratch)
-    val click = visual_click_source(f, d, 0, 20, 0, 20, 5000000000LL, 24, scratch)
+    val point = visual_caret_point(f, d, 0, 20, 5000000000LL, scratch)
+    val click = visual_click_source(f, d, 0, 20, 0, 20, 5000000000LL, scratch)
     val () = buf_free(scratch)
     val () = doc_free(d)
     val () = println!("event=scroll_past_int y=", point.y, " click=", click, " height=", height)
@@ -641,8 +641,8 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val () = performance_reset()
     val dlen2 = doc_text_len(d)
     val second = visual_draw_slice(f, r, d, 0, dlen2, test_place(), 0xFFFFFFFFu, scratch)
-    val at = visual_click_source(f, d, 20, 20, 20, 20, 0LL, 24, scratch)
-    val point = visual_caret_point(f, d, 20, 20, 0LL, 24, scratch)
+    val at = visual_click_source(f, d, 20, 20, 20, 20, 0LL, scratch)
+    val point = visual_caret_point(f, d, 20, 20, 0LL, scratch)
     val () = work_publish(font_tally_take(f))
     val shared = performance_value(PERF_SHAPE_CALLS) = 0ULL andalso ieq(first, second)
     val calls = performance_value(PERF_SHAPE_CALLS)
@@ -823,7 +823,7 @@ fun hang_points{nD1,tD1:nat}(
     val start = visual_offset_point(f, d, row.start, colx, 20, 0LL, scratch)
     val after = visual_offset_point(f, d, blanks, colx, 20, 0LL, scratch)
     val () = font_work_publish(f)
-    val hit = visual_click_source(f, d, (start.x) + 1, (start.y) + 2, colx, 20, 0LL, 24, scratch)
+    val hit = visual_click_source(f, d, (start.x) + 1, (start.y) + 2, colx, 20, 0LL, scratch)
     val () = println!(
         "event=hanging_indent_points indent=",
         row.indent,

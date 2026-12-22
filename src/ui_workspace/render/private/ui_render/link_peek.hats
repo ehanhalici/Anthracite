@@ -452,7 +452,7 @@ fn peek_doc_select{nD1,tD1:nat}(
     how: PeekSelect,
     scratch: &Buf >> _
 ):<1> Nat = let
-    val offset = visual_click_source(f, child, x, y, at.colx, at.top, at.scroll, at.lh, scratch)
+    val offset = visual_click_source(f, child, x, y, at.colx, at.top, at.scroll, scratch)
     val () =
         case+ how of
         | PeekSelectAt() => doc_set_caret_move(child, offset)

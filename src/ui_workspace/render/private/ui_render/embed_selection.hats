@@ -170,17 +170,8 @@ fn select_child{nD1,tD1,nD2,tD2:nat}(
     val scroll = doc_line_top(child, doc_line_of(child, target.start))
     val content_h = embedded_target_height(child, target, box.lh)
     val hit_y = min(box.y + (content_h - 1), max(box.y, y))
-    val raw = visual_click_source(
-        f,
-        child,
-        x,
-        hit_y,
-        embed_text_x(f, box.x),
-        box.y,
-        scroll,
-        box.lh,
-        scratch
-    )
+    val raw =
+        visual_click_source(f, child, x, hit_y, embed_text_x(f, box.x), box.y, scroll, scratch)
     val offset = min(target.finish, max(target.start, raw))
     var link: EmbedLinkHit = link_hit_none()
     val () = (

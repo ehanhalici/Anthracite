@@ -444,7 +444,7 @@ fn caret_xy{nD1,tD1:nat}(
     y: &int >> _
 ):<1> void =
     if visual_layout_refresh(f, r, d) then let
-        val point = visual_caret_point(f, d, colx, oy, scroll, lh, scratch)
+        val point = visual_caret_point(f, d, colx, oy, scroll, scratch)
         val () = x := point.x
     in
         y := point.y

@@ -41,7 +41,6 @@ fun visual_caret_point{nD1,tD1:nat}(
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    lh: int,
     scratch: &Buf >> _
 ):<1> VisualPoint
 fun visual_offset_point{nD1,tD1:nat}(
@@ -62,6 +61,5 @@ fun visual_click_source{nD1,tD1:nat}(
     colx: ColX,
     oy: WindowY,
     scroll: DocYD,
-    lh: int,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r)

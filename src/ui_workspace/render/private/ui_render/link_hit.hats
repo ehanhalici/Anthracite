@@ -139,7 +139,7 @@ fn link_under{n,t:nat}(
     lh: int,
     scratch: &Buf >> _
 ):<1> LinkUnder(n) = let
-    val offset = visual_click_source(f, d, x, y, colx, oy, scroll, lh, scratch)
+    val offset = visual_click_source(f, d, x, y, colx, oy, scroll, scratch)
     val held = link_held_run(d, doc_node_count(d), offset, 0)
     val top = (visual_offset_point(f, d, offset, colx, oy, scroll, scratch)).y
 in

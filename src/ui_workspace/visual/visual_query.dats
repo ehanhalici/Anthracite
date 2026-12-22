@@ -87,7 +87,7 @@ in
     point
 end
 
-implement visual_caret_point(f, d, colx, oy, scroll, lh0, scratch) = let
+implement visual_caret_point(f, d, colx, oy, scroll, scratch) = let
     val state = doc_visual_take(d)
     val result =
         case+ state of
@@ -182,18 +182,17 @@ in
     end
 end
 
+(* at: the click's x; yy: its y in the document (a window point less the text's top,
+   scrolled). *)
 fn click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    x: int,
-    y: int,
+    at: TextQuery,
+    yy: DocViewY,
     colx: ColX,
-    oy: WindowY,
-    scroll: DocYD,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r) = let
-    val yy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val li = line(d, yy, 0, doc_nlines(d))
     val @{found = ok_first, at = base_i} = visual_rows_first(rows, li)
     val @(ok_row0, row0) = visual_rows_at(rows, base_i)
@@ -210,7 +209,7 @@ in
     in
         if ok_row then let
             val () = font_set_px_val(f, row.px)
-            val hit = visual_plan_query(f, rows, index, colx, QueryClick(x), scratch)
+            val hit = visual_plan_query(f, rows, index, colx, at, scratch)
         in
             source(rows, row.start + hit.value, 0, doc_text_len(d) + 1)
         end else
@@ -222,26 +221,25 @@ fn fixed_click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    x: int,
-    y: int,
+    at: TextQuery,
+    yy: DocViewY,
     colx: ColX,
-    oy: WindowY,
-    scroll: DocYD,
     scratch: &Buf >> _
 ):<1> [r:nat] int(r) = let
     val old = font_get_px(f)
-    val result = click(f, d, rows, x, y, colx, oy, scroll, scratch)
+    val result = click(f, d, rows, at, yy, colx, scratch)
     val () = font_set_px_of(f, old)
 in
     result
 end
 
-implement visual_click_source(f, d, x, y, colx, oy, scroll, lh0, scratch) = let
+implement visual_click_source(f, d, x, y, colx, oy, scroll, scratch) = let
+    val yy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val state = doc_visual_take(d)
     val result =
         case+ state of
         | None_vt() => 0
-        | Some_vt(rows) => fixed_click(f, d, rows, x, y, colx, oy, scroll, scratch)
+        | Some_vt(rows) => fixed_click(f, d, rows, QueryClick(x), yy, colx, scratch)
     val () = doc_visual_put(d, state)
 in
     result

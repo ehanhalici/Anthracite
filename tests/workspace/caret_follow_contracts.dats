@@ -123,7 +123,7 @@ typedef Probe = @{
 
 fun probe_doc{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), sc: DocY, e: &Env): Probe = let
     val row = visual_caret_row(d)
-    val point = visual_caret_point(f, d, 0, 0, 0LL, e.lh, e.scratch)
+    val point = visual_caret_point(f, d, 0, 0, 0LL, e.scratch)
 in
     @{
         found = row.found,
