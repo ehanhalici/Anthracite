@@ -58,32 +58,33 @@ ANTH_KERNEL_POOL_ROOTS()
 #define STAT_BUSY_NS 2
 #define STAT_SLEEPS 3
 #define STAT_HW 4
-(* registers: line 0 is written before any worker starts and read-only after
-   (workers read it); the main thread's mutable registers start at line 1. *)
+(* registers: the first ones are written before any worker starts and read-only after (workers read
+   them); the main thread's mutable registers start 32 words further (ANTH_MAIN_REGS), past the
+   largest cache line. *)
 #define REG_SLOTS 0
 #define REG_JITTER 1
 #define REG_COUNTERS 2
 #define REG_FORCED 3
-#define REG_COUNT 8
-#define REG_LOAD_SAMPLED_AT 9
-#define REG_ACTIVE_COUNT 10
-#define REG_TICK_NS 11
-#define REG_HOST_CORES 12
-#define REG_WRAP_BUILD 16
-#define REG_WRAP_START 17
-#define REG_WRAP_CURSOR 18
-#define REG_WRAP_TOTAL 19
-#define REG_WRAP_DISABLED 20
-#define REG_WRAP_OFF 21
-#define REG_SEARCH_OFF 22
-#define REG_SEARCH_LIMIT 23
-#define REG_SEARCH_GENERATION 24
-#define REG_SEARCH_ACTIVE 25
-#define REG_SEARCH_CHUNKS 26
-#define REG_SEARCH_CAPACITY 27
-#define REG_SEARCH_DISPATCHED 28
-#define REG_SEARCH_MERGED 29
-#define REG_SEARCH_INFLIGHT 30
+#define REG_COUNT 32
+#define REG_LOAD_SAMPLED_AT 33
+#define REG_ACTIVE_COUNT 34
+#define REG_TICK_NS 35
+#define REG_HOST_CORES 36
+#define REG_WRAP_BUILD 40
+#define REG_WRAP_START 41
+#define REG_WRAP_CURSOR 42
+#define REG_WRAP_TOTAL 43
+#define REG_WRAP_DISABLED 44
+#define REG_WRAP_OFF 45
+#define REG_SEARCH_OFF 46
+#define REG_SEARCH_LIMIT 47
+#define REG_SEARCH_GENERATION 48
+#define REG_SEARCH_ACTIVE 49
+#define REG_SEARCH_CHUNKS 50
+#define REG_SEARCH_CAPACITY 51
+#define REG_SEARCH_DISPATCHED 52
+#define REG_SEARCH_MERGED 53
+#define REG_SEARCH_INFLIGHT 54
 (* topology scratch sets *)
 #define SET_ALLOWED 0
 #define SET_SEEN 1
@@ -1586,7 +1587,7 @@ end
 (* The forced pool size the shell asked for as REG_FORCED holds it: size + 1 (0 is automatic). *)
 fn forced_of(size: natLte(POOL_MAX)):<> RegForced = llint_of(size + 1)
 
-(* The configuration from the shell. Registers in line 0 are written only while no worker
+(* The configuration from the shell. The registers before REG_COUNT are written only while no worker
    exists (the pool is not started); the main thread's wrap/search switches any time. *)
 implement workers_configure(config) = let
     val (pf | ()) = k_pool_lock()

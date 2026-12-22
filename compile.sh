@@ -10,6 +10,7 @@ else
   echo "Usage: compile.sh [-r|-d|Release|Debug] [anthracite args...]"
   echo "  -r, Release: Release build"
   echo "  -d, Debug:   Debug build"
+  echo "  ANTHRACITE_CACHE_LINE=64|128|256: cache line of the target (default: this machine's)"
   exit 1
 fi
 shift
@@ -20,9 +21,12 @@ fi
 
 mkdir -p build
 CACHE_FILE="build/CMakeCache.txt"
-if [ ! -f "$CACHE_FILE" ] || ! grep -q "^CMAKE_BUILD_TYPE:STRING=${BUILD_TYPE}$" "$CACHE_FILE"; then
+CACHE_LINE="${ANTHRACITE_CACHE_LINE:-}"
+if [ ! -f "$CACHE_FILE" ] || ! grep -q "^CMAKE_BUILD_TYPE:STRING=${BUILD_TYPE}$" "$CACHE_FILE" \
+  || ! grep -qx "ANTHRACITE_CACHE_LINE:STRING=${CACHE_LINE}" "$CACHE_FILE"; then
   cmake -S . -B build \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
+    -DANTHRACITE_CACHE_LINE="${CACHE_LINE}" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 fi
 # Çekirdeklerin yarısı derlemeye ayrılır, makine boşta kalan yarıyla kullanılabilir.

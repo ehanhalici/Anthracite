@@ -23,7 +23,7 @@ ANTH_KERNEL_STATS_ROOTS()
 
 (* Row layout: counters [0, PERF_COUNTER_COUNT), then live bytes, allocs, frees
    (words 29-31, written by the row's own thread only), then on the row's
-   fifth cache line, alone, the bytes of this thread's blocks freed by other
+   last cache line, alone, the bytes of this thread's blocks freed by other
    threads (the only word other threads write; kernel.cats asserts the layout).
    A thread's live bytes are WORD_LIVE - WORD_REMOTE, so the owner's hot path
    is a plain load and store: no locked instruction. *)

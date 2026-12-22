@@ -24,8 +24,9 @@
    stamped (document identity + `VisualKey.build`, search generation) and a
    stale result is disposed, never applied.
 5. **No two threads write the same cache line.** Per-thread hot structures are
-   root cells in `core_runtime/kernel/kernel.cats`, `alignas(64)` and filling
-   whole lines (`_Static_assert`); counters are per thread and summed on read.
+   root cells in `core_runtime/kernel/kernel.cats`, `alignas(ANTH_CACHE_LINE)`
+   and filling whole lines (`_Static_assert`; the build sets the size,
+   `cmake/CacheLine.cmake`, never a literal 64); counters are per thread and summed on read.
    What several threads write sits behind a lock of its own, one per ring and one
    per heap, never one for the pool or the arena. The lock and the small cells it
    protects (a ring's head and tail, a heap's `remote` list) fill one line of

@@ -29,7 +29,9 @@
 #define _GNU_SOURCE
 #include <stddef.h>
 /* The allocator under test: ATS2, core_runtime/kernel/arena.dats. */
-#define ANTH_CACHE_LINE 64
+#ifndef ANTH_CACHE_LINE
+#error "ANTH_CACHE_LINE comes from the build (cmake/CacheLine.cmake)"
+#endif
 #define ANTH_MAX_THREADS 128
 void *anth_arena_malloc(size_t size);
 void *anth_arena_calloc(size_t count, size_t size);
@@ -141,7 +143,7 @@ typedef struct {
 } Mailbox;
 
 typedef struct {
-  alignas(64) int index;
+  alignas(ANTH_CACHE_LINE) int index;
   int threads;
   int ops;
   uint64_t seed;
@@ -365,7 +367,7 @@ static Usage usage_delta(Usage a, Usage b) {
 /* One measured thread: a scaling worker, or a false-sharing control thread
    bumping *slot. */
 typedef struct {
-  alignas(64) int cpu;
+  alignas(ANTH_CACHE_LINE) int cpu;
   int ops;
   uint64_t seed;
   _Atomic uint64_t *slot;
@@ -580,8 +582,8 @@ static int scaling(int forced) {
     return SKIP;
   }
   /* Control: same line vs separate lines, on the first two cores. */
-  static alignas(64) _Atomic uint64_t shared_line[2];
-  static alignas(64) _Atomic uint64_t separate[2][8];
+  static alignas(ANTH_CACHE_LINE) _Atomic uint64_t shared_line[2];
+  static alignas(ANTH_CACHE_LINE) _Atomic uint64_t separate[2][ANTH_CACHE_LINE / sizeof(uint64_t)];
   _Atomic uint64_t *const same[2] = {&shared_line[0], &shared_line[1]}, *const apart_slots[2] = {&separate[0][0], &separate[1][0]};
   static ScaleResult together, apart, base, best;
   Plan control = {bump_main, cpus, 2, 1, 10000, 1, same, &g};

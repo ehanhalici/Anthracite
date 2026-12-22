@@ -21,6 +21,7 @@ endif()
 
 project(anthracite C)
 
+include(cmake/CacheLine.cmake)
 include(cmake/ATSSourceIndex.cmake)
 include(cmake/ATSCompile.cmake)
 

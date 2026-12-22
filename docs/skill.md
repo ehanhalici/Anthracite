@@ -462,6 +462,8 @@ ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
   eşleştirmelerinde $O(L+N)$ monotonik imleç veya ikili arama kullanılır.
 - Katlama bölgesi sıralaması sahip satırına göre kararlı, aşağıdan yukarı birleştirme
   sıralamasıdır ($O(R \log R)$).
+- **Önbellek satırı:** `ANTH_CACHE_LINE`, derleyen işlemciden okunur; başka makine için
+  `cmake … -DANTHRACITE_CACHE_LINE=128` (64, 128, 256) ya da `ANTHRACITE_CACHE_LINE=128 ./compile.sh -r`.
 - **Derleme Bayrakları:** `-Wall -Wextra -Wshadow -pedantic` zorunludur;
   `-Werror` ve varsayılan `ASan` (GLX bağlam uyumsuzluğu nedeniyle) üretim
   derlemesinde kapalıdır, CPU testleri `ANTHRACITE_SANITIZERS=ON` ile ayrıca
@@ -607,7 +609,7 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   derlemede bunların altında kalan C yalnızca `src/core_runtime/kernel/kernel.cats`
   dosyasındadır ve şunlardan ibarettir:
   - kök hücrelerin depolama bildirimleri (statik diziler, `_Thread_local`
-    hücreler, `alignas(64)` yerleşimi ve `_Static_assert` boyut denetimleri);
+    hücreler, `alignas(ANTH_CACHE_LINE)` yerleşimi ve `_Static_assert` boyut denetimleri);
   - tek satırlık, döngüsüz ve dalsız erişimciler: düz hücre okuma / yazma, mutex al / bırak,
     koşul bekle / uyandır, yalnız sayan ya da numara dağıtan `relaxed` atomikler ve sistem çağrıları
     (`mmap`, `mprotect`, `madvise`, `open`/`read`, `sched_*`, `pthread_*`,

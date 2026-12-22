@@ -19,21 +19,26 @@
 #include <string.h>
 #include "core_runtime/performance_ids.h"
 
-/* The cache line every per-thread structure and every lock is laid out on. */
-#define ANTH_CACHE_LINE 64
+/* The cache line every per-thread structure and every lock is laid out on, in bytes. The build sets
+ * it, the same for every C unit (cmake/CacheLine.cmake): two units that disagreed on it would
+ * disagree on where these cells lie, so there is no default here. */
+#ifndef ANTH_CACHE_LINE
+#error "ANTH_CACHE_LINE is not defined: build with CMake (cmake/CacheLine.cmake)"
+#endif
+_Static_assert(ANTH_CACHE_LINE == 64 || ANTH_CACHE_LINE == 128 || ANTH_CACHE_LINE == 256, "a cache line of 64, 128 or 256 bytes");
 
 /* ---- per-thread statistics rows (thread_stats.dats) ---- */
 #define ANTH_STATS_SLOTS 128
 #define ANTH_STATS_WORDS 40
 #define ANTH_PHASE_SLOTS 64
 _Static_assert(PERF_COUNTER_COUNT <= 29, "counters end before live, allocs, frees (words 29-31)");
-_Static_assert(ANTH_STATS_WORDS == 40, "word 32 (remote frees) is alone on the row's fifth line");
+_Static_assert(ANTH_STATS_WORDS == 40 && 32 * sizeof(int64_t) % ANTH_CACHE_LINE == 0, "word 32 (remote frees) starts the row's last line, alone");
 _Static_assert(PERF_PHASE_COUNT <= ANTH_PHASE_SLOTS, "phase table holds every phase");
-typedef struct { alignas(64) _Atomic int64_t word[ANTH_STATS_WORDS]; } AnthStatsRow;
-_Static_assert(sizeof(AnthStatsRow) % 64 == 0, "a stats row fills whole cache lines");
+typedef struct { alignas(ANTH_CACHE_LINE) _Atomic int64_t word[ANTH_STATS_WORDS]; } AnthStatsRow;
+_Static_assert(sizeof(AnthStatsRow) % ANTH_CACHE_LINE == 0, "a stats row fills whole cache lines");
 extern AnthStatsRow anth_root_stats[ANTH_STATS_SLOTS];
-extern alignas(64) _Atomic int anth_root_stats_claimed;
-extern alignas(64) _Atomic int anth_root_main_claimed;
+extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_stats_claimed;
+extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_main_claimed;
 /* Read at every counted event and every ATS allocation, so alone on its line. */
 typedef struct { alignas(ANTH_CACHE_LINE) _Atomic int enabled; } AnthPerfLine;
 _Static_assert(sizeof(AnthPerfLine) == ANTH_CACHE_LINE, "the counting switch fills one cache line");
@@ -45,8 +50,8 @@ extern _Thread_local int anth_tls_stats_slot; /* slot + 1, 0 = none yet */
 extern _Thread_local int anth_tls_is_main;    /* 0 unknown, 1 main, 2 other */
 
 #define ANTH_KERNEL_STATS_ROOTS() \
-  AnthStatsRow anth_root_stats[ANTH_STATS_SLOTS]; alignas(64) _Atomic int anth_root_stats_claimed; \
-  alignas(64) _Atomic int anth_root_main_claimed; AnthPerfLine anth_root_perf; \
+  AnthStatsRow anth_root_stats[ANTH_STATS_SLOTS]; alignas(ANTH_CACHE_LINE) _Atomic int anth_root_stats_claimed; \
+  alignas(ANTH_CACHE_LINE) _Atomic int anth_root_main_claimed; AnthPerfLine anth_root_perf; \
   volatile int anth_root_sample_tag; uint64_t anth_root_phase[3][ANTH_PHASE_SLOTS]; \
   _Thread_local int anth_tls_stats_slot; _Thread_local int anth_tls_is_main;
 
@@ -108,6 +113,7 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #define ANTH_CPU_WORDS 16       /* 1024 CPUs, the layout of glibc's cpu_set_t */
 #define ANTH_CPU_SETS 8         /* topology scratch sets */
 #define ANTH_REGS 64            /* main-thread registers */
+#define ANTH_MAIN_REGS 32       /* where the registers the running main thread writes start */
 #define ANTH_SEARCH_CHUNKS 4096
 #define ANTH_MAX_CPUS 1024
 #define ANTH_TEXT_BYTES 262144  /* sysfs / procfs read buffer (main thread) */
@@ -125,20 +131,21 @@ _Static_assert(sizeof(AnthWakeLine) == ANTH_CACHE_LINE, "a worker's wake conditi
 typedef struct {
   AnthRing ring[ANTH_RINGS];
   AnthWakeLine wake;
-  alignas(64) _Atomic uint64_t stat[ANTH_WSTATS];            /* worker writes */
-  alignas(64) unsigned long long cpus[ANTH_CPU_WORDS];       /* set before start, read-only after */
+  alignas(ANTH_CACHE_LINE) _Atomic uint64_t stat[ANTH_WSTATS];            /* worker writes */
+  alignas(ANTH_CACHE_LINE) unsigned long long cpus[ANTH_CPU_WORDS];       /* set before start, read-only after */
   int core; int chunk;
-  alignas(64) int hw_fd[3]; void *context;                   /* worker-private */
-  alignas(64) pthread_t thread; clockid_t clock; int64_t cpu_ns_seen; int active; /* main-private */
+  alignas(ANTH_CACHE_LINE) int hw_fd[3]; void *context;                   /* worker-private */
+  alignas(ANTH_CACHE_LINE) pthread_t thread; clockid_t clock; int64_t cpu_ns_seen; int active; /* main-private */
 } AnthWorkerRoot;
-_Static_assert(sizeof(AnthRing) % 64 == 0 && sizeof(AnthWorkerRoot) % 64 == 0, "pool state fills whole cache lines");
+_Static_assert(sizeof(AnthRing) % ANTH_CACHE_LINE == 0 && sizeof(AnthWorkerRoot) % ANTH_CACHE_LINE == 0, "pool state fills whole cache lines");
 extern AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX];
 /* The start of the pool: the lock its starter holds until the workers run, and whether they do. */
 typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int started; } AnthPoolStartLine;
 _Static_assert(sizeof(AnthPoolStartLine) == ANTH_CACHE_LINE, "the pool start lock and its cell fill one cache line");
 extern AnthPoolStartLine anth_root_pool_start;
-extern alignas(64) _Atomic int anth_root_visual_build;
-extern alignas(64) int64_t anth_root_reg[ANTH_REGS];
+extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_visual_build;
+_Static_assert(ANTH_MAIN_REGS * sizeof(int64_t) % ANTH_CACHE_LINE == 0, "the registers the workers read share no line with the main thread's");
+extern alignas(ANTH_CACHE_LINE) int64_t anth_root_reg[ANTH_REGS];
 extern void *anth_root_wrap_document;
 extern unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS];
 /* /proc/stat ticks per CPU: [0] previous sample, [1] current. */
@@ -169,7 +176,7 @@ static inline _Noreturn void anth_k_runtime_missing(void) {
     .wake = {.cond = PTHREAD_COND_INITIALIZER}}}; \
   _Pragma("clang diagnostic pop") \
   AnthPoolStartLine anth_root_pool_start = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
-  alignas(64) _Atomic int anth_root_visual_build; alignas(64) int64_t anth_root_reg[ANTH_REGS]; \
+  alignas(ANTH_CACHE_LINE) _Atomic int anth_root_visual_build; alignas(ANTH_CACHE_LINE) int64_t anth_root_reg[ANTH_REGS]; \
   void *anth_root_wrap_document; unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS]; \
   int64_t anth_root_cpu_busy[2][ANTH_MAX_CPUS], anth_root_cpu_total[2][ANTH_MAX_CPUS]; \
   int anth_root_search_first[ANTH_SEARCH_CHUNKS + 1]; void *anth_root_parked[ANTH_SEARCH_CHUNKS]; \
