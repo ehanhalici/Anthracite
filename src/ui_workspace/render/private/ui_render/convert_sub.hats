@@ -169,7 +169,7 @@ fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colw: PxNat
 ):<1> void = let
     val span = mathb_slice_bounds(d, i)
-    val mb = math_layout_measure(f, r, d, span, 1)
+    val mb = math_layout_measure(f, r, d, span, MathDisplay())
     val tw = mb.w
     val bw = min(colw, tw + 32)
     val bx = colx + px_half(colw - bw)
@@ -194,7 +194,7 @@ fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 col_line()
         )
     )
-    val () = math_layout_paint(f, r, d, span, 1, pen_of(tx), base)
+    val () = math_layout_paint(f, r, d, span, MathDisplay(), pen_of(tx), base)
 in
 end
 
@@ -245,7 +245,7 @@ fn draw_math_text{nD1,tD1:nat}(
     else if llint_of_int(yy) > llint_of_int(oy) + llint_of_int(ph) then
         ()
     else
-        math_layout_paint(f, r, d, span, 0, x0, yy + font_asc(f))
+        math_layout_paint(f, r, d, span, MathInline(), x0, yy + font_asc(f))
 
 fn draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     f: !Font,
@@ -260,7 +260,7 @@ fn draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     pen_line: &int >> _
 ):<1> void = let
     val span = span_in(doc_text_len(d), st, en)
-    val mb = math_layout_measure(f, r, d, span, 0)
+    val mb = math_layout_measure(f, r, d, span, MathInline())
     val line = doc_line_of(d, st)
     val pt = visual_offset_point(f, d, st, view.column.x, view.y, view.scroll, scratch)
     val vis = visual_layout_refresh(f, r, d)

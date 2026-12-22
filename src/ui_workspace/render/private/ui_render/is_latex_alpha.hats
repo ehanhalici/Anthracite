@@ -169,7 +169,7 @@ in
     end
 end
 
-fn math_char_to_sup(c: int):<> string =
+fn math_char_to_sup(c: DocByte):<> string =
     case+ c of
     | 48 => "⁰"
     | 49 => "¹"
@@ -191,7 +191,7 @@ fn math_char_to_sup(c: int):<> string =
     | 120 => "ˣ"
     | _ => ""
 
-fn math_char_to_sub(c: int):<> string =
+fn math_char_to_sub(c: DocByte):<> string =
     case+ c of
     | 48 => "₀"
     | 49 => "₁"

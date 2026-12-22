@@ -11,54 +11,51 @@ fn lower_byte{b:nat | b < 256}(b: int(b)):<> [r:nat | r < 256] int(r) =
         b
 
 (* Three bytes packed as a * 65536 + b * 256 + c (below 2^24). *)
-fn k3{a,b,c:nat | a < 256; b < 256; c < 256}(a: int(a), b: int(b), c: int(c)):<> int =
+typedef CalloutKey = [k:nat | k < 16777216] int(k)
+
+fn k3{a,b,c:nat | a < 256; b < 256; c < 256}(a: int(a), b: int(b), c: int(c)):<> CalloutKey =
     a * 65536 + (b * 256 + c)
 
 (* The byte at p of [p, e), lowercased; 0 outside it. *)
-fn type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int):<1> [r:nat | r < 256] int(r) = (
+fn type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: Nat, e: DocPos):<1> DocByte = (
     case+ doc_byte_in(d, p, e) of
     | @{found = true, at = b} => lower_byte(b)
     | @{found = false, at = _} => 0
 )
 
 (* The type name of the callout node i, as the key of its first three letters; 0 without one. *)
-fn callout_key{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> int = let
-    val nn = doc_node_count(d)
+fn callout_key{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: NodeRefOf(nD1)):<1> CalloutKey = let
+    val head = (
+        if callout < 0 then
+            ~1
+        else
+            doc_find_child(d, callout, KCalloutHead)
+    ): NodeRefOf(nD1)
+    val info = (
+        if head < 0 then
+            ~1
+        else
+            doc_find_child(d, head, KInfo)
+    ): NodeRefOf(nD1)
 in
-    case+ node_ix(nn, callout) of
-    | @{found = false, at = _} => 0
-    | @{found = true, at = ci} => let
-            val head = doc_find_child(d, ci, KCalloutHead)
-        in
-            case+ node_ix(nn, head) of
-            | @{found = false, at = _} => 0
-            | @{found = true, at = hi} => let
-                    val info = doc_find_child(d, hi, KInfo)
-                in
-                    case+ node_ix(nn, info) of
-                    | @{found = false, at = _} => 0
-                    | @{found = true, at = ii} => let
-                            val en = doc_node_end_at(d, ii)
-                        in
-                            (* a start outside the text has no type name *)
-                            case+ text_ix(doc_text_len(d), doc_node_start_at(d, ii)) of
-                            | @{found = false, at = _} => 0
-                            | @{found = true, at = st} => let
-                                    prval () = doc_bounds(d)
-                                in
-                                    k3(
-                                        type_byte(d, st, en),
-                                        type_byte(d, st + 1, en),
-                                        type_byte(d, st + 2, en)
-                                    )
-                                end
-                        end
-                end
-        end
+    if info < 0 then
+        0
+    else let
+        val en = doc_node_end_at(d, info)
+    in
+        (* a start outside the text has no type name *)
+        case+ text_ix(doc_text_len(d), doc_node_start_at(d, info)) of
+        | @{found = false, at = _} => 0
+        | @{found = true, at = st} => let
+                prval () = doc_bounds(d)
+            in
+                k3(type_byte(d, st, en), type_byte(d, st + 1, en), type_byte(d, st + 2, en))
+            end
+    end
 end
 
 (* Obsidian's palette, packed as red * 65536 + green * 256 + blue. *)
-fn callout_rgb(key: int):<1> [v:nat | v < 16777216] int(v) =
+fn callout_rgb(key: CalloutKey):<1> [v:nat | v < 16777216] int(v) =
     if ieq(key, k3(CHAR_LOWER_N, CHAR_LOWER_O, CHAR_LOWER_T))
         orelse ieq(key, k3(CHAR_LOWER_I, CHAR_LOWER_N, CHAR_LOWER_F))
         orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_O, CHAR_LOWER_D))
@@ -103,13 +100,13 @@ fn callout_rgb(key: int):<1> [v:nat | v < 16777216] int(v) =
     else
         0x086DDD
 
-fn rgb_alpha{v:nat}(rgb: int(v), a: int):<1> uint =
+fn rgb_alpha{v:nat}(rgb: int(v), a: DocByte):<1> uint =
     col_rgba(rgb / 65536, (rgb / 256) % 256, rgb % 256, a)
 
-fn callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> uint =
+fn callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: NodeRefOf(nD1)):<1> uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 255)
 
-fn callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> uint =
+fn callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: NodeRefOf(nD1)):<1> uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 28)
 
 (* How many quotes and callouts hold node i: node c and its ancestors are counted into acc. A
@@ -174,13 +171,10 @@ fn title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(
         @{found = false, color = 0u}
     else if is_kind(parent_kind(d, i), KCalloutHead) then let
         val head = doc_node_parent_at(d, i)
-        val nn = doc_node_count(d)
     in
-        case+ node_ix(nn, head) of
-        | @{found = false, at = _} => @{found = false, color = 0u}
-        | @{found = true, at = hi} => @{
-                found = true,
-                color = callout_color(d, doc_node_parent_at(d, hi))
-            }
+        if head < 0 then
+            @{found = false, color = 0u}
+        else
+            @{found = true, color = callout_color(d, doc_node_parent_at(d, head))}
     end else
         @{found = false, color = 0u}

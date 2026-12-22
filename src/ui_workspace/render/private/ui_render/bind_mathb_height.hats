@@ -8,7 +8,7 @@ fn bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     lh: PxSumNat
 ):<1> void = let
     val span = mathb_slice_bounds(d, i)
-    val mb = math_layout_measure(f, r, d, span, 1)
+    val mb = math_layout_measure(f, r, d, span, MathDisplay())
     val dh = max(doc_math_block_height(lh), mb.a + mb.d + MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
     val () =
         if doc_node_extent_at(d, i) != llint_of_int(dh) then

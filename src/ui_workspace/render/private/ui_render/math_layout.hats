@@ -23,13 +23,28 @@ typedef MBox = @{
     d = Px
 }
 
+(* Where the scripts of an item go in a display formula: beside it, or (limits) above and below. *)
+datatype MItemKind =
+    | MItemPlain
+    | MItemLimits
+
+(* A formula in a line of text, or in a box of its own. *)
+datatype MathShow =
+    | MathInline
+    | MathDisplay
+
+fn is_display(show: MathShow):<> bool =
+    case+ show of
+    | MathInline() => false
+    | MathDisplay() => true
+
 (* An item of the source laid out: the text after it starts at e, in [s, b]. *)
 typedef MItem(s:int,b:int) = [e:int | s <= e; e <= b] @{
     e = int(e),
     w = PxNat,
     a = Px,
     d = Px,
-    k = int
+    k = MItemKind
 }
 
 (* The baseline of a formula in the window, and how far from it a piece of the formula is. *)
@@ -49,7 +64,7 @@ typedef MCtxAt(l:int,n:int,m:int,x:int,y:int) = @{
     y = int(y),
     lh = PxNat,
     asc = PxNat,
-    disp = int,
+    show = MathShow,
     lvl = int(l)
 }
 
@@ -131,10 +146,10 @@ fn mbox_make(w: intGte(0), a: Int, d: Int):<> MBox =
 
 fn mbox_none():<> MBox = @{w = 0, a = 0, d = 0}
 
-fn mitem_of{e:int}(e: int(e), bx: MBox, k: int):<> MItem(e, e) =
+fn mitem_of{e:int}(e: int(e), bx: MBox, k: MItemKind):<> MItem(e, e) =
     @{e = e, w = bx.w, a = bx.a, d = bx.d, k = k}
 
-fn mitem_zero{e:int}(e: int(e)):<> MItem(e, e) = @{e = e, w = 0, a = 0, d = 0, k = 0}
+fn mitem_zero{e:int}(e: int(e)):<> MItem(e, e) = @{e = e, w = 0, a = 0, d = 0, k = MItemPlain()}
 
 (* A share n / m <= 1 of a natural v (x is v * n) is at most v. *)
 stadef SHARE_WITHIN(x:int,m:int,v:int) = 0 <= ndiv(x, m) && ndiv(x, m) <= v
@@ -176,7 +191,7 @@ fn mctx_at{l,n,m,x0,y0,x,y:int}(
         y = y,
         lh = c.lh,
         asc = c.asc,
-        disp = c.disp,
+        show = c.show,
         lvl = c.lvl
     }
 
@@ -191,7 +206,7 @@ fn mctx_operator{l:nat | l <= 6}(c: MBaseCtx(l)):<> MAtomCtx =
         y = c.y,
         lh = c.lh,
         asc = c.asc,
-        disp = c.disp,
+        show = c.show,
         lvl = c.lvl
     }
 
@@ -241,10 +256,13 @@ in
         y = y,
         lh = c.lh,
         asc = c.asc,
-        disp = c.disp,
+        show = c.show,
         lvl = c.lvl + 1
     }
 end
+
+(* The thickness of a rule or a stroke. *)
+typedef MathThick = [t:pos | t <= PX_MAX + 1] int(t)
 
 (* A rectangle of the formula at (x, y) from its origin. *)
 fn math_rect{x:int | ~96 * PX_MAX <= x; x <= 96 * PX_MAX}(
@@ -253,13 +271,13 @@ fn math_rect{x:int | ~96 * PX_MAX <= x; x <= 96 * PX_MAX}(
     oy: MathY,
     x: int(x),
     y: MathDrop,
-    w: int,
-    h: int
+    w: PxSumNat,
+    h: MathThick
 ):<1> void = rend_rect(r, ox + x, oy + y, w, h, col_math())
 
 (* ---- Atomlar ---- *)
 
-fn matom_buf(f: !Font, r: !Rend, txt: !Buf, n: int, c: MAtomCtx, paint: Toggle):<1> MBox = let
+fn matom_buf(f: !Font, r: !Rend, txt: !Buf, n: Sz, c: MAtomCtx, paint: Toggle):<1> MBox = let
     val (pf | wide) = arith_mul_bounded{PX_MAX,50}(font_width_buf(f, r, txt, n), c.sn)
     prval () = mul_nat_nat_nat(pf)
     val (_ | above) = arith_mul_bounded{PX_MAX,50}(c.asc, c.sn)
@@ -294,7 +312,7 @@ in
     box
 end
 
-fn math_is_binary_op(b: int):<1> bool =
+fn math_is_binary_op(b: DocByte):<1> bool =
     ieq(b, 43) orelse ieq(b, 45) orelse ieq(b, 61) orelse ieq(b, 60) orelse ieq(b, 62)
 
 fn matom_doc{nD1,tD1:nat}{l:nat | l <= 6}{p,e:nat | p < e; e <= tD1}(
@@ -484,7 +502,7 @@ fun mline_rows
     run: int(w),
     slant: MSlant,
     rows: int(n),
-    th: int
+    th: MathThick
 ):<1> void =
     if left = 0 then
         ()
@@ -508,7 +526,7 @@ fn mstroke_down{ya,yb:int | ya <= yb; ~32 * PX_MAX <= ya; yb <= 32 * PX_MAX}(
     ya: int(ya),
     xb: MPoint,
     yb: int(yb),
-    th: int
+    th: MathThick
 ):<1> void = let
     val rows = max(1, yb - ya)
 in
@@ -526,7 +544,7 @@ fn mstroke(
     y0: MPoint,
     x1: MPoint,
     y1: MPoint,
-    th: int
+    th: MathThick
 ):<1> void =
     if y1 < y0 then
         mstroke_down(r, ox, oy, x1, y1, x0, y0, th)
@@ -615,6 +633,11 @@ in
     if ab >= c then ab else c
 end
 
+fn is_limits(kind: MItemKind):<> bool =
+    case+ kind of
+    | MItemPlain() => false
+    | MItemLimits() => true
+
 fn mscr_place{l:nat | l <= 6}{s,b,q:int}(
     c: MItemCtx(l),
     bi: MItem(s, b),
@@ -627,7 +650,7 @@ fn mscr_place{l:nat | l <= 6}{s,b,q:int}(
     val has_u = ige(sc.us, 0)
     val has_v = ige(sc.ds, 0)
 in
-    if ieq(bi.k, 1) andalso ieq(c.disp, 1) then let
+    if is_limits(bi.k) andalso is_display(c.show) then let
         val @(bw, uw, vw) = @(bi.w, sup.w, sub.w)
         val w = math_widest(bw, uw, vw)
         val a = (
@@ -671,26 +694,59 @@ end
 
 (* ---- Eşzamanlı özyinelemeli yerleşim ---- *)
 
-fn mcmd_code(cb: !Buf):<1> int = let
+(* What a command name asks for. The index says how it is laid out: 0 a symbol of its own, 1 an
+   accent over its operand, 2 a layout of its operands. *)
+datatype MCmdOf(int) =
+    | MCmdSymbol(0)
+    | MCmdLimits(0)
+    | MCmdIntegral(0)
+    | MCmdOver(0)
+    | MCmdBar(1)
+    | MCmdHat(1)
+    | MCmdVec(1)
+    | MCmdTilde(1)
+    | MCmdFrac(2)
+    | MCmdSqrt(2)
+    | MCmdDelim(2)
+    | MCmdGroup(2)
+
+typedef MCmd = [k:nat | k <= 2] MCmdOf(k)
+
+fn mcmd_class{k:int}(cmd: MCmdOf(k)):<> int(k) =
+    case+ cmd of
+    | MCmdSymbol() => 0
+    | MCmdLimits() => 0
+    | MCmdIntegral() => 0
+    | MCmdOver() => 0
+    | MCmdBar() => 1
+    | MCmdHat() => 1
+    | MCmdVec() => 1
+    | MCmdTilde() => 1
+    | MCmdFrac() => 2
+    | MCmdSqrt() => 2
+    | MCmdDelim() => 2
+    | MCmdGroup() => 2
+
+fn mcmd_code(cb: !Buf):<1> MCmd = let
     val s = buffer_c_string(cb)
 in
     if ieq(c_strcmp(s, "frac"), 0)
         orelse ieq(c_strcmp(s, "dfrac"), 0)
         orelse ieq(c_strcmp(s, "tfrac"), 0)
     then
-        1
+        MCmdFrac()
     else if ieq(c_strcmp(s, "sqrt"), 0) then
-        2
+        MCmdSqrt()
     else if ieq(c_strcmp(s, "bar"), 0) orelse ieq(c_strcmp(s, "overline"), 0) then
-        3
+        MCmdBar()
     else if ieq(c_strcmp(s, "hat"), 0) then
-        4
+        MCmdHat()
     else if ieq(c_strcmp(s, "vec"), 0) then
-        5
+        MCmdVec()
     else if ieq(c_strcmp(s, "tilde"), 0) then
-        6
+        MCmdTilde()
     else if ieq(c_strcmp(s, "left"), 0) orelse ieq(c_strcmp(s, "right"), 0) then
-        7
+        MCmdDelim()
     else if ieq(c_strcmp(s, "text"), 0)
         orelse ieq(c_strcmp(s, "mathrm"), 0)
         orelse ieq(c_strcmp(s, "mathbf"), 0)
@@ -699,18 +755,18 @@ in
         orelse ieq(c_strcmp(s, "mathbb"), 0)
         orelse ieq(c_strcmp(s, "mathcal"), 0)
     then
-        8
+        MCmdGroup()
     else if ieq(c_strcmp(s, "sum"), 0)
         orelse ieq(c_strcmp(s, "prod"), 0)
         orelse ieq(c_strcmp(s, "lim"), 0)
     then
-        9
+        MCmdLimits()
     else if ieq(c_strcmp(s, "int"), 0) orelse ieq(c_strcmp(s, "oint"), 0) then
-        10
+        MCmdIntegral()
     else if ieq(c_strcmp(s, "over"), 0) then
-        11
+        MCmdOver()
     else
-        0
+        MCmdSymbol()
 end
 
 (* Gömülü mono yazı tiplerinde büyük Yunan Sigma/Pi yok; n-ary karşılıklarına düşülür. *)
@@ -742,15 +798,15 @@ in
         val e = doc_cp_end(d, ns, b)
     in
         if ieq(ch, 44) then
-            mitem_of(e, mbox_make(mpx(c, c.lh / 6), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 6), 0, 0), MItemPlain())
         else if ieq(ch, 59) orelse ieq(ch, 58) then
-            mitem_of(e, mbox_make(mpx(c, c.lh / 4), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 4), 0, 0), MItemPlain())
         else if ieq(ch, 32) then
-            mitem_of(e, mbox_make(mpx(c, c.lh / 3), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 3), 0, 0), MItemPlain())
         else if ieq(ch, 33) orelse ieq(ch, MATH_BACKSLASH) then
             mitem_zero(e)
         else
-            mitem_of(e, matom_doc(f, r, d, ns, e, c, paint), 0)
+            mitem_of(e, matom_doc(f, r, d, ns, e, c, paint), MItemPlain())
     end
 end
 
@@ -761,40 +817,42 @@ fn mrule{x:int | ~96 * PX_MAX <= x; x <= 96 * PX_MAX}(
     x: int(x),
     y: MathDrop,
     w: PxSumNat,
-    h: int
+    h: MathThick
 ):<1> void =
     if w > 0 then
         math_rect(r, ox, oy, x, y, w, h)
     else
         ()
 
+(* The place of a large operator: larger than the text in a display formula only. *)
+fn mctx_large{l:nat | l <= 6}(c: MBaseCtx(l)):<> MAtomCtx =
+    if is_display(c.show) then mctx_operator(c) else c
+
 (* Non-recursive tail of a named command: n-ary operators, symbols and plain names. *)
 fn mnamed_flat{nD1,tD1:nat}{l:nat | l <= 6}{ce:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    code: int,
+    cmd: MCmdOf(0),
     sym: string,
     name: string,
     ce: int(ce),
     c: MBaseCtx(l),
     paint: Toggle
 ):<1> MItem(ce, ce) =
-    if ieq(code, 11) then
-        mitem_zero(ce)
-    else if ige(code, 9) then let
-        val cs = (if ieq(c.disp, 1) then mctx_operator(c) else c): MAtomCtx
-        val bx =
-            if ieq(code, 9) andalso ieq(c_strcmp(name, "lim"), 0) then
-                matom_str(f, r, name, c, paint)
-            else
-                matom_str(f, r, sym, cs, paint)
-    in
-        mitem_of(ce, bx, (if ieq(code, 9) then 1 else 2))
-    end else if not(cstr_is_empty(sym)) then
-        mitem_of(ce, matom_str(f, r, math_font_safe(sym), c, paint), 0)
-    else
-        mitem_of(ce, matom_str(f, r, name, c, paint), 0)
+    case+ cmd of
+    | MCmdOver() => mitem_zero(ce)
+    | MCmdLimits() =>
+        if ieq(c_strcmp(name, "lim"), 0) then
+            mitem_of(ce, matom_str(f, r, name, c, paint), MItemLimits())
+        else
+            mitem_of(ce, matom_str(f, r, sym, mctx_large(c), paint), MItemLimits())
+    | MCmdIntegral() => mitem_of(ce, matom_str(f, r, sym, mctx_large(c), paint), MItemPlain())
+    | MCmdSymbol() =>
+        if not(cstr_is_empty(sym)) then
+            mitem_of(ce, matom_str(f, r, math_font_safe(sym), c, paint), MItemPlain())
+        else
+            mitem_of(ce, matom_str(f, r, name, c, paint), MItemPlain())
 
 (* One codepoint of source as an atom item. *)
 fn matom_item{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1}(
@@ -808,7 +866,7 @@ fn matom_item{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1}(
 ):<1> MItem(p + 1, b) = let
     val e = doc_cp_end(d, p, b)
 in
-    mitem_of(e, matom_doc(f, r, d, p, e, c, paint), 0)
+    mitem_of(e, matom_doc(f, r, d, p, e, c, paint), MItemPlain())
 end
 
 (* The delimiter after \left / \right is a symbol: a named delimiter looks its
@@ -824,14 +882,14 @@ fn mdelim_named{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{ce:int | s <= ce; ce <= tD1}
 ):<1> MItem(ce, ce) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
     val () = doc_slice_head(d, ns, ce, 31, cb)
-    val code = mcmd_code(cb)
+    val cmd = mcmd_code(cb)
     val name = buffer_c_string(cb)
     val sym = math_cmd_lookup(name)
     val res: MItem(ce, ce) =
-        if ige(code, 1) andalso ile(code, 8) then
+        if mcmd_class(cmd) > 0 then
             mitem_zero(ce)
         else
-            mnamed_flat(f, r, d, code, sym, name, ce, c, paint)
+            mnamed_flat(f, r, d, cmd, sym, name, ce, c, paint)
     val () = buf_free(cb)
 in
     res
@@ -864,6 +922,20 @@ fn sqrt_parts{h:int | ~3 * PX_MAX <= h; 4 * h <= 9 * PX_MAX}(
         @(h / 3, h * 11 / 20)
     else
         @(0, 0 - (0 - h) * 11 / 20)
+
+(* An accent drawn over its operand laid out at the same place, centred on it. *)
+fn maccent_mark{l:nat | l <= 6}(
+    f: !Font,
+    r: !Rend,
+    mark: string,
+    c: MBaseCtx(l),
+    body: MBox
+):<1> void = let
+    val ca = mctx_sub(c, MathSizeScript(), c.x, c.y - body.a + mpx(c, c.asc * 6 / 10))
+    val aw = matom_str(f, r, mark, ca, Off)
+    val _a = matom_str(f, r, mark, mctx_at(ca, c.x + px_half(body.w - aw.w), ca.y), On)
+in
+end
 
 (* Recursive descent over TeX groups. Metric .<7 - l, rank, b - p>.: every
    nested row is laid out at level l + 1 (mctx_sub) and level 7 is raw text, so
@@ -933,7 +1005,7 @@ and mfrac
     paint: Toggle
 ):<1> MBox = let
     val size = (
-        if ieq(c.disp, 1) then
+        if is_display(c.show) then
             MathSizeSame()
         else
             MathSizeScript()
@@ -1001,7 +1073,7 @@ and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    code: int,
+    accent: MCmdOf(1),
     s: int(s),
     e: int(e),
     c: MBaseCtx(l),
@@ -1013,21 +1085,11 @@ and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,
     val ytop = c.y - (body.a + mpx(c, 2))
     val () =
         if is_on(paint) then (
-            if ieq(code, 3) then
-                mrule(r, c.ox, c.oy, c.x, ytop, body.w, t)
-            else let
-                val s_acc =
-                    if ieq(code, 4) then
-                        "^"
-                    else if ieq(code, 5) then
-                        "→"
-                    else
-                        "~"
-                val ca = mctx_sub(c, MathSizeScript(), c.x, c.y - body.a + mpx(c, c.asc * 6 / 10))
-                val aw = matom_str(f, r, s_acc, ca, Off)
-                val _a = matom_str(f, r, s_acc, mctx_at(ca, c.x + px_half(body.w - aw.w), ca.y), On)
-            in
-            end
+            case+ accent of
+            | MCmdBar() => mrule(r, c.ox, c.oy, c.x, ytop, body.w, t)
+            | MCmdHat() => maccent_mark(f, r, "^", c, body)
+            | MCmdVec() => maccent_mark(f, r, "→", c, body)
+            | MCmdTilde() => maccent_mark(f, r, "~", c, body)
         ) else
             ()
 in
@@ -1053,19 +1115,26 @@ and mnamed
 ):<1> MItem(p, b) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
     val () = doc_slice_head(d, ns, ce, 31, cb)
-    val code = mcmd_code(cb)
+    val cmd = mcmd_code(cb)
     val sym = math_cmd_lookup(buffer_c_string(cb))
-    val res = mnamed_code(f, r, d, code, sym, buffer_c_string(cb), ce, b, c, paint)
+    val res = mnamed_code(f, r, d, cmd, sym, buffer_c_string(cb), ce, b, c, paint)
     val () = buf_free(cb)
 in
     res
 end
 
-and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,26,0>. (
+and mnamed_code
+    {nD1,tD1:nat}
+    {l:nat | l <= 6}
+    {p:nat}
+    {b:int | p <= b; b <= tD1}
+    {k:nat | k <= 2}
+    .<7-l,26,0>.
+(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    code: int,
+    cmd: MCmdOf(k),
     sym: string,
     name: string,
     ce: int(p),
@@ -1073,20 +1142,20 @@ and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<
     c: MBaseCtx(l),
     paint: Toggle
 ):<1> MItem(p, b) =
-    if ieq(code, 1) then
-        mcmd_frac(f, r, d, ce, b, c, paint)
-    else if ieq(code, 2) then
-        mcmd_sqrt(f, r, d, ce, b, c, paint)
-    else if ige(code, 3) andalso ile(code, 6) then
-        mcmd_accent(f, r, d, code, ce, b, c, paint)
-    else if ieq(code, 7) then
-        mcmd_delim(f, r, d, ce, b, c, paint)
-    else if ieq(code, 8) then let
-        val @(s, e, nx) = moperand(d, ce, b)
-    in
-        mcmd_group(f, r, d, s, e, nx, c, paint)
-    end else
-        mnamed_flat(f, r, d, code, sym, name, ce, c, paint)
+    if mcmd_class(cmd) = 0 then
+        mnamed_flat(f, r, d, cmd, sym, name, ce, c, paint)
+    else if mcmd_class(cmd) = 1 then
+        mcmd_accent(f, r, d, cmd, ce, b, c, paint)
+    else
+        case+ cmd of
+        | MCmdFrac() => mcmd_frac(f, r, d, ce, b, c, paint)
+        | MCmdSqrt() => mcmd_sqrt(f, r, d, ce, b, c, paint)
+        | MCmdDelim() => mcmd_delim(f, r, d, ce, b, c, paint)
+        | MCmdGroup() => let
+                val @(s, e, nx) = moperand(d, ce, b)
+            in
+                mcmd_group(f, r, d, s, e, nx, c, paint)
+            end
 
 and mcmd_frac{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
@@ -1100,7 +1169,7 @@ and mcmd_frac{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-
     val @(ns, ne, p1) = moperand(d, p, b)
     val @(ds, de, p2) = moperand(d, p1, b)
 in
-    mitem_of(p2, mfrac(f, r, d, ns, ne, ds, de, c, paint), 0)
+    mitem_of(p2, mfrac(f, r, d, ns, ne, ds, de, c, paint), MItemPlain())
 end
 
 and mcmd_sqrt{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
@@ -1115,14 +1184,14 @@ and mcmd_sqrt{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-
     val q2 = sqrt_index_end(d, p, b)
     val @(s, e, nx) = moperand(d, q2, b)
 in
-    mitem_of(nx, msqrt(f, r, d, s, e, c, paint), 0)
+    mitem_of(nx, msqrt(f, r, d, s, e, c, paint), MItemPlain())
 end
 
 and mcmd_accent{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    code: int,
+    accent: MCmdOf(1),
     p: int(p),
     b: int(b),
     c: MBaseCtx(l),
@@ -1130,7 +1199,7 @@ and mcmd_accent{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<
 ):<1> MItem(p, b) = let
     val @(s, e, nx) = moperand(d, p, b)
 in
-    mitem_of(nx, maccent(f, r, d, code, s, e, c, paint), 0)
+    mitem_of(nx, maccent(f, r, d, accent, s, e, c, paint), MItemPlain())
 end
 
 and mcmd_group{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e,nx:int | s <= e; e <= tD1} .<7-l,22,0>. (
@@ -1143,7 +1212,7 @@ and mcmd_group{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e,nx:int | s <= e; e <= tD1} 
     c: MBaseCtx(l),
     paint: Toggle
 ):<1> MItem(nx, nx) =
-    mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, MathSizeSame(), c.x, c.y), paint), 0)
+    mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, MathSizeSame(), c.x, c.y), paint), MItemPlain())
 
 and mcmd_delim{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
@@ -1282,12 +1351,12 @@ and mitem_scripted{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} 
         end else
             ()
 in
-    @{e = nx, w = pl.box.w, a = pl.box.a, d = pl.box.d, k = 0}
+    @{e = nx, w = pl.box.w, a = pl.box.a, d = pl.box.d, k = MItemPlain()}
 end
 
 (* ---- Girişler ---- *)
 
-fn mctx_root(f: !Font, disp: int, x: PenPos, y: MathY):<1> MCtx(0) =
+fn mctx_root(f: !Font, show: MathShow, x: PenPos, y: MathY):<1> MCtx(0) =
     @{
         sn = 1,
         sd = 1,
@@ -1297,7 +1366,7 @@ fn mctx_root(f: !Font, disp: int, x: PenPos, y: MathY):<1> MCtx(0) =
         y = 0,
         lh = font_line_h(f),
         asc = font_asc(f),
-        disp = disp,
+        show = show,
         lvl = 0
     }
 
@@ -1306,12 +1375,12 @@ fn math_layout_measure{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     span: SpanIn(tD1),
-    disp: int
+    show: MathShow
 ):<1> MBox = let
     val @{start = a, finish = b} = span
 in
     if a >= 0 then
-        mrow(f, r, d, a, b, mctx_root(f, disp, 0, 0), Off)
+        mrow(f, r, d, a, b, mctx_root(f, show, 0, 0), Off)
     else
         mbox_none()
 end
@@ -1321,14 +1390,14 @@ fn math_layout_paint{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     span: SpanIn(tD1),
-    disp: int,
+    show: MathShow,
     x: PenPos,
     base: MathY
 ):<1> void = let
     val @{start = a, finish = b} = span
     val _bx =
         if a >= 0 then
-            mrow(f, r, d, a, b, mctx_root(f, disp, x, base), On)
+            mrow(f, r, d, a, b, mctx_root(f, show, x, base), On)
         else
             mbox_none()
 in
