@@ -91,7 +91,72 @@ in
     fold_apply(d)
 end
 
+(* The first place in [i, stop] from which the text and the snapshot differ; stop when they agree. *)
+fun same_until{n,t,c:nat}{i,e:nat | i <= e; e <= t; e <= c; e <= SZ_MAX} .<e-i>. (
+    d: !DocOf(n, t),
+    snap: !BufN(c),
+    i: int(i),
+    stop: int(e)
+):<1> [r:nat | i <= r; r <= e] int(r) =
+    if i >= stop then
+        i
+    else if doc_byte_at(d, i) = bufn_get(snap, i) then
+        same_until(d, snap, arith_add(i, 1), stop)
+    else
+        i
+
+(* How many bytes the end of the text (length t) and the end of the snapshot (length m) share, at
+   most `most`; the last k are known to agree. *)
+fun same_at_end{n,t,c,m:nat | m <= c; m <= SZ_MAX}{k,e:nat | k <= e; e <= t; e <= m} .<e-k>. (
+    d: !DocOf(n, t),
+    snap: !BufN(c),
+    t: int(t),
+    m: int(m),
+    k: int(k),
+    most: int(e)
+):<1> [r:nat | k <= r; r <= e] int(r) =
+    if k >= most then
+        k
+    else let
+        val back = arith_add(k, 1)
+    in
+        if doc_byte_at(d, arith_sub(t, back)) = bufn_get(snap, arith_sub(m, back)) then
+            same_at_end(d, snap, t, m, back, most)
+        else
+            k
+    end
+
+(* An undo or a redo is one edit too: the bytes between the common start and the common end of the
+   text and the snapshot. When equal bytes leave its place open ("ab" to "abab"), it is the one at
+   the earlier of the two carets, where the edit was made. *)
+fun folds_follow_snapshot{n,t,c:nat}(d: !DocOf(n, t), snap: !BufN(c), snap_c: DocPos):<1> void = let
+    prval () = doc_bounds(d)
+    val t = doc_text_len(d)
+    val m = bufn_len(snap)
+    val room = min(t, m)
+    val near = min(room, min(doc_caret(d), snap_c))
+    val before_caret = same_until(d, snap, 0, near)
+    val tail = same_at_end(d, snap, t, m, 0, arith_sub(room, before_caret))
+    val at = same_until(d, snap, before_caret, arith_sub(room, tail))
+    val del = arith_sub(arith_sub(t, tail), at)
+    val ins = arith_sub(arith_sub(m, tail), at)
+in
+    folds_apply_edit(d, at, del, ins)
+end
+
+fun folds_restore{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> void = let
+    val () = buf_index_borrow(snap)
+    val () = folds_follow_snapshot(d, snap, snap_c)
+in
+    buf_unindex_borrow(snap)
+end
+
 fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos):<1> void = let
+    val () =
+        if fold_count(d) > 0 then
+            folds_restore(d, snap_b, snap_c)
+        else
+            ()
     val sn = buf_len(snap_b)
     val () = replace_all_raw(d, snap_b, sn)
     val () = doc_set_caret_move(d, snap_c)
