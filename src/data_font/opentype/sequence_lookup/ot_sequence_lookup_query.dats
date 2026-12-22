@@ -51,7 +51,7 @@ fun alternate{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
 implement ot_multiple_lookup_query_bound{n,m}(b, lookup, glyph) = let
     val+ OtSequenceLookupAt(h, glyphs, t) = lookup
 in
-    if ilt(glyph, 0) orelse ige(glyph, glyphs) then
+    if glyph >= glyphs then
         @{matched = false, span = @{offset = 0, length = 0}, count = 0}
     else
         multiple(b, t, glyph, 0)
@@ -60,7 +60,7 @@ end
 implement ot_alternate_lookup_query_bound{n,m}(b, lookup, glyph, choice) = let
     val+ OtSequenceLookupAt(h, glyphs, t) = lookup
 in
-    if ige(glyph, glyphs) orelse choice = 0 then
+    if glyph >= glyphs orelse choice = 0 then
         @{matched = false, glyph = glyph}
     else
         alternate(b, t, glyph, choice, 0)

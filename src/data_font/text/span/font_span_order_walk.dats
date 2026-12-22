@@ -17,7 +17,7 @@ fn append{n,i,d:nat | i < n; n <= d}(
 ):<1> FontSpanOrderStateOf(n) =
     if not(state.ok) then
         state
-    else if ine(bufn_get(seen, index), 0) then
+    else if bufn_get(seen, index) <> 0 then
         state
     else let
         val row = font_span_part_at(layout, index)

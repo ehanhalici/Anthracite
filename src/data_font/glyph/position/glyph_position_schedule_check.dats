@@ -18,7 +18,7 @@ fun rows{q,n:nat | n <= q} .<n>. (
     else let
         val row = ot_shape_schedule_at(s, count - left)
     in
-        if not(global(row.selection)) orelse ige(row.lookup, total) then
+        if not(global(row.selection)) orelse row.lookup >= total then
             false
         else
             rows(left - 1, count, s, total)
@@ -30,7 +30,7 @@ implement glyph_position_schedule_check(g, s, m, meta) = let
     val info = ot_shape_schedule_info(s)
     val count = ot_shape_schedule_count(s)
 in
-    if ine(info.font, font) orelse ine(info.glyphs, glyphs) then
+    if info.font <> font orelse info.glyphs <> glyphs then
         PositionDomain()
     else if not(rows(count, count, s, total)) then
         PositionReference()

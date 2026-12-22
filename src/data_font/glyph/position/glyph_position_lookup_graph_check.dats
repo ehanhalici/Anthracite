@@ -63,10 +63,10 @@ implement glyph_position_lookup_graph_validate(g, m, meta) = let
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val info = glyph_metadata_info_of(m)
 in
-    if ine(font, meta.font)
-        orelse ine(glyphs, meta.glyphs)
-        orelse ine(font, info.font)
-        orelse ine(glyphs, info.glyphs)
+    if font <> meta.font
+        orelse glyphs <> meta.glyphs
+        orelse font <> info.font
+        orelse glyphs <> info.glyphs
     then
         PositionDomain()
     else let

@@ -19,7 +19,7 @@ fn composition(
     val a = normalization_info_of(data, left)
     and c = normalization_info_of(data, right)
 in
-    if ine(a.ccc, 0) orelse ieq(c.ccc, 0) then
+    if a.ccc <> 0 orelse c.ccc = 0 then
         ~1
     else let
         val cp = normalization_compose_pair_of(data, left, right)

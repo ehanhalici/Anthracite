@@ -131,7 +131,7 @@ implement glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaini
 in
     if not(glyph_substitution_ready(status)) then
         SubStageResult(run, status, 0, 0)
-    else if ieq(info.count, 0) then
+    else if info.count = 0 then
         SubStageResult(run, GlyphPassApplied(), 0, 0)
     else
         slotted(b, limits, entries, s, m, run, slot, remaining)

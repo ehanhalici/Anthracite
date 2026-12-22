@@ -75,7 +75,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
                 val core = glyph_storage_core(s, node)
                 val links = glyph_storage_links(s, node)
                 val tail =
-                    if ieq(summary.tail, node) then
+                    if summary.tail = node then
                         links.previous
                     else
                         summary.tail

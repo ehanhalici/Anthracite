@@ -7,7 +7,7 @@ fn after{k,i:nat | i < k; i < SZ_MAX}(
     index: int(i),
     current: ArabicBoundary
 ):<1> ArabicBoundary =
-    if ige(index + 1, bidi_document_paragraph_end_at(bidi, index)) then
+    if index + 1 >= bidi_document_paragraph_end_at(bidi, index) then
         BoundaryNone()
     else
         current

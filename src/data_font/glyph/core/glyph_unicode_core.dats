@@ -3,7 +3,7 @@
 (* Matches the documented OpenType fallback: Mn only, excluding default
    ignorables (e.g. CGJ/variation selectors). CCC and Unicode blocks are not GC. *)
 implement glyph_unicode_kind_of(category, ignorable) =
-    if ieq(category, 6) andalso not(ignorable) then
+    if category = 6 andalso not(ignorable) then
         GlyphMark()
     else
         GlyphBase()

@@ -26,7 +26,7 @@ fn validated{nb:nat}{back,look:nat}{n:nat}(
     end else let
         val main = ot_cov_cache_get(cache, 0)
     in
-        if ine(main.total, info.count) then let
+        if main.total <> info.count then let
             val () = ot_cov_cache_dispose(cache)
         in
             ReverseBoundRejected(ot_error(OtCoverageIndex(), info.span))

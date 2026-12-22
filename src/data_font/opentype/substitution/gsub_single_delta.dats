@@ -36,7 +36,7 @@ fun list
     else let
         val glyph = ot_u16_at(b, s, head + 2 * i)
     in
-        if ige(gsub_delta_add(glyph, delta), glyphs) then
+        if gsub_delta_add(glyph, delta) >= glyphs then
             false
         else
             list(r - 1, b, s, head, count, delta, glyphs, i + 1)
@@ -63,7 +63,7 @@ fun ranges
         val first = gsub_delta_add(row.first, delta)
         val width = (row.last - row.first) + 1
     in
-        if ige(first, glyphs) orelse igt(first + width, glyphs) then
+        if first >= glyphs orelse first + width > glyphs then
             false
         else
             ranges(r - 1, b, s, head, count, delta, glyphs, i + 1)

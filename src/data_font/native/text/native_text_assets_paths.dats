@@ -38,7 +38,7 @@ fun copy{n,o,i,c:nat | o + i + n <= c; c <= I32_MAX} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = bufn_set(b, offset + index, c_str_byte(text, index))
+        val () = bufn_set(b, offset + index, cstr_byte(text, index))
     in
         copy(left - 1, text, b, index + 1, offset)
     end

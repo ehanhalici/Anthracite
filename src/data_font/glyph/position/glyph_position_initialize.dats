@@ -49,7 +49,7 @@ end
 implement glyph_position_initialize_bytes(b, info, run, x, y) = let
     val meta = glyph_run_meta(run)
 in
-    if ine(info.glyphs, meta.glyphs) then
+    if info.glyphs <> meta.glyphs then
         PositionRejected(run, PositionDomain())
     else if x < 1 then
         PositionRejected(run, PositionDomain())

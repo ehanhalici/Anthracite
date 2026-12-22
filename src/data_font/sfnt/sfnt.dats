@@ -136,29 +136,29 @@ fn dir_empty{m:nat}():<> SfntDirOf(m) =
 (* A record whose tag names a table the reader uses keeps its span; any other tag is
    validated like every record but not kept. *)
 fn dir_capture{m:nat}(dir: &SfntDirOf(m) >> _, tag: Nat, slot: SfntSlotOf(m)):<1> void =
-    if ieq(tag, table_tag('h', 'e', 'a', 'd')) then
+    if tag = table_tag('h', 'e', 'a', 'd') then
         dir.head := slot
-    else if ieq(tag, table_tag('h', 'h', 'e', 'a')) then
+    else if tag = table_tag('h', 'h', 'e', 'a') then
         dir.hhea := slot
-    else if ieq(tag, table_tag('m', 'a', 'x', 'p')) then
+    else if tag = table_tag('m', 'a', 'x', 'p') then
         dir.maxp := slot
-    else if ieq(tag, table_tag('c', 'm', 'a', 'p')) then
+    else if tag = table_tag('c', 'm', 'a', 'p') then
         dir.cmap := slot
-    else if ieq(tag, table_tag('l', 'o', 'c', 'a')) then
+    else if tag = table_tag('l', 'o', 'c', 'a') then
         dir.loca := slot
-    else if ieq(tag, table_tag('g', 'l', 'y', 'f')) then
+    else if tag = table_tag('g', 'l', 'y', 'f') then
         dir.glyf := slot
-    else if ieq(tag, table_tag('h', 'm', 't', 'x')) then
+    else if tag = table_tag('h', 'm', 't', 'x') then
         dir.hmtx := slot
-    else if ieq(tag, table_tag('k', 'e', 'r', 'n')) then
+    else if tag = table_tag('k', 'e', 'r', 'n') then
         dir.kern := slot
-    else if ieq(tag, table_tag('G', 'S', 'U', 'B')) then
+    else if tag = table_tag('G', 'S', 'U', 'B') then
         dir.gsub := slot
-    else if ieq(tag, table_tag('G', 'P', 'O', 'S')) then
+    else if tag = table_tag('G', 'P', 'O', 'S') then
         dir.gpos := slot
-    else if ieq(tag, table_tag('G', 'D', 'E', 'F')) then
+    else if tag = table_tag('G', 'D', 'E', 'F') then
         dir.gdef := slot
-    else if ieq(tag, table_tag('C', 'F', 'F', ' ')) then
+    else if tag = table_tag('C', 'F', 'F', ' ') then
         dir.cff := slot
     else
         ()
@@ -460,12 +460,10 @@ fn directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t
     end
 
 fn sfnt_container_valid(ver: SfntU32):<1> bool =
-    ieq(ver, WORD16_MODULUS)
-        orelse ieq(ver, 1953658213)
-        orelse ieq(ver, table_tag('O', 'T', 'T', 'O'))
+    ver = WORD16_MODULUS orelse ver = 1953658213 orelse ver = table_tag('O', 'T', 'T', 'O')
 
 fn outline_kind_of(ver: SfntU32):<1> SfntOutlineKind =
-    if ieq(ver, table_tag('O', 'T', 'T', 'O')) then
+    if ver = table_tag('O', 'T', 'T', 'O') then
         OutlineCff()
     else
         OutlineTrueType()
@@ -609,17 +607,17 @@ end
 (* ---- the character map ---- *)
 
 fn cmap_encoding_score(platform: SfntU16, encoding: SfntU16, format: SfntU16):<1> natLte(4) =
-    if ieq(format, 12) then (
-        if ieq(platform, 3) andalso ieq(encoding, 10) then
+    if format = 12 then (
+        if platform = 3 andalso encoding = 10 then
             4
-        else if ieq(platform, 0) andalso ieq(encoding, 4) then
+        else if platform = 0 andalso encoding = 4 then
             3
         else
             0
-    ) else if ieq(format, 4) then (
-        if ieq(platform, 3) andalso ieq(encoding, 1) then
+    ) else if format = 4 then (
+        if platform = 3 andalso encoding = 1 then
             2
-        else if ieq(platform, 0) andalso ile(encoding, 3) then
+        else if platform = 0 andalso encoding <= 3 then
             1
         else
             0
@@ -712,7 +710,7 @@ fn cmap_selection{n,m:nat | m <= n; n <= SZ_MAX}{c,cl:nat | c + cl <= m; 4 <= cl
     val k = sfnt_u16_at(b, c + 2)
     val none: CmapCandidate(m) = @{offset = c, length = cl, format = 0, score = 0}
 in
-    if ine(sfnt_u16_at(b, c), 0) then
+    if sfnt_u16_at(b, c) <> 0 then
         none
     else if 4 + 8 * k > cl then
         none
@@ -730,13 +728,14 @@ fun cmap4_range_codes
         true
     else let
         val word = sfnt_u16_at(b, o + q + 2 * k)
-        val gid =
+        val gid = (
             if word = 0 then
                 0
             else
                 (word + delta) % WORD16_MODULUS
+        ): natLte(65535)
     in
-        if ige(gid, glyphs) then
+        if gid >= glyphs then
             false
         else
             cmap4_range_codes(r - 1, b, o, q, k + 1, delta, glyphs)
@@ -805,7 +804,7 @@ fun cmap4_segments
     glyphs: int(g)
 ):<1> bool =
     if r = 0 then
-        ieq(previous, WORD16_MAX_VALUE)
+        previous = WORD16_MAX_VALUE
     else if not(cmap4_segment_valid(b, o, l, s, i, previous, glyphs)) then
         false
     else
@@ -854,28 +853,28 @@ in
         None_vt()
     else if l < 16 then
         None_vt()
-    else if ieq(selected.format, 4) then let
+    else if selected.format = 4 then let
         val doubled = sfnt_u16_at(b, o + 6)
         val s = half(doubled)
     in
         if s <= 0 then
             None_vt() (* no segments is not a cmap *)
-        else if ine(doubled, 2 * s) then
+        else if doubled <> 2 * s then
             None_vt()
         else if 16 + 8 * s > l then
             None_vt()
-        else if ine(sfnt_u16_at(b, o + 14 + 2 * s), 0) then
+        else if sfnt_u16_at(b, o + 14 + 2 * s) <> 0 then
             None_vt()
         else if not(cmap4_segments(s, b, o, l, s, 0, ~1, glyphs)) then
             None_vt()
         else
             Some_vt(@{kind = CmapSegmented(), offset = o, length = l, segs = s, groups = 0})
-    end else if ieq(selected.format, 12) then let
+    end else if selected.format = 12 then let
         val g = sfnt_u32_at(b, o + 12)
     in
         if g < 0 then
             None_vt() (* a count beyond the signed domain *)
-        else if ine(sfnt_u16_at(b, o + 2), 0) then
+        else if sfnt_u16_at(b, o + 2) <> 0 then
             None_vt()
         else if g > (l - 16) / 12 then
             None_vt() (* keeps 12*g below the signed limit *)
@@ -893,8 +892,8 @@ end
 
 fn maxp_version_ok(ver: SfntU32, outline: SfntOutlineKind):<1> bool =
     case+ outline of
-    | OutlineTrueType() => ieq(ver, WORD16_MODULUS)
-    | OutlineCff() => ieq(ver, 20480)
+    | OutlineTrueType() => (ver = WORD16_MODULUS)
+    | OutlineCff() => ver = 20480
 
 fn outline_tables_present{m:nat}(dir: SfntDirOf(m), outline: SfntOutlineKind):<> bool =
     case+ outline of
@@ -1082,15 +1081,15 @@ in
         val glyphs = sfnt_u16_at(b, x.offset + 4)
         val count = sfnt_u16_at(b, a.offset + 34)
     in
-        if ine(sfnt_u32_at(b, h.offset + 12), 1594834165) then
+        if sfnt_u32_at(b, h.offset + 12) <> 1594834165 then
             InvalidSfnt(SfntMetrics())
         else if units < 16 then
             InvalidSfnt(SfntMetrics())
         else if units > 16384 then
             InvalidSfnt(SfntMetrics())
-        else if not(ieq(fmt, 0) orelse ieq(fmt, 1)) then
+        else if not(fmt = 0 orelse fmt = 1) then
             InvalidSfnt(SfntMetrics())
-        else if ine(sfnt_s16_at(b, a.offset + 32), 0) then
+        else if sfnt_s16_at(b, a.offset + 32) <> 0 then
             InvalidSfnt(SfntMetrics())
         else if not(maxp_version_ok(sfnt_u32_at(b, x.offset), outline)) then
             InvalidSfnt(SfntMetrics())
@@ -1169,7 +1168,7 @@ fn parse_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n)):<1> SfntParsed = let
 in
     if len < 12 then
         InvalidSfnt(SfntDirectory())
-    else if ieq(sfnt_u32_at(b, 0), table_tag('t', 't', 'c', 'f')) then
+    else if sfnt_u32_at(b, 0) = table_tag('t', 't', 'c', 'f') then
         parse_ttc(b, len)
     else if not(sfnt_container_valid(sfnt_u32_at(b, 0))) then
         InvalidSfnt(SfntContainer())
@@ -1282,7 +1281,7 @@ fn span_has(offset: Nat, length: Nat):<> SfntOptional =
     HasSfntTable(@{offset = offset, length = length})
 
 fn info_table{n:nat}(info: SfntInfoOf(n), table: SfntTable):<1> SfntOptional =
-    if ile(info.tables, 0) then
+    if info.tables <= 0 then
         NoSfntTable()
     else
         case+ table of
@@ -1318,7 +1317,7 @@ fn slot_has{n:nat}{o,l:nat | o + l <= n}(offset: int(o), length: int(l)):<> Sfnt
     @{present = true, offset = offset, length = length}
 
 implement sfnt_info_slot{m}(info, table) =
-    if ile(info.tables, 0) then
+    if info.tables <= 0 then
         slot_none{m}()
     else
         case+ table of

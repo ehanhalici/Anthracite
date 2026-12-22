@@ -50,7 +50,7 @@ in
     case+ child.kind of
     | ChildInvalid() => Some_vt(ot_error(OtBounds(), r.span))
     | ChildMissing() =>
-        if ieq(tag.code, default.code) then
+        if tag.code = default.code then
             Some_vt(ot_error(OtReference(), r.span))
         else
             None_vt()

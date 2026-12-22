@@ -126,9 +126,9 @@ fn primary_file(path: string, file: !Option_vt(Answer(nk_file))):<1> PrimaryFile
             | AnswerFile(r) =>
                 case+ r of
                 | FileBytes(b) =>
-                    if ile(buf_len(b), FACE_FILE_MIN_BYTES) then
+                    if buf_len(b) <= FACE_FILE_MIN_BYTES then
                         PrimaryFileSize()
-                    else if igt(buf_len(b), FACE_FILE_MAX_BYTES) then
+                    else if buf_len(b) > FACE_FILE_MAX_BYTES then
                         PrimaryFileSize()
                     else
                         PrimaryFileReady()

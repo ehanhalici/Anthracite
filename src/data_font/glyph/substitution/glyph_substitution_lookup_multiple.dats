@@ -103,7 +103,7 @@ in
     in
         if v.count > steps then
             glyph_substitution_fault(GlyphPassCapacity())
-        else if ilt(maximum, used + added) then
+        else if maximum < used + added then
             glyph_substitution_fault(GlyphPassCapacity())
         else if not(glyph_storage_capacity(used + added)) then
             glyph_substitution_fault(GlyphPassCapacity())

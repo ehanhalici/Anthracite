@@ -30,8 +30,8 @@ typedef Paint = @{
 
 implement font_run_fold$step<FontRunStatus,Font,Rend,Paint> (f, r, e, d, v, origin, done) =
     if v.core.ignorable
-        orelse ilt(v.core.sourceStart, e.range.start)
-        orelse ige(v.core.sourceStart, e.range.finish)
+        orelse v.core.sourceStart < e.range.start
+        orelse v.core.sourceStart >= e.range.finish
     then
         FontRunReady()
     else

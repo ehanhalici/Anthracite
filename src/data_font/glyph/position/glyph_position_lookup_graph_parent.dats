@@ -17,8 +17,8 @@ fn accepted{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
             orelse gpos_mark_matrix_target_bound(b, t, core.glyph)
     | PositionPayloadLigature(t) =>
         not(core.multiplied)
-            orelse ieq(core.component, 0)
-            orelse igt(gpos_mark_ligature_components_bound(b, t, core.glyph), 0)
+            orelse core.component = 0
+            orelse (gpos_mark_ligature_components_bound(b, t, core.glyph) > 0)
     | PositionPayloadVacant() => false
     | PositionPayloadSingle(t) => false
     | PositionPayloadPair(t) => false

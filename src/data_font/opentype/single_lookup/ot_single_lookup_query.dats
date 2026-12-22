@@ -32,7 +32,7 @@ fun query{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
 implement ot_single_lookup_query_bound{n,m}(b, lookup, glyph) = let
     val+ OtSingleLookupAt(h, glyphs, t) = lookup
 in
-    if ige(glyph, glyphs) then
+    if glyph >= glyphs then
         @{matched = false, glyph = glyph}
     else
         query(b, t, glyph, 0)

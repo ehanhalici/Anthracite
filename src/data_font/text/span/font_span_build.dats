@@ -129,7 +129,7 @@ fn paragraph(
         if n = 0 then
             true
         else
-            ieq(bidi_document_paragraph_end_at(bidi, 0), n)
+            bidi_document_paragraph_end_at(bidi, 0) = n
 in
     if single then
         contextual(f, assets, a, options)

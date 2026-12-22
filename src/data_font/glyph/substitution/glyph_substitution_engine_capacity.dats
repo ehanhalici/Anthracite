@@ -2,8 +2,8 @@
 staload "foundation/mem_bytes.sats"
 staload _ = "foundation/mem_bytes.dats"
 
-(* The limits are valid when each is a uint16 and the input sequence is not empty. The input limit is parsed
-   here once: valid carries its typed value, 1 .. 65535, and the value 1 otherwise. *)
+(* The limits are uint16 values by their type; they are valid when the input sequence is not empty. The
+   input limit is parsed here once: valid carries its typed value, 1 .. 65535, and the value 1 otherwise. *)
 typedef LimitsRead = [b:bool][k:pos | k <= 65535] @{
     valid = bool(b),
     input = int(k)
@@ -14,16 +14,8 @@ fn limits_read(limits: OtContextLimits):<1> LimitsRead = let
 in
     if input < 1 then
         @{valid = false, input = 1}
-    else if input > WORD16_MAX_VALUE then
-        @{valid = false, input = 1}
-    else if ige(limits.back, 0)
-        andalso ile(limits.back, WORD16_MAX_VALUE)
-        andalso ige(limits.look, 0)
-        andalso ile(limits.look, WORD16_MAX_VALUE)
-    then
-        @{valid = true, input = input}
     else
-        @{valid = false, input = 1}
+        @{valid = true, input = input}
 end
 
 (* The byte arithmetic of the budget is proven in 64 bits: the source columns are three natural

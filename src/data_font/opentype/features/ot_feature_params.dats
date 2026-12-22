@@ -26,7 +26,7 @@ fn reject(reason: OtErrorReason, s: OtSpan):<> OtFeatureParamsRead =
     FeatureParamsRejected(ot_error(reason, s))
 
 (* 'size': a nonzero subfamily identifier requires a name ID in 256..32767. *)
-fn size_name_valid(name: natLte(65535)):<1> bool = ige(name, 256) andalso ile(name, 32767)
+fn size_name_valid(name: natLte(65535)):<1> bool = name >= 256 andalso name <= 32767
 
 fn size_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
@@ -38,9 +38,9 @@ fn size_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     val rangeStart = ot_u16_at(b, s, 6)
     val rangeEnd = ot_u16_at(b, s, 8)
 in
-    if ieq(design, 0) orelse (ine(subfamily, 0) andalso not(size_name_valid(name))) then
+    if design = 0 orelse (subfamily <> 0 andalso not(size_name_valid(name))) then
         reject(OtFormat(), s)
-    else if igt(rangeStart, rangeEnd) then
+    else if rangeStart > rangeEnd then
         reject(OtOrder(), s)
     else
         accept(ParamsSize(@{
@@ -81,7 +81,7 @@ fn scalar_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 3 <= l}(
 ):<1> natLte(16777215) = ot_u16_at(b, s, off) * 256 + ot_u16_at(b, s, off + 1) % 256
 
 fn scalar_valid(cp: natLte(16777215)):<1> bool =
-    ile(cp, UNICODE_MAX_SCALAR) andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
+    cp <= UNICODE_MAX_SCALAR andalso not(cp >= UNICODE_SURROGATE_START andalso cp <= 57343)
 
 fun chars_valid{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 14 + 3 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
@@ -107,11 +107,11 @@ fn variant_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 14 <= l}(
     val named = ot_u16_at(b, s, 8)
     val first = ot_u16_at(b, s, 10)
 in
-    if ine(format, 0) then
+    if format <> 0 then
         reject(OtFormat(), s)
     else if s.length < 14 + 3 * count then
         reject(OtBounds(), s)
-    else if ieq(named, 0) andalso ine(first, 0) then
+    else if named = 0 andalso first <> 0 then
         reject(OtFormat(), s)
     else if not(chars_valid(b, s, count, 0)) then
         reject(OtFormat(), s)

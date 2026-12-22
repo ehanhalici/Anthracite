@@ -11,7 +11,7 @@ fn reconcile(
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphPassStatus = let
     val after = glyph_run_meta(run)
-    val structural = ine(before.used, after.used) orelse ine(before.live, after.live)
+    val structural = before.used <> after.used orelse before.live <> after.live
     val () = generation := glyph_count_sum(generation, 1)
 in
     if structural then
@@ -50,9 +50,9 @@ fn result(
                 val actual = glyph_run_query(run, frame.node)
                 val after = glyph_run_meta(run)
                 val status =
-                    if ine(actual.core.glyph, glyph)
-                        orelse ine(before.used, after.used)
-                        orelse ine(before.live, after.live)
+                    if actual.core.glyph <> glyph
+                        orelse before.used <> after.used
+                        orelse before.live <> after.live
                     then
                         reconcile(run, before, step, stack, arena, depth, generation, remaining)
                     else

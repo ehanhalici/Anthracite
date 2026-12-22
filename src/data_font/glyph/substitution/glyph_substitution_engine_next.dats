@@ -11,7 +11,7 @@ fun walk{n,f:nat} .<f>. (
         @{status = GlyphPassApplied(), node = ~1}
     else if left = 0 then
         @{status = GlyphPassReference(), node = ~1}
-    else if ige(node, meta.used) then
+    else if node >= meta.used then
         @{status = GlyphPassReference(), node = ~1}
     else let
         val links = glyph_storage_links(s, node)

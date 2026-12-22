@@ -24,7 +24,7 @@ fun component(core: GlyphCore, index: GlyphComponents):<!ntm> GlyphComponents =
     | LigatureForward() => core.component
 
 implement glyph_run_multiple_core(core, glyph, index, count) =
-    if ieq(count, 1) then
+    if count = 1 then
         glyph_run_new_glyph(core, glyph)
     else
         @{

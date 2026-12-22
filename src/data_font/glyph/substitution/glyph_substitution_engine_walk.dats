@@ -39,7 +39,7 @@ fun walk{nb,im,en:nat | im <= nb}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n
     remaining: &WorkLeft >> WorkLeft,
     matches: Sz
 ):<1> GlyphSubstitutionCounts =
-    if ieq(node, ~1) then
+    if node = ~1 then
         @{status = GlyphPassApplied(), visited = live - left, matches = matches}
     else if left = 0 then
         invariant()

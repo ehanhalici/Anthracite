@@ -101,7 +101,7 @@ fun sum{n:nat | n <= SZ_MAX} .<n>. (
     b: RunBounds(n)
 ):<1> FontRunExtent =
     if left = 0 then (
-        if ieq(node, ~1) then
+        if node = ~1 then
             finish{n}(glyph_position_direction(p), b)
         else
             @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0}

@@ -26,7 +26,7 @@ fn cached{nb:nat}(
 ):<1> FontNativeRead = let
     val+ NativeShapeCache(m, sub, pos, key, plans) = cache
 in
-    if ine(key.font, token.font) then
+    if key.font <> token.font then
         FontNativeCacheError(@{reason = OtReference(), offset = 0})
     else
         owned(

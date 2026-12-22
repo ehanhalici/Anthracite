@@ -65,7 +65,7 @@ fn input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}
     input: int(p),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphPrefix(k) =
-    if ige(count, maximum) then
+    if count >= maximum then
         @{status = WindowReady(), input = input}
     else
         selected_prefix(b, m, s, meta, o, first, node, count, input, remaining)

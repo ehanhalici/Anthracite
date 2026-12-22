@@ -17,7 +17,7 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
    is twice the axis count. The count is a plain int of the face, so the equation is read as
    its quotient and remainder (no product of it). *)
 fn header_sized{r:nat}(rest: int(r), count: natLte(65535)):<1> bool =
-    ieq(rest % 2, 0) andalso ieq(rest / 2, count)
+    rest % 2 = 0 andalso rest / 2 = count
 
 (* A normalized axis coordinate, an F2Dot14 word. *)
 typedef AxisCoord = [v:int | ~32768 <= v; v <= 32767] int(v)
@@ -51,7 +51,7 @@ fn axis_coord{k,a:nat | a <= 65535}(
     axis: int(a),
     count: natLte(65535)
 ):<1> AxisCoord =
-    if ilt(axis, count) then
+    if axis < count then
         axis_word(coords, axis, count)
     else
         0
@@ -66,7 +66,7 @@ implement ot_condition_eval_n{n,o,l,k}(b, span, coords, axisCount) =
         val maxVal = ot_s16_at(b, span, 6)
         val c = axis_coord(coords, axis, axisCount)
     in
-        ieq(fmt, 1) andalso ile(minVal, maxVal) andalso ige(c, minVal) andalso ile(c, maxVal)
+        fmt = 1 andalso minVal <= maxVal andalso c >= minVal andalso c <= maxVal
     end
 
 (* The offsets lie inside the span (2 + 4*count <= length): each is a proven read. *)

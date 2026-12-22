@@ -29,7 +29,7 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; o + l <= SZ_MAX; 6 + 6 * c <= l; i 
     else let
         val fidx = ot_u16_at(b, span, 6 + 6 * i)
     in
-        if ieq(fidx, target) then let
+        if fidx = target then let
             val altOff = ot_u32_at(b, span, 6 + 6 * i + 2)
         in
             ot_child_at{n,o,l}(span, altOff, 6 + 6 * count)

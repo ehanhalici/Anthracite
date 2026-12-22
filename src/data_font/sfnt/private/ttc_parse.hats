@@ -11,14 +11,14 @@ typedef TtcFace0(m:int) = [d:nat | d + 12 <= m] @{
 fn ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)):<1> Option_vt(TtcFace0(m)) =
     if len < 16 then
         None_vt()
-    else if ine(sfnt_u32_at(b, 0), table_tag('t', 't', 'c', 'f')) then
+    else if sfnt_u32_at(b, 0) <> table_tag('t', 't', 'c', 'f') then
         None_vt()
     else let
         val maj = sfnt_u16_at(b, 4)
         val minv = sfnt_u16_at(b, 6)
         val nfonts = sfnt_u32_at(b, 8)
     in
-        if not(ieq(maj, 1) orelse ieq(maj, 2)) orelse ine(minv, 0) then
+        if not(maj = 1 orelse maj = 2) orelse minv <> 0 then
             None_vt()
         else if nfonts <= 0 then
             None_vt()

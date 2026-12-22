@@ -74,7 +74,7 @@ in
 end
 
 implement glyph_context_arena_node(arena, chain, index, remaining) =
-    if ige(index, chain.count) then let
+    if index >= chain.count then let
         val () = println!("event=glyph_context_node status=rejected reason=index_past_chain")
     in
         @{status = GlyphPassReference(), node = ~1}

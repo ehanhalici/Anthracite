@@ -18,9 +18,9 @@ fun chain{n:nat}{r:int | r >= ~1} .<r+1>. (
     node: GlyphLinkId,
     cursor: GlyphLinkId
 ):<1> GlyphAttachmentCheck =
-    if ieq(cursor, ~1) then
+    if cursor = ~1 then
         AttachmentValid()
-    else if ieq(node, cursor) then
+    else if node = cursor then
         AttachmentCycle()
     else if remaining < 0 then
         AttachmentInvalid()
@@ -47,17 +47,17 @@ end
 implement glyph_run_attachment_check(s, meta, node, p) =
     case+ p.attachment of
     | AttachmentNone() =>
-        if ieq(p.parent, ~1) then
+        if p.parent = ~1 then
             AttachmentValid()
         else
             AttachmentInvalid()
     | AttachmentMark() =>
-        if ilt(p.parent, 0) then
+        if p.parent < 0 then
             AttachmentInvalid()
         else
             walked(s, meta, node, p.parent)
     | AttachmentCursive() =>
-        if ilt(p.parent, 0) then
+        if p.parent < 0 then
             AttachmentInvalid()
         else
             walked(s, meta, node, p.parent)

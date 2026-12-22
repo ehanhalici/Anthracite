@@ -20,9 +20,9 @@ fn cross(flags: OtLookupFlags, delta: int):<1> GlyphCoordinate =
     else
         glyph_position_negated(delta)
 
-implement glyph_position_cursive_connect(s, meta, c, f, first, second, delta) = let
-    val child = if f.rtl then first else second
-    and parent = if f.rtl then second else first
+implement glyph_position_cursive_connect{n}(s, meta, c, f, first, second, delta) = let
+    val child = (if f.rtl then first else second): GlyphNode(n)
+    and parent = (if f.rtl then second else first): GlyphNode(n)
     val y = cross(f, delta.y)
     val reversed =
         if glyph_position_ready(y.status) then
@@ -38,7 +38,7 @@ in
         val () =
             glyph_position_cache_set(c, child, glyph_position_cursive_attached(p, parent, y.value))
         val () =
-            if ieq(base.parent, child) then
+            if base.parent = child then
                 glyph_position_cache_set(c, parent, glyph_position_cursive_detached(base))
             else
                 ()

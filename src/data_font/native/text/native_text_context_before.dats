@@ -9,7 +9,7 @@ fn before{k,i:nat | i <= k}(
 ):<1> ArabicBoundary =
     if index = 0 then
         BoundaryNone()
-    else if ige(index, bidi_document_paragraph_end_at(bidi, index - 1)) then
+    else if index >= bidi_document_paragraph_end_at(bidi, index - 1) then
         BoundaryNone()
     else
         current

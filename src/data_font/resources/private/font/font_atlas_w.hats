@@ -455,8 +455,8 @@ implement swap_style(f, face) =
 (* The glyphs of a style face are the primary's when the counts and units per em agree. *)
 fun same_glyphs(primary: SfntMetadata, info: SfntInfo):<1> bool =
     primary.present
-        andalso ieq(primary.info.glyphs, info.glyphs)
-        andalso ieq(primary.info.units, info.units)
+        andalso primary.info.glyphs = info.glyphs
+        andalso primary.info.units = info.units
 
 fun style_built(b0: Buf, info: SfntInfo, loca: SfntLoca):<1> StyleFace_ = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
@@ -481,7 +481,7 @@ end
 implement install_style(f, face, b, info, loca) =
     case+ f of
     | @FONT(s) =>
-        if same_glyphs(s.info, info) andalso ieq(buf_len(b), info.image) then let
+        if same_glyphs(s.info, info) andalso buf_len(b) = info.image then let
             val built = style_built(b, info, loca)
             val () =
                 case+ face of

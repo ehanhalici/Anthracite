@@ -52,7 +52,7 @@ implement glyph_position_schedule_apply_bound(b, g, s, m, p, d) = let
 in
     if not(glyph_position_ready(status)) then
         PositionStageResult(p, status, 0, 0)
-    else if ieq(info.count, 0) then
+    else if info.count = 0 then
         PositionStageResult(p, PositionReady(), 0, 0)
     else
         checked(b, g, s, m, p, d)

@@ -38,7 +38,7 @@ fn edges(
     query: TextQuery,
     best: TextHit
 ):<1> TextHit =
-    if ile(v.position.xAdvance, 0) then
+    if v.position.xAdvance <= 0 then
         best
     else let
         val left = saturating_sum(offset, origin.x)

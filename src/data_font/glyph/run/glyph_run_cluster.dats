@@ -30,7 +30,7 @@ fun minimum{n,k:nat} .<k>. (
             else
                 core.cluster
     in
-        if ieq(node, last) then
+        if node = last then
             @(true, next)
         else
             minimum(left - 1, s, links.next, last, next)
@@ -52,7 +52,7 @@ fun assign{n,k:nat} .<k>. (
         val links = glyph_storage_links(s, node)
         val () = glyph_storage_set_core(s, node, glyph_run_new_cluster(core, value))
     in
-        if ieq(node, last) then
+        if node = last then
             true
         else
             assign(left - 1, s, links.next, last, value)

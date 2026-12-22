@@ -31,7 +31,7 @@ fn rule_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
             Some_vt(ot_error(OtBounds(), s))
         else if not(ot_layout_charge(remaining, count)) then
             Some_vt(ot_error(OtCapacity(), s))
-        else if ige(ot_u16_at(b, s, 0), glyphs)
+        else if ot_u16_at(b, s, 0) >= glyphs
             orelse not(ot_glyph_array_valid_n(b, s, 4, count - 1, glyphs))
         then
             Some_vt(ot_error(OtGlyphDomain(), s))

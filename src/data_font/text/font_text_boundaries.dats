@@ -151,7 +151,7 @@ fun mandatory{m,i,c:nat | i + m <= c; c <= 536870911} .<m>. (
 ):<1> [j:nat | i <= j; j <= i + m] int(j) =
     if left = 0 then
         i
-    else if ieq(bufn_get(flags, i), 5) then
+    else if bufn_get(flags, i) = 5 then
         i
     else
         mandatory(arith_sub(left, 1), flags, arith_add(i, 1))

@@ -173,7 +173,7 @@ fn embedded_entries_ok{c,cm:nat | 16 * c <= cm; cm <= SZ_MAX}(
 in
     records
         andalso (cstr_is_empty(embedded_font_default_ref())
-            orelse ige(embedded_font_find(embedded_font_default_ref()), 0))
+            orelse embedded_font_find(embedded_font_default_ref()) >= 0)
 end
 
 fn embedded_listing_selftest():<1> natLte(1) = let
@@ -204,9 +204,9 @@ implement font_selftest(r) = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
     val ink = glyph_ink65(f, r, g)
     (* Before any face loads a glyph is an empty cell (no bitmap fallback). *)
-    val ok1 = (if ieq(g.bw, 0) andalso ieq(ink, 0) then 1 else 0): int
+    val empty_first = g.bw = 0 andalso ink = 0
     val loaded = load_default(f)
-    val gid = (if loaded then cmap_gid(f, 65) else 0): int
+    val gid = (if loaded then cmap_gid(f, 65) else 0): Nat
     val inkA = glyph_ink65(f, r, g)
     val axA = g.ax
     val bwA = g.bw
@@ -215,26 +215,21 @@ implement font_selftest(r) = let
     val tex_dropped = font_tex(f) = u_zero()
     val inkSecond = glyph_ink65(f, r, g)
     val () = font_glyph(f, r, 1576, g)
-    val ar_ok = (if igt(g.bw, 0) then 1 else 0): int
+    val ar_ok = g.bw > 0
     val () = font_free(f)
     val ok4 = embedded_listing_selftest()
-    val ok3 = (
-        if loaded
-            andalso igt(gid, 0)
-            andalso igt(axA, 0)
-            andalso igt(inkA, 20)
-            andalso igt(inkSecond, 20)
+    val face_ok =
+        loaded
+            andalso gid > 0
+            andalso axA > 0
+            andalso inkA > 20
+            andalso inkSecond > 20
             andalso second_ok
             andalso tex_dropped
-            andalso ieq(ar_ok, 1)
-        then
-            1
-        else
-            0
-    ): int
+            andalso ar_ok
 in
     (
-        if ieq(ok1, 1) andalso ieq(ok3, 1) andalso ieq(ok4, 1) then
+        if empty_first andalso face_ok andalso ok4 = 1 then
             1
         else
             0

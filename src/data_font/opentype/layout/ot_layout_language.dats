@@ -40,7 +40,7 @@ fun indices_valid
 (b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), features: natLte(65535)):<1> bool =
     if i >= count then
         true
-    else if ige(ot_u16_at(b, s, 6 + 2 * i), features) then
+    else if ot_u16_at(b, s, 6 + 2 * i) >= features then
         false
     else
         indices_valid(b, s, count, i + 1, features)
@@ -61,7 +61,7 @@ in
             Some_vt(ot_error(OtBounds(), s))
         else if not(ot_layout_charge(remaining, count + 1)) then
             Some_vt(ot_error(OtCapacity(), s))
-        else if required != 65535 andalso ige(required, features) then
+        else if required != 65535 andalso required >= features then
             Some_vt(ot_error(OtReference(), s))
         else if not(indices_valid(b, s, count, 0, features)) then
             Some_vt(ot_error(OtReference(), s))

@@ -22,7 +22,7 @@ fun snap{n,m:nat | m <= n} .<m>. (
         val i = total - left
         val start = scalar_start_at(text, i)
     in
-        if native_text_analysis_grapheme_at(a, i) andalso ige(start, source) then
+        if native_text_analysis_grapheme_at(a, i) andalso start >= source then
             start
         else
             snap(left - 1, a, source, length, total)

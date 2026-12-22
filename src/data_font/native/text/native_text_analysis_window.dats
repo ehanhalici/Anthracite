@@ -36,9 +36,9 @@ fn source_boundary{n,i:nat | i <= n}(
     val count = scalar_count(text)
 in
     if index >= count then
-        ieq(source, limit)
+        source = limit
     else
-        ieq(scalar_start_at(text, index), source) andalso native_text_analysis_grapheme_at(a, index)
+        scalar_start_at(text, index) = source andalso native_text_analysis_grapheme_at(a, index)
 end
 
 (* A window of more than one scalar ends inside the paragraph of its first scalar (first < last <= n). *)
@@ -50,7 +50,7 @@ fn within_paragraph{n,f,l:nat | f <= n; l <= n}(
     if first = last then
         true
     else if first < last then
-        ile(last, bidi_document_paragraph_end_at(bidi, first))
+        last <= bidi_document_paragraph_end_at(bidi, first)
     else
         false
 
@@ -66,7 +66,7 @@ fn window_valid{n,f,l:nat | f <= n; l <= n}(
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val limit = source_length
 in
-    ile(finish, limit)
+    finish <= limit
         andalso source_boundary(a, first, start, limit)
         andalso source_boundary(a, last, finish, limit)
         andalso within_paragraph(bidi, first, last)

@@ -190,7 +190,7 @@ fn prepared
 ):<1> GlyphLigatureStep(n) = let
     val links = glyph_storage_links(s, node)
 in
-    if ieq(maximum, 0) then
+    if maximum = 0 then
         rejected{n}(links.next, GlyphPassApplied())
     else let
         val input = glyph_ligature_input(

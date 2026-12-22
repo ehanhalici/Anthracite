@@ -40,7 +40,7 @@ in
         FeatureVariationsRejected(ot_error(OtBounds(), span))
     else if s.length < 8 then
         FeatureVariationsRejected(ot_error(OtBounds(), span))
-    else if ine(ot_u16_at(b, s, 0), 1) orelse ine(ot_u16_at(b, s, 2), 0) then
+    else if ot_u16_at(b, s, 0) <> 1 orelse ot_u16_at(b, s, 2) <> 0 then
         FeatureVariationsRejected(ot_error(OtFormat(), span))
     else let
         val count = parse_n(b, s)
@@ -71,7 +71,7 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l
     else let
         val idx = ot_u16_at(b, span, 4 + 2 * i)
     in
-        if ige(idx, lookups) then
+        if idx >= lookups then
             false
         else
             validate_lookups(b, span, count, lookups, i + 1)
@@ -117,7 +117,7 @@ fun validate_subst_records
         val fidx = ot_u16_at(b, s, at)
         val alt = ot_child_at{n,o,l}(s, ot_u32_at(b, s, at + 2), floor)
     in
-        if ige(fidx, features) then
+        if fidx >= features then
             Some_vt(OtBounds())
         else
             case+ alt.kind of
@@ -138,7 +138,7 @@ fn validate_subst_table{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 ):<1> OtFault =
     if s.length < 6 then
         Some_vt(OtBounds())
-    else if ine(ot_u16_at(b, s, 0), 1) orelse ine(ot_u16_at(b, s, 2), 0) then
+    else if ot_u16_at(b, s, 0) <> 1 orelse ot_u16_at(b, s, 2) <> 0 then
         Some_vt(OtBounds())
     else let
         val count = ot_u16_at(b, s, 4)
@@ -161,7 +161,7 @@ fn validate_condition{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
         val minVal = sfnt_s16_at(b, s.offset + 4)
         val maxVal = sfnt_s16_at(b, s.offset + 6)
     in
-        ieq(fmt, 1) andalso ile(minVal, maxVal)
+        fmt = 1 andalso minVal <= maxVal
     end
 
 fun validate_conditions
@@ -254,7 +254,7 @@ fn validate_present{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 ):<1> Option_vt(OtError) =
     if s.length < 8 then
         Some_vt(ot_error(OtBounds(), s))
-    else if ine(ot_u16_at(b, s, 0), 1) orelse ine(ot_u16_at(b, s, 2), 0) then
+    else if ot_u16_at(b, s, 0) <> 1 orelse ot_u16_at(b, s, 2) <> 0 then
         Some_vt(ot_error(OtFormat(), s))
     else let
         val count = parse_n(b, s)

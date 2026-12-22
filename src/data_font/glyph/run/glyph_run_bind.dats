@@ -60,7 +60,7 @@ end
 implement glyph_run_bind_mark(run, node, owner, component) = let
     val+ @GlyphRun(phase, meta, s) = run
 in
-    if ieq(node, owner) then let
+    if node = owner then let
         prval () = fold@(run)
     in
         GlyphRunEdited(run, GlyphNode())

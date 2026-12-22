@@ -15,7 +15,7 @@ fun measure{n,i,c,t:nat | i + n <= c; c <= SZ_MAX; t + n <= SZ_MAX} .<n>. (
 ):<1> [r:nat | r <= t + n] int(r) =
     if left = 0 then
         total
-    else if ine(bufn_get(cuts, index), 0) then
+    else if bufn_get(cuts, index) <> 0 then
         measure(left - 1, cuts, index + 1, total + 1)
     else
         measure(left - 1, cuts, index + 1, total)
@@ -27,7 +27,7 @@ fun finish{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
 ):<1> [j:nat | i <= j; j <= i + n] int(j) =
     if left = 0 then
         index
-    else if ine(bufn_get(cuts, index), 0) then
+    else if bufn_get(cuts, index) <> 0 then
         index
     else
         finish(left - 1, cuts, index + 1)

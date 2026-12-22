@@ -17,7 +17,7 @@ implement font_native_run_check(f, run) = let
     val+ FontNativeRun(positioned, token) = run
     val current = font_native_current(f, token.face)
 in
-    if ine(current.font, token.font) orelse ine(current.generation, token.generation) then
+    if current.font <> token.font orelse current.generation <> token.generation then
         FontRunFace()
     else
         font_run_binding_check(f, positioned, @{face = token.face, font = token.font})

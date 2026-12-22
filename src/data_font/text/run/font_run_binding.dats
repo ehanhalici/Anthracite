@@ -15,8 +15,8 @@ staload "data_font/private/font_run_work.sats"
 
 fn primary(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     if is_off(font_has_ttf(f))
-        orelse ine(meta.glyphs, font_get_glyph_count(f))
-        orelse ine(scale.units, font_get_units(f))
+        orelse meta.glyphs <> font_get_glyph_count(f)
+        orelse scale.units <> font_get_units(f)
     then
         FontRunFace()
     else
@@ -24,8 +24,8 @@ fn primary(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
 
 fn fallback(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     if not(font_has_fb(f))
-        orelse ine(meta.glyphs, font_get_fallback_glyph_count(f))
-        orelse ine(scale.units, font_get_fallback_units(f))
+        orelse meta.glyphs <> font_get_fallback_glyph_count(f)
+        orelse scale.units <> font_get_fallback_units(f)
     then
         FontRunFace()
     else
@@ -33,8 +33,8 @@ fn fallback(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
 
 fn symbol(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     if not(font_has_sy(f))
-        orelse ine(meta.glyphs, font_get_symbol_glyph_count(f))
-        orelse ine(scale.units, font_get_symbol_units(f))
+        orelse meta.glyphs <> font_get_symbol_glyph_count(f)
+        orelse scale.units <> font_get_symbol_units(f)
     then
         FontRunFace()
     else
@@ -42,8 +42,8 @@ fn symbol(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
 
 fn emoji(f: !Font, meta: GlyphRunMeta, scale: GlyphScale):<1> FontRunStatus =
     if not(font_has_em(f))
-        orelse ine(meta.glyphs, font_get_emoji_glyph_count(f))
-        orelse ine(scale.units, font_get_emoji_units(f))
+        orelse meta.glyphs <> font_get_emoji_glyph_count(f)
+        orelse scale.units <> font_get_emoji_units(f)
     then
         FontRunFace()
     else
@@ -53,9 +53,9 @@ implement font_run_binding_check(f, p, binding) = let
     val meta = glyph_position_meta(p)
     and scale = glyph_position_scale(p)
 in
-    if ine(meta.font, binding.font) then
+    if meta.font <> binding.font then
         FontRunFace()
-    else if ine(scale.yPpem, font_get_px(f)) then
+    else if scale.yPpem <> font_get_px(f) then
         FontRunScale()
     else
         case+ binding.face of

@@ -74,7 +74,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     else let
         val links = glyph_storage_links(s, node)
     in
-        if ieq(node, bufn_get32(nodes, count - entries)) then
+        if node = bufn_get32(nodes, count - entries) then
             walk(
                 left - 1,
                 s,

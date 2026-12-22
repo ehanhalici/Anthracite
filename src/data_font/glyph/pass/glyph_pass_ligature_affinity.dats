@@ -47,7 +47,7 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
             val core = glyph_storage_core(s, node)
             and links = glyph_storage_links(s, node)
         in
-            if ieq(node, owner) then (
+            if node = owner then (
                 if glyph_metadata_allows_glyph(b, m, f, set, core.glyph, core.unicodeKind) then
                     LigatureIncompatible()
                 else
@@ -55,7 +55,7 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
             ) else let
                 val a = glyph_run_association(s, meta, node)
             in
-                if a.found andalso ieq(a.owner, owner) then
+                if a.found andalso a.owner = owner then
                     skipped(left - 1, b, m, s, meta, f, set, links.previous, owner, remaining)
                 else
                     LigatureIncompatible()
@@ -68,7 +68,7 @@ implement glyph_ligature_affinity(b, m, s, meta, f, set, first, candidate, remai
     and c = glyph_run_association(s, meta, candidate)
 in
     if a.found then (
-        if c.found andalso ieq(a.owner, c.owner) andalso ieq(a.component, c.component) then
+        if c.found andalso a.owner = c.owner andalso a.component = c.component then
             LigatureCompatible()
         else let
             val links = glyph_storage_links(s, first)
@@ -79,7 +79,7 @@ in
     ) else let
         var firstCore: GlyphCore = glyph_storage_core(s, first)
     in
-        if not(c.found) orelse ieq(c.owner, owner_id(firstCore, first)) then
+        if not(c.found) orelse c.owner = owner_id(firstCore, first) then
             LigatureCompatible()
         else
             LigatureIncompatible()

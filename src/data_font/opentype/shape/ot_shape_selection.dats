@@ -14,7 +14,7 @@ fn owner{kind:int}{nb,m:nat | m <= nb}(
     c: &OtShapeContext(kind, m),
     index: OtPlanOwner
 ):<1> GlyphSelection =
-    if c.required.found andalso ieq(index, c.required.index) then
+    if c.required.found andalso index = c.required.index then
         @{kind = GlyphAll(), mask = 0u}
     else let
         val info = ot_layout_table_info(t)

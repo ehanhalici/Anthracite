@@ -34,9 +34,9 @@ implement glyph_context_arena_append(arena, node, remaining) = let
     val+ GlyphContextArena(rows, used, maximum) = arena
     val steps = remaining
 in
-    if ilt(node, 0) then
+    if node < 0 then
         @{status = GlyphPassReference(), id = ~1}
-    else if ige(used, maximum) then
+    else if used >= maximum then
         @{status = GlyphPassCapacity(), id = ~1}
     else if steps <= 0 then
         @{status = GlyphPassCapacity(), id = ~1}
@@ -65,7 +65,7 @@ implement glyph_context_chain_empty() = @{head = ~1, tail = ~1, count = 0}
 fn joined{i:int}(chain: GlyphContextChain, id: int(i)):<1> GlyphContextChain = let
     val count = glyph_context_succ(chain.count)
 in
-    if ieq(chain.count, 0) then
+    if chain.count = 0 then
         @{head = id, tail = id, count = count}
     else
         @{head = chain.head, tail = id, count = count}
@@ -78,7 +78,7 @@ implement glyph_context_chain_push(arena, chain, id) =
         @{status = GlyphPassReference(), chain = chain}
 
 implement glyph_context_chain_join(arena, previous, next) =
-    if ieq(previous, ~1) then
+    if previous = ~1 then
         true
     else
         glyph_context_arena_link(arena, previous, next)

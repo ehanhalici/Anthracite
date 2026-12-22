@@ -20,7 +20,7 @@ fun matched(
         val row = glyph_run_query(run, last)
         val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
     in
-        if not(ieq(last, ~1)) then
+        if not(last = ~1) then
             @{
                 kind = SubstitutionNested(),
                 status = chain.status,

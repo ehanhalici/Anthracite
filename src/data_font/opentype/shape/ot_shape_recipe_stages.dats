@@ -26,7 +26,7 @@ implement ot_shape_stage_of(domain, profile, index) =
     | OtSubstitution() =>
         case+ profile of
         | ShapeCommonHorizontal() =>
-            if ieq(index, 0) then
+            if index = 0 then
                 ShapeVariation()
             else
                 ShapeComposition()
@@ -45,4 +45,4 @@ fn stage_code(stage: OtShapeStage):<> natLte(9) =
     | ShapeStandard() => 8
     | ShapePositioning() => 9
 
-implement ot_shape_stage_equal(a, b) = ieq(stage_code(a), stage_code(b))
+implement ot_shape_stage_equal(a, b) = stage_code(a) = stage_code(b)

@@ -44,10 +44,10 @@ implement glyph_substitution_validate_graph(font, glyphs, entries, m, run) = let
     var meta: GlyphRunMeta = glyph_run_meta(run)
     val info = glyph_metadata_info_of(m)
 in
-    if ine(meta.font, font)
-        orelse ine(info.font, font)
-        orelse ine(meta.glyphs, glyphs)
-        orelse ine(info.glyphs, glyphs)
+    if meta.font <> font
+        orelse info.font <> font
+        orelse meta.glyphs <> glyphs
+        orelse info.glyphs <> glyphs
     then
         GlyphPassDomain()
     else

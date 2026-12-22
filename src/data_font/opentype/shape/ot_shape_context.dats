@@ -12,7 +12,7 @@ fun copy{c,i,n:nat | i + n <= c; i + n <= 64} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = bufn_set(b, index, c_str_byte(text, index))
+        val () = bufn_set(b, index, cstr_byte(text, index))
     in
         copy(left - 1, text, b, index + 1)
     end

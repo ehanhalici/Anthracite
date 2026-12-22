@@ -569,7 +569,7 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>.
     fd_cnt: Nat
 ):<1> bool =
     if rem = 0 then
-        ieq(sfnt_u16_at(b, rp), glyphs)
+        sfnt_u16_at(b, rp) = glyphs
     else let
         val first = sfnt_u16_at(b, rp)
         val fd = bufn_get(b, rp + 2)

@@ -55,7 +55,7 @@ fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | g
 ):<1> GlyphLigatureInput(c) =
     if node < 0 then
         @{count = count, status = GlyphPassApplied()}
-    else if ige(count, maximum) then
+    else if count >= maximum then
         @{count = count, status = GlyphPassApplied()}
     else if left = 0 then
         @{count = count, status = GlyphPassReference()}

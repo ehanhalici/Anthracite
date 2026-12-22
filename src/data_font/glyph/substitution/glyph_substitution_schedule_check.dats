@@ -12,7 +12,7 @@ fun ids{q,l:nat | l <= q} .<l>. (
     else let
         val row = ot_shape_schedule_at(s, count - left)
     in
-        if ige(row.lookup, total) then
+        if row.lookup >= total then
             false
         else
             ids(left - 1, s, count, total)
@@ -23,7 +23,7 @@ implement glyph_substitution_schedule_check(font, glyphs, entries, s, m, run) = 
     val info = ot_shape_schedule_info(s)
     val count = ot_shape_schedule_count(s)
 in
-    if ine(info.font, font) orelse ine(info.glyphs, glyphs) then
+    if info.font <> font orelse info.glyphs <> glyphs then
         GlyphPassDomain()
     else if not(ids(count, s, count, total)) then
         GlyphPassReference()

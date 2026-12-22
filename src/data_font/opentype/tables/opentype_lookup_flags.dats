@@ -39,7 +39,7 @@ fn skips_mark(f: OtLookupFlags, attachment: natLte(65535), member: bool):<1> boo
     else if f.useMarkSet then
         not(member)
     else
-        igt(f.attachment, 0) andalso ine(f.attachment, attachment)
+        f.attachment > 0 andalso f.attachment <> attachment
 
 implement ot_lookup_skips_context(f, k, attachment, member) =
     case+ k of

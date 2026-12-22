@@ -105,7 +105,7 @@ fn masks_eq(a: OtShapeMasks, b: OtShapeMasks):<> bool =
 
 fn info_matches(info: NativePlanInfo, request: OtShapeRequest, masks: OtShapeMasks):<1> bool =
     profile_eq(info.request.profile, request.profile)
-        andalso ieq(info.request.script.code, request.script.code)
+        andalso info.request.script.code = request.script.code
         andalso language_eq(info.request.language, request.language)
         andalso direction_eq(info.request.direction, request.direction)
         andalso masks_eq(info.masks, masks)

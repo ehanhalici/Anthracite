@@ -44,7 +44,7 @@ in
 end
 
 implement glyph_position_mark_matrix_step(b, t, m, s, meta, scale, c, node, parent) =
-    if ieq(parent, ~1) then
+    if parent = ~1 then
         @{status = PositionReady(), matched = false}
     else
         case+ glyph_storage_node(s, parent) of

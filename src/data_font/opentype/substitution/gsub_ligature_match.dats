@@ -47,7 +47,7 @@ fun components
         LigatureHit()
     else if not(ot_layout_charge(remaining, 1)) then
         LigatureBudget()
-    else if ine(ot_u16_at(b, sp, 4 + 2 * i), bufn_get32(input, start + i)) then
+    else if ot_u16_at(b, sp, 4 + 2 * i) <> bufn_get32(input, start + i) then
         LigatureMiss()
     else
         components(n - 1, b, sp, input, start, i + 1, remaining)

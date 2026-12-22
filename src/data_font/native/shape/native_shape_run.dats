@@ -107,11 +107,11 @@ implement native_shape_run(dir, b, info, cache, plan, data, text, context, scale
     val+ NativeShapePlan(selected, positions, p) = plan
     val+ NativeShapeText(source, profile) = text
     val valid =
-        ieq(face.font, p.face.font)
-            andalso ieq(face.glyphs, p.face.glyphs)
-            andalso ieq(face.units, p.face.units)
-            andalso ieq(info.glyphs, face.glyphs)
-            andalso ieq(info.units, face.units)
+        face.font = p.face.font
+            andalso face.glyphs = p.face.glyphs
+            andalso face.units = p.face.units
+            andalso info.glyphs = face.glyphs
+            andalso info.units = face.units
             andalso native_shape_profile_equal(profile, p.request.profile)
 in
     if valid then let

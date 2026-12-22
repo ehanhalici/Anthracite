@@ -30,7 +30,7 @@ fn started{k:int | ~1 <= k; k < 65}(first: int(k), maximum: Sz):<1> GlyphSubstit
         sized(64, maximum)
 
 implement glyph_substitution_stack_make(maximum) =
-    if ilt(maximum, 1) then
+    if maximum < 1 then
         sized(1, 0)
     else if not(admitted(maximum)) then
         sized(1, 0)

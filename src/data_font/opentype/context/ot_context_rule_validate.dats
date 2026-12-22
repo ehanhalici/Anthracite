@@ -20,7 +20,7 @@ fn position_valid{kind:int}(
 ):<1> bool =
     case+ domain of
     | OtSubstitution() => true (* Multiple may grow the matched input before this action. *)
-    | OtPositioning() => ilt(position, count)
+    | OtPositioning() => position < count
 
 (* The i-th of the m action records left: the position at actionsAt + 4 * i, a lookup index. *)
 fun actions

@@ -32,7 +32,7 @@ fun walk{n,c,k,l:nat}{r:int | 4 * k <= c; l <= k; r >= ~1} .<r+1>. (
         val target = bufn_get32(nodes, count - left)
         val links = glyph_storage_links(s, cursor)
     in
-        if ine(cursor, target) then
+        if cursor <> target then
             walk(remaining - 1, s, nodes, count, links.next, left, components)
         else let
             val core = glyph_storage_core(s, cursor)
@@ -48,7 +48,7 @@ fun walk{n,c,k,l:nat}{r:int | 4 * k <= c; l <= k; r >= ~1} .<r+1>. (
 implement glyph_run_selection(s, meta, nodes, count) =
     if count < 1 then
         GlyphNode()
-    else if igt(count, meta.live) then
+    else if count > meta.live then
         GlyphNode()
     else let
         val first = bufn_get32(nodes, 0)

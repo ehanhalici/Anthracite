@@ -16,16 +16,13 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 implement glyph_pass_domain_check(meta, metadata, glyphs, flags, set, count) = let
     val info = glyph_metadata_info_of(metadata)
 in
-    if ine(meta.font, info.font)
-        orelse ine(meta.glyphs, info.glyphs)
-        orelse ine(meta.glyphs, glyphs)
-    then
+    if meta.font <> info.font orelse meta.glyphs <> info.glyphs orelse meta.glyphs <> glyphs then
         GlyphPassDomain()
     else if not(glyph_metadata_run_ready_of(metadata, meta))
         orelse not(ot_lookup_dependencies(flags, set, glyph_metadata_capabilities_of(metadata)))
     then
         GlyphPassReference()
-    else if igt(meta.live, GLYPH_WORK_BUDGET / (count + 1)) then
+    else if meta.live > GLYPH_WORK_BUDGET / (count + 1) then
         GlyphPassCapacity()
     else
         GlyphPassApplied()

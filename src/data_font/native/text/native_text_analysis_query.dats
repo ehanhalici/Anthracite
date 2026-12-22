@@ -29,7 +29,7 @@ end
 implement native_text_analysis_grapheme_at(a, index) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
 in
-    ine(bufn_get(graphemes, index), 0)
+    bufn_get(graphemes, index) <> 0
 end
 
 implement native_text_analysis_break(a, index) = let

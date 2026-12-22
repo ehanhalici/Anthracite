@@ -20,21 +20,21 @@ in
 end
 
 implement glyph_run_live(s, meta, node) =
-    if ige(node, meta.used) then
+    if node >= meta.used then
         @{found = false, at = 0}
     else
         case+ glyph_storage_node(s, node) of
         | @{found = false, at = _} => @{found = false, at = 0}
         | @{found = true, at = at} => alive(s, at)
 
-implement glyph_run_glyph(meta, glyph) = ilt(glyph, meta.glyphs)
+implement glyph_run_glyph(meta, glyph) = glyph < meta.glyphs
 
 implement glyph_run_seed(meta, seed) =
     glyph_run_glyph(meta, seed.glyph)
-        andalso ile(seed.scalar, UNICODE_MAX_SCALAR)
-        andalso (ilt(seed.scalar, UNICODE_SURROGATE_START) orelse igt(seed.scalar, 57343))
-        andalso ige(seed.sourceEnd, seed.sourceStart)
-        andalso ile(seed.sourceEnd, meta.sourceLength)
+        andalso seed.scalar <= UNICODE_MAX_SCALAR
+        andalso (seed.scalar < UNICODE_SURROGATE_START orelse seed.scalar > 57343)
+        andalso seed.sourceEnd >= seed.sourceStart
+        andalso seed.sourceEnd <= meta.sourceLength
 
 implement glyph_run_seed_core(seed) =
     @{

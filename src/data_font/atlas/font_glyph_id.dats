@@ -113,7 +113,7 @@ fn primary(
     glyph: natLte(65535),
     g: &gmet >> _
 ):<1> FontGlyphStatus =
-    if ige(glyph, font_get_glyph_count(f)) then
+    if glyph >= font_get_glyph_count(f) then
         GlyphRasterDomain()
     else
         cached(f, r, CachePrimaryGlyph(), primary_reading(f, style), glyph, g)
@@ -127,7 +127,7 @@ fn fallback(
 ):<1> FontGlyphStatus =
     if not(font_has_fb(f)) then
         GlyphRasterUnavailable()
-    else if ige(glyph, font_get_fallback_glyph_count(f)) then
+    else if glyph >= font_get_fallback_glyph_count(f) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheFallbackGlyph(), synthetic(SwapFallback(), style), glyph, g)
@@ -141,7 +141,7 @@ fn symbol(
 ):<1> FontGlyphStatus =
     if not(font_has_sy(f)) then
         GlyphRasterUnavailable()
-    else if ige(glyph, font_get_symbol_glyph_count(f)) then
+    else if glyph >= font_get_symbol_glyph_count(f) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheSymbolGlyph(), synthetic(SwapSymbol(), style), glyph, g)
@@ -155,7 +155,7 @@ fn emoji(
 ):<1> FontGlyphStatus =
     if not(font_has_em(f)) then
         GlyphRasterUnavailable()
-    else if ige(glyph, font_get_emoji_glyph_count(f)) then
+    else if glyph >= font_get_emoji_glyph_count(f) then
         GlyphRasterDomain()
     else
         cached(f, r, CacheEmojiGlyph(), synthetic(SwapEmoji(), style), glyph, g)

@@ -44,17 +44,17 @@ implement glyph_position_mark_affinity(s, meta, node, parent) = let
     val a = affinity(s, meta, node)
     and c = affinity(s, meta, parent)
 in
-    if ieq(a.id, c.id) then
-        ieq(a.id, 0) orelse ieq(a.component, c.component)
+    if a.id = c.id then
+        a.id = 0 orelse a.component = c.component
     else
-        (igt(a.id, 0) andalso ieq(a.component, 0)) orelse (igt(c.id, 0) andalso ieq(c.component, 0))
+        (a.id > 0 andalso a.component = 0) orelse (c.id > 0 andalso c.component = 0)
 end
 
 implement glyph_position_mark_component{n,c}(s, meta, node, parent, count) = let
     val a = glyph_run_association(s, meta, node)
     val k = a.component
 in
-    if a.found andalso ieq(a.owner, parent) then
+    if a.found andalso a.owner = parent then
         (if k < count - 1 then k else count - 1)
     else
         count - 1

@@ -9,7 +9,7 @@ fn prepared{n:nat}(
     node: GlyphNode(n)
 ):<1> void = let
     var core: GlyphCore = glyph_storage_core(s, node)
-    val ignored = ieq(property_value(ignorables, core.scalar), 1)
+    val ignored = property_value(ignorables, core.scalar) = 1
     val kind = glyph_unicode_kind_of(property_value(category, core.scalar), ignored)
 in
     glyph_storage_set_core(s, node, glyph_unicode_core(core, kind, ignored))

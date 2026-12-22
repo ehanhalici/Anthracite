@@ -10,7 +10,7 @@ fn changed{n,i:nat | i < n}(
 ):<1> bool = let
     val next = native_text_analysis_script_at(a, index)
 in
-    ine(native_text_analysis_level(a, index), level) orelse ine(next.code, script.code)
+    native_text_analysis_level(a, index) <> level orelse next.code <> script.code
 end
 
 (* A grapheme boundary at the paragraph end or where the level or script changes: index < n here. *)

@@ -8,7 +8,7 @@ in
 end
 
 implement font_text_entry_matches(key, layout, size, f, b, length, px) =
-    ieq(size, px)
-        andalso ieq(buf_len(key), length)
+    size = px
+        andalso buf_len(key) = length
         andalso buf_range_eq(key, 0, b, 0, buf_len(key))
         andalso font_run_ready(font_span_check(f, layout))

@@ -23,11 +23,9 @@ implement ot_tag_valid(code) =
             andalso byte_valid((code / 256) % 256)
             andalso byte_valid(code % 256)
 
-(* A byte of a C string is an unindexed number (os/cstr.sats, no range is trusted): it is typed
-   once, as any 32-bit int, and the printable test (byte_valid's) gives the range; any other byte is
-   ~1. *)
+(* A printable byte of a C string (byte_valid's test); any other byte is ~1. *)
 fn printable(text: string, at: natLte(3)):<> [v:int | v == ~1 || (32 <= v && v <= 126)] int(v) = let
-    val v = int_of_llint(llint_of_any_int(c_str_byte(text, at)))
+    val v = cstr_byte(text, at)
 in
     if v < 32 then ~1 else if v > 126 then ~1 else v
 end

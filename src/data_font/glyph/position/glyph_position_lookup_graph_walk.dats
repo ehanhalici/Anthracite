@@ -38,7 +38,7 @@ fun walk
         @{status = PositionReady(), matches = live - unmatched}
     else if left = 0 then
         @{status = PositionReference(), matches = 0}
-    else if ige(node, meta.used) then
+    else if node >= meta.used then
         @{status = PositionReference(), matches = 0}
     else let
         val step = glyph_position_lookup_graph_nested(

@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 
 implement glyph_position_mark_base_accept(m, s, c, previous) =
-    if not(c.multiplied) orelse ieq(c.component, 0) then
+    if not(c.multiplied) orelse c.component = 0 then
         true
     else if previous < 0 then
         true
@@ -24,6 +24,6 @@ implement glyph_position_mark_base_accept(m, s, c, previous) =
     in
         glyph_position_is_mark(m, p)
             orelse not(p.multiplied)
-            orelse ine(c.ligature, p.ligature)
-            orelse ine(c.component, p.component + 1)
+            orelse c.ligature <> p.ligature
+            orelse c.component <> p.component + 1
     end

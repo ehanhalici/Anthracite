@@ -1,15 +1,9 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-(* The limits are uint16 values with a nonempty input; lookups and the used node count are tested
-   where they are widened, in implement below. *)
-fn limits_valid(limits: OtContextLimits):<1> bool =
-    ige(limits.back, 0)
-        andalso ile(limits.back, WORD16_MAX_VALUE)
-        andalso ige(limits.input, 1)
-        andalso ile(limits.input, WORD16_MAX_VALUE)
-        andalso ige(limits.look, 0)
-        andalso ile(limits.look, WORD16_MAX_VALUE)
+(* The limits are uint16 values by their type; the input must not be empty. Lookups and the used node
+   count are tested where they are widened, in implement below. *)
+fn limits_valid(limits: OtContextLimits):<1> bool = limits.input >= 1
 
 (* The smaller of two positive counts: positive, at most the second. *)
 fn smaller{a,b:pos}(a: llint(a), b: llint(b)):<> [f:pos | f <= b] llint(f) = if a < b then a else b

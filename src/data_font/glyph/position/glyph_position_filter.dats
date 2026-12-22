@@ -18,10 +18,7 @@ staload "data_font/glyph/position/glyph_position_filter.sats"
 implement glyph_position_filter_check(m, meta, glyphs, flags, set) = let
     val info = glyph_metadata_info_of(m)
 in
-    if ine(meta.font, info.font)
-        orelse ine(meta.glyphs, info.glyphs)
-        orelse ine(meta.glyphs, glyphs)
-    then
+    if meta.font <> info.font orelse meta.glyphs <> info.glyphs orelse meta.glyphs <> glyphs then
         PositionDomain()
     else if not(glyph_metadata_run_ready_of(m, meta))
         orelse not(ot_lookup_dependencies(flags, set, glyph_metadata_capabilities_of(m)))

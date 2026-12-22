@@ -95,7 +95,7 @@ fn entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     val+ OtPositionGraphAt(font, glyphs, limits, t) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = t
 in
-    if ilt(frame.lookup, 0) orelse ige(frame.lookup, count) then
+    if frame.lookup >= count then
         glyph_position_lookup_graph_event_fault(PositionReference())
     else
         case+ glyph_run_live(s, meta, frame.node) of

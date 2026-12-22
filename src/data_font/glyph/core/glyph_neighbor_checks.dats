@@ -20,7 +20,7 @@ implement glyph_neighbor_empty(status) = @{status = status, node = ~1, core = gl
 implement glyph_neighbor_check(metadata, meta, flags, set) = let
     val info = glyph_metadata_info_of(metadata)
 in
-    if ine(info.font, meta.font) orelse ine(info.glyphs, meta.glyphs) then
+    if info.font <> meta.font orelse info.glyphs <> meta.glyphs then
         NeighborDomain()
     else if not(glyph_metadata_run_ready_of(metadata, meta))
         orelse not(ot_lookup_dependencies(flags, set, glyph_metadata_capabilities_of(metadata)))

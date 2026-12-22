@@ -47,7 +47,7 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
 ):<1> [r:int | r >= ~1] int(r) =
     if rem = 0 then
         ~1
-    else if ieq(c_strcmp(embedded_ref_at_c(index), face_ref), 0) then
+    else if cstr_same(embedded_ref_at_c(index), face_ref) then
         index
     else
         find_from(rem - 1, face_ref, index + 1)

@@ -49,8 +49,8 @@ end
 
 fn tab(r: !Rend, part: FontSpanPart, paint: TextPaint, x: double, y: double, c: uint):<1> void =
     if paint.selection
-        andalso igt(part.sourceEnd, paint.range.start)
-        andalso ilt(part.sourceStart, paint.range.finish)
+        andalso part.sourceEnd > paint.range.start
+        andalso part.sourceStart < paint.range.finish
     then
         rend_quad_pixels(
             r,

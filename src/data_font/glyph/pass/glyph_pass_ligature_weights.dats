@@ -22,7 +22,7 @@ fun components(core: &GlyphCore):<!ntm> GlyphComponents =
     | LigatureForward() => 1
 
 fn weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: Nat):<1> GlyphComponents =
-    if ieq(i, 0) then
+    if i = 0 then
         components(core)
     else let
         val p = glyph_metadata_core_property_of(m, core)

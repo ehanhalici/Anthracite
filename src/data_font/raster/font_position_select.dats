@@ -27,9 +27,9 @@ fn box(
     h: PaintHeight,
     c: uint
 ):<1> void =
-    if igt(v.core.sourceEnd, range.start)
-        andalso ilt(v.core.sourceStart, range.finish)
-        andalso igt(v.position.xAdvance, 0)
+    if v.core.sourceEnd > range.start
+        andalso v.core.sourceStart < range.finish
+        andalso v.position.xAdvance > 0
     then
         rend_quad_pixels(
             r,

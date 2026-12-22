@@ -21,9 +21,9 @@ fun check{n:nat} .<n>. (
         in
             if not(glyph_substitution_frame_present(frame.state)) then
                 GlyphPassReference()
-            else if ieq(frame.lookup, lookup)
-                andalso ieq(frame.node, node)
-                andalso ieq(frame.generation, generation)
+            else if frame.lookup = lookup
+                andalso frame.node = node
+                andalso frame.generation = generation
             then
                 GlyphPassReference()
             else

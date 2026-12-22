@@ -63,7 +63,7 @@ fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     if left = 0 then
         true
     else
-        ieq(bufn_get(arena, offset + i), buf_peek(b, i))
+        bufn_get(arena, offset + i) = buf_peek(b, i)
             andalso bytes(left - 1, arena, b, offset, i + 1)
 
 (* The stored offset is table data: it is read once as a word and range-checked against the arena
@@ -90,15 +90,15 @@ in
 end
 
 implement font_text_metric_matches(t, nb, arena, na, b, k, slot) =
-    ieq(word(t, nb, slot, 0), 1)
-        andalso ieq(word(t, nb, slot, 2), k.length)
-        andalso ieq(word(t, nb, slot, 3), k.px)
-        andalso ieq(word(t, nb, slot, 4), k.primaryGeneration)
-        andalso ieq(word(t, nb, slot, 5), k.fallbackGeneration)
-        andalso ieq(word(t, nb, slot, 6), k.primary)
-        andalso ieq(word(t, nb, slot, 7), k.fallback)
-        andalso ieq(word(t, nb, slot, 9), k.symbol)
-        andalso ieq(word(t, nb, slot, 10), k.symbolGeneration)
-        andalso ieq(word(t, nb, slot, 11), k.emoji)
-        andalso ieq(word(t, nb, slot, 12), k.emojiGeneration)
+    word(t, nb, slot, 0) = 1
+        andalso word(t, nb, slot, 2) = k.length
+        andalso word(t, nb, slot, 3) = k.px
+        andalso word(t, nb, slot, 4) = k.primaryGeneration
+        andalso word(t, nb, slot, 5) = k.fallbackGeneration
+        andalso word(t, nb, slot, 6) = k.primary
+        andalso word(t, nb, slot, 7) = k.fallback
+        andalso word(t, nb, slot, 9) = k.symbol
+        andalso word(t, nb, slot, 10) = k.symbolGeneration
+        andalso word(t, nb, slot, 11) = k.emoji
+        andalso word(t, nb, slot, 12) = k.emojiGeneration
         andalso arena_match(t, nb, arena, na, b, k.length, slot)

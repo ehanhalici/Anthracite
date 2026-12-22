@@ -68,7 +68,7 @@ in
     case+ ot_context_action_n(b, context, index) of
     | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassReference())
     | ~ContextActionFound(lookup) =>
-        if ige(lookup.position, frame.chain.count) then (
+        if lookup.position >= frame.chain.count then (
             if glyph_substitution_stack_set(
                 stack,
                 depth,

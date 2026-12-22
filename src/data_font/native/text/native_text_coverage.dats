@@ -24,8 +24,7 @@ fun covered{nb:nat}{im:nat | im <= nb}{k,n,f:nat | n <= f; f <= k} .<n>. (
         true
     else let
         val cp = scalar_value_at(source, last - left)
-        val supported =
-            ine(property_value(ignorable, cp), 0) orelse igt(sfnt_map_direct(dir, cp), 0)
+        val supported = property_value(ignorable, cp) <> 0 orelse sfnt_map_direct(dir, cp) > 0
     in
         supported andalso covered(left - 1, dir, b, info, ignorable, source, last)
     end

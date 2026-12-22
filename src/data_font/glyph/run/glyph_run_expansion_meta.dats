@@ -44,7 +44,7 @@ implement glyph_run_expansion_meta(meta, node, last, added) =
         used = glyph_count_sum(meta.used, added),
         live = glyph_count_sum(meta.live, added),
         head = meta.head,
-        tail = if ieq(meta.tail, node) then last else meta.tail,
+        tail = if meta.tail = node then last else meta.tail,
         font = meta.font,
         glyphs = meta.glyphs,
         sourceLength = meta.sourceLength,
@@ -58,7 +58,7 @@ implement glyph_run_meta_appended(meta, node, properties) =
     @{
         used = glyph_count_sum(meta.used, 1),
         live = glyph_count_sum(meta.live, 1),
-        head = if ilt(meta.head, 0) then node else meta.head,
+        head = if meta.head < 0 then node else meta.head,
         tail = node,
         font = meta.font,
         glyphs = meta.glyphs,

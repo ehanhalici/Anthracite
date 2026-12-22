@@ -4,7 +4,7 @@ staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
 (* The slot an end of the chain moves to when it is the slot id: the replacement, else itself. *)
 fn moved{i,r,e:int}(tip: int(e), id: int(i), replacement: int(r)):<1> [m:int] int(m) =
-    if ieq(tip, id) then replacement else tip
+    if tip = id then replacement else tip
 
 (* The chain without the slot id: an end that was id moves to its neighbour. *)
 fn without{i,p,j:int}(
@@ -90,7 +90,7 @@ implement glyph_context_arena_rebase_step(
     val row = glyph_context_arena_row(arena, id)
     val node = row.value
 in
-    if not(row.found) orelse ige(node, meta.used) then
+    if not(row.found) orelse node >= meta.used then
         @{status = GlyphPassReference(), previous = previous, chain = chain}
     else let
         val stored = glyph_storage_node(s, node)
@@ -106,7 +106,7 @@ in
                 )
             | GlyphVacant() => @{status = GlyphPassReference(), previous = previous, chain = chain}
             | GlyphLive() =>
-                if ieq(node, insertion.node) andalso added > 0 then
+                if node = insertion.node andalso added > 0 then
                     insert(arena, chain, id, next, insertion, added, remaining)
                 else
                     @{status = GlyphPassApplied(), previous = id, chain = chain}

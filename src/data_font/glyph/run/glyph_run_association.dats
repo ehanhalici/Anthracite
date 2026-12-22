@@ -35,7 +35,7 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
 ):<1> GlyphAssociationView =
     if remaining < 0 then
         missing()
-    else if ilt(node, 0) orelse ige(node, meta.used) then
+    else if node < 0 orelse node >= meta.used then
         missing()
     else
         case+ glyph_storage_node(s, node) of

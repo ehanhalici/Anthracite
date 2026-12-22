@@ -52,7 +52,7 @@ fn with_classes{n:nat}(
     c: OtClassInfo,
     defined: bool
 ):<1> GdefClassRead =
-    if igt(c.maximum, 4) then
+    if c.maximum > 4 then
         GdefClassRejected(ot_error(OtGlyphDomain(), c.span))
     else
         with_attachment(b, h, glyphs, c, defined)

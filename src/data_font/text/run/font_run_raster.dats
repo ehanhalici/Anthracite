@@ -29,7 +29,7 @@ fn quad(
         ()
     else let
         val box = font_run_quad(origin, p, scale, g, x, y)
-        val snap = ieq(scale.xPpem, scale.yPpem) andalso x = n_floor(x) andalso y = n_floor(y)
+        val snap = scale.xPpem = scale.yPpem andalso x = n_floor(x) andalso y = n_floor(y)
         val qx = if snap then n_floor(box.x + 0.5) else box.x
         val qy = if snap then n_floor(box.y + 0.5) else box.y
     in

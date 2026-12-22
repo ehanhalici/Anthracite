@@ -84,13 +84,13 @@ implement font_span_candidate_of_code(code) =
     | _ => @(false, SpanMissingCandidate())
 
 fn hard_end(cp: Nat):<1> bool =
-    ieq(cp, 10)
-        orelse ieq(cp, 13)
-        orelse ieq(cp, 11)
-        orelse ieq(cp, 12)
-        orelse ieq(cp, 133)
-        orelse ieq(cp, 8232)
-        orelse ieq(cp, 8233)
+    cp = 10
+        orelse cp = 13
+        orelse cp = 11
+        orelse cp = 12
+        orelse cp = 133
+        orelse cp = 8232
+        orelse cp = 8233
 
 (* The symbol face (Greek, math letters), then the emoji face, are the last resorts before a
    visibly missing glyph. *)
@@ -154,11 +154,11 @@ fn scalar_candidate(
     item: NativeTextItem,
     cp: Nat
 ):<1> FontSpanCandidate =
-    if ieq(cp, 9) then
+    if cp = 9 then
         SpanTabCandidate()
     else if hard_end(cp) then
         SpanLineEndCandidate()
-    else if ieq(item.script.code, 1098015074) then
+    else if item.script.code = 1098015074 then
         arabic(f, assets, a, item)
     else
         symbol_policy(f, assets, a, item)
