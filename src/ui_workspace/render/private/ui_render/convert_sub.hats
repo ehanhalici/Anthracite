@@ -80,9 +80,9 @@ fn convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     en: int(e),
     out: &Buf >> _
 ):<1> [q:int | p <= q; q <= e] int(q) =
-    if ieq(c_strcmp(buffer_c_string(cbuf), "frac"), 0) then
+    if cstr_same(buffer_c_string(cbuf), "frac") then
         convert_frac(d, cmd_end, en, out)
-    else if ieq(c_strcmp(buffer_c_string(cbuf), "sqrt"), 0) then
+    else if cstr_same(buffer_c_string(cbuf), "sqrt") then
         convert_sqrt(d, cmd_end, en, out)
     else let
         val sym = math_cmd_lookup(buffer_c_string(cbuf))
@@ -134,13 +134,13 @@ fun math_append_preview_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. 
         prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, 92) then
+        if b = 92 then
             math_append_preview_m(d, convert_cmd(d, p + 1, e, out), e, out)
-        else if ieq(b, 94) then
+        else if b = 94 then
             math_append_preview_m(d, convert_sup(d, p + 1, e, out), e, out)
-        else if ieq(b, 95) then
+        else if b = 95 then
             math_append_preview_m(d, convert_sub(d, p + 1, e, out), e, out)
-        else if ieq(b, 123) orelse ieq(b, 125) then
+        else if b = 123 orelse b = 125 then
             math_append_preview_m(d, p + 1, e, out)
         else (
             buf_push(out, b);
@@ -188,7 +188,7 @@ fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
         bh,
         1,
         (
-            if anth_iand(fl, FL_ERROR) != 0 then
+            if anth_bit(fl, FL_ERROR) != 0 then
                 col_danger()
             else
                 col_line()
@@ -209,29 +209,29 @@ fn draw_leaf_effects(
     lh: PxSumNat,
     style: StyleBits
 ):<1> void =
-    if igt(tw, 0) then let
+    if tw > 0 then let
         val () =
-            if anth_iand(style, STYLE_HIGH) != 0 then
+            if anth_bit(style, STYLE_HIGH) != 0 then
                 rend_rect(r, x0, yy, tw, lh, col_highbg())
             else
                 ()
         val () =
-            if anth_iand(style, STYLE_LINK) != 0 then
+            if anth_bit(style, STYLE_LINK) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 1, col_link())
             else
                 ()
         val () =
-            if anth_iand(style, STYLE_UNDER) != 0 then
+            if anth_bit(style, STYLE_UNDER) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 1, col_text())
             else
                 ()
         val () =
-            if anth_iand(style, STYLE_STRIKE) != 0 then
+            if anth_bit(style, STYLE_STRIKE) != 0 then
                 rend_rect(r, x0, yy + quotient(lh, 2), tw, 1, col_muted())
             else
                 ()
         val () =
-            if anth_iand(style, STYLE_ERROR) != 0 then
+            if anth_bit(style, STYLE_ERROR) != 0 then
                 rend_rect(r, x0, yy + (lh - 2), tw, 2, col_danger())
             else
                 ()
@@ -283,7 +283,7 @@ fn draw_leaf_math_inline{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val x0 = (
         if vis then
             pen_of(pt.x)
-        else if ine(line, pen_line) then
+        else if line <> pen_line then
             pen_of(view.column.x)
         else
             pen_x
@@ -387,7 +387,7 @@ in
     else let
         val b = task_status(d, doc_find_child(d, li, KTask))
     in
-        ieq(b, CHAR_LOWER_X) orelse ieq(b, CHAR_LOWER_X - 32)
+        b = CHAR_LOWER_X orelse b = CHAR_LOWER_X - 32
     end
 end
 
@@ -430,9 +430,9 @@ typedef LeafLook = @{
 fn leaf_face(k: NodeKind, style: StyleBits):<1> FaceStyle =
     if is_kind(k, KMark) then
         FaceLight()
-    else if anth_iand(style, STYLE_ITALIC) != 0 then
+    else if anth_bit(style, STYLE_ITALIC) != 0 then
         FaceItalic()
-    else if anth_iand(style, STYLE_STRIKE) != 0 then
+    else if anth_bit(style, STYLE_STRIKE) != 0 then
         FaceLight()
     else
         FaceRegular()
@@ -444,7 +444,7 @@ fn leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     k: NodeKind,
     style: StyleBits
 ):<1> LeafLook = let
-    val strong = anth_iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
+    val strong = anth_bit(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
     (* Strong wins over the other faces: strong emphasis, or a strong struck run, is drawn strong. *)
     val face = (
         if strong then
@@ -459,24 +459,24 @@ in
         @{color = col_tag(), face = leaf_face(k, style), struck = false}
     else if is_kind(parent_kind(d, i), KFnInline) then
         @{color = col_link(), face = leaf_face(k, style), struck = false}
-    else if anth_iand(style, STYLE_LINK) != 0 then (
+    else if anth_bit(style, STYLE_LINK) != 0 then (
         if strong then
             @{color = COL_BOLD_LINK, face = face, struck = false}
         else
             @{color = col_link(), face = face, struck = false}
-    ) else if anth_iand(style, STYLE_HIGH) != 0 then
+    ) else if anth_bit(style, STYLE_HIGH) != 0 then
         @{color = col_hightxt(), face = leaf_face(k, style), struck = false}
     else if strong then
         @{color = COL_BOLD, face = face, struck = false}
-    else if anth_iand(style, STYLE_ITALIC) != 0 then
+    else if anth_bit(style, STYLE_ITALIC) != 0 then
         @{color = col_task(), face = leaf_face(k, style), struck = false}
-    else if anth_iand(style, STYLE_STRIKE) != 0 then
+    else if anth_bit(style, STYLE_STRIKE) != 0 then
         @{color = col_muted(), face = leaf_face(k, style), struck = false}
-    else if anth_iand(style, STYLE_MATH) != 0 then
+    else if anth_bit(style, STYLE_MATH) != 0 then
         @{color = col_math(), face = leaf_face(k, style), struck = false}
-    else if anth_iand(style, STYLE_CODE) != 0 then
+    else if anth_bit(style, STYLE_CODE) != 0 then
         @{color = col_code(), face = leaf_face(k, style), struck = false}
-    else if anth_iand(style, STYLE_HEADING) != 0 then
+    else if anth_bit(style, STYLE_HEADING) != 0 then
         @{color = col_heading(), face = leaf_face(k, style), struck = false}
     else
         @{color = kind_col(k), face = leaf_face(k, style), struck = false}
@@ -534,12 +534,7 @@ fn draw_leaf_text{nD1,tD1:nat}(
 ):<1> @(LeafX, WindowY, RowPixels) = let
     val line = doc_line_of(d, st)
     val yy = docpx_window(view.y, doc_line_top(d, line), view.scroll)
-    val x0 = (
-        if ine(line, pen_line) then
-            view.column.x
-        else
-            pen_x
-    ): LeafX
+    val x0 = (if line <> pen_line then view.column.x else pen_x): LeafX
     val () =
         if visual_layout_refresh(f, r, d) then
             visual_leaf_background(f, r, d, st, en, read_place(view), view.lh, style, scratch)
@@ -761,7 +756,7 @@ fn draw_task_box{nD1,tD1:nat}(
     val x = p0.x + TASK_BOX_LEFT_PIXELS
     val y = p0.y + px_half(lh - s)
 in
-    if ieq(status, CHAR_SPACE) then
+    if status = CHAR_SPACE then
         draw_open_task_box(r, x, y, s)
     else
         draw_done_task_box(r, x, y, s)

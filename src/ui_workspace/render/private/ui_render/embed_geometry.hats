@@ -23,9 +23,9 @@ fun indent_cols_m{k,p:nat | p + k <= I32_MAX} .<k>. (
     else
         case+ doc_byte_in(d, p, e) of
         | @{found = true, at = b} =>
-            if ieq(b, CHAR_SPACE) then
+            if b = CHAR_SPACE then
                 indent_cols_m(left - 1, d, p + 1, e, col + 1)
-            else if ieq(b, CHAR_TAB) then
+            else if b = CHAR_TAB then
                 indent_cols_m(left - 1, d, p + 1, e, step_start(col, 4) + 4)
             else
                 col
@@ -160,7 +160,7 @@ fn embed_frame_holds{nD1,tD1:nat}{ix:nat | ix < nD1}{l:nat | l <= EMBED_LEVEL_MA
 ):<1> bool = let
     val box = embed_box{..}{..}{l}(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
 in
-    ige(x, box.x) andalso x < box.x + box.w
+    x >= box.x andalso x < box.x + box.w
 end
 
 implement embed_box_text_width(f, r, d, i, ox, pw, colx) = let

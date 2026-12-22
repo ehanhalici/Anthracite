@@ -17,7 +17,7 @@ implement link_spot_none() = @{kind = LinkSpotNone, node = 0, left = 0, right = 
 (* A link whose target as written is rel names a note: not its own note, not an outside
    address. *)
 fn link_spot_named(rel: !Buf, node: Nat, left: CaretX, right: CaretX, top: WindowY):<1> LinkSpot =
-    if ieq(buf_len(rel), 0) orelse embed_external_path(rel) then
+    if buf_len(rel) = 0 orelse embed_external_path(rel) then
         link_spot_none()
     else
         @{kind = LinkSpotNote, node = node, left = left, right = right, top = top}
@@ -36,7 +36,7 @@ fun embed_spot_take{n:nat} .<n>. (
     | EmbedCons(p, s, d, w, h, rest) =>
         if doc_identity(d) <> hit.child then
             embed_spot_take(rest, hit, rel, anchor)
-        else if ine(doc_parse_generation(d), hit.version)
+        else if doc_parse_generation(d) <> hit.version
             orelse not(embedded_source_equal(s, hit.source))
         then
             false
@@ -293,7 +293,7 @@ fn peek_take(f: !Font, rel: !Buf, vault: !Buf, c: &Cache >> _):<1> PeekNote = le
     val note = (
         if not(known) then
             PeekNoteNone()
-        else if ieq(buf_len(full), 0) then
+        else if buf_len(full) = 0 then
             PeekNoteMissing()
         else
             peek_take_resolved(f, rel, full, c)
@@ -321,7 +321,7 @@ fn peek_note_look(f: !Font, rel: !Buf, vault: !Buf, note: &PeekNote >> _, c: &Ca
         ()
 
 fn peek_images_release{nD1,tD1:nat}(child: !DocOf(nD1, tD1), laid: PeekLaid):<1> void =
-    if igt(laid.tallest, 0) then
+    if laid.tallest > 0 then
         doc_bump_ver(child)
     else
         ()
@@ -412,7 +412,7 @@ implement link_peek_laid_width(note) =
 
 (* The held note's caret and anchor differ: something is selected in the box. *)
 fn peek_doc_selected{nD1,tD1:nat}(child: !DocOf(nD1, tD1)):<1> bool =
-    ine(doc_caret(child), doc_anchor(child))
+    doc_caret(child) <> doc_anchor(child)
 
 (* Where the held note's text was drawn in the box drawn last: its column's left, its top
    (below the box's pad), how far it is scrolled up and its line height. *)
@@ -640,7 +640,7 @@ end
 
 (* The y of the line the anchor names, 0 for none (the note is shown from its top). *)
 fn peek_anchor_y{nD1,tD1:nat}(child: !DocOf(nD1, tD1), anchor: !Buf):<1> DocPx =
-    if ieq(buf_len(anchor), 0) then
+    if buf_len(anchor) = 0 then
         0LL
     else let
         val target = doc_resolve_anchor(child, anchor)
@@ -740,7 +740,7 @@ end
 fn peek_laid_current(laid: &PeekLaid, width: PxNat, lh: PxSumNat, most: PxNat):<1> bool =
     case+ laid.laid of
     | PeekAsking() => false
-    | PeekAnswered() => ieq(laid.width, width) andalso ieq(laid.lh, lh) andalso ieq(laid.most, most)
+    | PeekAnswered() => laid.width = width andalso laid.lh = lh andalso laid.most = most
 
 (* The note laid out by the reading view as a tab's page is: prepare_document_layout at the
    column's width and the document's line height, in the work scope the caller set. *)
@@ -889,7 +889,7 @@ fn peek_narrower{bw:nat | bw <= PX_MAX}{p:nat}{m:nat | m <= PX_MAX}{ht:int | ht 
 (* The fit starts again at the text column when the column or the highest inner height moved
    (the window, the choices). *)
 fn peek_fit_aim(fit: &PeekFit >> _, column: PxNat, most: PxNat):<1> void =
-    if ieq(fit.column, column) andalso ieq(fit.most, most) then
+    if fit.column = column andalso fit.most = most then
         ()
     else
         fit := @{column = column, most = most, box = column}

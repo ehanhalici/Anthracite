@@ -149,7 +149,7 @@ in
     case+ fit.to of
     | ImageFitToColumn() => ()
     | ImageFitToBox() =>
-        if igt(high, fit.tallest) then let
+        if high > fit.tallest then let
             val () = fit.tallest := high
         in
             work_set_image_fit(cache, fit)

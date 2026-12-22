@@ -325,7 +325,7 @@ fn trim_selected_views{b:bool}(
     selection: option_vt(EmbeddedSelection, b)
 ):<1> void = let
     val reserve: MemBytes =
-        if igt(buf_len(pinned), 0) then
+        if buf_len(pinned) > 0 then
             view_pin_charge(cache.views, pinned, selection)
         else
             0LL
@@ -350,7 +350,7 @@ end
 fn cache_trim_views(cache: &Cache >> _):<1> void = let
     val stats = cache_embed_stats(cache)
 in
-    if igt(stats.views, MAX_EMBED_VIEW_ENTRIES) orelse stats.viewBytes > MAX_EMBED_VIEW_BYTES then
+    if stats.views > MAX_EMBED_VIEW_ENTRIES orelse stats.viewBytes > MAX_EMBED_VIEW_BYTES then
         cache_trim_views_overflow(cache)
     else
         ()

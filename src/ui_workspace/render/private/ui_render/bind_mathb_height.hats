@@ -44,7 +44,7 @@ fn bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
 fn media_in_view{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)):<1> bool = let
     val range = doc_view_range(d)
 in
-    ilt(doc_node_start_at(d, i), range.finish) andalso igt(doc_node_end_at(d, i), range.start)
+    doc_node_start_at(d, i) < range.finish andalso doc_node_end_at(d, i) > range.start
 end
 
 fn bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
@@ -110,7 +110,7 @@ fn media_index_current_in{c:nat}(index: !BufN(c), generation: Nat):<1> bool = le
     val [l:int] l = bufn_len(index)
 in
     if l >= 4 then
-        ieq(bufn_get32(index, 0), generation)
+        bufn_get32(index, 0) = generation
     else
         false
 end
@@ -232,7 +232,7 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
 fn media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool = let
     val head = doc_media_word(d, 0)
 in
-    head.found andalso ieq(head.value, doc_parse_generation(d))
+    head.found andalso head.value = doc_parse_generation(d)
 end
 
 fn bind_media_all{nD1,tD1:nat}{c:nat}(
@@ -299,8 +299,8 @@ fn deferred_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: !Cache):<1> bool = let
 in
     scope.active
         andalso scope.document = doc_identity(d)
-        andalso ieq(doc_embed_level(d), 0)
-        andalso igt(doc_text_len(d), VISUAL_DEFER_MIN_BYTES)
+        andalso doc_embed_level(d) = 0
+        andalso doc_text_len(d) > VISUAL_DEFER_MIN_BYTES
 end
 
 fn scope_viewport(c: !Cache):<> VisualViewport = let
@@ -446,7 +446,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
         val () = bind_media(f, d, cache, r, vault, lh, width)
         val height = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     in
-        if ieq(version, doc_layout_version(d)) then
+        if version = doc_layout_version(d) then
             @(height, true)
         else
             prepare_visible(budget_spend(passes), f, d, cache, r, vault, lh, width, mode)
@@ -497,7 +497,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
             mode
         )
     in
-        if ieq(version, doc_layout_version(d)) orelse cache_work_pending(cache) then
+        if version = doc_layout_version(d) orelse cache_work_pending(cache) then
             @(height, c1 andalso c2)
         else
             prepare_nearby(budget_spend(passes), f, d, cache, r, vault, lh, width, mode)
@@ -568,7 +568,7 @@ implement prepare_document_layout(f, d, cache, r, vault, lh, width, mode) =
         val () = work_spend_lines(cache, shaped)
         val height = prepare_document_layout_now(f, d, cache, r, vault, lh, width, mode)
         val () =
-            if igt(visual_layout_pending(d), 0) then
+            if visual_layout_pending(d) > 0 then
                 work_mark_pending(cache)
             else
                 ()

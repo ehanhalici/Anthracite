@@ -39,7 +39,7 @@ fn image_drawn_width{n,t:nat}{k:nat | k < n}(
                 val size = image_fitted_size(iw, ih, req.w, req.h, colw, fit)
             in
                 size.box.w
-            end else if ilt(iw, 0) then
+            end else if iw < 0 then
                 0
             else let
                 val msg = missing_image_text(shown)
@@ -86,7 +86,7 @@ in
     ) else if is_kind(kind, KImage) then let
         val w = image_drawn_width(f, r, d, k, doc_text_colw(f, r, d, ox, pw), vault, cache)
     in
-        if not(raw) andalso ige(x, colx) andalso x < colx + w then
+        if not(raw) andalso x >= colx andalso x < colx + w then
             point_on_node(d, PointImage, k)
         else
             point_on_none()

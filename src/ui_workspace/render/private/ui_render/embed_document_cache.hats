@@ -13,7 +13,7 @@ datavtype EmbedSource(int) =
 fn embed_source{l:nat}(c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedSource(l) =
     if outer >= MAX_EMBED_DEPTH then
         EmbedTooDeep()
-    else if ieq(buf_len(shown), 0) then
+    else if buf_len(shown) = 0 then
         EmbedMissing()
     else let
         val @(known, stamp) = memo_stamp_state(c, shown)

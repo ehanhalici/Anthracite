@@ -62,7 +62,7 @@ in
     if texture_is_valid(tex) then
         rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
     (* the image bytes are a request not answered yet: the frame is drawn again with them *)
-    else if ilt(iw, 0) then
+    else if iw < 0 then
         ()
     else
         draw_missing_image(f, r, shown, colx, y, dh)
@@ -309,7 +309,7 @@ fn resolve_embed_paths{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val () = take_path(d, i, rel)
     val () = take_anchor(d, i, anchor)
     val known = memo_resolve(c, vault, rel, full)
-    val named = igt(buf_len(full), 0)
+    val named = buf_len(full) > 0
     val () =
         if known then (
             if named then
@@ -346,7 +346,7 @@ fn draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}{l:nat | l <= EMBED_LEVEL_MAX}
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
     val scope = embed_scope(d, i)
     val () =
-        if igt(buf_len(shown), 0) then
+        if buf_len(shown) > 0 then
             draw_embedded_path(d, i, shown, anchor, scope, box, f, r, view, vault, c, scratch)
         else
             ()

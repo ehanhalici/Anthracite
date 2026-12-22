@@ -31,7 +31,7 @@ fn click_doc{nD1,tD1:nat}(
     val line = line_at_y_fast(d, docy, lh)
     val colx = doc_text_colx(f, r, d, ox, pw)
     val arr_min = gutter_num_end_x(f, r, colx)
-    val is_arrow_col = ige(x, arr_min) andalso ilt(x, colx)
+    val is_arrow_col = x >= arr_min andalso x < colx
     val f_ni = (
         if is_arrow_col then
             doc_line_node_foldable(d, line)

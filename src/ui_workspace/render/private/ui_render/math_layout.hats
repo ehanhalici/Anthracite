@@ -313,7 +313,7 @@ in
 end
 
 fn math_is_binary_op(b: DocByte):<1> bool =
-    ieq(b, 43) orelse ieq(b, 45) orelse ieq(b, 61) orelse ieq(b, 60) orelse ieq(b, 62)
+    b = 43 orelse b = 45 orelse b = 61 orelse b = 60 orelse b = 62
 
 fn matom_doc{nD1,tD1:nat}{l:nat | l <= 6}{p,e:nat | p < e; e <= tD1}(
     f: !Font,
@@ -450,9 +450,9 @@ fun find_over{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{k:int | ~p <= k; k <
         prval () = doc_bounds(d)
         val ch = doc_byte_at(d, p)
     in
-        if ieq(ch, CHAR_LBRACE) then
+        if ch = CHAR_LBRACE then
             find_over(d, p + 1, b, depth + 1)
-        else if ieq(ch, 125) then
+        else if ch = 125 then
             find_over(d, p + 1, b, depth - 1)
         else if depth <> 0 then
             find_over(d, p + 1, b, depth)
@@ -559,7 +559,7 @@ fun find_bracket_close_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < b then (
-        if ieq(doc_byte_at(d, p), MATH_RBRACKET) then
+        if doc_byte_at(d, p) = MATH_RBRACKET then
             p
         else
             find_bracket_close_m(d, p + 1, b)
@@ -647,8 +647,8 @@ fn mscr_place{l:nat | l <= 6}{s,b,q:int}(
 ):<1> MPlace(l) = let
     val lh = mpx(c, c.lh)
     val gap = lh / 10 + 1
-    val has_u = ige(sc.us, 0)
-    val has_v = ige(sc.ds, 0)
+    val has_u = sc.us >= 0
+    val has_v = sc.ds >= 0
 in
     if is_limits(bi.k) andalso is_display(c.show) then let
         val @(bw, uw, vw) = @(bi.w, sup.w, sub.w)
@@ -730,40 +730,34 @@ fn mcmd_class{k:int}(cmd: MCmdOf(k)):<> int(k) =
 fn mcmd_code(cb: !Buf):<1> MCmd = let
     val s = buffer_c_string(cb)
 in
-    if ieq(c_strcmp(s, "frac"), 0)
-        orelse ieq(c_strcmp(s, "dfrac"), 0)
-        orelse ieq(c_strcmp(s, "tfrac"), 0)
-    then
+    if cstr_same(s, "frac") orelse cstr_same(s, "dfrac") orelse cstr_same(s, "tfrac") then
         MCmdFrac()
-    else if ieq(c_strcmp(s, "sqrt"), 0) then
+    else if cstr_same(s, "sqrt") then
         MCmdSqrt()
-    else if ieq(c_strcmp(s, "bar"), 0) orelse ieq(c_strcmp(s, "overline"), 0) then
+    else if cstr_same(s, "bar") orelse cstr_same(s, "overline") then
         MCmdBar()
-    else if ieq(c_strcmp(s, "hat"), 0) then
+    else if cstr_same(s, "hat") then
         MCmdHat()
-    else if ieq(c_strcmp(s, "vec"), 0) then
+    else if cstr_same(s, "vec") then
         MCmdVec()
-    else if ieq(c_strcmp(s, "tilde"), 0) then
+    else if cstr_same(s, "tilde") then
         MCmdTilde()
-    else if ieq(c_strcmp(s, "left"), 0) orelse ieq(c_strcmp(s, "right"), 0) then
+    else if cstr_same(s, "left") orelse cstr_same(s, "right") then
         MCmdDelim()
-    else if ieq(c_strcmp(s, "text"), 0)
-        orelse ieq(c_strcmp(s, "mathrm"), 0)
-        orelse ieq(c_strcmp(s, "mathbf"), 0)
-        orelse ieq(c_strcmp(s, "mathit"), 0)
-        orelse ieq(c_strcmp(s, "operatorname"), 0)
-        orelse ieq(c_strcmp(s, "mathbb"), 0)
-        orelse ieq(c_strcmp(s, "mathcal"), 0)
+    else if cstr_same(s, "text")
+        orelse cstr_same(s, "mathrm")
+        orelse cstr_same(s, "mathbf")
+        orelse cstr_same(s, "mathit")
+        orelse cstr_same(s, "operatorname")
+        orelse cstr_same(s, "mathbb")
+        orelse cstr_same(s, "mathcal")
     then
         MCmdGroup()
-    else if ieq(c_strcmp(s, "sum"), 0)
-        orelse ieq(c_strcmp(s, "prod"), 0)
-        orelse ieq(c_strcmp(s, "lim"), 0)
-    then
+    else if cstr_same(s, "sum") orelse cstr_same(s, "prod") orelse cstr_same(s, "lim") then
         MCmdLimits()
-    else if ieq(c_strcmp(s, "int"), 0) orelse ieq(c_strcmp(s, "oint"), 0) then
+    else if cstr_same(s, "int") orelse cstr_same(s, "oint") then
         MCmdIntegral()
-    else if ieq(c_strcmp(s, "over"), 0) then
+    else if cstr_same(s, "over") then
         MCmdOver()
     else
         MCmdSymbol()
@@ -771,9 +765,9 @@ end
 
 (* Gömülü mono yazı tiplerinde büyük Yunan Sigma/Pi yok; n-ary karşılıklarına düşülür. *)
 fn math_font_safe(sym: string):<1> string =
-    if ieq(c_strcmp(sym, "Σ"), 0) then
+    if cstr_same(sym, "Σ") then
         "∑"
-    else if ieq(c_strcmp(sym, "Π"), 0) then
+    else if cstr_same(sym, "Π") then
         "∏"
     else
         sym
@@ -797,13 +791,13 @@ in
         val ch = doc_byte_at(d, ns)
         val e = doc_cp_end(d, ns, b)
     in
-        if ieq(ch, 44) then
+        if ch = 44 then
             mitem_of(e, mbox_make(mpx(c, c.lh / 6), 0, 0), MItemPlain())
-        else if ieq(ch, 59) orelse ieq(ch, 58) then
+        else if ch = 59 orelse ch = 58 then
             mitem_of(e, mbox_make(mpx(c, c.lh / 4), 0, 0), MItemPlain())
-        else if ieq(ch, 32) then
+        else if ch = 32 then
             mitem_of(e, mbox_make(mpx(c, c.lh / 3), 0, 0), MItemPlain())
-        else if ieq(ch, 33) orelse ieq(ch, MATH_BACKSLASH) then
+        else if ch = 33 orelse ch = MATH_BACKSLASH then
             mitem_zero(e)
         else
             mitem_of(e, matom_doc(f, r, d, ns, e, c, paint), MItemPlain())
@@ -843,7 +837,7 @@ fn mnamed_flat{nD1,tD1:nat}{l:nat | l <= 6}{ce:int}(
     case+ cmd of
     | MCmdOver() => mitem_zero(ce)
     | MCmdLimits() =>
-        if ieq(c_strcmp(name, "lim"), 0) then
+        if cstr_same(name, "lim") then
             mitem_of(ce, matom_str(f, r, name, c, paint), MItemLimits())
         else
             mitem_of(ce, matom_str(f, r, sym, mctx_large(c), paint), MItemLimits())
@@ -1231,15 +1225,15 @@ in
     else let
         val ch = doc_byte_at(d, q)
     in
-        if ieq(ch, MATH_DOT) then
+        if ch = MATH_DOT then
             mitem_zero(q + 1)
-        else if ieq(ch, CHAR_LBRACE) then let
+        else if ch = CHAR_LBRACE then let
             val @(s, e, nx) = moperand_braced(d, q, b)
         in
             mcmd_group(f, r, d, s, e, nx, c, paint)
-        end else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
+        end else if ch = MATH_CARET orelse ch = MATH_UNDERSCORE then
             mitem_zero(q + 1)
-        else if ieq(ch, MATH_BACKSLASH) then
+        else if ch = MATH_BACKSLASH then
             mdelim_command(f, r, d, q, b, c, paint)
         else
             matom_item(f, r, d, q, b, c, paint)
@@ -1258,13 +1252,13 @@ and mbase{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,32,
     prval () = doc_bounds(d)
     val ch = doc_byte_at(d, p)
 in
-    if ieq(ch, MATH_BACKSLASH) then
+    if ch = MATH_BACKSLASH then
         mcmd(f, r, d, p, b, c, paint)
-    else if ieq(ch, CHAR_LBRACE) then let
+    else if ch = CHAR_LBRACE then let
         val @(s, e, nx) = moperand_braced(d, p, b)
     in
         mcmd_group(f, r, d, s, e, nx, c, paint)
-    end else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
+    end else if ch = MATH_CARET orelse ch = MATH_UNDERSCORE then
         mitem_zero(p + 1)
     else
         matom_item(f, r, d, p, b, c, paint)
@@ -1300,7 +1294,7 @@ and mitem{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,34,
 ):<1> MItem(p + 1, b) = let
     val bi = mbase(f, r, d, p, b, c, Off)
     val sc = mscr_scan(d, b, bi.e)
-    val has = ige(sc.us, 0) orelse ige(sc.ds, 0)
+    val has = sc.us >= 0 orelse sc.ds >= 0
 in
     if has then
         mitem_scripted(f, r, d, p, b, c, paint, bi, sc)

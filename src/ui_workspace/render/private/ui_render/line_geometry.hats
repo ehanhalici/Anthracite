@@ -241,7 +241,7 @@ fn retain_embed_position{k:nat | k <= 47}(
     keep: int(k),
     position: &natLte(k) >> _
 ):<1> bool =
-    if igt(buf_len(pinned), 0) andalso buffer_equal_from(path, pinned, 0) then
+    if buf_len(pinned) > 0 andalso buffer_equal_from(path, pinned, 0) then
         true
     else if position < keep then let
         val () = position := position + 1
@@ -296,7 +296,7 @@ fn cache_put_embed_trimmed(
 ):<1> void = let
     val n = count_embeds(c.embeds, 0)
     val () =
-        if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
+        if n >= MAX_EMBED_CACHE_ENTRIES then let
             var pinned: Buf = buf_make(0)
             val () = cache_pin_path(c, pinned)
             val [k:int] keep = embeds_kept(pinned)
@@ -319,7 +319,7 @@ fn cache_put_embed(
     height: PxSumNat
 ):<1> void = let
     val () =
-        if ige(count_embeds(cache.embeds, 0), MAX_EMBED_CACHE_ENTRIES) then
+        if count_embeds(cache.embeds, 0) >= MAX_EMBED_CACHE_ENTRIES then
             work_promote_documents(cache)
         else
             ()

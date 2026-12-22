@@ -58,7 +58,7 @@ fn draw_caret{nD1,tD1:nat}(
     scratch: &Buf >> _
 ):<1> void = let
     val at = caret_point(f, r, d, colx, oy, scroll, scratch)
-    val bar = if igt(lh, 0) then lh else 1
+    val bar = if lh > 0 then lh else 1
 in
     case+ shape of
     | CaretBar() => rend_rect(r, at.x, at.y, 2, bar, col_caret())
@@ -111,7 +111,7 @@ fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
         val prev = idx - 1
         val pline = doc_line_of(d, doc_node_start_at(d, prev))
     in
-        if ieq(pline, target_line) then
+        if pline = target_line then
             rewind_line_start_m(d, prev, target_line)
         else
             idx
@@ -156,7 +156,7 @@ in
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
     in
-        if ile(f_en, f_st) then
+        if f_en <= f_st then
             ()
         else if visual_layout_refresh(f, r, d) then
             visual_draw_band(f, r, d, f_st, f_en, read_place(view), 0, 0, wcol, scratch)
@@ -759,10 +759,10 @@ fn draw_tab_close_btn(
     val pill_x = arith_sub(arith_add(bx, tab_w), 22)
     val pill_y = arith_ndiv(arith_sub(tb_h, 18), 2)
     val over_x =
-        ige(hx, arith_sub(arith_add(bx, tab_w), 24))
-            andalso ilt(hx, arith_add(bx, tab_w))
-            andalso ige(hy, 0)
-            andalso ilt(hy, tb_h)
+        hx >= arith_sub(arith_add(bx, tab_w), 24)
+            andalso hx < arith_add(bx, tab_w)
+            andalso hy >= 0
+            andalso hy < tb_h
     val () =
         if over_x then
             rend_rrect(r, pill_x, pill_y, 18, 18, 5, col_surface_hi())
@@ -782,7 +782,7 @@ in
 end
 
 fn tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: Px, hy: PxSum):<1> bool =
-    ige(hx, bx) andalso ilt(hx, arith_add(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
+    hx >= bx andalso hx < arith_add(bx, tab_w) andalso hy >= 0 andalso hy < tb_h
 
 fn tab_look(
     i: TabIx,
@@ -793,7 +793,7 @@ fn tab_look(
     hx: Px,
     hy: PxSum
 ):<1> TabLook =
-    if ieq(i, active) then
+    if i = active then
         TabLookActive()
     else if tab_is_hovered(bx, tab_w, tb_h, hx, hy) then
         TabLookHovered()
@@ -844,4 +844,4 @@ fn tab_pane_match{i:int}(filter: PaneFilter, tab_pane: !Buf, i: int(i)):<1> bool
     else if i < buf_len(tab_pane) then
         buf_byte_is(tab_pane, i, filter)
     else
-        ieq(0, filter)
+        0 = filter

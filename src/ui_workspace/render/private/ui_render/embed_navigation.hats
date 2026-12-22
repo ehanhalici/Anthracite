@@ -130,10 +130,10 @@ fn embed_link_probe{nD1,tD1:nat}(
         val scroll = doc_line_top(doc, doc_line_of(doc, target.start))
         val height = embedded_target_height(doc, target, box.lh)
         val inside =
-            ige(x, box.x)
+            x >= box.x
                 andalso x < box.x + box.width
-                andalso ige(y, box.y)
-                andalso ile(y, box.y + (height - 1))
+                andalso y >= box.y
+                andalso y <= box.y + (height - 1)
     in
         if not(inside) then
             embed_probe_hit(link_hit_none(), scroll)
@@ -453,7 +453,7 @@ end
 
 fn link_path_prefix(path: !Buf, token: string):<1> bool =
     case+ strlen_of(token) of
-    | ~StrlenFits(length) => ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
+    | ~StrlenFits(length) => buf_len(path) >= length andalso buf_has_str_at(path, 0, token)
     | ~StrlenTooLong() => false
 
 fn embed_external_path(path: !Buf):<1> bool =
@@ -476,7 +476,7 @@ fun embed_link_find{n:nat} .<n>. (
     | EmbedCons(p, s, d, w, h, rest) =>
         if doc_identity(d) <> hit.child then
             embed_link_find(rest, hit)
-        else if ine(doc_parse_generation(d), hit.version)
+        else if doc_parse_generation(d) <> hit.version
             orelse not(embedded_source_equal(s, hit.source))
         then
             None_vt()
@@ -506,7 +506,7 @@ in
         val () = buffer_append_range_of(path, relative, 0, length)
     in
         EmbedNavigationExternal()
-    end else if ieq(length, 0) then let
+    end else if length = 0 then let
         val () = buffer_append_all(path, current)
     in
         EmbedNavigationFile()
@@ -514,7 +514,7 @@ in
         var full: Buf = buf_make(0)
         val known = memo_resolve(cache, vault, relative, full)
         (* a link that may not be used resolves to no path: it leads nowhere *)
-        val named = igt(buf_len(full), 0)
+        val named = buf_len(full) > 0
         val usable = known andalso named
         val () = if usable then with_md(full, path) else ()
         val () = buf_free(full)

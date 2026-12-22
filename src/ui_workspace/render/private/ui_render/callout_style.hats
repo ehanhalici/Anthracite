@@ -56,45 +56,45 @@ end
 
 (* Obsidian's palette, packed as red * 65536 + green * 256 + blue. *)
 fn callout_rgb(key: CalloutKey):<1> [v:nat | v < 16777216] int(v) =
-    if ieq(key, k3(CHAR_LOWER_N, CHAR_LOWER_O, CHAR_LOWER_T))
-        orelse ieq(key, k3(CHAR_LOWER_I, CHAR_LOWER_N, CHAR_LOWER_F))
-        orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_O, CHAR_LOWER_D))
+    if key = k3(CHAR_LOWER_N, CHAR_LOWER_O, CHAR_LOWER_T)
+        orelse key = k3(CHAR_LOWER_I, CHAR_LOWER_N, CHAR_LOWER_F)
+        orelse key = k3(CHAR_LOWER_T, CHAR_LOWER_O, CHAR_LOWER_D)
     then
         0x086DDD
-    else if ieq(key, k3(CHAR_LOWER_A, CHAR_LOWER_B, CHAR_LOWER_S))
-        orelse ieq(key, k3(CHAR_LOWER_S, CHAR_LOWER_U, CHAR_LOWER_M))
-        orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_L, CHAR_LOWER_D))
-        orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_I, CHAR_LOWER_P))
-        orelse ieq(key, k3(CHAR_LOWER_H, CHAR_LOWER_I, CHAR_LOWER_N))
-        orelse ieq(key, k3(CHAR_LOWER_I, CHAR_LOWER_M, CHAR_LOWER_P))
+    else if key = k3(CHAR_LOWER_A, CHAR_LOWER_B, CHAR_LOWER_S)
+        orelse key = k3(CHAR_LOWER_S, CHAR_LOWER_U, CHAR_LOWER_M)
+        orelse key = k3(CHAR_LOWER_T, CHAR_LOWER_L, CHAR_LOWER_D)
+        orelse key = k3(CHAR_LOWER_T, CHAR_LOWER_I, CHAR_LOWER_P)
+        orelse key = k3(CHAR_LOWER_H, CHAR_LOWER_I, CHAR_LOWER_N)
+        orelse key = k3(CHAR_LOWER_I, CHAR_LOWER_M, CHAR_LOWER_P)
     then
         0x00BFBC
-    else if ieq(key, k3(CHAR_LOWER_S, CHAR_LOWER_U, CHAR_LOWER_C))
-        orelse ieq(key, k3(CHAR_LOWER_C, CHAR_LOWER_H, CHAR_LOWER_E))
-        orelse ieq(key, k3(CHAR_LOWER_D, CHAR_LOWER_O, CHAR_LOWER_N))
+    else if key = k3(CHAR_LOWER_S, CHAR_LOWER_U, CHAR_LOWER_C)
+        orelse key = k3(CHAR_LOWER_C, CHAR_LOWER_H, CHAR_LOWER_E)
+        orelse key = k3(CHAR_LOWER_D, CHAR_LOWER_O, CHAR_LOWER_N)
     then
         0x08B94E
-    else if ieq(key, k3(CHAR_LOWER_Q, CHAR_LOWER_U, CHAR_LOWER_E))
-        orelse ieq(key, k3(CHAR_LOWER_H, CHAR_LOWER_E, CHAR_LOWER_L))
-        orelse ieq(key, k3(CHAR_LOWER_F, CHAR_LOWER_A, CHAR_LOWER_Q))
+    else if key = k3(CHAR_LOWER_Q, CHAR_LOWER_U, CHAR_LOWER_E)
+        orelse key = k3(CHAR_LOWER_H, CHAR_LOWER_E, CHAR_LOWER_L)
+        orelse key = k3(CHAR_LOWER_F, CHAR_LOWER_A, CHAR_LOWER_Q)
     then
         0xE0A300
-    else if ieq(key, k3(CHAR_LOWER_W, CHAR_LOWER_A, CHAR_LOWER_R))
-        orelse ieq(key, k3(CHAR_LOWER_C, CHAR_LOWER_A, CHAR_LOWER_U))
-        orelse ieq(key, k3(CHAR_LOWER_A, CHAR_LOWER_T, CHAR_LOWER_T))
+    else if key = k3(CHAR_LOWER_W, CHAR_LOWER_A, CHAR_LOWER_R)
+        orelse key = k3(CHAR_LOWER_C, CHAR_LOWER_A, CHAR_LOWER_U)
+        orelse key = k3(CHAR_LOWER_A, CHAR_LOWER_T, CHAR_LOWER_T)
     then
         0xEC7500
-    else if ieq(key, k3(CHAR_LOWER_F, CHAR_LOWER_A, CHAR_LOWER_I))
-        orelse ieq(key, k3(CHAR_LOWER_M, CHAR_LOWER_I, CHAR_LOWER_S))
-        orelse ieq(key, k3(CHAR_LOWER_D, CHAR_LOWER_A, CHAR_LOWER_N))
-        orelse ieq(key, k3(CHAR_LOWER_E, CHAR_LOWER_R, CHAR_LOWER_R))
-        orelse ieq(key, k3(CHAR_LOWER_B, CHAR_LOWER_U, CHAR_LOWER_G))
+    else if key = k3(CHAR_LOWER_F, CHAR_LOWER_A, CHAR_LOWER_I)
+        orelse key = k3(CHAR_LOWER_M, CHAR_LOWER_I, CHAR_LOWER_S)
+        orelse key = k3(CHAR_LOWER_D, CHAR_LOWER_A, CHAR_LOWER_N)
+        orelse key = k3(CHAR_LOWER_E, CHAR_LOWER_R, CHAR_LOWER_R)
+        orelse key = k3(CHAR_LOWER_B, CHAR_LOWER_U, CHAR_LOWER_G)
     then
         0xE93147
-    else if ieq(key, k3(CHAR_LOWER_E, CHAR_LOWER_X, CHAR_LOWER_A)) then
+    else if key = k3(CHAR_LOWER_E, CHAR_LOWER_X, CHAR_LOWER_A) then
         0x7852EE
-    else if ieq(key, k3(CHAR_LOWER_Q, CHAR_LOWER_U, CHAR_LOWER_O))
-        orelse ieq(key, k3(CHAR_LOWER_C, CHAR_LOWER_I, CHAR_LOWER_T))
+    else if key = k3(CHAR_LOWER_Q, CHAR_LOWER_U, CHAR_LOWER_O)
+        orelse key = k3(CHAR_LOWER_C, CHAR_LOWER_I, CHAR_LOWER_T)
     then
         0x9E9E9E
     else

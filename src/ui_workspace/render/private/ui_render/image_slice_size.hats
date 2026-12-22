@@ -226,7 +226,7 @@ fn bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
         seen_uint(ensure_tex(c, shown, r, iw, ih))
 in
     (* an image not read yet (a negative size) keeps the height it had *)
-    if ilt(iw, 0) then
+    if iw < 0 then
         ()
     else let
         val fit = image_fit_for(c, d)
@@ -241,8 +241,7 @@ datatype EmbedScope =
     | EmbedAnchored
 
 fn embed_scope{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> EmbedScope =
-    if ige(doc_find_child(d, i, KWikiBlock), 0) orelse ige(doc_find_child(d, i, KWikiHeading), 0)
-    then
+    if doc_find_child(d, i, KWikiBlock) >= 0 orelse doc_find_child(d, i, KWikiHeading) >= 0 then
         EmbedAnchored
     else
         EmbedWhole
@@ -530,7 +529,7 @@ fn resolve_media_path{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
     if not(memo_resolve(c, vault, rel, full)) then
         false
-    else if ieq(buf_len(full), 0) then let
+    else if buf_len(full) = 0 then let
         val () = rejected_link_path(vault, shown)
     in
         true
@@ -541,7 +540,7 @@ in
         | MemoUnknown() => false
         | MemoYes() => true
         | MemoNo() =>
-            if igt(buf_len(rel), 0) then (
+            if buf_len(rel) > 0 then (
                 (* a file that is not a note: the resolved path as it is, without ".md" *)
                 case+ memo_stat(c, full) of
                 | MemoUnknown() => false

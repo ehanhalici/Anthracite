@@ -37,7 +37,7 @@ fn draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
             andalso (hide_mark
                 orelse is_kind(k, KLinkDest)
                 orelse is_kind(k, KLinkTitle)
-                orelse anth_iand(flags, FL_READ_HIDDEN) != 0)
+                orelse anth_bit(flags, FL_READ_HIDDEN) != 0)
 in
     if skip then
         ()
@@ -125,7 +125,7 @@ fn draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
         val fl = doc_node_flags_at(d, i)
         val () = rend_rect(r, colx, y, colw, max(h, lh), col_codebg())
     in
-        if anth_iand(fl, FL_ERROR) != 0 then
+        if anth_bit(fl, FL_ERROR) != 0 then
             rend_rect(r, colx, y, 3, max(h, lh), col_danger())
         else
             ()
@@ -144,7 +144,7 @@ fn draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
         val st = doc_node_start_at(d, i)
         val cs = doc_node_cstart_at(d, i)
     in
-        if ige(st, 0) andalso igt(cs, st) then
+        if cs > st then
             (* the drawn width is not needed here *)
             seen_int(draw_view_slice(f, r, d, st, cs, view, col_muted(), scratch))
         else
@@ -158,7 +158,7 @@ fn draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
             val st = doc_node_start_at(d, i)
             val ls = doc_line_start(d, doc_line_of(d, st))
         in
-            if ige(ls, 0) andalso igt(st, ls) then
+            if st > ls then
                 (* the drawn width is not needed here *)
                 seen_int(draw_view_slice(f, r, d, ls, st, view, col_muted(), scratch))
             else

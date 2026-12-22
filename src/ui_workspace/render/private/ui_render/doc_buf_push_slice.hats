@@ -23,7 +23,7 @@ fn doc_buf_push_range{nD1,tD1:nat}{i,e:int}(
 in
     if span.start >= 0 then
         doc_buf_push_range_m(d, span.start, span.finish, dst)
-    else if ile(en, tl) then
+    else if en <= tl then
         ()
     else let
         (* a span running past the text is copied up to its end *)
@@ -124,7 +124,7 @@ implement with_md(path, dst) = let
 in
     buffer_append_string_if(
         dst,
-        toggle_of(igt(buf_len(path), 0) andalso not(ends(path, ".md") orelse is_image_path(path))),
+        toggle_of(buf_len(path) > 0 andalso not(ends(path, ".md") orelse is_image_path(path))),
         ".md"
     )
 end
@@ -150,9 +150,9 @@ fn load_tex(
     (* the load is reported (the shell logs it), then an upload that yields no texture *)
     val () = cache_report(c, ReportImageLoad(outcome, buffer_clone(path)))
     val ok = img_present(im)
-    val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
+    val uploaded = if ok = 1 then img_upload(im, r) else 0u
     val tex =
-        if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let
+        if ok = 1 andalso not(texture_is_valid(uploaded)) then let
             val () = cache_report(c, ReportImageNoTexture())
         in
             uploaded
@@ -309,7 +309,7 @@ in
     else let
         val c = doc_byte_at(d, q)
     in
-        if ieq(c, 120) orelse ieq(c, 88) then let
+        if c = 120 orelse c = 88 then let
             val p3 = skip_spaces_m(d, q + 1, en)
             val @(p4, h, ho) = parse_digits(d, p3, en, 0)
             val p5 = skip_spaces_m(d, p4, en)
@@ -339,7 +339,7 @@ in
     else let
         val c0 = doc_byte_at(d, q)
     in
-        if ieq(c0, 120) orelse ieq(c0, 88) then let
+        if c0 = 120 orelse c0 = 88 then let
             val p1 = skip_spaces_m(d, q + 1, en)
             val @(p2, h, ho) = parse_digits(d, p1, en, 0)
             val p3 = skip_spaces_m(d, p2, en)

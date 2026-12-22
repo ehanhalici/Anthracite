@@ -133,7 +133,7 @@ fn arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     else if hovy >= y andalso hovy <= y + (lh - 1) then
         true
     else
-        ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start_at(d, i)))
+        doc_line_of(d, doc_caret(d)) = doc_line_of(d, doc_node_start_at(d, i))
 
 fn draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,

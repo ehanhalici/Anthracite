@@ -359,8 +359,7 @@ fn draw_tab_content_ex{nD1,tD1:nat}(
     look: EditorLook,
     out_h: &DocY >> _
 ):<1> DocY =
-    if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(c, path))
-    then (
+    if is_image_path(path) orelse (doc_text_len(doc) = 0 andalso render_image_sniff(c, path)) then (
         out_h := 0LL;
         draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch);
         sc
@@ -672,13 +671,14 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 else
                     docpx_height(doc_node_extent_at(d, i))
             ): WindowH
-            val best2 =
-                if igt(h, 0) andalso ige(y, sy) andalso ile(y, sy + (h - 1)) then
+            val best2 = (
+                if h > 0 andalso y >= sy andalso y <= sy + (h - 1) then
                     i
                 else
                     best
+            ): NodeRefOf(nD1)
         in
-            if (is_kind(k, KTask) orelse is_kind(k, KEmbed)) andalso ieq(best2, i) then
+            if (is_kind(k, KTask) orelse is_kind(k, KEmbed)) andalso best2 = i then
                 i
             else
                 node_covering_m(d, y, oy, scroll, i + 1, nn, best2)

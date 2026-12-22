@@ -1,143 +1,143 @@
 fn math_sym_greek_lo1(cmd: string):<1> string =
-    if ieq(c_strcmp(cmd, "alpha"), 0) then
+    if cstr_same(cmd, "alpha") then
         "α"
-    else if ieq(c_strcmp(cmd, "beta"), 0) then
+    else if cstr_same(cmd, "beta") then
         "β"
-    else if ieq(c_strcmp(cmd, "gamma"), 0) then
+    else if cstr_same(cmd, "gamma") then
         "γ"
-    else if ieq(c_strcmp(cmd, "delta"), 0) then
+    else if cstr_same(cmd, "delta") then
         "δ"
-    else if ieq(c_strcmp(cmd, "epsilon"), 0) then
+    else if cstr_same(cmd, "epsilon") then
         "ε"
-    else if ieq(c_strcmp(cmd, "zeta"), 0) then
+    else if cstr_same(cmd, "zeta") then
         "ζ"
-    else if ieq(c_strcmp(cmd, "eta"), 0) then
+    else if cstr_same(cmd, "eta") then
         "η"
-    else if ieq(c_strcmp(cmd, "theta"), 0) then
+    else if cstr_same(cmd, "theta") then
         "θ"
-    else if ieq(c_strcmp(cmd, "iota"), 0) then
+    else if cstr_same(cmd, "iota") then
         "ι"
-    else if ieq(c_strcmp(cmd, "kappa"), 0) then
+    else if cstr_same(cmd, "kappa") then
         "κ"
-    else if ieq(c_strcmp(cmd, "lambda"), 0) then
+    else if cstr_same(cmd, "lambda") then
         "λ"
-    else if ieq(c_strcmp(cmd, "mu"), 0) then
+    else if cstr_same(cmd, "mu") then
         "μ"
     else
         ""
 
 fn math_sym_greek_lo2(cmd: string):<1> string =
-    if ieq(c_strcmp(cmd, "nu"), 0) then
+    if cstr_same(cmd, "nu") then
         "ν"
-    else if ieq(c_strcmp(cmd, "xi"), 0) then
+    else if cstr_same(cmd, "xi") then
         "ξ"
-    else if ieq(c_strcmp(cmd, "pi"), 0) then
+    else if cstr_same(cmd, "pi") then
         "π"
-    else if ieq(c_strcmp(cmd, "rho"), 0) then
+    else if cstr_same(cmd, "rho") then
         "ρ"
-    else if ieq(c_strcmp(cmd, "sigma"), 0) then
+    else if cstr_same(cmd, "sigma") then
         "σ"
-    else if ieq(c_strcmp(cmd, "tau"), 0) then
+    else if cstr_same(cmd, "tau") then
         "τ"
-    else if ieq(c_strcmp(cmd, "upsilon"), 0) then
+    else if cstr_same(cmd, "upsilon") then
         "υ"
-    else if ieq(c_strcmp(cmd, "phi"), 0) then
+    else if cstr_same(cmd, "phi") then
         "φ"
-    else if ieq(c_strcmp(cmd, "chi"), 0) then
+    else if cstr_same(cmd, "chi") then
         "χ"
-    else if ieq(c_strcmp(cmd, "psi"), 0) then
+    else if cstr_same(cmd, "psi") then
         "ψ"
-    else if ieq(c_strcmp(cmd, "omega"), 0) then
+    else if cstr_same(cmd, "omega") then
         "ω"
     else
         ""
 
 fn math_sym_greek_up(cmd: string):<1> string =
-    if ieq(c_strcmp(cmd, "Gamma"), 0) then
+    if cstr_same(cmd, "Gamma") then
         "Γ"
-    else if ieq(c_strcmp(cmd, "Delta"), 0) then
+    else if cstr_same(cmd, "Delta") then
         "Δ"
-    else if ieq(c_strcmp(cmd, "Theta"), 0) then
+    else if cstr_same(cmd, "Theta") then
         "Θ"
-    else if ieq(c_strcmp(cmd, "Lambda"), 0) then
+    else if cstr_same(cmd, "Lambda") then
         "Λ"
-    else if ieq(c_strcmp(cmd, "Xi"), 0) then
+    else if cstr_same(cmd, "Xi") then
         "Ξ"
-    else if ieq(c_strcmp(cmd, "Pi"), 0) then
+    else if cstr_same(cmd, "Pi") then
         "Π"
-    else if ieq(c_strcmp(cmd, "Sigma"), 0) then
+    else if cstr_same(cmd, "Sigma") then
         "Σ"
-    else if ieq(c_strcmp(cmd, "Phi"), 0) then
+    else if cstr_same(cmd, "Phi") then
         "Φ"
-    else if ieq(c_strcmp(cmd, "Psi"), 0) then
+    else if cstr_same(cmd, "Psi") then
         "Ψ"
-    else if ieq(c_strcmp(cmd, "Omega"), 0) then
+    else if cstr_same(cmd, "Omega") then
         "Ω"
     else
         ""
 
 fn math_sym_ops(cmd: string):<1> string =
-    if ieq(c_strcmp(cmd, "sum"), 0) then
+    if cstr_same(cmd, "sum") then
         "∑"
-    else if ieq(c_strcmp(cmd, "prod"), 0) then
+    else if cstr_same(cmd, "prod") then
         "∏"
-    else if ieq(c_strcmp(cmd, "int"), 0) then
+    else if cstr_same(cmd, "int") then
         "∫"
-    else if ieq(c_strcmp(cmd, "sqrt"), 0) then
+    else if cstr_same(cmd, "sqrt") then
         "√"
-    else if ieq(c_strcmp(cmd, "infty"), 0) then
+    else if cstr_same(cmd, "infty") then
         "∞"
-    else if ieq(c_strcmp(cmd, "pm"), 0) then
+    else if cstr_same(cmd, "pm") then
         "±"
-    else if ieq(c_strcmp(cmd, "mp"), 0) then
+    else if cstr_same(cmd, "mp") then
         "∓"
-    else if ieq(c_strcmp(cmd, "times"), 0) then
+    else if cstr_same(cmd, "times") then
         "×"
-    else if ieq(c_strcmp(cmd, "div"), 0) then
+    else if cstr_same(cmd, "div") then
         "÷"
-    else if ieq(c_strcmp(cmd, "cdot"), 0) then
+    else if cstr_same(cmd, "cdot") then
         "·"
-    else if ieq(c_strcmp(cmd, "approx"), 0) then
+    else if cstr_same(cmd, "approx") then
         "≈"
-    else if ieq(c_strcmp(cmd, "neq"), 0) orelse ieq(c_strcmp(cmd, "ne"), 0) then
+    else if cstr_same(cmd, "neq") orelse cstr_same(cmd, "ne") then
         "≠"
-    else if ieq(c_strcmp(cmd, "leq"), 0) orelse ieq(c_strcmp(cmd, "le"), 0) then
+    else if cstr_same(cmd, "leq") orelse cstr_same(cmd, "le") then
         "≤"
-    else if ieq(c_strcmp(cmd, "geq"), 0) orelse ieq(c_strcmp(cmd, "ge"), 0) then
+    else if cstr_same(cmd, "geq") orelse cstr_same(cmd, "ge") then
         "≥"
-    else if ieq(c_strcmp(cmd, "over"), 0) then
+    else if cstr_same(cmd, "over") then
         " / "
-    else if ieq(c_strcmp(cmd, "bar"), 0) then
+    else if cstr_same(cmd, "bar") then
         "¯"
     else
         ""
 
 fn math_sym_rel(cmd: string):<1> string =
-    if ieq(c_strcmp(cmd, "to"), 0) orelse ieq(c_strcmp(cmd, "rightarrow"), 0) then
+    if cstr_same(cmd, "to") orelse cstr_same(cmd, "rightarrow") then
         "→"
-    else if ieq(c_strcmp(cmd, "leftarrow"), 0) then
+    else if cstr_same(cmd, "leftarrow") then
         "←"
-    else if ieq(c_strcmp(cmd, "Rightarrow"), 0) then
+    else if cstr_same(cmd, "Rightarrow") then
         "⇒"
-    else if ieq(c_strcmp(cmd, "Leftarrow"), 0) then
+    else if cstr_same(cmd, "Leftarrow") then
         "⇐"
-    else if ieq(c_strcmp(cmd, "iff"), 0) orelse ieq(c_strcmp(cmd, "Leftrightarrow"), 0) then
+    else if cstr_same(cmd, "iff") orelse cstr_same(cmd, "Leftrightarrow") then
         "⇔"
-    else if ieq(c_strcmp(cmd, "in"), 0) then
+    else if cstr_same(cmd, "in") then
         "∈"
-    else if ieq(c_strcmp(cmd, "notin"), 0) then
+    else if cstr_same(cmd, "notin") then
         "∉"
-    else if ieq(c_strcmp(cmd, "partial"), 0) then
+    else if cstr_same(cmd, "partial") then
         "∂"
-    else if ieq(c_strcmp(cmd, "nabla"), 0) then
+    else if cstr_same(cmd, "nabla") then
         "∇"
-    else if ieq(c_strcmp(cmd, "forall"), 0) then
+    else if cstr_same(cmd, "forall") then
         "∀"
-    else if ieq(c_strcmp(cmd, "exists"), 0) then
+    else if cstr_same(cmd, "exists") then
         "∃"
-    else if ieq(c_strcmp(cmd, "quad"), 0) then
+    else if cstr_same(cmd, "quad") then
         "  "
-    else if ieq(c_strcmp(cmd, "qquad"), 0) then
+    else if cstr_same(cmd, "qquad") then
         "    "
     else
         ""

@@ -38,10 +38,10 @@ implement cache_clear_embed_selection(cache) = selection_remove_at(cache.selecti
 
 fn selection_same(a: EmbeddedSelection, b: EmbeddedSelection):<1> bool =
     a.parent = b.parent
-        andalso ieq(a.parentVersion, b.parentVersion)
-        andalso ieq(a.node, b.node)
+        andalso a.parentVersion = b.parentVersion
+        andalso a.node = b.node
         andalso a.child = b.child
-        andalso ieq(a.childVersion, b.childVersion)
+        andalso a.childVersion = b.childVersion
         andalso embedded_source_equal(a.source, b.source)
 
 fn selection_install(
@@ -99,7 +99,7 @@ fn selection_node{nD1,tD1:nat}(
                 val node = info.node
             in
                 if info.parent = doc_identity(parent)
-                    andalso ieq(info.parentVersion, doc_parse_generation(parent))
+                    andalso info.parentVersion = doc_parse_generation(parent)
                 then
                     (if node < doc_node_count(parent) then node else ~1)
                 else
@@ -364,7 +364,7 @@ fn embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
     var hit: EmbedLinkHit = link_hit_none()
     val () =
-        if igt(buf_len(shown), 0) then
+        if buf_len(shown) > 0 then
             hit :=
                 embed_path_link(f, r, parent, nx, anchor, shown, box, x, y, vault, cache, scratch)
         else
@@ -404,7 +404,7 @@ in
         val box = embed_hit_box(f, r, parent, nx, ox, width, UI_TOPBAR_HEIGHT, scroll, lh)
         val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
         val selected =
-            if igt(buf_len(shown), 0) then
+            if buf_len(shown) > 0 then
                 select_path(
                     f,
                     r,
@@ -490,10 +490,10 @@ implement draw_embed_selection(
     | ~None_vt() => ()
     | ~Some_vt(info) =>
         if info.parent <> doc_identity(parent)
-            orelse ine(info.parentVersion, doc_parse_generation(parent))
-            orelse ine(info.node, node)
+            orelse info.parentVersion <> doc_parse_generation(parent)
+            orelse info.node <> node
             orelse info.child <> doc_identity(child)
-            orelse ine(info.childVersion, doc_parse_generation(child))
+            orelse info.childVersion <> doc_parse_generation(child)
             orelse not(cache_source_active(cache, info.source))
         then
             ()
@@ -516,7 +516,7 @@ fn copy_projected{nD1,tD1:nat}(
     info: EmbeddedSelection,
     destination: &Buf >> _
 ):<1> bool =
-    if info.child <> doc_identity(child) orelse ine(info.childVersion, doc_parse_generation(child))
+    if info.child <> doc_identity(child) orelse info.childVersion <> doc_parse_generation(child)
     then
         false
     else let
@@ -606,7 +606,7 @@ implement cache_embed_navigation(cache, vault, path, anchor) =
     | ~Some_vt(info) =>
         if info.dragged then
             EmbedNavigationNone()
-        else if ilt(info.link.node, 0) then
+        else if info.link.node < 0 then
             EmbedNavigationNone()
         else
             embed_link_resolve(cache, info.link, vault, path, anchor)

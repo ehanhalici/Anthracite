@@ -32,8 +32,8 @@ fun link_held_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
 ):<1> [r:nat | r <= n] int(r) =
     if k >= n then
         n
-    else if ile(doc_node_start_at(d, k), offset)
-        andalso ilt(offset, doc_node_end_at(d, k))
+    else if doc_node_start_at(d, k) <= offset
+        andalso offset < doc_node_end_at(d, k)
         andalso (is_link_kind(doc_node_kind_at(d, k))
             orelse is_kind(doc_node_kind_at(d, k), KEmbed))
     then
@@ -53,12 +53,12 @@ fun link_before_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n}{b:int | ~1 <= b
     if k >= n then
         best
     else let
-        val fits = ile(doc_node_end_at(d, k), offset) andalso is_link_kind(doc_node_kind_at(d, k))
+        val fits = doc_node_end_at(d, k) <= offset andalso is_link_kind(doc_node_kind_at(d, k))
         val later =
             if best < 0 then
                 true
             else
-                ilt(doc_node_end_at(d, best), doc_node_end_at(d, k))
+                doc_node_end_at(d, best) < doc_node_end_at(d, k)
     in
         if fits andalso later then
             link_before_run(d, n, offset, k + 1, k)
@@ -82,26 +82,28 @@ fn span_drawn_at{n,t:nat}{k:nat | k < n}(
     val first = visual_offset_point(f, d, doc_node_start_at(d, k), colx, oy, scroll, scratch)
     val last = visual_offset_point(f, d, doc_node_end_at(d, k), colx, oy, scroll, scratch)
     val @(from, to) = @(first.x, last.x)
-    val starts = ieq(first.y, top)
-    val ends = ieq(last.y, top)
-    val on_row = ile(first.y, top) andalso ile(top, last.y)
+    val starts = first.y = top
+    val ends = last.y = top
+    val on_row = first.y <= top andalso top <= last.y
     (* a link on one row of right-to-left text starts at its right *)
-    val left =
+    val left = (
         if starts andalso ends then
             min(from, to)
         else if starts then
             from
         else
             0
-    val right =
+    ): CaretX
+    val right = (
         if starts andalso ends then
             max(from, to)
         else if ends then
             to
         else
             PX_MAX_VALUE
+    ): CaretX
 in
-    if on_row andalso ige(x, left) andalso ilt(x, right) then
+    if on_row andalso x >= left andalso x < right then
         @{node = k, left = left, right = right, top = top}
     else
         link_under_none{n}()
