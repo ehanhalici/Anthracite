@@ -10,7 +10,10 @@ fun glyph_run_make{c:nat}(
     sourceLength: Nat,
     capacity: int(c)
 ):<1> GlyphRunCreated
-fun glyph_run_reserve{phase:int}(run: GlyphRun(phase), capacity: int):<1> GlyphRunEdit(phase)
+fun glyph_run_reserve{phase:int}{c:int}(
+    run: GlyphRun(phase),
+    capacity: int(c)
+):<1> GlyphRunEdit(phase)
 fun glyph_run_append(run: GlyphRun(0), seed: GlyphSeed):<1> GlyphRunEdit(0)
 fun glyph_run_substitute(run: GlyphRun(0)):<> GlyphRun(1)
 fun glyph_run_position(run: GlyphRun(1)):<> GlyphRun(2)

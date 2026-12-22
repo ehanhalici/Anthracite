@@ -76,19 +76,27 @@ end
 
 implement fs_open_file(path) = count_or_none(fs_open_read(path))
 
-implement fs_read_buf(fd, b, n) = let
-    val bytes = checked_or_neg1("fs_read_buf", fs_read(fd, bufn_ptr(b), n))
-    val () = performance_note(PERF_FILE_READS, 1)
-    val () = performance_note(PERF_READ_BYTES, bytes)
-in
-    (* read answers at most the n it was given; more is no count of bytes in b *)
-    if bytes <= n then
-        bytes
+(* What read(2) answers: at most the n it was given, or ~1 when it failed. Any other word is no
+   count of bytes in the buffer: logged, and read as a failed read. *)
+fn read_count{n:nat}{v:int}(v: int(v), n: int(n)):<1> [r:int | ~1 <= r; r <= n] int(r) =
+    if v < ~1 then let
+        val () = int_range_rejected("fs_read_buf", v)
+    in
+        ~1
+    end else if v <= n then
+        v
     else let
-        val () = int_range_rejected("fs_read_buf", bytes)
+        val () = int_range_rejected("fs_read_buf", v)
     in
         ~1
     end
+
+implement fs_read_buf(fd, b, n) = let
+    val bytes = read_count(int_of_llint(llint_of_any_int(fs_read(fd, bufn_ptr(b), n))), n)
+    val () = performance_note(PERF_FILE_READS, 1)
+    val () = performance_note(PERF_READ_BYTES, bytes)
+in
+    bytes
 end
 
 implement fs_write_buf(path, b, n) =

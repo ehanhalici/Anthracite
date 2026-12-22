@@ -13,19 +13,4 @@
 fn int_range_rejected(site: string, x: int):<1> void =
     println!("event=int_range status=rejected op=", site, " value=", x)
 
-(* ~1 <= x (the failure sentinel ~1 or a natural count). The sentinel is the proven negation
-   arith_neg(1) (airlock.sats), so this header adds no checked arithmetic to a unit that is
-   not strict (foundation/arith_strict.hats). *)
-fn checked_or_neg1(site: string, x: int):<1> [r:int | r >= ~1] int(r) = let
-    val i = int_of_llint(llint_of_any_int(x))
-in
-    if i >= arith_neg(1) then
-        i
-    else let
-        val () = int_range_rejected(site, x)
-    in
-        arith_neg(1)
-    end
-end
-
 #endif

@@ -258,11 +258,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
-"src/data_font/glyph/run" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
-"src/os" = 1
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
@@ -317,20 +315,20 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # down when the value gets its index, its range or a datatype; I32 counts like int. C bindings are
 # not counted. --list-plain-int PATH prints the sites.
 [plain_int_decls]
-"src" = 5
+"src" = 4
 "src/config" = 1
 "src/core_platform" = 8
 "src/core_runtime/kernel" = 4
 "src/data_ast/document" = 1
 "src/data_font" = 3
 "src/data_font/glyph/position" = 14
-"src/data_font/glyph/run" = 8
+"src/data_font/glyph/run" = 7
 "src/data_font/raster" = 1
 "src/data_font/resources" = 2
 "src/data_font/text" = 5
 "src/data_font/text/run" = 2
 "src/data_image" = 1
-"src/foundation" = 27
+"src/foundation" = 26
 "src/ingress" = 17
 "src/os" = 8
 "src/ui_workspace/common" = 5

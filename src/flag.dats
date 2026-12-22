@@ -23,12 +23,10 @@ implement dir_mark_of(n) =
     else
         DirAsk
 
-fun dir_mark_code(k: DirMark): [c:nat | c <= 2] int(c) =
+implement dir_mark_int(k) =
     case+ k of
     | DirYes() => 1
     | DirNo() => 0
     | DirAsk() => 2
 
-implement dir_mark_int(k) = dir_mark_code(k)
-
-implement is_dir_mark(a, b) = dir_mark_code(a) = dir_mark_code(b)
+implement is_dir_mark(a, b) = dir_mark_int(a) = dir_mark_int(b)
