@@ -2,42 +2,42 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_order.sats"
 
-fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
+fun scalar_rows{p:int}{n,i,s:nat | i + n <= s; s <= SZ_MAX} .<n>. (
     left: int(n),
-    map: !BufN(c),
+    map: !arrayptr(natLt(p), s),
     index: int(i),
-    row: Nat
+    row: natLt(p)
 ):<!wrt> void =
     if left = 0 then
         ()
     else let
-        val () = bufn_set32(map, index, row)
+        val () = arrayptr_set_at<natLt(p)>(map, i2sz(index), row)
     in
-        scalar_rows(left - 1, map, index + 1, row)
+        scalar_rows{p}(left - 1, map, index + 1, row)
     end
 
 (* A part's scalar range comes from the items (naturals, start <= finish, by its type): compared once per part
    against the scalar count; a range past it is a broken partition (false), never written. *)
-fn part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
+fn part_rows{p:int}{s:nat | s <= SZ_MAX}(
     part: FontSpanPart,
-    map: !BufN(c),
+    map: !arrayptr(natLt(p), s),
     scalars: int(s),
-    row: Nat
+    row: natLt(p)
 ):<!wrt> bool = let
     val a = part.start
     val b = part.finish
 in
     if b <= scalars then let
-        val () = scalar_rows(b - a, map, a, row)
+        val () = scalar_rows{p}(b - a, map, a, row)
     in
         true
     end else
         false
 end
 
-fun rows{n,i,s,c:nat | i <= n; n <= SZ_MAX; 4 * s <= c; c <= SZ_MAX} .<n-i>. (
+fun rows{n,i,s:nat | i <= n; n <= SZ_MAX; s <= SZ_MAX} .<n-i>. (
     layout: !FontSpanLayoutOf(n),
-    map: !BufN(c),
+    map: !arrayptr(natLt(n), s),
     scalars: int(s),
     index: int(i),
     total: int(n)
@@ -47,13 +47,13 @@ fun rows{n,i,s,c:nat | i <= n; n <= SZ_MAX; 4 * s <= c; c <= SZ_MAX} .<n-i>. (
     else let
         val part = font_span_part_at(layout, index)
     in
-        if part_rows(part, map, scalars, index) then
+        if part_rows{n}(part, map, scalars, index) then
             rows(layout, map, scalars, index + 1, total)
         else
             false
     end
 
-implement font_span_order_map(layout, map, seen, scalars) = let
+implement font_span_order_map(layout, map, scalars) = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
 in
     rows(layout, map, scalars, 0, n)

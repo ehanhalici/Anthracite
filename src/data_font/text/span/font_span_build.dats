@@ -7,8 +7,8 @@ staload "foundation/work_tally.sats"
 staload "foundation/arith.sats"
 #include "foundation/arith_strict.hats"
 
-(* The layout of the items: its part rows are empty until the fill places them, and its order table is a zeroed word per
-   part. The direction is the paragraph base level, already known to be 0 or 1. *)
+(* The layout of the items: its part rows are empty until the fill places them, and its order table names the first
+   part everywhere. The direction is the paragraph base level, already known to be 0 or 1. *)
 fn laid_out{n:nat | 4 * n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
@@ -35,7 +35,7 @@ fn laid_out{n:nat | 4 * n <= SZ_MAX}(
         items,
         font_span_runs_make(n),
         mem_array_make_elt<FontSpanPart>(i2sz(n), empty),
-        font_span_word_table(n),
+        font_span_order_table(n),
         n,
         0,
         direction

@@ -27,10 +27,8 @@ fun font_span_order{n:nat}(
     assets: !NativeTextAssets,
     layout: !FontSpanLayoutOf(n)
 ):<1> Option_vt(FontSpanFailure)
-(* A zeroed table of 4*n bytes (one spare byte when n is 0): one 32-bit word per entry. Its capacity is a size. *)
-fun font_span_word_table{n:nat | 4 * n <= SZ_MAX}(
-    n: int(n)
-):<1> [c:nat | 4 * n <= c; c <= SZ_MAX] BufN(c)
+(* The order table of n parts: n part indices, each of the first part. *)
+fun font_span_order_table{n:nat | 4 * n <= SZ_MAX}(n: int(n)):<1> arrayptr(natLt(n), n)
 (* Parts are read and written at a row proven below the part count. *)
 fun font_span_set_part_at{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),

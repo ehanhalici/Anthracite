@@ -54,15 +54,15 @@ typedef FontSpanPart = [s,f:nat | s <= f] @{
 typedef FontSpanWidth = FontSpanAdvance
 typedef FontSpanDirectionOf = [d:int | d >= 0; d <= 1] int(d)
 
-(* The visual order table holds the n part indices in 4*n <= c bytes and c is a size (c <= SZ_MAX), so every walk over
-   the n parts reads proven words and adds 1 to an index without overflow. *)
+(* The visual order table is a typed column of n part indices, each below n where it is written, so a walk over the
+   parts reads a part with no check; its bytes are a size (4*n <= SZ_MAX), so an index adds 1 without overflow. *)
 datavtype FontSpanLayoutOf(n:int) =
-    {n,c:nat | 4 * n <= c; c <= SZ_MAX} FontSpanLayout(n) of (
+    {n:nat | 4 * n <= SZ_MAX} FontSpanLayout(n) of (
         NativeTextAnalysis,
         NativeTextItemsOf(n),
         FontSpanRunsOf(n),
         arrayptr(FontSpanPart, n),
-        BufN(c),
+        arrayptr(natLt(n), n),
         int(n),
         FontSpanWidth,
         FontSpanDirectionOf

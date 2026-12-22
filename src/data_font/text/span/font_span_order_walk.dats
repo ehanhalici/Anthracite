@@ -41,45 +41,36 @@ fn append{n,i,d:nat | i < n; n <= d}(
         if x > SPAN_WIDTH_MAX_VALUE then
             font_span_order_broken{n}(state)
         else if k < n then let
-            val () = bufn_set32(order, k, index)
+            val () = arrayptr_set_at<natLt(n)>(order, i2sz(k), index)
         in
             @{count = k + 1, x = x, ok = flag}
         end else
             font_span_order_broken{n}(@{count = k, x = x, ok = flag})
     end
 
-(* A visual position names a scalar: a natural number, parsed once against the scalar count; the map word of that
-   scalar names a part, parsed once against the part count. Out of range is a broken order. *)
-fn mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
+(* A visual position names a scalar: a natural number, parsed once against the scalar count; one past it is a broken
+   order. The map entry of that scalar is a part by its type. *)
+fn mapped{n,s,d:nat | s <= SZ_MAX; n <= d}(
     layout: !FontSpanLayoutOf(n),
-    map: !BufN(c),
+    map: !arrayptr(natLt(n), s),
     seen: !BufN(d),
     scalars: int(s),
     scalar: [k:nat] int(k),
-    state: FontSpanOrderStateOf(n),
-    total: int(n)
+    state: FontSpanOrderStateOf(n)
 ):<1> FontSpanOrderStateOf(n) =
-    if scalar < scalars then let
-        val row = bufn_get32(map, scalar)
-    in
-        if row < 0 then
-            font_span_order_broken{n}(state)
-        else if row < total then
-            append(layout, seen, row, state)
-        else
-            font_span_order_broken{n}(state)
-    end else
+    if scalar < scalars then
+        append(layout, seen, arrayptr_get_at<natLt(n)>(map, i2sz(scalar)), state)
+    else
         font_span_order_broken{n}(state)
 
 (* The visual positions 0 .. t-1, counted down: the position read is t - left, below t while left is not 0. *)
-fun visual{m,t,n,s,c,d:nat | m <= t; 4 * s <= c; n <= d} .<m>. (
+fun visual{m,t,n,s,d:nat | m <= t; s <= SZ_MAX; n <= d} .<m>. (
     left: int(m),
     layout: !FontSpanLayoutOf(n),
     order: !BidiOrderOf(t),
-    map: !BufN(c),
+    map: !arrayptr(natLt(n), s),
     seen: !BufN(d),
     scalars: int(s),
-    total: int(n),
     count: int(t),
     state: FontSpanOrderStateOf(n)
 ):<1> FontSpanOrderStateOf(n) =
@@ -93,9 +84,8 @@ fun visual{m,t,n,s,c,d:nat | m <= t; 4 * s <= c; n <= d} .<m>. (
             map,
             seen,
             scalars,
-            total,
             count,
-            mapped(layout, map, seen, scalars, bidi_order_at(order, count - left), state, total)
+            mapped(layout, map, seen, scalars, bidi_order_at(order, count - left), state)
         )
 
 (* The parts in logical order, counted down: the part read is n - left. *)
@@ -115,7 +105,7 @@ implement font_span_order_walk(layout, order, map, seen, scalars) = let
     val+ FontSpanLayout(a, items, runs, rows, unused, n, width, direction) = layout
     val count = bidi_order_count(order)
 in
-    visual(count, layout, order, map, seen, scalars, n, count, @{count = 0, x = 0, ok = true})
+    visual(count, layout, order, map, seen, scalars, count, @{count = 0, x = 0, ok = true})
 end
 
 implement font_span_order_tail(layout, seen, state) = let

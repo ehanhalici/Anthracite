@@ -10,7 +10,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 
 (* The value of a hit is a pixel or a source byte, any int: read once against 0 <= x; a negative one is
    logged under the site name and read as 0. *)
-fn hit_value(hit: TextHit):<1> [r:nat] int(r) = let
+fn hit_value(hit: TextHit):<1> [r:nat | r <= I32_MAX] int(r) = let
     val i = int_word(hit.value)
 in
     if i >= 0 then
@@ -82,8 +82,6 @@ implement font_span_fold$step<TextHit,FontSpanNone,FontSpanNone,Probe> (
     p,
     best
 ) = placed(runs, row, p, query, best)
-
-implement font_span_fold$bad<TextHit> (best) = best
 
 implement font_span_hit(layout, query) = let
     var none = FontSpanNone()

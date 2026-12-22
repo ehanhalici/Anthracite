@@ -8,9 +8,6 @@ staload _ = "foundation/mem_bytes.dats"
 macdef SPAN_ALLOCATION_ALLOWANCE_BYTES = 64LL
 macdef SPAN_RUN_OBJECT_ALLOWANCE_BYTES = 1024LL
 
-fn order_bytes{c:nat}(buffer: !BufN(c)):<> MemBytes =
-    mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), SPAN_ALLOCATION_ALLOWANCE_BYTES)
-
 fn array_bytes{e:int}(count: Sz, element: size_t(e)):<> MemBytes =
     mem_bytes_add(mem_bytes_array(count, element), SPAN_ALLOCATION_ALLOWANCE_BYTES)
 
@@ -63,7 +60,7 @@ in
                 native_text_analysis_memory_bytes(analysis),
                 array_bytes(ni, sizeof<NativeTextItem>)
             ),
-            mem_bytes_add(array_bytes(n, sizeof<FontSpanPart>), order_bytes(order))
+            mem_bytes_add(array_bytes(n, sizeof<FontSpanPart>), array_bytes(n, sizeof<int>))
         ),
         mem_bytes_add(
             mem_bytes_add(array_bytes(nr, sizeof<FontSpanSlot>), runs_bytes(nr, runs, 0, 0LL)),

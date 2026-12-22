@@ -167,15 +167,15 @@ fun parts_dump{l:addr}{n,k:nat | k <= n} .<n-k>. (
         parts_dump(pf | p, n, parts, k + 1)
     end
 
-fun order_dump{n,c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
-    order: !BufN(c),
+fun order_dump{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
+    order: !arrayptr(natLt(n), n),
     n: int(n),
     i: int(i)
 ): void =
     if i = n then
         print_newline()
     else let
-        val () = print!(" ", bufn_get32(order, i))
+        val () = print!(" ", arrayptr_get_at<natLt(n)>(order, i2sz(i)))
     in
         order_dump(order, n, i + 1)
     end

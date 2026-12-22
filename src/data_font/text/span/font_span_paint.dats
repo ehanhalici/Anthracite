@@ -100,8 +100,6 @@ typedef Painter = @{
 implement font_span_fold$step<FontRunStatus,Font,Rend,Painter> (f, r, e, runs, row, p, status) =
     part(f, r, runs, row, p, e.paint, e.x, e.y, e.c)
 
-implement font_span_fold$bad<FontRunStatus> (status) = FontRunGraph()
-
 implement font_span_fold$live<FontRunStatus> (status) =
     case+ status of
     | FontRunReady() => FontSpanGo()

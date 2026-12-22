@@ -68,5 +68,5 @@ implement font_span_dispose(layout) = let
     val () = font_span_runs_dispose(runs)
     and () = mem_array_free(rows, i2sz(n))
 in
-    bufn_free(order)
+    mem_array_free(order, i2sz(n))
 end
