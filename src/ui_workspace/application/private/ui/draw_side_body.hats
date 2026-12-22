@@ -249,7 +249,7 @@ fun report_tab_jump(j: TabJump): void =
 
 fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
     if ige(jline, 0) then let
-        val () = report_tab_jump(tabs_jump_span(ts, act, jline, jcol, jlen, now))
+        val () = report_tab_jump(tabs_jump_span(ts, tab_ix(act), jline, jcol, jlen, now))
     in
         ts
     end else
@@ -517,7 +517,7 @@ fun draw_editor_panes(
                 s.active
         ) else
             ~1
-    val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), c_idx)
+    val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), tab_ix(c_idx))
     val @(st_l, st_r) = tab_strips_settle(s, w, mid, total)
     val ts2 = choose_tabrow(f, r, ts, s, st_l, st_r)
     val ts3 = draw_editor_left_pane(f, r, s, ts2, ox, half, h)

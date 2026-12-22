@@ -125,8 +125,12 @@ in
     right + left + inside + partial + none + past
 end
 
-fun memo(sc: TabScroll, tab: int, count: int, avail: int): TabStripMemo =
-    @{scroll = sc, tab = tab, count = count, avail = avail}
+fun memo(
+    sc: TabScroll,
+    tab: [k:int | ~1 <= k] int(k),
+    count: intGte(0),
+    avail: TabAvail
+): TabStripMemo = @{scroll = sc, tab = tab, count = count, avail = avail}
 
 (* The memo brings the shown tab into view when it, the count or the width changes, and leaves a
    wheel's scroll alone while none does. *)

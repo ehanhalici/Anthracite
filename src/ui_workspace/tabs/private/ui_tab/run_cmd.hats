@@ -112,7 +112,7 @@ fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (
         end
 
 implement tabs_sync_cursor_focus(ts, focused, active_idx) =
-    tabs_sync_cursor_focus_m(ts, focused, tab_ix(active_idx))
+    tabs_sync_cursor_focus_m(ts, focused, active_idx)
 
 datatype TabTextField =
       TabFieldPath
@@ -135,15 +135,12 @@ fun tabs_get_buf_m{n,i:nat} .<n>. (
         ) else
             tabs_get_buf_m(rest, idx - 1, field, dst)
 
-(* A negative idx names no tab: dst is cleared. *)
-fn tabs_get_buf(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _):<1> void = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        tabs_get_buf_m(ts, i, field, dst)
+(* ~1 names no tab: dst is cleared. *)
+fn tabs_get_buf(ts: !Tabs, idx: TabIx, field: TabTextField, dst: &Buf >> _):<1> void =
+    if idx >= 0 then
+        tabs_get_buf_m(ts, idx, field, dst)
     else
         buffer_clear(dst)
-end
 
 implement tabs_get_path(ts, idx, dst) = tabs_get_buf(ts, idx, TabFieldPath(), dst)
 
@@ -211,8 +208,8 @@ in
     ts
 end
 
-fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int):<1> Buf =
-    if ieq(idx, 0) andalso ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
+fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf):<1> Buf =
+    if ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
         var nb = buffer_make_for(buf_len(vault), buf_len(title), 8)
         val () = child_path(vault, title, nb)
         val need_md = not(ends(nb, ".md"))
@@ -222,9 +219,6 @@ fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int):<1> Buf =
         nb
     end else
         path
-
-fn resolve_one_path(path: Buf, title: !Buf, vault: !Buf):<1> Buf =
-    resolve_save_path(path, title, vault, 0)
 
 (* The flush of one tab (see tabs_flush_plan): an untitled tab without text has nothing to
    keep, so no flush creates a file for it (Ctrl+S names the active one first). *)
@@ -257,7 +251,7 @@ fn flush_cell{nD1,tD1:nat}(
     if untitled_blank(path, doc) then
         TabSaveNothing(false)
     else let
-        val () = path := resolve_one_path(path, title, vault)
+        val () = path := resolve_save_path(path, title, vault)
     in
         case+ scope of
         | FlushAll() => save_plan_cell(doc, path)
@@ -285,14 +279,11 @@ fun flush_plan_at{n,i:nat} .<n>. (
             r
         end
 
-fn flush_scope_plan(ts: !Tabs, idx: int, vault: !Buf, scope: FlushScope):<1> TabSave = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        flush_plan_at(ts, i, vault, scope)
+fn flush_scope_plan(ts: !Tabs, idx: TabIx, vault: !Buf, scope: FlushScope):<1> TabSave =
+    if idx >= 0 then
+        flush_plan_at(ts, idx, vault, scope)
     else
         TabSaveNothing(false)
-end
 
 implement tabs_flush_plan(ts, idx, vault, all) =
     case+ all of
@@ -317,7 +308,7 @@ fn flush_scoped_cell{nD1,tD1:nat}(
             else
                 TabSaveNothing(false)
 
-fn flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState):<1> TabSave = let
+fn flush_scope_checked(ts: !Tabs, idx: TabIx, scope: FlushScope, s: NoteState):<1> TabSave = let
     implement tab_get$work<TabSave> (doc, path, title, scroll) =
         flush_scoped_cell(doc, path, scope, s)
 
@@ -349,11 +340,11 @@ fun tabs_copy_impl{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), dst: &Buf >> _)
         else
             tabs_copy_impl(rest, idx - 1, dst)
 
-implement tabs_copy(ts, idx, dst) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then tabs_copy_impl(ts, i, dst) else ()
-end
+implement tabs_copy(ts, idx, dst) =
+    if idx >= 0 then
+        tabs_copy_impl(ts, idx, dst)
+    else
+        ()
 
 (* Var olan ama okunamayan dosya acilmaz: bos belge kaydedilip dosya ezilmesin. *)
 fn open_loaded(ts: Tabs, doc: Doc, path: Buf):<1> TabsPut = let

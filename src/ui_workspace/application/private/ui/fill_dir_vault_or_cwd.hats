@@ -25,7 +25,7 @@ fun fill_dir(
 
 fun copy_if(ts: !Tabs, idx: int, clip: &Buf >> _, go: Toggle): void =
     if is_on(go) then
-        tabs_copy(ts, idx, clip)
+        tabs_copy(ts, tab_ix(idx), clip)
     else
         buffer_preserve(clip)
 

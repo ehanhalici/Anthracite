@@ -134,7 +134,7 @@ fun push_replaced_step(
     target: int,
     old_p: !Buf,
     old_sc: DocY,
-    old_c: int,
+    old_c: Nat,
     new_p: !Buf
 ): void = let
     val nlen = buf_len(new_p)
@@ -144,7 +144,7 @@ in
     if changed then let
         val hl = app_take_tab_hists(s)
     in
-        app_put_tab_hists(s, tab_hist_push(hl, target, old_p, old_sc, old_c, new_p, 0LL, 0))
+        app_put_tab_hists(s, tab_hist_push(hl, tab_ix(target), old_p, old_sc, old_c, new_p, 0LL, 0))
     end else
         ()
 end
@@ -156,7 +156,7 @@ fun push_replaced_history{k:int | ~1 <= k}(
     target: int(k),
     old_p: !Buf,
     old_sc: DocY,
-    old_c: int
+    old_c: Nat
 ): void =
     if target >= 0 then let
         var new_p = buf_make(256)
@@ -183,7 +183,7 @@ fun capture_old_preview{k:int | ~1 <= k}(
     target: int(k),
     old_p: &Buf >> Buf,
     old_sc: &DocY >> _,
-    old_c: &int >> _
+    old_c: &Nat >> _
 ): void =
     if target >= 0 then let
         val () = app_sync_tab_hists(s, ts)
@@ -224,7 +224,7 @@ fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path:
     val target = (if t < n then t else ~1): [k:int | ~1 <= k] int(k)
     var old_p: Buf = buf_make(256)
     var old_sc: DocY = 0LL;
-    var old_c: int = 0
+    var old_c: Nat = 0
     val () = capture_old_preview(s, ts, target, old_p, old_sc, old_c)
     val res = app_open_note_at(pf | s.notice, ts, target, path)
     val res_len = tabs_len(res)

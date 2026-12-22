@@ -251,10 +251,10 @@ fun select_double_click_word(s: &App_record >> _, ts: Tabs, idx: int, cur_pos: i
             s.last_click_pos
         else
             cur_pos
-    val ts1 = tabs_select_word_at(ts, idx, target_pos)
+    val ts1 = tabs_select_word_at(ts, tab_ix(idx), tab_ix(target_pos))
     val ts2 = (
-        if ieq(tabs_caret(ts1, idx), tabs_anchor(ts1, idx)) then
-            tabs_select_word_at(ts1, idx, cur_pos)
+        if ieq(tabs_caret(ts1, tab_ix(idx)), tabs_anchor(ts1, tab_ix(idx))) then
+            tabs_select_word_at(ts1, tab_ix(idx), tab_ix(cur_pos))
         else
             ts1
     ): Tabs
@@ -275,7 +275,7 @@ fun apply_editor_double_click(
     y: DragPos
 ): Tabs = let
     val now = s.now
-    val cur_pos = tabs_caret(ts, idx)
+    val cur_pos = tabs_caret(ts, tab_ix(idx))
     val is_dbl =
         ieq(idx, s.last_click_tab)
             andalso click_is_double(
@@ -350,7 +350,7 @@ fun begin_editor_body_click(
     val () = s.editor_focused := On
     val () = s.cursor_pane := pane
 in
-    tabs_sync_cursor_focus(ts, true, idx2)
+    tabs_sync_cursor_focus(ts, true, tab_ix(idx2))
 end
 
 (* A left press (it opens, ticks or selects) or a right one (the menu) on the page itself. *)

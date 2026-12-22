@@ -21,7 +21,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "foundation/arith.sats"
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a tab
-   number is parsed once (tab_ix) and every walk counts it down; a length counted up is in
+   number is parsed by its caller (tab_ix) and every walk counts it down; a length counted up is in
    ui_tab_count.dats, where the list has no static bound. *)
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"

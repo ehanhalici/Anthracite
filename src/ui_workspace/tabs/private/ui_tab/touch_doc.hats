@@ -147,19 +147,16 @@ fun tabs_replace_at{n,i:nat | i < n} .<n>. (
         end
 
 (* Past the end (or before the start) the document is appended. *)
-implement tabs_replace(ts, idx, doc, path, title) = let
-    val i = tab_ix(idx)
-in
-    if i < 0 then
+implement tabs_replace(ts, idx, doc, path, title) =
+    if idx < 0 then
         tabs_add(ts, doc, path, title)
-    else if i < tabs_len(ts) then let
+    else if idx < tabs_len(ts) then let
         var cells = ts
-        val () = tabs_replace_at(cells, i, doc, path, title)
+        val () = tabs_replace_at(cells, idx, doc, path, title)
     in
         TabsPutDone(cells)
     end else
         tabs_add(ts, doc, path, title)
-end
 
 macdef PAGE_STEP_LINES = 15
 macdef INDENT_TEXT = "  "
@@ -191,7 +188,7 @@ fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> voi
     | ~StrlenTooLong() => ()
 
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
-fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int):<1> bool =
+fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: TabIx, v: natLt(256)):<1> bool =
     case+ text_ix(doc_text_len(d), p) of
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)

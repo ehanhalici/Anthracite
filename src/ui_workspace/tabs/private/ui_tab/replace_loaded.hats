@@ -1,4 +1,4 @@
-fn replace_loaded(ts: Tabs, idx: int, doc: Doc, path: Buf):<1> TabsPut = let
+fn replace_loaded(ts: Tabs, idx: TabIx, doc: Doc, path: Buf):<1> TabsPut = let
     var title = buf_make(REPLACE_LOADED_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
 in
@@ -6,7 +6,7 @@ in
 end
 
 (* A tab opened at idx replaces tab idx when there is one, else it is appended. *)
-fn open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf):<1> TabsPut =
+fn open_doc_at(ts: Tabs, idx: TabIx, doc: Doc, path: Buf):<1> TabsPut =
     if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
         replace_loaded(ts, idx, doc, path)
     else
@@ -104,21 +104,19 @@ implement tabs_move(ts, from_i, to_i) =
         ts
     else let
         val n = tabs_len(ts)
-        val f = tab_ix(from_i)
-        val t = tab_ix(to_i)
     in
-        if f < 0 then
+        if from_i < 0 then
             ts
-        else if t < 0 then
+        else if to_i < 0 then
             ts
-        else if f >= n then
+        else if from_i >= n then
             ts
-        else if t >= n then
+        else if to_i >= n then
             ts
         else let
             var cells = ts
-            val one = tabs_detach_at(cells, f)
-            val () = tabs_insert_at(cells, t, one)
+            val one = tabs_detach_at(cells, from_i)
+            val () = tabs_insert_at(cells, to_i, one)
         in
             cells
         end
@@ -166,16 +164,15 @@ fun tabs_clone_at{n,i:nat | i < n; n < TABS_MAX} .<n>. (
 
 (* No copy past the end; none past TABS_MAX either (reported). *)
 implement tabs_clone_tab(ts, idx) = let
-    val i = tab_ix(idx)
     val n = tabs_len(ts)
 in
-    if i < 0 then
+    if idx < 0 then
         TabsPutDone(ts)
-    else if i >= n then
+    else if idx >= n then
         TabsPutDone(ts)
     else if n < TABS_MAX then let
         var cells = ts
-        val () = tabs_clone_at(cells, i)
+        val () = tabs_clone_at(cells, idx)
     in
         TabsPutDone(cells)
     end else
@@ -183,28 +180,19 @@ in
 end
 
 implement tabs_toggle(ts, idx, ni) = let
-    implement tab_at$work<>(doc, path, title, scroll) =
-        if ige(ni, 0) then doc_toggle(doc, ni) else ()
+    implement tab_at$work<>(doc, path, title, scroll) = doc_toggle(doc, ni)
 in
     tabs_at<>(ts, idx)
 end
 
 implement tabs_toggle_deep(ts, idx, ni) = let
-    implement tab_at$work<>(doc, path, title, scroll) =
-        if ige(ni, 0) then
-            doc_toggle_deep(doc, ni)
-        else
-            ()
+    implement tab_at$work<>(doc, path, title, scroll) = doc_toggle_deep(doc, ni)
 in
     tabs_at<>(ts, idx)
 end
 
 implement tabs_toggle_task(ts, idx, ni) = let
-    implement tab_at$work<>(doc, path, title, scroll) =
-        if ige(ni, 0) then
-            doc_toggle_task(doc, ni)
-        else
-            ()
+    implement tab_at$work<>(doc, path, title, scroll) = doc_toggle_task(doc, ni)
 in
     tabs_at<>(ts, idx)
 end

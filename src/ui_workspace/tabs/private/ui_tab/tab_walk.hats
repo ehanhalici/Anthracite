@@ -30,14 +30,11 @@ fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)):<1> a 
             r
         end
 
-fn{a:vt@ype} tabs_get(ts: !Tabs, idx: int):<1> a = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        tabs_get_walk<a>(ts, i)
+fn{a:vt@ype} tabs_get(ts: !Tabs, idx: TabIx):<1> a =
+    if idx >= 0 then
+        tabs_get_walk<a>(ts, idx)
     else
         tab_get$none<a>()
-end
 
 extern fun{} tab_at$work(
     doc: &Doc >> Doc,
@@ -46,7 +43,7 @@ extern fun{} tab_at$work(
     scroll: &DocY >> _
 ): void
 
-fn{} tabs_at(ts: Tabs, idx: int):<1> Tabs = let
+fn{} tabs_at(ts: Tabs, idx: TabIx):<1> Tabs = let
     implement tab_get$work<void> (doc, path, title, scroll) =
         tab_at$work<>(doc, path, title, scroll)
 

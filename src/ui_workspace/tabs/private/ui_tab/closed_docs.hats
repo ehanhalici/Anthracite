@@ -65,7 +65,7 @@ fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
     left: int(n),
     kept: &ClosedDocs >> _,
     count: int(c),
-    max_count: int,
+    max_count: Nat,
     room: intGte(0)
 ):<1> void =
     if left = 0 then
@@ -166,15 +166,11 @@ fn closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(Fi
             )
         end
 
-(* A negative byte limit keeps nothing. *)
-implement closed_docs_trim(kept, count, bytes) = let
-    val limit = tab_ix(bytes)
-in
-    if limit >= 0 then
-        closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, count, limit)
+implement closed_docs_trim(kept, count, bytes) =
+    if bytes >= 0 then
+        closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, count, bytes)
     else
         closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, 0)
-end
 
 fn stamp_of(a: Option_vt(Answer(nk_stamp))):<1> Option_vt(FileStamp) =
     case+ a of
@@ -255,19 +251,16 @@ implement tabs_drop_kept_saved(ts, i, saved, kept, stamp) =
         in
             ts
         end
-    | On() => let
-            val k = tab_ix(i)
+    | On() =>
+        if i >= 0 then let
+            var cells = ts
+            val () = drop_kept_at(cells, i, kept, stamp_of(stamp))
         in
-            if k >= 0 then let
-                var cells = ts
-                val () = drop_kept_at(cells, k, kept, stamp_of(stamp))
-            in
-                cells
-            end else let
-                val () = stamp_drop(stamp_of(stamp))
-            in
-                ts
-            end
+            cells
+        end else let
+            val () = stamp_drop(stamp_of(stamp))
+        in
+            ts
         end
 
 implement tabs_open_kept_stamped(ts, path, kept, a) =

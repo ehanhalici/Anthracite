@@ -82,9 +82,9 @@ datatype TabStep =
    into view again (a tab activated, opened or closed, a resize). *)
 typedef TabStripMemo = @{
     scroll = TabScroll,
-    tab = int,
-    count = int,
-    avail = int
+    tab = [k:int | ~1 <= k] int(k),
+    count = intGte(0),
+    avail = [a:nat | a <= TAB_AVAIL_MAX] int(a)
 }
 
 fun tab_scroll_none():<> TabScroll

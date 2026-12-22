@@ -150,7 +150,7 @@ fun begin_doc_scroll_drag_tabs(
 ): Tabs = let
     val idx = doc_pane_tab_idx(s, pane)
     val track = doc_scroll_track(s, pane, h)
-    val p = scrollbar_press(track, tabs_get_scroll(ts, idx), y)
+    val p = scrollbar_press(track, tabs_get_scroll(ts, tab_ix(idx)), y)
     val () = s.focus := toggle_of(ieq(pane, 1))
     val () = s.drag := DragDocScroll
     val () = s.scroll_drag_pane := pane
@@ -158,7 +158,7 @@ fun begin_doc_scroll_drag_tabs(
 in
     case+ p.hit of
     | ScrollOnThumb() => ts
-    | ScrollOffThumb() => tabs_set_scroll(ts, idx, scrollbar_drag(track, y, p.grab))
+    | ScrollOffThumb() => tabs_set_scroll(ts, tab_ix(idx), scrollbar_drag(track, y, p.grab))
 end
 
 fun motion_doc_scroll(s: &App_record >> _, y: int): void = let
@@ -167,7 +167,7 @@ fun motion_doc_scroll(s: &App_record >> _, y: int): void = let
     val nsc = scrollbar_drag(doc_scroll_track(s, pane, s.last_h), y, s.scroll_drag_grab_y)
     val ts = s.tabs;
     val () = s.tabs := TNil()
-    val ts2 = tabs_set_scroll(ts, idx, nsc)
+    val ts2 = tabs_set_scroll(ts, tab_ix(idx), nsc)
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
@@ -233,7 +233,7 @@ fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: int, y: int): vo
     val () = s.scroll_drag_pane := pane
     val () = s.pan_start_y := y
 in
-    s.pan_start_scroll := tabs_get_scroll(ts, idx)
+    s.pan_start_scroll := tabs_get_scroll(ts, tab_ix(idx))
 end
 
 fun motion_editor_pan(s: &App_record >> _, y: int): void = let
@@ -256,7 +256,7 @@ fun motion_editor_pan(s: &App_record >> _, y: int): void = let
     ): DocYD
     val ts = s.tabs;
     val () = s.tabs := TNil()
-    val ts2 = tabs_set_scroll(ts, idx, nsc)
+    val ts2 = tabs_set_scroll(ts, tab_ix(idx), nsc)
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
@@ -457,7 +457,7 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     in
         if over then let
             var tbuf = buf_make(128)
-            val () = tabs_get_title(s.tabs, ti, tbuf)
+            val () = tabs_get_title(s.tabs, tab_ix(ti), tbuf)
             val () = draw_tab_tooltip_buf(f, r, w, s.tb_h, bx, tbuf)
         in
             buf_free(tbuf)

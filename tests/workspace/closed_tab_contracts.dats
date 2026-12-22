@@ -84,7 +84,7 @@ in
 end
 
 (* Whether the write took effect; a failed write is reported (doc_save), as the shell does. *)
-fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool =
+fun tabs_save_done(ts: !Tabs, idx: TabIx, a: Answer(nk_write)): bool =
     if effect_took(answer_written(a)) then
         true
     else if ilt(idx, 0) orelse ige(idx, tabs_len(ts)) then
@@ -98,7 +98,7 @@ fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool =
         false
     end
 
-fun save_run(pf: !Ingress | ts: !Tabs, i: int, step: TabSave): @(bool, bool) =
+fun save_run(pf: !Ingress | ts: !Tabs, i: TabIx, step: TabSave): @(bool, bool) =
     case+ step of
     | ~TabSaveNothing(image) => @(true, image)
     | ~TabSaveWrite(n) => @(tabs_save_done(ts, i, ingress_answer(pf | n)), false)
@@ -113,7 +113,7 @@ fun save_run(pf: !Ingress | ts: !Tabs, i: int, step: TabSave): @(bool, bool) =
                 end
         )
 
-fun tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs = let
+fun tabs_drop_kept(pf: !Ingress | ts: Tabs, i: TabIx, kept: &ClosedDocs >> _): Tabs = let
     val @(saved, image) = save_run(pf | ts, i, tabs_save_plan(ts, i))
     val stamp = (
         case+ tabs_keep_plan(ts, i, saved, image, kept) of
@@ -179,7 +179,7 @@ in
 end
 
 (* A tab list of one untitled note holding text, its caret at c. *)
-fun note_tabs(text: string, c: int): Tabs = let
+fun note_tabs(text: string, c: Nat): Tabs = let
     var b = buf_make(0)
     val () = buffer_append_string(b, text)
     val n = buf_len(b)
@@ -193,7 +193,7 @@ end
 (* tabs_set_line_prefix on text with the caret at c: the new text and the new caret. *)
 fun prefix_is{p:nat | p <= LINE_PREFIX_MAX}(
     text: string,
-    c: int,
+    c: Nat,
     pre: string(p),
     wanted: string,
     wanted_caret: int
@@ -285,7 +285,12 @@ in
 end
 
 (* The entries left after a trim of a store that holds the note at path . *)
-fun trim_left(pf: !Ingress | path: !Buf, kept: &ClosedDocs >> _, count: int, bytes: int): int = let
+fun trim_left(
+    pf: !Ingress | path: !Buf,
+    kept: &ClosedDocs >> _,
+    count: Nat,
+    bytes: TabIx
+): int = let
     val _ = cycle(pf | path, kept)
     val () = closed_docs_trim(kept, count, bytes)
 in
@@ -309,10 +314,10 @@ implement main0() = let
     val @(loads3, id3, len3) = cycle(pf | path, kept)
     val reloaded = ieq(loads3, 1) andalso igt(len3, len2)
     val charge = len3 * 16
-    val fits = trim_left(pf | path, kept, 1, charge)
-    val over = trim_left(pf | path, kept, 1, charge - 1)
+    val fits = trim_left(pf | path, kept, 1, tab_ix(charge))
+    val over = trim_left(pf | path, kept, 1, tab_ix(charge - 1))
     val negative = trim_left(pf | path, kept, 1, ~1)
-    val none = trim_left(pf | path, kept, 0, charge)
+    val none = trim_left(pf | path, kept, 0, tab_ix(charge))
     val trimmed = ieq(fits, 1) andalso ieq(over, 0) andalso ieq(negative, 0) andalso ieq(none, 0)
     val prefixes = line_prefixes_ok()
     val jumps = jumps_ok()

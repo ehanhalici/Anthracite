@@ -39,14 +39,14 @@ datatype ToggleDepth =
 fun toggle_go(ts: Tabs, idx: int, ni: int, depth: ToggleDepth, go: Toggle): Tabs =
     if is_on(go) then (
         case+ depth of
-        | ToggleDeep() => tabs_toggle_deep(ts, idx, ni)
-        | ToggleShallow() => tabs_toggle(ts, idx, ni)
+        | ToggleDeep() => tabs_toggle_deep(ts, tab_ix(idx), tab_ix(ni))
+        | ToggleShallow() => tabs_toggle(ts, tab_ix(idx), tab_ix(ni))
     ) else
         ts
 
 fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
     if is_on(go) then let
-        val ts2 = tabs_toggle_task(ts, idx, ni)
+        val ts2 = tabs_toggle_task(ts, tab_ix(idx), tab_ix(ni))
         val () = app_tabs_sync(pf | ts2, idx)
     in
         ts2

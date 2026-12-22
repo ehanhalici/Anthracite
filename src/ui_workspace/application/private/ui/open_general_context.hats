@@ -462,7 +462,7 @@ end
 fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int): void = let
     val ts = s.tabs
     val () = s.tabs := TNil()
-    val ts2 = tabs_move(ts, from_i, to_i)
+    val ts2 = tabs_move(ts, tab_ix(from_i), tab_ix(to_i))
     val ph = s.tabs
     val () = s.tabs := ts2
     val () = tabs_free(ph)

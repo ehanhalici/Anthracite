@@ -23,19 +23,19 @@ end
 fun app_drop_tab_hist(s: &App_record >> _, idx: int): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_drop(hl, idx))
+    app_put_tab_hists(s, tab_hist_drop(hl, tab_ix(idx)))
 end
 
 fun app_move_tab_hist(s: &App_record >> _, from_i: int, to_i: int): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_move(hl, from_i, to_i))
+    app_put_tab_hists(s, tab_hist_move(hl, tab_ix(from_i), tab_ix(to_i)))
 end
 
 fun app_clone_tab_hist(s: &App_record >> _, idx: int): void = let
     val hl = app_take_tab_hists(s)
 in
-    app_put_tab_hists(s, tab_hist_clone(hl, idx))
+    app_put_tab_hists(s, tab_hist_clone(hl, tab_ix(idx)))
 end
 
 fun app_rename_tab_hists(s: &App_record >> _, old_p: !Buf, new_p: !Buf): void = let
@@ -346,8 +346,8 @@ fun draw_pane_nav_buttons(
     val fx = nav_btn_x_fwd(ox, s.hdr_h)
     val by = arith_add(s.tb_h, 3)
     val bh = arith_sub(s.hdr_h, 6)
-    val can_b = tab_hist_can_back(s.tab_hists, tab_idx)
-    val can_f = tab_hist_can_forward(s.tab_hists, tab_idx)
+    val can_b = tab_hist_can_back(s.tab_hists, tab_ix(tab_idx))
+    val can_f = tab_hist_can_forward(s.tab_hists, tab_ix(tab_idx))
     val hb = in_rect(s.hoverx, s.hovery, bx, by, bw, bh)
     val hf = in_rect(s.hoverx, s.hovery, fx, by, bw, bh)
     val cb =
@@ -464,7 +464,7 @@ fun draw_pane_header(
     val () = draw_pane_split_button(r, s, ox, pw)
     var pbuf = buf_make(256)
     var rel = buf_make(256)
-    val () = tabs_get_path(ts, tab_idx, pbuf)
+    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
     val () = pane_rel_path(s.vault, pbuf, rel)
     val () = draw_crumb_rel(f, r, s, ox, pw, rel)
     val () = buf_free(pbuf)
@@ -719,14 +719,14 @@ in
     if igt(plen, 0) then
         base_name_no_md(pbuf, tbuf)
     else (
-        tabs_get_title(ts, tab_idx, tbuf);
+        tabs_get_title(ts, tab_ix(tab_idx), tbuf);
         strip_md_ext(tbuf)
     )
 end
 
 fun resolve_doc_header_name(ts: !Tabs, tab_idx: int, tbuf: &Buf >> Buf): void = let
     var pbuf = buf_make(256)
-    val () = tabs_get_path(ts, tab_idx, pbuf)
+    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
     val () = resolve_doc_name_step(ts, tab_idx, pbuf, tbuf)
 in
     buf_free(pbuf)
@@ -970,20 +970,20 @@ fun run_nav_step(
     dir: int,
     cp: !Buf,
     csc: DocY,
-    cc: int,
+    cc: Nat,
     np: &Buf >> Buf,
     nsc: &DocY >> _,
-    nc: &int >> _
+    nc: &Nat >> _
 ): bool = let
     val hl = app_take_tab_hists(s)
 in
     if ilt(dir, 0) then let
-        val @(hl2, ok) = tab_hist_back(hl, idx, cp, csc, cc, np, nsc, nc)
+        val @(hl2, ok) = tab_hist_back(hl, tab_ix(idx), cp, csc, cc, np, nsc, nc)
         val () = app_put_tab_hists(s, hl2)
     in
         ok
     end else let
-        val @(hl2, ok) = tab_hist_forward(hl, idx, cp, csc, cc, np, nsc, nc)
+        val @(hl2, ok) = tab_hist_forward(hl, tab_ix(idx), cp, csc, cc, np, nsc, nc)
         val () = app_put_tab_hists(s, hl2)
     in
         ok
@@ -998,13 +998,13 @@ fun nav_open(
     idx: int,
     np: Buf,
     nsc: DocY,
-    nc: int
+    nc: Nat
 ): Tabs =
     if igt(buf_len(np), 0) then let
         val ts2 = app_open_note_at(pf | notice, ts, idx, np)
-        val ts3 = tabs_set_scroll(ts2, idx, nsc)
+        val ts3 = tabs_set_scroll(ts2, tab_ix(idx), nsc)
     in
-        tabs_set_caret(ts3, idx, nc)
+        tabs_set_caret(ts3, tab_ix(idx), nc)
     end else
         (buf_free(np); ts)
 
@@ -1016,11 +1016,11 @@ fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: 
             s.active
     var cp = buf_make(256)
     var np = buf_make(256)
-    val () = tabs_get_path(ts, idx, cp)
-    val csc = tabs_get_scroll(ts, idx)
-    val cc = tabs_caret(ts, idx)
+    val () = tabs_get_path(ts, tab_ix(idx), cp)
+    val csc = tabs_get_scroll(ts, tab_ix(idx))
+    val cc = tabs_caret(ts, tab_ix(idx))
     var nsc: DocY = 0LL
-    var nc: int = 0
+    var nc: Nat = 0
     val ok = run_nav_step(s, idx, dir, cp, csc, cc, np, nsc, nc)
     val () = buf_free(cp)
 in
@@ -1086,7 +1086,7 @@ fun handle_crumb_click(
 ): void = let
     var pbuf = buf_make(256)
     var rel = buf_make(256)
-    val () = tabs_get_path(ts, tab_idx, pbuf)
+    val () = tabs_get_path(ts, tab_ix(tab_idx), pbuf)
     var rel_file = buf_make(256)
     val () = pane_rel_path(s.vault, pbuf, rel)
     val () = pane_rel_file(s.vault, pbuf, rel_file)

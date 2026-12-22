@@ -64,7 +64,7 @@ fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tab
     case+ strlen_of(left) of
     | ~StrlenFits(l) => (
             case+ strlen_of(right) of
-            | ~StrlenFits(n) => md_synced(pf | tabs_wrap(ts, idx, left, l, right, n), idx)
+            | ~StrlenFits(n) => md_synced(pf | tabs_wrap(ts, tab_ix(idx), left, l, right, n), idx)
             | ~StrlenTooLong() => ts
         )
     | ~StrlenTooLong() => ts
@@ -73,12 +73,12 @@ fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     pf: !Ingress | ts: Tabs,
     idx: int,
     marker: string(n)
-): Tabs = md_synced(pf | tabs_set_line_prefix(ts, idx, marker), idx)
+): Tabs = md_synced(pf | tabs_set_line_prefix(ts, tab_ix(idx), marker), idx)
 
 (* A text too long to be a size (os/cstr.sats) inserts nothing. *)
 fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
     case+ strlen_of(s) of
-    | ~StrlenFits(n) => tabs_ins(ts, idx, c_str_ptr(s), n)
+    | ~StrlenFits(n) => tabs_ins(ts, tab_ix(idx), c_str_ptr(s), n)
     | ~StrlenTooLong() => ts
 
 fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs =
@@ -122,7 +122,7 @@ fun exec_cut(
 ): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val () = fx.own_selection := On
-    val ts2 = tabs_cmd(ts, idx, CMD_CUT)
+    val ts2 = tabs_cmd(ts, tab_ix(idx), CMD_CUT)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
@@ -156,7 +156,7 @@ fun exec_clip_action(
     | ClipCopy() => exec_copy(s, fx, ts, idx)
     | ClipPaste() => (s.paste_plain := Off; s.paste := On; fx.request_paste := On; ts)
     | ClipPastePlain() => (s.paste_plain := On; s.paste := On; fx.request_paste := On; ts)
-    | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
+    | ClipSelectAll() => tabs_cmd(ts, tab_ix(idx), CMD_SELECT_ALL)
     | ClipImgCopy() =>
         (clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On); fx.own_selection := On; ts)
     | ClipImgReveal() => (s.side := SideFiles; ts)

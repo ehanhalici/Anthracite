@@ -82,7 +82,7 @@ fun scroll_document(s: &App_record >> _, delta: int): void = let
     val ts = s.tabs
     val () = s.tabs := TNil()
     val ph = s.tabs
-    val () = s.tabs := tabs_scroll(ts, idx, delta, lim)
+    val () = s.tabs := tabs_scroll(ts, tab_ix(idx), delta, lim)
 in
     tabs_free(ph)
 end
@@ -188,7 +188,7 @@ fun on_sel_paste{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void =
     val ts = s.tabs
     val () = s.tabs := TNil()
     val ph = s.tabs
-    val ts2 = tabs_ins_bytes(ts, idx, b)
+    val ts2 = tabs_ins_bytes(ts, tab_ix(idx), b)
     val () = app_tabs_sync(pf | ts2, idx)
     val () = s.tabs := ts2
     val () = tabs_free(ph)
@@ -272,7 +272,7 @@ fun app_note_text(s: &App_record, out: &Buf >> Buf): void = let
         else
             s.active
     var path = buf_make(16)
-    val () = tabs_get_path(s.tabs, idx, path)
+    val () = tabs_get_path(s.tabs, tab_ix(idx), path)
     val () = note_text_at(s.tabs, path, out)
 in
     buf_free(path)

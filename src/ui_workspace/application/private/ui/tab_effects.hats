@@ -30,7 +30,7 @@ fun app_tabs_open_note(ts: Tabs, idx: int, path: Buf, r: NoteRead): Tabs = let
         )
     val dd = doc
 in
-    app_tabs_put(tabs_open_loaded(ts, idx, path, dd, load))
+    app_tabs_put(tabs_open_loaded(ts, tab_ix(idx), path, dd, load))
 end
 
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
@@ -54,7 +54,7 @@ fun app_tab_open_run{s:nat} .<s>. (
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
                 ts,
-                idx,
+                tab_ix(idx),
                 path,
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
@@ -399,8 +399,8 @@ fun app_tab_save_run(
             val a = ingress_answer(pf | n)
             val next = (
                 case+ run of
-                | RunFlush() => tabs_flush_checked(ts, idx, all, a)
-                | RunSave() => tabs_save_checked(ts, idx, a)
+                | RunFlush() => tabs_flush_checked(ts, tab_ix(idx), all, a)
+                | RunSave() => tabs_save_checked(ts, tab_ix(idx), a)
             ): TabSave
         in
             case+ next of
@@ -421,7 +421,7 @@ fun app_tab_save_run(
 
 (* The physical save of tab idx (the note written, its unsaved copy removed). *)
 fun app_tab_save(pf: !Ingress | ts: !Tabs, idx: int): TabSaved =
-    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, idx), Off, RunSave)
+    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, tab_ix(idx)), Off, RunSave)
 
 fun note_edited_at{k,i:nat} .<k>. (
     pf: !Ingress | ts: !TabList(k),
@@ -831,12 +831,12 @@ end
 fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs = let
     val r = app_tab_save(pf | ts, i)
     val stamp = (
-        case+ tabs_keep_plan(ts, i, r.saved, r.image, kept) of
+        case+ tabs_keep_plan(ts, tab_ix(i), r.saved, r.image, kept) of
         | ~None_vt() => None_vt()
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
 in
-    tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp)
+    tabs_drop_kept_saved(ts, tab_ix(i), toggle_of(r.saved), kept, stamp)
 end
 
 fun app_tabs_flush_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (

@@ -1244,7 +1244,7 @@ fun history_back_check(hl0: TabHistList, err: &Nat >> _): TabHistList = let
     val p3 = make_path_buf("/v/dir/c.md");
     var out = buf_make(64)
     var osc: DocY = 0LL;
-    var oc = 0: int
+    var oc: Nat = 0
     val @(hl1, ok) = tab_hist_back(hl0, 0, p3, 45LL, 11, out, osc, oc)
     val out_ok = ieq(c_strcmp(buffer_c_string(out), "/v/dir/b.md"), 0)
     val good = ok andalso out_ok andalso osc = 30LL andalso ieq(oc, 9)
@@ -1267,7 +1267,7 @@ fun history_walk_on{n:nat} .<n>. (
     hl: TabHistList,
     p: !Buf,
     q: !Buf,
-    i: int,
+    i: Nat,
     n: int(n)
 ): TabHistList =
     if n = 0 then
@@ -1283,7 +1283,7 @@ fun history_walk_on{n:nat} .<n>. (
 fun history_walk_back{n:nat} .<n>. (
     hl: TabHistList,
     p: !Buf,
-    at: int,
+    at: Nat,
     steps: int,
     n: int(n)
 ): @(TabHistList, int, int) =
@@ -1292,12 +1292,12 @@ fun history_walk_back{n:nat} .<n>. (
     else let
         var out = buf_make(64)
         var osc: DocY = 0LL;
-        var oc = 0: int
+        var oc: Nat = 0
         val @(hl1, ok) = tab_hist_back(hl, 0, p, place_scroll(at), at, out, osc, oc)
         val () = buf_free(out)
     in
         if ok then
-            history_walk_back(hl1, p, docpx_offset(osc, 0LL), steps + 1, n - 1)
+            history_walk_back(hl1, p, max(0, docpx_offset(osc, 0LL)), steps + 1, n - 1)
         else
             @(hl1, steps, at)
     end
@@ -1435,7 +1435,7 @@ fun full_tabs{k:nat | k <= TABS_MAX} .<TABS_MAX-k>. (k: int(k), ts: TabList(k)):
     else
         ts
 
-fun tab_path_is(ts: !Tabs, idx: int, want: string): bool = let
+fun tab_path_is(ts: !Tabs, idx: TabIx, want: string): bool = let
     var path = buf_make(0)
     val () = tabs_get_path(ts, idx, path)
     val same = ieq(c_strcmp(buffer_c_string(path), want), 0)

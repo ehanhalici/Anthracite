@@ -17,7 +17,7 @@ fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Bu
 fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
         var tbuf = buf_make(64)
-        val () = tabs_get_title(s.tabs, s.dragi, tbuf)
+        val () = tabs_get_title(s.tabs, tab_ix(s.dragi), tbuf)
         val () = draw_tab_drag_buf(f, r, w, s.hoverx, s.hovery, tbuf)
     in
         buf_free(tbuf)

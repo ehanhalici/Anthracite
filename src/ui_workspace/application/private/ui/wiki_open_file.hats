@@ -1,6 +1,6 @@
 fun tabs_idx_path_eq(ts: !Tabs, idx: int, target: !Buf): bool = let
     var cp = buf_make(256)
-    val () = tabs_get_path(ts, idx, cp)
+    val () = tabs_get_path(ts, tab_ix(idx), cp)
     val same = ieq(c_strcmp(buffer_c_string(cp), buffer_c_string(target)), 0)
     val () = buf_free(cp)
 in
@@ -12,11 +12,12 @@ fun app_push_tab_hist(s: &App_record >> _, ts: !Tabs, target: int, next_path: !B
 in
     if not(tabs_idx_path_eq(ts, target, next_path)) then let
         var cp = buf_make(256)
-        val () = tabs_get_path(ts, target, cp)
-        val csc = tabs_get_scroll(ts, target)
-        val cc = tabs_caret(ts, target)
+        val () = tabs_get_path(ts, tab_ix(target), cp)
+        val csc = tabs_get_scroll(ts, tab_ix(target))
+        val cc = tabs_caret(ts, tab_ix(target))
         val hl = app_take_tab_hists(s)
-        val () = app_put_tab_hists(s, tab_hist_push(hl, target, cp, csc, cc, next_path, 0LL, 0))
+        val () =
+            app_put_tab_hists(s, tab_hist_push(hl, tab_ix(target), cp, csc, cc, next_path, 0LL, 0))
     in
         buf_free(cp)
     end else
@@ -291,7 +292,7 @@ fun key_effects_own(fx: &KeyEffects >> _): void = fx.own_selection := On
 fun key_effects_paste(fx: &KeyEffects >> _): void = fx.request_paste := On
 
 fun apply_key_copy(ts: Tabs, idx: int, clip: &Buf >> _, fx: &KeyEffects >> _): Tabs = let
-    val () = tabs_copy(ts, idx, clip)
+    val () = tabs_copy(ts, tab_ix(idx), clip)
     val () = key_effects_own(fx)
 in
     ts
@@ -304,7 +305,7 @@ fun apply_key_cut(
     fx: &KeyEffects >> _
 ): Tabs = let
     val ts1 = apply_key_copy(ts, idx, clip, fx)
-    val ts2 = tabs_cmd(ts1, idx, CMD_DELETE_SELECTION)
+    val ts2 = tabs_cmd(ts1, tab_ix(idx), CMD_DELETE_SELECTION)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
@@ -327,14 +328,14 @@ end
 
 fun apply_key_newline(pf: !Ingress | ts: Tabs, idx: int, scratch: &Buf >> _): Tabs = let
     val () = put_newline_byte(scratch)
-    val ts2 = tabs_ins_buf(ts, idx, scratch, 1)
+    val ts2 = tabs_ins_buf(ts, tab_ix(idx), scratch, 1)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
 end
 
 fun apply_key_command(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd): Tabs = let
-    val ts2 = tabs_cmd(ts, idx, cmd)
+    val ts2 = tabs_cmd(ts, tab_ix(idx), cmd)
     val () =
         if is_modifying_cmd(cmd) then
             app_tabs_sync(pf | ts2, idx)
@@ -373,7 +374,7 @@ fun apply_key_indent(pf: !Ingress | ts: Tabs, idx: int, run: RunPrefs): Tabs = l
     var spaces: Buf = buf_make(8)
     val () = put_spaces(run.indent, spaces)
     val n = buf_len(spaces)
-    val ts2 = tabs_ins_buf(ts, idx, spaces, n)
+    val ts2 = tabs_ins_buf(ts, tab_ix(idx), spaces, n)
     val () = buf_free(spaces)
     val () = app_tabs_sync(pf | ts2, idx)
 in
@@ -396,7 +397,7 @@ fun apply_key(
     else if is_cmd(cmd, CMD_INDENT) then
         apply_key_indent(pf | ts, idx, run)
     else if is_page_cmd(cmd) then
-        tabs_page(ts, idx, cmd, run.page_lines)
+        tabs_page(ts, tab_ix(idx), cmd, run.page_lines)
     else if is_cmd(cmd, CMD_COPY) then
         apply_key_copy(ts, idx, clip, fx)
     else if is_cmd(cmd, CMD_CUT) then
@@ -406,7 +407,7 @@ fun apply_key(
     else if is_cmd(cmd, CMD_NEWLINE) then
         apply_key_newline(pf | ts, idx, scratch)
     else if is_cmd(cmd, CMD_ESCAPE) then
-        tabs_cmd(ts, idx, CMD_COLLAPSE_SELECTION)
+        tabs_cmd(ts, tab_ix(idx), CMD_COLLAPSE_SELECTION)
     else if not(is_cmd(cmd, CMD_NONE)) then
         apply_key_command(pf | ts, idx, cmd)
     else
@@ -431,7 +432,7 @@ fun key_dispatch{n:nat}(
         | On() => ts
         | Off() =>
             if igt(bufn_len(text), 0) then let
-                val ts2 = tabs_ins_bytes(ts, idx, text)
+                val ts2 = tabs_ins_bytes(ts, tab_ix(idx), text)
                 val () = app_tabs_sync(pf | ts2, idx)
             in
                 ts2

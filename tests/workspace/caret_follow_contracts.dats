@@ -367,7 +367,7 @@ fun bottom_fit{k:nat} .<k>. (
     left: int(k)
 ): Tabs = let
     val offset = line_offset(ts, line, column)
-    val drawn = frame(f, r, tabs_set_caret(ts, 0, offset), e)
+    val drawn = frame(f, r, tabs_set_caret(ts, 0, tab_ix(offset)), e)
     val p = probe(f, drawn, e)
 in
     if left = 0 then
@@ -389,7 +389,7 @@ in
     else let
         val offset = line_offset(ts1, line, column)
     in
-        frame(f, r, tabs_set_caret(ts1, 0, offset), e)
+        frame(f, r, tabs_set_caret(ts1, 0, tab_ix(offset)), e)
     end
 end
 
@@ -574,7 +574,7 @@ fun edit_matrix(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat =
 (* ---- Rows: wrapped paragraph, heading pad, image ---- *)
 (* The caret at `offset` and the view's top at document y `top`. *)
 fun view_on_row(f: !Font, r: !Rend, ts: Tabs, e: &Env, offset: int, top: int): Tabs = let
-    val placed = tabs_set_caret(ts, 0, offset)
+    val placed = tabs_set_caret(ts, 0, tab_ix(offset))
     val drawn = frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(top)), e)
 in
     drawn
@@ -1040,7 +1040,7 @@ end
 
 fun folded_runs(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, fold_line: int): Nat = let
     val node = fold_node(ts, fold_line)
-    val () = ts := frame(f, r, tabs_toggle(ts, 0, node), e)
+    val () = ts := frame(f, r, tabs_toggle(ts, 0, tab_ix(node)), e)
     val hidden = folded(ts, fold_line)
     val () =
         if hidden then
