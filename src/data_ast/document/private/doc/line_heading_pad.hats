@@ -11,32 +11,39 @@ in
     edit_note(d, lines0, nodes0, hidden0)
 end
 
-(* Insert the n bytes of src at the gap: the text grows by n. *)
+(* Insert the n bytes of src at the gap: the text grows by n and its folds are the given ones. *)
 fun gap_put{nn,tt:nat}{k:nat | k <= SZ_MAX}(
     d: &DocOf(nn, tt) >> DocOf(nn, tt + k),
     src: !Buf,
-    n: int(k)
+    n: int(k),
+    folds: FoldColumn(tt + k)
 ):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = gap_insert(s.gap, src, n)
+            val () = fold_column_free(s.folds)
+            val () = s.folds := folds
         in
             fold@(d)
         end
 
 implement doc_selection(d) = text_span(d_caret(d), d_anchor(d))
 
-(* Drop the bytes [a, e) of a text of length tt; the caret and the anchor go to a. *)
+(* Drop the bytes [a, e) of a text of length tt; the caret and the anchor go to a, the folds are the
+   given ones. *)
 fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(
     d: &DocOf(nn, tt) >> DocOf(nn, tt - (e - a)),
     a: int(a),
-    e: int(e)
+    e: int(e),
+    folds: FoldColumn(tt - (e - a))
 ):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = s.caret := a
             val () = s.anchor := a
             val () = gap_remove(s.gap, a, e)
+            val () = fold_column_free(s.folds)
+            val () = s.folds := folds
         in
             fold@(d)
         end
@@ -47,8 +54,8 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     b: int(b)
 ):<1> void = let
     prval () = doc_bounds(d)
-    val () = folds_apply_edit(d, a, arith_sub(b, a), 0)
-    val () = cut_span(d, a, b)
+    val folds = folds_cut(d, a, arith_sub(b, a))
+    val () = cut_span(d, a, b, folds)
     val () = d_bump_ver(d)
 in
     reparse_cut(d, a, arith_sub(b, a))
@@ -190,31 +197,18 @@ in
     b
 end
 
-(* The words of a fold table in a buffer of their own; an empty table keeps nothing. *)
-fun folds_packed{c:nat}(folds: !BufN(c)):<1> KeptFolds = let
-    val m = bufn_len(folds)
-in
-    if m > 0 then let
-        val table = bufn_make(m)
-        val () = bufn_copy(table, 0, folds, 0, m)
-        val () = bufn_set_len(table, m)
-    in
-        Some_vt(buf_index_close(table))
-    end else
-        None_vt()
-end
-
 (* The folds of the text as it stands. *)
-fun folds_kept_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> KeptFolds =
+fun folds_kept_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> KeptFolds = let
+    prval () = doc_bounds(d)
+in
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val kept = folds_packed(s.folds)
-            val () = buf_unindex_var(s.folds)
+            val kept = fold_column_copy(s.folds)
         in
             fold@(d);
             kept
         end
+end
 
 fn get_last_op{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> EditOp =
     case+ d of

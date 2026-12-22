@@ -1,5 +1,3 @@
-fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = d_folds_clear(d)
-
 fn d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int(tD1) =
     case+ d of
     | @DOC(s) => let

@@ -1,43 +1,48 @@
 implement fold_has(d, off) =
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val m = bufn_len(s.folds)
-            val r = folds_has_at(s.folds, m, 0, off)
-            val () = buf_unindex_var(s.folds)
+            val held = fold_column_has(s.folds, off)
         in
             fold@(d);
-            r
+            held
         end
 
-(* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
-   is len/4; the table is grown to hold it (no-op when it already does) and the
-   store is proven. *)
-fun fold_put{c,k:nat | 4 * k <= SZ_MAX}(
-    folds: &BufN(c) >> BufN(c2),
-    k: int(k),
-    off: DocPos
-):<1> #[c2:nat] void = let
-    val () = bufn_reserve(folds, 4 * k + 4)
-in
-    bufn_set32(folds, k, off)
-end
-
-(* A fold the table does not hold yet. *)
-fun fold_push{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void =
+fun fold_push{nD1,tD1:nat}{p:nat | p <= tD1}(d: !DocOf(nD1, tD1), place: int(p)):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val [k:int] k = bufn_len(s.folds)
-            val () = fold_put(s.folds, k / 4, off)
-            val () = bufn_reserve(s.folds, k + 4)
-            val () = bufn_set_len(s.folds, k + 4)
-            val () = buf_unindex_var(s.folds)
+            val () = fold_column_push(s.folds, place)
         in
             fold@(d)
         end
 
-implement fold_add(d, off) = if fold_has(d, off) then () else fold_push(d, off)
+(* The offset of a line becomes a place of the text here: one past the text is no line of it, so it
+   is reported and nothing is folded. *)
+implement fold_add(d, off) =
+    if off > doc_text_len(d) then
+        stored_rejected("past_text", "fold_offset", off)
+    else if fold_has(d, off) then
+        ()
+    else
+        fold_push(d, off)
+
+implement fold_del(d, off) =
+    case+ d of
+    | @DOC(s) => let
+            val () = fold_column_drop(s.folds, off)
+        in
+            fold@(d)
+        end
+
+(* The folds leave the document: an edit moves them and puts them back with the new text. *)
+fun folds_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> FoldColumn(tD1) =
+    case+ d of
+    | @DOC(s) => let
+            val folds = s.folds
+            val () = s.folds := FoldsNone()
+        in
+            fold@(d);
+            folds
+        end
 
 (* The regions leave the document (doc_put_regions brings them back): an empty table stays. *)
 fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> FoldTable =
@@ -122,22 +127,4 @@ implement doc_region_count(d) =
         in
             fold@(d);
             n
-        end
-
-fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
-    case+ d of
-    | @DOC(s) => let
-            val () = buf_clear(s.folds)
-        in
-            fold@(d)
-        end
-
-implement fold_del(d, off) =
-    case+ d of
-    | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val () = folds_del_open(s.folds, off)
-            val () = buf_unindex_var(s.folds)
-        in
-            fold@(d)
         end

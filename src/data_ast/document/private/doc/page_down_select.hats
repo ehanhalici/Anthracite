@@ -29,28 +29,40 @@ in
     if room > 256 then room else 256
 end
 
-(* An empty text with room for n bytes (and the gap that follows it); the caret and the anchor
-   are at its start. *)
-fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz):<1> void =
+(* The n bytes of src as the whole text, with room for the gap that follows them, and its folds; the
+   caret and the anchor are at its start. *)
+fun text_replace{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+    d: &DocOf(nn, tt) >> DocOf(nn, k),
+    src: !Buf,
+    n: int(k),
+    folds: FoldColumn(k)
+):<1> void =
     case+ d of
     | @DOC(s) => let
-            val w = gap_want(want)
+            val w = gap_want(n)
             val old = s.gap
             val () = gap_free(old)
             val () = s.gap := gap_make(w)
+            val () = gap_insert(s.gap, src, n)
+            val () = fold_column_free(s.folds)
+            val () = s.folds := folds
             val () = s.caret := 0
             val () = s.anchor := 0
         in
             fold@(d)
         end
 
-(* The whole text replaced; the folds and the foldability are left to the caller. *)
-fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
-    val () = doc_gap_reset(d, n)
+(* The whole text and its folds replaced; the foldability is left to the caller. *)
+fun replace_all_raw{k:nat | k <= SZ_MAX}(
+    d: &Doc >> Doc,
+    src: !Buf,
+    n: int(k),
+    folds: FoldColumn(k)
+):<1> void = let
+    val () = text_replace(d, src, n, folds)
     val () = d_lines_reset(d)
     val () = doc_clear_nodes(d)
     val () = doc_visual_put(d, None_vt())
-    val () = gap_put(d, src, n)
     val () = d_bump_ver(d)
     val () = rebuild_lines(d)
 in
@@ -83,8 +95,7 @@ fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)):<1> void =
 fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val () = put_uhist(d, HNil())
     val () = put_rhist(d, HNil())
-    val () = fold_clear(d)
-    val () = replace_all_raw(d, src, n)
+    val () = replace_all_raw(d, src, n, FoldsNone())
     val () = fold_apply(d)
     val () = fold_closed_callouts_all(d)
 in
@@ -126,11 +137,18 @@ fun same_at_end{n,t,c,m:nat | m <= c; m <= SZ_MAX}{k,e:nat | k <= e; e <= t; e <
             k
     end
 
-(* What turns the text into a snapshot: del bytes at `at` give way to ins bytes. *)
-typedef SnapshotEdit = [a,x,y:nat | a + x <= DOC_TEXT_MAX; a + y <= DOC_TEXT_MAX] @{
+(* What turns the text of t bytes into a snapshot of `length` bytes: del bytes at `at` give way to
+   ins bytes, the rest is alike. *)
+typedef SnapshotEdit(t:int) = [a,x,y,m:nat |
+    a + x <= t;
+    a + y <= m;
+    m <= DOC_TEXT_MAX;
+    t - x == m - y
+] @{
     at = int(a),
     del = int(x),
-    ins = int(y)
+    ins = int(y),
+    length = int(m)
 }
 
 (* An undo or a redo is one edit too: the bytes between the common start and the common end of the
@@ -140,7 +158,7 @@ fun snapshot_edit_in{n,t,c:nat}(
     d: !DocOf(n, t),
     snap: !BufN(c),
     snap_c: DocPos
-):<1> SnapshotEdit = let
+):<1> SnapshotEdit(t) = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val m = bufn_len(snap)
@@ -150,10 +168,15 @@ fun snapshot_edit_in{n,t,c:nat}(
     val tail = same_at_end(d, snap, t, m, 0, arith_sub(room, before_caret))
     val at = same_until(d, snap, before_caret, arith_sub(room, tail))
 in
-    @{at = at, del = arith_sub(arith_sub(t, tail), at), ins = arith_sub(arith_sub(m, tail), at)}
+    @{
+        at = at,
+        del = arith_sub(arith_sub(t, tail), at),
+        ins = arith_sub(arith_sub(m, tail), at),
+        length = m
+    }
 end
 
-fun snapshot_edit{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> SnapshotEdit = let
+fun snapshot_edit{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> SnapshotEdit(t) = let
     val () = buf_index_borrow(snap)
     val edit = snapshot_edit_in(d, snap, snap_c)
     val () = buf_unindex_borrow(snap)
@@ -164,15 +187,11 @@ end
 (* The fold of a line that began inside the undone bytes and whose rest is now a line of its own
    (two lines pasted in front of a heading): the rest is unchanged text, so its fold moves with
    it. *)
-datatype RestFold =
-    | RestFolded
-    | RestNotFolded
-
 fun rest_fold{nD1,tD1:nat}{a,x:nat | a + x <= DOC_TEXT_MAX}(
     d: !DocOf(nD1, tD1),
     at: int(a),
     del: int(x)
-):<1> RestFold = let
+):<1> LineFold = let
     val stop = arith_add(at, del)
     val start = line_start_at(d, stop)
 in
@@ -182,15 +201,10 @@ in
         andalso line_start_at(d, at) = at
         andalso line_outlives_cut(d, stop, 0)
     then
-        RestFolded()
+        LineFolded()
     else
-        RestNotFolded()
+        LineNotFolded()
 end
-
-fun rest_fold_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rest: RestFold, at: DocPos):<1> void =
-    case+ rest of
-    | RestFolded() => fold_add(d, line_start_at(d, at))
-    | RestNotFolded() => ()
 
 (* A line that begins at an edge of an undone edit: the same line before and after it, whose fold
    is the user's present choice, or one that comes back with the snapshot. *)
@@ -234,74 +248,81 @@ in
         true
 end
 
-(* The words of the snapshot's table from i on: the folds of the returned lines are added. *)
-fun folds_return_from{nD1,tD1:nat}{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
+(* The folds of the snapshot from i on: those of the returned lines are added. *)
+fun folds_return_from{nD1,tD1:nat}{n,i:nat | i <= n} .<n-i>. (
     d: !DocOf(nD1, tD1),
-    table: !BufN(c),
-    m: int(m),
+    kept: !FoldColumnOf(DOC_TEXT_MAX, n),
     i: int(i),
     back: Returned
 ):<1> void =
-    if 4 * i + 4 <= m then let
-        val off = stored_size("kept_fold", bufn_get32(table, i))
+    if i < fold_column_count(kept) then let
+        val off = fold_column_at(kept, i)
         val () =
             if line_returned(back, off) then
                 fold_add(d, off)
             else
                 ()
     in
-        folds_return_from(d, table, m, i + 1, back)
+        folds_return_from(d, kept, i + 1, back)
     end else
         ()
 
-fun folds_return{nD1,tD1:nat}(d: !DocOf(nD1, tD1), table: !Buf, back: Returned):<1> void = let
-    val () = buf_index_borrow(table)
-    val () = folds_return_from(d, table, bufn_len(table), 0, back)
-in
-    buf_unindex_borrow(table)
-end
+(* The folds of the text without the undone bytes; where none are undone they stay as they are. *)
+fun folds_undone{nD1,tD1:nat}{a,x:nat | a + x <= tD1; tD1 <= DOC_TEXT_MAX}(
+    d: !DocOf(nD1, tD1),
+    at: int(a),
+    del: int(x)
+):<1> FoldColumn(tD1 - x) =
+    if del > 0 then
+        folds_cut(d, at, del)
+    else
+        folds_take(d)
 
 (* The snapshot becomes the text and the folds follow: the cut half of the edit is asked of the old
    text, the inserted half of the new one, and the returned lines bring their own. *)
-fun replace_all_followed(
-    d: &Doc >> Doc,
+fun replace_all_followed{nn,tt:nat}(
+    d: &DocOf(nn, tt) >> Doc,
     snap: !Buf,
     snap_c: DocPos,
     kept: !KeptFolds
 ):<1> void = let
+    prval () = doc_bounds(d)
     val edit = snapshot_edit(d, snap, snap_c)
     val rest = rest_fold(d, edit.at, edit.del)
     val finish = finish_line(d, arith_add(edit.at, edit.del))
     val outlives_cut = line_outlives_cut(d, edit.at, edit.del)
-    val () = folds_apply_edit(d, edit.at, edit.del, 0)
-    val () = replace_all_raw(d, snap, buf_len(snap))
-    val () = folds_apply_edit(d, edit.at, 0, edit.ins)
-    val () = rest_fold_put(d, rest, arith_add(edit.at, edit.ins))
+    var folds = folds_undone(d, edit.at, edit.del)
+    val moved = folds_insert(folds, edit.at, edit.ins)
+    val () = replace_all_raw(d, snap, edit.length, folds)
+    val stop = arith_add(edit.at, edit.ins)
+    val () = line_fold_put(d, moved, stop)
+    val () = line_fold_put(d, rest, stop)
+    val outlives_put = line_outlives_cut(d, edit.at, edit.ins)
     val start =
-        if outlives_cut andalso line_outlives_cut(d, edit.at, edit.ins) then
+        if outlives_cut andalso outlives_put then
             EdgeLineStayed()
         else
             EdgeLineReturned()
 in
-    case+ kept of
-    | Some_vt(table) =>
-        folds_return(d, table, @{at = edit.at, ins = edit.ins, start = start, finish = finish})
-    | None_vt() => ()
+    folds_return_from(d, kept, 0, @{at = edit.at, ins = edit.ins, start = start, finish = finish})
 end
 
 (* Without a fold in the text or in the snapshot there is nothing to follow. *)
-fun restore_text(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos, kept: !KeptFolds):<1> void =
-    case+ kept of
-    | Some_vt(_) => replace_all_followed(d, snap, snap_c, kept)
-    | None_vt() =>
-        if fold_count(d) > 0 then
-            replace_all_followed(d, snap, snap_c, kept)
-        else
-            replace_all_raw(d, snap, buf_len(snap))
+fun restore_text(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos, kept: !KeptFolds):<1> void = let
+    val folded = fold_column_count(kept) > 0 orelse fold_count(d) > 0
+in
+    if folded then
+        replace_all_followed(d, snap, snap_c, kept)
+    else let
+        val [k:int] n = buf_len(snap)
+    in
+        replace_all_raw(d, snap, n, FoldsNone{k}())
+    end
+end
 
 fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos, kept: KeptFolds):<1> void = let
     val () = restore_text(d, snap_b, snap_c, kept)
-    val () = kept_folds_free(kept)
+    val () = fold_column_free(kept)
     val () = fold_apply(d)
     val () = doc_set_caret_move(d, snap_c)
 in

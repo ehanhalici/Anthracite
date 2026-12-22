@@ -2,17 +2,12 @@
    there. *)
 fn counter_next(c: DocCounter):<> DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
 
-fun kept_folds_free(kept: KeptFolds):<1> void =
-    case+ kept of
-    | ~None_vt() => ()
-    | ~Some_vt(table) => buf_free(table)
-
 fun hist_free_n{n:nat} .<n>. (h: HistN(n)):<1> void =
     case+ h of
     | ~HNil() => ()
     | ~HCons(b, _, kept, rest) => let
             val () = buf_free(b)
-            val () = kept_folds_free(kept)
+            val () = fold_column_free(kept)
         in
             hist_free_n(rest)
         end
@@ -115,7 +110,7 @@ datavtype Doc_(int,int) =
         (* the visual rows were current at the last layout of the current version, so its node
            heights were stamped from the line table *)
         edit_visual = bool,
-        folds = Buf,
+        folds = FoldColumn(t),
         flash_line = LineMark,
         flash_start = Nat,
         flash_end = Nat,
@@ -184,7 +179,7 @@ implement doc_open() =
         edit_last = 0,
         edit_whole = false,
         edit_visual = false,
-        folds = buf_make(64 * 4),
+        folds = FoldsNone(),
         flash_line = ~1,
         flash_start = 0,
         flash_end = 0,
@@ -289,7 +284,7 @@ implement doc_free(d) = let
     val () = buf_free(s.lines)
     val () = layout_dispose(s.lay)
     val () = nodes_free(s.nodes)
-    val () = buf_free(s.folds)
+    val () = fold_column_free(s.folds)
     val () = fold_table_free(s.regions)
     val () = buf_free(s.hidden)
     val () = buf_free(s.base)
@@ -339,69 +334,8 @@ fun d_fold_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
 implement fold_count(d) =
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.folds)
-            val [l:int] l = bufn_len(s.folds)
-            val () = buf_unindex_var(s.folds)
+            val n = fold_column_count(s.folds)
         in
             fold@(d);
-            l / 4
+            n
         end
-
-(* The fold table: one word per folded offset, the count is the logical length
-   divided by 4. Every walk runs over the table opened as a BufN: the logical
-   length m is at most the capacity (an index fact of bufn_len), a word i is
-   read or written only under 4*i + 4 <= m, and the metric is the bytes left
-   (m - 4*i), so no index is checked and nothing can fail. *)
-fun folds_has_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
-    b: !BufN(c),
-    m: int(m),
-    i: int(i),
-    off: DocPos
-):<1> bool =
-    if 4 * i + 4 <= m then (
-        if bufn_get32(b, i) = off then
-            true
-        else
-            folds_has_at(b, m, i + 1, off)
-    ) else
-        false
-
-(* The index of the first word equal to off, or ~1. *)
-fun folds_find_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
-    b: !BufN(c),
-    m: int(m),
-    i: int(i),
-    off: DocPos
-):<1> [r:int | r >= ~1; r < 0 || 4 * r + 4 <= m] int(r) =
-    if 4 * i + 4 <= m then (
-        if bufn_get32(b, i) = off then
-            i
-        else
-            folds_find_at(b, m, i + 1, off)
-    ) else
-        ~1
-
-(* Close the gap left by word j: every later word moves down by one. *)
-fun folds_shift_down{c,m,j:nat | m <= c; m <= SZ_MAX; 4 * j + 4 <= m} .<m-4*j>. (
-    b: !BufN(c),
-    m: int(m),
-    j: int(j)
-):<!wrt> void =
-    if 4 * j + 8 <= m then let
-        val () = bufn_set32(b, j, bufn_get32(b, j + 1))
-    in
-        folds_shift_down(b, m, j + 1)
-    end else
-        ()
-
-fun folds_del_open{c:nat}(b: !BufN(c), off: DocPos):<1> void = let
-    val m = bufn_len(b)
-    val r = folds_find_at(b, m, 0, off)
-in
-    if r >= 0 then let
-        val () = folds_shift_down(b, m, r)
-    in
-        bufn_set_len(b, m - 4)
-    end else
-        ()
-end

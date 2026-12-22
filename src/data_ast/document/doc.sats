@@ -564,6 +564,8 @@ fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1>
 fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPos
 (* Unfolds every collapsed fold whose body holds the byte offset off. *)
 fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
+(* The byte offsets of the folded lines. One past the text is reported by fold_add and folds
+   nothing. *)
 fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> bool
 fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: DocPos):<1> void
@@ -575,14 +577,6 @@ fun doc_is_line_hidden{nD1,tD1:nat}(
 ):<1> [h:nat | h <= 1] int(h)
 (* The number of fold regions of the document. *)
 fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Sz
-(* The folds after one step of an edit at `at`: a cut, asked for while its bytes are still in the
-   text and the line table, or an insertion, asked for once both hold its bytes. *)
-fun folds_apply_edit{nD1,tD1:nat}{a,x,y:nat | a + x + y <= DOC_TEXT_MAX; x == 0 || y == 0}(
-    d: !DocOf(nD1, tD1),
-    at: int(a),
-    del_bytes: int(x),
-    ins_bytes: int(y)
-):<1> void
 (* The parsed span in bytes (0 before a parse). *)
 fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> Sz
 fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz):<!ntm,!wrt> void

@@ -314,7 +314,8 @@ fun selftest_check_edit_shift():<1> CheckPassed = let
             ()
     (* The target's line starts at byte 18, and at 28 after ten bytes before it. *)
     val has_before = fold_has(d, 18)
-    val () = folds_apply_edit(d, 0, 0, 10)
+    val () = doc_set_caret_move(d, 0)
+    val () = put_str(d, "0123456789")
     val has_after_shifted = fold_has(d, 28)
     val ok = (
         if not(has_before) then

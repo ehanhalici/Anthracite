@@ -41,13 +41,14 @@ staload _ = "foundation/mem_bytes.dats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"
+staload "data_ast/folding/fold_column.sats"
 
 #define DOC_OP_NONE 0
 #define DOC_OP_TYPING 1
 #define DOC_OP_BATCH 2
 
-(* The fold table of a snapshot, its words packed; None when no line was folded. *)
-vtypedef KeptFolds = Option_vt(Buf)
+(* The folds of a snapshot. *)
+vtypedef KeptFolds = FoldColumn(DOC_TEXT_MAX)
 
 (* HistN(n): a snapshot chain of exactly n entries, so every walk has the
    length as its termination metric (no fuel). Hist hides the length. An entry
@@ -71,9 +72,10 @@ vtypedef Hist = [n:nat] HistN(n)
 #include "data_ast/document/private/doc/node_append.hats"
 #include "data_ast/document/private/doc/find_line_owner_node.hats"
 #include "data_ast/document/private/doc/edit_damage.hats"
+#include "data_ast/document/private/doc/line_ends.hats"
+#include "data_ast/document/private/doc/folds_follow_edit.hats"
 #include "data_ast/document/private/doc/line_heading_pad.hats"
 #include "data_ast/document/private/doc/doc_insert_reparse.hats"
-#include "data_ast/document/private/doc/folds_follow_edit.hats"
 #include "data_ast/document/private/doc/doc_down_target.hats"
 #include "data_ast/document/private/doc/page_down_select.hats"
 #include "data_ast/document/private/doc/find_task_node_up.hats"
