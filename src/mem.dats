@@ -460,12 +460,6 @@ implement u_zero() = g0int2uint_int_uint(0)
 
 implement u_of(n) = g1int2uint_int_uint(n)
 
-implement anth_iand(a, n) = let
-    val word = g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0int2uint_int_uint(n)))
-in
-    int_of_llint(llint_of_any_int(word))
-end
-
 implement anth_bit(a, m) =
     if g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0int2uint_int_uint(m))) <> 0 then
         1
@@ -874,7 +868,7 @@ fn byte_is_in{l:addr}{n:nat}{m:nat | m <= n}{i:int}(
     cap: int(n),
     len: int(m),
     i: int(i),
-    c: int
+    c: ByteValue
 ):<> bool = let
     val k = i
 in
@@ -985,9 +979,8 @@ implement buf_range_eq(a, ao, b, bo, n) =
             end
 
 (* x and y are the same byte up to ASCII case: equal, or one is the other case of the letter x
-   (A..Z is 65..90, a..z is 97..122). Only the buffer byte x has a range, so the case offset is
-   taken from it. *)
-fn same_ascii_ci{x:nat | x < 256}(x: int(x), y: int):<> bool =
+   (A..Z is 65..90, a..z is 97..122). *)
+fn same_ascii_ci(x: ByteValue, y: ByteValue):<> bool =
     if x = y then
         true
     else if x >= 65 then (
@@ -1005,7 +998,7 @@ fn same_ascii_ci{x:nat | x < 256}(x: int(x), y: int):<> bool =
 (* How a string compares with the buffer bytes, given by each comparison as a local instance of
    this template: exactly, or ASCII letters without case. The loop is specialised per instance,
    so the choice costs nothing inside it. *)
-extern fun{} str$same{x:nat | x < 256}(x: int(x), y: int):<> bool
+extern fun{} str$same(x: ByteValue, y: ByteValue):<> bool
 
 (* The bytes of s from index j on match the buffer bytes from o on, up to the NUL of s, which
    must come at or before the length: s is read only up to its NUL, so no length is taken from C.
@@ -1018,7 +1011,7 @@ fun{} str_loop
     {j:nat | j <= o}
     .<m-o>.
 (A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)):<> bool = let
-    val y = c_str_byte(s, j)
+    val y = cstr_byte(s, j)
 in
     if y = 0 then
         true
@@ -1104,7 +1097,7 @@ fun cstr_len_loop{j:nat | j <= SZ_MAX} .<SZ_MAX-j>. (
     s: string,
     j: int(j)
 ):<> [n:nat | n <= SZ_MAX] int(n) =
-    if c_str_byte(s, j) = 0 then
+    if cstr_byte(s, j) = 0 then
         j
     else if j < SZ_MAX_VALUE then
         cstr_len_loop(s, j + 1)
@@ -1121,7 +1114,7 @@ fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
     k: int(k)
 ):<1> void =
     if k > 0 then let
-        val () = buf_push(b, c_str_byte(s, j))
+        val () = buf_push(b, cstr_byte(s, j))
     in
         push_str_loop(b, s, j + 1, k - 1)
     end else

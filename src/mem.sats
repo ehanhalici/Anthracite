@@ -60,7 +60,7 @@ fun bufn_len{n:nat}(b: !BufN(n)):<> [m:nat | m <= n; m <= SZ_MAX] int(m)
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)):<!wrt> void
 (* A byte is 0..255: the value is a static fact for the caller. *)
 fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)):<> ByteValue
-fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int):<!wrt> void
+fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: ByteValue):<!wrt> void
 (* The 32-bit word as stored (bytes written by bufn_set32 or by C): one load through mem_i32, whose
    C int is a 32-bit int (tools/lint/tcb.toml, c_int_is_32_bits), so the word is an I32 by its type.
    A word with the top bit set reads negative; what it means belongs to the caller. *)
@@ -170,7 +170,7 @@ fun buf_cstr(b: !Buf):<> string
 fun buf_ensure{k:int}(b: &Buf >> _, n: int(k)):<1> void
 fun buf_resize{k:int}(b: &Buf >> _, n: int(k)):<1> void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)):<1> void
-fun buf_push(b: &Buf >> _, v: int):<1> void
+fun buf_push(b: &Buf >> _, v: ByteValue):<1> void
 fun buf_zero(b: !Buf):<!wrt> void
 (* Every byte of the capacity to 0 and the length to 0 (buf_zero on the indexed owner): the capacity is
    the static n before and after. *)
@@ -190,8 +190,6 @@ fun mem_set_f32(p: ptr, n: int, i: int, v: float):<!wrt> void = "mac#anth_mem_se
 fun ptr_string(p: ptr):<> string = "mac#anth_ptr_string"
 fun u_zero():<> uint
 fun u_of{n:nat}(n: int(n)):<> uint
-(* Bitwise and of two words: a bit pattern, negative when both operands are. *)
-fun anth_iand(a: int, n: int):<> I32
 (* 1 when any bit of m is set in a, else 0. Flags and masks are naturals: a sentinel (~1, every bit
    set) is none. *)
 fun anth_bit{a,m:nat}(a: int(a), m: int(m)):<> [r:nat | r <= 1] int(r)
@@ -247,7 +245,7 @@ fun buf_rskip_either{f,t:int}(
 fun buf_peek{i:int}(b: !Buf, i: int(i)):<> [v:int | v >= ~1; v < 256] int(v)
 (* True iff 0 <= i < len and the byte at i is c (false outside the length: the
    byte does not exist, so it is not c). *)
-fun buf_byte_is{i:int}(b: !Buf, i: int(i), c: int):<> bool
+fun buf_byte_is{i:int}(b: !Buf, i: int(i), c: ByteValue):<> bool
 (* True iff both ranges [ao, ao+n) of a and [bo, bo+n) of b lie inside the
    lengths and hold the same bytes; false when either range does not fit. *)
 fun buf_range_eq{x,y,k:int}(a: !Buf, ao: int(x), b: !Buf, bo: int(y), n: int(k)):<> bool

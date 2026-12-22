@@ -24,8 +24,8 @@ dataprop ROWS_HELD(int,int) =
 (* A key, as the searched tables hold it: a code point, or a scalar's first and last row. *)
 typedef SortedKey = Nat
 
-(* The order of x against a row of one key (as its table stores it: some keep raw words). *)
-fn sorted_order_key(x: SortedKey, key: int):<> SortedOrder =
+(* The order of x against a row of one key. *)
+fn sorted_order_key(x: SortedKey, key: SortedKey):<> SortedOrder =
     if x < key then
         SortedBefore()
     else if x > key then

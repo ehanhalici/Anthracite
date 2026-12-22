@@ -66,7 +66,7 @@ datavtype WorkReport =
     (* Shaping a span: a part the face could not shape
        (reason code, detail, source start, source end, script code); the first scalar of a part no
        face covers, or none when the part starts past the text. *)
-    | ReportSpanShaping of ([k:pos | k <= 6] int(k), int, Nat, Nat, Nat)
+    | ReportSpanShaping of ([k:pos | k <= 6] int(k), Nat, Nat, Nat, Nat)
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
 
