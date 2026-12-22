@@ -93,7 +93,7 @@ fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)):<1> Prope
 fun property_value_of{kind:int}(map: !PropertyMap(kind), cp: UnicodeScalar):<1> PropertyValue(kind)
 (* The same for a number the caller cannot prove a scalar (a glyph record keeps a plain natural): 0,
    the value of an unlisted scalar, for a number outside the code space. *)
-fun property_value{kind:int}(map: !PropertyMap(kind), cp: int):<1> PropertyValue(kind)
+fun property_value{kind:int}(map: !PropertyMap(kind), cp: Nat):<1> PropertyValue(kind)
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
 fun property_dense_match{kind:int}(map: !PropertyMap(kind)):<1> bool
 fun property_dispose{kind:int}(map: PropertyMap(kind)):<1> void

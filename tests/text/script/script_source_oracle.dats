@@ -3,8 +3,9 @@
 staload "os/fs.sats"
 staload "os/cstr.sats"
 #include "support/test_text_scan.hats"
+#include "support/test_nat.hats"
 
-fun points{n:nat} .<n>. (left: int(n), s: !PropertyMap(7), cp: int, code: int, errors: Nat): Nat =
+fun points{n:nat} .<n>. (left: int(n), s: !PropertyMap(7), cp: Nat, code: int, errors: Nat): Nat =
     if left = 0 then
         errors
     else
@@ -29,7 +30,7 @@ fun row(
                 val k = airlock_int(size)
             in
                 if k >= 0 then
-                    points(k, s, r.first, code, c.errors)
+                    points(k, s, test_nat(r.first), code, c.errors)
                 else
                     c.errors + 1
             end): Nat

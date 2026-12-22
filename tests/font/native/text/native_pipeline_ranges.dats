@@ -18,7 +18,7 @@ fun nfc(n: !NormalizationData, text: !ScalarText): Nat =
             if ok then 0 else 1
         end
 
-fun invalid(n: !NormalizationData, text: !ScalarText, start: int, finish: int): Nat =
+fun invalid(n: !NormalizationData, text: !ScalarText, start: Nat, finish: Nat): Nat =
     case+ normalization_apply_range(n, text, start, finish, NFD()) of
     | ~CannotNormalize(e) => (
             case+ e.reason of
@@ -48,11 +48,7 @@ fun empty(n: !NormalizationData, text: !ScalarText): Nat =
 
 fun decoded(n: !NormalizationData, text: ScalarText): Nat = let
     val errors: Nat =
-        nfc(n, text)
-            + empty(n, text)
-            + invalid(n, text, ~1, 2)
-            + invalid(n, text, 3, 2)
-            + invalid(n, text, 0, 6)
+        nfc(n, text) + empty(n, text) + invalid(n, text, 3, 2) + invalid(n, text, 0, 6)
     val () = scalar_dispose(text)
 in
     errors

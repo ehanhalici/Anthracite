@@ -16,7 +16,7 @@ fun check{c,n:nat} .<n>. (
     left: int(n),
     mcm: !PropertyMap(9),
     values: !BufN(c),
-    cp: int,
+    cp: Nat,
     errors: Nat
 ): Nat =
     if left = 0 then

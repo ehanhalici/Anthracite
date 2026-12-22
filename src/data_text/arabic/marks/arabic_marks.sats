@@ -22,6 +22,6 @@ fun arabic_marks_apply_range(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText,
-    start: int,
-    finish: int
+    start: Nat,
+    finish: Nat
 ):<1> ArabicMarkResult

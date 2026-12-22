@@ -6,7 +6,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
-staload "airlock.sats"
 #include "foundation/sorted_search.hats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
@@ -304,16 +303,11 @@ in
         search{m}(firsts, lasts, values, cp, count)
 end
 
-implement property_value{kind}(map, cp) = let
-    val s = int_of_llint(llint_of_any_int(cp))
-in
-    if s < 0 then
-        unlisted(map)
-    else if s < UNICODE_SCALAR_LIMIT then
-        property_value_of(map, s)
+implement property_value{kind}(map, cp) =
+    if cp < UNICODE_SCALAR_LIMIT then
+        property_value_of(map, cp)
     else
         unlisted(map)
-end
 
 fun dense_match{kind:int}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
     map: !PropertyMap(kind),

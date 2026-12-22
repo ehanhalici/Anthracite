@@ -28,12 +28,15 @@ typedef CaretMotion = @{
 fun move_by(step: CaretStep):<> CaretMotion
 fun select_by(step: CaretStep):<> CaretMotion
 
+(* A byte of a text as its reader gives it: ~1 past the bytes a Buf holds (buf_peek). *)
+typedef TextByte = [v:int | ~1 <= v; v < 256] int(v)
+
 (* How a text of t bytes is read: the byte at a position, and the character boundary before and
    after one (the start / the end of the text stays); next is given the length, which a Buf does
    not carry in its type. *)
 typedef TextReader(src:vtype,t:int) = @{
     length = int(t),
-    byte = {p:nat | p < t}(!src, int(p)) -<fun1> int,
+    byte = {p:nat | p < t}(!src, int(p)) -<fun1> TextByte,
     back = {p:nat | p <= t}(!src, int(p)) -<fun1> [r:nat | r <= p; r == 0 || r < p] int(r),
     next = {p:nat | p <= t}(!src, int(t), int(p)) -<fun1> [r:nat |
         p <= r;
@@ -89,5 +92,5 @@ datatype CharClass =
     | ClassWord
     | ClassOther
 
-fun byte_class(b: int):<> CharClass
+fun byte_class(b: TextByte):<> CharClass
 fun is_class(a: CharClass, b: CharClass):<> bool

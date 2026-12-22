@@ -43,14 +43,14 @@ fun normalization_apply(
 fun normalization_apply_range(
     data: !NormalizationData,
     text: !ScalarText,
-    start: int,
-    finish: int,
+    start: Nat,
+    finish: Nat,
     form: NormalizationForm
 ):<1> NormalizationResult
 fun normalization_decompose_range(
     data: !NormalizationData,
     text: !ScalarText,
-    start: int,
-    finish: int,
+    start: Nat,
+    finish: Nat,
     scope: DecompositionScope
 ):<1> NormalizationExpansion

@@ -5,6 +5,6 @@ staload "data_text/grapheme/source_grapheme.sats"
 fun font_source_grapheme_query(
     f: !Font,
     b: !Buf,
-    length: int,
-    offset: int
+    length: Nat,
+    offset: Nat
 ):<1> Option_vt(SourceBoundaries)

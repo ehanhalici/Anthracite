@@ -7,7 +7,6 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "data_text/unicode/unicode_scalar.sats"
-staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
@@ -107,20 +106,10 @@ end
 implement normalization_decompose(data, text, scope) =
     decompose_counted(data, text, 0, scalar_count(text), scope)
 
-(* The module's one gate for a range handed in as plain ints: lifted once, then the comparisons
-   with 0 and the scalar count are the whole check (airlock_int states nothing). *)
-fn range_gate(x: int):<> [v:int] int(v) = airlock_int(x)
-
-implement normalization_decompose_range(data, text, start, finish, scope) = let
-    val s = range_gate(start)
-    val f = range_gate(finish)
-in
-    if s < 0 then
+implement normalization_decompose_range(data, text, start, finish, scope) =
+    if finish < start then
         ExpansionRejected(NormSource())
-    else if f < s then
-        ExpansionRejected(NormSource())
-    else if f > scalar_count(text) then
+    else if finish > scalar_count(text) then
         ExpansionRejected(NormSource())
     else
-        decompose_counted(data, text, s, f, scope)
-end
+        decompose_counted(data, text, start, finish, scope)

@@ -45,6 +45,8 @@ in
         doc_text_len(d)
 end
 
+macdef NOT_QUERIED = @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
+
 fn line_query{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
@@ -55,14 +57,20 @@ fn line_query{nD1,tD1:nat}(
     val start = doc_line_start(d, line)
     val stop = line_stop(d, line)
     val n = stop - start
+    val offset = at - start
     (* The line as the whole of scratch: the bytes doc_slice_buf took for [start, stop), an end
        past the text cut to it and a start past the end leaving it empty. *)
     val e = min(stop, doc_text_len(d))
     val () = doc_text_range(d, min(start, e), e, scratch)
 in
-    case+ font_source_grapheme_query(f, scratch, n, at - start) of
-    | ~None_vt() => @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
-    | ~Some_vt(b) => @(true, absolute(b, start))
+    if n < 0 then
+        NOT_QUERIED
+    else if offset < 0 then
+        NOT_QUERIED
+    else
+        case+ font_source_grapheme_query(f, scratch, n, offset) of
+        | ~None_vt() => NOT_QUERIED
+        | ~Some_vt(b) => @(true, absolute(b, start))
 end
 
 fn boundaries{nD1,tD1:nat}(

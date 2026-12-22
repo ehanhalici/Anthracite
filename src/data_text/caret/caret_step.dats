@@ -146,7 +146,7 @@ in
         | StepTextEnd() => read.length
 end
 
-fn is_arabic_lead(b: int):<> bool = b >= 216 andalso b <= 219
+fn is_arabic_lead(b: TextByte):<> bool = b >= 216 andalso b <= 219
 
 (* Whether the character at c, or one of the two bytes before it, is an Arabic letter. *)
 fn beside_arabic{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(

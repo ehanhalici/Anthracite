@@ -8,8 +8,8 @@ staload "data_text/grapheme/source_grapheme.sats"
 fn query{active:bool}(
     state: !option_vt(FontTextSession, active),
     b: !Buf,
-    n: int,
-    at: int
+    n: Nat,
+    at: Nat
 ):<1> Option_vt(SourceBoundaries) =
     case+ state of
     | None_vt() => None_vt()

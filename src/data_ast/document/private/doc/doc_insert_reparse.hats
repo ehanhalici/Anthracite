@@ -191,7 +191,7 @@ implement doc_set_caret_move(d, i) = caret_move_to(d, text_pos(doc_text_len(d), 
 implement doc_set_caret_extend(d, i) = d_set_caret(d, text_pos(doc_text_len(d), i))
 
 (* How the caret rules read a note. *)
-fn note_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> int = doc_byte_at(d, p)
+fn note_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> TextByte = doc_byte_at(d, p)
 
 fn note_back{n,t:nat}{p:nat | p <= t}(
     d: !DocOf(n, t),

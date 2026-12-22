@@ -1,6 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+#include "support/test_nat.hats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/editing/doc_source_edit.sats"
@@ -60,7 +61,7 @@ fun edit(f: !Font, d: &Doc >> Doc, e: SourceEdit, scratch: &Buf >> _): void =
 fun query(
     f: !Font,
     b: !Buf,
-    at: int,
+    at: Nat,
     expected: @{previous = int, lower = int, upper = int, next = int}
 ): Nat =
     case+ font_source_grapheme_query(f, b, buf_len(b), at) of
@@ -77,7 +78,7 @@ fun cluster{fuel:nat} .<fuel>. (
     b: !Buf,
     start: int,
     stop: int,
-    i: int,
+    i: Nat,
     scratch: &Buf >> _,
     acc: Nat
 ): Nat =
@@ -110,7 +111,7 @@ fun cluster_checked(
     val n = airlock_int(count)
 in
     (* the stop position is never before the start: an inverted pair (count below one) is a failure *)
-    if n > 0 then cluster(n, f, d, b, start, stop, start + 1, scratch, 0) else 1
+    if n > 0 then cluster(n, f, d, b, start, stop, test_nat(start) + 1, scratch, 0) else 1
 end
 
 fun steps{fuel:nat} .<fuel>. (

@@ -11,10 +11,10 @@ typedef SourceBoundaries = @{
 }
 
 (* None when the arguments do not describe a readable span with
-   0 <= offset <= length <= capacity: the caller owns the rejection. *)
+   offset <= length <= capacity: the caller owns the rejection. *)
 fun source_grapheme_query(
     db: !UnicodeDb,
     source: !Buf,
-    length: int,
-    offset: int
+    length: Nat,
+    offset: Nat
 ):<1> Option_vt(SourceBoundaries)
