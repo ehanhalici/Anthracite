@@ -1520,7 +1520,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Kataloğun kesildiğini `IxCover` söyler. İzleyici tablosu sözcük tamponu değil, tipli dizidir (`WatchTable`).
   - `LockUnavailable` nedenini (`IngressError`) taşır. Açılamayan ayar klasörü ve alınamayan kilit günlüğe yazılır.
   - `tab_ix` kapısı kalktı: sekme numarası, yapı numarası ve satır kaynağında tiplidir.
-
+- **Karşılaştırmalar indeksli, bayt tipli (2026-12-22, K17).**
+  - `src`'de sayılar `= <> < <= > >=` ile karşılaştırılır; düz `int` alan `ieq`, `ine`, `ilt`, `ile`, `igt`, `ige` kalktı.
+    Testlerin düz sayıları için aynı adlar `tests/support/test_compare.hats`'tadır. Tipin kanıtladığı aralık sınamaları silindi.
+  - Tampona yazılan ve aranan bayt `ByteValue`'dur. C dizesinin baytı `cstr_byte`, eşitliği `cstr_same` ile okunur.
+  - Bayrak `anth_bit` ile sınanır, bayrak ve maske doğal sayıdır. Eksi olabilen sözcük ve X maskesi işaretsiz sözcükte sınanır;
+    `anth_iand` kalktı.
+  - Kanıtsız iki yazma alt baytı adıyla tutar (`pad_byte`, `bidi_raise_level_at`): sınır sütunun içeriğindedir, tipinde değil.
+  - Bilerek düz kalanlar: `arith_unproven_*`, `saturating.hats`, ham 32 bitlik sözcükler (`bufn_get32`, `bufn_set32`), `seen_int`.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
