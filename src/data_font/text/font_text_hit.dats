@@ -12,9 +12,9 @@ fun snap{n,m:nat | m <= n} .<m>. (
     left: int(m),
     a: !NativeTextAnalysisOf(n),
     source: Nat,
-    length: Nat,
+    length: Sz,
     total: int(n)
-):<1> Nat =
+):<1> Sz =
     if left = 0 then
         length
     else let
@@ -28,24 +28,18 @@ fun snap{n,m:nat | m <= n} .<m>. (
             snap(left - 1, a, source, length, total)
     end
 
-fn click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: Nat, length: Nat):<1> Nat = let
+fn click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: Nat, length: Sz):<1> Sz = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
     val count = native_text_analysis_count(a)
 in
     snap(count, a, source, length, count)
 end
 
-(* A caret position in pixels: the 26.6 value rounded to the nearest pixel, a half going up. The value is a natural
-   (a layout row's position), so it is a whole number of 64ths plus a remainder below 64; one more than the whole
-   part is written as the value minus what is left of it (a subtraction of naturals), which fits whatever the value. *)
-fn rounded{o:nat}(value: int(o)):<> [h:nat] int(h) = let
+(* A caret position in pixels: the 26.6 value rounded to the nearest pixel, a half going up. *)
+fn rounded{o:nat | o <= I32_MAX}(value: int(o)):<> Sz = let
     val whole = value / 64
-    val rest = value % 64
 in
-    if rest >= 32 then
-        value - ((value - whole) - 1)
-    else
-        whole
+    if value % 64 >= 32 then whole + 1 else whole
 end
 
 fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: Sz):<> TextQuery =
@@ -63,25 +57,12 @@ fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: Sz):<>
         )
     }
 
-fn hit_rejected(reason: string):<1> [h:nat | h <= SZ_MAX] int(h) = let
-    val () = println!("event=font_span_text_hit status=rejected reason=", reason)
-in
-    0
-end
-
-(* The hit offsets and widths come from layout rows, so the logged branch is a defensive fallback only. *)
-fn hit_size{v:nat}(v: int(v)):<1> [h:nat | h <= SZ_MAX] int(h) =
-    if v <= SZ_MAX_VALUE then
-        v
-    else
-        hit_rejected("hit_past_sizes")
-
 implement font_span_text_hit(layout, query, length) = let
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
     if query.caret then
-        hit_size(rounded(raw))
+        rounded(raw)
     else
         (* clamp: the hit offset is clipped to the text's length *)
-        hit_size(click_offset(layout, min(length, raw), length))
+        click_offset(layout, min(length, raw), length)
 end

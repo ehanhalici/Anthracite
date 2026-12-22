@@ -45,9 +45,8 @@ fun font_text_draw(
     y: DrawPlace,
     color: uint
 ):<1> FontTextPixels
-(* Byte-indexed flags: 1 is an EGC boundary, 3 also permits a UAX #14 break. *)
-fun font_text_boundaries{n:int}(f: !Font, b: !Buf, length: int(n)):<1> Buf
-(* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
+(* The break flags are indexed by byte: 1 is an EGC boundary, 3 also permits a UAX #14 break, 5 is a mandatory one.
+   Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
 fun font_text_wrap_metrics{k:int}(f: !Font, b: !Buf, length: int(k)):<1> WrapMetrics(k)
 (* Transfer a measured cache plan, or shape once on a miss. Caller owns it. *)
 fun font_text_row_plan{l:nat}(f: !Font, b: !Buf, length: int(l)):<1> FontSpanRead

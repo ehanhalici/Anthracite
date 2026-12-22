@@ -85,48 +85,6 @@ fn analyzed{L:nat | L <= SZ_MAX}(assets: !NativeTextAssets, b: !Buf, n: int(L)):
             end
         end
 
-fn active_tables{b:bool}{L:nat | L <= SZ_MAX}(
-    state: !option_vt(FontTextSession, b),
-    source: !Buf,
-    n: int(L)
-):<1> BufN(L + 1) =
-    case+ state of
-    | None_vt() => fallback_flags(n)
-    | Some_vt(session) => let
-            val+ FontTextSession(assets, cache, p, f, m, spare) = session
-        in
-            analyzed(assets, source, n)
-        end
-
-(* A rejected length answers the no-break table of an empty text, never a clamped length. *)
-fn rejected(reason: string):<1> Buf = let
-    val () = println!("event=font_text_boundaries status=rejected reason=", reason)
-in
-    buf_index_close(fallback_flags(0))
-end
-
-(* A negative length is rejected visibly. A length past SZ_MAX is no length of a Buf (at most SZ_MAX
-   bytes) and is rejected the same way. *)
-fn active{b:bool}{n:int}(
-    state: !option_vt(FontTextSession, b),
-    source: !Buf,
-    length: int(n)
-):<1> Buf =
-    if length < 0 then
-        rejected("negative_length")
-    else if length > SZ_MAX_VALUE then
-        rejected("length_past_size")
-    else
-        buf_index_close(active_tables(state, source, length))
-
-implement font_text_boundaries(f, b, n) = let
-    val state = font_text_take(f)
-    val flags = active(state, b, n)
-    val () = font_text_put(f, state)
-in
-    flags
-end
-
 fn metrics_fallback{L:nat | L <= 536870910}(length: int(L)):<1> WrapTablesOf(L) =
     WrapTables(fallback_flags(length), bufn_make(arith_add(arith_mul(4, length), 4)))
 

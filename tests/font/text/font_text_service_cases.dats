@@ -171,16 +171,13 @@ fun directions(f: !Font): Nat =
         + base_direction(f, "بَّ Türkçe", 1)
         + base_direction(f, "123", 0)
 
-(* A negative length is a visible rejection: the draw answers 0 and the boundary table is the one of an empty text. *)
+(* A negative length is a visible rejection: the draw answers 0. *)
 fun rejected(f: !Font, r: !Rend): Nat = let
     val b = bytes("AB")
     val drawn = font_draw_at(f, r, 20, 100, b, 0, ~1, 0xFFFFFFFFu)
-    val flags = font_text_boundaries(f, b, ~1)
-    val empty = ieq(buf_cap(flags), 1)
-    val () = buf_free(flags)
     val () = buf_free(b)
 in
-    test_miss(ieq(drawn, 0) andalso empty)
+    test_miss(ieq(drawn, 0))
 end
 
 fun failed(f: !Font): Nat = let
