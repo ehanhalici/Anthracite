@@ -193,27 +193,47 @@ fun rest_fold_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rest: RestFold, at: DocPos):
     | RestFolded() => fold_add(d, line_start_at(d, at))
     | RestNotFolded() => ()
 
-(* The line at the start of an undone edit: the same line before and after it, whose fold is the
-   user's present choice, or one that comes back with the snapshot. *)
-datatype StartLine =
-    | StartLineStayed
-    | StartLineReturned
+(* A line that begins at an edge of an undone edit: the same line before and after it, whose fold
+   is the user's present choice, or one that comes back with the snapshot. *)
+datatype EdgeLine =
+    | EdgeLineStayed
+    | EdgeLineReturned
 
-(* The bytes a snapshot brought back: [at, at + ins). *)
+(* The bytes a snapshot brought back, [at, at + ins), and the lines at its two ends. *)
 typedef Returned = [a,y:nat | a + y <= DOC_TEXT_MAX] @{
     at = int(a),
     ins = int(y),
-    start = StartLine
+    start = EdgeLine,
+    finish = EdgeLine
 }
 
-(* Did the line that begins at off come back with the returned bytes? *)
-fn line_returned(back: Returned, off: DocPos):<> bool =
-    if off <= back.at then (
-        case+ back.start of
-        | StartLineStayed() => false
-        | StartLineReturned() => off = back.at andalso back.ins > 0
-    ) else
-        off < arith_add(back.at, back.ins)
+(* The line right after the undone bytes, asked of the old text: where no line began there, it had
+   been joined to the one before it. *)
+fun finish_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), stop: DocPos):<1> EdgeLine =
+    if line_start_at(d, stop) = stop then
+        EdgeLineStayed()
+    else
+        EdgeLineReturned()
+
+fn edge_returned(line: EdgeLine):<> bool =
+    case+ line of
+    | EdgeLineStayed() => false
+    | EdgeLineReturned() => true
+
+(* Did the line that begins at off come back with the returned bytes? Without any, both ends are
+   one place and its line was there all along. *)
+fn line_returned(back: Returned, off: DocPos):<> bool = let
+    val stop = arith_add(back.at, back.ins)
+in
+    if back.ins = 0 orelse off < back.at orelse off > stop then
+        false
+    else if off = back.at then
+        edge_returned(back.start)
+    else if off = stop then
+        edge_returned(back.finish)
+    else
+        true
+end
 
 (* The words of the snapshot's table from i on: the folds of the returned lines are added. *)
 fun folds_return_from{nD1,tD1:nat}{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
@@ -252,6 +272,7 @@ fun replace_all_followed(
 ):<1> void = let
     val edit = snapshot_edit(d, snap, snap_c)
     val rest = rest_fold(d, edit.at, edit.del)
+    val finish = finish_line(d, arith_add(edit.at, edit.del))
     val outlives_cut = line_outlives_cut(d, edit.at, edit.del)
     val () = folds_apply_edit(d, edit.at, edit.del, 0)
     val () = replace_all_raw(d, snap, buf_len(snap))
@@ -259,12 +280,13 @@ fun replace_all_followed(
     val () = rest_fold_put(d, rest, arith_add(edit.at, edit.ins))
     val start =
         if outlives_cut andalso line_outlives_cut(d, edit.at, edit.ins) then
-            StartLineStayed()
+            EdgeLineStayed()
         else
-            StartLineReturned()
+            EdgeLineReturned()
 in
     case+ kept of
-    | Some_vt(table) => folds_return(d, table, @{at = edit.at, ins = edit.ins, start = start})
+    | Some_vt(table) =>
+        folds_return(d, table, @{at = edit.at, ins = edit.ins, start = start, finish = finish})
     | None_vt() => ()
 end
 

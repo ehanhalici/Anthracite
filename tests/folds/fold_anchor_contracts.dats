@@ -16,8 +16,6 @@ staload "ui_workspace/tabs/ui_tab.sats"
 
 #include "folds/fold_checks.hats"
 
-#define TWO_HEADINGS "# Ust\n## Hedef\nhedef govde\n# Son\nson govde\n"
-
 (* The fold is on the marked line and is the only one; the line need not be a heading now. *)
 fun held_wrong{n,t:nat}(d: !DocOf(n, t), name: string, mark: string): Bit = let
     val p = place_of(d, mark, 0)

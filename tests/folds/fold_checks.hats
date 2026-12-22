@@ -10,6 +10,8 @@ typedef Place = [p:int | ~1 <= p; p <= SZ_MAX] int(p)
 
 #define SOURCE "# Ust\nust govde\n## Hedef\nhedef govde\n# Son\nson govde\n"
 
+#define TWO_HEADINGS "# Ust\n## Hedef\nhedef govde\n# Son\nson govde\n"
+
 #define TARGET "## Hedef\n"
 
 fn line_opens(b: !Buf, p: Sz): bool = p = 0 orelse buf_byte_is(b, p - 1, CHAR_LF)

@@ -150,7 +150,8 @@ in
     e1 + e2
 end
 
-(* The whole text replaced by another (the merge window does this): no fold survives. *)
+(* The whole text replaced by another (the merge window does this): no fold survives; the undo brings
+   the folded heading back folded. *)
 fun replace_whole(): natLte(3) = let
     var d = open_folded()
     val len = doc_text_len(d)
@@ -158,7 +159,7 @@ fun replace_whole(): natLte(3) = let
     val () = put(d, "# Baska\nmetin\n")
     val e1 = folds_left_wrong(d, "replace_whole", 0)
     val () = doc_undo(d)
-    val e2 = folds_left_wrong(d, "replace_whole_undo", 0)
+    val e2 = target_wrong(d, "replace_whole_undo")
     val () = doc_redo(d)
     val e3 = folds_left_wrong(d, "replace_whole_redo", 0)
     val () = doc_free(d)

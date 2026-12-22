@@ -141,6 +141,84 @@ in
     (e1 + e2) + (e3 + e4)
 end
 
+(* The heading joined to the line before it, by a backspace or by a cut from inside that line, then
+   undone, redone and undone. The heading is folded before the join, or it is not. *)
+datatype JoinBy =
+    | JoinBackspace
+    | JoinCut
+
+fun join_target(d: &Doc >> Doc, by: JoinBy): void = let
+    val at = at_line(d, TARGET)
+in
+    case+ by of
+    | JoinBackspace() => (doc_set_caret_move(d, at); doc_backspace(d))
+    | JoinCut() => doc_delete_range(d, max(0, at - 3), at)
+end
+
+fun keep_folded{n,t:nat}(d: !DocOf(n, t), folds: natLte(1)): void =
+    if folds = 0 then unfold_line(d, TARGET) else ()
+
+fun joined_undo(name: string, text: string, by: JoinBy, folds: natLte(1)): natLte(4) = let
+    var d = open_with(text, TARGET, 0)
+    val () = keep_folded(d, folds)
+    val () = join_target(d, by)
+    val e1 = folds_left_wrong(d, name, 0)
+    val () = doc_undo(d)
+    val e2 = pair_wrong(d, name, folds, 0)
+    val () = doc_redo(d)
+    val e3 = folds_left_wrong(d, name, 0)
+    val () = doc_undo(d)
+    val e4 = pair_wrong(d, name, folds, 0)
+    val () = doc_free(d)
+in
+    (e1 + e2) + (e3 + e4)
+end
+
+fun joins(): natLte(24) = let
+    val text = joined_undo("joined_to_text", SOURCE, JoinBackspace(), 1)
+    val heading = joined_undo("joined_to_heading", TWO_HEADINGS, JoinBackspace(), 1)
+    val cut = joined_undo("cut_to_heading", SOURCE, JoinCut(), 1)
+    val open_text = joined_undo("open_joined_to_text", SOURCE, JoinBackspace(), 0)
+    val open_heading = joined_undo("open_joined_to_heading", TWO_HEADINGS, JoinBackspace(), 0)
+    val open_cut = joined_undo("open_cut_to_heading", SOURCE, JoinCut(), 0)
+in
+    (text + heading + cut) + (open_text + open_heading + open_cut)
+end
+
+(* The heading right after the returned bytes was there all along: unfolded in between, it stays
+   unfolded. So does one whose own first byte was typed and undone. *)
+fun unfolded_at_edge(): natLte(2) = let
+    var d = open_folded()
+    val () = cut_lines(d, "ust govde", TARGET)
+    val () = unfold_line(d, TARGET)
+    val () = doc_undo(d)
+    val e1 = pair_wrong(d, "unfolded_after_cut", 0, 0)
+    val () = fold_line(d, TARGET, 0)
+    val at = at_line(d, TARGET)
+    val () = put_at(d, at, "#")
+    val () = unfold_line(d, "### Hedef")
+    val () = doc_undo(d)
+    val e2 = pair_wrong(d, "unfolded_after_typing", 0, 0)
+    val () = doc_free(d)
+in
+    e1 + e2
+end
+
+(* The heading is the last line and has no line end: it comes back at the end of the text. *)
+fun joined_at_end(): Bit = let
+    var d = open_with("ust\n## Hedef", "## Hedef", 0)
+    val () = doc_set_caret_move(d, 4)
+    val () = doc_backspace(d)
+    val () = doc_undo(d)
+    val folds = fold_count(d)
+    val has = fold_has(d, 4)
+    val e = (if folds = 1 andalso has then 0 else 1): Bit
+    val () = println!("event=fold_restore case=joined_at_end errors=", e)
+    val () = doc_free(d)
+in
+    e
+end
+
 fun many_steps(): natLte(4) = let
     var d = open_folded()
     val () = fold_line(d, "# Son", 0)
@@ -363,10 +441,11 @@ implement main0() = let
     val replaced =
         part_replaced("replaced_by_word", "x") + part_replaced("replaced_by_lines", "bir\niki\n")
     val steps = toggled_between() + many_steps() + fold_is_no_step()
+    val edges = joins() + unfolded_at_edge() + joined_at_end()
     val cost = step_cost()
     val random = random_edits(1) + random_edits(4242) + random_edits(31337)
     val leak = (if ieq(before, mem_live()) then 0 else 1): Bit
-    val errors = ((cuts + replaced) + steps) + ((cost + random) + leak)
+    val errors = ((cuts + replaced) + (steps + edges)) + ((cost + random) + leak)
     val () = println!("event=fold_restore_contracts errors=", errors, " leak=", leak)
 in
     if igt(errors, 0) then exit(1) else ()
