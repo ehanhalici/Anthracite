@@ -283,6 +283,12 @@ target_link_libraries(ingress_contracts PRIVATE anthracite_host native_text_engi
 add_test(NAME ingress_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:ingress_contracts>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/ingress/run_ingress_contracts.cmake")
+anthracite_contract_test(remove_tree_contracts tests/ingress/remove_tree_contracts.dats)
+target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME remove_tree_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
+set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine

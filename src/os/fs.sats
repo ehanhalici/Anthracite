@@ -106,7 +106,9 @@ fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_
 fun fs_rename(a: string, b: string):<!wrt> int = "mac#rename"
 fun fs_unlink(path: string):<!wrt> int = "mac#unlink"
 fun fs_rmdir(path: string):<!wrt> int = "mac#rmdir"
-fun fs_remove_tree(path: string):<!wrt> void = "mac#anth_remove_tree"
+(* The first n bytes of what the symbolic link at path names, without following it: below 0 when
+   path is no symbolic link. The system call as it is. *)
+fun os_readlink(path: string, dst: ptr, n: size_t):<!wrt> ssize_t = "mac#readlink"
 fun fs_copy_file(src: string, dst: string):<!ntm,!ref,!wrt> int = "ext#anth_counted_copy_file"
 fun fs_copy_file_uncounted(src: string, dst: string):<!wrt> int = "mac#anth_copy_file"
 fun fs_vfs_path(path: string, dst: ptr, dstmax: int):<!wrt> void = "mac#anth_vfs_path"

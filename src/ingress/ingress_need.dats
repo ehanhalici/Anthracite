@@ -494,6 +494,164 @@ fun copy_tree(depth: Nat, src: !Buf, dst: !Buf): Effected =
     | ~CopyOpened(st) => copy_steps(budget_make(COPY_TREE_BUDGET), st)
     | ~CopyNotOpened(e) => EffectFailed(e)
 
+(* ---- A directory removed with everything below it ----------------------------------
+
+   Each directory is listed and every entry ("." and ".." skipped) removed where the listing meets
+   it: a subdirectory with its tree, anything else by its name, so a symbolic link goes and what it
+   names stays. An entry that cannot be removed is passed over and the walk goes on; its directory
+   is then not empty, so neither that directory nor any above it goes. The end of the root's own
+   removal therefore tells of the whole tree: EffectDone means nothing of it is left. *)
+
+(* The longest name a directory entry has (NAME_MAX, 255 bytes) with its NUL: a name is never cut,
+   for a cut name would name another entry. *)
+macdef REMOVE_TREE_NAME_BYTES = 256
+macdef REMOVE_TREE_BUDGET = 1073741824
+
+(* The open directories of the removal, innermost first: handle and path. *)
+datavtype RemoveStack(int) =
+    | RemoveStackNil(0) of ()
+    | {s:nat} RemoveStackCons(s + 1) of (ptr, Buf, RemoveStack(s))
+
+fun remove_stack_close{s:nat} .<s>. (st: RemoveStack(s)): void =
+    case+ st of
+    | ~RemoveStackNil() => ()
+    | ~RemoveStackCons(dp, path, rest) => let
+            val () = dir_close(dp)
+            val () = buf_free(path)
+        in
+            remove_stack_close(rest)
+        end
+
+(* What the listing says an entry is. *)
+datatype EntryKind =
+    | EntryDir
+    | EntryOther
+    | EntryUntold
+
+(* The directory at path open above the others; one that cannot be opened is removed at once when
+   it is empty. *)
+fun remove_open{s:pos}(path: Buf, below: RemoveStack(s)): [t:pos] RemoveStack(t) = let
+    val dp = dir_open(buf_cstr(path))
+in
+    if dp = the_null_ptr then let
+        (* a directory that stays keeps its parent: the root's removal tells *)
+        val () = effect_free(remove_dir(buf_cstr(path)))
+        val () = buf_free(path)
+    in
+        below
+    end else
+        RemoveStackCons(dp, path, below)
+end
+
+(* The entry at path of the innermost directory. unlink never removes a directory, so an entry of
+   untold kind that is still there after it is a directory, unless it is a link: that is not
+   entered. *)
+fun remove_entry{s:pos}(path: Buf, kind: EntryKind, here: RemoveStack(s)): [t:pos] RemoveStack(t) =
+    case+ kind of
+    | EntryDir() => remove_open(path, here)
+    | EntryOther() => let
+            (* an entry that stays keeps its directory: the root's removal tells *)
+            val () = effect_free(unlink_file(buf_cstr(path)))
+            val () = buf_free(path)
+        in
+            here
+        end
+    | EntryUntold() => let
+            val gone = effect_took(unlink_file(buf_cstr(path)))
+        in
+            if gone orelse path_is_link(buf_cstr(path)) then let
+                val () = buf_free(path)
+            in
+                here
+            end else
+                remove_open(path, here)
+        end
+
+(* One entry of the innermost directory per step; the budget bounds the steps of one removal (a cut
+   is logged and the removal fails). *)
+fun remove_steps{b:nat}{s:pos} .<b,2>. (budget: Budget(b), st: RemoveStack(s)): Effected =
+    case+ budget_check(budget) of
+    | BudgetExhausted() => let
+            val () = println!(
+                "event=ingress kind=remove_tree status=rejected reason=too_large fallback=partly_removed"
+            )
+            val () = remove_stack_close(st)
+        in
+            EffectFailed(IngressTooLarge())
+        end
+    | BudgetLeft() => let
+            val+ @RemoveStackCons(dp, _, _) = st
+            val room = bufn_make(REMOVE_TREE_NAME_BYTES)
+            val entry = dir_next_entry(dp, room, REMOVE_TREE_NAME_BYTES)
+            prval () = fold@(st)
+            val name = buf_index_close(room)
+        in
+            case+ entry of
+            | DirNextEnd() => let
+                    val () = buf_free(name)
+                in
+                    remove_listed(budget, st)
+                end
+            | DirNextSub() => remove_named(budget, name, EntryDir(), st)
+            | DirNextFile() => remove_named(budget, name, EntryOther(), st)
+            | DirNextUnknown() => remove_named(budget, name, EntryUntold(), st)
+        end
+
+(* The innermost directory, its entries all met: removed itself. *)
+and remove_listed{b,s:pos} .<b,1>. (budget: Budget(b), st: RemoveStack(s)): Effected = let
+    val+ ~RemoveStackCons(dp, path, rest) = st
+    val () = dir_close(dp)
+    val r = remove_dir(buf_cstr(path))
+    val () = buf_free(path)
+in
+    case+ rest of
+    | ~RemoveStackNil() => r
+    | RemoveStackCons(_, _, _) => let
+            (* a directory that stays keeps its parent: the root's removal tells *)
+            val () = effect_free(r)
+        in
+            remove_steps(budget_spend(budget), rest)
+        end
+end
+
+(* The entry name of the innermost directory: a dot entry is passed over. *)
+and remove_named{b,s:pos} .<b,0>. (
+    budget: Budget(b),
+    name: Buf,
+    kind: EntryKind,
+    here: RemoveStack(s)
+): Effected = let
+    val () = buf_trim_nul(name)
+    val () = buf_terminate(name)
+    val ns = buf_cstr(name)
+in
+    if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
+        val () = buf_free(name)
+    in
+        remove_steps(budget_spend(budget), here)
+    end else let
+        val+ @RemoveStackCons(_, dir, _) = here
+        val path = path_join(dir, name)
+        prval () = fold@(here)
+        val () = buf_free(name)
+    in
+        remove_steps(budget_spend(budget), remove_entry(path, kind, here))
+    end
+end
+
+fun remove_tree(root: !Buf): Effected = let
+    val path = need_path_of(root)
+    val dp = dir_open(buf_cstr(path))
+in
+    if dp = the_null_ptr then let
+        val r = remove_dir(buf_cstr(path))
+        val () = buf_free(path)
+    in
+        r
+    end else
+        remove_steps(budget_make(REMOVE_TREE_BUDGET), RemoveStackCons(dp, path, RemoveStackNil()))
+end
+
 fun run_op(pf: !Ingress | fop: FsOp): Effected =
     case+ fop of
     | ~FsMkdir(p) => let
@@ -528,11 +686,10 @@ fun run_op(pf: !Ingress | fop: FsOp): Effected =
             r
         end
     | ~FsRemoveTree(p) => let
-            val () = fs_remove_tree(buf_cstr(p))
+            val r = remove_tree(p)
             val () = buf_free(p)
         in
-            (* the removal is void in C: what it could not remove is not told *)
-            EffectDone()
+            r
         end
     | ~FsCopyFile(a, b) => let
             val r = copy_file(buf_cstr(a), buf_cstr(b))

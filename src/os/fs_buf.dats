@@ -122,6 +122,15 @@ implement path_exists(path) = fs_exists(path) = 1
 
 implement path_is_dir(path) = fs_isdir(path) = 1
 
+(* One byte of the target is enough: only whether there is a link to read is asked. *)
+implement path_is_link(path) = let
+    val room = bufn_make(1)
+    val got = os_readlink(path, bufn_ptr(room), i2sz(1))
+    val () = bufn_free(room)
+in
+    got >= g0int2int_int_ssize(0)
+end
+
 implement file_size(path) = count_or_none(fs_size(path))
 
 (* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)

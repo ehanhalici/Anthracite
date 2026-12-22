@@ -26,6 +26,8 @@ fun fs_read_buf{c,n:nat | n <= c}(
 
 fun path_exists(path: string):<!ntm,!ref,!wrt> bool
 fun path_is_dir(path: string):<!ntm,!ref,!wrt> bool
+(* Whether path itself is a symbolic link (the link is not followed). *)
+fun path_is_link(path: string):<1> bool
 (* The size of the file at path, or ~1 when it cannot be stated (nothing there, or above 2 GiB). *)
 fun file_size(path: string):<!ntm,!ref,!wrt> [r:int | r >= ~1] int(r)
 
