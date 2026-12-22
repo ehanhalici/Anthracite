@@ -55,7 +55,10 @@ typedef GposPairSetOf(m:int,r:int) = [o,l,s,c:nat |
 }
 
 datavtype GposPairTable(m:int,n:int,r:int) =
-    | {m,n,r:nat}{l:addr} GposPairTable(m, n, r) of (arrayptr(GposPairSetOf(m, r), l, n), int(n))
+    | {m,n,r:nat | n <= SZ_MAX}{l:addr} GposPairTable(m, n, r) of (
+          arrayptr(GposPairSetOf(m, r), l, n),
+          int(n)
+      )
 
 datavtype GposPairPartial(n:int) =
     | {i:nat | i <= n} PairValuesPartial(n) of OtValueCache(n, i)

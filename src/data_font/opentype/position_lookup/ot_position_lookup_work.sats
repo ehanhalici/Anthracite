@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -33,7 +34,7 @@ fun ot_position_tables_read{nb:nat}(
     h: OtLookupInfo(2),
     glyphs: OtGlyphCount
 ):<1> OtPositionTablesRead(nb)
-fun ot_position_tables_make{m,n:nat}(
+fun ot_position_tables_make{m,n:nat | n <= SZ_MAX}(
     rows: list_vt(OtPositionPayloadOf(m), n),
     count: int(n)
 ):<1> OtPositionTables(m, n, n)

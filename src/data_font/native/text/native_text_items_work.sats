@@ -23,7 +23,9 @@ fun native_text_item_read_at{n,s,f:nat | s < n; s <= f; f <= n}(
 
 (* The items of the analysis: every item ends strictly past its start, so the item count is at most the scalar
    count and the walk needs no advance test. *)
-fun native_text_items_measure{n:nat}(a: !NativeTextAnalysisOf(n)):<1> [c:nat | c <= n] int(c)
+fun native_text_items_measure{n:nat}(
+    a: !NativeTextAnalysisOf(n)
+):<1> [c:nat | c <= n; c <= SZ_MAX] int(c)
 fun native_text_items_fill{n,c:nat}(
     a: !NativeTextAnalysisOf(n),
     items: !NativeTextItemsOf(c)

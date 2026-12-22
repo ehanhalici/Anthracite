@@ -9,7 +9,7 @@ fun ot_value_cache_capacity{c:int}(
     count: int(c)
 ):<> [r:bool | ~r || (0 <= c && c <= OT_VALUE_ROWS_MAX)] bool(r)
 fun ot_value_cache_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> OtValueCache(n, 0)
-fun ot_value_cache_count{n,i:nat}(cache: !OtValueCache(n, i)):<> int(n)
+fun ot_value_cache_count{n,i:nat}(cache: !OtValueCache(n, i)):<> [n <= SZ_MAX] int(n)
 fun ot_value_cache_filled{n,i:nat}(cache: !OtValueCache(n, i)):<> int(i)
 fun ot_value_cache_append{n,i:nat | i < n}(
     cache: OtValueCache(n, i),

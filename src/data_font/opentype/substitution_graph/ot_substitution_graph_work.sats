@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -35,7 +36,7 @@ fun ot_substitution_graph_entry_dispose{m:int}(entry: OtSubstitutionGraphEntryOf
 fun ot_substitution_graph_list_dispose{m,n:nat}(
     xs: list_vt(OtSubstitutionGraphEntryOf(m), n)
 ):<1> void
-fun ot_substitution_graph_entries_make{m,n:nat}(
+fun ot_substitution_graph_entries_make{m,n:nat | n <= SZ_MAX}(
     xs: list_vt(OtSubstitutionGraphEntryOf(m), n),
     n: int(n)
 ):<1> OtSubstitutionGraphEntries(m, n, n)

@@ -36,7 +36,9 @@ fun glyph_position_lookup_graph_action{i:nat | i < 65535}(
    when it is negative or not below n. *)
 fun glyph_position_index_below{n:nat}(n: int(n), index: Nat):<> [k:int | ~1 <= k; k < n] int(k)
 (* The stack starts with min(maximum, 64) frames. *)
-fun glyph_position_lookup_graph_stack_make{m:pos}(maximum: int(m)):<1> GlyphPositionLookupGraphStack
+fun glyph_position_lookup_graph_stack_make{m:pos | m <= SZ_MAX}(
+    maximum: int(m)
+):<1> GlyphPositionLookupGraphStack
 
 (* A depth outside the stack is reported: get answers the GraphMissing frame (a flat record, no box; read on every
    nested lookup step) and set false; nothing is read or written then. *)
@@ -62,7 +64,7 @@ fun glyph_position_lookup_graph_capacity(
 fun glyph_position_lookup_graph_map_make{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
     lookups: int(l),
     used: int(w),
-    cells: Nat
+    cells: Sz
 ):<1> GlyphPositionLookupGraphMap
 fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap):<1> void
 fun glyph_position_lookup_graph_map_build{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(

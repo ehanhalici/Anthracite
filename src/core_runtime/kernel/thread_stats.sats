@@ -7,6 +7,7 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
+staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 
 #define STATS_SLOTS 128
@@ -26,12 +27,12 @@ fun performance_sum(key: int):<!ref> ullint = "ext#anth_performance_sum"
    right after the block went back to the arena, on the freeing thread: the
    owner is the one arena_freed_slot recorded for that free. mem_live is the
    calling thread's own live bytes. *)
-fun thread_stats_alloc(n: int):<!ntm,!ref,!wrt> void = "ext#anth_mem_alloc"
-fun thread_stats_freed(n: int):<!ntm,!ref,!wrt> void = "ext#anth_mem_freed"
+fun thread_stats_alloc(n: Sz):<!ntm,!ref,!wrt> void = "ext#anth_mem_alloc"
+fun thread_stats_freed(n: Sz):<!ntm,!ref,!wrt> void = "ext#anth_mem_freed"
 (* The live-byte release of typed arrays (mem_array.hats): they count in mem_live but not in the
    Buf allocation counters (allocs, frees, PERF_ALLOC_CALLS and PERF_ALLOC_BYTES), so the
    performance budgets keep measuring Buf allocations. *)
-fun thread_stats_release(n: int):<!ntm,!ref,!wrt> void
+fun thread_stats_release(n: Sz):<!ntm,!ref,!wrt> void
 (* The calling thread's live bytes, held to the int range: typed where the row words are read, so a
    reader handles a negative count (a broken producer) on its own branch, with no range gate. *)
 fun thread_stats_live():<!ntm,!ref,!wrt> [v:int | ~2147483648 <= v; v <= 2147483647] int(v) = "ext#anth_mem_live"

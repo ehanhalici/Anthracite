@@ -383,7 +383,7 @@ end
 
 (* n bytes back to the owner of the block just freed: its own row, or the remote word of
    another thread's row. *)
-fn live_release(s: stats_slot, n: int):<!ref,!wrt> void = let
+fn live_release(s: stats_slot, n: Sz):<!ref,!wrt> void = let
     val owner = owner_slot(s)
     val bytes = llint_of_any_int(n)
 in

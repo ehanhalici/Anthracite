@@ -40,13 +40,13 @@ end
 fn sized{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
     lookups: int(l),
     used: int(w),
-    cells: Nat
+    cells: Sz
 ):<1> GlyphPositionLookupGraphMap = let
     prval pf = mul_make{l,w}()
     prval () = arith_mul_nat_bound{SZ_MAX,SZ_MAX}(pf)
     val wide = llint_mul(g1int2int_int_llint(lookups), g1int2int_int_llint(used))
 in
-    if wide = llint_of_any_int(cells) then let
+    if wide = g1int2int_int_llint(cells) then let
         val product = int_of_llint(wide)
     in
         GraphMapOf(

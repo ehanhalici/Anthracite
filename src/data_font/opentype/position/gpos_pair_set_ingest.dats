@@ -99,14 +99,17 @@ and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m; m <= SZ_MAX
         | ~PairValuesPartial(next) => typed(index, b, image, info, sets, table, next, set, capacity)
     end
 
-implement gpos_pair_set_ingest{bn,im,n,m}(b, image, info, sets, count) =
+implement gpos_pair_set_ingest{bn,im,n,m}(b, image, info, sets, count) = let
+    val rows = gpos_pair_sets_count(sets)
+in
     fill(
         0,
         b,
         image,
         info,
         sets,
-        gpos_pair_table_make{im,n,m}(gpos_pair_sets_count(sets)),
+        gpos_pair_table_make{im,n,m}(rows),
         ot_value_cache_make(count),
         count
     )
+end

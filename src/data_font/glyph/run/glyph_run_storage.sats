@@ -1,8 +1,10 @@
+staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
-fun glyph_storage_capacity(count: Nat):<1> bool
-fun glyph_storage_make{n:nat}(count: int(n)):<1> GlyphStorage(n)
-fun glyph_storage_count{n:nat}(s: !GlyphStorage(n)):<> int(n)
+(* true: the rows of count nodes fit the storage limit, so count is a size. *)
+fun glyph_storage_capacity{n:nat}(count: int(n)):<1> [b:bool | ~b || n <= SZ_MAX] bool(b)
+fun glyph_storage_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> GlyphStorage(n)
+fun glyph_storage_count{n:nat}(s: !GlyphStorage(n)):<> [n <= SZ_MAX] int(n)
 (* Range gate for an id: an in-range id comes back with its proof i < n; never aborts. *)
 fun glyph_storage_node{n:nat}{i:int}(s: !GlyphStorage(n), node: int(i)):<> GlyphNodeOf(n, i)
 (* Same gate for a link-shaped id: -1 is the end of a list, anything else must be a node below n. *)

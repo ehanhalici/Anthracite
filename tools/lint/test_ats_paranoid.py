@@ -196,7 +196,7 @@ class Staged(unittest.TestCase):
                     os.environ["GIT_INDEX_FILE"] = old
 
     def test_changed_lines_ratchet_growth_and_tool_change(self):
-        path = "src/foundation/int_kinds.sats"
+        path = "src/foundation/mem_bytes.sats"
         text = (px.ROOT / path).read_text() + "fun bad(x: int): int = airlock_nat(imax(0, x))\n"
         lint = "tools/lint/ats_purity.py"
         out = self.run_staged({path: text, lint: (px.ROOT / lint).read_text() + "# gevşet\n"})

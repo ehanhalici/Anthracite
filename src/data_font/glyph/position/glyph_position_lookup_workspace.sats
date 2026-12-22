@@ -10,7 +10,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 
-fun glyph_position_lookup_workspace_make{n,w,l:nat | w <= SZ_MAX; l <= SZ_MAX}(
+fun glyph_position_lookup_workspace_make{n,w,l:nat | n <= SZ_MAX; w <= SZ_MAX; l <= SZ_MAX}(
     count: int(n),
     used: int(w),
     lookups: int(l),

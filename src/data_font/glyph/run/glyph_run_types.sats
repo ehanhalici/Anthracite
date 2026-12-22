@@ -149,7 +149,7 @@ typedef GlyphLinkRef(n:int) = [a,e:bool][i:int | (a && i >= 0 && i < n) || (~a &
 }
 
 datavtype GlyphStorage(int) =
-    {n:nat}{a,b,c:addr} GlyphStorage(n) of (
+    {n:nat | n <= SZ_MAX}{a,b,c:addr} GlyphStorage(n) of (
         int(n),
         arrayptr(GlyphCore, a, n),
         arrayptr(GlyphStoredLinks(n), b, n),

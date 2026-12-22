@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -9,7 +10,7 @@ staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 
 fun ot_reverse_slot_of_dispose{m:int}(slot: OtReverseSlotOf(m)):<1> void
 fun ot_reverse_slot_of_list_dispose{m,n:nat}(xs: list_vt(OtReverseSlotOf(m), n)):<1> void
-fun ot_reverse_slots_make{m,n:nat}(
+fun ot_reverse_slots_make{m,n:nat | n <= SZ_MAX}(
     xs: list_vt(OtReverseSlotOf(m), n),
     count: int(n)
 ):<1> OtReverseSlots(m, n)

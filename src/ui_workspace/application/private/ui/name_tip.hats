@@ -203,7 +203,7 @@ fun name_tip_after{l,h:nat | l <= h; h <= SZ_MAX}(
     text: !Buf,
     lo: int(l),
     hi: int(h),
-    byte: natLt(256)
+    byte: ByteValue
 ): [r:int | l <= r; r <= h] int(r) = let
     val at = buf_rfind_byte(text, lo, hi, byte)
 in

@@ -6,7 +6,7 @@
 #ifndef ANTHRACITE_BIDI_COLUMN_HATS
 #define ANTHRACITE_BIDI_COLUMN_HATS
 
-fn bidi_ix_column{n:nat}(n: int(n)):<1> arrayptr(Ix(n), n) =
+fn bidi_ix_column{n:nat | n <= SZ_MAX}(n: int(n)):<1> arrayptr(Ix(n), n) =
     if n > 0 then
         mem_array_make_elt<Ix(n)>(i2sz(n), 0)
     else

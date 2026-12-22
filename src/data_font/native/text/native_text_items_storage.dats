@@ -6,7 +6,10 @@ staload "mem.sats"
 
 (* The row count is the measured item count (at most the scalar count of the analysis); the
    rows are allocated for exactly that count, so every row index below it is proven. *)
-fn allocated{k,n:nat}(a: !NativeTextAnalysisOf(k), n: int(n)):<1> NativeItemsRead = let
+fn allocated{k,n:nat | n <= SZ_MAX}(
+    a: !NativeTextAnalysisOf(k),
+    n: int(n)
+):<1> NativeItemsRead = let
     val empty: NativeTextItem = @{
         start = 0,
         finish = 0,

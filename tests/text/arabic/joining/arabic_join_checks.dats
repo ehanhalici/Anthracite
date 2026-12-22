@@ -27,7 +27,7 @@ fun check{n,a:nat} .<n>. (
         acc
     else let
         val v = glyph_run_query(run, i)
-        val mask = 2147483648u lor u_of(ot_fixture_read16(expected, i * 2))
+        val mask = 2147483648u lor u_of(max(0, ot_fixture_read16(expected, i * 2)))
         val ok =
             v.core.mask = mask
                 andalso ieq(v.core.glyph, (10 + (i % 16)))

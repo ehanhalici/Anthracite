@@ -219,7 +219,7 @@ fn buffer_bytes_n{n:nat}(buffer: !BufN(n)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
 (* A typed column of count entries of element bytes each. *)
-fn column_bytes_n(count: Nat, element: size_t):<> MemBytes =
+fn column_bytes_n{e:int}(count: Sz, element: size_t(e)):<> MemBytes =
     mem_bytes_add(mem_bytes_array(count, element), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
 implement native_text_analysis_memory_bytes(analysis) = let

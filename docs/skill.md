@@ -133,7 +133,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS019 | Gerekçe yorumu olmayan `seen_*` (ratchet): başarı/başarısızlık bildiren sonuç atılamaz; anlamsız değer atılıyorsa aynı ya da önceki satırda neden yazılır |
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
-| ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer `src/foundation/int_kinds.sats` adlarından birini (`ScreenX`, `ScreenY`, `PixelDelta`, `FontUnitDelta`, `ByteOffset`, `StoredWord`) döner. `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
+| ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer kendi modülünün aralık tipini ya da `I32` döner (`foundation/int_kinds.sats` kalktı). `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
 | ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
@@ -158,7 +158,7 @@ sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
 | ATS030 | `fuel_functions` | Gerçek ölçü yerine yakıt parametresi ya da yakıt metriği |
 | ATS031 | `capacity_branches` | `if` koşulunda `bufn_capacity`/`buf_cap` ve `buf_set_len_checked` |
 | ATS032 | `plain_arith_calls` | İndeks düşüren `iadd`/`isub`/`imul`/`idiv`/`imod` |
-| ATS033 | `int_kind_uses` | `foundation/int_kinds.sats`'taki düz `int` takma adlarının kullanımı |
+| ATS033 | `int_kind_uses` | kalkan `foundation/int_kinds.sats`'taki gibi düz `int` takma adlarının kullanımı (tablo boş; dosya geri gelirse sayar) |
 | ATS034 | `range_copies` | Aralığı C içinde denetlenen kopyalar: `buf_append_at`/`buf_copy_range`/`buf_move_within`/`buf_copy_to_ptr` |
 | ATS036 | `ignored_signals` | Gerekçesiz `val _ =`/`ignoret`, çalışma zamanı abort/daraltma çağrısı (`nat_ix`, `assert*`, `abort`, `exit`, `*_die`, `*_failed(`…), sabite eşlenen hata kurucusu (`XRejected => 0`); `src/airlock.*` hariç |
 

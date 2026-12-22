@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -42,16 +43,16 @@ implement glyph_position_empty() =
     }
 
 (* clamp: a row has a size; a zero one holds no rows, as an exhausted limit does *)
-fn rows_fit(count: Nat):<> bool = let
-    val bytes = sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>
-in
-    if bytes > 0 then
+fn rows_fit{n:nat}{r:int}(count: int(n), bytes: size_t(r)):<> [b:bool | ~b || n <= SZ_MAX] bool(b) =
+    if bytes > 0 then let
+        prval () = quotient_le{268435456,r}()
+    in
         g1int2uint_int_size(count) <= i2sz(GLYPH_STORAGE_BYTES_LIMIT) / bytes
-    else
+    end else
         false
-end
 
-implement glyph_storage_capacity(count) = rows_fit(count)
+implement glyph_storage_capacity(count) =
+    rows_fit(count, sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>)
 
 implement glyph_storage_make{n}(count) = let
     val size = g1int2uint_int_size(count)

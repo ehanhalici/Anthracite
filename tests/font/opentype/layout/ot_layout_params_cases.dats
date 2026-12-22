@@ -335,12 +335,10 @@ in
     (e1 + e2)
 end
 
-staload "foundation/int_kinds.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 staload "font/opentype/item_variation/ot_item_variation_types.sats"
 staload "font/opentype/item_variation/ot_item_variation.sats"
-staload "foundation/int_kinds.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 staload "font/opentype/item_variation/ot_item_variation_types.sats"
@@ -421,7 +419,7 @@ fun ot_item_var_store_delta_t(
     innerIndex: Int,
     coords: !Buf,
     axisCount: Int
-): FontUnitDelta = let
+): int = let
     val () = buf_index_borrow(b)
     val () = buf_index_borrow(coords)
     val r = ot_item_var_store_delta_n(b, store, outerIndex, innerIndex, coords, axisCount)

@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -28,7 +29,7 @@ fun ot_context_slot_dispose{kind:int}{m:int}(slot: OtContextSlotOf(kind, m)):<1>
 fun ot_context_slot_list_dispose{kind:int}{m,n:nat}(
     xs: list_vt(OtContextSlotOf(kind, m), n)
 ):<1> void
-fun ot_context_slots_make{kind:int}{m,n:nat}(
+fun ot_context_slots_make{kind:int}{m,n:nat | n <= SZ_MAX}(
     xs: list_vt(OtContextSlotOf(kind, m), n),
     n: int(n)
 ):<1> OtContextSlots(kind, m, n, n)

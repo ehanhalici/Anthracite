@@ -34,7 +34,7 @@ end
    constants GLYPH_SUBSTITUTION_COLUMN_BYTES and GLYPH_SUBSTITUTION_FRAME_BYTES (tested against the
    layouts), which the solver knows to be positive. The rest is at most the allocation limit, so the
    rows, frames and slots it is divided into are ints. *)
-fn budget{n:nat}(
+fn budget{n:nat | n <= SZ_MAX}(
     needed: int(n),
     limits: OtContextLimits,
     input: [k:pos | k <= 65535] int(k)

@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -83,7 +84,7 @@ fun glyph_position_lookup_payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <=
 datavtype GlyphPositionParents(int) =
     {n:nat}{l:addr} GlyphPositionParents(n) of (arrayptr(GlyphLink(n), l, n), int(n))
 
-fun glyph_position_parents_make{n:nat}(n: int(n)):<1> GlyphPositionParents(n)
+fun glyph_position_parents_make{n:nat | n <= SZ_MAX}(n: int(n)):<1> GlyphPositionParents(n)
 fun glyph_position_parents_get{n:nat}(
     parents: !GlyphPositionParents(n),
     node: GlyphNode(n)

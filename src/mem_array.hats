@@ -7,19 +7,37 @@
 
 staload "foundation/arith.sats"
 
+(* n elements of e bytes each are at most SZ_MAX bytes when n is at most SZ_MAX / e. *)
+extern prfun array_bytes_fit{e:pos}{q,r:int}{n:nat | n <= q}{b:int}(
+    limit: DIVMOD(SZ_MAX, e, q, r),
+    bytes: MUL(n, e, b)
+): [0 <= b; b <= SZ_MAX] void
+
+primplement array_bytes_fit{e}{q,r}{n}{b}(limit, bytes) = let
+    prval () = mul_nat_nat_nat(bytes)
+    prval spare = mul_make{q - n,e}()
+    prval () = mul_nat_nat_nat(spare)
+in
+    mul_is_commutative(mul_commute(divmod_elim(limit)), mul_distribute2(bytes, spare))
+end
+
 (* The bytes of n elements of a, at most SZ_MAX: n is compared with SZ_MAX / sizeof(a) before
    the product is formed, so the product never wraps; the division is by the instance's
    constant size and folds at compile time. More is refused (mem_array_refused stops the
    process before anything is allocated). *)
-fun{a:vt@ype} mem_array_bytes(n: size_t):<1> int = let
+fun{a:vt@ype} mem_array_bytes{n:nat}(n: size_t(n)):<1> Sz = let
     val elt = sizeof<a>
 in
-    if elt > i2sz(0) then (
-        if n <= i2sz(SZ_MAX_VALUE) / elt then
-            g0uint2int_size_int(n * elt)
-        else
+    if elt > i2sz(0) then let
+        val (limit_pf | limit) = g1uint_div2(i2sz(SZ_MAX_VALUE), elt)
+    in
+        if n <= limit then let
+            prval () = array_bytes_fit(limit_pf, mul_make{n,sizeof(a)}())
+        in
+            g1uint2int_size_int(g1uint_mul_size(n, elt))
+        end else
             mem_array_refused(n, elt)
-    ) else
+    end else
         0
 end
 

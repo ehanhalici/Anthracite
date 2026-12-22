@@ -4,7 +4,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 
 fun gpos_pair_sets_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> GposPairSets(n, 0)
-fun gpos_pair_sets_count{n,i:nat}(sets: !GposPairSets(n, i)):<> int(n)
+fun gpos_pair_sets_count{n,i:nat}(sets: !GposPairSets(n, i)):<> [n <= SZ_MAX] int(n)
 fun gpos_pair_sets_filled{n,i:nat}(sets: !GposPairSets(n, i)):<> int(i)
 fun gpos_pair_sets_append{n,i:nat | i < n}(
     sets: GposPairSets(n, i),
@@ -21,7 +21,7 @@ fun gpos_pair_sets_read
     formats: GposPairFormatOf(x, y),
     glyphs: OtGlyphCount
 ):<1> GposPairSetRead(n)
-fun gpos_pair_table_make{m,n,r:nat}(count: int(n)):<1> GposPairTable(m, n, r)
+fun gpos_pair_table_make{m,n,r:nat | n <= SZ_MAX}(count: int(n)):<1> GposPairTable(m, n, r)
 fun gpos_pair_table_put{m,n,r,i:nat | i < n}(
     table: !GposPairTable(m, n, r),
     index: int(i),

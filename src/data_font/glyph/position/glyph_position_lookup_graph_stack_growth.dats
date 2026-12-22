@@ -4,22 +4,18 @@ staload "mem.sats"
 #include "foundation/arith_strict.hats"
 
 (* The new table is at least as long as the old one, so every old row has a proven slot. *)
-fn atleast{n,w:nat}(wanted: int(w), old: int(n)):<> [m:nat | m >= n] int(m) =
-    if wanted >= old then wanted else old
+fn atleast{n,w:nat | n <= SZ_MAX; w <= SZ_MAX}(
+    wanted: int(w),
+    old: int(n)
+):<> [m:nat | m >= n; m <= SZ_MAX] int(m) = if wanted >= old then wanted else old
 
 (* min(x, max(needed, 2n)) for n < needed <= x: at least needed, so positive. *)
-fn wanted{n,x,d:nat | n < d; d <= x}(
+fn wanted{n,x,d:nat | n < d; d <= x; x <= SZ_MAX}(
     count: int(n),
     maximum: int(x),
     needed: int(d)
-):<> [w:pos] int(w) = let
-    (* clamp: a stack of more than SZ_MAX rows cannot exist, so doubling stops there *)
-    val twice = (
-        if count <= SZ_MAX_VALUE then
-            count + count
-        else
-            count
-    ): Nat
+):<> [w:pos | w <= SZ_MAX] int(w) = let
+    val twice = count + count
 in
     if needed >= twice then
         needed
@@ -31,7 +27,7 @@ end
 
 (* reserve read the stack's n rows and maximum x and found n < needed <= x: the new length
    wanted is the new length. *)
-fn grow{n,x,d:nat | n < d; d <= x}(
+fn grow{n,x,d:nat | n < d; d <= x; x <= SZ_MAX}(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     count: int(n),
     maximum: int(x),

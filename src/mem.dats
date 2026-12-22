@@ -106,6 +106,15 @@ in
     0
 end
 
+implement mem_array_admit{n}(n) =
+    if n <= i2sz(SZ_MAX_VALUE) then
+        ()
+    else let
+        val+ ~SIZE_ADMITTED() = capacity_refused{n}(n)
+    in
+        ()
+    end
+
 (* A typed array is an allocation like a Buf payload: it is counted (alloc_calls, alloc_bytes,
    the performance budgets on them) and charged to the live bytes (thread_stats_alloc). *)
 implement mem_array_charge(bytes) = thread_stats_alloc(bytes)
@@ -359,7 +368,7 @@ fun nul_scan{l:addr}{n:nat | n <= SZ_MAX}{i:nat | i <= n} .<n-i>. (
     i: int(i)
 ):<> [k:nat | k <= n] int(k) =
     if i < cap then (
-        if byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i))) = 0 then
+        if byte_nat(arrayptr_get_at(A, g1int2uint_int_size(i))) = 0 then
             i
         else
             nul_scan(A, cap, i + 1)
@@ -449,14 +458,13 @@ implement u_is_positive_int(v) = v > 0u andalso v <= 2147483647u
 
 implement u_zero() = g0int2uint_int_uint(0)
 
-implement u_of(n) =
-    if n < 0 then
-        g0int2uint_int_uint(0)
-    else
-        g0int2uint_int_uint(n)
+implement u_of(n) = g1int2uint_int_uint(n)
 
-implement anth_iand(a, n) =
-    g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0int2uint_int_uint(n)))
+implement anth_iand(a, n) = let
+    val word = g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0int2uint_int_uint(n)))
+in
+    int_of_llint(llint_of_any_int(word))
+end
 
 implement anth_bit(a, m) =
     if g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0int2uint_int_uint(m))) <> 0 then
@@ -645,23 +653,23 @@ fn clamp_hi{m:nat}{x:int}(
 ):<> [h:nat | h <= m; h <= x || (x < 0 && h == 0)] int(h) =
     if x < 0 then 0 else if x < m then x else m
 
-fn is_class(v: int, c1: int, c2: int):<> bool = if v = c1 then true else v = c2
+fn is_class(v: ByteValue, c1: ByteValue, c2: ByteValue):<> bool = if v = c1 then true else v = c2
 
 (* What a range scan looks for, given by each scan as a local instance of this template: a
    byte of the class {c1, c2} (find) or a byte outside it (skip). The loops below are
    specialised per instance, so the choice costs nothing inside them. *)
-extern fun{} scan$hit(v: int, c1: int, c2: int):<> bool
+extern fun{} scan$hit(v: ByteValue, c1: ByteValue, c2: ByteValue):<> bool
 
 (* first i in [i, h) whose byte the scan looks for *)
 fun{} scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
     A: !arrayptr(byte, l, n + 1),
     i: int(i),
     h: int(h),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (i <= r && r < h)] int(r) =
     if i < h then let
-        val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))
+        val v = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(i)))
     in
         if scan$hit<>(v, c1, c2) then
             i
@@ -675,12 +683,12 @@ fun{} scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>.
     A: !arrayptr(byte, l, n + 1),
     lo: int(lo),
     i: int(i),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (lo <= r && r < i)] int(r) =
     if i > lo then let
         val j = i - 1
-        val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(j)))
+        val v = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(j)))
     in
         if scan$hit<>(v, c1, c2) then
             j
@@ -694,8 +702,8 @@ fn{} fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     val [lo:int] lo = clamp_lo(len, from)
     val [hi:int] hi = clamp_hi(len, to)
@@ -713,8 +721,8 @@ fn{} bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     val [lo:int] lo = clamp_lo(len, from)
     val [hi:int] hi = clamp_hi(len, to)
@@ -735,8 +743,8 @@ fn find_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
 in
@@ -749,8 +757,8 @@ fn find_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
 in
@@ -763,8 +771,8 @@ fn skip_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
 in
@@ -777,8 +785,8 @@ fn skip_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     len: int(m),
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
 in
@@ -873,7 +881,7 @@ in
     if k < 0 then
         false
     else if k < len then
-        byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) = c
+        byte_nat(arrayptr_get_at(A, g1int2uint_int_size(k))) = c
     else
         false
 end
@@ -923,8 +931,8 @@ fun eq_loop
     k: int(k)
 ):<> bool =
     if k > 0 then let
-        val x = byte2int0(arrayptr_get_at(A1, g1int2uint_int_size(ao)))
-        val y = byte2int0(arrayptr_get_at(A2, g1int2uint_int_size(bo)))
+        val x = byte_nat(arrayptr_get_at(A1, g1int2uint_int_size(ao)))
+        val y = byte_nat(arrayptr_get_at(A2, g1int2uint_int_size(bo)))
     in
         if x = y then
             eq_loop{l1,l2}{n1,n2}{m1,m2}(A1, A2, ao + 1, bo + 1, k - 1)

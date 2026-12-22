@@ -297,7 +297,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]
-"src" = 1
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
@@ -321,11 +320,11 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # down when the value gets its index, its range or a datatype; I32 counts like int. C bindings are
 # not counted. --list-plain-int PATH prints the sites.
 [plain_int_decls]
-"src" = 58
+"src" = 25
 "src/config" = 3
 "src/core_platform" = 8
 "src/core_render" = 45
-"src/core_runtime/kernel" = 18
+"src/core_runtime/kernel" = 16
 "src/data_ast/document" = 45
 "src/data_ast/layout" = 17
 "src/data_font" = 3
@@ -345,7 +344,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/grapheme" = 2
 "src/data_text/normalization" = 5
 "src/data_text/unicode" = 1
-"src/foundation" = 63
+"src/foundation" = 57
 "src/ingress" = 22
 "src/os" = 8
 "src/search" = 3

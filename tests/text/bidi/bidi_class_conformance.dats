@@ -13,6 +13,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "text/bidi/bidi_fixture.sats"
 staload "text/bidi/bidi_class_fixture.sats"
 #include "support/test_text_scan.hats"
+#include "support/test_nat.hats"
 
 datatype TestLine =
       LevelLine
@@ -97,7 +98,7 @@ fun test_data{b:nat}(
 ): TestState = let
     val semicolon = test_text_find_byte(source, start, finish, 59)
     var position: int = test_text_skip_space(source, semicolon + 1, finish)
-    val bitset = test_text_hex(source, position, finish)
+    val bitset = test_nat(test_text_hex(source, position, finish))
     val auto =
         if igt(anth_bit(bitset, 1), 0) then
             test_direction(source, start, semicolon, brackets, AutoLtr(), state)

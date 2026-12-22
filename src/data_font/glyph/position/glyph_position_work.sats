@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/doc_pixel.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -25,7 +26,7 @@ fun glyph_position_value{nb:nat}(
     value: OtValueInfo,
     old: GlyphPosition
 ):<1> GlyphPositionChange
-fun glyph_position_cache_make{n:nat}(count: int(n)):<1> GlyphPositionCache(n)
+fun glyph_position_cache_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> GlyphPositionCache(n)
 fun glyph_position_cache_get{n:nat}(
     cache: !GlyphPositionCache(n),
     index: GlyphNode(n)

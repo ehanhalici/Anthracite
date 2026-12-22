@@ -2,7 +2,6 @@
 #include "mem.cats"
 %}
 
-staload "foundation/int_kinds.sats"
 staload "foundation/arith.sats"
 
 (* Owned byte buffers. The linear Buf is the free-proof; the
@@ -24,6 +23,8 @@ absviewtype Buf = ptr
    owned Buf with buf_index_open / buf_index_close (no copy). *)
 absviewtype BufN(n:int) = ptr
 typedef Ix(n:int) = [k:nat | k < n] int(k)
+(* A stored byte: what bufn_get reads and what the scans look for. *)
+typedef ByteValue = [v:nat | v < 256] int(v)
 
 (* The calling thread's live bytes: never negative (its frees only lower what it allocated). *)
 fun mem_live():<1> [n:nat] int(n)
@@ -58,7 +59,7 @@ fun bufn_capacity{n:nat}(b: !BufN(n)):<> [n <= SZ_MAX] int(n)
 fun bufn_len{n:nat}(b: !BufN(n)):<> [m:nat | m <= n; m <= SZ_MAX] int(m)
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)):<!wrt> void
 (* A byte is 0..255: the value is a static fact for the caller. *)
-fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)):<> [v:nat | v < 256] int(v)
+fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)):<> ByteValue
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int):<!wrt> void
 (* The 32-bit word as stored (bytes written by bufn_set32 or by C): one load through mem_i32, whose
    C int is a 32-bit int (tools/lint/tcb.toml, c_int_is_32_bits), so the word is an I32 by its type.
@@ -120,26 +121,30 @@ fun buf_append_whole{m:nat}(dst: &Buf >> _, src: !BufN(m)):<1> void
    src/mem_array.hats, which the unit that uses them includes. A release takes the element
    count at the array's own static size, so the bytes given back are the bytes charged, and the
    arrayptr is linear: code that forgets the release does not type-check. The bytes of one
-   array are a size too: more than SZ_MAX ends the process like a Buf request does. *)
-fun{a:t@ype} mem_array_make_elt{n:int}(n: size_t(n), x: a):<1> [l:addr] arrayptr(a, l, n)
-fun{a:vt@ype} mem_array_make_list_vt{n:nat}(
+   array are a size too: more than SZ_MAX ends the process like a Buf request does. The element
+   count is a size by its type (n <= SZ_MAX), so an index of the array plus one fits an int. *)
+fun{a:t@ype} mem_array_make_elt{n:nat | n <= SZ_MAX}(
+    n: size_t(n),
+    x: a
+):<1> [l:addr] arrayptr(a, l, n)
+fun{a:vt@ype} mem_array_make_list_vt{n:nat | n <= SZ_MAX}(
     n: int(n),
     xs: list_vt(a, n)
 ):<1> [l:addr] arrayptr(a, l, n)
 (* n elements, element i holding i. *)
-fun{} mem_array_make_range{n:nat}(n: int(n)):<1> [l:addr] arrayptr(intBtw(0, n), l, n)
-fun{a:t@ype} mem_array_free{l:addr}{n:int}(A: arrayptr(a, l, n), n: size_t(n)):<1> void
+fun{} mem_array_make_range{n:nat | n <= SZ_MAX}(n: int(n)):<1> [l:addr] arrayptr(intBtw(0, n), l, n)
+fun{a:t@ype} mem_array_free{l:addr}{n:nat}(A: arrayptr(a, l, n), n: size_t(n)):<1> void
 (* The uninitialized form, for owners that keep the array view and the pointer apart. *)
-fun{a:vt@ype} mem_array_ptr_alloc{n:int}(
+fun{a:vt@ype} mem_array_ptr_alloc{n:nat | n <= SZ_MAX}(
     n: size_t(n)
 ):<1> [l:agz] (array_v(a?, l, n), mfree_gc_v(l) | ptr(l))
-fun{a:vt@ype} mem_array_ptr_free{l:addr}{n:int}(
+fun{a:vt@ype} mem_array_ptr_free{l:addr}{n:nat}(
     pf: array_v(a?, l, n), pfgc: mfree_gc_v(l) | p: ptr(l),
     n: size_t(n)
 ):<1> void
 (* The n elements copied into a new array of m elements, the rest x; the old array is
    released. *)
-fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m}(
+fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m; m <= SZ_MAX}(
     A: arrayptr(a, l, n),
     n: size_t(n),
     m: size_t(m),
@@ -151,9 +156,12 @@ fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m}(
    the instance's constant size (it folds at compile time). The charge and the refund take
    those admitted bytes; a request past SZ_MAX goes to mem_array_refused, which logs it and
    stops the process before anything is allocated (it never returns). *)
-fun mem_array_charge(bytes: int):<!ntm,!ref,!wrt> void
-fun mem_array_refund(bytes: int):<!ntm,!ref,!wrt> void
+fun mem_array_charge(bytes: Sz):<!ntm,!ref,!wrt> void
+fun mem_array_refund(bytes: Sz):<!ntm,!ref,!wrt> void
 fun mem_array_refused(n: size_t, elt: size_t):<1> Sz
+(* n elements are a size, or the process stops as above: for an owner whose growth (twice its room)
+   has no bound of its own. *)
+fun mem_array_admit{n:nat}(n: size_t(n)):<1> [n <= SZ_MAX] void
 
 (* C ABI exit. Byte access goes through BufN, the scan primitives or buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
@@ -169,7 +177,7 @@ fun buf_zero(b: !Buf):<!wrt> void
 fun bufn_zero{n:nat}(b: !BufN(n)):<!wrt> void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
-fun byte_nat(b: byte):<> [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
+fun byte_nat(b: byte):<> ByteValue = "mac#anth_byte_nat"
 (* The low byte of an int / of a uint: the prelude's own C cast (atspre_int2byte, atspre_uint2byte, the
    functions behind int2byte0 / uint2byte0), declared without effects here because the prelude's
    int2byte0 / uint2byte0 carry no effect annotation; the writers below are :<!wrt> through them. *)
@@ -181,12 +189,13 @@ fun mem_set_i32(p: ptr, n: int, i: int, v: int):<!wrt> void = "mac#anth_mem_set_
 fun mem_set_f32(p: ptr, n: int, i: int, v: float):<!wrt> void = "mac#anth_mem_set_f32"
 fun ptr_string(p: ptr):<> string = "mac#anth_ptr_string"
 fun u_zero():<> uint
-fun u_of(n: int):<> uint
-(* Bitwise and of two ints: negative when both operands are (StoredWord: the bit pattern, not a count). *)
-fun anth_iand(a: int, n: int):<> StoredWord
-(* 1 when any bit of m is set in a, else 0. *)
-fun anth_bit(a: int, m: int):<> [r:nat | r <= 1] int(r)
-fun anth_i2lint(n: int):<> lint
+fun u_of{n:nat}(n: int(n)):<> uint
+(* Bitwise and of two words: a bit pattern, negative when both operands are. *)
+fun anth_iand(a: int, n: int):<> I32
+(* 1 when any bit of m is set in a, else 0. Flags and masks are naturals: a sentinel (~1, every bit
+   set) is none. *)
+fun anth_bit{a,m:nat}(a: int(a), m: int(m)):<> [r:nat | r <= 1] int(r)
+fun anth_i2lint{n:nat}(n: int(n)):<> lint
 fun anth_d2f(d: double):<> float
 (* A uint that is nonzero and fits an int: a valid GL object name (texture_is_valid). *)
 fun u_is_positive_int(v: uint):<> bool
@@ -201,37 +210,37 @@ fun buf_find_byte{f,t:int}(
     b: !Buf,
     from: int(f),
     to: int(t),
-    c: int
+    c: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The last such index. *)
 fun buf_rfind_byte{f,t:int}(
     b: !Buf,
     from: int(f),
     to: int(t),
-    c: int
+    c: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* First byte of the range that is c1 or c2 / that is neither c1 nor c2. *)
 fun buf_find_either{f,t:int}(
     b: !Buf,
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 fun buf_skip_either{f,t:int}(
     b: !Buf,
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The last byte of the range that is neither c1 nor c2. *)
 fun buf_rskip_either{f,t:int}(
     b: !Buf,
     from: int(f),
     to: int(t),
-    c1: int,
-    c2: int
+    c1: ByteValue,
+    c2: ByteValue
 ):<> [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The byte at i, or ~1 when i is outside [0, len): the absent case is a value
    the caller must handle, never a silent 0. *)

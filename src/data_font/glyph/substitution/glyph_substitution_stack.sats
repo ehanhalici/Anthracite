@@ -28,7 +28,7 @@ fun glyph_substitution_frame_chain(
     old: GlyphSubstitutionFrame,
     chain: GlyphContextChain
 ):<> GlyphSubstitutionFrame
-fun glyph_substitution_stack_make(maximum: Nat):<1> GlyphSubstitutionStack
+fun glyph_substitution_stack_make(maximum: Sz):<1> GlyphSubstitutionStack
 fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack):<1> void
 
 (* A depth outside the stack is reported: get answers the SubstitutionMissing frame and set false; nothing is

@@ -98,6 +98,7 @@ in
         fold@(clips)
     end else let
         val m = room
+        val () = mem_array_admit(m + m)
         val () = boxes := mem_array_grow<RenderClipBox>(boxes, m, m + m, clip)
         val () = room := m + m
         val () = count := succ(n)

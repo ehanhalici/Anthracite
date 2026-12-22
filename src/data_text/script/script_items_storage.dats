@@ -25,7 +25,9 @@ end
 
 (* The open brackets of m scalars; the first entry's witness is scalar 0 and row 0, so a text of no
    scalars has the empty column (n > 0: a bracket table is never empty). *)
-fn stack_column{m:nat}{n:pos}(count: int(m)):<1> [l:addr] arrayptr(ScriptBracket(m, n), l, m) =
+fn stack_column{m:nat | m <= SZ_MAX}{n:pos}(
+    count: int(m)
+):<1> [l:addr] arrayptr(ScriptBracket(m, n), l, m) =
     if count > 0 then
         mem_array_make_elt<ScriptBracket(m,n)>(
             g1int2uint_int_size(count),

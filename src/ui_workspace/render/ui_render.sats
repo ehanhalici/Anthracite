@@ -1,6 +1,5 @@
 staload "mem.sats"
 staload "foundation/instant.sats"
-staload "foundation/int_kinds.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "flag.sats"
@@ -436,7 +435,6 @@ fun line_quote_prefix{nD1,tD1:nat}{s,e:int}(
 (* The advance of the fold arrow's glyph, 8 when the face has none: a glyph advance, a screen coordinate. *)
 fun font_arrow_w(f: !Font, r: !Rend):<1> PxPos
 
-(* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 (* The left edge of a pane's text column: right of the pane's own left edge, a natural. *)
 stadef COLUMN_X_MAX = PX_SUM_MAX + PX_SUM_MAX
 typedef ColumnX = [x:nat | x <= COLUMN_X_MAX] int(x)

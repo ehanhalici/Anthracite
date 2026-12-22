@@ -5,7 +5,7 @@ staload "mem.sats"
 
 (* A nesting maximum outside 1..limit leaves a one-frame stack that admits no nesting: glyph_substitution_stack_reserve
    then answers GlyphPassCapacity for every deeper frame. *)
-fn sized{n:pos}(size: int(n), maximum: Nat):<1> GlyphSubstitutionStack =
+fn sized{n:pos | n <= SZ_MAX}(size: int(n), maximum: Sz):<1> GlyphSubstitutionStack =
     GlyphSubstitutionStack(
         mem_array_make_elt<GlyphSubstitutionFrame>(i2sz(size), glyph_substitution_frame_empty()),
         size,
@@ -23,7 +23,7 @@ in
 end
 
 (* The stack starts with min(maximum, 64) frames: a maximum below 65 is its own size, a larger one 64. *)
-fn started{k:int | ~1 <= k; k < 65}(first: int(k), maximum: Nat):<1> GlyphSubstitutionStack =
+fn started{k:int | ~1 <= k; k < 65}(first: int(k), maximum: Sz):<1> GlyphSubstitutionStack =
     if first > 0 then
         sized(first, maximum)
     else

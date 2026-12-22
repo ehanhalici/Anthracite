@@ -44,7 +44,7 @@ typedef GlyphPositionLookupGraphFrame = @{
 macdef GLYPH_POSITION_LOOKUP_FRAME_BYTES = 64
 
 datavtype GlyphPositionLookupGraphStack =
-    {n:nat}{x:int}{l:addr} GlyphPositionLookupGraphStack of (
+    {n:nat | n <= SZ_MAX}{x:nat | x <= SZ_MAX}{l:addr} GlyphPositionLookupGraphStack of (
         arrayptr(GlyphPositionLookupGraphFrame, l, n),
         int(n),
         int(x)
@@ -78,7 +78,7 @@ prfun glyph_position_lookup_graph_row_fits{r,l,w,o,c:int | 0 <= r; r < l; 0 <= w
 
 (* frames is the stack's frame budget, at least one: a refused capacity (status not PositionReady) carries one
    frame, never allocated. *)
-typedef GlyphPositionLookupGraphCapacity = [c:nat][f:pos] @{
+typedef GlyphPositionLookupGraphCapacity = [c:nat | c <= SZ_MAX][f:pos | f <= SZ_MAX] @{
     status = GlyphPositionStatus,
     cells = int(c),
     frames = int(f)
