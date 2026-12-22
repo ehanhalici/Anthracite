@@ -31,7 +31,10 @@ _Static_assert(sizeof(AnthStatsRow) % 64 == 0, "a stats row fills whole cache li
 extern AnthStatsRow anth_root_stats[ANTH_STATS_SLOTS];
 extern alignas(64) _Atomic int anth_root_stats_claimed;
 extern alignas(64) _Atomic int anth_root_main_claimed;
-extern _Atomic int anth_root_perf_enabled;
+/* Read at every counted event and every ATS allocation, so alone on its line. */
+typedef struct { alignas(ANTH_CACHE_LINE) _Atomic int enabled; } AnthPerfLine;
+_Static_assert(sizeof(AnthPerfLine) == ANTH_CACHE_LINE, "the counting switch fills one cache line");
+extern AnthPerfLine anth_root_perf;
 extern volatile int anth_root_sample_tag;
 /* Main-thread phase timers: [0] total ns, [1] calls, [2] max ns. */
 extern uint64_t anth_root_phase[3][ANTH_PHASE_SLOTS];
@@ -40,7 +43,7 @@ extern _Thread_local int anth_tls_is_main;    /* 0 unknown, 1 main, 2 other */
 
 #define ANTH_KERNEL_STATS_ROOTS() \
   AnthStatsRow anth_root_stats[ANTH_STATS_SLOTS]; alignas(64) _Atomic int anth_root_stats_claimed; \
-  alignas(64) _Atomic int anth_root_main_claimed; _Atomic int anth_root_perf_enabled; \
+  alignas(64) _Atomic int anth_root_main_claimed; AnthPerfLine anth_root_perf; \
   volatile int anth_root_sample_tag; uint64_t anth_root_phase[3][ANTH_PHASE_SLOTS]; \
   _Thread_local int anth_tls_stats_slot; _Thread_local int anth_tls_is_main;
 
@@ -50,8 +53,8 @@ static inline void anth_k_stats_fetch_add(int s, int k, long v) { ((void)atomic_
 static inline int anth_k_stats_claim(void) { return atomic_fetch_add_explicit(&anth_root_stats_claimed, 1, memory_order_relaxed); }
 static inline int anth_k_stats_claimed(void) { return atomic_load_explicit(&anth_root_stats_claimed, memory_order_relaxed); }
 static inline int anth_k_main_claim(void) { return __extension__({ int anth_k_expected = 0; atomic_compare_exchange_strong(&anth_root_main_claimed, &anth_k_expected, 1); }); }
-static inline int anth_k_perf_enabled(void) { return atomic_load_explicit(&anth_root_perf_enabled, memory_order_relaxed); }
-static inline void anth_k_perf_set_enabled(int v) { atomic_store_explicit(&anth_root_perf_enabled, (v), memory_order_relaxed); }
+static inline int anth_k_perf_enabled(void) { return atomic_load_explicit(&anth_root_perf.enabled, memory_order_relaxed); }
+static inline void anth_k_perf_set_enabled(int v) { atomic_store_explicit(&anth_root_perf.enabled, (v), memory_order_relaxed); }
 static inline void anth_k_sample_tag_set(int v) { ((void)(anth_root_sample_tag = (v))); }
 #define anth_k_sample_tag() (anth_root_sample_tag)
 static inline long anth_k_phase_load(int t, int p) { return (anth_root_phase[(t)][(p)]); }
@@ -268,35 +271,42 @@ typedef struct {
   uint8_t page_class[ANTH_SEG_PAGES];
 } AnthSegHeader;
 _Static_assert(sizeof(AnthSegHeader) <= 65536, "segment header fits page 0");
+/* What the threads that free a heap's blocks write: the heap's lock and the list it protects, alone
+ * on one line, away from the owner's. */
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; void *remote; } AnthRemoteLine;
+_Static_assert(sizeof(AnthRemoteLine) == ANTH_CACHE_LINE && alignof(AnthRemoteLine) == ANTH_CACHE_LINE, "a heap's lock and remote list fill one cache line");
 typedef struct {
   /* Owner-only. */
-  alignas(64) void *free_list[ANTH_NCLASS];
+  alignas(ANTH_CACHE_LINE) void *free_list[ANTH_NCLASS];
   int64_t bump[ANTH_NCLASS], bump_end[ANTH_NCLASS];          /* arena offsets */
   int segment; int next_page; int index;
   _Atomic int owner_slot; /* owner's stats slot + 1: written by the owner (again when an adopting thread takes the heap), read by every freeing thread: relaxed atomic, it is only a statistics tag */
   /* Owner writes, statistics read: relaxed atomics, no RMW. */
   _Atomic uint64_t remote_frees; _Atomic uint64_t segments;
-  /* Written by other threads: alone on its own line. */
-  alignas(64) _Atomic(void *) remote;
+  AnthRemoteLine others;
 } AnthHeapRoot;
-_Static_assert(sizeof(AnthHeapRoot) % 64 == 0, "a heap fills whole cache lines");
+_Static_assert(sizeof(AnthHeapRoot) % ANTH_CACHE_LINE == 0 && offsetof(AnthHeapRoot, others) % ANTH_CACHE_LINE == 0, "a heap fills whole cache lines, its lock line last");
+/* The arena's three locks, each on its own line with the cells it protects (ArenaHeld, arena.dats). */
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int64_t committed; } AnthCommitLine;
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int free[ANTH_LARGE_BUCKETS + 1]; } AnthLargeRoot;
+typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; int count; int heap[ANTH_ARENA_HEAPS]; } AnthAbandonedRoot;
+_Static_assert(sizeof(AnthCommitLine) == ANTH_CACHE_LINE, "the commit lock and its cells fill one cache line");
+_Static_assert(sizeof(AnthLargeRoot) % ANTH_CACHE_LINE == 0 && sizeof(AnthAbandonedRoot) % ANTH_CACHE_LINE == 0, "a lock and its table fill whole cache lines");
+/* Written while the arena opens, under the commit lock, and only read after: every allocation and
+ * free reads it, so no cell that is written later may share its lines. */
+typedef struct { alignas(ANTH_CACHE_LINE) char *base; int64_t reserve; int enabled; pthread_key_t heap_key; uint8_t class_of[ANTH_CLASS_INDEX]; } AnthArenaOpened;
+_Static_assert(sizeof(AnthArenaOpened) % ANTH_CACHE_LINE == 0, "what the arena opened with fills whole cache lines");
 extern AnthHeapRoot anth_root_heaps[ANTH_ARENA_HEAPS];
-extern char *anth_root_arena_base;
+extern AnthArenaOpened anth_root_arena;
 extern void *anth_root_arena_raw;
-extern int64_t anth_root_arena_reserve;
-extern int anth_root_arena_enabled;
-extern alignas(64) _Atomic int64_t anth_root_arena_next;
-extern alignas(64) _Atomic int64_t anth_root_arena_committed;
-extern alignas(64) _Atomic int anth_root_arena_state;      /* 0 none, 1 starting, 2 ready */
+extern AnthCommitLine anth_root_commit;
+extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_arena_state;      /* 0 none, 1 starting, 2 ready */
+extern AnthLargeRoot anth_root_large;
+extern AnthAbandonedRoot anth_root_abandoned;
+extern alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next;
 extern _Atomic int anth_root_heap_count;
 extern _Atomic uint64_t anth_root_libc_fallback;
-extern pthread_mutex_t anth_root_arena_lock[3];            /* commit, large spans, abandoned heaps */
-extern int anth_root_large_free[ANTH_LARGE_BUCKETS + 1];
-extern int anth_root_abandoned[ANTH_ARENA_HEAPS];
-extern int anth_root_abandoned_count;
 extern uint16_t anth_root_class_size[ANTH_NCLASS];
-extern uint8_t anth_root_class_of[ANTH_CLASS_INDEX];
-extern pthread_key_t anth_root_heap_key;
 extern _Thread_local int anth_tls_heap;                     /* heap + 1, 0 = none */
 extern _Thread_local int anth_tls_freed_slot;               /* see arena_freed_slot */
 void anth_arena_heap_abandon(void *value);
@@ -307,16 +317,17 @@ __attribute__((cold, noinline)) void anth_arena_start_init(void);
 __attribute__((cold, noinline)) int anth_arena_first_heap(void);
 
 #define ANTH_KERNEL_ARENA_ROOTS() \
-  AnthHeapRoot anth_root_heaps[ANTH_ARENA_HEAPS]; char *anth_root_arena_base; void *anth_root_arena_raw; \
-  int64_t anth_root_arena_reserve; int anth_root_arena_enabled; alignas(64) _Atomic int64_t anth_root_arena_next; \
-  alignas(64) _Atomic int64_t anth_root_arena_committed; alignas(64) _Atomic int anth_root_arena_state; \
-  _Atomic int anth_root_heap_count; _Atomic uint64_t anth_root_libc_fallback; \
-  pthread_mutex_t anth_root_arena_lock[3] = {PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER}; \
-  int anth_root_large_free[ANTH_LARGE_BUCKETS + 1]; int anth_root_abandoned[ANTH_ARENA_HEAPS]; int anth_root_abandoned_count; \
-  uint16_t anth_root_class_size[ANTH_NCLASS]; uint8_t anth_root_class_of[ANTH_CLASS_INDEX]; pthread_key_t anth_root_heap_key; \
+  _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wgnu-designator\"") \
+  AnthHeapRoot anth_root_heaps[ANTH_ARENA_HEAPS] = {[0 ... ANTH_ARENA_HEAPS - 1] = {.others = {.lock = PTHREAD_MUTEX_INITIALIZER}}}; \
+  _Pragma("clang diagnostic pop") \
+  AnthCommitLine anth_root_commit = {.lock = PTHREAD_MUTEX_INITIALIZER}; AnthLargeRoot anth_root_large = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
+  AnthAbandonedRoot anth_root_abandoned = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
+  AnthArenaOpened anth_root_arena; void *anth_root_arena_raw; alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next; \
+  alignas(ANTH_CACHE_LINE) _Atomic int anth_root_arena_state; \
+  _Atomic int anth_root_heap_count; _Atomic uint64_t anth_root_libc_fallback; uint16_t anth_root_class_size[ANTH_NCLASS]; \
   _Thread_local int anth_tls_heap; _Thread_local int anth_tls_freed_slot;
 
-#define ANTH_SEG(s) ((AnthSegHeader *)(anth_root_arena_base + ((int64_t)(s) << ANTH_SEG_SHIFT)))
+#define ANTH_SEG(s) ((AnthSegHeader *)(anth_root_arena.base + ((int64_t)(s) << ANTH_SEG_SHIFT)))
 #define ANTH_H(h) (anth_root_heaps[(h)])
 static inline void anth_k_seg_reset(int s) { ((void)memset(ANTH_SEG(s), 0, sizeof(AnthSegHeader))); }
 static inline int anth_k_seg_magic(int s) { return ((int)ANTH_SEG(s)->magic); }
@@ -348,35 +359,35 @@ static inline long anth_k_heap_remote_frees(int h) { return ((long)atomic_load_e
 static inline void anth_k_heap_set_remote_frees(int h, long v) { atomic_store_explicit(&ANTH_H(h).remote_frees, (uint64_t)(v), memory_order_relaxed); }
 static inline long anth_k_heap_segments(int h) { return ((long)atomic_load_explicit(&ANTH_H(h).segments, memory_order_relaxed)); }
 static inline void anth_k_heap_set_segments(int h, long v) { atomic_store_explicit(&ANTH_H(h).segments, (uint64_t)(v), memory_order_relaxed); }
-static inline void * anth_k_heap_remote_take(int h) { return atomic_exchange_explicit(&ANTH_H(h).remote, NULL, memory_order_acquire); }
-static inline void * anth_k_heap_remote_load(int h) { return atomic_load_explicit(&ANTH_H(h).remote, memory_order_relaxed); }
-static inline int anth_k_heap_remote_cas(int h, void *seen, void *p) { return __extension__({ void *anth_k_seen = (seen); atomic_compare_exchange_weak_explicit(&ANTH_H(h).remote, &anth_k_seen, (p), memory_order_release, memory_order_relaxed); }); }
+static inline void anth_k_heap_lock(int h) { ((void)pthread_mutex_lock(&ANTH_H(h).others.lock)); }
+static inline void anth_k_heap_unlock(int h) { ((void)pthread_mutex_unlock(&ANTH_H(h).others.lock)); }
+static inline void * anth_k_heap_remote(int h) { return (ANTH_H(h).others.remote); }
+static inline void anth_k_heap_set_remote(int h, void *p) { ((void)(ANTH_H(h).others.remote = (p))); }
 static inline int anth_k_heap_owner_slot(int h) { return atomic_load_explicit(&ANTH_H(h).owner_slot, memory_order_relaxed); }
 static inline void anth_k_heap_set_owner_slot(int h, int v) { atomic_store_explicit(&ANTH_H(h).owner_slot, (v), memory_order_relaxed); }
 static inline void * anth_k_heap_address(int h) { return ((void *)&ANTH_H(h)); }
 static inline long anth_k_heap_bytes(void) { return ((long)sizeof(AnthHeapRoot)); }
 static inline void * anth_k_block_next(void *p) { return (*(void **)(p)); }
 static inline void anth_k_block_set_next(void *p, void *q) { ((void)(*(void **)(p) = (q))); }
-static inline long anth_k_ptr_off(void *p) { return ((long)((uintptr_t)(p) - (uintptr_t)anth_root_arena_base)); }
-static inline void * anth_k_off_ptr(long o) { return ((void *)(anth_root_arena_base + (o))); }
+static inline long anth_k_ptr_off(void *p) { return ((long)((uintptr_t)(p) - (uintptr_t)anth_root_arena.base)); }
+static inline void * anth_k_off_ptr(long o) { return ((void *)(anth_root_arena.base + (o))); }
 static inline int anth_k_class_size(int c) { return ((int)anth_root_class_size[(c)]); }
 static inline void anth_k_set_class_size(int c, int v) { ((void)(anth_root_class_size[(c)] = (uint16_t)(v))); }
-static inline int anth_k_class_of(int i) { return ((int)anth_root_class_of[(i)]); }
-static inline void anth_k_set_class_of(int i, int v) { ((void)(anth_root_class_of[(i)] = (uint8_t)(v))); }
-static inline int anth_k_large_free(int b) { return (anth_root_large_free[(b)]); }
-static inline void anth_k_set_large_free(int b, int s) { ((void)(anth_root_large_free[(b)] = (s))); }
-static inline int anth_k_abandoned(int i) { return (anth_root_abandoned[(i)]); }
-static inline void anth_k_set_abandoned(int i, int h) { ((void)(anth_root_abandoned[(i)] = (h))); }
-static inline int anth_k_abandoned_count(void) { return (anth_root_abandoned_count); }
-static inline void anth_k_set_abandoned_count(int n) { ((void)(anth_root_abandoned_count = (n))); }
-static inline int anth_k_arena_enabled(void) { return (anth_root_arena_enabled); }
-static inline void anth_k_arena_set_enabled(int v) { ((void)(anth_root_arena_enabled = (v))); }
-static inline long anth_k_arena_reserve(void) { return ((long)anth_root_arena_reserve); }
-static inline void anth_k_arena_set_reserve(long v) { ((void)(anth_root_arena_reserve = (v))); }
+static inline int anth_k_class_of(int i) { return ((int)anth_root_arena.class_of[(i)]); }
+static inline void anth_k_set_class_of(int i, int v) { ((void)(anth_root_arena.class_of[(i)] = (uint8_t)(v))); }
+static inline int anth_k_large_free(int b) { return (anth_root_large.free[(b)]); }
+static inline void anth_k_set_large_free(int b, int s) { ((void)(anth_root_large.free[(b)] = (s))); }
+static inline int anth_k_abandoned(int i) { return (anth_root_abandoned.heap[(i)]); }
+static inline void anth_k_set_abandoned(int i, int h) { ((void)(anth_root_abandoned.heap[(i)] = (h))); }
+static inline int anth_k_abandoned_count(void) { return (anth_root_abandoned.count); }
+static inline void anth_k_set_abandoned_count(int n) { ((void)(anth_root_abandoned.count = (n))); }
+static inline int anth_k_arena_enabled(void) { return (anth_root_arena.enabled); }
+static inline void anth_k_arena_set_enabled(int v) { ((void)(anth_root_arena.enabled = (v))); }
+static inline long anth_k_arena_reserve(void) { return ((long)anth_root_arena.reserve); }
+static inline void anth_k_arena_set_reserve(long v) { ((void)(anth_root_arena.reserve = (v))); }
 static inline long anth_k_arena_next_add(long n) { return ((long)atomic_fetch_add_explicit(&anth_root_arena_next, (n), memory_order_relaxed)); }
-static inline long anth_k_committed_acquire(void) { return ((long)atomic_load_explicit(&anth_root_arena_committed, memory_order_acquire)); }
-static inline long anth_k_committed_relaxed(void) { return ((long)atomic_load_explicit(&anth_root_arena_committed, memory_order_relaxed)); }
-static inline void anth_k_committed_release(long v) { atomic_store_explicit(&anth_root_arena_committed, (v), memory_order_release); }
+static inline long anth_k_committed(void) { return ((long)anth_root_commit.committed); }
+static inline void anth_k_set_committed(long v) { ((void)(anth_root_commit.committed = (v))); }
 static inline int anth_k_arena_state(void) { return atomic_load_explicit(&anth_root_arena_state, memory_order_acquire); }
 static inline int anth_k_arena_claim(void) { return __extension__({ int anth_k_expected = 0; atomic_compare_exchange_strong(&anth_root_arena_state, &anth_k_expected, 1); }); }
 static inline void anth_k_arena_ready(void) { atomic_store_explicit(&anth_root_arena_state, 2, memory_order_release); }
@@ -384,14 +395,18 @@ static inline int anth_k_heap_count_add(void) { return atomic_fetch_add_explicit
 static inline int anth_k_heap_count(void) { return atomic_load_explicit(&anth_root_heap_count, memory_order_relaxed); }
 static inline void anth_k_libc_fallback_add(void) { ((void)atomic_fetch_add_explicit(&anth_root_libc_fallback, 1, memory_order_relaxed)); }
 static inline long anth_k_libc_fallback(void) { return ((long)atomic_load_explicit(&anth_root_libc_fallback, memory_order_relaxed)); }
-static inline void anth_k_lock(int i) { ((void)pthread_mutex_lock(&anth_root_arena_lock[(i)])); }
-static inline void anth_k_unlock(int i) { ((void)pthread_mutex_unlock(&anth_root_arena_lock[(i)])); }
+static inline void anth_k_commit_lock(void) { ((void)pthread_mutex_lock(&anth_root_commit.lock)); }
+static inline void anth_k_commit_unlock(void) { ((void)pthread_mutex_unlock(&anth_root_commit.lock)); }
+static inline void anth_k_large_lock(void) { ((void)pthread_mutex_lock(&anth_root_large.lock)); }
+static inline void anth_k_large_unlock(void) { ((void)pthread_mutex_unlock(&anth_root_large.lock)); }
+static inline void anth_k_abandoned_lock(void) { ((void)pthread_mutex_lock(&anth_root_abandoned.lock)); }
+static inline void anth_k_abandoned_unlock(void) { ((void)pthread_mutex_unlock(&anth_root_abandoned.lock)); }
 static inline int anth_k_tls_heap(void) { return (anth_tls_heap); }
 static inline void anth_k_tls_set_heap(int v) { ((void)(anth_tls_heap = (v))); }
 static inline int anth_k_tls_freed_slot(void) { return (anth_tls_freed_slot); }
 static inline void anth_k_tls_set_freed_slot(int v) { ((void)(anth_tls_freed_slot = (v))); }
-static inline void anth_k_heap_key_create(void) { ((void)pthread_key_create(&anth_root_heap_key, anth_arena_heap_abandon)); }
-static inline void anth_k_heap_key_set(int v) { ((void)pthread_setspecific(anth_root_heap_key, (void *)(intptr_t)(v))); }
+static inline void anth_k_heap_key_create(void) { ((void)pthread_key_create(&anth_root_arena.heap_key, anth_arena_heap_abandon)); }
+static inline void anth_k_heap_key_set(int v) { ((void)pthread_setspecific(anth_root_arena.heap_key, (void *)(intptr_t)(v))); }
 static inline int anth_k_key_value(void *p) { return ((int)(intptr_t)(p)); }
 static inline long anth_k_phys_bytes(void) { return ((long)sysconf(_SC_PHYS_PAGES) * (long)sysconf(_SC_PAGESIZE)); }
 static inline void * anth_k_map_reserve(long n) { return mmap(NULL, (size_t)(n), PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); }
@@ -399,11 +414,11 @@ static inline int anth_k_map_failed(void *p) { return ((p) == MAP_FAILED); }
 static inline void anth_k_unmap(void *p, long n) { ((void)munmap((p), (size_t)(n))); }
 #define anth_k_set_raw(p) ((void)(anth_root_arena_raw = (p)))
 static inline long anth_k_raw_off_aligned(void *p) { return ((long)((((uintptr_t)(p) + ((uintptr_t)1 << ANTH_SEG_SHIFT) - 1) & ~(((uintptr_t)1 << ANTH_SEG_SHIFT) - 1)) - (uintptr_t)(p))); }
-static inline void anth_k_set_base(void *p, long off) { ((void)(anth_root_arena_base = (char *)(p) + (off))); }
-static inline int anth_k_protect(long off, long n) { return mprotect(anth_root_arena_base + (off), (size_t)(n), PROT_READ | PROT_WRITE); }
-static inline void anth_k_hugepage(long off, long n) { ((void)madvise(anth_root_arena_base + (off), (size_t)(n), MADV_HUGEPAGE)); }
-static inline void anth_k_small_pages(long off, long n) { ((void)madvise(anth_root_arena_base + (off), (size_t)(n), MADV_NOHUGEPAGE)); }
-static inline void anth_k_populate(long n) { ((void)madvise(anth_root_arena_base, (size_t)(n), MADV_POPULATE_WRITE)); }
+static inline void anth_k_set_base(void *p, long off) { ((void)(anth_root_arena.base = (char *)(p) + (off))); }
+static inline int anth_k_protect(long off, long n) { return mprotect(anth_root_arena.base + (off), (size_t)(n), PROT_READ | PROT_WRITE); }
+static inline void anth_k_hugepage(long off, long n) { ((void)madvise(anth_root_arena.base + (off), (size_t)(n), MADV_HUGEPAGE)); }
+static inline void anth_k_small_pages(long off, long n) { ((void)madvise(anth_root_arena.base + (off), (size_t)(n), MADV_NOHUGEPAGE)); }
+static inline void anth_k_populate(long n) { ((void)madvise(anth_root_arena.base, (size_t)(n), MADV_POPULATE_WRITE)); }
 static inline void anth_k_populate_start(long n) { __extension__({ pthread_t anth_k_t; pthread_attr_t anth_k_at; pthread_attr_init(&anth_k_at); pthread_attr_setdetachstate(&anth_k_at, PTHREAD_CREATE_DETACHED); (void)pthread_create(&anth_k_t, &anth_k_at, anth_arena_populate, (void *)(intptr_t)(n)); pthread_attr_destroy(&anth_k_at); }); }
 static inline long anth_k_populate_bytes(void *p) { return ((long)(intptr_t)(p)); }
 static inline void * anth_k_libc_malloc(long n) { return malloc((size_t)(n)); }

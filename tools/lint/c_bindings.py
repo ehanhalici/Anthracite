@@ -68,6 +68,7 @@ NAT_INDEXED = re.compile(r"^(int|natLt|natLte|Ix|intGte|intLt|intBtw|uint)\b")
 
 ALIASES: dict = {}   # `typedef hid = natLt(HEAPS)` style aliases of the scanned sources
 EXTYPES: dict = {}   # `abst@ype T = $extype "c type"` of the scanned sources: T -> set of C types
+COMMENT = re.compile(r"\(\*.*?\*\)", re.S)     # `(pf: Held | (*none*))`: no dynamic parameter
 EXTYPE_DECL = re.compile(r"\babst(?:@ype|0ype|type|flat)\s+([A-Za-z_]\w*)\s*=\s*\$extype\s*\"([^\"]*)\"")
 
 
@@ -192,7 +193,7 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
                 continue
             name = decl.group(1)
             found.append({"path": src.path, "line": src.position(offset)[0], "ats": name,
-                          "c": m.group(2) or name, "params": split_params(without_proofs(decl.group(3))),
+                          "c": m.group(2) or name, "params": split_params(without_proofs(COMMENT.sub("", decl.group(3)))),
                           "result": without_proofs(re.sub(r"^<[^>]*>\s*", "", decl.group(4)))})
     return found
 

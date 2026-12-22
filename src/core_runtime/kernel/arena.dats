@@ -2,9 +2,17 @@
    - A segment is 2 MB aligned; its header (first 64 KB page) names its kind,
      owner heap and page classes.
    - Only the owning thread touches a heap's free lists and bump offsets;
-     other threads touch exactly its `remote` line.
-   - Global state (reservation bump, commit lock, span cache) is touched only
-     for a new 2 MB segment or a block above 32 KB.
+     other threads touch exactly its lock line: they put a freed block on its
+     `remote` list under the heap's own lock, and the owner takes the whole
+     list under it when it runs out of blocks. Allocating a small block and
+     freeing an own one take no lock.
+   - Global state (reservation bump, commit level, span cache) is touched only
+     for a new 2 MB segment or a block above 32 KB, and by a thread that has no
+     heap yet.
+   - Lock order: a thread holds at most one of these locks at a time (a heap's,
+     LOCK_COMMIT, LOCK_LARGE, LOCK_ABANDONED). Under a lock nothing is
+     allocated, logged or stopped; the only system calls are the ones the lock
+     is there for: opening the arena and raising the commit level (LOCK_COMMIT).
    - Heap, class, segment, page and bucket indexes reaching a macro are static
      naturals below their table sizes; addresses read back from memory are
      validated (validate_small / seg_of) before they are trusted.
@@ -45,6 +53,8 @@ macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
 #define COMMIT_STEP 67108864LL
 macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
 
+(* What each lock protects: the commit level; the span cache; the
+   abandoned heaps. *)
 #define LOCK_COMMIT 0
 #define LOCK_LARGE 1
 #define LOCK_ABANDONED 2
@@ -100,11 +110,37 @@ datatype ArenaFault =
     | FaultSmallKind
     | FaultRemoteListEnds
     | FaultFreeLink
-    | FaultPushRetryLimit
     | FaultFreeNoHeader
     | FaultFreeKind
     | FaultNoOwner
 
+(* The permission to touch what a lock protects: ArenaHeld(l) for the lock LOCK_* = l of the arena,
+   HeapHeld(h) for the lock of heap h. Linear proofs, erased at compile time. Only taking the lock
+   gives one (the constructors are not visible past this block) and only the release takes it back,
+   so an access without the lock and a lock left held do not compile. *)
+local
+    dataview ArenaLocked(l:int) =
+        | {l:int} ArenaLockedIntro(l) of ()
+
+    dataview HeapLocked(h:int) =
+        | {h:int} HeapLockedIntro(h) of ()
+in
+    viewdef ArenaHeld(l:int) = ArenaLocked(l)
+    viewdef HeapHeld(h:int) = HeapLocked(h)
+end
+
+extern fun k_commit_lock():<!wrt>(ArenaHeld(LOCK_COMMIT) | void) = "mac#anth_k_commit_lock"
+extern fun k_commit_unlock(pf: ArenaHeld(LOCK_COMMIT) | (*none*) ):<!wrt> void = "mac#anth_k_commit_unlock"
+extern fun k_large_lock():<!wrt>(ArenaHeld(LOCK_LARGE) | void) = "mac#anth_k_large_lock"
+extern fun k_large_unlock(pf: ArenaHeld(LOCK_LARGE) | (*none*) ):<!wrt> void = "mac#anth_k_large_unlock"
+extern fun k_abandoned_lock():<!wrt>(ArenaHeld(LOCK_ABANDONED) | void) = "mac#anth_k_abandoned_lock"
+extern fun k_abandoned_unlock(pf: ArenaHeld(LOCK_ABANDONED) | (*none*) ):<!wrt> void = "mac#anth_k_abandoned_unlock"
+extern fun k_heap_lock{h:nat | h < HEAPS}(
+    h: int h
+):<!wrt>(HeapHeld(h) | void) = "mac#anth_k_heap_lock"
+extern fun k_heap_unlock{h:nat | h < HEAPS}(
+    pf: HeapHeld(h) | h: int h
+):<!wrt> void = "mac#anth_k_heap_unlock"
 extern fun k_seg_reset(s: seg):<!wrt> void = "mac#anth_k_seg_reset"
 extern fun k_seg_magic(s: seg):<!ref> int = "mac#anth_k_seg_magic"
 extern fun k_seg_set_magic(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_magic"
@@ -112,8 +148,12 @@ extern fun k_seg_kind(s: seg):<!ref> int = "mac#anth_k_seg_kind"
 extern fun k_seg_set_kind(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_kind"
 extern fun k_seg_owner(s: seg):<!ref> I32 = "mac#anth_k_seg_owner"
 extern fun k_seg_set_owner(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_owner"
-extern fun k_seg_next(s: seg):<!ref> int = "mac#anth_k_seg_next"
-extern fun k_seg_set_next(s: seg, v: int):<!wrt> void = "mac#anth_k_seg_set_next"
+(* The link of a cached span: it has a meaning only in the span cache. *)
+extern fun k_seg_next(pf: !ArenaHeld(LOCK_LARGE) | s: seg):<!ref> int = "mac#anth_k_seg_next"
+extern fun k_seg_set_next(
+    pf: !ArenaHeld(LOCK_LARGE) | s: seg,
+    v: int
+):<!wrt> void = "mac#anth_k_seg_set_next"
 (* Segment headers lie in memory the arena hands out next to user blocks: what they hold is read as
    any 64-bit value and validated where it is read (list_seg, large_release). *)
 extern fun k_seg_span(s: seg):<!ref> I64 = "mac#anth_k_seg_span"
@@ -149,9 +189,14 @@ extern fun k_heap_set_remote_frees(
 ):<!wrt> void = "mac#anth_k_heap_set_remote_frees"
 extern fun k_heap_segments(h: hid):<!ref> Count64 = "mac#anth_k_heap_segments"
 extern fun k_heap_set_segments(h: hid, v: Count64):<!wrt> void = "mac#anth_k_heap_set_segments"
-extern fun k_heap_remote_take(h: hid):<!wrt> ptr = "mac#anth_k_heap_remote_take"
-extern fun k_heap_remote_load(h: hid):<!ref> ptr = "mac#anth_k_heap_remote_load"
-extern fun k_heap_remote_cas(h: hid, seen: ptr, p: ptr):<!wrt> bool = "mac#anth_k_heap_remote_cas"
+(* The blocks of heap h other threads freed, linked through their first word. *)
+extern fun k_heap_remote{h:nat | h < HEAPS}(
+    pf: !HeapHeld(h) | h: int h
+):<!ref> ptr = "mac#anth_k_heap_remote"
+extern fun k_heap_set_remote{h:nat | h < HEAPS}(
+    pf: !HeapHeld(h) | h: int h,
+    p: ptr
+):<!wrt> void = "mac#anth_k_heap_set_remote"
 (* A heap's owner tag (statistics slot + 1, 0: none) and the calling thread's tag of its last free:
    cells written only with such a tag (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
 extern fun k_heap_owner_slot(h: hid):<!ref> natLte(STATS_SLOTS) = "mac#anth_k_heap_owner_slot"
@@ -172,13 +217,21 @@ extern fun k_set_class_of{i:nat | i < CLASS_INDEX}(
     i: int i,
     v: cls
 ):<!wrt> void = "mac#anth_k_set_class_of"
-extern fun k_large_free(b: bucket):<!ref> int = "mac#anth_k_large_free"
-extern fun k_set_large_free(b: bucket, s: int):<!wrt> void = "mac#anth_k_set_large_free"
-(* The abandoned-heap stack, under LOCK_ABANDONED (c_cells_hold_their_writes). *)
-extern fun k_abandoned(i: hid):<!ref> hid = "mac#anth_k_abandoned"
-extern fun k_set_abandoned(i: hid, h: hid):<!wrt> void = "mac#anth_k_set_abandoned"
-extern fun k_abandoned_count():<!ref> natLte(HEAPS) = "mac#anth_k_abandoned_count"
-extern fun k_set_abandoned_count(n: natLte(HEAPS)):<!wrt> void = "mac#anth_k_set_abandoned_count"
+extern fun k_large_free(pf: !ArenaHeld(LOCK_LARGE) | b: bucket):<!ref> int = "mac#anth_k_large_free"
+extern fun k_set_large_free(
+    pf: !ArenaHeld(LOCK_LARGE) | b: bucket,
+    s: int
+):<!wrt> void = "mac#anth_k_set_large_free"
+(* The abandoned-heap stack (c_cells_hold_their_writes). *)
+extern fun k_abandoned(pf: !ArenaHeld(LOCK_ABANDONED) | i: hid):<!ref> hid = "mac#anth_k_abandoned"
+extern fun k_set_abandoned(
+    pf: !ArenaHeld(LOCK_ABANDONED) | i: hid,
+    h: hid
+):<!wrt> void = "mac#anth_k_set_abandoned"
+extern fun k_abandoned_count(pf: !ArenaHeld(LOCK_ABANDONED) | (*none*) ):<!ref> natLte(HEAPS) = "mac#anth_k_abandoned_count"
+extern fun k_set_abandoned_count(
+    pf: !ArenaHeld(LOCK_ABANDONED) | n: natLte(HEAPS)
+):<!wrt> void = "mac#anth_k_set_abandoned_count"
 extern fun k_enabled():<!ref> int = "mac#anth_k_arena_enabled"
 extern fun k_set_enabled(v: int):<!wrt> void = "mac#anth_k_arena_set_enabled"
 (* The reservation size and the commit level: root cells written only as a Reserve and read back as
@@ -187,9 +240,10 @@ extern fun k_reserve():<!ref> Reserve = "mac#anth_k_arena_reserve"
 extern fun k_set_reserve(v: Reserve):<!wrt> void = "mac#anth_k_arena_set_reserve"
 (* The reservation bump before adding n: any 64-bit value (validated by arena_off). *)
 extern fun k_next_add(n: llint):<!wrt> I64 = "mac#anth_k_arena_next_add"
-extern fun k_committed_acquire():<!ref> Reserve = "mac#anth_k_committed_acquire"
-extern fun k_committed_relaxed():<!ref> Reserve = "mac#anth_k_committed_relaxed"
-extern fun k_committed_release(v: Reserve):<!wrt> void = "mac#anth_k_committed_release"
+extern fun k_committed(pf: !ArenaHeld(LOCK_COMMIT) | (*none*) ):<!ref> Reserve = "mac#anth_k_committed"
+extern fun k_set_committed(
+    pf: !ArenaHeld(LOCK_COMMIT) | v: Reserve
+):<!wrt> void = "mac#anth_k_set_committed"
 extern fun k_state():<!ref> int = "mac#anth_k_arena_state"
 extern fun k_claim():<!wrt> bool = "mac#anth_k_arena_claim"
 extern fun k_ready():<!wrt> void = "mac#anth_k_arena_ready"
@@ -198,8 +252,6 @@ extern fun k_heap_count_add():<!wrt> I32 = "mac#anth_k_heap_count_add"
 extern fun k_heap_count():<!ref> I32 = "mac#anth_k_heap_count"
 extern fun k_libc_fallback_add():<!wrt> void = "mac#anth_k_libc_fallback_add"
 extern fun k_libc_fallback():<!ref> llint = "mac#anth_k_libc_fallback"
-extern fun k_lock(i: natLt(3)):<!wrt> void = "mac#anth_k_lock"
-extern fun k_unlock(i: natLt(3)):<!wrt> void = "mac#anth_k_unlock"
 (* The calling thread's heap + 1, 0: none yet (c_cells_hold_their_writes). *)
 extern fun k_tls_heap():<!ref> natLte(HEAPS) = "mac#anth_k_tls_heap"
 extern fun k_tls_set_heap(v: natLte(HEAPS)):<!wrt> void = "mac#anth_k_tls_set_heap"
@@ -249,7 +301,6 @@ fn fault_text(f: ArenaFault):<> string =
     | FaultSmallKind() => "small block in a non-small segment"
     | FaultRemoteListEnds() => "remote free list does not end"
     | FaultFreeLink() => "free list link outside the arena"
-    | FaultPushRetryLimit() => "remote_push retry limit"
     | FaultFreeNoHeader() => "free of a block without a segment header"
     | FaultFreeKind() => "free of a block in a segment of unknown kind"
     | FaultNoOwner() => "small segment without an owner heap"
@@ -404,12 +455,14 @@ fn reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)):<!ref> Reserve =
     else
         seg_floor(reserve_auto())
 
-(* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
-fn prefault_start(c: ArenaConfig):<!wrt> void =
-    if c.prefault then
-        k_populate_start(INITIAL_COMMIT)
-    else
-        ()
+fn enabled():<!ref> bool = k_enabled() <> 0
+
+fn first_commit():<!wrt> void = let
+    val (pf | ()) = k_commit_lock()
+    val () = k_set_committed(pf | INITIAL_COMMIT)
+in
+    k_commit_unlock(pf | )
+end
 
 fn arena_init(c: ArenaConfig):<!ref,!wrt> void = let
     val () = build_classes()
@@ -436,10 +489,9 @@ in
                 else let
                     val () = k_hugepage(0LL, INITIAL_COMMIT)
                     val () = k_set_reserve(reserve)
-                    val () = k_committed_release(INITIAL_COMMIT)
-                    val () = k_set_enabled(1)
+                    val () = first_commit()
                 in
-                    prefault_start(c)
+                    k_set_enabled(1)
                 end
             end
         end
@@ -452,14 +504,22 @@ in
     the_null_ptr
 end
 
-fun await_init():<!ntm,!ref> void = if k_state() = 2 then () else await_init()
-
 implement arena_config_default() =
     @{enabled = true, reserve_cap = ARENA_RESERVE_AUTO, prefault = true}
+
+(* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
+fn prefault_start(c: ArenaConfig):<!ref,!wrt> void =
+    if c.prefault andalso enabled() then
+        k_populate_start(INITIAL_COMMIT)
+    else
+        ()
+
+fun await_init():<!ntm,!ref> void = if k_state() = 2 then () else await_init()
 
 (* Only the thread that won the claim opens the arena; the others wait for it. *)
 fn open_claimed(c: ArenaConfig):<!ref,!wrt> void = let
     val () = arena_init(c)
+    val () = prefault_start(c)
 in
     k_ready()
 end
@@ -479,8 +539,6 @@ implement arena_configure(c) =
         false
 
 fn ensure_init():<!ntm,!ref,!wrt> void = if k_state() = 2 then () else arena_start_init()
-
-fn enabled():<!ref> bool = k_enabled() <> 0
 
 fn in_arena(p: ptr):<!ref> bool = ptr_off(p) >= 0LL
 
@@ -535,31 +593,31 @@ fun commit_steps{k:nat} .<k>. (
         end
     end
 
-fn commit_to(target: llint):<!ref,!wrt> bool =
-    if k_committed_acquire() >= target then
-        true
-    else let
-        val () = k_lock(LOCK_COMMIT)
-        val @(done, ok) = commit_steps(k_committed_relaxed(), target, 2048)
-        val () = k_committed_release(done)
-        val () = k_unlock(LOCK_COMMIT)
-    in
-        ok
-    end
+fn commit_to(target: llint):<!ref,!wrt> bool = let
+    val (pf | ()) = k_commit_lock()
+    val @(done, ok) = commit_steps(k_committed(pf | ), target, 2048)
+    val () = k_set_committed(pf | done)
+    val () = k_commit_unlock(pf | )
+in
+    ok
+end
 
 (* ---- span cache (large blocks and fresh segments), under LOCK_LARGE ---- *)
 (* The segment a span-cache link (segment + 1) names; 0 and less name none. *)
 fn link_seg{v:int}(v: int v):<> maybe_seg = if v > 0 then seg_in(v - 1) else ~1
 
 (* The cache's one stop on a link or header it cannot trust: s names a segment (its header is
-   wrong) or none (the link is). *)
-fn cache_fault(s: maybe_seg):<!wrt> @(maybe_seg, Span) = let
+   wrong) or none (the link is). The process is stopped with the lock released. *)
+fn cache_fault(pf: !ArenaHeld(LOCK_LARGE) | s: maybe_seg):<!wrt> @(maybe_seg, Span) = let
+    val () = k_large_unlock(pf | )
     val () = arena_fault_die(
         if s >= 0 then
             FaultCachedHeader
         else
             FaultCachedLink
     )
+    val (pf_again | ()) = k_large_lock()
+    prval () = pf := pf_again
 in
     @(~1, 0LL)
 end
@@ -568,23 +626,23 @@ end
    segment + 1, so the zeroed root table reads as empty; a link is a C int (c_int_is_32_bits) of the
    root table or of a segment header. The header must carry the segment magic and a span the arena
    writes (whole segments up to SPAN_MAX). *)
-fn list_seg{v:int}(v: int v):<!ref,!wrt> @(maybe_seg, Span) =
+fn list_seg{v:int}(pf: !ArenaHeld(LOCK_LARGE) | v: int v):<!ref,!wrt> @(maybe_seg, Span) =
     if v = 0 then
         @(~1, 0LL)
     else let
         val s = link_seg(v)
     in
         if s < 0 then
-            cache_fault(s)
+            cache_fault(pf | s)
         else if k_seg_magic(s) <> SEG_MAGIC then
-            cache_fault(s)
+            cache_fault(pf | s)
         else let
             val span = k_seg_span(s)
         in
             if span < 0LL then
-                cache_fault(s)
+                cache_fault(pf | s)
             else if span > 68721573888LL then
-                cache_fault(s)
+                cache_fault(pf | s)
             else
                 @(s, span)
         end
@@ -592,7 +650,7 @@ fn list_seg{v:int}(v: int v):<!ref,!wrt> @(maybe_seg, Span) =
 
 (* (best, its span, its predecessor) among spans of at least `want` bytes. *)
 fun best_span{k:nat} .<k>. (
-    cur: maybe_seg,
+    pf: !ArenaHeld(LOCK_LARGE) | cur: maybe_seg,
     cur_span: Span,
     prev: maybe_seg,
     want: llint,
@@ -607,43 +665,46 @@ fun best_span{k:nat} .<k>. (
         @(best, best_bytes, best_prev)
     else let
         val better = cur_span >= want andalso (best < 0 orelse cur_span < best_bytes)
-        val @(next, next_span) = list_seg(int_of_llint(llint_of_any_int(k_seg_next(cur))))
+        val @(next, next_span) = list_seg(pf | int_of_llint(llint_of_any_int(k_seg_next(pf | cur))))
     in
         if better then
-            best_span(next, next_span, cur, want, cur, cur_span, prev, left - 1)
+            best_span(pf | next, next_span, cur, want, cur, cur_span, prev, left - 1)
         else
-            best_span(next, next_span, cur, want, best, best_bytes, best_prev, left - 1)
+            best_span(pf | next, next_span, cur, want, best, best_bytes, best_prev, left - 1)
     end
 
-fn pop_span(b: bucket, want: llint):<!ref,!wrt> @(maybe_seg, Span) = let
-    val @(head, head_span) = list_seg(int_of_llint(llint_of_any_int(k_large_free(b))))
-    val @(found, span, prev) = best_span(head, head_span, ~1, want, ~1, 0LL, ~1, SEGS_MAX)
+fn pop_span(
+    pf: !ArenaHeld(LOCK_LARGE) | b: bucket,
+    want: llint
+):<!ref,!wrt> @(maybe_seg, Span) = let
+    val @(head, head_span) = list_seg(pf | int_of_llint(llint_of_any_int(k_large_free(pf | b))))
+    val @(found, span, prev) = best_span(pf | head, head_span, ~1, want, ~1, 0LL, ~1, SEGS_MAX)
 in
     if found < 0 then
         @(~1, 0LL)
     else let
-        val rest = k_seg_next(found)
+        val rest = k_seg_next(pf | found)
         val () =
             if prev >= 0 then
-                k_seg_set_next(prev, rest)
+                k_seg_set_next(pf | prev, rest)
             else
-                k_set_large_free(b, rest)
+                k_set_large_free(pf | b, rest)
     in
         @(found, span)
     end
 end
 
 fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (
-    b: int b,
+    pf: !ArenaHeld(LOCK_LARGE) | b: int b,
     want: llint
 ):<!ref,!wrt> @(maybe_seg, Span) =
     if b <= BUCKETS then let
-        val @(s, span) = pop_span(b, want)
+        val @(s, span) = pop_span(pf | b, want)
     in
         if s >= 0 then
             @(s, span)
         else
-            pop_bigger(b + 1, want)
+            pop_bigger(pf | b + 1, want)
     end else
         @(~1, 0LL)
 
@@ -662,26 +723,32 @@ in
     if b < BUCKETS then b + 1 else 0
 end
 
-fn pop_exact{v:nat}(segments: llint(v), want: llint):<!ref,!wrt> @(maybe_seg, Span) =
+fn pop_exact{v:nat}(
+    pf: !ArenaHeld(LOCK_LARGE) | segments: llint(v),
+    want: llint
+):<!ref,!wrt> @(maybe_seg, Span) =
     if segments <= 64LL then
-        pop_span(exact_bucket(segments), want)
+        pop_span(pf | exact_bucket(segments), want)
     else
         @(~1, 0LL)
 
-fn pop_larger{v:nat}(segments: llint(v), want: llint):<!ref,!wrt> @(maybe_seg, Span) =
+fn pop_larger{v:nat}(
+    pf: !ArenaHeld(LOCK_LARGE) | segments: llint(v),
+    want: llint
+):<!ref,!wrt> @(maybe_seg, Span) =
     if segments < 64LL then
-        pop_bigger(bigger_bucket(segments), want)
+        pop_bigger(pf | bigger_bucket(segments), want)
     else
         @(~1, 0LL)
 
 (* The cached span for a request: the exact size, and for SpanAtLeast the smallest bigger one,
    then the unsorted bucket. *)
 fn pop_cached{v:nat}(
-    segments: llint(v),
+    pf: !ArenaHeld(LOCK_LARGE) | segments: llint(v),
     fit: SpanFit,
     want: llint
 ):<!ref,!wrt> @(maybe_seg, Span) = let
-    val @(first, span) = pop_exact(segments, want)
+    val @(first, span) = pop_exact(pf | segments, want)
 in
     if first >= 0 then
         @(first, span)
@@ -689,12 +756,12 @@ in
         case+ fit of
         | SpanExact() => @(first, span)
         | SpanAtLeast() => let
-                val @(more, more_span) = pop_larger(segments, want)
+                val @(more, more_span) = pop_larger(pf | segments, want)
             in
                 if more >= 0 then
                     @(more, more_span)
                 else
-                    pop_span(0, want)
+                    pop_span(pf | 0, want)
             end
 end
 
@@ -706,9 +773,9 @@ fn span_take{n:int | 1 <= n; n <= 32769}(
     fit: SpanFit
 ):<!ref,!wrt> @(maybe_seg, Span) = let
     val want = segments * SEG_SIZE
-    val () = k_lock(LOCK_LARGE)
-    val @(s, span) = pop_cached(segments, fit, want)
-    val () = k_unlock(LOCK_LARGE)
+    val (pf | ()) = k_large_lock()
+    val @(s, span) = pop_cached(pf | segments, fit, want)
+    val () = k_large_unlock(pf | )
 in
     if s >= 0 then
         @(s, span)
@@ -737,31 +804,34 @@ fn large_release(s: seg):<!ref,!wrt> void = let
             0
         else
             exact_bucket(span / SEG_SIZE)
-    val () = k_lock(LOCK_LARGE)
-    val () = k_seg_set_next(s, k_large_free(b))
-    val () = k_set_large_free(b, s + 1)
+    val (pf | ()) = k_large_lock()
+    val () = k_seg_set_next(pf | s, k_large_free(pf | b))
+    val () = k_set_large_free(pf | b, s + 1)
 in
-    k_unlock(LOCK_LARGE)
+    k_large_unlock(pf | )
 end
 
 (* ---- heaps ---- *)
 fn adopt_abandoned():<!ref,!wrt> maybe_hid = let
-    val () = k_lock(LOCK_ABANDONED)
-    val n = k_abandoned_count()
+    val (pf | ()) = k_abandoned_lock()
+    val n = k_abandoned_count(pf | )
     val h: maybe_hid =
         if n > 0 then let
-            val () = k_set_abandoned_count(n - 1)
+            val () = k_set_abandoned_count(pf | n - 1)
         in
-            k_abandoned(n - 1)
+            k_abandoned(pf | n - 1)
         end else
             ~1
-    val () = k_unlock(LOCK_ABANDONED)
+    val () = k_abandoned_unlock(pf | )
 in
     h
 end
 
-(* A finished thread leaves its heap (free lists, segments, pending remote
-   frees) to the next thread that starts. *)
+(* A finished thread leaves its heap (free lists, segments, pending remote frees) to the next thread
+   that starts. LOCK_ABANDONED orders the two owners: all the first one wrote to the heap comes
+   before it leaves the heap here, and the next one touches the heap only after it took it from here.
+   The threads that free the heap's blocks meanwhile do not care who owns it: they put them on its
+   remote list under the heap's own lock, and both stay with the heap, so no block is lost. *)
 implement arena_heap_abandon(value) = let
     (* the key's value is heap + 1; 0 or less names none *)
     val link = k_key_value(value)
@@ -770,17 +840,17 @@ in
     if h < 0 then
         ()
     else let
-        val () = k_lock(LOCK_ABANDONED)
-        val n = k_abandoned_count()
+        val (pf | ()) = k_abandoned_lock()
+        val n = k_abandoned_count(pf | )
         val () =
             if n < HEAPS then let
-                val () = k_set_abandoned(n, h)
+                val () = k_set_abandoned(pf | n, h)
             in
-                k_set_abandoned_count(n + 1)
+                k_set_abandoned_count(pf | n + 1)
             end else
                 ()
     in
-        k_unlock(LOCK_ABANDONED)
+        k_abandoned_unlock(pf | )
     end
 end
 
@@ -895,7 +965,17 @@ fun drain_list_with_limit{f:nat} .<f>. (left: int f, h: hid, p: ptr):<!ref,!wrt>
 
 fn drain_list(h: hid, p: ptr):<!ref,!wrt> void = drain_list_with_limit(DRAIN_BLOCK_LIMIT, h, p)
 
-fn drain_remote(h: hid):<!ref,!wrt> void = drain_list(h, k_heap_remote_take(h))
+(* The whole remote list, taken out of the heap; it is the owner's from then on. *)
+fn remote_take(h: hid):<!ref,!wrt> ptr = let
+    val (pf | ()) = k_heap_lock(h)
+    val list = k_heap_remote(pf | h)
+    val () = k_heap_set_remote(pf | h, the_null_ptr)
+    val () = k_heap_unlock(pf | h)
+in
+    list
+end
+
+fn drain_remote(h: hid):<!ref,!wrt> void = drain_list(h, remote_take(h))
 
 fn pop_free(h: hid, c: cls):<!ref,!wrt> ptr = let
     val p = k_heap_free(h, c)
@@ -936,7 +1016,6 @@ in
         val () = k_seg_set_kind(s, SEG_SMALL)
         val () = k_seg_set_owner(s, h)
         val () = k_seg_set_span(s, SEG_SIZE)
-        val () = k_seg_set_next(s, 0)
         val () = mark_pages(s, 0)
         val () = k_heap_set_segment(h, s)
         val () = k_heap_set_next_page(h, 1) (* page 0 holds the header *)
@@ -1043,7 +1122,6 @@ in
         val () = k_seg_set_owner(s, h)
         val () = k_seg_set_span(s, span)
         val () = k_seg_set_usable(s, span - PAGE_SIZE)
-        val () = k_seg_set_next(s, 0)
         val () =
             if h >= 0 then
                 k_heap_set_segments(h, count64_add(k_heap_segments(h), 1LL))
@@ -1110,27 +1188,14 @@ fn usable(p: ptr):<!ref,!wrt> I64 =
         end
     end
 
-(* Lock-free push: a CAS fails only when another thread's push succeeded.
-   CAS_RETRY_LIMIT is a contention cap, not termination fuel and not a proof:
-   the retry count depends on other threads. Reaching it is a visible arena_fault_die
-   (a broken protocol), never a silent result. *)
-macdef CAS_RETRY_LIMIT = 268435456
-
-fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr):<!ref,!wrt> void =
-    if left = 0 then
-        arena_fault_die(FaultPushRetryLimit)
-    else let
-        val seen = k_heap_remote_load(owner)
-        val () = k_block_set_next(p, seen)
-    in
-        if k_heap_remote_cas(owner, seen, p) then
-            ()
-        else
-            remote_push_with_limit(left - 1, owner, p)
-    end
-
-fn remote_push(owner: hid, p: ptr):<!ref,!wrt> void =
-    remote_push_with_limit(CAS_RETRY_LIMIT, owner, p)
+(* Puts a freed block on the remote list of its owner heap. *)
+fn remote_push(owner: hid, p: ptr):<!ref,!wrt> void = let
+    val (pf | ()) = k_heap_lock(owner)
+    val () = k_block_set_next(p, k_heap_remote(pf | owner))
+    val () = k_heap_set_remote(pf | owner, p)
+in
+    k_heap_unlock(pf | owner)
+end
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)
@@ -1150,7 +1215,7 @@ in
 end
 
 (* A block of a small segment goes back to its owner heap: onto its free list when the owner is the
-   calling thread, else onto the owner's remote stack. *)
+   calling thread, else onto the owner's remote list. *)
 fn release_small(s: seg, off: Off, p: ptr, owner: maybe_hid):<!ref,!wrt> void = let
     val c = page_class(s, off)
     val self = current_heap()
@@ -1355,13 +1420,21 @@ end
 
 fn heap_total(tally: HeapTally):<!ref> llint = heap_sum(tally, 0, heaps_used(), 0LL)
 
+fn committed():<!ref,!wrt> Reserve = let
+    val (pf | ()) = k_commit_lock()
+    val level = k_committed(pf | )
+    val () = k_commit_unlock(pf | )
+in
+    level
+end
+
 implement arena_stat(field) = let
     val () = ensure_init()
 in
     if field = 0 then
         k_reserve()
     else if field = 1 then
-        k_committed_acquire()
+        committed()
     else if field = 2 then
         heap_total(TallySegments)
     else if field = 3 then

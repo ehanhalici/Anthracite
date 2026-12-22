@@ -35,6 +35,11 @@ class Proofs(unittest.TestCase):
         self.assertEqual(verdict(self.PUT, ["int", "unsigned int"], "void"), ([], []))
         self.assertEqual(verdict(self.LOCK, ["int"], "void"), ([], []))
 
+    def test_a_signature_of_proofs_only_has_no_parameter(self):
+        text = 'fun unlock(pf: Held(w, 0) | (*none*) ):<!wrt> void = "mac#c_unlock"\n'
+        self.assertEqual(verdict(text, [], "void"), ([], []))
+        self.assertEqual(len(verdict(text, ["int"], "void")[0]), 1)
+
     def test_a_wrong_dynamic_part_is_an_error(self):
         self.assertEqual(len(verdict(self.PUT, ["int", "long"], "void")[0]), 1)
         self.assertEqual(len(verdict(self.PUT, ["int"], "void")[0]), 1)

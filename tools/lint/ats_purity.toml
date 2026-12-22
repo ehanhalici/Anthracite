@@ -295,7 +295,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # answered with a constant.
 [ignored_signals]
 "src" = 1
-"src/core_runtime/kernel" = 16
+"src/core_runtime/kernel" = 15
 "src/data_font/glyph/position" = 1
 "src/effect" = 1
 

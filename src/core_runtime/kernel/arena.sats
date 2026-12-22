@@ -8,13 +8,14 @@
    segments of 64 KB pages. Each thread owns its segments and keeps
    per-size-class free lists (40 classes up to 32 KB), so the fast path
    touches only thread-private cache lines. A block freed by another thread is
-   pushed onto its owner's remote stack (one CAS) and recycled by the owner
-   later. Blocks above 32 KB are spans of whole segments, cached for reuse
+   put on its owner's remote list (under that heap's own lock, on a line of its
+   own) and recycled by the owner later: allocating a small block and freeing an
+   own one take no lock. Blocks above 32 KB are spans of whole segments, cached for reuse
    (exact size first, else the smallest bigger span). Memory is never returned
    to the OS while running. A finished thread's heap is adopted by the next
    new thread.
 
-   Every block address read back from memory (free lists, remote stacks,
+   Every block address read back from memory (free lists, remote lists,
    cached spans) is checked against the reservation and its segment header
    before use; a violated invariant aborts instead of corrupting memory.
 

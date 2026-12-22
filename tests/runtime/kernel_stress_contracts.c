@@ -10,7 +10,7 @@
  * be created from C, which is why this is a C test next to arena_contracts.c.
  * The pool is a process singleton, so every mode is its own process.
  *
- *   pool   pool start race (N threads ask for the pool at once, await_pool),
+ *   pool   pool start race (N threads ask for the pool at once),
  *          then 4000 jobs through 4 jittered workers with cross-thread
  *          arena frees, per-worker counters and an observer thread.
  *   ring   one worker, a result ring that fills up (push_result spins), the
@@ -19,9 +19,11 @@
  *          the next is sent at once (into its way to sleep) or a random while
  *          later (into its sleep). A lost wake leaves a job unanswered.
  *   wake_jitter   the same with random delays before the jobs.
- *   arena  arena start race (await_init), thread churn (heaps abandoned and
+ *   arena  arena start race, thread churn (heaps abandoned and
  *          adopted), blocks handed between threads through a shared mailbox
  *          and freed by another thread, Buf accounting balanced at the end.
+ *   handover   a thread ends (its heap is abandoned) while two others free its
+ *          blocks, and the next thread adopts the heap: no block may be lost.
  *   stats  160 threads (more than the 128 statistics rows, so the shared row
  *          is used) counting while a reader sums; the sum is exact.
  *
@@ -89,6 +91,11 @@ static void spawn_all(Runner *runners, int n, Body body) {
 }
 static void join_all(Runner *runners, int n) {
   for (int i = 0; i < n; i++) if (runners[i].index >= 0) pthread_join(runners[i].thread, NULL);
+}
+
+/* Looks again and again, from a thread of its own, until told to stop. */
+static void watch(_Atomic int *stop, void (*look)(void)) {
+  while (!atomic_load(stop)) { look(); sched_yield(); }
 }
 
 /* ---- pool jobs ---------------------------------------------------------- */
@@ -194,20 +201,14 @@ static void *racer_body(void *arg) {
 }
 static _Atomic int observer_stop;
 static _Atomic long long observer_last;
-static void *observer_body(void *arg) {
-  (void)arg;
-  long long last = 0;
-  while (!atomic_load(&observer_stop)) {
-    long long v = anth_workers_total(0);
-    CHECK(v >= last, "jobs total went backwards %lld -> %lld", last, v);
-    last = v;
-    (void)anth_workers_count();
-    (void)anth_workers_total(1);
-    sched_yield();
-  }
-  atomic_store(&observer_last, last);
-  return NULL;
+static void observe_pool(void) {
+  long long last = atomic_load(&observer_last), v = anth_workers_total(0);
+  CHECK(v >= last, "jobs total went backwards %lld -> %lld", last, v);
+  atomic_store(&observer_last, v);
+  (void)anth_workers_count();
+  (void)anth_workers_total(1);
 }
+static void *observer_body(void *arg) { (void)arg; watch(&observer_stop, observe_pool); return NULL; }
 
 static int mode_pool(void) {
   anth_workers_configure(4, 1, 0, 1, 1);
@@ -355,14 +356,13 @@ static void *arena_body(void *arg) {
   for (int k = 0; k < 16; k++) arena_drop(own[k]);
   return NULL; /* the thread ends: its heap is abandoned and adopted by the next thread */
 }
-static void *monitor_body(void *arg) {
-  (void)arg;
-  while (!atomic_load(&monitor_stop)) {
-    (void)anth_stats_live_bytes();
-    for (int f = 0; f < 7; f++) (void)anth_arena_stat(f);
-    sched_yield();
-  }
-  return NULL;
+static void monitor_arena(void) {
+  (void)anth_stats_live_bytes();
+  for (int f = 0; f < 7; f++) (void)anth_arena_stat(f);
+}
+static void *monitor_body(void *arg) { (void)arg; watch(&monitor_stop, monitor_arena); return NULL; }
+static void empty_mailbox(void (*drop)(void *)) {
+  for (int i = 0; i < MAILBOX; i++) drop(atomic_exchange(&mailbox[i], NULL));
 }
 static int mode_arena(void) {
   deadline = now_ns() + (uint64_t)WALL_SECONDS * 1000000000ull;
@@ -377,12 +377,48 @@ static int mode_arena(void) {
     pthread_barrier_destroy(&arena_gate);
     CHECK(now_ns() < deadline, "arena rounds exceeded the wall time");
   }
-  for (int i = 0; i < MAILBOX; i++) arena_drop(atomic_exchange(&mailbox[i], NULL));
+  empty_mailbox(arena_drop);
   atomic_store(&monitor_stop, 1);
   join_all(&monitor, 1);
   CHECK(anth_stats_live_bytes() == baseline, "live bytes %lld, expected %lld", anth_stats_live_bytes(), baseline);
   CHECK(anth_arena_stat(5) == 0, "%lld allocations fell back to libc", anth_arena_stat(5));
   CHECK(anth_arena_stat(4) > 0, "no cross-thread free happened");
+  return 0;
+}
+
+/* ---- mode handover ------------------------------------------------------ */
+#define HANDOVER_ROUNDS 300
+#define HANDOVER_BYTES 2000
+/* Fills the mailbox with blocks of one size class and ends: its heap is abandoned while two other
+   threads free the blocks onto it. */
+static void *handover_body(void *arg) {
+  (void)arg;
+  for (int i = 0; i < MAILBOX; i++) atomic_store(&mailbox[i], anth_arena_malloc(HANDOVER_BYTES));
+  pthread_barrier_wait(&arena_gate);
+  return NULL;
+}
+static void *freer_body(void *arg) {
+  (void)arg;
+  pthread_barrier_wait(&arena_gate);
+  empty_mailbox(anth_arena_free);
+  return NULL;
+}
+/* Every round needs the same number of blocks, all of them freed before the next one starts, and
+   adopts the heap of the round before: a remote list lost in a push, in a take or in the handover
+   makes the heap ask for more segments. */
+static int mode_handover(void) {
+  pthread_barrier_init(&arena_gate, NULL, 3);
+  long long settled = 0;
+  for (int round = 0; round < HANDOVER_ROUNDS; round++) {
+    Runner owner, freers[2];
+    spawn_all(freers, 2, freer_body);
+    spawn_all(&owner, 1, handover_body);
+    join_all(freers, 2);
+    join_all(&owner, 1);
+    if (round == 1) settled = anth_arena_stat(2);
+  }
+  CHECK(settled > 0 && anth_arena_stat(2) == settled, "segments %lld, after two rounds %lld: freed blocks were lost", anth_arena_stat(2), settled);
+  CHECK(anth_arena_stat(5) == 0, "%lld allocations fell back to libc", anth_arena_stat(5));
   return 0;
 }
 
@@ -399,17 +435,13 @@ static void *stats_body(void *arg) {
   }
   return NULL;
 }
-static void *reader_body(void *arg) {
-  (void)arg;
-  unsigned long long last = 0;
-  while (!atomic_load(&reader_stop)) {
-    unsigned long long v = anth_performance_value(PERF_AST_PARSES);
-    CHECK(v >= last, "counter went backwards %llu -> %llu", last, v);
-    last = v;
-    sched_yield();
-  }
-  return NULL;
+static unsigned long long reader_last; /* the reader thread's */
+static void read_counter(void) {
+  unsigned long long v = anth_performance_value(PERF_AST_PARSES);
+  CHECK(v >= reader_last, "counter went backwards %llu -> %llu", reader_last, v);
+  reader_last = v;
 }
+static void *reader_body(void *arg) { (void)arg; watch(&reader_stop, read_counter); return NULL; }
 static int mode_stats(void) {
   anth_performance_enable(1);
   (void)anth_thread_is_main();
@@ -439,8 +471,9 @@ int main(int argc, char **argv) {
   else if (strcmp(mode, "wake") == 0) rc = mode_wake(0);
   else if (strcmp(mode, "wake_jitter") == 0) rc = mode_wake(1);
   else if (strcmp(mode, "arena") == 0) rc = mode_arena();
+  else if (strcmp(mode, "handover") == 0) rc = mode_handover();
   else if (strcmp(mode, "stats") == 0) rc = mode_stats();
-  else { fprintf(stderr, "usage: kernel_stress_contracts pool|ring|wake|wake_jitter|arena|stats\n"); return 2; }
+  else { fprintf(stderr, "usage: kernel_stress_contracts pool|ring|wake|wake_jitter|arena|handover|stats\n"); return 2; }
   if (rc == SKIP) return SKIP;
   if (atomic_load(&failures) != 0) { fprintf(stderr, "event=kernel_stress mode=%s status=failed failures=%d\n", mode, atomic_load(&failures)); return 1; }
   fprintf(stderr, "event=kernel_stress mode=%s status=passed\n", mode);
