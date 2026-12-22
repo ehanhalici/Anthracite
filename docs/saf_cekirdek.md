@@ -1424,7 +1424,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `AnchorsUnbuilt | AnchorsBuilt`'tir.
 
 - **Çizim ve yazı tipi tipli (kullanıcı kararı 2026-12-22, K5).**
-  - Çizim yeri `DrawPlace`'tir (±120 · PX_MAX): pencere yüksekliği ve bir boy daha eklenince taşmaz, bu yüzden
+  - Çizim yeri `DrawPlace`'tir (±126 · PX_MAX; K14 öncesi 120): pencere yüksekliği ve bir boy daha eklenince taşmaz, bu yüzden
     kırpmanın 64 bitlik kelepçesi silindi. Yürürlükteki kırpma `RenderClipBox`'tır (pencerenin içinde, boyu 0 ya da
     fazla); yığın ham tampon değil tipli dizidir.
   - Glif kutusunun atlasın içinde olduğu `gmet`'in tipindedir (`GLYPH_BOX`); önbellek satırı `GlyphCacheRow`'dur.
@@ -1470,12 +1470,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     başarısız `FaceLoad` bu kaydı taşır. Yüz kimliği `FaceId`'nin kendi yaprağı vardır (`resources/face_id.sats`).
   - Glif sayısı tek yerde, `native_shape_cache_parse`'ta `OtGlyphCount` olur. `OtSpan`'ın iki alanı doğal sayıdır.
   - GPOS satır numarası 64 bitte tam hesaplanır ve önbelleğin satır sayısıyla bir kez karşılaştırılır (`gpos_row.hats`).
-  - Metin uzunluğu `Nat`'tır; düz int yalnız `font_draw`/`font_width` yüzlerinde, tek kapıda ayrıştırılır.
+  - Metin uzunluğu `Nat`'tır; düz int yalnız `font_draw_at`'in dilim uzunluğudur, tek kapıda ayrıştırılır (K14).
   - 26.6 kalem koordinatları (`FontRunPen`, `FontRunExtent`) ve `Cff16` bilerek düz kaldı: 32 bitin tamamı geçerlidir.
 
 - **Yerleşim ve görsel satırlar tipli (kullanıcı kararı 2026-12-22, K8).**
   - Satır numarası `DocLine`, satır sayısı ya da sonrası `DocLineCount`, görsel satır `RowIndex`'tir. Aralığını söylemeyen
-    bir satır numarası tek kapıdan geçer: `doc_line_ix` (tabloda yoksa satır sayısını döner, geometrisi 0 okunur).
+    satır numarası kalmadı (K15, `doc_line_ix` silindi); tablo dışı bir satırın geometrisi 0 okunur.
   - Okuma görünümü `Toggle`'dır; kirli satırlar (`DirtyLines`) ve ham satırlar (`RawFirst`, `RawLast`) sıralı ya da boştur.
   - Yerleşim önbelleğini düşürmenin kendi yüzü vardır (`doc_layout_cache_drop`); sahte sürümle saklama kalktı.
   - Sarma işçisinin sonucu yalnız `add_record`'da ayrıştırılır; reddin nedenleri ve sırası eskisi gibidir.
@@ -1501,6 +1501,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - `dir_next_entry` en az 256 bayt yer ister, ad hiç kesilmez. Klasör kopyası sınırı aşarsa `EffectFailed` döner.
   - Adım sayısı veriyle büyüyen karşılıklı özyineleme `fnx` ile yazılır: yığının büyümemesi C derleyicisinin kuyruk çağrısı
     iyileştirmesine bırakılmaz (klasör kopyası ve silmesi).
+- **Çizim ve yazı yüzleri tipli (2026-12-22, K14).**
+  - Dikdörtgenin yeri `DrawPlace`, boyu `WindowY`'dir. Üst kenarı `RectTop`'tur: belge kutusunun alt kenarı bir pencere
+    uzaklığı ile bir görünüm boyunun toplamına varabilir. Boyanan genişlik `RowPixels`'tir.
+  - Satırın paragraftaki yeri `ParagraphOffset`'tir; sıra ve sınır yalnız `native_text_analysis_window`'da sınanır.
+  - Bilerek düz kalanlar: `loc_*` (GL'in ham yanıtı), `glyph/position` koordinatları ve kalem kayıtları (32 bitin tamamı
+    geçerli), kendi tampon sütunlarımızın ham sözcükleri (`glyph_components_of`, `merge.total`, `word`).
+- **Belge yüzleri ve arayüz artıkları tipli (2026-12-22, K15).**
+  - Bir kapının sonucu okuduğu değere indekslenir (`IxRead(n,i)`): indeksi zaten kanıtlı olan çağıran kapıdan geçmez.
+  - Metnin sonuna kendisi kırpan belge işlemleri `Nat` alır (`doc_set_caret_*`, `doc_delete_range`, `doc_select_word_at`);
+    `doc_line_of` ve `doc_reveal` `DocPos` alır.
+  - Tablo satırının sözcükleri tek kapıda ayrıştırılır (`TreeRow`, `PathRow`, `SearchRow`); bozuk satır "satır yok"tur.
+  - Birleştirme penceresinin yerleri parça sayısına indeksli `ChunkPlace` dizisidir, pencere açılırken bir kez ayrılır.
+  - Kataloğun kesildiğini `CatalogReach` söyler, sayı bayrağı değil.
+
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
