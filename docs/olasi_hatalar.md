@@ -7,13 +7,6 @@ Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
-## BUG-059: İzleyici girdi sınırında eksik kaldığını bildirmiyor
-
-- **Kanıt (kod okuması):** `watch.dats` `push_subdirs` bir klasörde 20.000 (`WATCH_LIMIT`) girdiden sonrasını okumadan bırakıyor;
-  `watch_missed` çağrılmıyor, günlük satırı yok.
-- **Etki:** Sınırın ötesindeki alt klasörler izlenmiyor, izleyici yine de eksiksiz olduğunu söylüyor.
-- **Öneri:** Sınırda `watch_cut(w, IngressTooLarge())` çağrılsın.
-
 ## BUG-060: Bağ aramasının sınırları aramayı kesilmiş saymıyor
 
 - **Kanıt (kod okuması):** `vault_path.dats` klasör başına 64 alt klasör, 12 düzey ve 1.000.000 girdiden sonrasını aramadan

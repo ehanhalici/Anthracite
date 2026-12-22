@@ -257,8 +257,22 @@ fun pending_free{n:nat} .<n>. (xs: Pending(n)): void =
             pending_free(rest)
         end
 
-(* The subdirectories of an open directory, put on the stack. Those a listing that broke off did not
-   tell of stay unwatched: the watcher then missed something. *)
+(* A listing read up to the limit: the next entry, if there is one, and those after it are not looked
+   at, and the watcher then missed something. *)
+fun listing_ends(pf: !Ingress | w: !Watcher >> _, d: !IngressDir): void = let
+    var name = buf_make(INGRESS_NAME_MAX + 1)
+    val entry = ingress_dir_next(pf | d, name)
+    val () = buf_free(name)
+in
+    case+ entry of
+    | ~DirEnd() => ()
+    | ~DirFailed(e) => watch_cut(w, e)
+    | ~DirFile() => watch_cut(w, IngressTooLarge())
+    | ~DirSub() => watch_cut(w, IngressTooLarge())
+end
+
+(* The subdirectories of an open directory, put on the stack. Those a listing that broke off, or that
+   is longer than the limit, did not tell of stay unwatched: the watcher then missed something. *)
 fun push_subdirs{k,n:nat} .<k>. (
     pf: !Ingress | left: int(k),
     w: !Watcher >> _,
@@ -266,9 +280,11 @@ fun push_subdirs{k,n:nat} .<k>. (
     dir: !Buf,
     stack: Pending(n)
 ): [m:nat] Pending(m) =
-    if left = 0 then
+    if left = 0 then let
+        val () = listing_ends(pf | w, d)
+    in
         stack
-    else let
+    end else let
         var name = buf_make(INGRESS_NAME_MAX + 1)
         val entry = ingress_dir_next(pf | d, name)
     in
@@ -314,7 +330,7 @@ fun walk_tree{b,n:nat} .<b>. (
     | ~PendingCons(dir, rest) => (
             case+ budget_check(budget) of
             | BudgetExhausted() => let
-                    val () = watch_missed(w)
+                    val () = watch_cut(w, IngressTooLarge())
                     val () = buf_free(dir)
                 in
                     pending_free(rest)

@@ -23,6 +23,9 @@ FAULTY = "arızalı"
 # More long names than one getdents64 call gives.
 MANY = 300
 REJECTED = "event=ingress kind={} status=rejected reason=io_failed fallback={}"
+TOO_LARGE = "event=ingress kind={} status=rejected reason=too_large fallback={}"
+# watch.dats reads this many entries of a directory, "." and ".." among them.
+WATCH_LIMIT = 20000
 READER, COPIER, REMOVER = range(3)
 
 # sys/ptrace.h and the x86-64 struct user_regs_struct (27 words).
@@ -204,6 +207,19 @@ def watcher_is_not_complete(exes, root):
            [REJECTED.format("watch", "watch_incomplete"), "complete=false"])
 
 
+def watcher_limit_is_told(exes, root):
+    """A directory with more entries than the watcher reads is cut, logged once; one that ends at the
+    limit is whole. What the walk met before the limit is still watched."""
+    tree = root / "izlenen"
+    (tree / "kalabalık").mkdir(parents=True)
+    cut = TOO_LARGE.format("watch", "watch_incomplete")
+    for i in range(WATCH_LIMIT - 2):
+        (tree / "kalabalık" / f"{i}").touch()
+    expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
+    (tree / "kalabalık" / "fazla").touch()
+    expect(run(exes, READER, ["watch", tree, ""]), [cut, "complete=false"])
+
+
 def refused_is_not_missing(exes, root):
     """A directory that is there and cannot be opened is told with the reason, logged once; one that
     is not there, or is a file, stays a missing one, with no line."""
@@ -337,7 +353,7 @@ def main():
         for case in (copy_is_undone, removal_tells_what_stays, listings_are_told,
                      link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
                      refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
-                     refused_copy_and_removal_tell, catalog_is_cut):
+                     refused_copy_and_removal_tell, catalog_is_cut, watcher_limit_is_told):
             place = root / case.__name__
             place.mkdir()
             try:
