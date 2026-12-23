@@ -41,17 +41,31 @@ in
     s.selected_search_row := ~1
 end
 
+fun search_catalog_list(pf: !Ingress | s: &App_record >> _): void = let
+    val () = ix_files_clear(s.ixf)
+    val () = buffer_clear(s.ixp)
+    val reach = app_ix_walk_vault(pf | s.vault, s.ixf, s.ixp)
+    val () = s.search_skipped := is_catalog_cut(reach)
+in
+    s.search_catalog := (
+        if is_catalog_cut(reach) then
+            CatalogCut
+        else
+            CatalogWhole
+    )
+end
+
+(* The vault's files for a new query: listed again unless the watcher tells of every change and has
+   told of none since they were (external_apply). It leaves out the dot names the listing leaves
+   out, and the text of a note is read when it is searched. *)
 fun search_catalog_prepare(pf: !Ingress | s: &App_record >> _): void =
-    if s.search_catalog_ready then
-        ()
-    else let
-        val () = ix_files_clear(s.ixf)
-        val () = buffer_clear(s.ixp)
-        val reach = app_ix_walk_vault(pf | s.vault, s.ixf, s.ixp)
-        val () = s.search_skipped := is_catalog_cut(reach)
-    in
-        s.search_catalog_ready := true
-    end
+    if ingress_watch_complete(s.watch) then
+        case+ s.search_catalog of
+        | CatalogStale() => search_catalog_list(pf | s)
+        | CatalogWhole() => s.search_skipped := false
+        | CatalogCut() => s.search_skipped := true
+    else
+        search_catalog_list(pf | s)
 
 fun search_job_begin(pf: !Ingress | s: &App_record >> _): void = let
     val () = search_job_clear(s)
@@ -68,11 +82,6 @@ in
                 val old = s.search_pattern
                 val () = s.search_pattern := Some_vt(pattern)
                 val () = literal_pattern_release(old)
-                val () =
-                    if is_scope_vault(s.scope) then
-                        s.search_catalog_ready := false
-                    else
-                        ()
                 val () =
                     if is_scope_vault(s.scope) then
                         search_catalog_prepare(pf | s)

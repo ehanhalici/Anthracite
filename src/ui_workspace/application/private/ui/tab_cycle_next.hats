@@ -225,7 +225,7 @@ fun key_editor_step{n:nat}(
                     ()
                 else (
                     s.treedirty := On;
-                    s.search_catalog_ready := false
+                    s.search_catalog := CatalogStale
                 )
             val () = save_app_session(pf | s)
         in

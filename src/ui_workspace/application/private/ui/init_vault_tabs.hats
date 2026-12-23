@@ -34,7 +34,7 @@ end
 
 fun reset_index_state(s: &App_record >> _): void = let
     val () = search_job_clear(s)
-    val () = s.search_catalog_ready := false
+    val () = s.search_catalog := CatalogStale
     val () = buffer_clear(s.query)
     val () = buffer_clear(s.hits)
     val () = buffer_clear(s.hmeta)
@@ -65,7 +65,7 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     val () = s.righti := righti
     val () = s.side := (if side_open then SideFiles else SideNone)
     val () = s.sidew := sidew
-    val () = (s.treedirty := On; s.search_catalog_ready := false)
+    val () = (s.treedirty := On; s.search_catalog := CatalogStale)
     val () = s.treescroll := 0
     (* the rows, the selection and the paths kept are those of the vault left behind: the open
        directories are already those of the new vault's session *)
@@ -201,7 +201,7 @@ in
         search_document = 0,
         search_source = @{document = the_null_ptr, generation = ~1},
         search_skipped = false,
-        search_catalog_ready = false,
+        search_catalog = CatalogStale,
         search_layout = search_geometry(18, UI_SIDEBAR_WIDTH, 0),
         sel = ~1,
         sel_unseen = buf_make(256),

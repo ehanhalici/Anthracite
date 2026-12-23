@@ -207,7 +207,7 @@ in
         val () =
             if app_do_duplicate(pf | cur, is_d, outp) then (
                 s.treedirty := On;
-                s.search_catalog_ready := false
+                s.search_catalog := CatalogStale
             ) else
                 ()
         val () = buf_free(cur)
@@ -245,7 +245,7 @@ in
             else
                 println!("event=tree_delete status=failed reason=not_deleted")
         val () = tree_select(s, ~1)
-        val () = (s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
+        val () = (s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog := CatalogStale)
         val () = buf_free(cur)
     in
         ts1

@@ -200,7 +200,7 @@ fun merge_write(pf: !Ingress | s: &App_record >> _, path: !Buf, result: !Buf): v
     val () = tabs_free(ph)
     val () = s.treedirty := On
 in
-    s.search_catalog_ready := false
+    s.search_catalog := CatalogStale
 end
 
 fun merge_confirm(pf: !Ingress | s: &App_record >> _): void =
@@ -570,7 +570,7 @@ fun external_apply{n:nat}(
     lost: bool
 ): void = let
     val () = s.treedirty := On
-    val () = s.search_catalog_ready := false
+    val () = s.search_catalog := CatalogStale
     val () = s.answers_stale := true
     val ts = s.tabs
     val () = s.tabs := TNil()

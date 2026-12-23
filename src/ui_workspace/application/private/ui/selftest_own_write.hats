@@ -252,6 +252,87 @@ in
         andalso clear
 end
 
+fun own_is_partial(state: SearchState): bool =
+    case+ state of
+    | SEARCH_PARTIAL() => true
+    | SEARCH_IDLE() => false
+    | SEARCH_RUNNING() => false
+    | SEARCH_UNAVAILABLE() => false
+
+(* A vault search: its rows (0 when it did not end). asked is what its start asked of the file
+   system: the pattern's case map, and the listing of the vault when it is listed. *)
+fun own_query(pf: !Ingress | s: &App_record >> _, text: string, asked: &ullint >> _): Nat = let
+    val () = s.scope := SEARCH_SCOPE_VAULT
+    val () = s.side := SideSearch
+    val () = buffer_clear(s.query)
+    val () = buffer_append_string(s.query, text)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val () = search_job_begin(pf | s)
+    val () = asked := performance_value(PERF_FS_METADATA)
+    val () = performance_enable(0)
+in
+    if selftest_search_drain(pf | 100, s) then
+        s.hn
+    else
+        0
+end
+
+(* The files of the vault are listed once for the queries of an unchanged vault. A save of this
+   program keeps the list and its text is found; a new file of another program is found by the next
+   query; the mark of a list that was cut stays with it. *)
+fun own_catalog(pf: !Ingress | root: string): bool = let
+    var s: App_record = own_state(pf | root)
+    var first: ullint = 0ULL
+    var second: ullint = 0ULL
+    var third: ullint = 0ULL
+    var fourth: ullint = 0ULL
+    var fifth: ullint = 0ULL
+    val none = own_query(pf | s, "zurafa", first)
+    val still = own_query(pf | s, "zurafa", second)
+    val () = own_edit(pf | s, "zurafa ")
+    val saved = own_save(pf | s)
+    val told = watch_poll(pf | s)
+    val mine = own_query(pf | s, "zurafa", third)
+    val () = leave_file(pf | s.vault, "yeni-dosya.md", "bir zurafa daha\n")
+    val again = watch_poll(pf | s)
+    val both = own_query(pf | s, "zurafa", fourth)
+    val whole = not(own_is_partial(s.search_state))
+    val () = s.search_catalog := CatalogCut
+    val same = own_query(pf | s, "zurafa", fifth) = both
+    val cut = whole andalso own_is_partial(s.search_state)
+    val clear = selftest_bound_remove_file(pf | buf_cstr(s.vault), "yeni-dosya.md")
+    val () = selftest_search_release(s)
+    val () = println!(
+        "event=search_catalog asked=",
+        first,
+        ",",
+        second,
+        ",",
+        third,
+        ",",
+        fourth,
+        ",",
+        fifth,
+        " rows=",
+        none,
+        ",",
+        still,
+        ",",
+        mine,
+        ",",
+        both,
+        " cut=",
+        cut
+    )
+    val listed = first > second andalso fourth > second
+    val kept = third = second andalso fifth = second
+    val found = none = 0 andalso still = 0 andalso mine > 0 andalso both > mine
+    val steps = saved andalso told andalso again andalso same andalso clear
+in
+    listed andalso kept andalso found andalso steps andalso cut
+end
+
 fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     var s: App_record = own_state(pf | root)
     val quiet = own_reads_nothing(pf | s)
@@ -265,6 +346,7 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     val kept = own_kept_document(pf | s)
     val () = selftest_search_release(s)
     val clean = own_clean_save(pf | root)
+    val catalog = own_catalog(pf | root)
     val () = println!(
         "event=own_write quiet=",
         quiet,
@@ -289,7 +371,8 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     )
     val seen = quiet andalso reorders andalso foreign andalso stamped andalso conflict
 in
-    if seen andalso fresh andalso forgets andalso two andalso kept andalso clean then
+    if seen andalso fresh andalso forgets andalso two andalso kept andalso clean andalso catalog
+    then
         1
     else
         0

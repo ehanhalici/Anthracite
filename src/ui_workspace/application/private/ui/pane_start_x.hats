@@ -544,7 +544,7 @@ in
         val () = save_app_session(pf | s)
     in
         s.treedirty := On;
-        s.search_catalog_ready := false
+        s.search_catalog := CatalogStale
     end else
         ()
 end

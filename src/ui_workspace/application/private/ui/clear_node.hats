@@ -369,7 +369,7 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
             val () = app_fsm_step(s, ActDismissPrompt())
             val () = buffer_clear(s.promptb)
             val () = line_selection_reset(s)
-            val () = (s.treedirty := On; s.search_catalog_ready := false)
+            val () = (s.treedirty := On; s.search_catalog := CatalogStale)
             val () =
                 if shown then
                     reveal_path_in_tree(pf | s, made)

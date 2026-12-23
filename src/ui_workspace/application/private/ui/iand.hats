@@ -192,6 +192,13 @@ fun link_peek_none(): LinkPeek =
         click_ns = 0LL
     }
 
+(* The files a vault search goes through (ixf, ixp): as they were listed, all of them or a listing
+   that was cut, or to be listed again since the vault changed. *)
+datatype SearchCatalog =
+    | CatalogStale
+    | CatalogWhole
+    | CatalogCut
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -241,7 +248,7 @@ vtypedef App_record = @{
     search_document = TabIx,
     search_source = SearchDocumentStamp,
     search_skipped = bool,
-    search_catalog_ready = bool,
+    search_catalog = SearchCatalog,
     search_layout = SearchGeometry,
     sel = TreeSource,
     (* what a listing that was cut left out, until one tells the whole: the path of the selected
