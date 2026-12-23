@@ -263,8 +263,15 @@ add_test(NAME selftest_no_display COMMAND "${CMAKE_COMMAND}"
   "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_no_display.cmake")
 set_tests_properties(selftest_no_display PROPERTIES LABELS "runtime;negative" TIMEOUT 30)
 add_test(NAME single_instance_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" "$<TARGET_FILE:anthracite>")
-set_tests_properties(single_instance_contracts PROPERTIES LABELS "runtime;negative" TIMEOUT 30)
+  "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" headless "$<TARGET_FILE:anthracite>"
+  "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(single_instance_contracts PROPERTIES LABELS "runtime;negative" TIMEOUT 600)
+# Two windows at once: alone on the display, skipped without one.
+add_test(NAME single_instance_live_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" live "$<TARGET_FILE:anthracite>"
+  "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(single_instance_live_contracts PROPERTIES LABELS "runtime;negative" RUN_SERIAL TRUE
+  SKIP_RETURN_CODE 77 TIMEOUT 300)
 add_test(NAME graphics_selftest_failure COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:anthracite>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_selftest_failure.cmake")
