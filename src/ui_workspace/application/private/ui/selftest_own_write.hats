@@ -220,6 +220,38 @@ in
     told andalso kept = 1 andalso quiet andalso again andalso left = 0 andalso seen
 end
 
+(* The save of a note without edits, as Ctrl+S and closing its tab ask for it: the note is not read;
+   one that is gone is written again, and one that cannot be read does not hold its tab. *)
+fun own_clean_save(pf: !Ingress | root: string): bool = let
+    var s: App_record = leave_state(pf | root, LeaveByTree())
+    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val saved = own_save(pf | s)
+    val reads = performance_value(PERF_FILE_READS)
+    val writes = performance_value(PERF_FILE_WRITES)
+    val () = performance_enable(0)
+    val gone = selftest_bound_remove_file(pf | buf_cstr(s.vault), "a.md")
+    val again = own_save(pf | s)
+    val back = own_tab_is_file(pf | s)
+    val moved = selftest_bound_remove_file(pf | buf_cstr(s.vault), "a.md")
+    (* a folder of that name is there and no note can be read from it *)
+    val made = selftest_bound_dir(pf | buf_cstr(s.vault), "a.md")
+    val let_go = own_save(pf | s)
+    val clear = selftest_bound_remove_dir(pf | buf_cstr(s.vault), "a.md")
+    val () = selftest_search_release(s)
+    val quiet = saved andalso reads = 0ULL andalso writes = 0ULL
+in
+    quiet
+        andalso gone
+        andalso again
+        andalso back
+        andalso moved
+        andalso made
+        andalso let_go
+        andalso clear
+end
+
 fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     var s: App_record = own_state(pf | root)
     val quiet = own_reads_nothing(pf | s)
@@ -232,6 +264,7 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     val two = own_two_tabs(pf | s)
     val kept = own_kept_document(pf | s)
     val () = selftest_search_release(s)
+    val clean = own_clean_save(pf | root)
     val () = println!(
         "event=own_write quiet=",
         quiet,
@@ -250,11 +283,13 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
         " two_tabs=",
         two,
         " kept=",
-        kept
+        kept,
+        " clean=",
+        clean
     )
     val seen = quiet andalso reorders andalso foreign andalso stamped andalso conflict
 in
-    if seen andalso fresh andalso forgets andalso two andalso kept then
+    if seen andalso fresh andalso forgets andalso two andalso kept andalso clean then
         1
     else
         0

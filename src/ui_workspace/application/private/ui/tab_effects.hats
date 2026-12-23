@@ -315,8 +315,9 @@ datatype SaveRun =
     | RunFlush
 
 (* The write a save plan asks for, guarded: nothing for a document without unwritten edits
-   whose note is there; no write over another program's change (conflict) or over a note it
-   removed, unless explicit (Ctrl+S) asks to bring it back. *)
+   whose note is there (it is not read: there is nothing to compare); no write over another
+   program's change (conflict) or over a note it removed, unless explicit (Ctrl+S) asks to bring
+   it back. *)
 fun note_guarded_write{n,t:nat}(
     pf: !Ingress | doc: !DocOf(n, t),
     path: !Buf,
@@ -351,6 +352,11 @@ in
         val () = need_free(n)
     in
         doc_unsaved_at(doc) = 0LL
+    end else if doc_unsaved_at(doc) = 0LL andalso ingress_exists(pf | buffer_c_string(path))
+    then let
+        val () = need_free(n)
+    in
+        true
     end else
         case+ note_disk(pf | path) of
         | ~FileMissing() => let
@@ -374,6 +380,7 @@ in
                 false
             end
         | ~FileBytes(b) => let
+                (* a note without edits that came back since it was looked for *)
                 val clean = doc_unsaved_at(doc) = 0LL
                 val same = doc_text_equals(doc, b)
                 val based = doc_base_equals(doc, b)
