@@ -11,6 +11,7 @@ fun ready(status: GlyphPassStatus): bool =
     | GlyphPassContextSet() => false
     | GlyphPassContextRule() => false
     | GlyphPassContextAction() => false
+    | GlyphPassSequence() => false
 
 fun applied(m: !GlyphMetadata, required: int): Nat = let
     val b = shape_test_fixture(required, "0001 0000 0001 0008 0001 0006 0001 0001 0001 0007")
@@ -59,6 +60,7 @@ fun rollback(m: !GlyphMetadata): Nat = let
         | GlyphPassContextSet() => false
         | GlyphPassContextRule() => false
         | GlyphPassContextAction() => false
+        | GlyphPassSequence() => false
     val ok = rejected andalso ieq(count, 0) andalso ieq(matches, 0) andalso ieq(row.core.glyph, 5)
     val () = glyph_run_dispose(r)
     and () = ot_shape_schedule_dispose(s)

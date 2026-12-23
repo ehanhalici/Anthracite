@@ -1,7 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
-staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 
@@ -19,13 +18,13 @@ fun ot_multiple_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(2, m),
     glyph: natLte(65535)
-):<1> GsubSequenceView
+):<1> GsubSequenceViewOf(n)
 fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(3, m),
     glyph: natLte(65535),
     choice: Nat
-):<1> GsubSingleResult
+):<1> GsubAlternateResult
 fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)):<1> void
 (* A Multiple lookup of a substitution graph, bound to the image it is parsed from (m = the image's n).
    One that only deletes glyphs (an empty sequence, which reads cleanly under GsubDeletion) is kept with

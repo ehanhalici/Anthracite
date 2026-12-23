@@ -160,6 +160,7 @@ fun capacity(b: Buf, count: Nat): Nat = let
         | GlyphPassContextSet() => true
         | GlyphPassContextRule() => true
         | GlyphPassContextAction() => true
+        | GlyphPassSequence() => true
         | GlyphPassApplied() => false
         | GlyphPassDomain() => false
         | GlyphPassReference() => false

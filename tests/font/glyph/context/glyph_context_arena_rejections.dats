@@ -8,6 +8,7 @@ fun rejected(s: GlyphPassStatus): bool =
     | GlyphPassContextSet() => true
     | GlyphPassContextRule() => true
     | GlyphPassContextAction() => true
+    | GlyphPassSequence() => true
     | GlyphPassReference() => true
     | GlyphPassDomain() => false
     | GlyphPassApplied() => false

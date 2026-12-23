@@ -39,6 +39,8 @@ fn table_fault_print(fault: TableFault):<1> void =
         println!("event=context_rule status=rejected reason=pattern_outside_span")
     | FaultContextAction() =>
         println!("event=context_action status=rejected reason=record_outside_span")
+    | FaultSequence() =>
+        println!("event=sequence_query status=rejected reason=sequence_outside_image")
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of

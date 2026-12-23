@@ -60,15 +60,16 @@ fun multiple(b: !Buf): Nat = let
     val missing = ot_multiple_lookup_query(b, t, 128)
     and negative = ot_multiple_lookup_query(b, t, ~1)
     val ok =
-        a.matched
+        gsub_sequence_matched(a.found)
             andalso ieq(a.count, 3)
             andalso ieq(seq_glyph(b, a, 0), 11)
             andalso ieq(seq_glyph(b, a, 1), 0)
             andalso ieq(seq_glyph(b, a, 2), 11)
-            andalso c.matched
+            andalso gsub_sequence_matched(c.found)
             andalso ieq(c.count, 2)
             andalso ieq(seq_glyph(b, c, 0), 12)
-            andalso not(missing.matched orelse negative.matched)
+            andalso not(gsub_sequence_matched(missing.found)
+                orelse gsub_sequence_matched(negative.found))
     val () = ot_sequence_lookup_dispose(t)
 in
     if ok then 0 else 1

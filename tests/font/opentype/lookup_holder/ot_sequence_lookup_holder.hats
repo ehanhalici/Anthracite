@@ -16,6 +16,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
 #include "font/opentype/tables/opentype_doors.hats"
+#include "font/opentype/gsub_sequence_found.hats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
 fun ot_sequence_lookup_parse{kind:int}{nb:nat}(
@@ -45,11 +46,11 @@ fun ot_multiple_lookup_query_n{nb:nat}(
     val g = ot_glyph_domain_of(glyph)
 in
     if not(ieq(g, glyph)) then
-        @{matched = false, span = @{offset = 0, length = 0}, count = 0}
+        gsub_sequence_unmatched()
     else if m <= bufn_capacity(b) then
         ot_multiple_lookup_query_bound(b, inner, g)
     else
-        @{matched = false, span = @{offset = 0, length = 0}, count = 0}
+        gsub_sequence_unmatched()
 end
 
 fun ot_multiple_lookup_query(
@@ -69,22 +70,22 @@ fun ot_alternate_lookup_query_n{nb:nat}(
     lookup: !OtSequenceLookup(3),
     glyph: int,
     choice: int
-): GsubSingleResult = let
+): GsubAlternateResult = let
     val+ OtSequenceLookup(m, inner) = lookup
     val g = airlock_int(glyph)
     and c = airlock_int(choice)
 in
     if m <= bufn_capacity(b) then (
         if g < 0 then
-            @{matched = false, glyph = g}
+            @{found = SequenceMissed(), glyph = g}
         else if g > 65535 then
-            @{matched = false, glyph = g}
+            @{found = SequenceMissed(), glyph = g}
         else if c < 0 then
-            @{matched = false, glyph = g}
+            @{found = SequenceMissed(), glyph = g}
         else
             ot_alternate_lookup_query_bound(b, inner, g, c)
     ) else
-        @{matched = false, glyph = g}
+        @{found = SequenceMissed(), glyph = g}
 end
 
 fun ot_alternate_lookup_query(
@@ -92,7 +93,7 @@ fun ot_alternate_lookup_query(
     lookup: !OtSequenceLookup(3),
     glyph: int,
     choice: int
-): GsubSingleResult = let
+): GsubAlternateResult = let
     val () = buf_index_borrow(b)
     val r = ot_alternate_lookup_query_n(b, lookup, glyph, choice)
     val () = buf_unindex_borrow(b)

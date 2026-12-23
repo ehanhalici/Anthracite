@@ -107,6 +107,7 @@ fun checked(b: !Buf, m: !GlyphMetadata, expected: int, live: int): Nat =
                 | GlyphPassContextSet() => false
                 | GlyphPassContextRule() => false
                 | GlyphPassContextAction() => false
+                | GlyphPassSequence() => false
             val ok =
                 ready
                     andalso q.result.matched

@@ -151,6 +151,7 @@ fun applied(
         | GlyphPassContextSet() => false
         | GlyphPassContextRule() => false
         | GlyphPassContextAction() => false
+        | GlyphPassSequence() => false
     val ok =
         ready
             andalso ieq(matches, 1)

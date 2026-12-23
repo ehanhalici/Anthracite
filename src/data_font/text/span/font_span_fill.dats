@@ -115,6 +115,7 @@ fn substitution_fault(status: GlyphPassStatus):<> TableFault =
     | GlyphPassContextSet() => FaultContextSet()
     | GlyphPassContextRule() => FaultContextRule()
     | GlyphPassContextAction() => FaultContextAction()
+    | GlyphPassSequence() => FaultSequence()
     | GlyphPassApplied() => FaultNone()
     | GlyphPassDomain() => FaultNone()
     | GlyphPassReference() => FaultNone()

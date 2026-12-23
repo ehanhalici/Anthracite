@@ -1,7 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
-staload "data_font/opentype/substitution/gsub_single_types.sats"
 
 fun gsub_sequences_parse_work{kind:int}{nb:nat}(
     b: !BufN(nb),
@@ -15,7 +14,9 @@ fun gsub_alternate_select_info_in{n,m:nat | m <= n}(
     info: GsubSequenceInfoOf(m),
     glyph: natLte(65535),
     choice: Nat
-):<1> GsubSingleResult
+):<1> GsubAlternateResult
+(* A view with no sequence, and why. *)
+fun gsub_sequence_refused{m:nat}(found: GsubSequenceFoundOf(false)):<> GsubSequenceViewIn(m, 0)
 (* The same over the indexed image: a bound subtable is read with no comparison against it, and a
    slot below the count (the slot of a covered glyph: the coverage total is the count) is a proven read. *)
 fun gsub_sequence_child_in{n,m,c,i:nat | m <= n; i < c}(
@@ -27,7 +28,7 @@ fun gsub_sequences_query_info_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     glyph: natLte(65535)
-):<1> GsubSequenceView
+):<1> GsubSequenceViewOf(n)
 fun gsub_sequences_validate_in{n,m:nat | m <= n}{kind:int}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),

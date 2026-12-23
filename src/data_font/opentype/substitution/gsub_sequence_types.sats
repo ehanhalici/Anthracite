@@ -37,12 +37,33 @@ datavtype GsubSequenceBoundRead(kind:int,m:int) =
     | SequencesBoundAccepted(kind, m) of GsubSequenceInfoOf(m)
     | SequencesBoundRejected(kind, m) of OtError
 
-(* A flat borrowed view; only matched views contain a sequence. Read its glyphs
-   only with 0 <= index < count. Alternate sets may contain zero choices. The count is a uint16. *)
-typedef GsubSequenceViewOf(n:int) = [n <= 65535] @{
-    matched = bool,
-    span = OtSpan,
+(* How a query of a sequence set ended: the glyph has a sequence, it has none, or the image read with does not
+   hold the sequence of the validated table. The index says whether a sequence was found. *)
+datatype GsubSequenceFoundOf(bool) =
+    | SequenceMatched(true)
+    | SequenceMissed(false)
+    | SequenceOutside(false)
+
+(* A flat borrowed view of the n glyphs of a sequence, after its count word, inside the first m bytes of the
+   image: a glyph below the count is a proven read. Only a matched view contains a sequence; an alternate set may
+   contain zero choices. The count is a uint16. *)
+typedef GsubSequenceViewIn(m:int,n:int) = [f:bool][o,l:nat |
+    o + l <= m;
+    o + l <= SZ_MAX;
+    0 <= n;
+    n <= 65535;
+    n == 0 || 2 + 2 * n <= l;
+    f || n == 0
+] @{
+    found = GsubSequenceFoundOf(f),
+    span = OtSpanAt(o, l),
     count = int(n)
 }
 
-typedef GsubSequenceView = [n:nat] GsubSequenceViewOf(n)
+typedef GsubSequenceViewOf(m:int) = [n:nat] GsubSequenceViewIn(m, n)
+
+(* The glyph chosen from an alternate set; without a choice it is the glyph asked for. *)
+typedef GsubAlternateResult = [f:bool][g:int | ~f || (0 <= g && g <= 65535)] @{
+    found = GsubSequenceFoundOf(f),
+    glyph = int(g)
+}

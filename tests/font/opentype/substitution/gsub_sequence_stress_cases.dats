@@ -83,7 +83,7 @@ fun multiple(b: !Buf): Nat =
     | ~SequencesAccepted(t) => let
             val v = gsub_sequences_query(b, t, 0)
             val errors = (
-                if not(v.matched) orelse ine(v.count, WORD16_MAX_VALUE) then
+                if not(gsub_sequence_matched(v.found)) orelse ine(v.count, WORD16_MAX_VALUE) then
                     1
                 else
                     glyphs(WORD16_MAX_VALUE, b, v, 0, 0)
@@ -100,7 +100,10 @@ fun alternate(b: !Buf): Nat =
     | ~SequencesAccepted(t) => let
             val r = gsub_alternate_select(b, t, 0, WORD16_MAX_VALUE)
             val bad = gsub_alternate_select(b, t, 0, WORD16_MODULUS)
-            val ok = r.matched andalso ieq(r.glyph, 0) andalso not(bad.matched)
+            val ok =
+                gsub_sequence_matched(r.found)
+                    andalso ieq(r.glyph, 0)
+                    andalso not(gsub_sequence_matched(bad.found))
             val () = gsub_sequences_dispose(t)
         in
             if ok then 0 else 1

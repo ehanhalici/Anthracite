@@ -27,6 +27,7 @@ fun check(m: !GlyphMetadata, quota: WorkLeft): Nat = let
         | GlyphPassContextSet() => ieq(quota, 24)
         | GlyphPassContextRule() => ieq(quota, 24)
         | GlyphPassContextAction() => ieq(quota, 24)
+        | GlyphPassSequence() => ieq(quota, 24)
         | GlyphPassApplied() => false
         | GlyphPassDomain() => false
     val a = glyph_run_query(r, 0)

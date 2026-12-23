@@ -116,6 +116,7 @@ fun single_live(w: GlyphPassWalk, meta: &GlyphRunMeta): Nat =
     | GlyphPassContextSet() => 0
     | GlyphPassContextRule() => 0
     | GlyphPassContextAction() => 0
+    | GlyphPassSequence() => 0
 
 fun glyph_pass_single{nb:nat}(
     b: !BufN(nb),

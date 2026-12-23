@@ -54,7 +54,7 @@ implement sequence_fixture() =
 
 fun view(b: !Buf, v: GsubSequenceView, input: int): Nat =
     if ieq(input, 2) then
-        if not(v.matched) orelse ine(v.count, 3) then
+        if not(gsub_sequence_matched(v.found)) orelse ine(v.count, 3) then
             1
         else if ine(seq_glyph(b, v, 0), 7)
             orelse ine(seq_glyph(b, v, 1), 0)
@@ -64,13 +64,13 @@ fun view(b: !Buf, v: GsubSequenceView, input: int): Nat =
         else
             0
     else if ieq(input, 5) then
-        if not(v.matched) orelse ine(v.count, 1) then
+        if not(gsub_sequence_matched(v.found)) orelse ine(v.count, 1) then
             1
         else if ine(seq_glyph(b, v, 0), 4) then
             1
         else
             0
-    else if v.matched orelse ine(v.count, 0) then
+    else if gsub_sequence_matched(v.found) orelse ine(v.count, 0) then
         1
     else
         0
@@ -94,7 +94,7 @@ fun select(b: !Buf, t: !GsubSequences(3), input: int, choice: int, expected: int
     val r = gsub_alternate_select(b, t, input, choice)
     val matched = ieq(input, 2) andalso ige(choice, 1) andalso ile(choice, 3)
 in
-    if ieq(r.glyph, expected) andalso (r.matched = matched) then
+    if ieq(r.glyph, expected) andalso (gsub_sequence_matched(r.found) = matched) then
         0
     else
         1
@@ -137,7 +137,10 @@ fun empty_set(): Nat = let
                 val v = gsub_sequences_query(b, t, 0)
                 val r = gsub_alternate_select(b, t, 0, 1)
                 val ok =
-                    v.matched andalso ieq(v.count, 0) andalso not(r.matched) andalso ieq(r.glyph, 0)
+                    gsub_sequence_matched(v.found)
+                        andalso ieq(v.count, 0)
+                        andalso not(gsub_sequence_matched(r.found))
+                        andalso ieq(r.glyph, 0)
                 val () = gsub_sequences_dispose(t)
             in
                 if ok then 0 else 1
@@ -147,9 +150,44 @@ in
     errors
 end
 
+fun missed(found: [f:bool] GsubSequenceFoundOf(f)): bool =
+    case+ found of
+    | SequenceMissed() => true
+    | SequenceMatched() => false
+    | SequenceOutside() => false
+
+fun outside(found: [f:bool] GsubSequenceFoundOf(f)): bool =
+    case+ found of
+    | SequenceOutside() => true
+    | SequenceMatched() => false
+    | SequenceMissed() => false
+
+(* The set offsets start at 6 and glyph 2 has the first set, at 18: its offset word and its count changed after
+   the parse are neither a sequence nor a missed glyph. *)
+fun damaged(b: !Buf, t: !GsubSequences(3), at: int, old: int): bool = let
+    val () = ot_fixture_put16(b, at, WORD16_MAX_VALUE)
+    val v = gsub_sequences_query(b, t, 2)
+    val r = gsub_alternate_select(b, t, 2, 1)
+    val n = gsub_sequences_query(b, t, 0)
+    val () = ot_fixture_put16(b, at, old)
+in
+    outside(v.found) andalso outside(r.found) andalso missed(n.found)
+end
+
+fun outside_image(b: !Buf): Nat =
+    case+ gsub_sequences_parse_t(b, ot_fixture_span(b), 8, GsubAlternate()) of
+    | ~SequencesRejected(e) => 1
+    | ~SequencesAccepted(t) => let
+            val moved = damaged(b, t, 6, 18)
+            val counted = damaged(b, t, 18, 3)
+            val () = gsub_sequences_dispose(t)
+        in
+            test_miss(moved andalso counted)
+        end
+
 implement sequence_test_formats() = let
     val b = sequence_fixture()
-    val errors: Nat = multiple(b) + alternatives(b) + empty_set()
+    val errors: Nat = multiple(b) + alternatives(b) + empty_set() + outside_image(b)
     val () = buf_free(b)
     val r = ot_fixture_words(
         "0001 000A 0002 001A 0022 0002 0002 0002 0002 0000 0005 0005 0001 0003 0007 0000 0007 0001 0004"

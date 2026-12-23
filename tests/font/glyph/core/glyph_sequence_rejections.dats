@@ -67,9 +67,10 @@ fun status_code(s: GlyphPassStatus): int =
     | GlyphPassDomain() => 1
     | GlyphPassReference() => 2
     | GlyphPassCapacity() => 3
-    | GlyphPassContextSet() => 3
-    | GlyphPassContextRule() => 3
-    | GlyphPassContextAction() => 3
+    | GlyphPassContextSet() => 4
+    | GlyphPassContextRule() => 5
+    | GlyphPassContextAction() => 6
+    | GlyphPassSequence() => 7
 
 fun rejected(result: GlyphPassResult(1), expected: int, live: int, used: int): Nat = let
     val+ ~GlyphPassResult(run, status, visited, matches) = result
@@ -125,6 +126,18 @@ fun foreign(b: !Buf, t: !OtSequenceLookup(2)): Nat = let
     val () = glyph_metadata_dispose(mismatch)
 in
     errors
+end
+
+(* The first subtable's set offset, the word at 16, changed after the parse: the run is refused, not left as a
+   run no glyph of which matched. *)
+fun damaged(b: !Buf, t: !OtSequenceLookup(2), m: !GlyphMetadata): Nat = let
+    var errors: Nat = 0
+    val run = seq_test_nominal(128, 10, 2, errors)
+    val () = ot_fixture_put16(b, 16, WORD16_MAX_VALUE)
+    val result = glyph_pass_multiple_t(b, t, m, run, @{kind = GlyphAll(), mask = 0u})
+    val () = ot_fixture_put16(b, 16, 14)
+in
+    errors + rejected(result, 7, 2, 2)
 end
 
 (* A ligature is opened like any glyph: the sequence takes its place. *)
@@ -215,7 +228,7 @@ implement seq_test_rejections() = let
     val b = seq_test_fixture()
     val t = seq_test_table(b, GsubMultiple())
     and m = seq_test_metadata(b, 3, 128)
-    val errors = foreign(b, t) + associated(b, t, m)
+    val errors = foreign(b, t) + damaged(b, t, m) + associated(b, t, m)
     val () = ot_sequence_lookup_dispose(t)
     val retained = single_association(b, m)
     val () = glyph_metadata_dispose(m)

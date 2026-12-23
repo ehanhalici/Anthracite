@@ -95,7 +95,7 @@ fun payload{kind,c:int}(
     | ~SequencesAccepted(t) => let
             val v = gsub_sequences_query(b, t, input)
             val errors: Nat =
-                if not(v.matched) orelse ine(v.count, count) then
+                if not(gsub_sequence_matched(v.found)) orelse ine(v.count, count) then
                     1
                 else if count >= 0 then
                     view_glyphs(count, b, v, oracle, at, 0, 0)

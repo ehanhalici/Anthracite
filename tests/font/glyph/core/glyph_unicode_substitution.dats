@@ -65,6 +65,7 @@ fun unprepared(): Nat = let
         | GlyphPassContextSet() => false
         | GlyphPassContextRule() => false
         | GlyphPassContextAction() => false
+        | GlyphPassSequence() => false
     val ok = rejected andalso ieq(visited, 0) andalso ieq(matches, 0)
     val () = glyph_run_dispose(r)
     and () = glyph_metadata_dispose(m)

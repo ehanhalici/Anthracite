@@ -66,6 +66,7 @@ fun place(status: GlyphPassStatus): int =
     | GlyphPassContextSet() => 4
     | GlyphPassContextRule() => 5
     | GlyphPassContextAction() => 6
+    | GlyphPassSequence() => 7
 
 fun same(a: GlyphPassStatus, b: GlyphPassStatus): bool = ieq(place(a), place(b))
 
