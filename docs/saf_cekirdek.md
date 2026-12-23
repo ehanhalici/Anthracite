@@ -1614,7 +1614,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 - **Beşinci dalga: §2–§5 (kullanıcı kararı 2026-12-23).** Yukarıdaki notlarla çelişen yerde bu madde geçerlidir.
   - **Glif koordinatı** ±(2^29−1)'dir (`GlyphCoord`). Tek kapı `glyph_position_checked`; negatifleme ve iki koordinatın
     toplamı ya da farkı sınanmaz. `glyph_run_multiple` sayısının sığdığı çağıranın kanıtıdır, çalışırken ret yoktur.
-  - **Yerinde yerleşim** değişen son satırda, eskisiyle aynı yerde bitiyorsa durur; aşağıda katlanmış satır varsa durmaz.
+  - **Yerinde yerleşim** değişen son satırda, eskisiyle aynı yerde bitiyorsa durur. Metin düğümünün boyu katlanmış satırda
+    da yerleşimindir; katlama taraması yalnız kendi boyu olanı (resim, gömü, blok matematik) sıfırlar (BUG-063).
     `Reflowed` tek koordinattır, −1 "yerleşimi baştan kur" demektir.
   - **OpenType düzeni** ret günlüğü yazmaz: altı satır kalktı, nedeni var olan plan ve önbellek hatası taşır.
   - **CFF** FreeType 2.14.3 `FT_LOAD_NO_HINTING` ile aynıdır. Çizilemeyen glif boş kalır, nedeni günlüğe yazılır. Bilinçli farklar:
@@ -1630,8 +1631,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     boyuyla indekslidir, tablo değişince bırakılır.
   - **Arama** çekirdeği günlük yazmaz: fazla büyük kaynak sonuçta durum olarak taşınır, kabuk basar.
   - **İzleyici** `errno` okumaz: reddedilen izlemenin nedeni aynı klasörün açılıp açılmadığından çıkarılır (`WatchKernelFull`).
-  - **Silme** kökü sembolik bağsa reddeder; kural yalnız `remove_tree`'dedir. Denetim ile silme arasında bağa çevrilen kök
-    yakalanmaz.
+  - **Silme** yolla değil açık klasörle çalışır (`open_dir_in`, `unlink_in`, `remove_dir_in`): her ad, açılmış klasörün
+    içindeki addır ve sembolik bağ açılmaz. Kök ya da alt klasör son anda bağa çevrilse de bağın gösterdiği yere dokunulmaz.
+  - **Sekme kapanınca** bölmesi ve geçmişi onunla gider (`tab_forget`); klavye, fare ve ağaçtan silme aynı kuralı kullanır.
+    Notu kaydedilemeyen ya da silinemeyen sekme açık kalır, kaydı değişmez.
   - **Not kopyasının klasörünü** yalnız yazan istek açar, okuyan ve silen `stat`'lamaz.
   - **Arena:** büyük segmentin `page_class[0]`'ı "küçük sayfa istendi" demektir ve yalnız önbellekten gelen alanda okunur.
   - **Süreç yarışları** zamanla değil `ptrace` duraklarıyla sınanır.

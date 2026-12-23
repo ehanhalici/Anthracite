@@ -2,16 +2,14 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-064'tür; yeni bulgular BUG-065'ten devam eder.
+Son kullanılan kimlik BUG-065'tir; yeni bulgular BUG-066'dan devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
-## BUG-063: katlanmış satırda başlayan düğümün yüksekliği düzenlemeden sonra 0 kalıyor
+## BUG-065: `copy_tree_contracts` bir kez düştü, nedeni bilinmiyor
 
-- **Ne zaman:** düğüm katlanmış bir satırda başlayıp görünür bir satırda bitiyor ve düzenleme onun altındaysa.
-- **Neden:** `sync_one_node_hidden` (`find_line_owner_node.hats`) düğümün boyunu siliyor; `restamp` düzenlemeden önce biten düğümleri
-  atladığı için boy geri gelmiyor. Baştan kurulan yerleşim doğru boyu veriyor.
-- **Yeniden üretme:** `edit_wrap_contracts <not> 3 40` (tohum 4 de düşer); not, "sahip / tablo / iç içe liste / düz satır"
-  bloğunun üç kez yinelenmesidir. Çıktı: `part=node_geometry first=57 entry=115`.
-- **Durum:** `28fc6e7e`'de de var; düzeltilmedi.
+- **Ne zaman:** 2026-12-23, `8a00db65`, tam doğrulamanın testleri derlemenin hemen ardından koşarken; 53 sn sürdü (olağanı 20 sn).
+- **Bilinen:** çıktısı saklanmadı. Ardından tek başına, yük altında ve disk yoğunken 21 tam koşu geçti; araya girilen bölümler
+  144'er kez geçti; küçük boru tamponu da düşürmedi. Süre, testteki 30 sn'lik "kopya başlamadı" beklemesine uyuyor (çıkarım).
+- **Durum:** yeniden üretilemedi. `verify.sh` artık düşen testin çıktısını `ctest.log`'a yazıyor; yeniden düşerse oradan bakılır.
