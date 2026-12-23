@@ -48,6 +48,17 @@ fn table_fault_print(fault: TableFault):<1> void =
     | FaultLigatureRule() =>
         println!("event=ligature_match status=rejected reason=rule_outside_set")
 
+fun inert_print{n:nat} .<n>. (count: int(n)):<1> void =
+    if count = 0 then
+        ()
+    else let
+        val () = println!(
+            "event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables"
+        )
+    in
+        inert_print(count - 1)
+    end
+
 fn report_print(x: WorkReport):<1> void =
     case+ x of
     | ~ReportWrapKeptOneRow() =>
@@ -86,6 +97,7 @@ fn report_print(x: WorkReport):<1> void =
     | ~ReportSpanCoverage(scalar) => println!("event=native_span_coverage first_scalar=", scalar)
     | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
     | ~ReportTableFault(fault) => table_fault_print(fault)
+    | ~ReportInertLookups(count) => inert_print(count)
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

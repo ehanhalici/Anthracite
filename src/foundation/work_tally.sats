@@ -88,6 +88,8 @@ datavtype WorkReport =
     | ReportSpanCoverageNone of ()
     (* why the tables of a face refused a run *)
     | ReportTableFault of (TableFault)
+    (* how many lookups of a face only delete glyphs and are left out of its shaping *)
+    | ReportInertLookups of (Nat)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

@@ -14,7 +14,8 @@ implement font_native_primary_shape(
     token,
     language,
     masks,
-    scale
+    scale,
+    inert
 ) =
     if not(info.present) then
         FontNativeNoFace()
@@ -31,7 +32,8 @@ implement font_native_primary_shape(
             token,
             language,
             masks,
-            scale
+            scale,
+            inert
         )
 
 implement font_native_fallback_shape(
@@ -46,7 +48,8 @@ implement font_native_fallback_shape(
     token,
     language,
     masks,
-    scale
+    scale,
+    inert
 ) =
     if not(info.present) then
         FontNativeNoFace()
@@ -70,7 +73,8 @@ implement font_native_fallback_shape(
                     token,
                     language,
                     masks,
-                    scale
+                    scale,
+                    inert
                 )
                 prval () = fold@(b)
             in

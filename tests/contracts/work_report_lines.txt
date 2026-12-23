@@ -1,0 +1,11 @@
+event=native_shape status=rejected reason=image_shorter_than_cache
+event=device status=rejected reason=descriptor_outside_image
+event=context_set_match status=rejected reason=set_outside_image
+event=context_rule status=rejected reason=pattern_outside_span
+event=context_action status=rejected reason=record_outside_span
+event=sequence_query status=rejected reason=sequence_outside_image
+event=gsub_ligature status=rejected reason=table_outside_image
+event=gsub_ligature status=rejected reason=offset_outside_image
+event=ligature_match status=rejected reason=rule_outside_set
+event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables
+event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables

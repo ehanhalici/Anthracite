@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -25,7 +26,7 @@ datavtype OtSubstitutionGraphEntryRead(m:int) =
     | SubGraphEntryRejected(m) of OtError
 
 datavtype OtSubstitutionGraphEntries(int,int,int) =
-    {m,n,i:nat | i <= n}{l:addr} OtSubstitutionGraphEntries(m, n, i) of (
+    {m,n,i:nat | i <= n; n <= SZ_MAX}{l:addr} OtSubstitutionGraphEntries(m, n, i) of (
         array_v(OtSubstitutionGraphEntryOf(m), l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         int(i)
