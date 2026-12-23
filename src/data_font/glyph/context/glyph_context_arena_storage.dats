@@ -1,4 +1,5 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
+#include "mem_array.hats"
 
 fn missing():<> GlyphContextRow = @{found = false, value = ~1, next = ~1}
 
@@ -10,21 +11,26 @@ implement glyph_context_arena_make(maximum) = let
             0
         else
             maximum
-    ): [s:nat | s <= 16777216] int(s)
+    ): [s:nat | s <= GLYPH_CONTEXT_SLOTS_MAX] int(s)
+    val first = min(slots, 64)
 in
-    GlyphContextArena(buf_index_open(buf_make(arith_mul(min(slots, 64), 8))), 0, slots)
+    GlyphContextArena(
+        mem_array_make_elt<GlyphContextCell>(i2sz(first), glyph_context_cell_empty()),
+        0,
+        first,
+        slots
+    )
 end
 
 implement glyph_context_arena_dispose(arena) = let
-    val+ ~GlyphContextArena(rows, used, maximum) = arena
+    val+ ~GlyphContextArena(cells, used, capacity, maximum) = arena
 in
-    bufn_free(rows)
+    mem_array_free(cells, i2sz(capacity))
 end
 
-(* In place: the arena keeps its box and rows; only the used count and row length go back to 0. *)
+(* In place: the arena keeps its box and slots; only the used count goes back to 0. *)
 implement glyph_context_arena_reset(arena) = let
-    val+ @GlyphContextArena(rows, used, maximum) = arena
-    val () = bufn_set_len(rows, 0)
+    val+ @GlyphContextArena(cells, used, capacity, maximum) = arena
     val () = used := 0
     prval () = fold@(arena)
 in
@@ -32,37 +38,39 @@ in
 end
 
 implement glyph_context_arena_valid(arena, id) = let
-    val+ GlyphContextArena(rows, used, maximum) = arena
+    val+ GlyphContextArena(cells, used, capacity, maximum) = arena
 in
     id >= 0 andalso id < used
 end
 
-(* A slot id below the row count addresses its two words: 8*id + 8 <= 8*used <= capacity. *)
 implement glyph_context_arena_row(arena, id) = let
-    val+ GlyphContextArena(rows, used, maximum) = arena
+    val+ GlyphContextArena(cells, used, capacity, maximum) = arena
 in
     if id < 0 then
         missing()
     else if id < used then let
-        val value = bufn_get32(rows, id + id)
-        val next = bufn_get32(rows, id + id + 1)
+        val cell = arrayptr_get_at<GlyphContextCell>(cells, i2sz(id))
+        val value = cell.value
+        and next = cell.next
     in
-        (* append stores only nodes, so a negative word never occurs; it is no row *)
-        if value < 0 then missing() else @{found = true, value = value, next = next}
+        @{found = true, value = value, next = next}
     end else
         missing()
 end
 
 implement glyph_context_arena_link(arena, id, next) = let
-    val+ GlyphContextArena(rows, used, maximum) = arena
-    val reachable = next = ~1 orelse (next >= 0 andalso next < used)
+    val+ GlyphContextArena(cells, used, capacity, maximum) = arena
 in
     if id < 0 then
         false
     else if id >= used then
         false
-    else if reachable then let
-        val () = bufn_set32(rows, id + id + 1, next)
+    else if next < ~1 then
+        false
+    else if next < used then let
+        val cell = arrayptr_get_at<GlyphContextCell>(cells, i2sz(id))
+        val () =
+            arrayptr_set_at<GlyphContextCell>(cells, i2sz(id), @{value = cell.value, next = next})
     in
         true
     end else

@@ -1,47 +1,64 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 #include "foundation/arith_strict.hats"
+#include "mem_array.hats"
 
-(* Growth is the only place the capacity changes: bufn_reserve states that the new capacity
-   holds 8*(u+1) bytes, so the rows written afterwards are proven. *)
-fn grow{c,u:nat | 8 * u <= c; c <= SZ_MAX}(
-    rows: BufN(c),
-    used: int(u)
-):<1> [c2:nat | 8 * u + 8 <= c2; c2 <= SZ_MAX] BufN(c2) = let
-    var grown: BufN(c) = rows
-    val () = bufn_reserve(grown, 8 * used + 8)
-in
-    grown
-end
+(* The slots with room for one more: a full array doubles, up to the arena's maximum. *)
+fn roomy{l:addr}{u,c,m:nat | u <= c; c <= m; u < m; m <= GLYPH_CONTEXT_SLOTS_MAX}(
+    cells: arrayptr(GlyphContextCell, l, c),
+    used: int(u),
+    capacity: int(c),
+    maximum: int(m)
+):<1> [l2:addr][c2:nat | u < c2; c2 <= m] @(arrayptr(GlyphContextCell, l2, c2), int(c2)) =
+    if used < capacity then
+        @(cells, capacity)
+    else let
+        val wider = min(maximum, 2 * capacity + 1)
+        val grown = mem_array_grow<GlyphContextCell>(
+            cells,
+            i2sz(capacity),
+            i2sz(wider),
+            glyph_context_cell_empty()
+        )
+    in
+        @(grown, wider)
+    end
 
-fn write{s:pos | s <= OT_WORK_MAX}(
+(* In place: the arena keeps its box, the slot takes the first free cell. *)
+fn append{n:nat}{s:pos | s <= OT_WORK_MAX}(
     arena: &GlyphContextArena >> GlyphContextArena,
-    node: GlyphLinkId,
+    node: int(n),
     steps: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextSlot = let
-    val+ ~GlyphContextArena(rows0, used, maximum) = arena
-    val rows = grow(rows0, used)
-    val () = bufn_set32(rows, used + used, node)
-    and () = bufn_set32(rows, used + used + 1, ~1)
-    val () = bufn_set_len(rows, 8 * used + 8)
-    val () = remaining := steps - 1
-    val () = arena := GlyphContextArena(rows, used + 1, maximum)
+    val+ @GlyphContextArena(cells, used, capacity, maximum) = arena
+    val id = used
 in
-    @{status = GlyphPassApplied(), id = used}
+    if id < maximum then let
+        val @(roomier, size) = roomy(cells, id, capacity, maximum)
+        val () = arrayptr_set_at<GlyphContextCell>(roomier, i2sz(id), @{value = node, next = ~1})
+        val () = cells := roomier
+        and () = used := id + 1
+        and () = capacity := size
+        prval () = fold@(arena)
+        val () = remaining := steps - 1
+    in
+        @{status = GlyphPassApplied(), id = id}
+    end else let
+        prval () = fold@(arena)
+    in
+        @{status = GlyphPassCapacity(), id = ~1}
+    end
 end
 
 implement glyph_context_arena_append(arena, node, remaining) = let
-    val+ GlyphContextArena(rows, used, maximum) = arena
     val steps = remaining
 in
     if node < 0 then
         @{status = GlyphPassReference(), id = ~1}
-    else if used >= maximum then
-        @{status = GlyphPassCapacity(), id = ~1}
     else if steps <= 0 then
         @{status = GlyphPassCapacity(), id = ~1}
     else
-        write(arena, node, steps, remaining)
+        append(arena, node, steps, remaining)
 end
 
 (* clamp: node ids and chain counts count slots of an arena that fits SZ_MAX; they stop at the int ceiling *)
@@ -58,6 +75,8 @@ implement glyph_context_sum(a, b) =
         a + b
     else
         SIGNED_INT_MAX_VALUE
+
+implement glyph_context_cell_empty() = @{value = 0, next = ~1}
 
 implement glyph_context_chain_empty() = @{head = ~1, tail = ~1, count = 0}
 

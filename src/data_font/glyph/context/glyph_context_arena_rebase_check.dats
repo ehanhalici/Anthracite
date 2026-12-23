@@ -8,7 +8,7 @@ fn unnamed():<> GlyphContextChainCount = @{valid = false, count = 0}
    parsed. An empty chain has no ends; a longer one at most one slot per used row, both ends
    slots. *)
 implement glyph_context_arena_chain_count(arena, chain) = let
-    val+ GlyphContextArena(rows, used, maximum) = arena
+    val+ GlyphContextArena(cells, used, capacity, maximum) = arena
     val k = chain.count
 in
     if k = 0 then (

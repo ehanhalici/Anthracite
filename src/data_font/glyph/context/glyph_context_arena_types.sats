@@ -1,15 +1,26 @@
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 
 (* Reusable, linked matching slots. Slot IDs are arena-local; values are stable
    source-run node IDs. Each active context owns its own logical slot chain. *)
-(* Capacity c bytes holds the u slot rows of two words each: 8*u <= c, so every
-   valid slot id (< u) addresses proven words; c <= SZ_MAX bounds the rows (and so the
-   sums of slot ids) inside an int. *)
+(* The most slots an arena may ask for: 2^28 bytes of allocation at 16 bytes a slot. *)
+stadef GLYPH_CONTEXT_SLOTS_MAX = 16777216
+
+(* A slot: the run node it stands for and the next slot of its chain, or ~1 at the chain's end. *)
+typedef GlyphContextCell = @{
+    value = Nat,
+    next = GlyphLinkId
+}
+
+(* Slots 0 .. u - 1 of the c allocated ones are in use, and at most m may ever be. *)
 datavtype GlyphContextArena =
-    {c,u:nat | 8 * u <= c; c <= SZ_MAX} GlyphContextArena of (BufN(c), int(u), Nat)
+    {l:addr}{u,c,m:nat | u <= c; c <= m; m <= GLYPH_CONTEXT_SLOTS_MAX} GlyphContextArena of (
+        arrayptr(GlyphContextCell, l, c),
+        int(u),
+        int(c),
+        int(m)
+    )
 
 (* head and tail are slot ids, or ~1 while the chain is empty (count 0). The ids carry their
    value in the type. The count is what the caller states: that it is the number of slots the chain

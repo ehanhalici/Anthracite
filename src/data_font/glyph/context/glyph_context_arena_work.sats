@@ -9,6 +9,8 @@ fun glyph_context_succ(n: Nat):<> Nat
 (* The count one below, held at 0; the sum of two counts, held at the largest int. *)
 fun glyph_context_pred(n: Nat):<> Nat
 fun glyph_context_sum(a: Nat, b: Nat):<> Nat
+(* What a slot not in use yet holds. *)
+fun glyph_context_cell_empty():<> GlyphContextCell
 fun glyph_context_arena_append(
     arena: &GlyphContextArena >> GlyphContextArena,
     node: GlyphLinkId,
