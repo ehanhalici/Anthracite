@@ -31,9 +31,9 @@ end
 
 (* The n bytes of src as the whole text, with room for the gap that follows them, and its folds; the
    caret and the anchor are at its start. *)
-fun text_replace{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+fun text_replace{nn,tt:nat}{k,c:nat | k <= SZ_MAX; k <= c}(
     d: &DocOf(nn, tt) >> DocOf(nn, k),
-    src: !Buf,
+    src: !BufN(c),
     n: int(k),
     folds: FoldColumn(k)
 ):<1> void =
@@ -53,9 +53,9 @@ fun text_replace{nn,tt:nat}{k:nat | k <= SZ_MAX}(
         end
 
 (* The whole text and its folds replaced; the foldability is left to the caller. *)
-fun replace_all_raw{k:nat | k <= SZ_MAX}(
+fun replace_all_raw{k,c:nat | k <= SZ_MAX; k <= c}(
     d: &Doc >> Doc,
-    src: !Buf,
+    src: !BufN(c),
     n: int(k),
     folds: FoldColumn(k)
 ):<1> void = let
@@ -92,10 +92,11 @@ fun fold_closed_callouts{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
 fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)):<1> void =
     fold_closed_callouts(d, doc_node_count(d), 0)
 
-fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
+fun replace_all{c:nat}(d: &Doc >> Doc, src: !BufN(c)):<1> void = let
     val () = put_uhist(d, HNil())
     val () = put_rhist(d, HNil())
-    val () = replace_all_raw(d, src, n, FoldsNone())
+    val [k:int] n = bufn_len(src)
+    val () = replace_all_raw(d, src, n, FoldsNone{k}())
     val () = fold_apply(d)
     val () = fold_closed_callouts_all(d)
 in
@@ -137,11 +138,12 @@ fun same_at_end{n,t,c,m:nat | m <= c; m <= SZ_MAX}{k,e:nat | k <= e; e <= t; e <
             k
     end
 
-(* What turns the text of t bytes into a snapshot of `length` bytes: del bytes at `at` give way to
-   ins bytes, the rest is alike. *)
-typedef SnapshotEdit(t:int) = [a,x,y,m:nat |
+(* What turns the text of t bytes into a snapshot of `length` bytes, in a buffer of c: del bytes at
+   `at` give way to ins bytes, the rest is alike. *)
+typedef SnapshotEdit(t:int,c:int) = [a,x,y,m:nat |
     a + x <= t;
     a + y <= m;
+    m <= c;
     m <= DOC_TEXT_MAX;
     t - x == m - y
 ] @{
@@ -154,11 +156,11 @@ typedef SnapshotEdit(t:int) = [a,x,y,m:nat |
 (* An undo or a redo is one edit too: the bytes between the common start and the common end of the
    text and the snapshot. When equal bytes leave its place open ("ab" to "abab"), it is the one at
    the earlier of the two carets, where the edit was made. *)
-fun snapshot_edit_in{n,t,c:nat}(
+fun snapshot_edit{n,t,c:nat}(
     d: !DocOf(n, t),
     snap: !BufN(c),
     snap_c: DocPos
-):<1> SnapshotEdit(t) = let
+):<1> SnapshotEdit(t, c) = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val m = bufn_len(snap)
@@ -174,14 +176,6 @@ in
         ins = arith_sub(arith_sub(m, tail), at),
         length = m
     }
-end
-
-fun snapshot_edit{n,t:nat}(d: !DocOf(n, t), snap: !Buf, snap_c: DocPos):<1> SnapshotEdit(t) = let
-    val () = buf_index_borrow(snap)
-    val edit = snapshot_edit_in(d, snap, snap_c)
-    val () = buf_unindex_borrow(snap)
-in
-    edit
 end
 
 (* The fold of a line that began inside the undone bytes and whose rest is now a line of its own
@@ -280,9 +274,9 @@ fun folds_undone{nD1,tD1:nat}{a,x:nat | a + x <= tD1; tD1 <= DOC_TEXT_MAX}(
 
 (* The snapshot becomes the text and the folds follow: the cut half of the edit is asked of the old
    text, the inserted half of the new one, and the returned lines bring their own. *)
-fun replace_all_followed{nn,tt:nat}(
+fun replace_all_followed{nn,tt,c:nat}(
     d: &DocOf(nn, tt) >> Doc,
-    snap: !Buf,
+    snap: !BufN(c),
     snap_c: DocPos,
     kept: !KeptFolds
 ):<1> void = let
@@ -308,25 +302,31 @@ in
 end
 
 (* Without a fold in the text or in the snapshot there is nothing to follow. *)
-fun restore_text(d: &Doc >> Doc, snap: !Buf, snap_c: DocPos, kept: !KeptFolds):<1> void = let
+fun restore_text{c:nat}(
+    d: &Doc >> Doc,
+    snap: !BufN(c),
+    snap_c: DocPos,
+    kept: !KeptFolds
+):<1> void = let
     val folded = fold_column_count(kept) > 0 orelse fold_count(d) > 0
 in
     if folded then
         replace_all_followed(d, snap, snap_c, kept)
     else let
-        val [k:int] n = buf_len(snap)
+        val [k:int] n = bufn_len(snap)
     in
         replace_all_raw(d, snap, n, FoldsNone{k}())
     end
 end
 
 fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: DocPos, kept: KeptFolds):<1> void = let
-    val () = restore_text(d, snap_b, snap_c, kept)
+    val snap = buf_index_open(snap_b)
+    val () = restore_text(d, snap, snap_c, kept)
     val () = fold_column_free(kept)
     val () = fold_apply(d)
     val () = doc_set_caret_move(d, snap_c)
 in
-    buf_free(snap_b)
+    bufn_free(snap)
 end
 
 implement doc_undo(d) = let
@@ -457,10 +457,11 @@ end
 implement doc_load_note(d, path, note) = let
     val+ ~NoteText(b) = note
     val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
-    val () = replace_all(d, b, buf_len(b))
+    val text = buf_index_open(b)
+    val () = replace_all(d, text)
     val () = doc_disk_forget(d)
 in
-    buf_free(b)
+    bufn_free(text)
 end
 
 (* A missing, unreadable or invalid note leaves the document unchanged: an empty document saved

@@ -54,17 +54,18 @@ fn embed_load(
 in
     case+ load of
     | ~DocLoaded() => let
+            val () = cache_doc_work_add(c, doc_work_take(child))
             val () = cache_view_begin(c, shown, stamp)
         in
             EmbedTaken(child)
         end
     | ~DocLoadMissing() => let
-            val () = doc_free(child)
+            val () = cache_doc_work_add(c, doc_free(child))
         in
             embed_not_taken(c, shown)
         end
     | ~DocLoadRejected(_) => let
-            val () = doc_free(child)
+            val () = cache_doc_work_add(c, doc_free(child))
         in
             embed_not_taken(c, shown)
         end

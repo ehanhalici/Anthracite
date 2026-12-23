@@ -1090,7 +1090,7 @@ fun with_tab(
             large_cases(f, r, ts, e)
     val () =
         println!("event=caret_follow_run name=", name, " width=", width, " errors=", (errors: int))
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
 in
     errors
 end
@@ -1114,7 +1114,7 @@ fun checked(f: !Font, r: !Rend): Nat = let
     val large = with_tab(f, r, e, dir, "large.md", PANE_WIDE, lines)
     val errors = wide + narrow + short + large
     val () = println!("event=caret_follow_contracts errors=", (errors: int))
-    val () = cache_free(e.cache)
+    val () = pending_work_publish(cache_free(e.cache))
     val () = buf_free(e.scratch)
     val () = buf_free(e.vault)
 in

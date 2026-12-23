@@ -330,7 +330,7 @@ fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos)
     val empty = s.tabs
     val () = s.tabs := next
 in
-    tabs_free(empty)
+    pending_work_publish(tabs_free(empty))
 end
 
 (* Results that overflow have a scroll bar: a press at its end goes to the last result

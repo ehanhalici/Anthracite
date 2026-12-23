@@ -186,13 +186,13 @@ fun own_two_tabs(pf: !Ingress | s: &App_record >> _): bool = let
     val ts = app_tabs_put(tabs_clone_tab(ts0, 0))
     val ph = s.tabs
     val () = s.tabs := ts
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = leave_caret_first(s, 1)
     val () = leave_type(pf | s, 1, "sekiz ")
     val r = app_tab_save(pf | s.tabs, 1)
     val told = watch_poll(pf | s)
     val old = s.tabs
-    val () = s.tabs := tabs_drop_saved(old, 1, On)
+    val () = s.tabs := app_tab_let_go(old, 1, On)
     val () = own_settled(s)
     val both = own_tab_is_file(pf | s)
 in

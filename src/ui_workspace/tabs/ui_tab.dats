@@ -12,6 +12,7 @@ staload "data_text/caret/caret_step.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
+staload "foundation/work_tally.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 

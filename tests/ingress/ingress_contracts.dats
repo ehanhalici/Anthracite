@@ -35,6 +35,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 #include "support/test_doc_load.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
@@ -167,7 +168,7 @@ fun valid_cases(pf: !Ingress | dir: string): Nat = let
         | ~NoteMissing() => 1
         | ~NoteRejected(e) => 1
     ): Nat
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val large = (
         case+ ingress_read_file(pf | buf_cstr(path), 4) of
         | ~FileRejected(e) => (
@@ -218,7 +219,7 @@ fun invalid_cases(pf: !Ingress | dir: string): Nat = let
     var d: Doc = doc_open()
     val loaded = doc_load(d, buf_cstr(path))
     val core = test_miss(not(loaded) andalso ieq(doc_text_len(d), 0))
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     (* nothing was written back: the five bytes are on disk as they were *)
     val kept = (
         case+ ingress_read_file(pf | buf_cstr(path), 1024) of

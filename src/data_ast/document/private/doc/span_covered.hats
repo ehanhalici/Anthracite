@@ -14,7 +14,7 @@ fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
         andalso byte_is(d, 4, 102)
         andalso doc_caret(d) = 3
 
-fun selftest_delete_mid():<1> CheckPassed = let
+fun selftest_delete_mid(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
@@ -27,7 +27,7 @@ fun selftest_delete_mid():<1> CheckPassed = let
         else
             0
     )
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
@@ -41,7 +41,7 @@ fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
         andalso byte_is(d, 4, 101)
         andalso doc_caret(d) = 5
 
-fun selftest_delete_tail():<1> CheckPassed = let
+fun selftest_delete_tail(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
@@ -52,7 +52,7 @@ fun selftest_delete_tail():<1> CheckPassed = let
         else
             0
     )
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
@@ -65,7 +65,7 @@ fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
         andalso byte_is(d, 3, 101)
         andalso doc_caret(d) = 2
 
-fun selftest_delete_utf():<1> CheckPassed = let
+fun selftest_delete_utf(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abğde")
     val () = doc_set_caret_move(d, 2)
@@ -76,7 +76,7 @@ fun selftest_delete_utf():<1> CheckPassed = let
         else
             0
     )
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
@@ -89,7 +89,7 @@ fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
         andalso byte_is(d, 3, 102)
         andalso doc_caret(d) = 3
 
-fun selftest_delete_twice():<1> CheckPassed = let
+fun selftest_delete_twice(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_set_caret_move(d, 3)
@@ -101,17 +101,17 @@ fun selftest_delete_twice():<1> CheckPassed = let
         else
             0
     )
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
 
-fun selftest_delete_part():<1> DocSelftestDelete =
+fun selftest_delete_part(work: &PendingWork >> _):<1> DocSelftestDelete =
     @{
-        mid = selftest_delete_mid(),
-        tail = selftest_delete_tail(),
-        utf = selftest_delete_utf(),
-        twice = selftest_delete_twice()
+        mid = selftest_delete_mid(work),
+        tail = selftest_delete_tail(work),
+        utf = selftest_delete_utf(work),
+        twice = selftest_delete_twice(work)
     }
 
 fn delete_passed(r: DocSelftestDelete):<1> bool =
@@ -198,7 +198,7 @@ fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: NodeRefOf(n)):<1> Option_vt(DocPo
     else
         None_vt()
 
-fun selftest_check_head_preserve():<1> CheckPassed = let
+fun selftest_check_head_preserve(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n### H3\nText 3\n# Next\nEnd\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -218,12 +218,12 @@ fun selftest_check_head_preserve():<1> CheckPassed = let
     val _ = doc_layout(d, 18)
     val h2_c3 = node_collapsed_is(d, h2, On)
     val ok = h2_c1 andalso h2_c2 andalso h2_c3
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     if ok then 1 else 0
 end
 
-fun selftest_check_list_leaf():<1> CheckPassed = let
+fun selftest_check_list_leaf(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "- Parent\n  - Child\n- Sibling Leaf\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -240,12 +240,12 @@ fun selftest_check_list_leaf():<1> CheckPassed = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
 
-fun selftest_check_delimited():<1> CheckPassed = let
+fun selftest_check_delimited(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "```rust\nfn main() {}\n```\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -268,12 +268,12 @@ fun selftest_check_delimited():<1> CheckPassed = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
 
-fun selftest_check_deep_toggle():<1> CheckPassed = let
+fun selftest_check_deep_toggle(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -296,12 +296,12 @@ fun selftest_check_deep_toggle():<1> CheckPassed = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
 
-fun selftest_check_edit_shift():<1> CheckPassed = let
+fun selftest_check_edit_shift(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -325,18 +325,18 @@ fun selftest_check_edit_shift():<1> CheckPassed = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     ok
 end
 
-fun selftest_folding_model():<1> DocSelftestFolding =
+fun selftest_folding_model(work: &PendingWork >> _):<1> DocSelftestFolding =
     @{
-        preserve = selftest_check_head_preserve(),
-        leaf = selftest_check_list_leaf(),
-        delim = selftest_check_delimited(),
-        deep = selftest_check_deep_toggle(),
-        shift = selftest_check_edit_shift()
+        preserve = selftest_check_head_preserve(work),
+        leaf = selftest_check_list_leaf(work),
+        delim = selftest_check_delimited(work),
+        deep = selftest_check_deep_toggle(work),
+        shift = selftest_check_edit_shift(work)
     }
 
 fn folding_passed(f: DocSelftestFolding):<1> bool =

@@ -26,6 +26,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
@@ -240,7 +241,7 @@ fun runs{nD1,tD1:nat}{n:nat} .<n>. (
         val errors: Nat = compare_docs(reference, d, lh)
         val () =
             println!("event=parallel_wrap_run run=", i, " errors=", errors, " elapsed_ns=", elapsed)
-        val () = doc_free(d)
+        val () = pending_work_publish(doc_free(d))
     in
         runs(left - 1, f, r, path, lh, reference, (i + 1), (acc + errors))
     end
@@ -296,7 +297,7 @@ fun checked(f: !Font, r: !Rend): Nat = let
         " cache_misses=",
         workers_total(WORKER_TOTAL_CACHE_MISSES)
     )
-    val () = doc_free(reference)
+    val () = pending_work_publish(doc_free(reference))
 in
     (errors + test_miss(ieq(leaked, 0)))
 end

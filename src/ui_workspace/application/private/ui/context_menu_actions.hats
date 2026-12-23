@@ -232,7 +232,7 @@ fun tabs_deleted{n:nat} .<n>. (
         val i = left - 1
     in
         if tabs_is_of(ts, i, target, is_dir) then let
-            val rest = tabs_drop_saved(ts, i, On)
+            val rest = app_tab_let_go(ts, i, On)
             val () = tab_forget(s, i, tabs_len(rest))
         in
             tabs_deleted(s, rest, i, target, is_dir)

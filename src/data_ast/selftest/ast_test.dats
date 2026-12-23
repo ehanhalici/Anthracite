@@ -13,6 +13,7 @@ macdef FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES = 4
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+staload "foundation/work_tally.sats"
 staload "foundation/doc_pixel.sats"
 #include "foundation/doc_pixel_ops.hats"
 staload "os/cstr.sats"
@@ -27,7 +28,7 @@ fn put_str(d: &Doc >> Doc, str: string):<1> void =
     | ~StrlenFits(n) => doc_insert(d, c_str_ptr(str), n)
     | ~StrlenTooLong() => ()
 
-implement ast_expect(src, want, findings) = let
+implement ast_expect(src, want, run) = let
     var d: Doc = doc_open()
     val () = put_str(d, src)
     val () = ast_parse_all(d)
@@ -39,10 +40,10 @@ implement ast_expect(src, want, findings) = let
     val ok = eq andalso (v = 0)
     val () =
         if not(ok) then
-            findings := AstFindingsMore(AstGoldenMissed(dst, want, v), findings)
+            run.findings := AstFindingsMore(AstGoldenMissed(dst, want, v), run.findings)
         else
             buf_free(dst)
-    val () = doc_free(d)
+    val () = pending_work_join(run.work, doc_free(d))
 in
     ok
 end
@@ -67,7 +68,7 @@ in
     r
 end
 
-fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)):<1> bool = let
+fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1), run: &AstRun >> _):<1> bool = let
     var b1 = buf_make(FUZZ_CHECK_EQ_BUFFER_INITIAL_BYTES)
     val () = ast_dump(d1, b1)
     val s1 = buf_cstr(b1)
@@ -84,7 +85,7 @@ fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)):<1> bool = let
     val () = buf_free(b1)
     val () = buf_free(b2)
     val () = buf_free(txt)
-    val () = doc_free(d2)
+    val () = pending_work_join(run.work, doc_free(d2))
 in
     eq andalso (v1 = 0)
 end
@@ -108,7 +109,7 @@ in
         val ch = arith_add(97, arith_nmod(fuzz_rand(s), 26))
         var b = buf_make(FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES)
         val () = buf_push(b, ch)
-        val () = doc_insert_buf(d, b, 1)
+        val () = doc_insert_buf(d, b)
         val () = buf_free(b)
     in
     end else if opk = 1 then
@@ -138,33 +139,33 @@ fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
     left: int(left),
     d: &Doc >> Doc,
     s: &FuzzState >> _,
-    findings: &AstFindings >> _
+    run: &AstRun >> _
 ):<1> bool =
     if left = 0 then
         true
     else let
         val () = fuzz_step_edit(d, s)
-        val ok = fuzz_check_eq(d)
+        val ok = fuzz_check_eq(d, run)
     in
         if not(ok) then let
-            val () = findings := AstFindingsMore(AstFuzzMissed(s, total - left), findings)
+            val () = run.findings := AstFindingsMore(AstFuzzMissed(s, total - left), run.findings)
         in
             false
         end else
-            fuzz_loop_left(total, left - 1, d, s, findings)
+            fuzz_loop_left(total, left - 1, d, s, run)
     end
 
 (* A negative step count is rejected visibly (the fuzz run fails), not run as zero steps. *)
-implement ast_fuzz(seed, n, findings) =
+implement ast_fuzz(seed, n, run) =
     if n < 0 then let
-        val () = findings := AstFindingsMore(AstFuzzStepsRejected(n), findings)
+        val () = run.findings := AstFindingsMore(AstFuzzStepsRejected(n), run.findings)
     in
         false
     end else let
         var s: FuzzState = (if seed = 0 then 12345 else seed)
         var d: Doc = doc_open()
-        val ok = fuzz_loop_left(n, n, d, s, findings)
-        val () = doc_free(d)
+        val ok = fuzz_loop_left(n, n, d, s, run)
+        val () = pending_work_join(run.work, doc_free(d))
     in
         ok
     end
@@ -175,162 +176,164 @@ fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000}{st:i
     left: int(left),
     cur_seed: int(seed),
     steps: int(st),
-    findings: &AstFindings >> _
+    run: &AstRun >> _
 ):<1> bool =
     if left = 0 then
         true
     else let
-        val ok = ast_fuzz(cur_seed, steps, findings)
+        val ok = ast_fuzz(cur_seed, steps, run)
     in
         if not(ok) then
             false
         else
-            test_fuzz_seeds_left(left - 1, arith_add(cur_seed, 777), steps, findings)
+            test_fuzz_seeds_left(left - 1, arith_add(cur_seed, 777), steps, run)
     end
 
-fn test_atx1(findings: &AstFindings >> _):<1> bool =
-    ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])", findings)
+fn test_atx1(run: &AstRun >> _):<1> bool = ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])", run)
 
-fn test_atx2(findings: &AstFindings >> _):<1> bool =
-    ast_expect("## Title", "H2[0,8](Mark[0,3] Text[3,8])", findings)
+fn test_atx2(run: &AstRun >> _):<1> bool =
+    ast_expect("## Title", "H2[0,8](Mark[0,3] Text[3,8])", run)
 
-fn test_hr1(findings: &AstFindings >> _):<1> bool = ast_expect("---", "Hr[0,3]", findings)
+fn test_hr1(run: &AstRun >> _):<1> bool = ast_expect("---", "Hr[0,3]", run)
 
-fn test_para1(findings: &AstFindings >> _):<1> bool =
-    ast_expect("hello", "Para[0,5](Text[0,5])", findings)
+fn test_para1(run: &AstRun >> _):<1> bool = ast_expect("hello", "Para[0,5](Text[0,5])", run)
 
-fn test_gold_code(findings: &AstFindings >> _):<1> bool =
-    ast_expect("```js\nx\n```", "Code[0,11](Mark[0,3] Info[3,5] Raw[6,7] Mark[8,11])", findings)
+fn test_gold_code(run: &AstRun >> _):<1> bool =
+    ast_expect("```js\nx\n```", "Code[0,11](Mark[0,3] Info[3,5] Raw[6,7] Mark[8,11])", run)
 
-fn test_gold_quote(findings: &AstFindings >> _):<1> bool =
-    ast_expect("> a", "Quote[0,3](Para[2,3](Text[2,3]))", findings)
+fn test_gold_quote(run: &AstRun >> _):<1> bool =
+    ast_expect("> a", "Quote[0,3](Para[2,3](Text[2,3]))", run)
 
-fn test_gold_table(findings: &AstFindings >> _):<1> bool =
+fn test_gold_table(run: &AstRun >> _):<1> bool =
     ast_expect(
         "|a|b|\n|-|-|\n|1|2|",
         "Table[0,17](Row[0,5](Mark[0,1] Cell[1,2](Text[1,2]) Mark[2,3] Cell[3,4](Text[3,4]) Mark[4,5]) Delim[6,11] Row[12,17](Mark[12,13] Cell[13,14](Text[13,14]) Mark[14,15] Cell[15,16](Text[15,16]) Mark[16,17]))",
-        findings
+        run
     )
 
-fn test_gold_callout(findings: &AstFindings >> _):<1> bool =
+fn test_gold_callout(run: &AstRun >> _):<1> bool =
     ast_expect(
         "> [!note]- T\n> body",
         "Callout[0,19](CalloutHead[2,12](Mark[2,4] Info[4,8] Mark[8,11] Text[11,12]) Para[15,19](Text[15,19]))",
-        findings
+        run
     )
 
-fn test_gold_task(findings: &AstFindings >> _):<1> bool =
-    ast_expect("- [ ] x", "Ul[0,7](Li[0,7](Mark[0,2] Task[2,6] Para[6,7](Text[6,7])))", findings)
+fn test_gold_task(run: &AstRun >> _):<1> bool =
+    ast_expect("- [ ] x", "Ul[0,7](Li[0,7](Mark[0,2] Task[2,6] Para[6,7](Text[6,7])))", run)
 
-fn test_gold_bold(findings: &AstFindings >> _):<1> bool =
-    ast_expect("**a**", "Para[0,5](Bold[0,5](Mark[0,2] Text[2,3] Mark[3,5]))", findings)
+fn test_gold_bold(run: &AstRun >> _):<1> bool =
+    ast_expect("**a**", "Para[0,5](Bold[0,5](Mark[0,2] Text[2,3] Mark[3,5]))", run)
 
-fn test_gold_wiki(findings: &AstFindings >> _):<1> bool =
+fn test_gold_wiki(run: &AstRun >> _):<1> bool =
     ast_expect(
         "[[a|b]]",
         "Para[0,7](Wiki[0,7](Mark[0,2] WikiTarget[2,3] Mark[3,4] WikiAlias[4,5] Mark[5,7]))",
-        findings
+        run
     )
 
-fn test_gold_codespan(findings: &AstFindings >> _):<1> bool =
-    ast_expect("`x`", "Para[0,3](CodeSpan[0,3](Mark[0,1] Raw[1,2] Mark[2,3]))", findings)
+fn test_gold_codespan(run: &AstRun >> _):<1> bool =
+    ast_expect("`x`", "Para[0,3](CodeSpan[0,3](Mark[0,1] Raw[1,2] Mark[2,3]))", run)
 
-fn test_gold_link(findings: &AstFindings >> _):<1> bool =
+fn test_gold_link(run: &AstRun >> _):<1> bool =
     ast_expect(
         "[x](y)",
         "Para[0,6](Link[0,6](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,5] Mark[5,6]))",
-        findings
+        run
     )
 
 (* "[text][http(s)://url]": an external link like "[text](url)" (Obsidian renders it so). *)
-fn test_gold_link_url_ref(findings: &AstFindings >> _):<1> bool =
+fn test_gold_link_url_ref(run: &AstRun >> _):<1> bool =
     ast_expect(
         "[a][https://x.y]",
         "Para[0,16](Link[0,16](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,15] Mark[15,16]))",
-        findings
+        run
     )
 
 (* A reference label that is not a URL keeps its plain-text reading. *)
-fn test_gold_link_label_ref(findings: &AstFindings >> _):<1> bool =
-    ast_expect("[a][ref]", "Para[0,8](Text[0,8])", findings)
+fn test_gold_link_label_ref(run: &AstRun >> _):<1> bool =
+    ast_expect("[a][ref]", "Para[0,8](Text[0,8])", run)
 
 (* A scheme with no address is not a link target: the bare-URL reading stays. *)
-fn test_gold_link_scheme_only(findings: &AstFindings >> _):<1> bool =
-    ast_expect("[a][https://]", "Para[0,13](Text[0,4] Url[4,13])", findings)
+fn test_gold_link_scheme_only(run: &AstRun >> _):<1> bool =
+    ast_expect("[a][https://]", "Para[0,13](Text[0,4] Url[4,13])", run)
 
-fn test_gold_link_url_ref_heading(findings: &AstFindings >> _):<1> bool =
+fn test_gold_link_url_ref_heading(run: &AstRun >> _):<1> bool =
     ast_expect(
         "# [a][http://x]",
         "H1[0,15](Mark[0,2] Link[2,15](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,14] Mark[14,15]))",
-        findings
+        run
     )
 
-fn test_gold_link_url_ref_in_bold(findings: &AstFindings >> _):<1> bool =
+fn test_gold_link_url_ref_in_bold(run: &AstRun >> _):<1> bool =
     ast_expect(
         "**[a][https://x]**",
         "Para[0,18](Bold[0,18](Mark[0,2] Link[2,16](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,15] Mark[15,16]) Mark[16,18]))",
-        findings
+        run
     )
 
-fn test_gold_link_url_ref_bold_text(findings: &AstFindings >> _):<1> bool =
+fn test_gold_link_url_ref_bold_text(run: &AstRun >> _):<1> bool =
     ast_expect(
         "[**b**][https://x]",
         "Para[0,18](Link[0,18](Mark[0,1] Bold[1,6](Mark[1,3] Text[3,4] Mark[4,6]) Mark[6,8] LinkDest[8,17] Mark[17,18]))",
-        findings
+        run
     )
 
 (* Every case runs, so each failing one is reported. *)
-fn tests_link_url_ref(findings: &AstFindings >> _):<1> bool = let
-    val url = test_gold_link_url_ref(findings)
-    val label = test_gold_link_label_ref(findings)
-    val scheme = test_gold_link_scheme_only(findings)
-    val heading = test_gold_link_url_ref_heading(findings)
-    val in_bold = test_gold_link_url_ref_in_bold(findings)
-    val bold_text = test_gold_link_url_ref_bold_text(findings)
+fn tests_link_url_ref(run: &AstRun >> _):<1> bool = let
+    val url = test_gold_link_url_ref(run)
+    val label = test_gold_link_label_ref(run)
+    val scheme = test_gold_link_scheme_only(run)
+    val heading = test_gold_link_url_ref_heading(run)
+    val in_bold = test_gold_link_url_ref_in_bold(run)
+    val bold_text = test_gold_link_url_ref_bold_text(run)
 in
     url andalso label andalso scheme andalso heading andalso in_bold andalso bold_text
 end
 
-fn test_crlf():<1> bool = let
+fn test_crlf(run: &AstRun >> _):<1> bool = let
     var d1: Doc = doc_open()
     val () = put_str(d1, "# Hi\r\nHello\r\n")
     val () = ast_parse_all(d1)
     val v1 = ast_verify(d1)
     val ok = (v1 = 0)
-    val () = doc_free(d1)
+    val () = pending_work_join(run.work, doc_free(d1))
 in
     ok
 end
 
 (* A negative step count is a rejection (a finding the shell logs), never a run of zero steps. *)
-fn test_fuzz_rejects(findings: &AstFindings >> _):<1> bool = not(ast_fuzz(7, ~1, findings))
+fn test_fuzz_rejects(run: &AstRun >> _):<1> bool = not(ast_fuzz(7, ~1, run))
 
-fn tests_basic(findings: &AstFindings >> _):<1> bool =
-    test_atx1(findings)
-        andalso test_atx2(findings)
-        andalso test_hr1(findings)
-        andalso test_para1(findings)
-        andalso test_crlf()
-        andalso test_fuzz_rejects(findings)
+fn tests_basic(run: &AstRun >> _):<1> bool =
+    test_atx1(run)
+        andalso test_atx2(run)
+        andalso test_hr1(run)
+        andalso test_para1(run)
+        andalso test_crlf(run)
+        andalso test_fuzz_rejects(run)
 
-fn tests_gold(findings: &AstFindings >> _):<1> bool =
-    test_gold_code(findings)
-        andalso test_gold_quote(findings)
-        andalso test_gold_table(findings)
-        andalso test_gold_callout(findings)
-        andalso test_gold_task(findings)
-        andalso test_gold_bold(findings)
-        andalso test_gold_wiki(findings)
-        andalso test_gold_codespan(findings)
-        andalso test_gold_link(findings)
+fn tests_gold(run: &AstRun >> _):<1> bool =
+    test_gold_code(run)
+        andalso test_gold_quote(run)
+        andalso test_gold_table(run)
+        andalso test_gold_callout(run)
+        andalso test_gold_task(run)
+        andalso test_gold_bold(run)
+        andalso test_gold_wiki(run)
+        andalso test_gold_codespan(run)
+        andalso test_gold_link(run)
 
 implement ast_selftest() = let
-    var findings: AstFindings = AstFindingsNone()
-    val b_ok = tests_basic(findings)
-    val g_ok = tests_gold(findings)
-    val r_ok = tests_link_url_ref(findings)
-    val f_ok = test_fuzz_seeds_left(20, 101, 50, findings)
+    var run: AstRun = @{findings = AstFindingsNone(), work = pending_work_none()}
+    val b_ok = tests_basic(run)
+    val g_ok = tests_gold(run)
+    val r_ok = tests_link_url_ref(run)
+    val f_ok = test_fuzz_seeds_left(20, 101, 50, run)
     val ok = b_ok andalso g_ok andalso r_ok andalso f_ok
 in
-    @{passed = (if ok then 1 else 0), findings = ast_findings_in_order(findings)}
+    @{
+        passed = (if ok then 1 else 0),
+        findings = ast_findings_in_order(run.findings),
+        work = run.work
+    }
 end

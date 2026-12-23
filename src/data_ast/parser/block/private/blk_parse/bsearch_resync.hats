@@ -99,15 +99,15 @@ fun parse_lines_at
     end
 
 (* A parse that stopped early keeps the text intact and the nodes built so far;
-   the reason is in the document (doc_parse_status) and in the log. *)
+   the reason is in the document (doc_parse_status) and in its reports. *)
 fun parse_report{n,t:nat}(d: !DocOf(n, t)):<1> void =
     case+ doc_parse_status(d) of
     | ParseOk() => ()
-    | ParseNodeLimit() => println!("event=parse status=failed reason=node_limit")
-    | ParseTextRange() => println!("event=parse status=failed reason=text_range")
+    | ParseNodeLimit() => doc_report(d, ReportParseNodeLimit())
+    | ParseTextRange() => doc_report(d, ReportParseTextRange())
 
 implement ast_parse_all(d) = let
-    val () = performance_note(PERF_AST_PARSES, 1)
+    val () = doc_count(d, CountAstParses())
     val is_md = doc_is_md(d)
 in
     if is_off(is_md) then

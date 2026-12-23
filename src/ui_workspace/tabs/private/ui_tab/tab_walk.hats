@@ -55,11 +55,11 @@ in
 end
 
 (* A tab past TABS_MAX is not opened: the cells it would have held are freed and the refusal is
-   handed to the caller. *)
+   handed to the caller, with the work the document left. *)
 fn tabs_full_drop(ts: Tabs, doc: Doc, path: Buf, title: Buf):<1> TabsPut = let
-    val () = doc_free(doc)
+    val left = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)
 in
-    TabsPutFull(ts)
+    TabsPutFull(ts, left)
 end

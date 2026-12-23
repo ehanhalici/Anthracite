@@ -17,6 +17,7 @@ staload "ui_workspace/application/render_effects.sats"
 staload "ingress/watch.sats"
 staload "os/diag.sats"
 staload "core_runtime/document_log.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_image/img_common.sats"
 staload "data_image/image.sats"
 
@@ -408,6 +409,8 @@ fun prepare_reports_log{n:nat} .<n>. (xs: RenderReportList(n)): void =
 implement render_prepare(pf | f, d, cache, r, vault, lh, width, mode) = let
     val () = render_refresh(pf | cache)
     val height = prepare_walk(pf | RENDER_PREPARE_PASSES, f, d, cache, r, vault, lh, width, mode)
+    val () = doc_work_publish(d)
+    val () = pending_work_publish(cache_doc_work_take(cache))
     val () = prepare_reports_log(cache_reports_take(cache))
 in
     height

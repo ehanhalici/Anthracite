@@ -85,9 +85,9 @@ fun selftest_bound_click(pf: !Ingress | vault: !Buf): bool = let
     var notice = buf_make(0)
     val opened = app_wiki_open(pf | notice, tabs, 0, vault, target, kept)
     val () = buf_free(notice)
-    val () = closed_docs_free(kept)
+    val () = pending_work_publish(closed_docs_free(kept))
     val count = tabs_len(opened)
-    val () = tabs_free(opened)
+    val () = pending_work_publish(tabs_free(opened))
 in
     target = ~1 andalso count = 1
 end
@@ -190,7 +190,7 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
     val () = buffer_append_string(source, "![[embed-navigation#^abc]]\n")
     var document: Doc = doc_open()
     val length = buf_len(source)
-    val () = doc_insert_buf(document, source, length)
+    val () = doc_insert_buf(document, source)
     val () = doc_set_caret_move(document, 0)
     val () = buf_free(source)
     val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
@@ -210,10 +210,10 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): natLte(1) = let
             )
     val reused = app_wiki_open(pf | notice, opened, 0, vault, target, kept)
     val () = buf_free(notice)
-    val () = closed_docs_free(kept)
+    val () = pending_work_publish(closed_docs_free(kept))
     val reused_len = tabs_len(reused)
     val same = target = 1 andalso reused_len = 2
-    val () = tabs_free(reused)
+    val () = pending_work_publish(tabs_free(reused))
     val removed = ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(vault)
     val () = buf_free(path)

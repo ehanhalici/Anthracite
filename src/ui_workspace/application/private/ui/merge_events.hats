@@ -73,7 +73,7 @@ fun app_merge_sync(pf: !Ingress | s: &App_record >> _): void =
         val ph = s.tabs
         val () = s.tabs := ts
     in
-        tabs_free(ph)
+        pending_work_publish(tabs_free(ph))
     end
 
 (* The result replaces the editor's text as an edit (undo brings the old one back). *)
@@ -85,7 +85,7 @@ fun merge_set_text(d: &Doc >> Doc, result: !Buf): void = let
     val n = buf_len(result)
     val () =
         if n > 0 then
-            doc_insert_buf(d, result, n)
+            doc_insert_buf(d, result)
         else
             doc_delete(d)
 in
@@ -196,7 +196,7 @@ fun merge_write(pf: !Ingress | s: &App_record >> _, path: !Buf, result: !Buf): v
             ()
     val ph = s.tabs
     val () = s.tabs := merged
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = s.treedirty := On
 in
     s.search_catalog := CatalogStale
@@ -577,7 +577,7 @@ fun external_apply{n:nat}(
     val next = external_tab_list(pf | ts, xs, lost, s.notice)
     val ph = s.tabs
     val () = s.tabs := next
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     merge_refresh(s, xs)
 end
@@ -659,7 +659,7 @@ fun foreign_changes{n,k:nat} .<n>. (
         in
             foreign_changes(pf | s, rest, acc, t - 1)
         end else let
-            val () = closed_docs_forget(s.closed, path)
+            val () = pending_work_publish(closed_docs_forget(s.closed, path))
         in
             foreign_changes(pf | s, rest, ChangesCons(path, acc), t)
         end
@@ -678,7 +678,7 @@ fun own_writes_forget(s: &App_record >> _): void = let
 
     val () = walk(s.tabs)
 in
-    closed_docs_trim(s.closed, 0, 0)
+    pending_work_publish(closed_docs_trim(s.closed, 0, 0))
 end
 
 (* A save of this program was told. The tabs, the tree and the search have it already (the search

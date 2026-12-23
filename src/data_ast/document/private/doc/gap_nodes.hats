@@ -2,23 +2,6 @@
    (foundation/arith_strict.hats). *)
 #include "foundation/arith_strict.hats"
 
-(* A word of a line table: where the line starts, or such a place moved by an edit. The start of a
-   line after the edit moves inside the text; the table does not prove that its lines are in order,
-   so the range is that of the sum, and a word that is no size is reported when it is read
-   (stored_size). *)
-typedef LineWord = [v:int | ~SZ_MAX <= v; v <= 2 * SZ_MAX] int(v)
-
-(* Store word i of a line table: the table is grown to hold it first (the capacity is then a
-   static index), so the store is proven. The index is a line (below DOC_LINE_MAX = 2^28 - 1), so
-   the room 4 * i + 4 is at most 2^30 - 4, a size. *)
-fun word_store(b: &Buf >> _, i: DocLine, v: LineWord):<1> void = let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, 4 * i + 4)
-    val () = bufn_set32(b, i, v)
-in
-    buf_unindex_var(b)
-end
-
 (* The two indexed tables of the document owner.
 
    GapOf(t, lo): the text gap buffer. t is the text length, lo the physical
@@ -86,37 +69,6 @@ fn max_ge{a,b:nat}(x: int(a), y: int(b)):<> [r:nat | r >= a; r >= b] int(r) = if
 
 fn clamp_le{t,a:nat}(top: int(t), a: int(a)):<> [r:nat | r <= t; r <= a; r == a || r == t] int(r) =
     if a > top then top else a
-
-(* A stored word read back as a natural number. The code that writes these words never stores
-   anything below the range; if one ever does, it is reported and read as 0, never passed on as a
-   valid value. *)
-fun stored_rejected(reason: string, what: string, v: int):<1> void =
-    println!("event=stored_value status=rejected reason=", reason, " field=", what, " value=", v)
-
-fun stored_nat{v:int}(what: string, v: int(v)):<1> [n:nat | n == max(v,0)] int(n) =
-    if v >= 0 then
-        v
-    else let
-        val () = stored_rejected("negative", what, v)
-    in
-        0
-    end
-
-(* A stored word read back as a size: a word outside 0 .. SZ_MAX is reported and read as 0. *)
-fun stored_size{v:int}(
-    what: string,
-    v: int(v)
-):<1> [s:nat | (s == v && s <= SZ_MAX) || (s == 0 && (v < 0 || v > SZ_MAX))] int(s) =
-    if v < 0 then let
-        val () = stored_rejected("negative", what, v)
-    in
-        0
-    end else if v > SZ_MAX_VALUE then let
-        val () = stored_rejected("beyond_size", what, v)
-    in
-        0
-    end else
-        v
 
 (* ---- the gap ---- *)
 fun gap_make{w:nat | w <= SZ_MAX + 64}(want: int(w)):<1> GapOf(0, 0) = let
@@ -216,35 +168,6 @@ in
         g := GAP(b, lo, hi, len)
 end
 
-(* The n bytes of src put at lo of the gap's buffer: the range lies inside the buffer (lo + n <= m,
-   by the caller's proof) and inside the capacity of src; a range outside the capacity of src
-   copies nothing and is reported. *)
-fun gap_copy_from{m,k,lo,n:nat | lo + n <= m}(
-    b: !BufN(m),
-    lo: int(lo),
-    src: !BufN(k),
-    n: int(n)
-):<1> void = let
-    val room = bufn_capacity(src)
-in
-    if n <= room then
-        bufn_copy(b, lo, src, 0, n)
-    else
-        stored_rejected("past_capacity", "gap_source", n)
-end
-
-fun gap_copy_in{m,lo,n:nat | lo + n <= m}(
-    b: !BufN(m),
-    lo: int(lo),
-    src: !Buf,
-    n: int(n)
-):<1> void = let
-    val () = buf_index_borrow(src)
-    val () = gap_copy_from(b, lo, src, n)
-in
-    buf_unindex_borrow(src)
-end
-
 (* The bytes a grown gap asks for: the text after the insertion plus 64 spare. clamp: a sum within
    64 of I32_MAX is far past SZ_MAX, so bufn_make stops the process for it with or without the
    spare (the int addition used to stop it there); it is asked for as it is. *)
@@ -252,14 +175,9 @@ fn grow_want{s:nat}(s: int(s)):<> [w:pos | w >= s] int(w) = if s <= 2147483583 t
 
 (* The gap, widened so that at least n + 64 bytes are free, with src (n bytes)
    put at lo. *)
-fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= SZ_MAX}(
-    b: BufN(m),
-    lo: int(lo),
-    hi: int(hi),
-    len: int(t),
-    src: !Buf,
-    n: int(n)
-):<1> GapAt(t + n) = let
+fun gap_put_grow
+    {t,m,lo,hi,n,c:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= SZ_MAX; n <= c}
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), src: !BufN(c), n: int(n)):<1> GapAt(t + n) = let
     val cap = bufn_capacity(b)
     val w = max_ge(cap + cap, grow_want(len + n))
     val nb = bufn_make(w)
@@ -269,30 +187,25 @@ fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_
     val () = bufn_copy(nb, 0, b, 0, lo)
     val () = bufn_copy(nb, arith_sub(w, tail), b, hi, tail)
     val () = bufn_free(b)
-    val () = gap_copy_in(nb, lo, src, n)
+    val () = bufn_copy(nb, lo, src, 0, n)
 in
     GAP(nb, lo + n, w - tail, len + n)
 end
 
-fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= hi - lo}(
-    b: BufN(m),
-    lo: int(lo),
-    hi: int(hi),
-    len: int(t),
-    src: !Buf,
-    n: int(n)
-):<1> GapAt(t + n) = let
+fun gap_put_fit
+    {t,m,lo,hi,n,c:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= hi - lo; n <= c}
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), src: !BufN(c), n: int(n)):<1> GapAt(t + n) = let
     val cap_b = bufn_capacity(b)
-    val () = gap_copy_in(b, lo, src, n)
+    val () = bufn_copy(b, lo, src, 0, n)
 in
     GAP(b, lo + n, hi, len + n)
 end
 
-(* Insert the n bytes of src at the gap (the caller moved the gap to the
+(* Insert the first n bytes of src at the gap (the caller moved the gap to the
    insertion point). *)
-fun gap_insert{t:nat}{n:nat | n <= SZ_MAX}(
+fun gap_insert{t:nat}{n,c:nat | n <= SZ_MAX; n <= c}(
     g: &GapAt(t) >> GapAt(t + n),
-    src: !Buf,
+    src: !BufN(c),
     n: int(n)
 ):<1> void = let
     val g0 = g

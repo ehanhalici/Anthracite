@@ -11,10 +11,10 @@ in
     rend_tex_free(texture)
 end
 
-fn free_cached_document(path: Buf, doc: Doc):<1> void = let
+fn free_cached_document(path: Buf, doc: Doc, left: &PendingWork >> _):<1> void = let
     val () = buf_free(path)
 in
-    doc_free(doc)
+    pending_work_join(left, doc_free(doc))
 end
 
 fun texts_free{n:nat} .<n>. (list: TextList(n)):<1> void =
@@ -26,13 +26,13 @@ fun texts_free{n:nat} .<n>. (list: TextList(n)):<1> void =
             texts_free(rest)
         end
 
-fun embeds_free{n:nat} .<n>. (list: EmbedList(n)):<1> void =
+fun embeds_free{n:nat} .<n>. (list: EmbedList(n), left: &PendingWork >> _):<1> void =
     case+ list of
     | ~EmbedNil() => ()
     | ~EmbedCons(p, _, doc, _, _, rest) => let
-            val () = free_cached_document(p, doc)
+            val () = free_cached_document(p, doc, left)
         in
-            embeds_free(rest)
+            embeds_free(rest, left)
         end
 
 fun selections_free{n:nat} .<n>. (list: SelectList(n)):<1> void =
@@ -104,6 +104,11 @@ in
     reports_reverse(held, ReportsNil())
 end
 
+fn cache_doc_work_add(c: &Cache >> _, work: PendingWork):<!wrt> void =
+    pending_work_join(c.doc_work, work)
+
+implement cache_doc_work_take(c) = pending_work_take(c.doc_work)
+
 implement cache_empty() =
     @{
         texts = TextNil(),
@@ -112,7 +117,8 @@ implement cache_empty() =
         views = ViewNil(),
         work = WorkNil(),
         memo = MemoNil(),
-        reports = ReportsNil()
+        reports = ReportsNil(),
+        doc_work = pending_work_none()
     }
 
 implement cache_reset(c) = let
@@ -128,7 +134,7 @@ implement cache_reset(c) = let
     val () = c.work := WorkNil()
     val memo = cache_memo_take(c)
     val () = texts_free(texts)
-    val () = embeds_free(embeds)
+    val () = embeds_free(embeds, c.doc_work)
     val () = selections_free(selections)
     val () = views_free(views)
     val () = work_free(work)
@@ -144,16 +150,19 @@ implement cache_free(c) = let
         views = views,
         work = work,
         memo = memo,
-        reports = reports
+        reports = reports,
+        doc_work = doc_work
     } = c
+    var left: PendingWork = doc_work
     val () = render_reports_free(reports)
     val () = texts_free(texts)
-    val () = embeds_free(embeds)
+    val () = embeds_free(embeds, left)
     val () = selections_free(selections)
     val () = views_free(views)
     val () = work_free(work)
+    val () = memo_free(memo)
 in
-    memo_free(memo)
+    left
 end
 
 (* What stands for an image nothing is loaded of yet. *)
@@ -251,11 +260,13 @@ end
 
 #define MAX_EMBED_CACHE_ENTRIES 48
 
-(* Unlinks embed entries of path in place: a current one is returned, stale ones are freed. *)
+(* Unlinks embed entries of path in place: a current one is returned, stale ones are freed, their
+   work added to left. *)
 fun embeds_take_at{n:nat} .<n>. (
     list: &EmbedList(n) >> [m:nat] EmbedList(m),
     path: !Buf,
-    cur_mt: EmbedSourceStamp
+    cur_mt: EmbedSourceStamp,
+    left: &PendingWork >> _
 ):<1> Option_vt(Doc) =
     case+ list of
     | EmbedNil() => None_vt()
@@ -271,19 +282,19 @@ fun embeds_take_at{n:nat} .<n>. (
             if current then
                 Some_vt(found)
             else let
-                val () = doc_free(found)
+                val () = pending_work_join(left, doc_free(found))
             in
-                embeds_take_at(list, path, cur_mt)
+                embeds_take_at(list, path, cur_mt, left)
             end
         end else let
-            val r = embeds_take_at(rest, path, cur_mt)
+            val r = embeds_take_at(rest, path, cur_mt, left)
             prval () = fold@(list)
         in
             r
         end
 
 fn cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp):<1> Option_vt(Doc) =
-    embeds_take_at(c.embeds, path, cur_mt)
+    embeds_take_at(c.embeds, path, cur_mt, c.doc_work)
 
 (* clamp: a list of SZ_MAX documents cannot be held in memory; the count stops there *)
 fun count_embeds{n:nat}{a:nat | a <= SZ_MAX} .<n>. (
@@ -319,24 +330,25 @@ fun trim_embeds_at{n,k:nat | k <= 47} .<n>. (
     list: &EmbedList(n) >> [m:nat] EmbedList(m),
     keep: int(k),
     pinned: !Buf,
-    cur: &natLte(k) >> _
+    cur: &natLte(k) >> _,
+    left: &PendingWork >> _
 ):<1> void =
     case+ list of
     | EmbedNil() => ()
     | @EmbedCons{k}(p, _, doc, _, _, rest) =>
         if retain_embed_position(p, pinned, keep, cur) then let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
+            val () = trim_embeds_at(rest, keep, pinned, cur, left)
             prval () = fold@(list)
         in
             ()
         end else let
             val tail = rest
             val () = buf_free(p)
-            val () = doc_free(doc)
+            val () = pending_work_join(left, doc_free(doc))
             val () = free@{k}{0}(list)
             val () = list := tail
         in
-            trim_embeds_at(list, keep, pinned, cur)
+            trim_embeds_at(list, keep, pinned, cur, left)
         end
 
 extern fun cache_pin_path(cache: !Cache, path: &Buf >> _):<1> void
@@ -365,7 +377,7 @@ fn cache_put_embed_trimmed(
             val () = cache_pin_path(c, pinned)
             val [k:int] keep = embeds_kept(pinned)
             var cur: natLte(k) = 0
-            val () = trim_embeds_at(c.embeds, keep, pinned, cur)
+            val () = trim_embeds_at(c.embeds, keep, pinned, cur, c.doc_work)
         in
             buf_free(pinned)
         end else

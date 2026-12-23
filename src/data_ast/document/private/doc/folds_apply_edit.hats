@@ -25,16 +25,13 @@ fn d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [a:nat | a <= tD1] int(a) =
             a
         end
 
-(* The counts are the logical lengths of their tables (see lines_buf_make). *)
 fn d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [n:nat | n <= DOC_LINE_MAX] int(n) =
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.lines)
-            val [l:int] l = bufn_len(s.lines)
-            val () = buf_unindex_var(s.lines)
+            val n = lines_count(s.lines)
         in
             fold@(d);
-            l / 4
+            n
         end
 
 fn d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [n:nat | n <= DOC_NODE_MAX] int(n) =
@@ -72,23 +69,11 @@ fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)):
             fold@(d)
         end
 
-(* An edit that would leave more lines than a table holds (DOC_LINE_MAX): reported, the table kept. *)
-fun lines_outside_capacity():<1> void =
-    println!("event=lines_length status=failed reason=outside_capacity")
-
-(* Line start k of a table that has the room for it. *)
-fn line_word_set{c,k:nat | 4 * k + 4 <= c}(lines: !BufN(c), k: int(k), v: LineWord):<!wrt> void =
-    bufn_set32(lines, k, v)
-
 (* The table of an empty text: one line, at 0. *)
 fun d_lines_reset{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
     case+ d of
     | @DOC(s) => let
-            val () = buf_index_var(s.lines)
-            val () = bufn_reserve(s.lines, 4)
-            val () = line_word_set(s.lines, 0, 0)
-            val () = bufn_set_len(s.lines, 4)
-            val () = buf_unindex_var(s.lines)
+            val () = lines_restart(s.lines)
         in
             fold@(d)
         end

@@ -85,7 +85,7 @@ fun scroll_document(s: &App_record >> _, delta: WheelStep): void = let
     val ph = s.tabs
     val () = s.tabs := tabs_scroll(ts, idx, delta, lim)
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, delta: WheelStep): void = let
@@ -185,7 +185,7 @@ fun on_sel_paste{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void =
     val ts2 = tabs_ins_bytes(ts, idx, b)
     val () = app_tabs_sync(pf | ts2, idx)
     val () = s.tabs := ts2
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = s.paste := Off
     val () = s.paste_plain := Off
 in
@@ -346,7 +346,7 @@ fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects
                 )
                 val ph = s.tabs
                 val () = s.tabs := ts2
-                val () = tabs_free(ph)
+                val () = pending_work_publish(tabs_free(ph))
             in
                 fold@(a)
             end
@@ -604,9 +604,9 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val ii = find_img(doc)
     val @(_, ih) = node_y_height(doc, ii)
     val ok = if native andalso ih = 90 then 1 else 0
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
     val () = buf_free(vault)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
 in
     ok
 end
@@ -625,7 +625,7 @@ fun selftest_external_link(): natLte(1) = let
     val ext = is_external_prefix(url)
     val ok = if lnk >= 0 andalso ext then 1 else 0
     val () = buf_free(url)
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     ok
 end
@@ -640,7 +640,7 @@ fun selftest_quote_prefix(): natLte(1) = let
     )
     val pfx = line_quote_prefix(doc, 0, 13)
     val ok = if pfx = 2 then 1 else 0
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     ok
 end

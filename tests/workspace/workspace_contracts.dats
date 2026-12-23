@@ -18,6 +18,8 @@ staload "foundation/arith.sats"
 staload "config/conf.sats"
 staload "core_runtime/config_io.sats"
 staload "data_ast/document/doc.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/syntax/ast_verify.sats"
@@ -56,13 +58,21 @@ fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
     | ~TabsPutReplaced(ts, doc, path) => let
-            val () = doc_free(doc)
+            val () = pending_work_publish(doc_free(doc))
             val () = buf_free(path)
         in
             ts
         end
-    | ~TabsPutNone(ts) => ts
-    | ~TabsPutFull(ts) => ts
+    | ~TabsPutNone(ts, left) => let
+            val () = pending_work_publish(left)
+        in
+            ts
+        end
+    | ~TabsPutFull(ts, left) => let
+            val () = pending_work_publish(left)
+        in
+            ts
+        end
 
 fun fixture(codec: Codec): Buf =
     case+ codec of
@@ -311,7 +321,7 @@ fun save_session(pf: !Ingress | vault: string): void = let
         directories,
         tabs
     )
-    val () = tabs_free(tabs)
+    val () = pending_work_publish(tabs_free(tabs))
     val () = buf_free(panes)
 in
     buf_free(directories)
@@ -997,8 +1007,8 @@ fun compare_document(text: string): Nat = let
             )
     val () = buf_free(actual)
     val () = buf_free(expected)
-    val () = doc_free(incremental)
-    val () = doc_free(reference)
+    val () = pending_work_publish(doc_free(incremental))
+    val () = pending_work_publish(doc_free(reference))
 in
     check(ok)
 end
@@ -1018,7 +1028,7 @@ fun undo_crash_regression(): Nat = let
     val () = doc_redo(doc)
     val () = doc_redo(doc)
     val ok1 = ieq(ast_verify(doc), 0) andalso igt(doc_text_len(doc), 0)
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     check(ok1)
 end
@@ -1097,7 +1107,7 @@ fun menu_cut_selection(): Nat = let
     val undone = report_cut("undo", tab_text_is(ts2, CUT_TEXT))
     val ts3 = tabs_cmd(ts2, 0, CMD_REDO)
     val redone = report_cut("redo", tab_text_is(ts3, CUT_LEFT))
-    val () = tabs_free(ts3)
+    val () = pending_work_publish(tabs_free(ts3))
     val () = buf_free(clip)
 in
     cut + undone + redone
@@ -1109,7 +1119,7 @@ fun menu_cut_no_selection(): Nat = let
     val ts1 = menu_cut(tabs_set_caret(cut_tab(), 0, 3), clip)
     val emptied = buf_is(clip, "")
     val kept = report_cut("no_selection", tab_text_is(ts1, CUT_TEXT) andalso emptied)
-    val () = tabs_free(ts1)
+    val () = pending_work_publish(tabs_free(ts1))
     val () = buf_free(clip)
 in
     kept
@@ -1436,7 +1446,7 @@ fun tab_scroll_contracts(): Nat = let
     val top_ok = check(tabs_get_scroll(above, 0) = 0LL)
     val set = tabs_set_scroll(above, 0, ~3LL)
     val set_ok = check(tabs_get_scroll(set, 0) = 0LL andalso tabs_get_scroll(set, 1) = 0LL)
-    val () = tabs_free(set)
+    val () = pending_work_publish(tabs_free(set))
 in
     past + end_ok + top_ok + set_ok
 end
@@ -1471,11 +1481,13 @@ fun tab_limit_contracts(): Nat = let
         check(ieq(tabs_len(copied), 65536) andalso not(tab_path_is(copied, 65535, "ilk.md")))
     val moved = tabs_move(copied, 0, 65535)
     val move_ok = check(ieq(tabs_len(moved), 65536) andalso tab_path_is(moved, 65535, "ilk.md"))
-    val dropped = tabs_drop_saved(moved, 0, On)
+    var left: PendingWork = pending_work_none()
+    val dropped = tabs_drop_saved(moved, 0, On, left)
+    val () = pending_work_publish(left)
     val reopened = tabs_of(tabs_add(dropped, doc_open(), make_path_buf("yeni.md"), buf_make(0)))
     val reopen_ok =
         check(ieq(tabs_len(reopened), 65536) andalso tab_path_is(reopened, 65535, "yeni.md"))
-    val () = tabs_free(reopened)
+    val () = pending_work_publish(tabs_free(reopened))
 in
     first_ok + add_ok + copy_ok + move_ok + reopen_ok
 end

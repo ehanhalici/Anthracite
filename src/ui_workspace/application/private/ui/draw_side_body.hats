@@ -520,7 +520,7 @@ fun draw_editor_panes(
     val ts4 = draw_editor_right_pane(f, r, s, ts3, mid, right_w, h)
     val ph = s.tabs;
     val () = s.tabs := ts4;
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = font_set_px(f, s.fontpx)
 in
     if is_on(s.split) then

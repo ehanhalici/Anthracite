@@ -8,6 +8,7 @@ staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/layout_engine.sats"
 staload "core_runtime/fold_dump.sats"
+staload "core_runtime/work_publish.sats"
 
 fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: DocLineCount):<1> void = let
     val st = doc_line_start(d, line)
@@ -141,5 +142,5 @@ implement doc_fold_dump(path, note) = let
     val () = doc_load_note(d, path, note)
     val () = fold_dump_body(d, path)
 in
-    doc_free(d)
+    pending_work_publish(doc_free(d))
 end

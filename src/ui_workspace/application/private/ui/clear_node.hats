@@ -250,7 +250,7 @@ fun show_created_note(pf: !Ingress | s: &App_record >> _, path: !Buf): void = le
     val ph = s.tabs
     val () = s.tabs := ts1
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 fun prompt_reset(s: &App_record >> _): void = let
@@ -303,7 +303,7 @@ fun apply_rename_tabs(s: &App_record >> _, cur: !Buf, newp: !Buf): void = let
     val ts1 = tabs_rename_prefix(ts0, cur, newp)
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     app_rename_tab_hists(s, cur, newp)
 end

@@ -117,7 +117,7 @@ fun replace_task_mark{n,t:nat}{p:nat | p < t}(d: &DocOf(n, t) >> Doc, pos: int(p
     val () = doc_set_caret_move(d, pos)
     val () = doc_set_caret_extend(d, arith_add(pos, 1))
     val () = doc_delete(d)
-    val () = doc_insert_buf(d, nb, 1)
+    val () = doc_insert_buf(d, nb)
 in
     buf_free(nb)
 end

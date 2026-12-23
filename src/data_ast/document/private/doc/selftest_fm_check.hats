@@ -1,8 +1,8 @@
-fun selftest_fm_check():<1> CheckPassed = let
+fun selftest_fm_check(work: &PendingWork >> _):<1> CheckPassed = let
     var d2: Doc = doc_open()
     val () = put_str(d2, "---\ntitle: x\n---\n")
     val fm = has_kind(d2, KFm, 0)
-    val () = doc_free(d2)
+    val () = pending_work_join(work, doc_free(d2))
 in
     fm
 end
@@ -45,11 +45,12 @@ fn kinds_c_passed(k: DocSelftestKindsC):<1> bool =
 
 (* The three kind lines of the sample Markdown, in their order. *)
 fun selftest_markdown_part(
-    d: &Doc >> Doc
+    d: &Doc >> Doc,
+    work: &PendingWork >> _
 ):<1> @(DocSelftestKindsA, DocSelftestKindsB, DocSelftestKindsC) = let
     val gap_ok = selftest_gap_check(d)
     val () = selftest_fill_markdown(d)
-    val fm = selftest_fm_check()
+    val fm = selftest_fm_check(work)
     val k1 = selftest_kinds_a(d, toggle_of(gap_ok = 1))
     val k2 = selftest_kinds_b(d)
     val k3 = selftest_kinds_c(d, fm)
@@ -87,7 +88,7 @@ in
     end
 end
 
-fun selftest_tagline_check():<1> CheckPassed = let
+fun selftest_tagline_check(work: &PendingWork >> _):<1> CheckPassed = let
     var d4: Doc = doc_open()
     val () = put_str(d4, "#etiket/alt\n")
     val tl = (
@@ -96,7 +97,7 @@ fun selftest_tagline_check():<1> CheckPassed = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d4)
+    val () = pending_work_join(work, doc_free(d4))
 in
     tl
 end
@@ -113,7 +114,10 @@ fun selftest_column_check():<1> CheckPassed =
             0
     )
 
-fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocSelftestLayout = let
+fun selftest_layout_part{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    work: &PendingWork >> _
+):<1> DocSelftestLayout = let
     var d3: Doc = doc_open()
     val () = selftest_fill_d3(d3)
     val sp = doc_span(d3)
@@ -123,13 +127,13 @@ fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocSelftestLayout
         else
             0
     ): CheckPassed
-    val () = doc_free(d3)
+    val () = pending_work_join(work, doc_free(d3))
     val y0 = doc_layout(d, 18)
     val hi = first_heading(d, 0)
     val () = doc_toggle(d, hi)
     val y1 = doc_layout(d, 18)
     val folded = selftest_fold_flag(d, hi)
-    val tagline = selftest_tagline_check()
+    val tagline = selftest_tagline_check(work)
     val col = selftest_column_check()
 in
     @{span = sp, inc = inc, folded = folded, y0 = y0, y = y1, col = col, tl = tagline}
@@ -138,7 +142,7 @@ end
 fn layout_passed(l: DocSelftestLayout):<1> bool =
     l.inc = 1 andalso l.folded = 1 andalso l.col = 1 andalso l.tl = 1
 
-fun selftest_nav_check():<1> CheckPassed = let
+fun selftest_nav_check(work: &PendingWork >> _):<1> CheckPassed = let
     var d_nav: Doc = doc_open()
     val () = put_str(d_nav, "hello world anthracite\n")
     val () = doc_caret_step(d_nav, move_by(StepTextEnd))
@@ -153,7 +157,7 @@ fun selftest_nav_check():<1> CheckPassed = let
     val w_right1 = doc_caret(d_nav)
     val () = doc_cut_step(d_nav, StepWordRight)
     val del_len = doc_text_len(d_nav)
-    val () = doc_free(d_nav)
+    val () = pending_work_join(work, doc_free(d_nav))
 in
     (
         if start_c = 0
@@ -178,7 +182,7 @@ fun selftest_undo_push_n{n:nat} .<n>. (rem: int(n), d: &Doc >> Doc):<1> void =
         selftest_undo_push_n(rem - 1, d)
     end
 
-fun selftest_multiline_undo_check():<1> CheckPassed = let
+fun selftest_multiline_undo_check(work: &PendingWork >> _):<1> CheckPassed = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nline2\n")
     val () = put_str(d, "line3\n")
@@ -193,7 +197,7 @@ fun selftest_multiline_undo_check():<1> CheckPassed = let
     val nl_last = max(0, doc_nlines(d) - 1)
     val dlen = doc_text_len(d)
     val trim_ok = doc_line_start(d, nl_last) <= dlen
-    val () = doc_free(d)
+    val () = pending_work_join(work, doc_free(d))
 in
     if u1 andalso u2 andalso r1 andalso trim_ok then
         1
@@ -201,7 +205,7 @@ in
         0
 end
 
-fun selftest_history_part():<1> DocSelftestHistory = let
+fun selftest_history_part(work: &PendingWork >> _):<1> DocSelftestHistory = let
     var d5: Doc = doc_open()
     val () = put_str(d5, "deneme")
     val () = put_str(d5, " bir")
@@ -218,9 +222,9 @@ fun selftest_history_part():<1> DocSelftestHistory = let
         else
             0
     ): CheckPassed
-    val () = doc_free(d5)
-    val ml_ok = selftest_multiline_undo_check()
-    val nav_ok = selftest_nav_check()
+    val () = pending_work_join(work, doc_free(d5))
+    val ml_ok = selftest_multiline_undo_check(work)
+    val nav_ok = selftest_nav_check(work)
 in
     @{undo = undo_ok, redo = redo_ok, wrap = wrap_ok, nav = nav_ok, ml_undo = ml_ok}
 end

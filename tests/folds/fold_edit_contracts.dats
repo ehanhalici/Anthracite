@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 
 (* BUG-051: a fold stays on its heading after an edit. *)
 
@@ -115,7 +116,7 @@ fun typed_in_heading(): natLte(3) = let
     val e2 = target_wrong(d, "typed_in_heading_undo")
     val () = doc_redo(d)
     val e3 = folded_wrong(d, "typed_in_heading_redo", "## Yeni Hedef", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -129,7 +130,7 @@ fun folded_before_redo(): Bit = let
     val () = fold_line(d, TARGET, 0)
     val () = doc_redo(d)
     val e = target_wrong(d, "folded_before_redo")
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end
@@ -145,7 +146,7 @@ fun delete_over_fold(): natLte(2) = let
     val len = doc_text_len(d)
     val () = doc_delete_range(d, 0, len)
     val e2 = folds_left_wrong(d, "delete_all", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -162,7 +163,7 @@ fun replace_whole(): natLte(3) = let
     val e2 = target_wrong(d, "replace_whole_undo")
     val () = doc_redo(d)
     val e3 = folds_left_wrong(d, "replace_whole_redo", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -179,7 +180,7 @@ fun load_again(): Bit = let
     val () = doc_text(d, b)
     val () = load_bytes(d, b)
     val e = folds_left_wrong(d, "load_again", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end
@@ -195,7 +196,7 @@ fun equal_before(): natLte(2) = let
     val e1 = folded_wrong(d, "equal_before", PART, 2)
     val () = doc_undo(d)
     val e2 = folded_wrong(d, "equal_before_undo", PART, 1)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -209,7 +210,7 @@ fun equal_after(): natLte(3) = let
     val e2 = folded_wrong(d, "equal_after_undo", PART, 0)
     val () = doc_redo(d)
     val e3 = folded_wrong(d, "equal_after_redo", PART, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -224,7 +225,7 @@ fun equal_cut(): natLte(3) = let
     val e2 = folded_wrong(d, "equal_cut_undo", PART, 1)
     val () = doc_redo(d)
     val e3 = folded_wrong(d, "equal_cut_redo", PART, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end

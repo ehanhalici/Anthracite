@@ -13,6 +13,7 @@ staload "data_image/image.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
+staload "foundation/work_tally.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tabs/ui_tab_strip.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
@@ -251,7 +252,9 @@ vtypedef Cache = @{
     work = [n:nat] WorkList(n),
     memo = Memo,
     (* the newest first *)
-    reports = RenderReports
+    reports = RenderReports,
+    (* of the embedded documents loaded or let go *)
+    doc_work = PendingWork
 }
 
 fun cache_empty():<> Cache
@@ -260,6 +263,8 @@ fun cache_reset(c: &Cache >> _):<1> void
 (* The reports of the draws since the last take, in the order they were made; the cache keeps
    none. *)
 fun cache_reports_take(c: &Cache >> _):<!wrt> RenderReports
+(* The work of the embedded documents loaded or let go since the last take. *)
+fun cache_doc_work_take(c: &Cache >> _):<!wrt> PendingWork
 fun render_reports_free{n:nat}(xs: RenderReportList(n)):<1> void
 
 (* A draw pass begins: now is its frame's time (read by the shell through ingress), quota its
@@ -324,7 +329,8 @@ fun tabs_embed_select(
     extend: Toggle
 ):<1> bool
 
-fun cache_free(c: Cache):<1> void
+(* The work not taken yet and that of the documents it held. *)
+fun cache_free(c: Cache):<1> PendingWork
 fun draw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -784,7 +790,7 @@ fun draw_link_peek(
 (* The preview closed: a held note goes back to the embed cache. *)
 fun link_peek_release(c: &Cache >> _, note: PeekNote):<1> void
 (* The program ends: a held note is freed. *)
-fun link_peek_note_free(note: PeekNote):<1> void
+fun link_peek_note_free(note: PeekNote):<1> PendingWork
 (* A wheel notch over the box: the held note's text moves step pixels, inside its range. *)
 fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat):<!wrt> void
 (* How far the held note's text is scrolled up (0 when none is held). *)

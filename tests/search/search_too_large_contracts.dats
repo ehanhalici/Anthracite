@@ -12,6 +12,7 @@ staload "ui_workspace/application/search_effects.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
 staload "search/parallel/search_parallel.sats"
@@ -202,7 +203,7 @@ fn cases(pf: !Ingress | pattern: LiteralPattern, query: !Buf): int = let
     val sequential = one_by_one(pf | pattern, tabs, name)
     val () = println!("event=search_too_large search=workers")
     val parallel = by_workers(pf | pattern, query, tabs, name)
-    val () = tabs_free(tabs)
+    val () = pending_work_publish(tabs_free(tabs))
     val () = literal_pattern_free(pattern)
 in
     at_limit + past_limit + sequential + parallel

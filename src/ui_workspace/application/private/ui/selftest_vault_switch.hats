@@ -83,7 +83,7 @@ fun app_tab_cycled(pf: !Ingress | s: &App_record >> _): void = let
     val ph = s.tabs
     val () = s.tabs := ts
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 (* A frame now: the files of the session it wrote. *)

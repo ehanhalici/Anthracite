@@ -1,3 +1,5 @@
+staload "foundation/arith.sats"
+
 (* The work a pure module counts in its own data instead of the performance counters: each
    thread's Font holds one tally (font_count, font_tally_take), and the shell publishes it to the
    counters of that thread (core_runtime/work_publish.sats), so the totals and each thread's
@@ -17,6 +19,10 @@ datatype WorkCount =
     (* a full document layout; a document layout updated in place *)
     | CountLayoutBuilds
     | CountLayoutUpdates
+    (* a whole parse of a document; its folds computed; its visual rows indexed by node *)
+    | CountAstParses
+    | CountFoldPrepares
+    | CountVisualIndexBuilds
 
 typedef WorkTally = @{
     wrap_builds = uint,
@@ -29,7 +35,11 @@ typedef WorkTally = @{
     shape_heap_allocs = uint,
     shape_calls = uint,
     layout_builds = uint,
-    layout_updates = uint
+    layout_updates = uint,
+    ast_parses = uint,
+    fold_prepares = uint,
+    visual_index_builds = uint,
+    fold_node_visits = uint
 }
 
 fun work_tally_zero():<> WorkTally
@@ -37,10 +47,15 @@ fun work_tally_zero():<> WorkTally
 (* The tally with one more of k. *)
 fun work_tally_count(t: WorkTally, k: WorkCount):<> WorkTally
 
-(* Work counted by amount: the source bytes a shaping call read, the heap allocations it made. *)
+(* The counts of both tallies. *)
+fun work_tally_join(a: WorkTally, b: WorkTally):<> WorkTally
+
+(* Work counted by amount: the source bytes a shaping call read, the heap allocations it made; the
+   nodes a fold computation visited. *)
 datatype WorkAmount =
     | AmountShapedBytes
     | AmountShapeHeapAllocs
+    | AmountFoldNodeVisits
 
 (* The tally with n more of k; an n of 0 or less adds nothing, as performance_note adds nothing. *)
 fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
@@ -69,6 +84,17 @@ datavtype WorkReport =
     | ReportSpanShaping of ([k:pos | k <= 6] int(k), Nat, Nat, Nat, Nat)
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
+    (* A document's own: a size one of its tables does not hold (event, reason, key, value). *)
+    | ReportTableRejected of (string, string, string, Nat)
+    (* a parse that stopped early: the node limit, a range outside the text, a start past the text
+       (the start, the text length) *)
+    | ReportParseNodeLimit of ()
+    | ReportParseTextRange of ()
+    | ReportParseStartOutside of (Nat, Nat)
+    (* an edit that would leave more lines than a line table holds *)
+    | ReportLinesOutsideCapacity of ()
+    (* a value a document read back or was handed that is none of its field (reason, field, value) *)
+    | ReportStoredValue of (string, string, [v:int | v >= ~SZ_MAX] int(v))
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()
@@ -77,5 +103,21 @@ datavtype WorkReportList(int) =
 vtypedef WorkReports = [n:nat] WorkReportList(n)
 
 fun work_reports_free{n:nat}(xs: WorkReportList(n)):<> void
+(* One more report, the newest of xs. *)
+fun work_reports_add(xs: &WorkReports >> _, x: WorkReport):<!wrt> void
 (* xs, newest first, turned to the order the reports were made. *)
 fun work_reports_in_order{n:nat}(xs: WorkReportList(n)):<> WorkReportList(n)
+
+(* What one owner (a Font, a document) counted and reported since the shell last took it: the
+   reports newest first. It is linear, so an owner that is freed hands it to its caller
+   (doc_free) and no report is lost with it. *)
+vtypedef PendingWork = @{
+    tally = WorkTally,
+    reports = WorkReports
+}
+
+fun pending_work_none():<> PendingWork
+(* later, made after what `into` holds, added to it. *)
+fun pending_work_join(into: &PendingWork >> _, later: PendingWork):<!wrt> void
+(* The work moved out; w holds none after it. *)
+fun pending_work_take(w: &PendingWork >> _):<!wrt> PendingWork

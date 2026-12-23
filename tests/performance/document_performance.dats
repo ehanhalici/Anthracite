@@ -284,6 +284,7 @@ fun sample{nD1,tD1:nat}(
     index: int,
     scroll: int
 ): void = let
+    val () = doc_work_publish(d)
     val () = font_work_publish(f)
     val () = performance_reset()
     val () = performance_set_sample_tag(sample_tag(index))
@@ -522,7 +523,7 @@ fun edit_once(d: &Doc >> Doc, scenario: int, key: !Buf): void =
     if ieq(scenario, SCENARIO_CARET) then
         doc_down_move(d)
     else
-        doc_insert_buf(d, key, buf_len(key))
+        doc_insert_buf(d, key)
 
 fun edits{n:nat} .<n>. (
     left: int(n),
@@ -639,6 +640,7 @@ fun benchmark(
     val () = performance_set_sample_tag(TAG_LOAD)
     val started = mono_ns()
     val loaded = doc_load(d, path)
+    val () = doc_work_publish(d)
     val () = performance_set_sample_tag(0)
     val () = println!("event=document_load ok=", loaded, " elapsed_ns=", mono_ns() - started)
     val () = report()
@@ -652,10 +654,10 @@ fun benchmark(
             typing(f, r, p, d, vault, cache, scratch, scenario)
         else
             ()
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
     val () = buf_free(vault)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     loaded
 end

@@ -19,7 +19,7 @@ fun switch_vault_tabs(
     open_dirs: &Buf >> Buf
 ): Restored = let
     val () = app_save_unsaved(pf | old_tabs)
-    val () = tabs_free(old_tabs)
+    val () = pending_work_publish(tabs_free(old_tabs))
 in
     load_vault_tabs(pf | target, tab_pane, open_dirs)
 end
@@ -55,7 +55,7 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     val @(new_t, fpx, dfpx, vm, sp, side_open, sidew, act, righti) = r
     val ph = s.tabs
     val () = s.tabs := new_t
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = s.fontpx := fpx
     val () = s.doc_fontpx := dfpx
     val () = s.btnw := 0

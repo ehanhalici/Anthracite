@@ -9,7 +9,8 @@ staload "flag.sats"
 fun doc_math_block_height{l:nat | l <= PX_SUM_MAX}(line_height: int(l)):<> int(l + 12)
 (* Heights are pixel extents: a negative sum is rejected visibly and read as 0. The layout counts
    its work (a full build, an update in place) on f, for the shell to publish
-   (core_runtime/work_publish.sats). doc_layout, for the self tests, counts it nowhere. *)
+   (core_runtime/work_publish.sats), and moves there the work the document held (doc_work.sats).
+   doc_layout, for the self tests, counts its own nowhere and leaves the document's in it. *)
 fun doc_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat):<1> [h:nat] int(h)
 (* read: the read view; colw: the width of the text column in pixels. *)
 fun doc_layout_mode{nD1,tD1:nat}(

@@ -224,13 +224,13 @@ fun projected{b:bool}(state: !option_vt(VisualRows, b)): Nat =
 fun markdown(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("**İŞ** [[note|Başlık]]\n")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 90, ViewRead)
     val state = doc_visual_take(d)
     val errors = projected(state)
     val () = doc_visual_put(d, state)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     errors
 end
@@ -238,13 +238,13 @@ end
 fun hard_lines(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("A\342\200\251B\013C\r\nD")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 600, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
     val h = doc_layout_mode(f, d, lh, Off, 680)
     val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(test_line_step(d, 0), 3 * lh)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(expected)
 end
@@ -320,7 +320,7 @@ end
 fun crlf_layout_guard(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("\r\n\r\nsatır 1\r\nsatır 2\r")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 80, ViewEdit)
     val s1 = snapshot(d)
@@ -328,7 +328,7 @@ fun crlf_layout_guard(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 80, ViewRead)
     val s2 = snapshot(d)
     val r2 = doc_visual_line_rows(d, 2)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(ieq(s1, 0) andalso ieq(s2, 0) andalso igt(r1, 0) andalso igt(r2, 0))
 end
@@ -345,7 +345,7 @@ end
 fun navigation(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
@@ -356,7 +356,7 @@ fun navigation(f: !Font, r: !Rend): Nat = let
     val moved = igt(tabs_caret(down, 0), 0) andalso is_cmd(left, CMD_NONE())
     val (up, left2) = tabs_visual_vertical(f, r, down, 0, CMD_CARET_UP(), scratch)
     val returned = ieq(tabs_caret(up, 0), 0) andalso is_cmd(left2, CMD_NONE())
-    val () = tabs_free(up)
+    val () = pending_work_publish(tabs_free(up))
     val () = buf_free(scratch)
 in
     test_miss(moved andalso returned)
@@ -364,7 +364,7 @@ end
 
 fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val b = bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
@@ -405,7 +405,7 @@ fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
 fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("bir\niki\n")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
@@ -414,7 +414,7 @@ fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
     val point = visual_caret_point(f, d, 0, 20, 5000000000LL, scratch)
     val click = visual_click_source(f, d, 0, 20, 0, 20, 5000000000LL, scratch)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = println!("event=scroll_past_int y=", point.y, " click=", click, " height=", height)
 in
     test_miss(ieq(point.y, ~1073741824)) + test_miss(ieq(click, 8))
@@ -428,7 +428,7 @@ fun node_ref{n,t:nat}(d: !DocOf(n, t), i: int): NodeRef =
 fun folding_and_task(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
@@ -461,7 +461,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val () = doc_toggle_task(d, n_task)
     val mark_pos = doc_line_start(d, 5) + 3
     val ok_task_toggle = byte_at_is(d, mark_pos, 120)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val ok = ok_h0 andalso ok_fold andalso ok_unfold andalso ok_task_node andalso ok_task_toggle
     val () = println!(
         "event=visual_fold heading=",
@@ -505,7 +505,7 @@ fun wrap_scale(f: !Font, r: !Rend, words: int): Nat = let
     var source = buf_make(256)
     val () = repeat_words_checked(words, source)
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val () = font_work_publish(f)
     val () = performance_enable(1)
@@ -529,7 +529,7 @@ fun wrap_scale(f: !Font, r: !Rend, words: int): Nat = let
     )
     val () = font_work_publish(f)
     val () = performance_enable(0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     errors
 end
@@ -641,6 +641,12 @@ fun refusal_is(report: WorkReport, reason: string, line: int): bool =
     | ~ReportSpanShaping(_, _, _, _, _) => false
     | ~ReportSpanCoverage(_) => false
     | ~ReportSpanCoverageNone() => false
+    | ~ReportTableRejected(_, _, _, _) => false
+    | ~ReportParseNodeLimit() => false
+    | ~ReportParseTextRange() => false
+    | ~ReportParseStartOutside(_, _) => false
+    | ~ReportLinesOutsideCapacity() => false
+    | ~ReportStoredValue(_, _, _) => false
 
 fun no_reports(reports: WorkReports): bool =
     case+ reports of
@@ -689,7 +695,7 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val source = bytes("plain text\n")
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     var cache: Cache = cache_empty()
     val vault = buf_make(0)
     val first = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
@@ -705,7 +711,8 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
             andalso performance_value(PERF_VISUAL_INDEX_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
+    val () = doc_work_publish(d)
     val () = font_work_publish(f)
     val () = performance_reset()
     val changed = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
@@ -717,8 +724,8 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
     val () = performance_enable(0)
     val () = buf_free(source)
     val () = buf_free(vault)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(hit andalso invalidated)
 end
@@ -747,7 +754,7 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val source = bytes("Türkçe **metin** بسم الله الرحمن الرحيم\nikinci satır\n")
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewRead)
@@ -772,7 +779,7 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(shared)
 end
@@ -782,7 +789,7 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val source = bytes("kalın metin\n")
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewRead)
@@ -806,7 +813,7 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(plain_quads > 0ULL andalso strong_quads = plain_quads andalso ieq(plain, strong))
 end
@@ -851,7 +858,7 @@ fun paragraph_bidi_rows(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val source = bytes("ببب 123 456 789 123\n")
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var scratch: Buf = buf_make(256)
     val () = visual_layout_prepare(f, r, d, 40, ViewRead)
@@ -866,7 +873,7 @@ fun paragraph_bidi_rows(f: !Font, r: !Rend): Nat = let
             end
     ): Nat
     val () = doc_visual_put(d, state)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(scratch)
 in
     errors
@@ -1010,7 +1017,7 @@ fun hanging_indent(f: !Font, r: !Rend): Nat = let
         "        sekiz boşlukla başlayan uzun bir satır sarıldığında alt satırları aynı girintiden başlar\n\t\tiki sekmeyle başlayan uzun bir satır da sarıldığında girintisini korur ve hizalı kalır\ngirintisiz uzun bir satır sarıldığında alt satırları sütunun sol kenarından başlar her zaman\n                                                            çok uzun girinti yarı genişliği aşınca asılı girinti uygulanmaz ve satır soldan sarılır\n"
     )
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 240, ViewEdit)
@@ -1019,7 +1026,7 @@ fun hanging_indent(f: !Font, r: !Rend): Nat = let
     val errors = hanging_checks(f, d, scratch)
     val () = println!("event=hanging_indent errors=", errors)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     errors
 end
@@ -1198,7 +1205,8 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val written = fs_write_buf(buf_cstr(path), child, child_length)
     var d: Doc = doc_open()
     val length = buf_len(parent)
-    val () = doc_insert_buf(d, parent, length)
+    val () = doc_insert_buf(d, parent)
+    val () = doc_work_publish(d)
     var cache: Cache = cache_empty()
     val () = font_work_publish(f)
     val () = performance_enable(1)
@@ -1226,8 +1234,8 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val refresh = embed_refresh(f, r, d, cache, root, path, child)
     val () = font_work_publish(f)
     val () = performance_enable(0)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(child)
     val () = buf_free(parent)
     val () = println!("event=embed_cache loaded=", loaded, " ranged=", ranged, " reused=", reused)
@@ -1547,7 +1555,7 @@ fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = l
     val parent = bytes("![[child#^a]]\n![[child#^a]]\n")
     val length = buf_len(parent)
     var document: Doc = doc_open()
-    val () = doc_insert_buf(document, parent, length)
+    val () = doc_insert_buf(document, parent)
     val () = buf_free(parent)
     val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
     var cache: Cache = cache_empty()
@@ -1555,8 +1563,8 @@ fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = l
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
     val errors = selection_drag(f, r, tabs, root, cache, scratch)
     val middle = selection_middle(f, r, tabs, root, cache, scratch)
-    val () = tabs_free(tabs)
-    val () = cache_free(cache)
+    val () = pending_work_publish(tabs_free(tabs))
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
 in
     (errors + middle + test_miss(ieq(written, 1)))
@@ -1577,7 +1585,7 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val source = bytes(text)
     val length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(256)
@@ -1613,8 +1621,8 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val () = font_work_publish(f)
     val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL
     val () = performance_enable(0)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(scratch)
     val () = println!(
         "event=nested_embeds expected=",
@@ -1706,7 +1714,7 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("text ![[nope-a]]\n\n- ![[nope-b]]\n")
     val length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     val lh = 24
@@ -1721,8 +1729,8 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val block_step =
         ige(test_line_step(d, 2), lh + small)
             andalso ieq(block_y - UI_TOPBAR_HEIGHT, test_line_y(d, 2) + lh)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val () = println!(
         "event=inline_embed below=",
         below,
@@ -1751,7 +1759,7 @@ fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("- [ ] ![[nope-a]]\n![[nope-b]]\n# Baslik\n")
     val length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     val lh = 24
@@ -1764,8 +1772,8 @@ fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val gap =
         igt(doc_heading_line_top_pad(2, KH1), doc_heading_top_pad_of(KH1))
             andalso ieq(doc_heading_line_top_pad(0, KH1), doc_heading_top_pad_of(KH1))
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val () = println!(
         "event=task_embed listed=",
         listed,
@@ -1840,13 +1848,13 @@ end
 fun huge_line_case(f: !Font): Nat = let
     var d: Doc = doc_open()
     val b = letters(600)
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val h = doc_layout_mode(f, d, 134217728, Off, 0)
     val step = doc_line_extent(d, 0)
     val ok = llint_same(step, 3221225472LL) andalso ieq(h, 0)
     val () = println!("event=huge_line_case step=", step, " height=", h, " ok=", ok)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(ok)
 end
@@ -1865,7 +1873,7 @@ fun row_copies{n:nat} .<n>. (n: int(n), rows: &VisualRows >> _, row: VisualRow):
 fun rows_beyond_bytes_case(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("a")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 400, ViewEdit)
     val stored = (
@@ -1904,7 +1912,7 @@ fun rows_beyond_bytes_case(f: !Font, r: !Rend): Nat = let
         " ok=",
         ok
     )
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(ok)
 end
@@ -1920,7 +1928,7 @@ fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("![a|100x99999999](big.png)\n\n![b|100](big.png)\n\n![c|100x50](big.png)\n")
     val text_length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, text_length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
@@ -1928,8 +1936,8 @@ fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var natural: int = ~2
     var asked: int = ~3
     val count = image_heights_all(d, rejected, natural, asked)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val removed = fs_unlink(buf_cstr(path))
     val () = buf_free(path)
     val ok =
@@ -2017,7 +2025,7 @@ fun image_changed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("![a|100](shot.bmp)\n")
     val length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     val wrote_tall = image_write(path, tall_bmp())
@@ -2027,8 +2035,8 @@ fun image_changed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val wide = image_frame_height(f, r, d, cache, root)
     val held = textures_count(cache.texts, 0)
     val removed = fs_unlink(buf_cstr(path))
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(path)
     val () =
         println!("event=image_changed tall=", tall, " same=", same, " wide=", wide, " held=", held)
@@ -2095,12 +2103,12 @@ fun numbered_note{n,i:nat | i + n <= 100} .<n>. (text: &Buf >> _, n: int(n), i: 
 
 fun numbered_frame(f: !Font, r: !Rend, cache: &Cache >> _, root: !Buf, text: !Buf): void = let
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, text, buf_len(text))
+    val () = doc_insert_buf(d, text)
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     (* why: only the images the frame loaded are read *)
     val _ = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
 in
-    doc_free(d)
+    pending_work_publish(doc_free(d))
 end
 
 (* How many of the images [0, n) are held. *)
@@ -2132,7 +2140,7 @@ fun image_limit_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val () = numbered_frame(f, r, cache, root, few)
     val left = textures_count(cache.texts, 0)
     val own = numbered_held(cache, root, 10, 0)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(many)
     val () = buf_free(few)
     val () = numbered_images_remove(root, 61)
@@ -2152,7 +2160,7 @@ fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("![a|16777216](tall.bmp)\n\n![b|100](tall.bmp)\n")
     val text_length = buf_len(source)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, source, text_length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     val height = test_prepare(f, d, cache, r, root, 24, PX_MAX_VALUE, ViewRead)
@@ -2160,8 +2168,8 @@ fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var within: int = ~1
     var third: int = ~1
     val count = image_heights_all(d, cut, within, third)
-    val () = cache_free(cache)
-    val () = doc_free(d)
+    val () = pending_work_publish(cache_free(cache))
+    val () = pending_work_publish(doc_free(d))
     val removed = fs_unlink(buf_cstr(path))
     val () = buf_free(path)
     val () = println!("event=image_past_bound cut=", cut, " within=", within, " height=", height)
@@ -2295,7 +2303,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = blue_y_span(16384, pixels, 0, min_y, max_y)
     val () = bufn_free(pixels)
     val ok_sel_h = ige(max_y, min_y) andalso igt((max_y - min_y) + 1, lh)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = font_set_px(f, old_px)
 in
     test_miss(igt(h_tot, 0) andalso ok_live andalso ok_blur andalso ok_sel_h)
@@ -2584,8 +2592,8 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     val () = print_string(" geometry_mismatches=")
     val () = print_int(geometry)
     val () = print_newline()
-    val () = doc_free(full)
-    val () = doc_free(deferred)
+    val () = pending_work_publish(doc_free(full))
+    val () = pending_work_publish(doc_free(deferred))
 in
     geometry + test_miss(igt(started, 0)) + visible + leftover + differ + heights
 end
@@ -2616,7 +2624,7 @@ implement native_visual_layout_cases(f, r) = let
     val fold = folding_and_task(f, r) + scroll_past_int_case(f, r) + math_geometry(f, r)
     val lp = live_preview_heading_selection(f, r)
     val errors = body + markup + hard + nav + fold + lp
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val delta = mem_live() - before
     val scale = wrap_scale(f, r, 64) + wrap_scale(f, r, 256) + wrap_scale(f, r, 1024)
     val clipping =

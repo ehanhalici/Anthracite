@@ -350,11 +350,24 @@ in
         ()
 end
 
+(* The work of every open document, the ones no pane shows too: an edit reaches those as well. *)
+fun tabs_work_publish{n:nat} .<n>. (ts: !TabList(n)): void =
+    case+ ts of
+    | TNil() => ()
+    | TCons(doc, _, _, _, rest) => let
+            val () = doc_work_publish(doc)
+        in
+            tabs_work_publish(rest)
+        end
+
 fun app_render_reports(a: !App): void =
     case+ a of
     | @APP(s) => let
             val xs = cache_reports_take(s.cache)
+            val work = cache_doc_work_take(s.cache)
+            val () = tabs_work_publish(s.tabs)
             prval () = fold@(a)
+            val () = pending_work_publish(work)
         in
             render_reports_print(xs)
         end

@@ -105,7 +105,7 @@ fun leave_go(pf: !Ingress | s: &App_record >> _, way: LeaveWay): void = let
     val ph = s.tabs
     val () = s.tabs := ts1
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 fun leave_type(pf: !Ingress | s: &App_record >> _, idx: TabIx, text: string): void = let
@@ -252,7 +252,7 @@ fun leave_untitled(pf: !Ingress | root: string): bool = let
         s.tabs :=
             app_tabs_put(tabs_add(TNil(), doc_open(), buf_make(0), selftest_bound_text("adsiz")))
     val () = app_save_everything(pf | old, s.vault)
-    val () = tabs_free(old)
+    val () = pending_work_publish(tabs_free(old))
     val () = leave_type(pf | s, 0, "metin\n")
     val () = leave_go(pf | s, LeaveByTree())
     val wrote = leave_file_is(pf | s.vault, "adsiz.md", "metin\n")
@@ -280,7 +280,7 @@ fun leave_split(pf: !Ingress | root: string): bool = let
     val () = app_sync_tab_hists(s, ts)
     val ph = s.tabs
     val () = s.tabs := ts
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = sync_tab_pane(s.tab_pane, 2)
     val () = tab_pane_put(s.tab_pane, 1, 1)
     val () = (s.split := On; s.righti := 1; s.focus := On)

@@ -5,6 +5,7 @@ staload "flag.sats"
 staload "foundation/instant.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "foundation/work_tally.sats"
 staload "data_text/caret/caret_step.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
@@ -388,7 +389,8 @@ fun doc_is_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> Toggle
 fun doc_set_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_md: Toggle):<!wrt> void
 fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [l:nat] int(l)
 fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: Nat):<!wrt> void
-fun doc_free(d: Doc):<1> void
+(* The work the document still held (doc_work.sats): the caller hands it on. *)
+fun doc_free(d: Doc):<1> PendingWork
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 (* The caret and the anchor are byte positions of the text: doc_set_caret_* clamp into it and
    every edit keeps them inside. *)
@@ -428,7 +430,8 @@ fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<!ntm,!wrt> voi
 fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: Nat):<!ntm,!wrt> void
 (* The n bytes at the C address p, copied once; a range past SZ_MAX stops the process (mem). *)
 fun doc_insert(d: &Doc >> Doc, p: ptr, n: Nat):<1> void
-fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: Sz):<1> void
+(* The bytes of src, all of them. *)
+fun doc_insert_buf(d: &Doc >> Doc, src: !Buf):<1> void
 (* The caret motions and the delete keys a note shares with the one-line boxes: the rules are
    caret_step.sats's. A cut records an undo step. *)
 fun doc_caret_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), motion: CaretMotion):<1> void
@@ -463,14 +466,8 @@ fun doc_page_up_move{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1
 fun doc_page_up_select{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
 fun doc_page_down_move{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
 fun doc_page_down_select{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), nlines: int(k)):<1> void
-(* The bytes copied (0 for an empty range or a capacity below one): at most the capacity. *)
-fun doc_slice_buf{nD1,tD1:nat}{c:int}(
-    d: !DocOf(nD1, tD1),
-    a: Nat,
-    b: Nat,
-    dst: !Buf,
-    cap: int(c)
-):<1> [k:nat | k <= max(c,0)] int(k)
+(* The bytes copied (0 for an empty range or a dst with no room): at most the capacity of dst. *)
+fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: Nat, b: Nat, dst: !Buf):<1> Sz
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _):<1> void
 (* dst becomes the bytes [a, e) of the text: the length is e - a, the capacity only grows. *)
 fun doc_text_range{nD1,tD1:nat}{a,e:nat | a <= e; e <= tD1}(
@@ -724,4 +721,5 @@ typedef DocSelftest = @{
 
 (* The pure part: the shell prints its lines and adds the note save checks
    (core_runtime/selftest.dats). *)
-fun doc_selftest():<1> DocSelftest
+(* work: the work of the documents the checks made is added to it. *)
+fun doc_selftest(work: &PendingWork >> _):<1> DocSelftest

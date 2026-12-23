@@ -3,6 +3,7 @@
 #include "support/test_errors.hats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 #include "support/test_nat.hats"
 
 fun bytes(s: string): Buf = let
@@ -59,7 +60,7 @@ end
 fun valid(): Nat = let
     var d: Doc = doc_open()
     val b = bytes("Aİب😀Z")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val ok =
         ieq(cps(d, 0, 10), 5)
             andalso ieq(after_cps(d, 0, 10, 1), 1)
@@ -69,14 +70,14 @@ fun valid(): Nat = let
             andalso ieq(after_cps(d, 0, 10, 5), 10)
     val () = doc_set_caret_move(d, 3)
     val space = bytes(" ")
-    val () = doc_insert_buf(d, space, 1)
+    val () = doc_insert_buf(d, space)
     val gap_ok =
         ieq(cps(d, 0, 11), 6)
             andalso ieq(after_cps(d, 0, 11, 4), 6)
             andalso ieq(after_cps(d, 4, 11, 1), 6)
     val () = buf_free(space)
     val () = buf_free(b)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok andalso gap_ok then 0 else 1
 end
@@ -86,11 +87,12 @@ fun malformed(): Nat = let
     val bn = bufn_make(2)
     val () = bufn_set(bn, 0, 226)
     val () = bufn_set(bn, 1, 130)
+    val () = bufn_set_len(bn, 2)
     val b = buf_index_close(bn)
-    val () = doc_insert_buf(d, b, 2)
+    val () = doc_insert_buf(d, b)
     val ok = ieq(cps(d, 0, 2), 1) andalso ieq(after_cps(d, 0, 2, 1), 2)
     val () = buf_free(b)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok then 0 else 1
 end
@@ -116,8 +118,9 @@ fun stray_boundaries(): Nat = let
     val () = bufn_set(bn, 2, 0x42)
     val () = bufn_set(bn, 3, 0xE2)
     val () = bufn_set(bn, 4, 0x41)
+    val () = bufn_set_len(bn, 5)
     val b = buf_index_close(bn)
-    val () = doc_insert_buf(d, b, 5)
+    val () = doc_insert_buf(d, b)
     val len = doc_text_len(d)
     val ok =
         ieq(len, 5)
@@ -133,7 +136,7 @@ fun stray_boundaries(): Nat = let
             andalso ieq(cp_prev_at(d, 1), 0)
             andalso ieq(cp_prev_at(d, 0), 0)
     val () = buf_free(b)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok then 0 else 1
 end
@@ -142,7 +145,7 @@ end
 fun para_doc(): Doc = let
     var d: Doc = doc_open()
     val b = bytes("a\nb\n\n  \nc\nd\n\ne")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = buf_free(b)
 in
     d
@@ -186,7 +189,7 @@ fun para_motion(): Nat = let
     val () = doc_set_caret_move(d, 4)
     val () = doc_para_down_select(d)
     val sel_down = ieq(doc_caret(d), 12) andalso ieq(doc_anchor(d), 4)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if down andalso up andalso sel_up andalso sel_down then
         0
@@ -199,7 +202,7 @@ end
 fun selection_delete(): Nat = let
     var d: Doc = doc_open()
     val b = bytes("abcdef")
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, 1)
     val () = doc_set_caret_extend(d, 4)
     val () = doc_delete(d)
@@ -209,7 +212,7 @@ fun selection_delete(): Nat = let
     val () = doc_backspace(d)
     val back_ok = ieq(doc_text_len(d), 1) andalso ieq(doc_caret(d), 0)
     val () = buf_free(b)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if del_ok andalso back_ok then 0 else 1
 end

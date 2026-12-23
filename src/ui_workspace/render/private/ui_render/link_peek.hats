@@ -254,8 +254,7 @@ fn peek_take_image(rel: !Buf, shown: Buf):<1> PeekNote = let
     val () = buffer_append_string(text, "]]\n")
     var image: Doc = doc_open()
     val () = doc_set_embed_level(image, 1)
-    val n = buf_len(text)
-    val () = doc_insert_buf(image, text, n)
+    val () = doc_insert_buf(image, text)
     val () = buf_free(text)
 in
     PeekNoteImage(image, shown, peek_laid_fresh(), peek_fit_fresh())
@@ -317,7 +316,7 @@ fn peek_note_look(f: !Font, rel: !Buf, vault: !Buf, note: &PeekNote >> _, c: &Ca
         val old = note
         val () = note := peek_take(f, rel, vault, c)
     in
-        link_peek_note_free(old)
+        cache_doc_work_add(c, link_peek_note_free(old))
     end else
         ()
 
@@ -342,24 +341,24 @@ implement link_peek_release(c, note) =
             buf_free(shown)
         end
     | ~PeekNoteImage(image, shown, _, _) => let
-            val () = doc_free(image)
+            val () = cache_doc_work_add(c, doc_free(image))
         in
             buf_free(shown)
         end
 
 implement link_peek_note_free(note) =
     case+ note of
-    | ~PeekNoteNone() => ()
-    | ~PeekNoteMissing() => ()
+    | ~PeekNoteNone() => pending_work_none()
+    | ~PeekNoteMissing() => pending_work_none()
     | ~PeekNoteHeld(child, shown, _, _) => let
-            val () = doc_free(child)
+            val () = buf_free(shown)
         in
-            buf_free(shown)
+            doc_free(child)
         end
     | ~PeekNoteImage(image, shown, _, _) => let
-            val () = doc_free(image)
+            val () = buf_free(shown)
         in
-            buf_free(shown)
+            doc_free(image)
         end
 
 (* ---- Scrolling -------------------------------------------------------------------- *)
@@ -473,8 +472,7 @@ fn peek_doc_copy{nD1,tD1:nat}(child: !DocOf(nD1, tD1), dst: &Buf >> _):<1> bool 
     val sel = doc_selection(child)
     val n = doc_text_len(child)
     var out: Buf = buf_make(n + 1)
-    val room = buf_cap(out)
-    val got = doc_slice_buf(child, sel.start, sel.finish, out, room)
+    val got = doc_slice_buf(child, sel.start, sel.finish, out)
     val () = buf_extend(out, got)
     val copied = got > 0
     val () =

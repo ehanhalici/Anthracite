@@ -146,7 +146,7 @@ fun edit_undo_redo(d: Doc, edited: string, undone: string, redone: string): natL
     val e2 = target_wrong(d, undone)
     val () = doc_redo(d)
     val e3 = target_wrong(d, redone)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end

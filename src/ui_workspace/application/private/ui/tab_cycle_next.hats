@@ -158,7 +158,7 @@ fun key_tabs_step{n:nat}(
     )
     val ph = s.tabs
     val () = s.tabs := ts2
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
 end
 

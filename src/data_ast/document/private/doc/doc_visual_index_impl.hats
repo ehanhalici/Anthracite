@@ -1,14 +1,6 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports found=false. *)
 macdef VISUAL_BOTTOM_MAX = 2147483647
 
-(* A size a table of the document does not hold, rejected visibly: event names the table, key=value
-   the rejected size. *)
-fun table_rejected(event: string, reason: string, key: string, value: Nat):<1> void =
-    println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
-
-fun visual_index_rejected(reason: string, key: string, value: Nat):<1> void =
-    table_rejected("visual_index", reason, key, value)
-
 fn visual_index_capacity(rows: VisualRows):<> VisualRows = rows
 
 (* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is
@@ -32,7 +24,7 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<
         in
             visual_prefix(d, data, nn, base, i + 1, bottom)
         end else let
-            val () = visual_index_rejected("beyond_int", "node", i)
+            val () = doc_report(d, ReportTableRejected("visual_index", "beyond_int", "node", i))
         in
             i
         end
@@ -82,7 +74,7 @@ fun visual_reindex{nD1,tD1:nat}(
 
 implement doc_visual_index(d) = let
     val state = doc_visual_take(d)
-    val () = performance_note(PERF_VISUAL_INDEX_BUILDS, 1)
+    val () = doc_count(d, CountVisualIndexBuilds())
     val updated = visual_reindex(d, state)
 in
     doc_visual_put(d, updated)

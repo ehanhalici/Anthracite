@@ -40,7 +40,7 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
             val old = s.closed
             val () = s.closed := closed_docs_make(toggle_of(opt_on(s.run, OptTabCache)))
         in
-            closed_docs_free(old)
+            pending_work_publish(closed_docs_free(old))
         end
     | OptClosedMax() => trim_closed(s)
     | OptClosedMb() => trim_closed(s)

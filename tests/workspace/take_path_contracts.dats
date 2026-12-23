@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -71,11 +72,11 @@ fun check(source: string, expected: string): int = let
     var out = buf_make(0)
     val () = buffer_append_string(input, source)
     val n = buf_len(input)
-    val () = doc_insert_buf(d, input, n)
+    val () = doc_insert_buf(d, input)
     val count = doc_node_count(d)
     val () = append_paths(d, 0, count, out)
     val ok = same(out, source, expected)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(input)
     val () = buf_free(out)
 in

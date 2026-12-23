@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"
 staload "data_ast/syntax/ast_verify.sats"
@@ -40,7 +41,7 @@ fun verify(text: string, body_lines: int, end_line: int): int = let
             count = 0
     val ok = boundary andalso node0_is_callout(d) andalso ieq(ast_verify(d), 0)
     val () = fold_table_free(regions)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok andalso ieq(before, mem_live()) then
         0

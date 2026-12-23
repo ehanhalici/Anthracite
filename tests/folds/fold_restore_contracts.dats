@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 
 (* BUG-055: a folded part that was deleted comes back folded with its text; what the user folded or
    unfolded in between stays as it is. The last case edits a note at random. *)
@@ -73,7 +74,7 @@ fun part_cut(): natLte(4) = let
     val e3 = target_wrong(d, "part_cut_undo_again")
     val () = (doc_redo(d); doc_undo(d))
     val e4 = target_wrong(d, "part_cut_undo_third")
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     (e1 + e2) + (e3 + e4)
 end
@@ -91,7 +92,7 @@ fun title_cut(): natLte(2) = let
     val () = doc_delete_range(d, from, until)
     val () = doc_undo(d)
     val e2 = target_wrong(d, "cut_into_heading_undo")
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -109,7 +110,7 @@ fun part_replaced(name: string, by: string): natLte(3) = let
     val e2 = (if fold_count(d) = 1 then 0 else 1): Bit
     val () = doc_undo(d)
     val e3 = pair_wrong(d, name, 1, 1)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -136,7 +137,7 @@ fun toggled_between(): natLte(4) = let
     val () = unfold_line(d, "# Hedef")
     val () = doc_undo(d)
     val e4 = pair_wrong(d, "unfolded_line_cut_at_start", 0, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     (e1 + e2) + (e3 + e4)
 end
@@ -169,7 +170,7 @@ fun joined_undo(name: string, text: string, by: JoinBy, folds: natLte(1)): natLt
     val e3 = folds_left_wrong(d, name, 0)
     val () = doc_undo(d)
     val e4 = pair_wrong(d, name, folds, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     (e1 + e2) + (e3 + e4)
 end
@@ -199,7 +200,7 @@ fun unfolded_at_edge(): natLte(2) = let
     val () = unfold_line(d, "### Hedef")
     val () = doc_undo(d)
     val e2 = pair_wrong(d, "unfolded_after_typing", 0, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -214,7 +215,7 @@ fun joined_at_end(): Bit = let
     val has = fold_has(d, 4)
     val e = (if folds = 1 andalso has then 0 else 1): Bit
     val () = println!("event=fold_restore case=joined_at_end errors=", e)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end
@@ -235,7 +236,7 @@ fun many_steps(): natLte(4) = let
     val () = (doc_redo(d); doc_redo(d); doc_redo(d); doc_redo(d))
     val () = (doc_undo(d); doc_undo(d); doc_undo(d); doc_undo(d))
     val e4 = pair_wrong(d, "many_steps_again", 1, 1)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     (e1 + e2) + (e3 + e4)
 end
@@ -250,7 +251,7 @@ fun fold_is_no_step(): Bit = let
     val folds = fold_count(d)
     val ok = len = 0 andalso folds = 0
     val () = println!("event=fold_restore case=fold_is_no_step ok=", ok)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok then 0 else 1
 end
@@ -280,7 +281,7 @@ fun step_bytes(folds: natLte(4096)): Nat = let
     val before = mem_live()
     val () = put(d, "y ")
     val held = mem_live()
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     max(0, held - before)
 end
@@ -430,7 +431,7 @@ fun random_run{k:nat | k <= 100000} .<k>. (d: &Doc >> Doc, k: int(k), s: Seed, m
 fun random_edits(seed: Seed): Bit = let
     var d = open_folded()
     val e = random_run(d, 4000, seed, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end

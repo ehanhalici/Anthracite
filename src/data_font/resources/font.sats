@@ -81,6 +81,8 @@ fun font_tally_take(f: !Font):<!wrt> WorkTally
    the Font left with none (the shell logs them, core_runtime/work_publish.sats). *)
 fun font_report(f: !Font, x: WorkReport):<!wrt> void
 fun font_reports_take(f: !Font):<1> WorkReports
+(* The work of another owner laid out or drawn with this Font (a document's), after its own. *)
+fun font_work_add(f: !Font, work: PendingWork):<!wrt> void
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (the need is None), a file face is the shell's answer to the need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or

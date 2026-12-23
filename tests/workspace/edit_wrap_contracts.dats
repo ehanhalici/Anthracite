@@ -1336,7 +1336,7 @@ fun run(f: !Font, r: !Rend, path: string, start: int, count: int, edited: &int >
     val () = buf_free(a)
     val () = buf_free(b)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(loaded) + first + ink + errors + last
 end

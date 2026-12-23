@@ -539,7 +539,7 @@ in
         val ts2 = tabs_rename_prefix(ts, srcp, final)
         val ph = s.tabs;
         val () = s.tabs := ts2;
-        val () = tabs_free(ph)
+        val () = pending_work_publish(tabs_free(ph))
         val () = app_rename_tab_hists(s, srcp, final)
         val () = save_app_session(pf | s)
     in
@@ -598,7 +598,7 @@ in
         val () = app_sync_tab_hists(s, ts2)
         val ph = s.tabs;
         val () = s.tabs := ts2;
-        val () = tabs_free(ph)
+        val () = pending_work_publish(tabs_free(ph))
         val () = sync_tab_pane(s.tab_pane, ntabs)
         val () = tab_pane_put(s.tab_pane, ni, target_pane)
         val () =
@@ -671,7 +671,7 @@ in
         val () = cache_clear_embed_selection(s.cache)
         val ph = s.tabs
         val () = s.tabs := ts2
-        val () = tabs_free(ph)
+        val () = pending_work_publish(tabs_free(ph))
         val cur_len = tabs_len(s.tabs)
         val target = target_act
         val () =
