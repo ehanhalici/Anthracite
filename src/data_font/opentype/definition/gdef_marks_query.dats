@@ -11,20 +11,16 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
 
-(* A caller-supplied set index: out of range answers false (documented miss), logged. *)
-fn outside_table():<1> bool = let
-    val () = println!("event=gdef_marks status=rejected reason=set_index_outside_table")
-in
-    false
-end
-
+(* A set the table does not have holds no glyph. A lookup that names one never reaches this query: its parse
+   rejects it (ot_lookup_dependencies, OtReference), and so does every pass over a run before its first
+   glyph (glyph_pass_domain_check, glyph_position_filter_check, glyph_neighbor_check). *)
 implement gdef_mark_contains_n{nb,m}(b, sets, index, gid) =
     case+ sets of
     | GdefNoMarks(len) => false
-    | GdefEmptyMarks(len) => outside_table()
+    | GdefEmptyMarks(len) => false
     | GdefMarkSets(descriptors, count, len) =>
         if index >= count then
-            outside_table()
+            false
         else let
             val coverage =
                 arrayptr_get_at<OtCoverageBound(m)>(descriptors, g1int2uint_int_size(index))

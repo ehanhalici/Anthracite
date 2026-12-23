@@ -15,8 +15,7 @@ fun gdef_marks_parse_bound{n:nat}(
     header: GdefHeaderInfoOf(n),
     glyphs: OtGlyphCount
 ):<1> GdefMarksBoundRead(n)
-(* A set index past the table's count answers false, logged; the coverage of a
-   set the table holds is a proven read of an image of nb >= m bytes. *)
+(* No glyph is a member of a set past the table's count; the coverage of a set the table holds is a proven read of an image of nb >= m bytes. *)
 fun gdef_mark_contains_n{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     sets: !GdefMarkSetsOf(m),
