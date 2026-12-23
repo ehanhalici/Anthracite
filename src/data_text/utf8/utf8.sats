@@ -158,17 +158,21 @@ fun scalar_put_at{n,i:nat | i < n}(
     start: SourceOffset,
     finish: SourceOffset
 ):<!wrt> void
+
 (* Scalar i of the text becomes scalar j of the parent, its source offsets counted from origin. The
    offsets of a parent's scalars never precede the origin of a window that starts at a scalar
-   boundary, but no type says so: one that does is logged (event=int_range status=rejected) and
-   stored as 0. *)
+   boundary, but no type says so: one that does is refused and nothing is stored. *)
+datatype WindowScalar =
+    | WindowScalarStored
+    | WindowScalarBeforeOrigin
+
 fun scalar_put_window{p,j:nat | j < p}{n,i:nat | i < n}(
     text: !ScalarTextOf(n),
     index: int(i),
     parent: !ScalarTextOf(p),
     source: int(j),
     origin: SourceOffset
-):<1> void
+):<!wrt> WindowScalar
 (* The value of scalar index of the text, ~1 when the index names none (a position a caller cannot
    relate to this text). *)
 fun scalar_value_read{n:nat}{i:int}(text: !ScalarTextOf(n), index: int(i)):<> UnicodeScalarRead

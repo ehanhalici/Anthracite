@@ -284,8 +284,12 @@ end
 
 (* The GL upload starts at byte off of the indexed owner (off < n is proven by the caller's type).
    The pointer is only handed to GL, never read. *)
-implement rend_tex_sub_bufn(r, tex, x, y, w, h, pixels, off) =
-    rend_tex_sub_r8(r, tex, x, y, w, h, ptr_add<byte>(bufn_ptr(pixels), off))
+implement rend_tex_sub_bufn(r, tex, x, y, w, h, pixels, row, off) = let
+    val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, row)
+    val () = rend_tex_sub_r8(r, tex, x, y, w, h, ptr_add<byte>(bufn_ptr(pixels), off))
+in
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
+end
 
 implement rend_tex_rgba(r, w, h, pixels) = let
     var tex: uint = u0()

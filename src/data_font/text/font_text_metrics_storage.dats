@@ -9,11 +9,12 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/text/span/font_span_types.sats"
 
-fn trace(on: Toggle, k: FontTextMetricKey):<1> void =
+fn trace(f: !Font, on: Toggle, k: FontTextMetricKey):<!wrt> void =
     case+ on of
-    | On() => println!("event=metric_miss length=", k.length, " bucket=", k.bucket)
+    | On() => font_report(f, ReportFont(ReportMetricMiss(k.length, k.bucket)))
     | Off() => ()
 
 #define MAIN_BUCKETS 8192
@@ -113,7 +114,7 @@ implement font_text_metrics_lookup(m, f, b, n, px) =
                 @{found = true, value = v}
             end
         | @{found = false, at = _} => let
-                val () = trace(on, k)
+                val () = trace(f, on, k)
             in
                 absent()
             end

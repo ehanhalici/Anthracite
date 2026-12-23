@@ -154,7 +154,8 @@ fun rend_tex_r8(r: !Rend, tex: uint, w: PxPos, h: PxPos): uint
 (* Writes a rectangle of an R8 texture without flushing the batch: the caller writes only texels
    no queued quad samples, or flushes first. *)
 fun rend_tex_sub_r8(r: !Rend, tex: uint, x: PxNat, y: PxNat, w: PxPos, h: PxPos, pixels: ptr): void
-(* Uploads the w x h rectangle at byte off of an indexed pixel owner; off < n is proven. *)
+(* Uploads the w x h rectangle at byte off of an indexed pixel owner whose rows are row bytes apart;
+   off < n is proven. The row length is set for this upload alone. *)
 fun rend_tex_sub_bufn{n:nat}{o:nat | o < n}(
     r: !Rend,
     tex: uint,
@@ -163,6 +164,7 @@ fun rend_tex_sub_bufn{n:nat}{o:nat | o < n}(
     w: PxPos,
     h: PxPos,
     pixels: !BufN(n),
+    row: PxPos,
     off: int(o)
 ): void
 fun rend_tex_rgba(r: !Rend, w: PxPos, h: PxPos, pixels: ptr): uint

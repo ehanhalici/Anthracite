@@ -20,13 +20,13 @@ end
 
 (* The process-wide counter starts at 0 and counts up; it goes negative only after 2^31 loads. That
    is rejected visibly and the id reads 0 (no source recorded), never a stale positive one. *)
-fun next_source_id():<1> [n:nat] int(n) = let
+fun next_source_id(reports: &WorkReports >> WorkReports):<1> [n:nat] int(n) = let
     val v = int_of_llint(llint_of_any_int(font_source_next()))
 in
     if v >= 0 then
         v
     else let
-        val () = println!("event=font_source_next status=rejected reason=counter_wrapped")
+        val () = report_put(reports, ReportSourceCounter())
     in
         0
     end
@@ -36,7 +36,7 @@ implement font_note_primary_path(f, path) =
     case+ f of
     | @FONT(s) => let
             val () = replace_text(s.primary_path, path)
-            val () = s.source_id := next_source_id()
+            val () = s.source_id := next_source_id(s.reports)
         in
             fold@(f)
         end
@@ -45,7 +45,7 @@ implement font_note_fallback_path(f, path) =
     case+ f of
     | @FONT(s) => let
             val () = replace_text(s.fallback_path, path)
-            val () = s.source_id := next_source_id()
+            val () = s.source_id := next_source_id(s.reports)
         in
             fold@(f)
         end

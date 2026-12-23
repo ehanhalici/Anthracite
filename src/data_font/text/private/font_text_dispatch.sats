@@ -6,9 +6,10 @@ staload "core_render/render.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/text/span/font_span_types.sats"
 
-(* A drawn span's status as a pixel result: a failed raster is logged (event=native_span_raster) and answered as a
+(* A drawn span's status as a pixel result: a failed raster is reported (font_report) and answered as a
    layout error. *)
 fun font_text_raster_pixels{w:nat | w <= SPAN_PX_MAX}(
+    f: !Font,
     s: FontRunStatus,
     width: int(w)
 ):<1> FontTextPixels
@@ -40,7 +41,7 @@ fun font_text_draw_raw{n:nat}(
 ):<1> FontTextPixels
 fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)):<1> FontTextPixels
 fun font_text_slice_source(b: !Buf, start: Nat, length: Nat):<1> FontTextSource
-fun font_text_source_rejected():<1> int(0)
+fun font_text_source_rejected(f: !Font):<!wrt> int(0)
 fun font_text_draw_baseline(
     f: !Font,
     r: !Rend,

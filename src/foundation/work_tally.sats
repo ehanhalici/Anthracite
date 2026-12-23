@@ -17,6 +17,9 @@ datatype WorkCount =
     (* a full document layout; a document layout updated in place *)
     | CountLayoutBuilds
     | CountLayoutUpdates
+    (* the width of a text asked for; a write to the glyph atlas texture *)
+    | CountWidthQueries
+    | CountAtlasUploads
 
 typedef WorkTally = @{
     wrap_builds = uint,
@@ -29,7 +32,9 @@ typedef WorkTally = @{
     shape_heap_allocs = uint,
     shape_calls = uint,
     layout_builds = uint,
-    layout_updates = uint
+    layout_updates = uint,
+    width_queries = uint,
+    atlas_uploads = uint
 }
 
 fun work_tally_zero():<> WorkTally
@@ -47,6 +52,57 @@ fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
 
 (* A stored word read below 0 where only naturals are written. *)
 typedef NegativeWord = [v:int | v < 0] int(v)
+
+(* Why a CFF glyph has no outline. *)
+datatype CffRefusal =
+    | CffOperationBudget
+    | CffOperand
+    | CffOperator
+    | CffFontMatrix
+
+(* Why a simple TrueType glyph was refused: too long for the outline tables, or cut short. *)
+datatype SimpleRefusal =
+    | SimpleTooManyContours
+    | SimpleEndPointsCut
+    | SimpleInstructionLengthCut
+    | SimpleInstructionsCut
+    | SimpleTooManyPoints
+    | SimplePointTableFull
+    | SimpleCoordinatesCut
+
+(* Why a compound TrueType glyph, or the rest of its components, was dropped. *)
+datatype CompoundRefusal =
+    | CompoundDepth
+    | CompoundHeaderCut
+    | CompoundComponent
+
+(* What a Font found wrong in its face, a glyph or a text (ReportFont). *)
+datavtype FontReport =
+    | ReportOutlineCff of (CffRefusal)
+    | ReportOutlineSimple of (SimpleRefusal)
+    | ReportOutlineCompound of (CompoundRefusal)
+    (* a read of the face's bytes at a place proven in an image of another length *)
+    | ReportFaceImageLength of ()
+    (* a face metric below 0 where only naturals are drawn *)
+    | ReportFaceMetric of (NegativeWord)
+    (* the process-wide face source counter, or this thread's face id counter, read below 0 *)
+    | ReportSourceCounter of ()
+    | ReportRegistryCounter of ()
+    (* the embedded table: its count, or the size of one face, outside what it can be *)
+    | ReportEmbeddedCount of ()
+    | ReportEmbeddedSize of ()
+    (* drawing a shaped span stopped, or a text could not be laid out: which reason, by its code *)
+    | ReportSpanRaster of ([k:pos | k <= 5] int(k))
+    | ReportTextLayout of ([k:pos | k <= 9] int(k))
+    (* a text asked of a Font without a text session: found by the query, or before it *)
+    | ReportTextInactive of ()
+    | ReportTextNoSession of ()
+    (* a slice that is not inside its text *)
+    | ReportTextSource of ()
+    (* a width not in the metrics table, while its misses are traced: the length and the bucket *)
+    | ReportMetricMiss of (Nat, Nat)
+
+fun work_font_report_free(x: FontReport):<> void
 
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
@@ -69,6 +125,7 @@ datavtype WorkReport =
     | ReportSpanShaping of ([k:pos | k <= 6] int(k), Nat, Nat, Nat, Nat)
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
+    | ReportFont of (FontReport)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

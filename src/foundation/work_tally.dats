@@ -16,14 +16,16 @@ implement work_tally_zero() =
         shape_heap_allocs = 0u,
         shape_calls = 0u,
         layout_builds = 0u,
-        layout_updates = 0u
+        layout_updates = 0u,
+        width_queries = 0u,
+        atlas_uploads = 0u
     }
 
 (* c with n more, n of 0 or less adding nothing. *)
 fn count_more{n:int}(c: uint, n: int(n)):<> uint = if n > 0 then c + g1int2uint_int_uint(n) else c
 
 (* The place of the field each kind counts, the fields numbered in the order of WorkTally. *)
-fn count_place(k: WorkCount):<> natLt(11) =
+fn count_place(k: WorkCount):<> natLt(13) =
     case+ k of
     | CountWrapBuilds() => 0
     | CountWrapLines() => 1
@@ -34,17 +36,19 @@ fn count_place(k: WorkCount):<> natLt(11) =
     | CountShapeCalls() => 8
     | CountLayoutBuilds() => 9
     | CountLayoutUpdates() => 10
+    | CountWidthQueries() => 11
+    | CountAtlasUploads() => 12
 
-fn amount_place(k: WorkAmount):<> natLt(11) =
+fn amount_place(k: WorkAmount):<> natLt(13) =
     case+ k of
     | AmountShapedBytes() => 6
     | AmountShapeHeapAllocs() => 7
 
 (* c, the field at place at, with d more when at is the counted place p. *)
-fn place_more(c: uint, p: natLt(11), at: natLt(11), d: uint):<> uint = if p = at then c + d else c
+fn place_more(c: uint, p: natLt(13), at: natLt(13), d: uint):<> uint = if p = at then c + d else c
 
 (* The tally with n more in the field at place p, the others copied. *)
-fn tally_more{n:int}(t: WorkTally, p: natLt(11), n: int(n)):<> WorkTally = let
+fn tally_more{n:int}(t: WorkTally, p: natLt(13), n: int(n)):<> WorkTally = let
     val d = count_more(0u, n)
 in
     @{
@@ -58,13 +62,33 @@ in
         shape_heap_allocs = place_more(t.shape_heap_allocs, p, 7, d),
         shape_calls = place_more(t.shape_calls, p, 8, d),
         layout_builds = place_more(t.layout_builds, p, 9, d),
-        layout_updates = place_more(t.layout_updates, p, 10, d)
+        layout_updates = place_more(t.layout_updates, p, 10, d),
+        width_queries = place_more(t.width_queries, p, 11, d),
+        atlas_uploads = place_more(t.atlas_uploads, p, 12, d)
     }
 end
 
 implement work_tally_count(t, k) = tally_more(t, count_place(k), 1)
 
 implement work_tally_add{n}(t, k, n) = tally_more(t, amount_place(k), n)
+
+implement work_font_report_free(x) =
+    case+ x of
+    | ~ReportOutlineCff(why) => ()
+    | ~ReportOutlineSimple(why) => ()
+    | ~ReportOutlineCompound(why) => ()
+    | ~ReportFaceImageLength() => ()
+    | ~ReportFaceMetric(v) => ()
+    | ~ReportSourceCounter() => ()
+    | ~ReportRegistryCounter() => ()
+    | ~ReportEmbeddedCount() => ()
+    | ~ReportEmbeddedSize() => ()
+    | ~ReportSpanRaster(code) => ()
+    | ~ReportTextLayout(detail) => ()
+    | ~ReportTextInactive() => ()
+    | ~ReportTextNoSession() => ()
+    | ~ReportTextSource() => ()
+    | ~ReportMetricMiss(length, bucket) => ()
 
 fn report_free(x: WorkReport):<> void =
     case+ x of
@@ -78,6 +102,7 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportSpanShaping(code, detail, start, finish, script) => ()
     | ~ReportSpanCoverage(scalar) => ()
     | ~ReportSpanCoverageNone() => ()
+    | ~ReportFont(what) => work_font_report_free(what)
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =
     case+ xs of

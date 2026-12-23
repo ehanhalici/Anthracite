@@ -9,7 +9,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/unicode/unicode_scalar.sats"
 staload "data_text/utf8/utf8.sats"
-#include "foundation/checked_ix.hats"
 
 implement scalar_text_make(count, errors) = let
     val size = g1int2uint_int_size(count)
@@ -83,24 +82,26 @@ implement scalar_value_read(text, index) =
     else
         scalar_value_at(text, index)
 
-(* offset - origin; one before the origin is logged under the column's name and read as 0. *)
-fn rebased(site: string, offset: SourceOffset, origin: SourceOffset):<1> SourceOffset =
-    if offset >= origin then
-        offset - origin
+implement scalar_put_window(text, index, parent, source, origin) = let
+    val start = scalar_start_at(parent, source)
+    val finish = scalar_end_at(parent, source)
+in
+    if start < origin then
+        WindowScalarBeforeOrigin()
+    else if finish < origin then
+        WindowScalarBeforeOrigin()
     else let
-        val () = int_range_rejected{0,SZ_MAX}(site, offset - origin)
+        val () = scalar_put_at(
+            text,
+            index,
+            scalar_value_at(parent, source),
+            start - origin,
+            finish - origin
+        )
     in
-        0
+        WindowScalarStored()
     end
-
-implement scalar_put_window(text, index, parent, source, origin) =
-    scalar_put_at(
-        text,
-        index,
-        scalar_value_at(parent, source),
-        rebased("scalar_start_at", scalar_start_at(parent, source), origin),
-        rebased("scalar_end_at", scalar_end_at(parent, source), origin)
-    )
+end
 
 implement scalar_dispose(text) = let
     val+ ~ScalarText(values, starts, ends, room, count, errors) = text

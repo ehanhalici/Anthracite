@@ -72,7 +72,8 @@ in
         andalso within_paragraph(bidi, first, last)
 end
 
-(* The window's scalar i is the parent's scalar f + i, its source offsets counted from origin. *)
+(* The window's scalar i is the parent's scalar f + i, its source offsets counted from origin; nothing
+   is copied for one that precedes it. *)
 fn copy_scalar{p,n,f:nat | f + n <= p}{i,g:nat | i < n; n + 1 <= g}(
     parent: !NativeTextAnalysisOf(p),
     new_text: !ScalarTextOf(n),
@@ -84,31 +85,42 @@ fn copy_scalar{p,n,f:nat | f + n <= p}{i,g:nat | i < n; n + 1 <= g}(
     source: int(f + i),
     origin: SourceOffset,
     count: int(n)
-):<1> void = let
+):<1> WindowScalar = let
     val+ NativeTextAnalysis(old, bidi, scripts, breaks, graphemes, source_length) = parent
-    val () = scalar_put_window(new_text, index, old, source, origin)
-    val () = bidi_document_store_at(
-        new_bidi,
-        index,
-        bidi_document_level_at(bidi, source),
-        bidi_document_base_at(bidi, source),
-        count
-    )
-    val () = script_items_put_at(new_scripts, index, native_text_analysis_script_at(parent, source))
-    val () = line_breaks_put_at(new_breaks, index, native_text_analysis_break(parent, source))
 in
-    bufn_set(
-        flags,
-        index,
-        if native_text_analysis_grapheme_at(parent, source) then
-            1
-        else
-            0
-    )
+    case+ scalar_put_window(new_text, index, old, source, origin) of
+    | WindowScalarBeforeOrigin() => WindowScalarBeforeOrigin()
+    | WindowScalarStored() => let
+            val () = bidi_document_store_at(
+                new_bidi,
+                index,
+                bidi_document_level_at(bidi, source),
+                bidi_document_base_at(bidi, source),
+                count
+            )
+            val () = script_items_put_at(
+                new_scripts,
+                index,
+                native_text_analysis_script_at(parent, source)
+            )
+            val () =
+                line_breaks_put_at(new_breaks, index, native_text_analysis_break(parent, source))
+            val () = bufn_set(
+                flags,
+                index,
+                if native_text_analysis_grapheme_at(parent, source) then
+                    1
+                else
+                    0
+            )
+        in
+            WindowScalarStored()
+        end
 end
 
 (* left scalars of the window remain: the scalar at window index count - left is copied from the parent
-   scalar last - left (last = first + count), so neither index is incremented. *)
+   scalar last - left (last = first + count), so neither index is incremented. The copy stops at a scalar
+   that precedes the origin. *)
 fun copy_scalars{p,m,n,f:nat | m <= n; f + n <= p}{g:nat | n + 1 <= g} .<m>. (
     left: int(m),
     parent: !NativeTextAnalysisOf(p),
@@ -120,11 +132,11 @@ fun copy_scalars{p,m,n,f:nat | m <= n; f + n <= p}{g:nat | n + 1 <= g} .<m>. (
     last: int(f + n),
     origin: SourceOffset,
     count: int(n)
-):<1> void =
+):<1> WindowScalar =
     if left = 0 then
-        ()
-    else let
-        val () = copy_scalar{p,n,f}(
+        WindowScalarStored()
+    else
+        case+ copy_scalar{p,n,f}(
             parent,
             new_text,
             new_scripts,
@@ -135,25 +147,25 @@ fun copy_scalars{p,m,n,f:nat | m <= n; f + n <= p}{g:nat | n + 1 <= g} .<m>. (
             last - left,
             origin,
             count
-        )
-    in
-        copy_scalars{p,m - 1,n,f}(
-            left - 1,
-            parent,
-            new_text,
-            new_scripts,
-            flags,
-            new_bidi,
-            new_breaks,
-            last,
-            origin,
-            count
-        )
-    end
+        ) of
+        | WindowScalarBeforeOrigin() => WindowScalarBeforeOrigin()
+        | WindowScalarStored() => copy_scalars{p,m - 1,n,f}(
+                left - 1,
+                parent,
+                new_text,
+                new_scripts,
+                flags,
+                new_bidi,
+                new_breaks,
+                last,
+                origin,
+                count
+            )
 
 fn make_window{p,n,f,z:nat | f + n <= p; p <= SCALAR_TEXT_LIMIT}(
     parent: !NativeTextAnalysisOf(p),
     first: int(f),
+    start: ParagraphOffset,
     source_length: int(z),
     count: int(n)
 ):<1> NativeAnalysisRead = let
@@ -172,7 +184,7 @@ fn make_window{p,n,f,z:nat | f + n <= p; p <= SCALAR_TEXT_LIMIT}(
     val bidi = bidi_document_blank(count)
     val breaks = line_breaks_sized(count)
     val () = line_breaks_put_at(breaks, count, BreakMandatory())
-    val () = copy_scalars{p,n,n,f}(
+    val copied = copy_scalars{p,n,n,f}(
         count,
         parent,
         text,
@@ -185,8 +197,15 @@ fn make_window{p,n,f,z:nat | f + n <= p; p <= SCALAR_TEXT_LIMIT}(
         count
     )
     val () = bufn_set(flags, count, 1)
+    val window = NativeTextAnalysis(text, bidi, scripts, breaks, flags, source_length)
 in
-    NativeAnalysisAccepted(NativeTextAnalysis(text, bidi, scripts, breaks, flags, source_length))
+    case+ copied of
+    | WindowScalarStored() => NativeAnalysisAccepted(window)
+    | WindowScalarBeforeOrigin() => let
+            val () = native_text_analysis_dispose(window)
+        in
+            NativeAnalysisRejected(@{reason = AnalysisOffsets(), detail = start})
+        end
 end
 
 fn window_rejected(start: ParagraphOffset):<> NativeAnalysisRead =
@@ -205,7 +224,7 @@ implement native_text_analysis_window(a, start, finish) =
         val last = scalar_bound(text, finish, first, count)
     in
         if window_valid(a, start, finish, first, last) then
-            make_window(a, first, finish - start, last - first)
+            make_window(a, first, start, finish - start, last - first)
         else
             window_rejected(start)
     end

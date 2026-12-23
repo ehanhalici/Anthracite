@@ -16,6 +16,7 @@ staload "os/cstr.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_embedded.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -102,11 +103,22 @@ implement font_list_embedded(paths, names, meta) = let
     val () = buf_clear(paths)
     val () = buf_clear(names)
     val () = buf_clear(meta)
-    val total = embedded_font_count()
+    val @{faces = total, table = _} = embedded_font_count()
     val () = buf_index_var(meta)
     val () = list_from(total, 0, paths, names, meta)
 in
     total
+end
+
+(* The number of embedded faces; a refused table is reported on f and has none. *)
+fn embedded_faces(f: !Font):<!wrt> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n) = let
+    val total = embedded_font_count()
+    val () =
+        case+ total.table of
+        | EmbeddedTableRead() => ()
+        | EmbeddedTableRefused() => font_report(f, ReportFont(ReportEmbeddedCount()))
+in
+    total.faces
 end
 
 (* The first embedded face of index and after that loads, last when none does. *)
@@ -153,7 +165,7 @@ in
     in
         use
     end else
-        load_embedded_from(embedded_font_count(), f, 0, use)
+        load_embedded_from(embedded_faces(f), f, 0, use)
 end
 
 (* The embedded faces; the environment's faces come first and fontconfig's system face last,

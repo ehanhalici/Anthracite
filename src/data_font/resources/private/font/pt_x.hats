@@ -59,6 +59,7 @@ implement set_fl(f, i, v) =
         end
 
 fun component_in{c,n,o,l,p,g:nat | o + l <= n; p <= l}(
+    reports: &WorkReports >> WorkReports,
     b: !BufN(c),
     n: int(n),
     o: int(o),
@@ -71,7 +72,7 @@ in
     if n = len then
         glyph_component_read(b, o, l, p, glyphs)
     else let
-        val () = file_image_mismatch_noted()
+        val () = file_image_mismatch_noted(reports)
     in
         InvalidComponent()
     end
@@ -81,7 +82,7 @@ implement component_at(f, n, o, l, p) =
     case+ f of
     | @FONT(s) => let
             val () = buf_index_var(s.file)
-            val result = component_in(s.file, n, o, l, p, s.info.info.glyphs)
+            val result = component_in(s.reports, s.file, n, o, l, p, s.info.info.glyphs)
             val () = buf_unindex_var(s.file)
         in
             fold@(f);
@@ -163,12 +164,11 @@ implement ensure_tex(f, r) =
                 else
                     t0
             val () =
-                if fresh then (
-                    performance_note(PERF_FONT_ATLAS_UPLOADS, 1);
-                    glPixelStorei(GL_UNPACK_ROW_LENGTH, s.aw);
-                    rend_tex_sub_bufn(r, t, 0, 0, s.aw, s.ah, s.atlas, 0);
-                    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
-                ) else
+                if fresh then let
+                    val () = s.tally := work_tally_count(s.tally, CountAtlasUploads())
+                in
+                    rend_tex_sub_bufn(r, t, 0, 0, s.aw, s.ah, s.atlas, s.aw, 0)
+                end else
                     ()
             val () = s.tex := t
         in
@@ -184,17 +184,12 @@ fun upload_rect{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     y: int(y),
     w: int(w),
     h: int(h)
-):<1> void = let
-    val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
-    val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 1024)
-    val () = rend_tex_sub_bufn(r, tex, x, y, w, h, a, y * 1024 + x)
-in
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
-end
+):<1> void = rend_tex_sub_bufn(r, tex, x, y, w, h, a, 1024, y * 1024 + x)
 
 implement upload_atlas(f, r, tex, x, y, w, h) =
     case+ f of
     | @FONT(s) => let
+            val () = s.tally := work_tally_count(s.tally, CountAtlasUploads())
             val () = upload_rect(s.atlas, r, tex, x, y, w, h)
         in
             fold@(f)

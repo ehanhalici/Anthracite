@@ -16,6 +16,7 @@ staload "effect/need.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_embedded.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -97,11 +98,32 @@ fn answer_dropped(file: Option_vt(Answer(nk_file))):<1> void =
     | ~None_vt() => ()
     | ~Some_vt(a) => answer_free(a)
 
-fn open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote):<1> SfntLoaded =
+(* The bytes of an embedded face as a file's; a broken table is reported on f. *)
+fn embedded_face(f: !Font, path: string):<1> TextFileResult =
+    case+ embedded_font_read(path) of
+    | ~EmbeddedImage(b) => TextFile(b)
+    | ~EmbeddedAbsent() => TextFileError(IngressMissing())
+    | ~EmbeddedNoTable() => let
+            val () = font_report(f, ReportFont(ReportEmbeddedCount()))
+        in
+            TextFileError(IngressMissing())
+        end
+    | ~EmbeddedNegativeSize() => let
+            val () = font_report(f, ReportFont(ReportEmbeddedSize()))
+        in
+            TextFileError(IngressOutOfRange())
+        end
+
+fn open_face(
+    f: !Font,
+    path: string,
+    file: Option_vt(Answer(nk_file)),
+    note: &SfntNote
+):<1> SfntLoaded =
     if embedded_font_is_ref(path) then let
         val () = answer_dropped(file)
     in
-        sfnt_open_read_noted(embedded_font_read(path), note)
+        sfnt_open_read_noted(embedded_face(f, path), note)
     end else
         file_face(file, note)
 
@@ -169,7 +191,7 @@ fn use_side_face(
 ):<1> FaceUse = let
     var note = SfntNoteNone()
 in
-    case+ open_face(path, file, note) of
+    case+ open_face(f, path, file, note) of
     | ~RejectedSfnt(error) => face_rejected(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info, loca) = face
@@ -191,7 +213,7 @@ implement font_use_emoji_face(f, path, file) = use_side_face(f, SideEmoji(), pat
 implement font_use_style_face(f, face, path, file) = let
     var note = SfntNoteNone()
 in
-    case+ open_face(path, file, note) of
+    case+ open_face(f, path, file, note) of
     | ~RejectedSfnt(error) => face_rejected(error, note)
     | ~LoadedSfnt(loaded) => let
             val+ ~SfntFace(b, info, loca) = loaded
@@ -233,7 +255,7 @@ end
 fn primary_opened(f: !Font, path: string, file: Option_vt(Answer(nk_file))):<1> FaceUse = let
     var note = SfntNoteNone()
 in
-    case+ open_face(path, file, note) of
+    case+ open_face(f, path, file, note) of
     | ~RejectedSfnt(error) => face_rejected(error, note)
     | ~LoadedSfnt(face) => let
             val () = font_note_primary_path(f, path)

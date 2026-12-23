@@ -17,7 +17,7 @@ staload "foundation/arith.sats"
 
 (* The gates of the numbers X11 and poll(2) answer: each int is read where it is answered (int_word),
    once, where it enters typed code, and the gate states the range the caller's face needs. A value
-   outside that range is a broken producer, logged as event=int_range (checked_ix.hats) and answered
+   outside that range is a broken producer, logged as event=int_range (os/fs_buf.sats) and answered
    with the nearest value inside it. *)
 
 (* The int status of an Xlib call that has no outcome to act on (XDestroyWindow, XFree, XFlush,

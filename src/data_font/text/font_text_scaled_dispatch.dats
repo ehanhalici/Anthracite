@@ -39,7 +39,7 @@ implement font_text_scaled_buffer(f, r, x, y, b, n, color, num, den) = let
     val result = font_text_draw_baseline(f, r, b, n, n_i2d(x), baseline, color)
     val () = font_set_px_of(f, old)
 in
-    font_text_result_pixels(result)
+    font_text_result_pixels(f, result)
 end
 
 implement font_text_scaled_width(f, b, n, num, den) = let
@@ -48,5 +48,5 @@ implement font_text_scaled_width(f, b, n, num, den) = let
     val result = font_text_width(f, b, n)
     val () = font_set_px_of(f, old)
 in
-    font_text_result_pixels(result)
+    font_text_result_pixels(f, result)
 end

@@ -15,6 +15,8 @@ staload "foundation/instant.sats"
 
 (* The gates of what the C calls of fs.sats answer: each int is read where it is answered
    (int_word) and one gate states what it may be. *)
+implement int_range_rejected(site, v) =
+    println!("event=int_range status=rejected op=", site, " value=", v)
 
 (* A status word (0 or 1): a word outside 0 .. 1 is logged under the call's name and read as the near
    end, never silently. *)
