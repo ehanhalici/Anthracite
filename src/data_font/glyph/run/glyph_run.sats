@@ -10,7 +10,7 @@ fun glyph_run_make{c:nat}(
     sourceLength: Nat,
     capacity: int(c)
 ):<1> GlyphRunCreated
-fun glyph_run_reserve{phase:int}{c:int}(
+fun glyph_run_reserve{phase:int}{c:nat}(
     run: GlyphRun(phase),
     capacity: int(c)
 ):<1> GlyphRunEdit(phase)

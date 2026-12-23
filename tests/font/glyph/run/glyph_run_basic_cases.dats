@@ -81,7 +81,8 @@ end
 fun rejected(run: GlyphRun(1), errors: &Nat >> _): GlyphRun(1) = let
     val run = run_test_take(glyph_run_single(run, 0, 128), run_test_rejected, errors)
     val run = run_test_take(glyph_run_single(run, 99, 5), run_test_rejected, errors)
-    val run = run_test_take(glyph_run_reserve(run, ~1), run_test_rejected, errors)
+    val run =
+        run_test_take(glyph_run_reserve(run, GLYPH_STORAGE_BYTES_LIMIT), run_test_rejected, errors)
     val missing = glyph_run_query(run, ~1)
     val () =
         case+ missing.kind of

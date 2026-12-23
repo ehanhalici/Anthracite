@@ -10,11 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 
 implement glyph_run_reserve(run, wanted) =
-    if wanted < 0 then let
-        val () = println!("event=glyph_run_reserve status=rejected reason=negative_capacity")
-    in
-        GlyphRunEdited(run, GlyphCapacity())
-    end else if not(glyph_storage_capacity(wanted)) then
+    if not(glyph_storage_capacity(wanted)) then
         GlyphRunEdited(run, GlyphCapacity())
     else let
         val+ ~GlyphRun(phase, meta, storage) = run
