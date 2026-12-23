@@ -45,7 +45,8 @@ staload "support/test_os_airlock.sats"
 
 #define FONT_PIXELS 16
 #define FIRST_NOTE 7
-#define ROW_BYTES 36
+(* a row record: VISUAL_ROW_WORDS words *)
+#define ROW_BYTES 40
 #define SCRATCH_BYTES 256
 #define WIDTH_PIXELS 160
 

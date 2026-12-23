@@ -1,17 +1,14 @@
-(* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports found=false. *)
+(* The first bottom the index does not hold. *)
 macdef VISUAL_BOTTOM_MAX = 2147483647
 
-fn visual_index_capacity(rows: VisualRows):<> VisualRows = rows
-
-(* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is
-   proven. A bottom is a document coordinate and a word holds an int: from the first node whose
-   bottom passes 2^31 - 1 on (the bottoms only grow) no node is indexed, visibly, and
-   doc_visual_node_bottom reports found=false for them. Returns the count of indexed nodes. *)
-fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<n-i>. (
+(* The bottom of node i of nn goes to place i. A bottom is a document coordinate and a place holds an
+   int: from the first node whose bottom passes 2^31 - 1 on (the bottoms only grow) no node is
+   indexed, which is reported, and doc_visual_node_bottom reports found=false for them. Returns the
+   count of indexed nodes. *)
+fun visual_prefix{n,t:nat}{b,i:nat | n <= b; b <= DOC_NODE_MAX; i <= n}{l:addr} .<n-i>. (
     d: !DocOf(n, t),
-    data: !BufN(c),
+    bottoms: !arrayptr(Nat, l, b),
     nn: int(n),
-    base: int(b),
     i: int(i),
     previous: Nat
 ):<1> [j:nat | j <= n] int(j) =
@@ -20,9 +17,9 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<
     in
         if reach <= llint_of_int(VISUAL_BOTTOM_MAX) then let
             val bottom = max(previous, int_of_llint(reach))
-            val () = bufn_set32(data, base + i, bottom)
+            val () = arrayptr_set_at_gint<Nat>(bottoms, i, bottom)
         in
-            visual_prefix(d, data, nn, base, i + 1, bottom)
+            visual_prefix(d, bottoms, nn, i + 1, bottom)
         end else let
             val () = doc_report(d, ReportTableRejected("visual_index", "beyond_int", "node", i))
         in
@@ -31,37 +28,44 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<
     end else
         i
 
-(* The rows' words and one word per node fit the 2^28 words the caller checked. *)
-fun visual_prefix_open{n,t:nat}{r:nat | 10 * r + n <= 268435455}(
-    d: !DocOf(n, t),
-    data: &Buf >> Buf,
-    rows: int(r)
-):<1> void = let
+(* The index of every node, in room for them all. *)
+fn bottoms_filled{n,t:nat}(d: !DocOf(n, t)):<1> NodeBottoms = let
     val nn = doc_node_count(d)
-    val b = rows * VISUAL_ROW_WORDS
-    val () = buf_index_var(data)
-    val () = bufn_reserve(data, 4 * (b + nn))
-    val j = visual_prefix(d, data, nn, b, 0, 0)
-    val () = bufn_set_len(data, 4 * (b + j))
+    val held = mem_array_make_elt<Nat>(i2sz(nn), 0)
+    val indexed = visual_prefix(d, held, nn, 0, 0)
 in
-    buf_unindex_var(data)
+    BOTTOMS(held, nn, indexed)
 end
 
-fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: VisualRows):<1> VisualRows = let
-    val+ ~VisualRows(t, m, l, old, n, k, plans) = rows
-    val words = arith_add(arith_mul(n, VISUAL_ROW_WORDS), doc_node_count(d))
+(* The room of the index before is used again when it holds the nodes. *)
+fn bottoms_refilled{n,t:nat}(d: !DocOf(n, t), bottoms: NodeBottoms):<1> NodeBottoms =
+    case+ bottoms of
+    | ~BottomsNone() => bottoms_filled(d)
+    | @BOTTOMS(held, room, indexed) => let
+            val nn = doc_node_count(d)
+        in
+            if nn <= room then let
+                val filled = visual_prefix(d, held, nn, 0, 0)
+                val () = indexed := filled
+                prval () = fold@(bottoms)
+            in
+                bottoms
+            end else let
+                prval () = fold@(bottoms)
+                val () = node_bottoms_free(bottoms)
+            in
+                bottoms_filled(d)
+            end
+        end
+
+fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows):<1> void = let
+    val+ @VisualRows(t, m, l, data, n, k, plans) = rows
+    val+ @ROW_COLUMN(held, room, bottoms) = data
+    val before = bottoms
+    val () = bottoms := bottoms_refilled(d, before)
+    prval () = fold@(data)
+    prval () = fold@(rows)
 in
-    if words > 268435455 then
-        visual_index_capacity(VisualRows(t, m, l, old, n, k, plans))
-    else let
-        var data: Buf = buf_index_close(old)
-        val () = visual_prefix_open(d, data, n)
-        var held = buf_index_open(data)
-        (* the index words only grow the table: it still holds the 40 * n bytes of its n rows *)
-        val () = bufn_reserve(held, arith_mul(n, 40))
-    in
-        VisualRows(t, m, l, held, n, k, plans)
-    end
 end
 
 fun visual_reindex{nD1,tD1:nat}(
@@ -70,7 +74,11 @@ fun visual_reindex{nD1,tD1:nat}(
 ):<1> Option_vt(VisualRows) =
     case+ state of
     | ~None_vt() => None_vt()
-    | ~Some_vt(rows) => Some_vt(visual_index(d, rows))
+    | ~Some_vt(rows) => let
+            val () = visual_index(d, rows)
+        in
+            Some_vt(rows)
+        end
 
 implement doc_visual_index(d) = let
     val state = doc_visual_take(d)
@@ -80,31 +88,26 @@ in
     doc_visual_put(d, updated)
 end
 
-(* The index words of the rows start at word base: the word of node index is base + index, a word
-   of the table when the table holds more words than that. *)
-fn bottom_at{c:nat}{b:nat | b <= SZ_MAX}(data: !BufN(c), base: int(b), index: Nat):<> WordRead = let
-    val words = bufn_len(data) / 4
-in
-    if index >= words then
-        @{found = false, value = 0}
-    else if base + index < words then let
-        val [v:int] v = bufn_get32(data, base + index)
-    in
-        @{found = true, value = v}
-    end else
-        @{found = false, value = 0}
-end
+(* Not found for a node the index does not hold. *)
+fn bottom_at(bottoms: !NodeBottoms, index: Nat):<!ntm> WordRead =
+    case+ bottoms of
+    | BottomsNone() => @{found = false, value = 0}
+    | BOTTOMS(held, _, indexed) =>
+        if index < indexed then let
+            val bottom = arrayptr_get_at_gint<Nat>(held, index)
+        in
+            @{found = true, value = bottom}
+        end else
+            @{found = false, value = 0}
 
-fn visual_bottom{b:bool}(state: !option_vt(VisualRows, b), index: Nat):<> WordRead =
+fn visual_bottom{b:bool}(state: !option_vt(VisualRows, b), index: Nat):<!ntm> WordRead =
     case+ state of
     | None_vt() => @{found = false, value = 0}
     | Some_vt(rows) => let
-            val+ @VisualRows(t, m, l, data, n, k, plans) = rows
-            val base = arith_mul(n, VISUAL_ROW_WORDS)
-            val r = bottom_at(data, base, index)
-            prval () = fold@(rows)
+            val+ VisualRows(t, m, l, data, n, k, plans) = rows
+            val+ ROW_COLUMN(_, _, bottoms) = data
         in
-            r
+            bottom_at(bottoms, index)
         end
 
 implement doc_visual_node_bottom(d, index) =

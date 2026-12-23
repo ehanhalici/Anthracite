@@ -143,6 +143,10 @@ datavtype WorkReport =
     | ReportRowsFull of ()
     (* a stored word that is no position: a negative value *)
     | ReportBrokenRow of (NegativeWord)
+    (* a row record of a worker with a word that is no value of its field: the record's first word *)
+    | ReportBrokenRecord of (Nat)
+    (* more lines settled than were pending: the count left *)
+    | ReportOverSettled of (NegativeWord)
     (* the reason and the line whose shaped rows, or whose row's paint, were refused *)
     | ReportShapedRefused of (string, Nat)
     (* a line the row tables do not hold, met while looking for a pending line *)
@@ -169,6 +173,14 @@ datavtype WorkReport =
     | ReportParseStartOutside of (Nat, Nat)
     (* an edit that would leave more lines than a line table holds *)
     | ReportLinesOutsideCapacity of ()
+    (* a line or node past the records a layout table holds: field *)
+    | ReportLayoutBeyond of (string)
+    (* a layout value past the bound of its place (event, reason, value); a document height past an int
+       (what the layout was made by, the height); changed rows past the last line (the first, the
+       line count) *)
+    | ReportLayoutValue of (string, string, llint)
+    | ReportLayoutBeyondInt of (string, llint)
+    | ReportLayoutDirtyPastEnd of (Nat, Nat)
     (* a value a document read back or was handed that is none of its field (reason, field, value) *)
     | ReportStoredValue of (string, string, [v:int | v >= ~SZ_MAX] int(v))
 

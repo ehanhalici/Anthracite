@@ -144,6 +144,10 @@ fn report_print(x: WorkReport):<1> void =
             "row table full or line outside the projection; the remaining lines have no rows",
             ""
         )
+    | ~ReportBrokenRecord(word) =>
+        println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
+    | ~ReportOverSettled(v) =>
+        println!("event=visual_rows_set_pending status=rejected reason=negative_count value=", v)
     | ~ReportBrokenRow(v) =>
         println!("event=visual_shaped status=rejected reason=broken_row value=", v)
     | ~ReportShapedRefused(reason, line) =>
@@ -181,6 +185,22 @@ fn report_print(x: WorkReport):<1> void =
         println!("event=parse status=failed reason=text_range from=", from, " text=", text)
     | ~ReportLinesOutsideCapacity() =>
         println!("event=lines_length status=failed reason=outside_capacity")
+    | ~ReportLayoutBeyond(field) =>
+        println!("event=layout_put status=rejected reason=beyond_buffer field=", field)
+    | ~ReportLayoutValue(event, reason, value) =>
+        println!("event=", event, " status=rejected reason=", reason, " value=", value)
+    | ~ReportLayoutBeyondInt(source, value) => println!(
+            "event=doc_layout status=rejected reason=beyond_int source=",
+            source,
+            " value=",
+            value
+        )
+    | ~ReportLayoutDirtyPastEnd(first, lines) => println!(
+            "event=doc_layout_update status=rejected reason=dirty_range_past_end first=",
+            first,
+            " lines=",
+            lines
+        )
     | ~ReportStoredValue(reason, field, v) => println!(
             "event=stored_value status=rejected reason=",
             reason,

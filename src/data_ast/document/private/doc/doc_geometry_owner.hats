@@ -44,7 +44,7 @@ end
 
 fun geometry_install{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    layout: Buf,
+    layout: Layout,
     visual: Option_vt(VisualRows),
     version: DocCounter
 ):<1> void = let
@@ -110,10 +110,7 @@ fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)):<1> MemByte
             mem_bytes_add(
                 mem_bytes_add(mem_bytes_of_size(buf_cap(t)), mem_bytes_of_size(buf_cap(m))),
                 mem_bytes_add(
-                    mem_bytes_add(
-                        mem_bytes_of_size(buf_cap(l)),
-                        mem_bytes_of_size(bufn_capacity(data))
-                    ),
+                    mem_bytes_add(row_lines_bytes(l), row_column_bytes(data)),
                     visual_plans_bytes(plans)
                 )
             )
@@ -123,7 +120,10 @@ implement doc_geometry_bytes(geometry) = let
     val+ DocGeometry(layout, visual, snapshot, count, version) = geometry
 in
     mem_bytes_add(
-        mem_bytes_add(mem_bytes_of_size(buf_cap(layout)), mem_bytes_of_size(arith_mul(count, 4))),
+        mem_bytes_add(
+            mem_bytes_of_size(layout_bytes(layout)),
+            mem_bytes_of_size(arith_mul(count, 4))
+        ),
         visual_geometry_bytes(visual)
     )
 end

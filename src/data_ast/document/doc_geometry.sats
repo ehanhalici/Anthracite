@@ -1,12 +1,13 @@
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/layout/layout.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "foundation/mem_bytes.sats"
 
 (* The snapshot holds the aux of each of k nodes. *)
 datavtype DocGeometry =
     {k:nat | k <= DOC_NODE_MAX}{l:addr} DocGeometry of (
-        Buf,
+        Layout,
         Option_vt(VisualRows),
         arrayptr(NodeAux, l, k),
         int(k),

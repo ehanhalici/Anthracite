@@ -375,7 +375,7 @@ implement doc_node_extent_at(d, i) =
     case+ d of
     | @DOC(s) => let
             prval () = nodes_bounds(s.nodes)
-            val h = layout_node_extent(s.lay, i, lines_count(s.lines))
+            val h = layout_record_extent(s.lay, lines_count(s.lines) + i)
         in
             fold@(d);
             h
@@ -385,7 +385,7 @@ implement doc_node_top_at(d, i) =
     case+ d of
     | @DOC(s) => let
             prval () = nodes_bounds(s.nodes)
-            val y = layout_node_top(s.lay, i, lines_count(s.lines))
+            val y = layout_record_top(s.lay, lines_count(s.lines) + i)
         in
             fold@(d);
             y
@@ -404,26 +404,30 @@ end
 
 implement doc_layout_store_node_extent(d, i, height) = let
     prval () = doc_bounds(d)
-    val line_count = d_nlines(d)
-    val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
+    val record = d_nlines(d) + i
 in
-    case+ d of
-    | @DOC(s) => let
-            val () = layout_node_store_extent(s.lay, i, height, line_count)
-        in
-            fold@(d)
-        end
+    if record < LAYOUT_RECORDS_LIMIT then (
+        case+ d of
+        | @DOC(s) => let
+                val () = layout_record_store_extent(s.lay, record, height)
+            in
+                fold@(d)
+            end
+    ) else
+        layout_beyond(d, "node_record")
 end
 
 implement doc_layout_store_node_top(d, i, y) = let
     prval () = doc_bounds(d)
-    val line_count = d_nlines(d)
-    val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
+    val record = d_nlines(d) + i
 in
-    case+ d of
-    | @DOC(s) => let
-            val () = layout_node_store_top(s.lay, i, y, line_count)
-        in
-            fold@(d)
-        end
+    if record < LAYOUT_RECORDS_LIMIT then (
+        case+ d of
+        | @DOC(s) => let
+                val () = layout_record_store_top(s.lay, record, y)
+            in
+                fold@(d)
+            end
+    ) else
+        layout_beyond(d, "node_record")
 end

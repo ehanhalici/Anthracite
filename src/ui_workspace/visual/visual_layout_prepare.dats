@@ -136,10 +136,12 @@ fn rebuilt{nD1,tD1:nat}(
     | ~Some_vt(previous) =>
         if carries(rows, previous, fill) then let
             val () = visual_wrap_carry(f, d, rows, previous)
+            val () = visual_rows_lend_index(previous, rows)
         in
             visual_rows_dispose(previous);
             true
         end else let
+            val () = visual_rows_lend_index(previous, rows)
             val () = visual_rows_dispose(previous)
         in
             visual_wrap_build(f, r, d, rows, fill);

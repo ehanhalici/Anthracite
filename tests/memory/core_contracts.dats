@@ -78,11 +78,10 @@ fn px_doc{v:nat | v <= 1000}(v: int(v)):<> DocPx = g1int2int_int_llint(v)
 
 fun fill_layout{n,i:nat | n + i <= RECORD_COUNT} .<n>. (
     remaining: int(n),
-    b: &Buf >> _,
+    b: &Layout >> _,
     i: int(i)
 ): void =
     if remaining > 0 then let
-        val () = buf_ensure(b, layout_line_need(i))
         val () = layout_line_store(b, i, px_doc(i * 3), px_doc(i + 1))
     in
         fill_layout(remaining - 1, b, i + 1)
@@ -91,19 +90,20 @@ fun fill_layout{n,i:nat | n + i <= RECORD_COUNT} .<n>. (
 
 fun check_layout{n,i:nat | n + i <= RECORD_COUNT} .<n>. (
     remaining: int(n),
-    b: &Buf >> _,
+    b: !Layout,
     i: int(i),
     acc: int
 ): int =
     if remaining > 0 then let
         val ok =
-            layout_line_top(b, i) = px_doc(i * 3) andalso layout_line_extent(b, i) = px_doc(i + 1)
+            layout_record_top(b, i) = px_doc(i * 3)
+                andalso layout_record_extent(b, i) = px_doc(i + 1)
     in
         check_layout(remaining - 1, b, i + 1, acc + check(ok))
     end else
         acc
 
-fun dirty_are(b: &Buf >> _, first: int, last: int): bool = let
+fun dirty_are(b: !Layout, first: int, last: int): bool = let
     val @(f, l) = layout_dirty_lines(b)
 in
     ieq(f, first) andalso ieq(l, last)
@@ -112,15 +112,14 @@ end
 (* A negative line, node, coordinate or version and a dirty range out of order are refused by the
    types of the records, so no probe can state them. *)
 fun test_layout_records(): int = let
-    var b: Buf = layout_open()
+    var b: Layout = layout_open()
     val () = fill_layout(RECORD_COUNT, b, 0)
-    val () = buf_ensure(b, layout_node_need(RECORD_COUNT, RECORD_COUNT))
-    val () = layout_node_store_top(b, RECORD_COUNT, 91LL, RECORD_COUNT)
-    val () = layout_node_store_extent(b, RECORD_COUNT, 23LL, RECORD_COUNT)
+    val () = layout_record_store_top(b, RECORD_COUNT + RECORD_COUNT, 91LL)
+    val () = layout_record_store_extent(b, RECORD_COUNT + RECORD_COUNT, 23LL)
     val errors = check_layout(RECORD_COUNT, b, 0, 0)
     val node =
-        layout_node_top(b, RECORD_COUNT, RECORD_COUNT) = 91LL
-            andalso layout_node_extent(b, RECORD_COUNT, RECORD_COUNT) = 23LL
+        layout_record_top(b, RECORD_COUNT + RECORD_COUNT) = 91LL
+            andalso layout_record_extent(b, RECORD_COUNT + RECORD_COUNT) = 23LL
     val clean = dirty_are(b, ~1, ~2)
     val () = layout_cache_keep(b, 7, 11, 91LL, On, 43)
     val cache =
@@ -134,9 +133,15 @@ fun test_layout_records(): int = let
     val dirty = dirty_are(b, 1, 4)
     val () = layout_cache_drop(b)
     val dropped = not(layout_cache_matches(b, 7, 11, On)) andalso layout_wrap(b) = 43
+    (* A record past the table is told once until a layout is kept again. *)
+    val told = layout_refuse(b)
+    val again = layout_refuse(b)
+    val () = layout_cache_keep(b, 8, 11, 91LL, On, 43)
+    val after = layout_refuse(b)
+    val once = told andalso not(again) andalso after
     val () = layout_dispose(b)
 in
-    (errors + (check(node andalso clean andalso cache andalso dirty andalso dropped)))
+    (errors + (check(node andalso clean andalso cache andalso dirty andalso dropped andalso once)))
 end
 
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)

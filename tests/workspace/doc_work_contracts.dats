@@ -85,6 +85,12 @@ fun reports_printed(): void = let
     val () = doc_report(d, ReportParseTextRange())
     val () = doc_report(d, ReportParseStartOutside(9, 4))
     val () = doc_report(d, ReportLinesOutsideCapacity())
+    val () = doc_report(d, ReportLayoutBeyond("line_index"))
+    val () = doc_report(d, ReportLayoutValue("layout_line_y", "beyond_doc_px", 5LL))
+    val () = doc_report(d, ReportLayoutBeyondInt("build", 2147483648LL))
+    val () = doc_report(d, ReportLayoutDirtyPastEnd(8, 3))
+    val () = doc_report(d, ReportBrokenRecord(20))
+    val () = doc_report(d, ReportOverSettled(~2))
     val () = doc_report(d, ReportStoredValue("negative", "line_start", ~3))
 in
     pending_work_publish(doc_free(d))

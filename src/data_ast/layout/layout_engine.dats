@@ -50,8 +50,13 @@ stadef WIDGET_MAX = PX_SUM_MAX + 12
 
 macdef WIDGET_MAX_VALUE = 134217740
 
-fn rejected_value(event: string, reason: string, value: llint):<1> void =
-    println!("event=", event, " status=rejected reason=", reason, " value=", value)
+(* A value of the layout past the bound its place in it has: reported on the document. *)
+fn rejected_value{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    event: string,
+    reason: string,
+    value: llint
+):<!ntm,!wrt> void = doc_report(d, ReportLayoutValue(event, reason, value))
 
 implement doc_math_block_height(lh) = arith_add(lh, MATH_BLOCK_PADDING_PIXELS)
 
@@ -212,7 +217,7 @@ in
     if h <= llint_of_int(WIDGET_MAX_VALUE) then
         int_of_llint(h)
     else let
-        val () = rejected_value("layout_widget_height", "over_block_limit", h)
+        val () = rejected_value(d, "layout_widget_height", "over_block_limit", h)
     in
         0
     end
@@ -326,28 +331,34 @@ in
     llint_mul(llint_of_int(rows), llint_of_int(x))
 end
 
-(* The row height of a heading line: lh scaled by n / d (n <= 2d), at least lh. The quotient is at
-   most 2 * lh; one above it is rejected visibly and the row keeps lh. *)
+(* h scaled by n / d is at most 2 * h when n <= 2 * d. *)
+prfn scaled_at_most_twice{h:nat}{n,dd:pos | n <= 2 * dd}(): [ndiv(h * n,dd) <= 2 * h] void = let
+    prval pn = mul_make{h,n}()
+    prval () = mul_nat_nat_nat(pn)
+    prval [e:int] pe = mul_istot{h,2 * dd - n}()
+    prval () = mul_nat_nat_nat(pe)
+    prval pall = mul_distribute(pn, pe)
+    prval [m:int] pm = mul_istot{h,dd}()
+    prval () = mul_isfun(pall, mul_distribute(pm, pm))
+    prval () = quotient_lt{h * n}{dd}(mul_distribute2(mul_distribute2(pm, pm), mul_make{1,dd}()))
+in
+end
+
+(* The row height of a heading line: lh scaled by n / d (n <= 2d), at least lh and at most
+   2 * lh. *)
 fn heading_row_px{h:nat | h <= PX_SUM_MAX}{n,dd:pos | n <= 2 * dd; dd <= 20}(
     lh: int(h),
     snum: int(n),
     sden: int(dd)
-):<1> [x:nat | h <= x; x <= 2 * h] int(x) = let
+):<> [x:nat | h <= x; x <= 2 * h] int(x) = let
     prval pf = mul_make{h,n}()
     prval () = arith_mul_nat_bound{PX_SUM_MAX,40}(pf)
     prval pdm = divmod_istot{h * n,dd}()
     prval () = divmod_mul_elim(pdm)
+    prval () = scaled_at_most_twice{h}{n,dd}()
     val q = llint_ndiv(llint_mul(llint_of_int(lh), llint_of_int(snum)), llint_of_int(sden))
 in
-    if q <= llint_of_int(arith_add(lh, lh)) then let
-        val v = int_of_llint(q)
-    in
-        if v > lh then v else lh
-    end else let
-        val () = rejected_value("layout_heading_row", "over_twice_line_height", q)
-    in
-        lh
-    end
+    max(int_of_llint(q), lh)
 end
 
 (* The step of a line shown rendered: 0 when its markup hides it, else its rows with the tallest
@@ -542,13 +553,13 @@ fn stamp_height{n,t:nat}{i:nat | i < n}(
         )
     in
         if height < llint_of_int(0) then let
-            val () = rejected_value("layout_node_height", "negative_height", height)
+            val () = rejected_value(d, "layout_node_height", "negative_height", height)
         in
             doc_layout_store_node_extent(d, i, llint_of_int(0))
         end else if height <= docpx_max() then
             doc_layout_store_node_extent(d, i, height)
         else let
-            val () = rejected_value("layout_node_height", "beyond_doc_px", height)
+            val () = rejected_value(d, "layout_node_height", "beyond_doc_px", height)
         in
             doc_layout_store_node_extent(d, i, llint_of_int(0))
         end
@@ -583,7 +594,7 @@ in
         if y <= docpx_max() then
             y
         else let
-            val () = rejected_value("layout_node_y", "beyond_doc_px", y)
+            val () = rejected_value(d, "layout_node_y", "beyond_doc_px", y)
         in
             ly
         end
@@ -801,7 +812,7 @@ in
                 in
                     reflow(nlines, stop, d, arith_add(line, 1), en, llint_add(y, step))
                 end else let
-                    val () = rejected_value("layout_line_step", "beyond_line_bound", step)
+                    val () = rejected_value(d, "layout_line_step", "beyond_line_bound", step)
                 in
                     reflow_rejected()
                 end
@@ -810,7 +821,7 @@ in
             in
                 reflow(nlines, stop, d, arith_add(line, 1), b, llint_add(y, step))
             end else let
-                val () = rejected_value("layout_line_step", "beyond_line_bound", step)
+                val () = rejected_value(d, "layout_line_step", "beyond_line_bound", step)
             in
                 reflow_rejected()
             end
@@ -846,12 +857,12 @@ in
         if y <= bound then
             reflow(nlines, stop, d, a, b, y)
         else let
-            val () = rejected_value("layout_line_y", "beyond_walk_bound", y)
+            val () = rejected_value(d, "layout_line_y", "beyond_walk_bound", y)
         in
             reflow_rejected()
         end
     end else let
-        val () = rejected_value("layout_line_start", "beyond_text", llint_of_int(b))
+        val () = rejected_value(d, "layout_line_start", "beyond_text", llint_of_int(b))
     in
         reflow_rejected()
     end
@@ -1034,18 +1045,13 @@ fn layout_work_count(f: !Font, work: LayoutWork):<!wrt> void =
 
 (* The int faces: a document coordinate past an int is rejected visibly (the document then has no
    height) rather than narrowed silently. *)
-fn layout_height(laid: LaidOut):<1> [n:nat] int(n) = let
+fn layout_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), laid: LaidOut):<!ntm,!wrt> [n:nat] int(n) = let
     val h = laid.height
 in
     if h <= llint_of_int(LAYOUT_INT_MAX) then
         int_of_llint(h)
     else let
-        val () = println!(
-            "event=doc_layout status=rejected reason=beyond_int source=",
-            laid.source,
-            " value=",
-            h
-        )
+        val () = doc_report(d, ReportLayoutBeyondInt(laid.source, h))
     in
         0
     end
@@ -1121,12 +1127,7 @@ in
             )
         else let
             (* A dirty range starting past the last line cannot be re-laid out in place. *)
-            val () = println!(
-                "event=doc_layout_update status=rejected reason=dirty_range_past_end first=",
-                first,
-                " lines=",
-                nlines
-            )
+            val () = doc_report(d, ReportLayoutDirtyPastEnd(first, nlines))
         in
             layout_rebuild(d, lh, read, colw, version, key, wrap)
         end
@@ -1164,7 +1165,7 @@ fn height_before{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine):<1> Reflowed =
         if y <= docpx_max() then
             y
         else let
-            val () = rejected_value("layout_line_y", "beyond_doc_px", y)
+            val () = rejected_value(d, "layout_line_y", "beyond_doc_px", y)
         in
             reflow_rejected()
         end
@@ -1276,9 +1277,10 @@ end
 implement doc_layout_mode(f, d, line_height, read, colw) = let
     val laid = layout_laid(d, line_height, read, colw)
     val () = layout_work_count(f, laid.work)
+    val height = layout_height(d, laid)
     val () = font_work_add(f, doc_work_take(d))
 in
-    layout_height(laid)
+    height
 end
 
 implement doc_layout_clocked(f, d, line_height, read, colw) = let
@@ -1297,4 +1299,8 @@ in
     laid.height
 end
 
-implement doc_layout(d, line_height) = layout_height(layout_laid(d, line_height, Off, 800))
+implement doc_layout(d, line_height) = let
+    val laid = layout_laid(d, line_height, Off, 800)
+in
+    layout_height(d, laid)
+end
