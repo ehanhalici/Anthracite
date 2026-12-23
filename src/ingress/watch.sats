@@ -30,11 +30,13 @@ datavtype WatchTable(c:int) =
         int(c)
     )
 
-(* WatchTableFull: no directory more is watched; told once. *)
+(* WatchTableFull: no directory more is watched; told once. WatchKernelFull: the kernel gives no
+   watch more (fs.inotify.max_user_watches); told once too. *)
 datatype WatchCover =
     | WatchAll
     | WatchMissedSome
     | WatchTableFull
+    | WatchKernelFull
 
 datavtype Watcher =
     {c:nat | c <= WATCH_LIMIT} WatcherOf of (FdRead, WatchTable(c), Buf, WatchCover)
@@ -56,7 +58,7 @@ fun watcher_idle(): Watcher
 fun ingress_watch_open(pf: !Ingress | ): Watcher
 fun ingress_watch_close(w: Watcher): void
 fun ingress_watch_fd(w: !Watcher): FdRead
-(* Watches the tree at root instead of what was watched. *)
+(* Watches the tree at root instead of what was watched; without a descriptor there is nothing to do. *)
 fun ingress_watch_tree(pf: !Ingress | w: !Watcher >> _, root: !Buf): void
 fun ingress_watch_poll(pf: !Ingress | w: !Watcher >> _): WatchRead
 (* true when a poll tells of every change: inotify is there, a tree is watched and nothing

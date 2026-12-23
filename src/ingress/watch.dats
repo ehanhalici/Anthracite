@@ -167,6 +167,7 @@ fun cover_missed(cover: WatchCover): WatchCover =
     | WatchAll() => WatchMissedSome()
     | WatchMissedSome() => WatchMissedSome()
     | WatchTableFull() => WatchTableFull()
+    | WatchKernelFull() => WatchKernelFull()
 
 (* Something escapes this watcher from now on. *)
 fun watch_missed(w: !Watcher >> _): void = let
@@ -193,7 +194,22 @@ in
     case+ before of
     | WatchAll() => ingress_reject("watch", IngressTooLarge(), "watch_incomplete")
     | WatchMissedSome() => ingress_reject("watch", IngressTooLarge(), "watch_incomplete")
+    | WatchKernelFull() => ingress_reject("watch", IngressTooLarge(), "watch_incomplete")
     | WatchTableFull() => ()
+end
+
+(* The kernel gives no watch more: logged when it is met first. *)
+fun watch_kernel_full(w: !Watcher >> _): void = let
+    val+ @WatcherOf(_, _, _, missed) = w
+    val before = missed
+    val () = missed := WatchKernelFull()
+    prval () = fold@(w)
+in
+    case+ before of
+    | WatchAll() => println!("event=watch status=incomplete reason=kernel_limit")
+    | WatchMissedSome() => println!("event=watch status=incomplete reason=kernel_limit")
+    | WatchTableFull() => println!("event=watch status=incomplete reason=kernel_limit")
+    | WatchKernelFull() => ()
 end
 
 (* The entry of wd (a new one when the table has none) records dir as its path. *)
@@ -239,40 +255,65 @@ in
         @(table, WatchNotTaken())
 end
 
-(* The same for a watcher that may have no descriptor and a table that may be full. *)
+(* The same for a table that may be full. *)
 fun try_watch{c:nat | c <= WATCH_LIMIT}(
-    fd: FdRead,
+    fd: Fd,
     table: WatchTable(c),
     paths: &Buf >> _,
     dir: !Buf
 ): [d:nat | d <= WATCH_LIMIT] @(WatchTable(d), WatchAdded) =
-    if fd < 0 then
-        @(table, WatchNotTaken())
-    else if table_count(table) < WATCH_LIMIT then
+    if table_count(table) < WATCH_LIMIT then
         add_watch(fd, table, paths, dir)
     else
         @(table, WatchNoRoom())
 
-(* Whether the directories after this one may be watched too. *)
+(* What the walk watches after a directory: what is below it and the others, only the others, or
+   nothing more. *)
 datatype WatchNext =
     | WatchOn
+    | WatchPast
     | WatchStop
 
+(* This directory (a terminated path) is not watched. *)
+fun watch_failed(w: !Watcher >> _, dir: !Buf): void = let
+    val () = watch_missed(w)
+in
+    println!("event=watch status=failed path=", buf_cstr(dir))
+end
+
+(* The kernel refused to watch dir. A watch needs the right to read the directory, as opening it does:
+   one that opens is there and may be read, so what it lacks is a free watch, as the directories after
+   it do. One that does not open is left out alone, with what is below it. *)
+fun watch_refused(pf: !Ingress | w: !Watcher >> _, dir: !Buf): WatchNext =
+    case+ ingress_dir_open(pf | buf_cstr(dir)) of
+    | ~IngressDirOpened(d) => let
+            val () = ingress_dir_close(pf | d)
+            val () = watch_kernel_full(w)
+        in
+            WatchStop()
+        end
+    | ~IngressDirAbsent() => let
+            val () = watch_failed(w, dir)
+        in
+            WatchPast()
+        end
+    | ~IngressDirRefused(e) => let
+            val () = watch_failed(w, dir)
+            val () = watch_cut(w, e)
+        in
+            WatchPast()
+        end
+
 (* Watches the directory dir (a terminated path); a wd already known gets its new path. *)
-fun watch_one(w: !Watcher >> _, dir: !Buf): WatchNext = let
-    val+ @WatcherOf(fd, table, paths, _) = w
+fun watch_one(pf: !Ingress | w: !Watcher >> _, fd: Fd, dir: !Buf): WatchNext = let
+    val+ @WatcherOf(_, table, paths, _) = w
     val @(noted, added) = try_watch(fd, table, paths, dir)
     val () = table := noted
     prval () = fold@(w)
 in
     case+ added of
     | WatchTaken() => WatchOn()
-    | WatchNotTaken() => let
-            val () = watch_missed(w)
-            val () = println!("event=watch status=failed path=", buf_cstr(dir))
-        in
-            WatchOn()
-        end
+    | WatchNotTaken() => watch_refused(pf | w, dir)
     | WatchNoRoom() => let
             val () = watch_full(w)
         in
@@ -386,6 +427,7 @@ fun subdirs_after{n:nat}(
 fun walk_tree{b,n:nat} .<b>. (
     pf: !Ingress | budget: Budget(b),
     w: !Watcher >> _,
+    fd: Fd,
     stack: Pending(n)
 ): void =
     case+ stack of
@@ -399,11 +441,16 @@ fun walk_tree{b,n:nat} .<b>. (
                     pending_free(rest)
                 end
             | BudgetLeft() =>
-                case+ watch_one(w, dir) of
+                case+ watch_one(pf | w, fd, dir) of
                 | WatchOn() => let
                         val more = subdirs_after(pf | w, dir, rest)
                     in
-                        walk_tree(pf | budget_spend(budget), w, more)
+                        walk_tree(pf | budget_spend(budget), w, fd, more)
+                    end
+                | WatchPast() => let
+                        val () = buf_free(dir)
+                    in
+                        walk_tree(pf | budget_spend(budget), w, fd, rest)
                     end
                 | WatchStop() => let
                         val () = buf_free(dir)
@@ -412,8 +459,13 @@ fun walk_tree{b,n:nat} .<b>. (
                     end
         )
 
-fun watch_below(pf: !Ingress | w: !Watcher >> _, dir: !Buf): void =
-    walk_tree(pf | budget_make(TREE_WALK_BUDGET), w, PendingCons(need_path_of(dir), PendingNil()))
+fun watch_below(pf: !Ingress | w: !Watcher >> _, fd: Fd, dir: !Buf): void =
+    walk_tree(
+        pf | budget_make(TREE_WALK_BUDGET),
+        w,
+        fd,
+        PendingCons(need_path_of(dir), PendingNil())
+    )
 
 implement ingress_watch_open(pf | ) = let
     val fd = inotify_open()
@@ -449,6 +501,7 @@ in
     | WatchAll() => fd >= 0 andalso table_count(table) > 0
     | WatchMissedSome() => false
     | WatchTableFull() => false
+    | WatchKernelFull() => false
 end
 
 (* The watches are removed one by one: the descriptor stays, as the event loop sleeps on
@@ -493,14 +546,9 @@ in
     clean
 end
 
-implement ingress_watch_tree(pf | w, root) = let
-    val+ @WatcherOf(fd, table, paths, missed) = w
-    (* a watcher without a descriptor never watched a directory *)
-    val () =
-        if fd >= 0 then
-            drop_watches(table_count(table), fd, table, 0)
-        else
-            ()
+fun watch_instead(pf: !Ingress | w: !Watcher >> _, fd: Fd, root: !Buf): void = let
+    val+ @WatcherOf(_, table, paths, missed) = w
+    val () = drop_watches(table_count(table), fd, table, 0)
     val () = table := table_clear(table)
     val () = buf_clear(paths)
     val () = missed := WatchAll()
@@ -508,11 +556,21 @@ implement ingress_watch_tree(pf | w, root) = let
     var clean: Buf = without_slash(root)
     val () =
         if buf_len(clean) > 0 then
-            watch_below(pf | w, clean)
+            watch_below(pf | w, fd, clean)
         else
             ()
 in
     buf_free(clean)
+end
+
+(* A watcher without a descriptor watches nothing and never did; ingress_watch_open told it. *)
+implement ingress_watch_tree(pf | w, root) = let
+    val fd = ingress_watch_fd(w)
+in
+    if fd >= 0 then
+        watch_instead(pf | w, fd, root)
+    else
+        ()
 end
 
 (* ---- Decoding ------------------------------------------------------------------- *)
@@ -606,6 +664,7 @@ end
    the changed path, or None for a record that names none of the user's. *)
 fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
     pf: !Ingress | w: !Watcher >> _,
+    fd: Fd,
     mask: EventMask,
     dir: !Buf,
     b: !BufN(m),
@@ -617,7 +676,7 @@ fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
     val appeared = has_bit(mask, IN_CREATE_BIT) orelse has_bit(mask, IN_MOVED_TO_BIT)
     val () =
         if not(hidden) andalso appeared andalso has_bit(mask, IN_ISDIR_BIT) then
-            watch_below(pf | w, path)
+            watch_below(pf | w, fd, path)
         else
             ()
 in
@@ -632,6 +691,7 @@ end
 (* One record: u bytes of it lie in the read, from s. *)
 fun record_path{m:nat | m <= SZ_MAX}{s,u:nat | s + u <= m}(
     pf: !Ingress | w: !Watcher >> _,
+    fd: Fd,
     wd: WatchId,
     mask: EventMask,
     b: !BufN(m),
@@ -646,7 +706,7 @@ fun record_path{m:nat | m <= SZ_MAX}{s,u:nat | s + u <= m}(
         case+ dir_of_watch(w, wd) of
         | ~None_vt() => None_vt()
         | ~Some_vt(dir) => let
-                val p = named_path(pf | w, mask, dir, b, s, name_length(b, s, u, 0))
+                val p = named_path(pf | w, fd, mask, dir, b, s, name_length(b, s, u, 0))
                 val () = buf_free(dir)
             in
                 p
@@ -666,6 +726,7 @@ fun word_at{m:nat | m <= SZ_MAX}{o:nat | o + 4 <= m}(
 fun records{m,e,k,n,o:nat | e <= m; m <= SZ_MAX; o <= e; n + k <= CHANGES_MAX} .<k>. (
     pf: !Ingress | left: int(k),
     w: !Watcher >> _,
+    fd: Fd,
     b: !BufN(m),
     stop: int(e),
     off: int(o),
@@ -693,15 +754,15 @@ fun records{m,e,k,n,o:nat | e <= m; m <= SZ_MAX; o <= e; n + k <= CHANGES_MAX} .
         val room = stop - start
         val used = (if len <= room then len else room): [u:nat | u <= e - (o + 16)] int(u)
     in
-        case+ record_path(pf | w, wd, mask, b, start, used) of
+        case+ record_path(pf | w, fd, wd, mask, b, start, used) of
         | ~None_vt() =>
             if len <= room then
-                records(pf | left - 1, w, b, stop, start + len, xs, n, lost)
+                records(pf | left - 1, w, fd, b, stop, start + len, xs, n, lost)
             else
                 @(xs, n)
         | ~Some_vt(p) =>
             if len <= room then
-                records(pf | left - 1, w, b, stop, start + len, ChangesCons(p, xs), n + 1, lost)
+                records(pf | left - 1, w, fd, b, stop, start + len, ChangesCons(p, xs), n + 1, lost)
             else
                 @(ChangesCons(p, xs), n + 1)
     end
@@ -709,6 +770,7 @@ fun records{m,e,k,n,o:nat | e <= m; m <= SZ_MAX; o <= e; n + k <= CHANGES_MAX} .
 (* The records of the bytes one read left in b. *)
 fun read_records{n:nat | n + RECORDS_PER_READ <= CHANGES_MAX}(
     pf: !Ingress | w: !Watcher >> _,
+    fd: Fd,
     b: &Buf >> _,
     xs: Changes(n),
     n: int(n),
@@ -716,7 +778,7 @@ fun read_records{n:nat | n + RECORDS_PER_READ <= CHANGES_MAX}(
 ): [r:nat | r <= n + RECORDS_PER_READ] @(Changes(r), int(r)) = let
     val () = buf_index_var(b)
     val stop = bufn_len(b)
-    val r = records(pf | RECORDS_PER_READ, w, b, stop, 0, xs, n, lost)
+    val r = records(pf | RECORDS_PER_READ, w, fd, b, stop, 0, xs, n, lost)
     val () = buf_unindex_var(b)
 in
     r
@@ -744,7 +806,7 @@ fun poll_reads{k,n:nat | n + RECORDS_PER_READ * k <= CHANGES_MAX} .<k>. (
             @(xs, n)
         else let
             val () = buf_extend(b, got)
-            val @(ys, m) = read_records(pf | w, b, xs, n, lost)
+            val @(ys, m) = read_records(pf | w, fd, b, xs, n, lost)
         in
             poll_reads(pf | left - 1, w, fd, b, ys, m, lost)
         end

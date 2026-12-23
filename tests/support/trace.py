@@ -1,0 +1,80 @@
+"""A child process stopped at its system calls (ptrace, x86-64 Linux).
+
+The command starts traced (start); follow then runs it to its end and shows every entry to a system call
+and every return from it to a visitor, which may change the registers: another call number, another
+answer. Only the first thread of the child is traced.
+"""
+import ctypes
+import os
+import platform
+import signal
+import subprocess
+from pathlib import Path
+
+# sys/ptrace.h and the x86-64 struct user_regs_struct (27 words).
+TRACEME, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 0, 12, 13, 24, 0x4200
+TRACESYSGOOD, EXITKILL = 0x1, 0x100000
+Registers = ctypes.c_ulonglong * 27
+RAX, RSI, RDI, ORIG_RAX = 10, 13, 14, 15
+WORD = 1 << 64
+# System call numbers (asm/unistd_64.h).
+NANOSLEEP, FLOCK, GETDENTS64, CLOCK_NANOSLEEP = 35, 73, 217, 230
+INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1 = 254, 257, 294
+
+LIBC = ctypes.CDLL(None, use_errno=True)
+LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
+LIBC.ptrace.restype = ctypes.c_long
+
+
+def is_supported():
+    return platform.system() == "Linux" and platform.machine() == "x86_64"
+
+
+def ptrace(request, pid, data=None):
+    if LIBC.ptrace(request, pid, None, data) == -1:
+        raise OSError(ctypes.get_errno(), f"ptrace request {request}")
+
+
+def path_argument(pid, address):
+    """The C string at address in the memory of pid."""
+    with open(f"/proc/{pid}/mem", "rb", 0) as memory:
+        memory.seek(address)
+        return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
+
+
+def start(command, **options):
+    """The command as a process stopped before its first instruction; follow lets it go."""
+    return subprocess.Popen(command, preexec_fn=lambda: ptrace(TRACEME, 0), **options)
+
+
+def skip_call(regs):
+    """At its entry: the call is not made; what it answers is set at its return (answer_error)."""
+    regs[ORIG_RAX] = WORD - 1
+
+
+def answer_error(regs, number):
+    regs[RAX] = WORD - number
+
+
+def follow(process, visit):
+    """Runs a process of start to its end and returns its exit code. visit(regs, entering) is called
+    at every system call twice and says whether it changed the registers."""
+    pid = process.pid
+    regs = Registers()
+    entering, passed = False, 0
+    os.waitpid(pid, 0)
+    ptrace(SETOPTIONS, pid, TRACESYSGOOD | EXITKILL)
+    while True:
+        ptrace(SYSCALL, pid, passed)
+        _, status = os.waitpid(pid, 0)
+        if not os.WIFSTOPPED(status):
+            process.returncode = os.waitstatus_to_exitcode(status)
+            return process.returncode
+        stop = os.WSTOPSIG(status)
+        passed = 0 if stop == signal.SIGTRAP | 0x80 else stop
+        if passed:
+            continue
+        entering = not entering
+        ptrace(GETREGS, pid, ctypes.byref(regs))
+        if visit(regs, entering):
+            ptrace(SETREGS, pid, ctypes.byref(regs))

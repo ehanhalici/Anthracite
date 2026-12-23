@@ -8,16 +8,16 @@ many long names fails with a part of them read. Every case works under one mkdte
 failure and without.
 usage: verify_dir_fault.py <dir_fault_contracts> <copy_tree_contracts> <remove_tree_contracts>
 """
-import ctypes
 import errno
 import os
-import platform
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+import trace  # tests/support/trace.py
 
 FAULTY = "arızalı"
 # More long names than one getdents64 call gives.
@@ -30,106 +30,107 @@ WATCH_LIMIT = 20000
 ENTRIES_MAX = 1000000
 READER, COPIER, REMOVER = range(3)
 
-# sys/ptrace.h and the x86-64 struct user_regs_struct (27 words).
-TRACEME, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 0, 12, 13, 24, 0x4200
-TRACESYSGOOD, EXITKILL = 0x1, 0x100000
-Registers = ctypes.c_ulonglong * 27
-RAX, RSI, RDI, ORIG_RAX = 10, 13, 14, 15
-GETDENTS64, OPENAT = 217, 257
 # What opening a directory that is there may answer: no right to it, a broken disk, no descriptor.
 REFUSALS = (errno.EACCES, errno.EIO, errno.EMFILE)
-LIBC = ctypes.CDLL(None, use_errno=True)
-LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
-LIBC.ptrace.restype = ctypes.c_long
 
 
-def ptrace(request, pid, data=None):
-    if LIBC.ptrace(request, pid, None, data) == -1:
-        raise OSError(ctypes.get_errno(), f"ptrace request {request}")
-
-
-def path_argument(pid, address):
-    """The C string at address in the memory of pid."""
-    with open(f"/proc/{pid}/mem", "rb", 0) as memory:
-        memory.seek(address)
-        return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
-
-
-def fail_calls(pid, under, answered, refusal, listed, switch):
-    """Runs the stopped process pid to its end and returns its exit code and the number of calls
-    failed. A FAULTY directory in or below under does not open (refusal: the errno), or, when
-    refusal is None, answers its first listing calls (answered of them), or, when listed is given,
+def failing(pid, under, answered, refusal, listed, switch):
+    """A visitor (trace.follow) of the process pid that fails its calls, and the function that tells
+    how many it failed. A FAULTY directory in or below under does not open (refusal: the errno), or,
+    when refusal is None, answers its first listing calls (answered of them), or, when listed is given,
     tells its entries that many times: they fit one call, and the call that would tell the end
     answers the length of that one again, whose entries still stand in the reader's buffer. With a
     switch (a path) this is so only while the switch is there."""
-    calls, failed, inside, passed = {}, 0, False, 0
+    calls = {}
+    failed = length = 0
     refused = False
-    regs = Registers()
-    os.waitpid(pid, 0)
-    ptrace(SETOPTIONS, pid, TRACESYSGOOD | EXITKILL)
-    while True:
-        ptrace(SYSCALL, pid, passed)
-        _, status = os.waitpid(pid, 0)
-        if not os.WIFSTOPPED(status):
-            return os.waitstatus_to_exitcode(status), failed
-        stop = os.WSTOPSIG(status)
-        passed = 0 if stop == signal.SIGTRAP | 0x80 else stop
-        if passed:
-            continue
-        inside = not inside
-        ptrace(GETREGS, pid, ctypes.byref(regs))
+
+    def is_refused(regs, entering):
+        nonlocal refused, failed
+        if entering and regs[trace.ORIG_RAX] == trace.OPENAT:
+            path = trace.path_argument(pid, regs[trace.RSI])
+            refused = path.name == FAULTY and path.is_relative_to(under)
+            if refused:
+                trace.skip_call(regs)
+            return refused
+        if entering or not refused:
+            return False
+        trace.answer_error(regs, refusal)
+        refused = False
+        failed += 1
+        return True
+
+    def visit(regs, entering):
+        nonlocal failed, length
         if switch is not None and not refused and not switch.exists():
-            continue
+            return False
         if refusal is not None:
-            if inside and regs[ORIG_RAX] == OPENAT:
-                path = path_argument(pid, regs[RSI])
-                refused = path.name == FAULTY and path.is_relative_to(under)
-                if refused:
-                    regs[ORIG_RAX] = (1 << 64) - 1
-                    ptrace(SETREGS, pid, ctypes.byref(regs))
-            elif not inside and refused:
-                regs[RAX] = (1 << 64) - refusal
-                ptrace(SETREGS, pid, ctypes.byref(regs))
-                refused = False
-                failed += 1
-            continue
-        if inside or regs[ORIG_RAX] != GETDENTS64:
-            continue
-        path = Path(os.readlink(f"/proc/{pid}/fd/{regs[RDI]}"))
+            return is_refused(regs, entering)
+        if entering or regs[trace.ORIG_RAX] != trace.GETDENTS64:
+            return False
+        path = Path(os.readlink(f"/proc/{pid}/fd/{regs[trace.RDI]}"))
         if path.name != FAULTY or not path.is_relative_to(under):
-            continue
+            return False
         calls[path] = calls.get(path, 0) + 1
         if listed is not None:
             if calls[path] == 1:
-                length = regs[RAX]
-            elif calls[path] <= listed:
-                assert regs[RAX] == 0, "the entries do not fit one call"
-                regs[RAX] = length
-                ptrace(SETREGS, pid, ctypes.byref(regs))
-                failed += 1
-            continue
-        if calls[path] > answered:
-            regs[RAX] = (1 << 64) - errno.EIO
-            ptrace(SETREGS, pid, ctypes.byref(regs))
-            failed += 1
+                length = regs[trace.RAX]
+                return False
+            if calls[path] > listed:
+                return False
+            assert regs[trace.RAX] == 0, "the entries do not fit one call"
+            regs[trace.RAX] = length
+        elif calls[path] > answered:
+            trace.answer_error(regs, errno.EIO)
+        else:
+            return False
+        failed += 1
+        return True
+
+    return visit, lambda: failed
 
 
-def run(exes, which, args, answered=None, refusal=None, listed=None, switch=None):
+def denying(number, error, granted):
+    """A visitor that makes the system call number answer error from call granted + 1 on, and the
+    function that tells how many calls it failed."""
+    asked, denied = 0, False
+
+    def visit(regs, entering):
+        nonlocal asked, denied
+        if entering and regs[trace.ORIG_RAX] == number:
+            asked += 1
+            denied = asked > granted
+            if denied:
+                trace.skip_call(regs)
+            return denied
+        if entering or not denied:
+            return False
+        trace.answer_error(regs, error)
+        denied = False
+        return True
+
+    return visit, lambda: max(0, asked - granted)
+
+
+def run(exes, which, args, answered=None, refusal=None, listed=None, switch=None, denied=None):
     """The lines a runner prints, its Buf balance checked. answered: how many calls a FAULTY
     directory answers before it fails; refusal: the errno opening it answers; listed: how many
     times it tells its entries (all None: it never fails). It fails only in or below the first path
     of args: a copy's source, not what the copy makes. switch: a path that must be there for it to
-    fail."""
+    fail. denied: the arguments of denying instead, for a call that must fail once: whoever met it
+    does not try again."""
     command = [exes[which], *map(str, args)]
     with tempfile.TemporaryFile("w+") as out:
-        if answered is None and refusal is None and listed is None:
+        if answered is None and refusal is None and listed is None and denied is None:
             code = subprocess.run(command, stdout=out, timeout=30).returncode
         else:
             under = next(a for a in args if isinstance(a, Path))
-            traced = subprocess.Popen(command, stdout=out, preexec_fn=lambda: ptrace(TRACEME, 0))
-            code, failed = fail_calls(traced.pid, under, answered, refusal, listed, switch)
-            traced.returncode = code
-            assert failed > 0, f"no call failed: {command}"
+            traced = trace.start(command, stdout=out)
+            visit, failures = (denying(*denied) if denied is not None
+                               else failing(traced.pid, under, answered, refusal, listed, switch))
+            code = trace.follow(traced, visit)
+            assert failures() > 0, f"no call failed: {command}"
+            assert denied is None or failures() == 1, f"{failures()} calls failed: {command}"
         out.seek(0)
         text = out.read()
     assert code == 0, f"exit {code}: {text}"
@@ -244,6 +245,22 @@ def watcher_limit_is_told(exes, root):
     for i in range(20):
         (many / f"fazla{i}" / "alt").mkdir(parents=True)
     expect(run(exes, READER, ["watch", tree, ""]), cut)
+
+
+def watcher_without_the_kernel_is_told_once(exes, root):
+    """Without inotify nothing is walked, and the line of the missing descriptor is the only one. Once the
+    kernel gives no watch more (fs.inotify.max_user_watches) the walk ends, told once however many
+    directories are left."""
+    tree = root / "izlenen"
+    for i in range(20):
+        (tree / f"{i}" / "alt").mkdir(parents=True)
+    expect(run(exes, READER, ["watch", tree, ""]), ["complete=true"])
+    expect(run(exes, READER, ["watch", tree, ""], denied=(trace.INOTIFY_INIT1, errno.EMFILE, 0)),
+           ["event=watch status=unavailable reason=inotify_init", "complete=false"])
+    for granted in (0, 1, 7):
+        expect(run(exes, READER, ["watch", tree, ""],
+                   denied=(trace.INOTIFY_ADD_WATCH, errno.ENOSPC, granted)),
+               ["event=watch status=incomplete reason=kernel_limit", "complete=false"])
 
 
 def long_listing_is_told(exes, root):
@@ -412,7 +429,7 @@ def main():
     if len(sys.argv) != 4:
         print("usage: verify_dir_fault.py <reader> <copier> <remover>", file=sys.stderr)
         return 2
-    if platform.machine() != "x86_64":
+    if not trace.is_supported():
         print("SKIP the registers of the traced process are those of x86-64")
         return 77
     root = Path(tempfile.mkdtemp(prefix="anthracite-dir-fault-")).resolve()
@@ -422,7 +439,7 @@ def main():
                      link_search_is_told, watcher_is_not_complete, refused_is_not_missing,
                      refused_is_not_searched, frames_log_a_cut_once, refused_is_not_watched,
                      refused_copy_and_removal_tell, catalog_is_cut, watcher_limit_is_told,
-                     long_listing_is_told, many_subdirs_are_searched, deep_search_is_told):
+                     watcher_without_the_kernel_is_told_once, long_listing_is_told, many_subdirs_are_searched, deep_search_is_told):
             place = root / case.__name__
             place.mkdir()
             try:
