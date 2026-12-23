@@ -217,6 +217,29 @@ in
         ()
 end
 
+(* Of the first left tabs those of the deleted target go, unsaved, the last first: the places of the
+   tabs still to be looked at do not change. *)
+fun tabs_deleted{n:nat} .<n>. (
+    s: &App_record >> _,
+    ts: Tabs,
+    left: int(n),
+    target: !Buf,
+    is_dir: Toggle
+): Tabs =
+    if left = 0 then
+        ts
+    else let
+        val i = left - 1
+    in
+        if tabs_is_of(ts, i, target, is_dir) then let
+            val rest = tabs_drop_saved(ts, i, On)
+            val () = tab_forget(s, i, tabs_len(rest))
+        in
+            tabs_deleted(s, rest, i, target, is_dir)
+        end else
+            tabs_deleted(s, ts, i, target, is_dir)
+    end
+
 fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
     val row = s.menu_tree_idx
 in
@@ -225,19 +248,8 @@ in
         val () = row_path(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | ts0)
-        val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, toggle_of(is_d)))
-        val n = tabs_len(ts1)
-        val () =
-            if s.active < 0 orelse s.active >= n then
-                s.active := 0
-            else
-                ()
-        val () =
-            if s.righti < 0 orelse s.righti >= n then
-                s.righti := 0
-            else
-                ()
-        val () = validate_panes_len(s, n)
+        val ts1 = tab_keep_one(tabs_deleted(s, ts0, tabs_len(ts0), cur, toggle_of(is_d)))
+        val () = validate_panes_len(s, tabs_len(ts1))
         val deleted = app_do_delete_in_vault(pf | s.vault, cur, is_d)
         val () =
             if deleted then

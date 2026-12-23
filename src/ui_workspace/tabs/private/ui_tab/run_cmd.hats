@@ -534,13 +534,13 @@ in
     tabs_at<>(ts, idx)
 end
 
-(* What a discarded target is: a file (only the tab of that very path goes) or a directory (the
-   tabs below it go too). *)
-datatype DiscardTarget =
-    | DiscardFile
-    | DiscardTree
+(* What a deleted target is: a file (only the tab of that very path is of it) or a directory (the
+   tabs below it are too). *)
+datatype DeletedTarget =
+    | DeletedFile
+    | DeletedTree
 
-fn tab_path_matches_target(path: !Buf, target: !Buf, kind: DiscardTarget):<1> bool = let
+fn tab_path_matches_target(path: !Buf, target: !Buf, kind: DeletedTarget):<1> bool = let
     val plen = buf_len(path)
     val tlen = buf_len(target)
 in
@@ -550,48 +550,26 @@ in
         buffer_equal_from(path, target, 0)
     else
         case+ kind of
-        | DiscardFile() => false
-        | DiscardTree() =>
+        | DeletedFile() => false
+        | DeletedTree() =>
             buf_byte_is(path, tlen, 47) andalso buf_range_eq(path, 0, target, 0, tlen)
 end
 
-(* In place: matching cells are unlinked and freed, the others kept. *)
-fun tabs_discard_at{n:nat} .<n>. (
-    ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
+fun tab_is_of_m{n,i:nat} .<n>. (
+    ts: !TabList(n),
+    i: int(i),
     target: !Buf,
-    kind: DiscardTarget
-):<1> void =
+    kind: DeletedTarget
+):<1> bool =
     case+ ts of
-    | TNil() => ()
-    | @TCons(doc, path, title, sc, rest) =>
-        if tab_path_matches_target(path, target, kind) then let
-            prval () = fold@(ts)
-        in
-            case+ ts of
-            | ~TCons(doc2, path2, title2, _, tail) => let
-                    val () = doc_free(doc2)
-                    val () = buf_free(path2)
-                    val () = buf_free(title2)
-                    val () = ts := tail
-                in
-                    tabs_discard_at(ts, target, kind)
-                end
-            | ~TNil() => ts := TNil()
-        end else let
-            val () = tabs_discard_at(rest, target, kind)
-            prval () = fold@(ts)
-        in
-            ()
-        end
+    | TNil() => false
+    | TCons(_, path, _, _, rest) =>
+        if i = 0 then
+            tab_path_matches_target(path, target, kind)
+        else
+            tab_is_of_m(rest, i - 1, target, kind)
 
-fn discard_matching(ts: Tabs, target: !Buf, kind: DiscardTarget):<1> Tabs = let
-    var cells = ts
-    val () = tabs_discard_at(cells, target, kind)
-in
-    cells
-end
-
-implement tabs_discard_matching(ts, target, is_dir) =
+implement tabs_is_of(ts, i, target, is_dir) =
     case+ is_dir of
-    | On() => discard_matching(ts, target, DiscardTree())
-    | Off() => discard_matching(ts, target, DiscardFile())
+    | On() => tab_is_of_m(ts, i, target, DeletedTree())
+    | Off() => tab_is_of_m(ts, i, target, DeletedFile())

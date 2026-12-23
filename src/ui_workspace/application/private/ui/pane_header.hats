@@ -134,7 +134,7 @@ end
 fun tab_index_after(i: TabIx, ti: TabIx, n: TabCount): TabIx = let
     val moved = (if i > ti then arith_sub(i, 1) else i): TabIx
 in
-    if moved < 0 then
+    if moved < 0 orelse n = 0 then
         0
     else if moved >= n then
         arith_sub(n, 1)
@@ -142,14 +142,19 @@ in
         moved
 end
 
-(* The tab at ti is gone from the tabs: its pane and its history go with it, and a pane left without
-   tabs ends the split. *)
-fun tab_closed(pf: !Ingress | s: &App_record >> _, ts: !Tabs, ti: TabIx): void = let
-    val n = tabs_len(ts)
+(* The tab at ti is gone and n are left: its pane and its history go with it. *)
+fun tab_forget(s: &App_record >> _, ti: TabIx, n: TabCount): void = let
     val () = tab_pane_del_at(s.tab_pane, ti)
     val () = app_drop_tab_hist(s, ti)
     val () = s.active := tab_index_after(s.active, ti, n)
-    val () = s.righti := tab_index_after(s.righti, ti, n)
+in
+    s.righti := tab_index_after(s.righti, ti, n)
+end
+
+(* The tab at ti was closed; a pane left without tabs ends the split. *)
+fun tab_closed(pf: !Ingress | s: &App_record >> _, ts: !Tabs, ti: TabIx): void = let
+    val n = tabs_len(ts)
+    val () = tab_forget(s, ti, n)
     val () = validate_panes_len(s, n)
 in
     save_app_session(pf | s)

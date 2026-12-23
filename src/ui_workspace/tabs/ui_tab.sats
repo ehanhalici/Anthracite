@@ -220,4 +220,5 @@ fun tabs_set_line_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     idx: TabIx,
     pre: string(n)
 ):<1> Tabs
-fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: Toggle):<1> Tabs
+(* The tab at i is that of the file target or, when target is a directory, of a file below it. *)
+fun tabs_is_of(ts: !Tabs, i: Nat, target: !Buf, is_dir: Toggle):<1> bool
