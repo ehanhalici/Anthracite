@@ -66,4 +66,6 @@ fun native_shape_run{nb:nat}(
     context: ArabicContext,
     scale: NativeShapeScale
 ):<1> NativeShapeRead
+(* The error of a run refused for the reason, before its stages: none of them has failed. *)
+fun native_shape_error(reason: NativeShapeFailure):<> NativeShapeError
 fun native_shape_data_dispose(data: NativeShapeData):<1> void

@@ -27,6 +27,11 @@ in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end
 
+fn table_fault_print(fault: TableFault):<1> void =
+    case+ fault of
+    | FaultShapeImage() =>
+        println!("event=native_shape status=rejected reason=image_shorter_than_cache")
+
 fn report_print(x: WorkReport):<1> void =
     case+ x of
     | ~ReportWrapKeptOneRow() =>
@@ -64,6 +69,7 @@ fn report_print(x: WorkReport):<1> void =
         )
     | ~ReportSpanCoverage(scalar) => println!("event=native_span_coverage first_scalar=", scalar)
     | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
+    | ~ReportTableFault(fault) => table_fault_print(fault)
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

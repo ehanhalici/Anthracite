@@ -43,13 +43,9 @@ fun native_shape_pos_plan{nb,m:nat | m <= nb}(
     t: !NativePositioningOf(m),
     info: NativePlanInfo
 ):<1> NativePosPlanRead
-(* The log of a cache read with an image shorter than the one it was parsed from (shaping call and plan parse
-   share it). *)
-fun native_shape_image_refused():<1> void
 fun native_shape_sub_plan_dispose(t: NativeSubPlan):<1> void
 fun native_shape_pos_plan_dispose(t: NativePosPlan):<1> void
 fun native_shape_direction(r: OtShapeRequest):<> GlyphPositionDirection
-fun native_shape_error(reason: NativeShapeFailure):<> NativeShapeError
 fun native_shape_prepare(
     data: !NativeShapeData,
     plan: !NativeShapePlan,

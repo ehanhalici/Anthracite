@@ -48,6 +48,13 @@ fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
 (* A stored word read below 0 where only naturals are written. *)
 typedef NegativeWord = [v:int | v < 0] int(v)
 
+(* A shaping read that found a face other than the one its cache was parsed from: the parse proved
+   every word of the tables inside them, so only bytes that changed since can be wrong. The run is
+   refused, and the shell logs the fault. *)
+datatype TableFault =
+    (* the image is shorter than the one the cache was parsed from *)
+    | FaultShapeImage
+
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
    the text the module logged itself before. *)
@@ -69,6 +76,8 @@ datavtype WorkReport =
     | ReportSpanShaping of ([k:pos | k <= 6] int(k), Nat, Nat, Nat, Nat)
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
+    (* why the tables of a face refused a run *)
+    | ReportTableFault of (TableFault)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

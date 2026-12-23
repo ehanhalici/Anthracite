@@ -30,12 +30,6 @@ fn planned{nb,m:nat | m <= nb}(
    only. The one comparison of a plan parse, after which every span of the layout tables is a proven read. *)
 fn plan_fits{nb,m:nat}(b: !BufN(nb), m: int(m)):<> bool(m <= nb) = m <= bufn_capacity(b)
 
-fn plan_refused():<1> NativeShapePlanRead = let
-    val () = native_shape_image_refused()
-in
-    NativePlanRejected(ot_error(OtBounds(), @{offset = 0, length = 0}))
-end
-
 fn parse_checked{nb,m:nat}(
     b: !BufN(nb),
     image: int(m),
@@ -46,7 +40,7 @@ fn parse_checked{nb,m:nat}(
     if plan_fits(b, image) then
         planned{nb,m}(b, sub, pos, info)
     else
-        plan_refused()
+        NativePlanImageShort()
 
 implement native_shape_plan_parse(b, cache, request, masks) = let
     val+ NativeShapeCache(meta, sub, pos, face, plans) = cache

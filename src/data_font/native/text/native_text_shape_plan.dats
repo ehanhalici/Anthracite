@@ -17,6 +17,7 @@ fn requested{nb:nat}(
 ):<1> NativeItemShapeRead =
     case+ native_shape_plan_take(b, cache, request, masks) of
     | ~NativePlanRejected(e) => NativeItemPlanError(e)
+    | ~NativePlanImageShort() => NativeItemRunError(native_shape_error(NativeShapeImage()))
     | ~NativePlanAccepted(plan) => let
             val result = native_item_shape_planned(
                 dir,

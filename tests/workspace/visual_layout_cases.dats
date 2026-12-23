@@ -641,6 +641,7 @@ fun refusal_is(report: WorkReport, reason: string, line: int): bool =
     | ~ReportSpanShaping(_, _, _, _, _) => false
     | ~ReportSpanCoverage(_) => false
     | ~ReportSpanCoverageNone() => false
+    | ~ReportTableFault(_) => false
 
 fun no_reports(reports: WorkReports): bool =
     case+ reports of

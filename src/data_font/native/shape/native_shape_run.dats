@@ -72,15 +72,6 @@ end
    of the cache is a proven read. *)
 fn cache_fits{nb,m:nat}(b: !BufN(nb), m: int(m)):<> bool(m <= nb) = m <= bufn_capacity(b)
 
-implement native_shape_image_refused() =
-    println!("event=native_shape status=rejected reason=image_shorter_than_cache")
-
-fn cache_refused():<1> NativeShapeRead = let
-    val () = native_shape_image_refused()
-in
-    NativeShapeRejected(native_shape_error(NativeShapeFace()))
-end
-
 fn cached{nb,m:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),
@@ -99,7 +90,7 @@ in
     if cache_fits(b, image) then
         nominal(dir, b, info, md, sub, pos, plan, data, text, context, scale)
     else
-        cache_refused()
+        NativeShapeRejected(native_shape_error(NativeShapeImage()))
 end
 
 implement native_shape_run(dir, b, info, cache, plan, data, text, context, scale) = let

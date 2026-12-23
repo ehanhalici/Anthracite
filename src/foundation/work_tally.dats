@@ -78,6 +78,7 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportSpanShaping(code, detail, start, finish, script) => ()
     | ~ReportSpanCoverage(scalar) => ()
     | ~ReportSpanCoverageNone() => ()
+    | ~ReportTableFault(fault) => ()
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =
     case+ xs of

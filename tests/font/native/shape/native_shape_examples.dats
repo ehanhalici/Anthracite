@@ -143,6 +143,52 @@ in
         end
 end
 
+fun image_short(r: NativeShapeRead): bool =
+    case+ r of
+    | ~NativeShapeAccepted(p) => let
+            val () = glyph_position_dispose(p)
+        in
+            false
+        end
+    | ~NativeShapeRejected(e) =>
+        case+ e.reason of
+        | NativeShapeImage() => true
+        | NativeShapeFace() => false
+        | NativeShapeNominal() => false
+        | NativeShapeSubstitution() => false
+        | NativeShapePositioning() => false
+
+(* A run over an image shorter than the one the cache was parsed from is refused by its reason. *)
+fun shortened(
+    face: !SfntFace,
+    cache: !NativeShapeCache,
+    plan: !NativeShapePlan,
+    data: !NativeShapeData,
+    text: !NativeShapeText
+): Nat = let
+    val+ SfntFace(b, info, _) = face
+    val dir = sfnt_charmap_make()
+    val () = sfnt_direct_fill_buf(dir, b, info)
+    val short = buf_make(16)
+    val () = buf_index_borrow(short)
+    val r = native_shape_run(
+        dir,
+        short,
+        info,
+        cache,
+        plan,
+        data,
+        text,
+        @{before = BoundaryNone(), after = BoundaryNone()},
+        @{xPpem = 16, yPpem = 16}
+    )
+    val () = buf_unindex_borrow(short)
+    val () = buf_free(short)
+    val () = sfnt_charmap_free(dir)
+in
+    test_miss(image_short(r))
+end
+
 implement native_test_example(face, cache, plan, data, normalization, mcm, source, words) = let
     val bytes = nominal_test_bytes(source)
     val text = nominal_test_decode(bytes)
@@ -151,7 +197,9 @@ implement native_test_example(face, cache, plan, data, normalization, mcm, sourc
         case+ native_shape_text_parse_t(b, info, plan, normalization, mcm, text) of
         | ~NativeTextRejected(e) => 1
         | ~NativeTextAccepted(view) => let
-                val result: Nat = shaped(face, cache, plan, data, view, words)
+                val result: Nat =
+                    shaped(face, cache, plan, data, view, words)
+                        + shortened(face, cache, plan, data, view)
                 val () = native_shape_text_dispose(view)
             in
                 result

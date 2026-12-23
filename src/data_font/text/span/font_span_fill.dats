@@ -108,6 +108,21 @@ fn failure_logged(
         ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)
     )
 
+(* What the tables of the face did wrong, when that is why the run was refused. *)
+fn run_faulted(f: !Font, error: NativeShapeError):<!wrt> void =
+    case+ error.reason of
+    | NativeShapeImage() => font_report(f, ReportTableFault(FaultShapeImage()))
+    | NativeShapeFace() => ()
+    | NativeShapeNominal() => ()
+    | NativeShapeSubstitution() => ()
+    | NativeShapePositioning() => ()
+
+fn run_logged(f: !Font, item: NativeTextItem, error: NativeShapeError):<!wrt> void = let
+    val () = run_faulted(f, error)
+in
+    failure_logged(f, item, 6, 0)
+end
+
 (* A shaping failure is reported on f with its reason code and its detail (the OpenType reason,
    or the text error's); the shell logs it. *)
 fn logged(f: !Font, item: NativeTextItem, result: !FontNativeRead):<!wrt> void =
@@ -118,7 +133,7 @@ fn logged(f: !Font, item: NativeTextItem, result: !FontNativeRead):<!wrt> void =
     | FontNativeUnsupported(script) => failure_logged(f, item, 3, 0)
     | FontNativePlanError(error) => failure_logged(f, item, 4, ot_reason_code(error.reason))
     | FontNativeTextError(error) => failure_logged(f, item, 5, error.detail)
-    | FontNativeRunError(error) => failure_logged(f, item, 6, 0)
+    | FontNativeRunError(error) => run_logged(f, item, error)
 
 fn stored{n,i:nat | i < n}(
     f: !Font,

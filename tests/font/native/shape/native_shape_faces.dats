@@ -127,6 +127,7 @@ fun reused(
             native_test_masks()
         ) of
         | ~NativePlanRejected(e) => 0
+        | ~NativePlanImageShort() => 0
         | ~NativePlanAccepted(plan) => let
                 val () = native_shape_plan_dispose(plan)
             in
@@ -137,6 +138,7 @@ fun reused(
 in
     case+ native_shape_plan_take_t(b, cache, native_test_request(profile), native_test_masks()) of
     | ~NativePlanRejected(e) => 1
+    | ~NativePlanImageShort() => 1
     | ~NativePlanAccepted(plan) => let
             val taken = native_shape_plans_count(cache)
             val errors: Nat = examples(face, cache, plan, data, n, mcm, profile)
@@ -160,6 +162,23 @@ in
         end
 end
 
+(* A plan parsed over an image shorter than the one the cache was parsed from is refused as such. *)
+fun plan_shortened(cache: !NativeShapeCache, profile: OtShapeProfile): Nat = let
+    val short = buf_make(16)
+    val r =
+        native_shape_plan_parse_t(short, cache, native_test_request(profile), native_test_masks())
+    val () = buf_free(short)
+in
+    case+ r of
+    | ~NativePlanImageShort() => 0
+    | ~NativePlanRejected(e) => 1
+    | ~NativePlanAccepted(plan) => let
+            val () = native_shape_plan_dispose(plan)
+        in
+            1
+        end
+end
+
 fun planned(
     face: !SfntFace,
     cache: !NativeShapeCache,
@@ -172,11 +191,12 @@ fun planned(
 in
     case+ native_shape_plan_parse_t(b, cache, native_test_request(profile), native_test_masks()) of
     | ~NativePlanRejected(e) => 1
+    | ~NativePlanImageShort() => 1
     | ~NativePlanAccepted(plan) => let
             val errors: Nat = examples(face, cache, plan, data, n, mcm, profile)
             val () = native_shape_plan_keep(cache, plan)
         in
-            errors + reused(face, cache, data, n, mcm, profile)
+            errors + reused(face, cache, data, n, mcm, profile) + plan_shortened(cache, profile)
         end
 end
 
