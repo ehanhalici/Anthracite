@@ -338,6 +338,8 @@ vtypedef App_record = @{
     (* the cut name under the pointer (name_tip.hats) *)
     tip_key = intGte(~1),
     tip_deadline_ns = Deadline,
+    (* when the choices and the session are written (save_app_session); 0 when they are as saved *)
+    session_due = Deadline,
     (* the note preview of the link under the pointer (link_peek.hats): its state, the note it
        holds, and the link's target as written (kept for the frames it is looked for again) *)
     peek = LinkPeek,
@@ -621,7 +623,19 @@ end
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
     config_save_prefs(pf | s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)
 
-fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
+(* How long a changed session waits: the changes made meanwhile go in the same write. *)
+macdef SESSION_WAIT_NS = 1500000000LL
+
+(* The session is to be written, SESSION_WAIT_NS after the first change that is not. *)
+fun session_mark(pf: !Ingress | s: &App_record >> _): void =
+    if s.session_due > 0LL then
+        ()
+    else
+        s.session_due := ingress_now(pf | ) + SESSION_WAIT_NS
+
+(* The choices (config.json) and the session as they are now, written now. *)
+fun session_flush(pf: !Ingress | s: &App_record >> _): void = let
+    val () = s.session_due := 0LL
     val () = save_app_prefs(pf | s)
     val n = tabs_len(s.tabs)
 in
@@ -647,6 +661,27 @@ in
     end else
         ()
 end
+
+(* The session as it is now is to be saved: written by the frame that finds it due (app_draw), by a
+   vault switch and on leaving. *)
+fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
+    val n = tabs_len(s.tabs)
+    val () =
+        if n > 0 then let
+            val () = sync_open_dirs_from_tree(s)
+        in
+            sync_tab_pane(s.tab_pane, n)
+        end else
+            ()
+in
+    session_mark(pf | s)
+end
+
+fun session_write_due(pf: !Ingress | s: &App_record >> _): void =
+    if s.session_due > 0LL andalso s.now >= s.session_due then
+        session_flush(pf | s)
+    else
+        ()
 
 fun make_empty_tabs(): Tabs = let
     var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)

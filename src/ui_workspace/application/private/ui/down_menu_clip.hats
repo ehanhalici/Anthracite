@@ -109,21 +109,7 @@ fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: N
         )
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, tabs_len(ts))
-    val side_open = (if is_side_none(s.side) then Off else On): Toggle
-    val () = save_session_impl(
-        pf | s.vault,
-        s.fontpx,
-        s.doc_fontpx,
-        s.viewmode,
-        s.split,
-        s.active,
-        s.righti,
-        side_open,
-        s.sidew,
-        s.tab_pane,
-        s.open_dirs,
-        ts
-    )
+    val () = session_mark(pf | s)
 in
     ts
 end
@@ -143,22 +129,8 @@ fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act
     val () = sync_open_dirs_from_tree(s)
     val () = sync_tab_pane(s.tab_pane, tabs_len(res))
     val () = preview_focus_pane(s, act)
-    val side_open = (if is_side_none(s.side) then Off else On): Toggle
 in
-    save_session_impl(
-        pf | s.vault,
-        s.fontpx,
-        s.doc_fontpx,
-        s.viewmode,
-        s.split,
-        s.active,
-        s.righti,
-        side_open,
-        s.sidew,
-        s.tab_pane,
-        s.open_dirs,
-        res
-    )
+    session_mark(pf | s)
 end
 
 fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
@@ -202,21 +174,7 @@ fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): 
             s.cursor_pane := 0
         )
     val () = sync_open_dirs_from_tree(s)
-    val side_open = (if is_side_none(s.side) then Off else On): Toggle
-    val () = save_session_impl(
-        pf | s.vault,
-        s.fontpx,
-        s.doc_fontpx,
-        s.viewmode,
-        s.split,
-        s.active,
-        s.righti,
-        side_open,
-        s.sidew,
-        s.tab_pane,
-        s.open_dirs,
-        res
-    )
+    val () = session_mark(pf | s)
 in
     res
 end

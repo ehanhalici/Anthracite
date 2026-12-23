@@ -61,6 +61,12 @@ implement app_free(pf | a) = let
         | @APP(s) => let
                 val () = sync_open_dirs_from_tree(s)
                 val () = sync_tab_pane(s.tab_pane, tabs_len(s.tabs))
+                (* the choices wait with the session, which is written below in any case *)
+                val () =
+                    if s.session_due > 0LL then
+                        save_app_prefs(pf | s)
+                    else
+                        ()
             in
                 fold@(app_val)
             end

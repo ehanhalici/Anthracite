@@ -25,7 +25,7 @@ in
 end
 
 fun vault_switch_begin(pf: !Ingress | s: &App_record >> _, target: string): void = let
-    val () = save_app_session(pf | s)
+    val () = session_flush(pf | s)
     val () = buffer_clear(s.vault)
     val () = buffer_append_string(s.vault, target)
     val () = config_set_active_vault(pf | target)
@@ -281,6 +281,7 @@ in
         answers_stale = true,
         tip_key = ~1,
         tip_deadline_ns = 0LL,
+        session_due = 0LL,
         peek = link_peek_none(),
         peek_note = PeekNoteNone(),
         peek_rel = buf_make(64),

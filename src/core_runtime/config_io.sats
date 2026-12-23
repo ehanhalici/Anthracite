@@ -55,7 +55,8 @@ datavtype PrefsLoad =
 
 fun config_load_prefs(pf: !Ingress | s: &Session >> Session):<1> PrefsLoad
 (* config.json from the choices of the session; a config.json that is there but refused is kept
-   (logged, fallback prefs_not_saved). *)
+   (logged, fallback prefs_not_saved). Neither this file nor session.json is written when it holds
+   the same bytes already. *)
 fun config_save_prefs(
     pf: !Ingress | font_px: FontPx,
     doc_font_px: FontPx,

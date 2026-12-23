@@ -52,6 +52,24 @@ fun log_rejects{n:nat} .<n>. (rj: ConfRejects(n)):<1> void =
 
 implement config_log_rejects(rj) = log_rejects(rj)
 
+(* What a configuration file holds against the bytes it is to hold. *)
+datavtype FileAgainst =
+    | FileHoldsThem of ()
+    (* other bytes, or no file *)
+    | FileDiffers of ()
+    | FileUnread of (IngressError)
+
+fn file_against(pf: !Ingress | path: string, b: !Buf):<1> FileAgainst =
+    case+ ingress_read_file(pf | path, CONFIG_FILE_MAX_BYTES) of
+    | ~FileBytes(now) => let
+            val same = buffer_equal_from(now, b, 0)
+            val () = buf_free(now)
+        in
+            if same then FileHoldsThem() else FileDiffers()
+        end
+    | ~FileMissing() => FileDiffers()
+    | ~FileRejected(e) => FileUnread(e)
+
 fn write_checked(pf: !Ingress | event: string, path: string, b: !Buf):<1> void =
     case+ ingress_write_file(pf | path, b) of
     | ~EffectDone() => ()
@@ -192,7 +210,14 @@ in
     case+ place of
     | ConfigPlaced() => let
             val json = conf_session_json(view, tab_pane, open_dirs, ts)
-            val () = write_checked(pf | "session_save", buffer_c_string(path), json)
+            val p = buffer_c_string(path)
+            val () = (
+                case+ file_against(pf | p, json) of
+                | ~FileHoldsThem() => ()
+                | ~FileDiffers() => write_checked(pf | "session_save", p, json)
+                (* a session that cannot be read tells nothing: it is replaced *)
+                | ~FileUnread(_) => write_checked(pf | "session_save", p, json)
+            )
             val () = buf_free(json)
         in
             buf_free(path)
@@ -261,36 +286,25 @@ in
     @(sort, run)
 end
 
-(* Whether config.json may be replaced: a file that is there but was refused (unreadable, too large)
-   holds choices this session never saw, so it is left as it is. *)
-fn prefs_replaceable(pf: !Ingress | path: string):<1> bool =
-    case+ ingress_read_file(pf | path, CONFIG_FILE_MAX_BYTES) of
-    | ~FileBytes(b) => let
-            val () = buf_free(b)
-        in
-            true
-        end
-    | ~FileMissing() => true
-    | ~FileRejected(e) => let
-            val () = ingress_reject("config.prefs", e, "prefs_not_saved")
-        in
-            false
-        end
-
 implement config_save_prefs(pf | font_px, doc_font_px, sidew, sort, run) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val place = config_path(pf | "/config.json", path)
     val p = buffer_c_string(path)
     val () = (
         case+ place of
-        | ConfigPlaced() =>
-            if prefs_replaceable(pf | p) then let
+        | ConfigPlaced() => let
                 val json = conf_prefs_json(font_px, doc_font_px, sidew, sort, run)
-                val () = write_checked(pf | "prefs_save", p, json)
+                val () = (
+                    case+ file_against(pf | p, json) of
+                    | ~FileHoldsThem() => ()
+                    | ~FileDiffers() => write_checked(pf | "prefs_save", p, json)
+                    (* a file that is there but was refused (unreadable, too large) holds choices
+                       this session never saw, so it is left as it is *)
+                    | ~FileUnread(e) => ingress_reject("config.prefs", e, "prefs_not_saved")
+                )
             in
                 buf_free(json)
-            end else
-                ()
+            end
         | ConfigNoPlace() => ()
     )
 in

@@ -390,6 +390,7 @@ implement app_draw(pf | a, f, r, w, h) = let
                     else
                         ()
                 val () = app_merge_sync(pf | s)
+                val () = session_write_due(pf | s)
             in
                 fold@(a)
             end
@@ -439,6 +440,11 @@ implement app_work_pending(pf | a) =
                     false
             val write_at = autosave_next_at(s)
             val write_due: bool = if write_at > 0LL then now >= write_at else false
+            val session_due: bool =
+                if s.session_due > 0LL then
+                    now >= s.session_due
+                else
+                    false
             val peek_due = link_peek_due(s, now)
         in
             fold@(a);
@@ -448,6 +454,7 @@ implement app_work_pending(pf | a) =
                 orelse tree_expired
                 orelse tip_due
                 orelse write_due
+                orelse session_due
                 orelse peek_due
         end
 
@@ -471,7 +478,11 @@ implement app_idle_wait(pf | a) =
             val d3 = search_flash_wait(now, s.tip_deadline_ns)
             val d4 = search_flash_wait(now, autosave_next_at(s))
             val d5 = search_flash_wait(now, link_peek_due_at(s))
-            val delay = sooner_wait(sooner_wait(sooner_wait(d1, d2), sooner_wait(d3, d4)), d5)
+            val d6 = search_flash_wait(now, s.session_due)
+            val d12 = sooner_wait(d1, d2)
+            val d34 = sooner_wait(d3, d4)
+            val d56 = sooner_wait(d5, d6)
+            val delay = sooner_wait(sooner_wait(d12, d34), d56)
         in
             fold@(a);
             delay

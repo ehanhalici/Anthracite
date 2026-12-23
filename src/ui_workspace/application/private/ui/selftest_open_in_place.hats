@@ -298,9 +298,7 @@ end
 
 (* The vault watched for real: a watcher that tells of every change. *)
 fun leave_watch(pf: !Ingress | s: &App_record >> _): void = let
-    val idle = s.watch
-    val () = s.watch := ingress_watch_open(pf | )
-    val () = ingress_watch_close(idle)
+    val () = selftest_watcher_open(pf | s)
 in
     ingress_watch_tree(pf | s.watch, s.vault)
 end

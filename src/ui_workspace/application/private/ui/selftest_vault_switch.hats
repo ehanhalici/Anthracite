@@ -31,7 +31,7 @@ fun selftest_switch_steps(
     val unselected = s.sel = ~1
     val closed = not(selftest_switch_open(pf | s))
     val () = switch_to_vault(pf | s, first)
-    val () = save_app_session(pf | s)
+    val () = session_flush(pf | s)
     val reopened = selftest_switch_open(pf | s)
     val () = println!(
         "event=vault_switch_tree unselected=",
@@ -45,20 +45,126 @@ in
     unselected andalso closed andalso reopened
 end
 
+(* A real watcher instead of the idle one: a switch watches the new vault. *)
+fun selftest_watcher_open(pf: !Ingress | s: &App_record >> _): void = let
+    val idle = s.watch
+    val () = s.watch := ingress_watch_open(pf | )
+in
+    ingress_watch_close(idle)
+end
+
 fun selftest_vault_switch(pf: !Ingress | root: string): natLte(1) = let
     val first = selftest_switch_vault(pf | root, "switch-first", "acik")
     val second = selftest_switch_vault(pf | root, "switch-second", "kapali")
     (* listed, so its session has a directory of its own *)
     val () = config_set_active_vault(pf | buffer_c_string(first))
     var s: App_record = selftest_app_make(pf | buffer_clone(first), make_empty_tabs(), ViewEdit())
-    (* a switch watches the new vault *)
-    val idle = s.watch
-    val () = s.watch := ingress_watch_open(pf | )
-    val () = ingress_watch_close(idle)
+    val () = selftest_watcher_open(pf | s)
     val ok = selftest_switch_steps(pf | s, buffer_c_string(first), buffer_c_string(second))
     val () = selftest_search_release(s)
     val () = buf_free(first)
     val () = buf_free(second)
 in
     if ok then 1 else 0
+end
+
+(* The tab the session says was shown, ~1 without one. *)
+fun session_shown(s: !Session): Int =
+    case+ s of
+    | SessionOf(_, _, _, _, _, _, act, _, _, _) =>
+        case+ act of
+        | Some_vt(i) => i
+        | None_vt() => ~1
+
+fun app_tab_cycled(pf: !Ingress | s: &App_record >> _): void = let
+    val ts = s.tabs
+    val () = s.tabs := TNil()
+    val () = tab_cycle_next(pf | s, ts)
+    val ph = s.tabs
+    val () = s.tabs := ts
+in
+    tabs_free(ph)
+end
+
+(* A frame now: the files of the session it wrote. *)
+fun selftest_session_frame(pf: !Ingress | s: &App_record >> _): Nat = let
+    val () = performance_reset()
+    val () = s.now := ingress_now(pf | )
+    val () = session_write_due(pf | s)
+    val writes = performance_value(PERF_FILE_WRITES)
+in
+    if writes = 0ULL then
+        0
+    else if writes = 1ULL then
+        1
+    else
+        2
+end
+
+(* The same when the wait of a pending session is over. *)
+fun selftest_session_late(pf: !Ingress | s: &App_record >> _): Nat = let
+    val () =
+        if s.session_due > 0LL then
+            s.session_due := 1LL
+        else
+            ()
+in
+    selftest_session_frame(pf | s)
+end
+
+(* Many changes of the tab shown make one write, SESSION_WAIT_NS after the first of them; a session
+   that is as it was is not written, and a pending one goes with the vault that is left. *)
+fun selftest_session_wait(pf: !Ingress | root: string): natLte(1) = let
+    val vault = selftest_switch_vault(pf | root, "session-wait", "klasor")
+    val other = selftest_switch_vault(pf | root, "session-other", "klasor")
+    val () = config_set_active_vault(pf | buffer_c_string(vault))
+    val ts = app_tabs_put(tabs_add(make_empty_tabs(), doc_open(), buf_make(0), buf_make(0)))
+    var s: App_record = selftest_app_make(pf | buffer_clone(vault), ts, ViewEdit())
+    val () = selftest_watcher_open(pf | s)
+    val () = session_flush(pf | s)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val () = app_tab_cycled(pf | s)
+    val () = app_tab_cycled(pf | s)
+    val () = app_tab_cycled(pf | s)
+    val switched = performance_value(PERF_FILE_WRITES)
+    val due = s.session_due
+    val waits = due > ingress_now(pf | )
+    val early = selftest_session_frame(pf | s)
+    val late = selftest_session_late(pf | s)
+    val again = selftest_session_late(pf | s)
+    (* there and back: the same session as the one written *)
+    val () = app_tab_cycled(pf | s)
+    val () = app_tab_cycled(pf | s)
+    val same = selftest_session_late(pf | s)
+    val () = performance_enable(0)
+    val () = app_tab_cycled(pf | s)
+    val shown = s.active
+    val () = switch_to_vault(pf | s, buffer_c_string(other))
+    val left = config_load_session(pf | buffer_c_string(vault))
+    val kept = session_shown(left) = shown andalso s.session_due = 0LL
+    val () = session_free(left)
+    val () = selftest_search_release(s)
+    val () = buf_free(vault)
+    val () = buf_free(other)
+    val () = println!(
+        "event=session_wait switched=",
+        switched,
+        " early=",
+        early,
+        " late=",
+        late,
+        " again=",
+        again,
+        " same=",
+        same,
+        " kept=",
+        kept
+    )
+    val once = switched = 0ULL andalso early = 0 andalso late = 1
+in
+    if waits andalso once andalso again = 0 andalso same = 0 andalso kept then
+        1
+    else
+        0
 end
