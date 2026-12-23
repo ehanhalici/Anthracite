@@ -16,8 +16,9 @@ staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 (* The set count and the coverage total are the one number, checked once before the table is bound. *)
 fn accepted{n:nat}(b: !BufN(n), info: GsubLigatureInfoOf(n)):<1> GsubLigatureBoundRead(n) = let
     var remaining: WorkLeft = OT_WORK_BUDGET
+    var maximum: natLte(65535) = 0
 in
-    case+ gsub_ligatures_validate_in{n,n}(b, info, remaining) of
+    case+ gsub_ligatures_validate_in{n,n}(b, info, remaining, maximum) of
     | ~Some_vt(e) => LigaturesBoundRejected(e)
     | ~None_vt() => let
             val cached: GsubLigatureInfoOf(n) = @{
@@ -27,7 +28,7 @@ in
                 coverage = info.coverage,
                 count = info.count,
                 glyphs = info.glyphs,
-                maximum = gsub_ligature_maximum_in{n,n}(b, info)
+                maximum = maximum
             }
         in
             LigaturesBoundAccepted(cached)

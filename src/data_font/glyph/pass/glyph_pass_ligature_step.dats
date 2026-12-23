@@ -149,6 +149,9 @@ fn queried
         case+ query.status of
         | LigatureMiss() => rejected{n}(next, GlyphPassApplied())
         | LigatureBudget() => rejected{n}(next, GlyphPassCapacity())
+        | LigatureTableOutside() => rejected{n}(next, GlyphPassLigatureTable())
+        | LigatureOffsetOutside() => rejected{n}(next, GlyphPassLigatureOffset())
+        | LigatureRuleOutside() => rejected{n}(next, GlyphPassLigatureRule())
         | LigatureHit() => merge(
                 m,
                 s,
@@ -227,6 +230,7 @@ implement glyph_ligature_step{nb}{n,k,c,d}{q}(
     remaining
 ) = let
     val core = glyph_storage_core(s, node)
+    and links = glyph_storage_links(s, node)
     val needed = ot_ligation_tables_input_n(b, t, core.glyph, remaining)
 in
     case+ needed.status of
@@ -247,9 +251,7 @@ in
             slots,
             remaining
         )
-    | LigationInputBudget() => let
-            val links = glyph_storage_links(s, node)
-        in
-            rejected{n}(links.next, GlyphPassCapacity())
-        end
+    | LigationInputBudget() => rejected{n}(links.next, GlyphPassCapacity())
+    | LigationInputTableOutside() => rejected{n}(links.next, GlyphPassLigatureTable())
+    | LigationInputOffsetOutside() => rejected{n}(links.next, GlyphPassLigatureOffset())
 end

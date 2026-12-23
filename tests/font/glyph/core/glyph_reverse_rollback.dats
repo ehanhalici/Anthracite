@@ -94,6 +94,9 @@ fun budget(b: !Buf, t: !OtReverseLookup, m: !GlyphMetadata): Nat = let
         | GlyphPassContextRule() => true
         | GlyphPassContextAction() => true
         | GlyphPassSequence() => true
+        | GlyphPassLigatureTable() => true
+        | GlyphPassLigatureOffset() => true
+        | GlyphPassLigatureRule() => true
         | GlyphPassApplied() => false
         | GlyphPassDomain() => false
         | GlyphPassReference() => false
@@ -137,6 +140,9 @@ fun domain(b: !Buf, t: !OtReverseLookup, m: !GlyphMetadata): Nat = let
         | GlyphPassContextRule() => false
         | GlyphPassContextAction() => false
         | GlyphPassSequence() => false
+        | GlyphPassLigatureTable() => false
+        | GlyphPassLigatureOffset() => false
+        | GlyphPassLigatureRule() => false
     val () = glyph_run_dispose(r)
 in
     (errors + test_miss(wrong andalso ieq(visited, 0) andalso ieq(matches, 0)))

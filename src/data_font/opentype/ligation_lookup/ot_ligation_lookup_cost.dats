@@ -16,25 +16,27 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 
 (* The cost of a ligature subtable is charged against the work budget a piece at a time: each piece
-   is a uint16 count plus one, so it is a proven int, and a budget that a piece exceeds answers false
+   is a uint16 count plus one, so it is a proven int, and a budget that a piece exceeds is unpaid
    at that piece. The sum of all pieces is the cost, but it is never formed (it can pass an int). *)
-fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
+fun rules{nb,o,l,c,n:nat | o + l <= nb; o + l <= SZ_MAX; c <= 65535; 2 + 2 * c <= l; n <= c} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    s: OtSpan,
-    i: int(i),
+    set: OtSpanAt(o, l),
+    count: int(c),
     budget: &WorkLeft >> WorkLeft
-):<1> bool =
+):<1> OtLigationCharge =
     if left = 0 then
-        true
+        LigationPaid()
     else let
-        val child = gsub_ligature_rule_in(b, s, i)
-        val size = gsub_ligature_rule_size_in(b, child)
+        val child = gsub_ligature_rule_at(b, set, count, count - left)
+        val rule = gsub_ligature_rule_open(b, child.span)
     in
-        if ot_layout_charge(budget, size + 1) then
-            rules(left - 1, b, s, i + 1, budget)
+        if not(rule.held) then
+            LigationUnread()
+        else if ot_layout_charge(budget, rule.size + 1) then
+            rules(left - 1, b, set, count, budget)
         else
-            false
+            LigationUnpaid()
     end
 
 fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
@@ -43,19 +45,22 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     info: GsubLigatureInfoAt(m, c),
     i: int(i),
     budget: &WorkLeft >> WorkLeft
-):<1> bool =
+):<1> OtLigationCharge =
     if left = 0 then
-        true
+        LigationPaid()
     else let
-        val child = gsub_ligature_set_at(b, info, i)
-        val count = gsub_ligature_set_count_in(b, child)
+        val set = gsub_ligature_set_open(b, gsub_ligature_set_at(b, info, i))
+        val count = set.count
     in
-        if not(ot_layout_charge(budget, count + 1)) then
-            false
-        else if rules(count, b, child.span, 0, budget) then
-            sets(left - 1, b, info, i + 1, budget)
+        if not(set.held) then
+            LigationUnread()
+        else if not(ot_layout_charge(budget, count + 1)) then
+            LigationUnpaid()
         else
-            false
+            case+ rules(count, b, set.span, count, budget) of
+            | LigationPaid() => sets(left - 1, b, info, i + 1, budget)
+            | LigationUnpaid() => LigationUnpaid()
+            | LigationUnread() => LigationUnread()
     end
 
 (* The subtable's own bytes: its set offsets and its coverage rows, plus a fixed overhead. Every one
@@ -64,26 +69,26 @@ fn cost_in{nb,m:nat | m <= nb; nb <= SZ_MAX}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     budget: &WorkLeft >> WorkLeft
-):<1> bool = let
+):<1> OtLigationCharge = let
     val coverage = info.coverage
     val floor = info.count + (coverage.list + coverage.ranges) + 1024
 in
     if ot_layout_charge(budget, floor) then
         sets(info.count, b, info, 0, budget)
     else
-        false
+        LigationUnpaid()
 end
 
 (* A cost the remaining budget cannot pay leaves the budget as it was. *)
 implement ot_ligation_charge{nb,m}(b, info, remaining) = let
     val capacity = bufn_capacity(b)
     var left: WorkLeft = remaining
-    val paid = cost_in(b, info, left)
+    val charge = cost_in(b, info, left)
+    val () =
+        case+ charge of
+        | LigationPaid() => remaining := left
+        | LigationUnpaid() => ()
+        | LigationUnread() => ()
 in
-    if paid then let
-        val () = remaining := left
-    in
-        true
-    end else
-        false
+    charge
 end

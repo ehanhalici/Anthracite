@@ -179,6 +179,9 @@ implement ligation_test_applied(run, b, m, flags, errors) = let
         | GlyphPassContextRule() => errors := (errors + (1))
         | GlyphPassContextAction() => errors := (errors + (1))
         | GlyphPassSequence() => errors := (errors + (1))
+        | GlyphPassLigatureTable() => errors := (errors + (1))
+        | GlyphPassLigatureOffset() => errors := (errors + (1))
+        | GlyphPassLigatureRule() => errors := (errors + (1))
     val () = gsub_ligatures_dispose(t)
 in
     result

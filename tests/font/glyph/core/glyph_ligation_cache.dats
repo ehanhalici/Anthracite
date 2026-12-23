@@ -108,6 +108,9 @@ fun checked(b: !Buf, m: !GlyphMetadata, expected: int, live: int): Nat =
                 | GlyphPassContextRule() => false
                 | GlyphPassContextAction() => false
                 | GlyphPassSequence() => false
+                | GlyphPassLigatureTable() => false
+                | GlyphPassLigatureOffset() => false
+                | GlyphPassLigatureRule() => false
             val ok =
                 ready
                     andalso q.result.matched
@@ -123,6 +126,42 @@ fun checked(b: !Buf, m: !GlyphMetadata, expected: int, live: int): Nat =
             (errors + test_miss(ok))
         end
 
+fun offset_outside(status: GlyphPassStatus): bool =
+    case+ status of
+    | GlyphPassLigatureOffset() => true
+    | GlyphPassApplied() => false
+    | GlyphPassDomain() => false
+    | GlyphPassReference() => false
+    | GlyphPassCapacity() => false
+    | GlyphPassContextSet() => false
+    | GlyphPassContextRule() => false
+    | GlyphPassContextAction() => false
+    | GlyphPassSequence() => false
+    | GlyphPassLigatureTable() => false
+    | GlyphPassLigatureRule() => false
+
+(* The offset of the first subtable's rule, the word at 26, changed after the parse: the run is refused for it. *)
+fun damaged(b: !Buf, m: !GlyphMetadata): Nat =
+    case+ ot_ligation_lookup_parse_t(b, ot_fixture_span(b), 128) of
+    | ~LigationLookupRejected(e) => 1
+    | ~LigationLookupAccepted(t) => let
+            var errors: Nat = 0
+            val () = ot_fixture_put16(b, 26, WORD16_MAX_VALUE)
+            val+ ~GlyphPassResult(run, status, visited, matches) = glyph_pass_ligation_t(
+                b,
+                t,
+                m,
+                ligation_test_run("000A 000B", errors),
+                @{kind = GlyphAll(), mask = 0u}
+            )
+            val () = ot_fixture_put16(b, 26, 4)
+            val v = glyph_run_query(run, 0)
+            val () = glyph_run_dispose(run)
+            and () = ot_ligation_lookup_dispose(t)
+        in
+            errors + test_miss(offset_outside(status) andalso ieq(v.core.glyph, 10))
+        end
+
 fun rejected(b: !Buf): Nat =
     case+ ot_ligation_lookup_parse_t(b, ot_fixture_span(b), 128) of
     | ~LigationLookupRejected(e) => 0
@@ -136,7 +175,7 @@ fun direct(m: !GlyphMetadata): Nat = let
     val b = ot_fixture_words(
         "0004 0008 0002 000A 0022 0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0002 000B 0001 0008 0001 000E 0001 0001 000A 0001 0004 000F 0002 000B"
     )
-    val first = checked(b, m, 14, 1)
+    val first = checked(b, m, 14, 1) + damaged(b, m)
     val () = ot_fixture_put16(b, 28, 10)
     and () = ot_fixture_put16(b, 30, 1)
     val identity = checked(b, m, 10, 2)

@@ -36,10 +36,41 @@ typedef GsubLigatureResult = @{
     components = natLte(65535)
 }
 
+(* The set of a slot opened in the first m bytes of the image: its c rule offsets lie inside its span after the
+   count word. A set that is not held is none of a validated table. *)
+typedef GsubLigatureSetIn(m:int) = [b:bool][o,l,c:nat |
+    o + l <= m;
+    o + l <= SZ_MAX;
+    c <= 65535;
+    ~b || 2 + 2 * c <= l
+] @{
+    held = bool(b),
+    span = OtSpanAt(o, l),
+    count = int(c)
+}
+
+(* A rule opened the same way: the glyph word, the count z of its components and the z - 1 components after the
+   first lie inside its span. *)
+typedef GsubLigatureRuleIn(m:int) = [b:bool][o,l,z:nat |
+    o + l <= m;
+    o + l <= SZ_MAX;
+    z <= 65535;
+    ~b || (1 <= z && 2 + 2 * z <= l)
+] @{
+    held = bool(b),
+    span = OtSpanAt(o, l),
+    size = int(z)
+}
+
+(* The last three: the image read with does not hold a set, the offset of a rule or a rule of the validated
+   table. *)
 datatype GsubLigatureMatchStatus =
       LigatureHit
     | LigatureMiss
     | LigatureBudget
+    | LigatureTableOutside
+    | LigatureOffsetOutside
+    | LigatureRuleOutside
 
 typedef GsubLigatureMatch = @{
     status = GsubLigatureMatchStatus,
@@ -49,6 +80,8 @@ typedef GsubLigatureMatch = @{
 datatype GsubLigatureInputStatus =
       LigationInputReady
     | LigationInputBudget
+    | LigationInputTableOutside
+    | LigationInputOffsetOutside
 
 typedef GsubLigatureInputBound = @{
     maximum = natLte(65535),

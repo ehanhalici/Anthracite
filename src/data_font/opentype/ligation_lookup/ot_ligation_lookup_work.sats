@@ -30,11 +30,19 @@ fun ot_ligation_payload{nb:nat}(
     glyphs: OtGlyphCount,
     action: OtLookupKind(1)
 ):<1> GsubLigatureBoundRead(nb)
+
+(* Whether the work budget paid the cost of a subtable; LigationUnread is a subtable whose sets and rules the
+   image does not hold (none of a validated table). *)
+datatype OtLigationCharge =
+      LigationPaid
+    | LigationUnpaid
+    | LigationUnread
+
 fun ot_ligation_charge{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
-):<1> bool
+):<1> OtLigationCharge
 fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}{k,s:nat | s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),

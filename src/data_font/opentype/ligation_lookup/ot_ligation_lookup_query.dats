@@ -41,6 +41,9 @@ in
         case+ r.status of
         | LigatureHit() => r
         | LigatureBudget() => r
+        | LigatureTableOutside() => r
+        | LigatureOffsetOutside() => r
+        | LigatureRuleOutside() => r
         | LigatureMiss() => query(index + 1, b, t, input, count, start, remaining)
     end
 end

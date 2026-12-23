@@ -106,6 +106,9 @@ fun mismatch(b: !Buf): Nat =
                 | GlyphPassContextRule() => false
                 | GlyphPassContextAction() => false
                 | GlyphPassSequence() => false
+                | GlyphPassLigatureTable() => false
+                | GlyphPassLigatureOffset() => false
+                | GlyphPassLigatureRule() => false
             val errors = inspect(6, run, 0, @{kind = GlyphAll(), mask = 0u}, 0, 0)
             val () = glyph_run_dispose(run)
             and () = gsub_single_dispose(t)

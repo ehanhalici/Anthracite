@@ -67,6 +67,9 @@ fun place(status: GlyphPassStatus): int =
     | GlyphPassContextRule() => 5
     | GlyphPassContextAction() => 6
     | GlyphPassSequence() => 7
+    | GlyphPassLigatureTable() => 8
+    | GlyphPassLigatureOffset() => 9
+    | GlyphPassLigatureRule() => 10
 
 fun same(a: GlyphPassStatus, b: GlyphPassStatus): bool = ieq(place(a), place(b))
 

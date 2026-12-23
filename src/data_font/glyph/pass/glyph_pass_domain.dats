@@ -23,6 +23,9 @@ implement glyph_pass_ready(status) =
     | GlyphPassContextRule() => false
     | GlyphPassContextAction() => false
     | GlyphPassSequence() => false
+    | GlyphPassLigatureTable() => false
+    | GlyphPassLigatureOffset() => false
+    | GlyphPassLigatureRule() => false
 
 implement glyph_pass_domain_check(meta, metadata, glyphs, flags, set, count) = let
     val info = glyph_metadata_info_of(metadata)

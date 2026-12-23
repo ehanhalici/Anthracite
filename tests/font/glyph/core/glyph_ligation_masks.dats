@@ -125,6 +125,9 @@ fun rejected(b: !Buf, m: !GlyphMetadata): Nat = let
         | GlyphPassContextRule() => false
         | GlyphPassContextAction() => false
         | GlyphPassSequence() => false
+        | GlyphPassLigatureTable() => false
+        | GlyphPassLigatureOffset() => false
+        | GlyphPassLigatureRule() => false
     val ok =
         reference
             andalso ieq(meta.live, 2)

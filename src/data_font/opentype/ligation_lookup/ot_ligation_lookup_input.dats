@@ -34,6 +34,8 @@ in
     in
         case+ r.status of
         | LigationInputBudget() => r
+        | LigationInputTableOutside() => r
+        | LigationInputOffsetOutside() => r
         | LigationInputReady() => walk(index + 1, b, t, glyph, max(maximum, r.maximum), remaining)
     end
 end

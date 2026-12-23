@@ -61,6 +61,9 @@ datatype TableFault =
     | FaultContextRule
     | FaultContextAction
     | FaultSequence
+    | FaultLigatureTable
+    | FaultLigatureOffset
+    | FaultLigatureRule
 
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with

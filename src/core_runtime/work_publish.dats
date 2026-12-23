@@ -41,6 +41,12 @@ fn table_fault_print(fault: TableFault):<1> void =
         println!("event=context_action status=rejected reason=record_outside_span")
     | FaultSequence() =>
         println!("event=sequence_query status=rejected reason=sequence_outside_image")
+    | FaultLigatureTable() =>
+        println!("event=gsub_ligature status=rejected reason=table_outside_image")
+    | FaultLigatureOffset() =>
+        println!("event=gsub_ligature status=rejected reason=offset_outside_image")
+    | FaultLigatureRule() =>
+        println!("event=ligature_match status=rejected reason=rule_outside_set")
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of
