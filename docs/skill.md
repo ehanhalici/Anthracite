@@ -539,7 +539,7 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   - Aynı `build/` üzerinde aynı anda yalnız bir doğrulama koşar.
   - `:5`, `:6` ve `:7` açık kalır, koşu bitince kapatılmaz; yalnız kapalıysa yeniden açılır.
   - Tam doğrulamadan önceki ön kontrol derleme, lint ve ilgili testtir; bütün testler iki kez koşmaz.
-- Davranış parmak izi (`golden` etiketi; `face_raster_golden` dışında ekran gerekmez): `shape_golden` (metin kümesi ×
+- Davranış parmak izi (`golden` etiketi; `face_raster_golden` ve `broken_face_golden` dışında ekran gerekmez): `shape_golden` (metin kümesi ×
   vendor yüzleri; glif başına gid, kaynak, küme, ilerleme, ofset, bağ, ligatür bileşeni),
   `outline_golden` (vendor yüzlerinin bütün glifleri; her 64. glif açık + yüz başına
   SHA-256), `layout_golden` (`tests/folds` notları 40/160/700 px ve üretilmiş not 160 px,

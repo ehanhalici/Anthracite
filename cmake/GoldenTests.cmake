@@ -126,6 +126,17 @@ add_test(NAME ft_synthetic_broken COMMAND python3 -B "${GOLDEN_CHECK}"
   "$<TARGET_FILE:ft_synthetic_golden>" broken "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_broken.ttf")
 set_tests_properties(ft_synthetic_broken PROPERTIES LABELS golden)
 
+# A broken face from its file to the drawn text: every table and every lookup damaged in turn, in the
+# file and after the shaping cache was parsed; what is drawn, what is reported, and that the sound
+# face draws as before. Needs a display.
+anthracite_golden_harness(broken_face_golden)
+anthracite_golden_test(broken_face_golden
+  "${CMAKE_SOURCE_DIR}/tests/font/resources/broken_face_golden.golden" 0
+  "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
+  "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" "${GOLDEN_NASKH}"
+  "${CMAKE_CURRENT_BINARY_DIR}/broken_face.ttf")
+set_tests_properties(broken_face_golden PROPERTIES LABELS "golden;graphics")
+
 # The line of every report a Font can hold (foundation/work_tally.sats, FontReport), and the reports
 # its text and metrics faces leave, published in the order they were made.
 anthracite_golden_harness(font_report_golden)
