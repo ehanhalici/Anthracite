@@ -141,9 +141,23 @@ fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: TabIx, go: Togg
     end else
         ts
 
-fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: TabIx, kept: &ClosedDocs >> _): Tabs =
+(* The tab at ti is saved and closed, by a key or by the mouse; an untitled one with text gets its
+   file first. A tab whose note could not be saved stays, with its pane and its history. *)
+fun tab_close_at(pf: !Ingress | s: &App_record >> _, ts: Tabs, ti: TabIx): Tabs = let
+    val () = app_name_untitled(pf | ts, ti, s.vault, false)
+    val before = tabs_len(ts)
+    val left = app_tabs_drop_kept(pf | ts, ti, s.closed)
+    val gone = tabs_len(left) < before
+    val kept = tab_keep_one(left)
+    val () = if gone then tab_closed(pf | s, kept, ti) else ()
+    val () = trim_closed(s)
+in
+    kept
+end
+
+fun apply_tab_cmd(pf: !Ingress | s: &App_record >> _, ts: Tabs, cmd: Cmd, idx: TabIx): Tabs =
     if is_cmd(cmd, CMD_CLOSE_TAB) then
-        close_active_tab(pf | ts, idx, kept)
+        tab_close_at(pf | s, ts, idx)
     else if is_cmd(cmd, CMD_NEW_TAB) then
         new_empty_tab(ts)
     else

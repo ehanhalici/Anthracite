@@ -29,19 +29,7 @@ fun copy_if(ts: !Tabs, idx: TabIx, clip: &Buf >> _, go: Toggle): void =
     else
         buffer_preserve(clip)
 
-fun drop_if(pf: !Ingress | ts: Tabs, ti: TabIx, go: Toggle, kept: &ClosedDocs >> _): Tabs =
-    if is_on(go) then
-        app_tabs_drop_kept(pf | ts, ti, kept)
-    else
-        ts
-
-fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
-    if not(is_on(close)) then
-        ts
-    else if tabs_len(ts) = 0 then
-        new_empty_tab(ts)
-    else
-        ts
+fun tab_keep_one(ts: Tabs): Tabs = if tabs_len(ts) = 0 then new_empty_tab(ts) else ts
 
 fun click_go(
     f: !Font,

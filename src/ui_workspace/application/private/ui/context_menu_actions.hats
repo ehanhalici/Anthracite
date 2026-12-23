@@ -225,7 +225,7 @@ in
         val () = row_path(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | ts0)
-        val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, toggle_of(is_d)), On)
+        val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, toggle_of(is_d)))
         val n = tabs_len(ts1)
         val () =
             if s.active < 0 orelse s.active >= n then

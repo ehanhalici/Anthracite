@@ -88,6 +88,73 @@ in
         ()
 end
 
+(* b[i] := b[i + 1] for `left` positions; i + left + 1 <= c proves both accesses. *)
+fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c; c <= SZ_MAX} .<k>. (
+    b: !BufN(c),
+    i: int(i),
+    left: int(k)
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = bufn_set(b, i, bufn_get(b, i + 1))
+    in
+        tab_pane_shift_down(b, i + 1, left - 1)
+    end
+
+(* The shifted range [i, len) lies inside the table: bufn_len is bounded by the
+   capacity (a static index). *)
+fun tab_pane_shift_span{c,a:nat | c <= SZ_MAX}(b: !BufN(c), a: int(a)): void = let
+    val [l:int] l = bufn_len(b)
+in
+    if a < l - 1 then
+        tab_pane_shift_down(b, a, l - 1 - a)
+    else
+        ()
+end
+
+fun tab_pane_del_at(b: &Buf >> _, t: TabIx): void = let
+    val n = buf_len(b)
+in
+    if t < 0 then
+        ()
+    else if t >= n then
+        ()
+    else let
+        val () = buf_index_var(b)
+        val () = tab_pane_shift_span(b, t)
+        val () = buf_unindex_var(b)
+        val () = buf_truncate(b, n - 1)
+    in
+    end
+end
+
+(* Where the tab at index i is once the tab at ti is gone and n are left; the one before it when i
+   was the last. *)
+fun tab_index_after(i: TabIx, ti: TabIx, n: TabCount): TabIx = let
+    val moved = (if i > ti then arith_sub(i, 1) else i): TabIx
+in
+    if moved < 0 then
+        0
+    else if moved >= n then
+        arith_sub(n, 1)
+    else
+        moved
+end
+
+(* The tab at ti is gone from the tabs: its pane and its history go with it, and a pane left without
+   tabs ends the split. *)
+fun tab_closed(pf: !Ingress | s: &App_record >> _, ts: !Tabs, ti: TabIx): void = let
+    val n = tabs_len(ts)
+    val () = tab_pane_del_at(s.tab_pane, ti)
+    val () = app_drop_tab_hist(s, ti)
+    val () = s.active := tab_index_after(s.active, ti, n)
+    val () = s.righti := tab_index_after(s.righti, ti, n)
+    val () = validate_panes_len(s, n)
+in
+    save_app_session(pf | s)
+end
+
 (* Tabs 0 and 1 of the pane table sit in panes 0 and 1; the table holds both bytes (static index). *)
 fun mark_split_in{c:nat}(tp: &BufN(c) >> BufN(c2)): #[c2:nat] void = let
     val () = bufn_reserve(tp, 2)

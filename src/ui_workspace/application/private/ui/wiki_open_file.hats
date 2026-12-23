@@ -316,20 +316,6 @@ in
         end
 end
 
-fun close_active_tab(pf: !Ingress | ts: Tabs, idx: TabIx, kept: &ClosedDocs >> _): Tabs = let
-    val ts2 = app_tabs_drop_kept(pf | ts, idx, kept)
-in
-    if tabs_len(ts2) = 0 then let
-        var d: Doc = doc_open()
-        var p = buf_make(CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES)
-        var t = buf_make(CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
-        val () = buffer_append_string(t, "Yeni Not")
-    in
-        app_tabs_put(tabs_add(ts2, d, p, t))
-    end else
-        ts2
-end
-
 fun new_empty_tab(ts: Tabs): Tabs = let
     var d: Doc = doc_open()
     var p = buf_make(NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES)

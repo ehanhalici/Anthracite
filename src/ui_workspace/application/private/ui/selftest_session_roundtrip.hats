@@ -660,6 +660,7 @@ implement app_selftest(pf | r, root) = let
             andalso selftest_session_wait(pf | root) = 1
             andalso selftest_open_in_place(pf | root) = 1
             andalso selftest_own_write(pf | root) = 1
+            andalso selftest_tab_close(pf | root) = 1
             andalso selftest_link_peek(pf | r, root) = 1
             andalso selftest_reading_click(pf | r, root) = 1
             andalso selftest_dialog_fit(pf | r, root) = 1

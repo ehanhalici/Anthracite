@@ -137,13 +137,7 @@ fun key_tabs_step{n:nat}(
             s.righti
         else
             s.active
-    (* a closed tab is saved; an untitled one with text gets its file first *)
-    val () =
-        if is_cmd(cmd, CMD_CLOSE_TAB) then
-            app_name_untitled(pf | ts, idx, s.vault, false)
-        else
-            ()
-    val ts_tab = apply_tab_cmd(pf | ts, cmd, idx, s.closed)
+    val ts_tab = apply_tab_cmd(pf | s, ts, cmd, idx)
     var ts_inter: Tabs = apply_nav_history_cmd(pf | s, cmd, ts_tab)
     val () = handle_tab_nav_cmd(pf | s, cmd, ts_inter)
     val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
@@ -162,11 +156,6 @@ fun key_tabs_step{n:nat}(
         text,
         s.run
     )
-    val () =
-        if is_cmd(cmd, CMD_CLOSE_TAB) then
-            trim_closed(s)
-        else
-            ()
     val ph = s.tabs
     val () = s.tabs := ts2
     val () = tabs_free(ph)

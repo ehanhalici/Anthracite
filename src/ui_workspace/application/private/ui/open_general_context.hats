@@ -93,7 +93,12 @@ fun on_down_tabs(
     val tx0 = topbar_tabs_x0(s)
     val mode_bx = topbar_mode_btn_x(w, s.modew)
     val () = handle_down_tab_bar_selection(pf | s, ts0, hit, tx0, mode_bx, w, ti, close)
-    val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
+    val ts1 = (
+        if close then
+            tab_close_at(pf | s, ts0, ti)
+        else
+            ts0
+    ): Tabs
     val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, idx, Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs

@@ -38,8 +38,6 @@ macdef WIKI_TARGET_PREP_FULL_INITIAL_BYTES = 8
 macdef HANDLE_LINK_CLICK_URL_INITIAL_BYTES = 16
 macdef APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES = 8
 macdef APP_WIKI_OPEN_SHOWN_INITIAL_BYTES = 8
-macdef CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES = 4
-macdef CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
 macdef NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES = 4
 macdef NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
 macdef FILL_NODE_PATH_REL_INITIAL_BYTES = 64
@@ -164,6 +162,7 @@ staload "core_runtime/workers.sats"
 #include "ui_workspace/application/private/ui/selftest_vault_switch.hats"
 #include "ui_workspace/application/private/ui/selftest_open_in_place.hats"
 #include "ui_workspace/application/private/ui/selftest_own_write.hats"
+#include "ui_workspace/application/private/ui/selftest_tab_close.hats"
 #include "ui_workspace/application/private/ui/selftest_link_peek.hats"
 #include "ui_workspace/application/private/ui/selftest_reading_click.hats"
 #include "ui_workspace/application/private/ui/selftest_dialog_fit.hats"
