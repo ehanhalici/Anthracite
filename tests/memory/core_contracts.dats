@@ -11,6 +11,7 @@ staload "flag.sats"
 staload "foundation/doc_pixel.sats"
 staload "data_ast/layout/layout.sats"
 staload "search/ix_store.sats"
+#include "./../support/test_fill.hats"
 
 #define RECORD_COUNT 17
 macdef TEST_CAPACITY_BYTES = 256
@@ -55,7 +56,7 @@ fun test_resize_zero(): int = let
     val () = buf_index_var(b)
     val () = put_word0(b, 37)
     val () = buf_unindex_var(b)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = buf_ensure(b, TEST_CAPACITY_BYTES)
     val () = buf_index_var(b)
     val stored = word0(b)

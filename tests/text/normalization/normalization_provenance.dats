@@ -14,6 +14,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_contracts.sats"
 #include "./../../support/test_scalar_text.hats"
+#include "./../../support/test_fill.hats"
 
 fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 
@@ -136,7 +137,7 @@ fun long_fixture(): ScalarText = let
     val () = bufn_set(bn, 0, 113)
     val () = long_bytes(WORD16_SIGN_BIT, bn, 0)
     val bytes = buf_index_close(bn)
-    val () = buf_fill(bytes)
+    val () = test_fill(bytes)
     val result = text_decode(bytes, 65537)
     val () = buf_free(bytes)
 in

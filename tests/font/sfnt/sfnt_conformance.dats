@@ -10,6 +10,7 @@ staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
+#include "./../../support/test_fill.hats"
 
 fun rejects(b: &Buf): Nat =
     case+ sfnt_parse(b) of
@@ -352,7 +353,7 @@ fun cff_build_fixture(): Buf = let
     val raw = bufn_make(400)
     val () = cff_bytes(raw)
     val b = buf_index_close(raw)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = fixture_put32(b, 0, 1330926671) (* OTTO *)
     val () = fixture_put16(b, 4, 6)
     val () = fixture_put16(b, 6, 64)

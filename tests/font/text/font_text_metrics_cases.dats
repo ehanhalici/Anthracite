@@ -4,6 +4,7 @@
 #include "support/test_font_files.hats"
 staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
+#include "./../../support/test_fill.hats"
 
 extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
 
@@ -41,8 +42,8 @@ fun collision(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     val () = bufn_set(bn, 1, 66)
     val a = buf_index_close(an)
     val b = buf_index_close(bn)
-    val () = buf_fill(a)
-    val () = buf_fill(b)
+    val () = test_fill(a)
+    val () = test_fill(b)
     val () = metrics_insert(m, f, a, 2, 16, 123)
     val matched =
         hit(font_text_metrics_lookup(m, f, a, 2, 16), 123)
@@ -129,7 +130,7 @@ fun check{n:nat} .<n>. (
 
 fun ways(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     var b: Buf = buf_make(6)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = populate(4, m, f, b, 0)
     val errors = check(4, m, f, b, 0, 0)
     val () = populate(1, m, f, b, 4)
@@ -143,7 +144,7 @@ end
 fun arena(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     val b = buf_make(1024)
     val () = buf_zero(b)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = fill(
         1,
         m,

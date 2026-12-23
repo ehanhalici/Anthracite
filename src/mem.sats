@@ -39,8 +39,6 @@ fun seen_uint(x: uint):<> void
    unchanged and the result is false. *)
 fun buf_set_len_checked{k:int}(b: !Buf, n: int(k)):<!wrt> bool
 fun buf_clear(b: !Buf):<!wrt> void
-(* length := capacity *)
-fun buf_fill(b: !Buf):<!wrt> void
 (* length := the bytes before the first NUL (at most the capacity: the spare
    byte past the capacity is always NUL), for C functions that fill a C string. *)
 fun buf_trim_nul(b: !Buf):<!wrt> void
@@ -172,9 +170,6 @@ fun buf_resize{k:int}(b: &Buf >> _, n: int(k)):<1> void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)):<1> void
 fun buf_push(b: &Buf >> _, v: ByteValue):<1> void
 fun buf_zero(b: !Buf):<!wrt> void
-(* Every byte of the capacity to 0 and the length to 0 (buf_zero on the indexed owner): the capacity is
-   the static n before and after. *)
-fun bufn_zero{n:nat}(b: !BufN(n)):<!wrt> void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
 fun byte_nat(b: byte):<> ByteValue = "mac#anth_byte_nat"
@@ -185,7 +180,6 @@ fun byte_of_int(v: int):<> byte = "mac#atspre_int2byte"
 fun byte_of_uint(u: uint):<> byte = "mac#atspre_uint2byte"
 (* The word read by a C int: 32 bits (tools/lint/tcb.toml, c_int_is_32_bits), so an I32. *)
 fun mem_i32(p: ptr, n: int, i: int):<> I32 = "mac#anth_mem_i32"
-fun mem_set_i32(p: ptr, n: int, i: int, v: int):<!wrt> void = "mac#anth_mem_set_i32"
 (* Word i of the n bytes at l, both proven: the view says the bytes are there, 4 * i + 4 <= n that the
    word lies in them, so the C store tests nothing. *)
 fun mem_set_f32{l:addr}{n:nat}{i:nat | 4 * i + 4 <= n}(

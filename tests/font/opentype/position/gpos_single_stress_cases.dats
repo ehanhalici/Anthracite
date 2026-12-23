@@ -16,6 +16,7 @@ staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
 staload "font/opentype/position/gpos_single_contracts.sats"
 #include "font/opentype/position/gpos_test_single.hats"
+#include "./../../../support/test_fill.hats"
 
 fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
     test_single_parse(b, span, glyphs)
@@ -51,7 +52,7 @@ fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestSingle, i: int, acc: Nat):
 
 fun fixture(): Buf = let
     val b = buf_make(65552)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = ot_fixture_put16(b, 0, 2)
     and () = ot_fixture_put16(b, 2, 6)
     val () = ot_fixture_put16(b, 4, 1)

@@ -672,7 +672,7 @@ def rule_payload_datatypes(src: Source, cfg: Config, report: Report) -> None:
                        f"datatype {m.group(1)} has payload constructors: use datavtype (consumed with ~) or a flat record")
 
 
-RAW_MEMORY = re.compile(r"\b(mem_byte|mem_set_byte|mem_i32|mem_set_i32|mem_set_f32|mem_ptr_at|ptr_string)\b")
+RAW_MEMORY = re.compile(r"\b(mem_byte|mem_set_byte|mem_i32|mem_set_f32|mem_ptr_at|ptr_string)\b")
 
 
 def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:

@@ -7,6 +7,7 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_platform/input.sats"
+#include "./../../support/test_fill.hats"
 
 fun exhausted(): int = anth_die_int()
 
@@ -51,7 +52,7 @@ fun fill{n:nat} .<n>. (left: int(n), f: !Font, b: &Buf >> _, i: int): void =
         val () = buf_index_var(b)
         val () = put_pair(b, 65 + (i % 26), 65 + (i / 26))
         val () = buf_unindex_var(b)
-        val () = buf_fill(b)
+        val () = test_fill(b)
         val read = font_text_open(font_text_width(f, b, 2))
         val width =
             case+ read.issue of

@@ -5,6 +5,7 @@
 staload "foundation/arith.sats"
 staload "font/native/text/native_text_item_cases.sats"
 #include "./../../../support/test_scalar_text.hats"
+#include "./../../../support/test_fill.hats"
 
 datatype ItemCase =
       ItemEmpty
@@ -289,7 +290,7 @@ fun stress(assets: !NativeTextAssets): Nat = let
     val sn = bufn_make(98304)
     val () = repeated(WORD16_SIGN_BIT, sn, 0)
     val source = buf_index_close(sn)
-    val () = buf_fill(source)
+    val () = test_fill(source)
     val errors = (
         case+ native_text_analyze(assets, source, buf_len(source), AutoLtr()) of
         | ~NativeAnalysisRejected(e) => 1

@@ -24,6 +24,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 #include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
+#include "./../../../support/test_fill.hats"
 
 fun glyph_pass_multiple_t_bound{nb:nat}(
     b: !BufN(nb),
@@ -132,7 +133,7 @@ fun copy{n:nat} .<n>. (left: int(n), b: !Buf, source: !Buf, i: int): void =
 fun alias_fixture(): Buf = let
     val source = seq_test_fixture()
     val b = buf_make(65564)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = ot_fixture_put16(b, 0, 2)
     and () = ot_fixture_put16(b, 4, 32764)
     val () = aliases(32764, b, 0)
@@ -184,7 +185,7 @@ end
 
 fun huge_fixture(): Buf = let
     val b = buf_make(131102)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = ot_fixture_put16(b, 0, 2)
     and () = ot_fixture_put16(b, 4, 1)
     and () = ot_fixture_put16(b, 6, 8)

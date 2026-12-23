@@ -17,6 +17,7 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 staload "font/resources/font_fixture.sats"
+#include "support/test_fill.hats"
 
 fun membership(set: !OtFeatureSet): Nat =
     if not(ot_feature_set_contains(set, layout_tag("aern")))
@@ -64,7 +65,7 @@ fun empty(): Nat =
 
 fun oversized(): Nat = let
     val b = buf_make(262144)
-    val () = buf_fill(b)
+    val () = test_fill(b)
 in
     case+ ot_feature_set_parse(b) of
     | ~FeatureSetRejected(e) => 0
@@ -94,7 +95,7 @@ fun tags{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
 fun maximum(): Nat = let
     val b = buf_make(262140)
     val () = tags(WORD16_MAX_VALUE, b, 0)
-    val () = buf_fill(b)
+    val () = test_fill(b)
 in
     case+ ot_feature_set_parse(b) of
     | ~FeatureSetRejected(e) => 1

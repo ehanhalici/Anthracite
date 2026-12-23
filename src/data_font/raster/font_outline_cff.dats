@@ -28,7 +28,8 @@ staload "data_font/raster/private/font_cff_matrix.sats"
 #define CFF_OUTLINE_MAX_POINTS 3000
 #define CFF_OUTLINE_MAX_ENDS 512
 
-(* The operand stack holds at most 48 values (CffSp): the bound is in the type of the VM state. A charstring is a window of the face image (a CFF INDEX item) proven inside the n bytes
+(* The operand stack holds at most 48 values (CffSp): the bound is in the type of the
+   VM state. A charstring is a window of the face image (a CFF INDEX item) proven inside the n bytes
    of the image, and its cursor pc stays at or below its length, so every byte read is a proven
    offset. A subroutine call runs the callee's window as a nested frame (at most 16 deep): the
    caller's window and cursor are the proven ones again when the callee returns. *)

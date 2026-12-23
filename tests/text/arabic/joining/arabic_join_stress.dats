@@ -14,6 +14,7 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
+#include "./../../../support/test_fill.hats"
 
 fun fill{c,n,i:nat} .<n>. (n: int(n), source: !BufN(c), expected: !Buf, i: int(i)): void =
     if n = 0 then
@@ -59,8 +60,8 @@ implement arabic_test_stress(map, plan) = let
     and expected = buf_make(65544)
     val () = fill(WORD16_SIGN_BIT, source, expected, 0)
     val source = buf_index_close(source)
-    val () = buf_fill(source)
-    and () = buf_fill(expected)
+    val () = test_fill(source)
+    and () = test_fill(expected)
     val errors: Nat = check(map, plan, source, expected)
     val () = buf_free(source)
     and () = buf_free(expected)

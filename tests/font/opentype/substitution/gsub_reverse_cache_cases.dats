@@ -19,6 +19,7 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
+#include "./../../../support/test_fill.hats"
 
 (* The descriptor bound to the first 16 bytes of an image: the cache holds bound coverages. *)
 fun filled(): Nat = let
@@ -49,7 +50,7 @@ fun invalid_fields(): Nat = let
     val fb = bufn_make(4)
     val () = bufn_set32(fb, 0, SIGNED_INT_MAX_VALUE)
     var fields: Buf = buf_index_close(fb)
-    val () = buf_fill(fields)
+    val () = test_fill(fields)
     val errors: Nat =
         case+ ot_cov_cache_read(b, ot_fixture_span(b), fields, 20, 10) of
         | ~CoverageCacheRejected(e) => 0

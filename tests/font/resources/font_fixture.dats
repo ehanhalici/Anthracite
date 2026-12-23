@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
+#include "./../../support/test_fill.hats"
 
 (* Fixture bytes are stored through a 2-byte indexed scratch owner and the total
    buf_copy_range; a write outside the buffer is a broken fixture and stops loudly. *)
@@ -30,7 +31,7 @@ implement fixture_put16(b, p, v) = let
     val () = buf_unindex_borrow(b)
     val sb = buf_index_close(s)
     val used = buf_len(b)
-    val () = buf_fill(b) (* the copy is capacity-checked: compare over the whole capacity *)
+    val () = test_fill(b) (* the copy is capacity-checked: compare over the whole capacity *)
     val stored = buf_range_eq(b, at, sb, 0, 2)
     val restored = buf_set_len_checked(b, used)
     val () = buf_free(sb)

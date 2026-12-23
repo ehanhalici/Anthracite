@@ -28,7 +28,7 @@ checked_by = "doc_pixel_contracts under -fsanitize=undefined (the edges of DocPx
 [[assumption]]
 name = "little_endian_host"
 what = "The host is little-endian. bufn_get32 reads a 32-bit table word with one native load (anth_mem_i32, a memcpy into an int), while bufn_set32 (word_put_at in src/mem.dats) and the table writers store the word as four explicit little-endian bytes, and the Unicode, normalization and script .bin tables on disk and in generated sources are little-endian; the two halves agree only on a little-endian host."
-where = ["src/mem.sats (bufn_get32, mem_i32)", "src/mem.cats (anth_mem_i32, anth_mem_set_i32, anth_mem_set_f32: native stores and loads)", "src/mem.dats (bufn_get32; bufn_set32 writes little-endian explicitly)", "tools/unicode and tools/script (table writers through bufn_set32)", "src/data_text/unicode, normalization, script, bidi (table readers through bufn_get32)"]
+where = ["src/mem.sats (bufn_get32, mem_i32)", "src/mem.cats (anth_mem_i32, anth_mem_set_f32: native stores and loads)", "src/mem.dats (bufn_get32; bufn_set32 writes little-endian explicitly)", "tools/unicode and tools/script (table writers through bufn_set32)", "src/data_text/unicode, normalization, script, bidi (table readers through bufn_get32)"]
 compile_time_check = "src/airlock.cats: _Static_assert __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__; airlock.cats is in every generated C unit, so no unit compiles on a big-endian host"
 checked_by = "unicode, normalization and script table contract and golden tests (they read the generated .bin tables)"
 

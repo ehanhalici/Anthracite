@@ -70,6 +70,7 @@ staload "support/test_os_airlock.sats"
 #include "support/test_clock.hats"
 #include "support/test_font_start.hats"
 #include "support/test_nat.hats"
+#include "support/test_fill.hats"
 
 macdef WIDTH_WIDE = 560
 macdef WIDTH_NARROW = 500
@@ -1308,7 +1309,7 @@ end
 
 fun image(): Buf = let
     val b = buf_make(IMAGE_BYTES)
-    val () = buf_fill(b)
+    val () = test_fill(b)
 in
     b
 end

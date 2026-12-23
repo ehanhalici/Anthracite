@@ -272,15 +272,6 @@ implement buf_clear(b) =
             fold@(b)
         end
 
-(* The full capacity is within the capacity. *)
-implement buf_fill(b) =
-    case+ b of
-    | @BUF(A, cap, len) => let
-            val () = len := cap
-        in
-            fold@(b)
-        end
-
 implement buf_ptr(b) =
     case+ b of
     | @BUF(A, cap, len) => let
@@ -430,15 +421,6 @@ implement buf_zero(b) =
         in
             fold@(b)
         end
-
-(* The same representation (assume BufN(n) = Buf_(n) above): the borrowed owner keeps its n. The match
-   states the capacity bound (the constructor's guard), as buf_index_close does. *)
-implement bufn_zero(b) = let
-    val+ @BUF(A, cap, len) = b
-    prval () = fold@(b)
-in
-    buf_zero(b)
-end
 
 (* The C live count is never negative; a negative read is a broken producer, logged as
    event=int_range and read as 0. *)

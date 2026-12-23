@@ -15,6 +15,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/grapheme.sats"
 #include "./../../support/test_text_scan.hats"
 #include "./../../support/test_scalar_text.hats"
+#include "./../../support/test_fill.hats"
 
 fun sample(a: int, b: int, c: int, d: int): Buf = let
     val source = bufn_make(4)
@@ -25,7 +26,7 @@ fun sample(a: int, b: int, c: int, d: int): Buf = let
 in
     let
         val raw = buf_index_close(source)
-        val () = buf_fill(raw)
+        val () = test_fill(raw)
     in
         raw
     end
@@ -126,7 +127,7 @@ fun long_case(): Nat = let
     val bn = bufn_make(WORD16_MODULUS)
     val () = fill_long(16384, bn, 0)
     val b = buf_index_close(bn)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val errors = (
         case+ text_decode(b, WORD16_MODULUS) of
         | ~InvalidTextSpan() => 1

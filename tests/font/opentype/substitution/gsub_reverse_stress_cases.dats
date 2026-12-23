@@ -19,6 +19,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
 #include "font/opentype/substitution/gsub_reverse_holder.hats"
+#include "./../../../support/test_fill.hats"
 
 fun gsub_reverse_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubReverseRead = let
     val () = buf_index_borrow(b)
@@ -49,7 +50,7 @@ fun fixture(): Buf = let
     val () = fixture_put16(b, 65542, 1)
     and () = fixture_put16(b, 65544, 1)
     val () = fixture_put16(b, 65546, 0)
-    val () = buf_fill(b)
+    val () = test_fill(b)
 in
     b
 end

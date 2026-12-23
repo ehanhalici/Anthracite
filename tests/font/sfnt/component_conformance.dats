@@ -9,6 +9,7 @@ staload "os/cstr.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "font/resources/font_fixture.sats"
+#include "./../../support/test_fill.hats"
 
 fun component_bytes(flags: int, a: int, c: int): Buf = let
     val b = buf_make(16)
@@ -16,7 +17,7 @@ fun component_bytes(flags: int, a: int, c: int): Buf = let
     val () = fixture_put16(b, 2, 1)
     val () = fixture_put16(b, 4, a)
     val () = fixture_put16(b, 6, c)
-    val () = buf_fill(b)
+    val () = test_fill(b)
 in
     b
 end

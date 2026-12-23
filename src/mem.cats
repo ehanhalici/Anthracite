@@ -22,12 +22,6 @@ static inline int anth_mem_i32(const void *p, int n, int i) {
   return v;
 }
 
-static inline void anth_mem_set_i32(void *p, int n, int i, int v) {
-  if (!p || !anth_word_index_valid(n, i)) return;
-  int nb = i * ANTH_WORD_BYTES;
-  memcpy((unsigned char *)p + nb, &v, ANTH_WORD_BYTES);
-}
-
 /* mem.sats takes the view of the bytes at p and the proof that word i lies in them. */
 static inline void anth_mem_set_f32(void *p, int i, float v) {
   memcpy((unsigned char *)p + (size_t)i * ANTH_WORD_BYTES, &v, ANTH_WORD_BYTES);

@@ -16,13 +16,14 @@ staload "data_font/opentype/position/gpos_cursive.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_cursive_contracts.sats"
 #include "font/opentype/position/gpos_test_cursive.hats"
+#include "support/test_fill.hats"
 
 fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestCursiveRead =
     test_cursive_parse(b, span, glyphs)
 
 fun fixture(): Buf = let
     val b = buf_make(65552)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val () = ot_fixture_put16(b, 0, 1)
     and () = ot_fixture_put16(b, 2, 65534)
     val () = ot_fixture_put16(b, 4, 16382)

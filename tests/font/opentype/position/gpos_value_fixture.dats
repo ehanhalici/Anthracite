@@ -11,6 +11,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_value_contracts.sats"
+#include "./../../../support/test_fill.hats"
 
 fun scalar(b: !Buf, at: int, field: int, value: int): void =
     if ilt(field, 0) then
@@ -43,7 +44,7 @@ end
 
 implement gpos_fixture_value(f) = let
     val b = buf_make(80)
-    val () = buf_fill(b)
+    val () = test_fill(b)
     val floor = (8 + f.size)
     val () = scalar(b, 8, f.xp, WORD16_SIGN_BIT)
     and () = scalar(b, 8, f.yp, 32767)

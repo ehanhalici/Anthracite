@@ -11,6 +11,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "text/utf8/utf8_contracts.sats"
 #include "./../../support/test_scalar_text.hats"
+#include "./../../support/test_fill.hats"
 
 fun sample(): Buf = let
     val b = bufn_make(15)
@@ -31,7 +32,7 @@ fun sample(): Buf = let
 in
     let
         val raw = buf_index_close(b)
-        val () = buf_fill(raw)
+        val () = test_fill(raw)
     in
         raw
     end

@@ -49,6 +49,7 @@ staload "data_image/img_common.sats"
 #include "support/test_frame.hats"
 #include "support/test_text_scan.hats"
 #include "support/test_nat.hats"
+#include "./../support/test_fill.hats"
 
 (* Where these cases paint: the text at (20, 20) of a view 440 high. *)
 fun test_place(): PaintPlace = @{x = 20, y = 20, scroll = 0LL, h = 440}
@@ -283,7 +284,7 @@ fun unshapeable_metrics_guard(f: !Font): Nat = let
     val () = bufn_set(raw, 0, 255)
     val () = bufn_set(raw, 1, 254)
     val bad = buf_index_close(raw)
-    val () = buf_fill(bad)
+    val () = test_fill(bad)
     val ok = (
         case+ font_text_wrap_metrics(f, bad, 2) of
         | ~WrapMetricsRefused() => false

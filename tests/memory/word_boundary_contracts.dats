@@ -14,8 +14,8 @@ macdef FIRST_WORD = 16909060 (* 0x01020304 *)
 macdef SECOND_WORD = 84281096 (* 0x05060708 *)
 
 (* Probe map: the former probes of buf_set32 / buf_get32 (word offsets, last word of every
-   capacity) are probes of bufn_set32 / bufn_get32 on the indexed owner; the C ABI accessors
-   (mem_i32 ...) are still probed with out-of-range indices.
+   capacity) are probes of bufn_set32 / bufn_get32 on the indexed owner; the C ABI reader
+   (mem_i32) is still probed with out-of-range indices.
    The "out-of-bounds Buf access stops the process" probe (buf_bounds_abort) has no replacement
    run-time probe: bufn_set32 / bufn_get32 require 4*i+4 <= n, so an out-of-range word index is
    rejected by the type checker and cannot be written. The float store (bufn_set_f32, mem_set_f32)
@@ -26,13 +26,11 @@ fun rejected_index(index: int): int = let
     val () = bufn_set32(b, 1, SECOND_WORD)
     val p = bufn_ptr(b)
     val capacity = bufn_capacity(b)
-    (* The C ABI accessors reject without overflow. *)
+    (* The C ABI reader rejects without overflow. *)
     val reads = ieq(mem_i32(p, capacity, index), 0)
-    val () = mem_set_i32(p, capacity, index, ~1)
-    val unchanged = ieq(bufn_get32(b, 0), FIRST_WORD) andalso ieq(bufn_get32(b, 1), SECOND_WORD)
     val () = bufn_free(b)
 in
-    if reads andalso unchanged then 0 else 1
+    if reads then 0 else 1
 end
 
 (* A float stored in the last word of a capacity: its bits (1.0 is 0x3F800000), the word before kept. *)
