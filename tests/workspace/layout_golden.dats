@@ -280,6 +280,8 @@ fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
     val () = doc_layout_cache_drop(d)
     val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(f, d, lh, is_read(mode), width)
+    (* as the shell does after a frame: the reports of the layout come before what is printed of it *)
+    val () = font_work_publish(f)
     val () = println!("layout height=", height, " line_height=", lh)
     val () = stored_dump(d)
     val () = nodes_of(d)
@@ -323,6 +325,7 @@ fun swept(f: !Font, path: string, width: PxNat): void = let
     val () = doc_layout_cache_drop(d)
     val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(f, d, lh, On, width)
+    val () = font_work_publish(f)
     val () = println!(
         "sweep width=",
         width,
