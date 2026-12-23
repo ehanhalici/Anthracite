@@ -26,7 +26,8 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 #include "ingress/ingress_door.hats"
 
-(* Room of the path of a note's base, beside its virtual file (os/fs_buf.sats, vfs_path_of). *)
+(* Room of the path of a note's base, beside its virtual file. That file is named without a system
+   call (os/fs_buf.sats, vfs_name_of); only a write asks for its folder (vfs_path_of). *)
 macdef BASE_PATH_BYTES = 512
 (* A directory listing stops after this many entries; the cut is logged (dir_listing_cut).
    It is far above every reader's own limit, so no reader sees a cut listing. *)
@@ -52,7 +53,7 @@ typedef DiskStamp = @{
 }
 
 fun source_stamp_of(path: string): SourceStamp = let
-    val vfs = vfs_path_of(path)
+    val vfs = vfs_name_of(path)
     val shadow = fs_file_stamp(buf_cstr(vfs))
     val active = shadow.exists andalso shadow.length > 0L
     val s = (if active then shadow else fs_file_stamp(path)): DiskStamp
@@ -87,7 +88,7 @@ fun sniff_image(path: string): Sniffed =
 
 (* Whether the note has an unsaved copy of its own (not empty): the virtual file of path. *)
 fun has_shadow(path: string): bool = let
-    val vfs = vfs_path_of(path)
+    val vfs = vfs_name_of(path)
     val vp = buf_cstr(vfs)
     val shadow = not(cstr_is_empty(vp)) andalso path_exists(vp)
     val () = buf_free(vfs)
@@ -158,9 +159,9 @@ fun keep_creation(path: string, seconds: lint, nanoseconds: SubSecond): void =
     | ~EffectDone() => ()
     | ~EffectFailed(e) => ingress_reject("birth_time_attribute", e, "creation_time_reset")
 
-(* The base of a note's unsaved edits lives beside its unsaved copy. *)
-fun base_path_of(path: string): Buf = let
-    val vfs = vfs_path_of(path)
+(* The base of a note's unsaved edits lives beside its unsaved copy: from the path of the copy (it is
+   consumed) that of the base; none for a copy without a path. *)
+fun base_beside(vfs: Buf): Buf = let
     val vp = buf_cstr(vfs)
     var out: Buf = buf_make(BASE_PATH_BYTES)
     val () = buf_push_cstr(out, vp)
@@ -177,7 +178,7 @@ end
 
 (* An empty path names no note: nothing is written (IngressMissing). *)
 fun write_base(pf: !Ingress | path: string, b: !Buf): Effected = let
-    val bp = base_path_of(path)
+    val bp = base_beside(vfs_path_of(path))
     val r = (
         if buf_len(bp) > 0 then
             ingress_write_file(pf | buf_cstr(bp), b)
@@ -200,7 +201,7 @@ fun forget_copy(path: string): void =
         ()
 
 fun forget_base(path: string): void = let
-    val bp = base_path_of(path)
+    val bp = base_beside(vfs_name_of(path))
     val () =
         if buf_len(bp) > 0 then
             forget_copy(buf_cstr(bp))
@@ -211,7 +212,7 @@ in
 end
 
 fun read_base(pf: !Ingress | path: string): FileRead = let
-    val bp = base_path_of(path)
+    val bp = base_beside(vfs_name_of(path))
     val r = (
         if buf_len(bp) > 0 andalso path_exists(buf_cstr(bp)) then
             ingress_read_file(pf | buf_cstr(bp), INGRESS_NOTE_MAX_BYTES)
@@ -223,20 +224,17 @@ in
     r
 end
 
-(* The note save of the core's doc_save: the write and its DOC log line. *)
-fun note_write(pf: !Ingress | path: string, b: !Buf): Effected =
+(* The text of a note written to path, the note or its unsaved copy; a failure is logged. *)
+fun text_write(pf: !Ingress | path: string, b: !Buf): Effected =
     case+ ingress_write_file(pf | path, b) of
-    | ~EffectDone() => let
-            val () = log_info("DOC", "save_ok", path)
-        in
-            EffectDone()
-        end
+    | ~EffectDone() => EffectDone()
     | ~EffectFailed(e) => let
             val () = log_error("DOC", "save_failed", path)
         in
             EffectFailed(e)
         end
 
+(* The unsaved copy is written at every key: only its failure is logged. *)
 fun write_shadow(pf: !Ingress | path: string, b: !Buf): Effected =
     if cstr_is_empty(path) then
         EffectFailed(IngressMissing())
@@ -245,7 +243,7 @@ fun write_shadow(pf: !Ingress | path: string, b: !Buf): Effected =
         val vp = buf_cstr(vfs)
         val r = (
             if not(cstr_is_empty(vp)) then
-                note_write(pf | vp, b)
+                text_write(pf | vp, b)
             else
                 EffectFailed(IngressMissing())
         ): Effected
@@ -255,7 +253,7 @@ fun write_shadow(pf: !Ingress | path: string, b: !Buf): Effected =
     end
 
 fun forget_shadow(path: string): void = let
-    val vfs = vfs_path_of(path)
+    val vfs = vfs_name_of(path)
     val vp = buf_cstr(vfs)
     val () = if cstr_is_empty(vp) then () else forget_copy(vp)
 in
@@ -273,8 +271,9 @@ fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
         (* read before the write: afterwards path is another file *)
         val known = creation_of(path, seconds, nanoseconds)
     in
-        case+ note_write(pf | path, b) of
+        case+ text_write(pf | path, b) of
         | ~EffectDone() => let
+                val () = log_info("DOC", "save_ok", path)
                 val () =
                     if known then
                         keep_creation(path, seconds, nanoseconds)
@@ -987,14 +986,14 @@ fun source_file_of{l:int}(path: string, limit: int(l), which: SourceWhich): File
     case+ which of
     | SourceNote() => source_read(path, limit)
     | SourceShadow() => let
-            val vfs = vfs_path_of(path)
+            val vfs = vfs_name_of(path)
             val r = source_read(buf_cstr(vfs), limit)
             val () = buf_free(vfs)
         in
             r
         end
     | SourceAuto() => let
-            val vfs = vfs_path_of(path)
+            val vfs = vfs_name_of(path)
             val vp = buf_cstr(vfs)
             val r = source_read((if file_size(vp) > 0 then vp else path), limit)
             val () = buf_free(vfs)

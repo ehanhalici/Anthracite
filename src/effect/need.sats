@@ -203,8 +203,8 @@ typedef NoteState = @{
 fun image_signature(head: !Buf):<1> bool
 
 (* Where a write goes: the file itself; a note's unsaved copy (its virtual file); or the note
-   itself, after which its unsaved copy is removed. Note writes are logged by the door as
-   DOC save_ok / save_failed, as the core's save did. *)
+   itself, after which its unsaved copy is removed. The door logs a failed write of either as
+   DOC save_failed, and a written note (not its copy) as DOC save_ok. *)
 datatype WriteTo =
       WriteFile
     | WriteNoteShadow

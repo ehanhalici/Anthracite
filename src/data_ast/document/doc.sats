@@ -492,7 +492,7 @@ datavtype DocLoad =
 fun doc_load_read(d: &Doc >> Doc, path: string, r: NoteRead):<1> DocLoad
 fun doc_load_free(load: DocLoad):<> void
 (* The request that saves the text of d at path (target: the note, its unsaved copy, or the
-   note with its copy removed); the door logs DOC save_ok / save_failed. *)
+   note with its copy removed); the door logs how it went (effect/need.sats, WriteTo). *)
 fun doc_save_need{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     path: string,

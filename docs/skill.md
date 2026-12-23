@@ -276,8 +276,8 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
   Damga, dizin ve kaynak yanıtları isteğin yolunu geri verir (`answer_*_at`): yürüyüş
   yolu kopyalamaz (ayırma bütçesi korunur).
 - Yorumlayıcı (`src/ingress/ingress_need.dats`) her isteği çekirdeğin eskiden yaptığı
-  gibi yapar (aynı sistem çağrıları, aynı `DOC save_ok` logları): okumanın isteğe
-  taşınması davranış değiştirmez.
+  gibi yapar: okumanın isteğe taşınması davranış değiştirmez. Kaydedilmemiş kopyanın
+  `/dev/shm/anthracite` klasörünü yalnız yazan istek yapar; kopyanın kaydı `save_ok` yazmaz.
 - Renderer (kare başına yanıt hafızası): renderer (`src/ui_workspace/render`, `embed`)
   çizerken okumaz; `tools/lint/ingress.toml` tablosu boştur. Okuması gereken yer
   `Cache`'in `memo` alanındaki yanıt hafızasına bakar (`memo_stamp`, `memo_stat`,

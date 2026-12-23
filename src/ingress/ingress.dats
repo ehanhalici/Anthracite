@@ -63,15 +63,12 @@ fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
 
 implement ingress_read_file(pf | path, limit) = read_checked(path, limit)
 
-(* The note's unsaved copy under /dev/shm/anthracite (os fs_vfs_path) is read in its
+(* The note's unsaved copy under /dev/shm/anthracite (vfs_name_of) is read in its
    place when it exists and is not empty, as doc_load does. *)
 fun note_source(path: string, vfs: !Buf): string = let
     val vp = buf_cstr(vfs)
 in
-    if not(cstr_is_empty(vp)) andalso path_exists(vp) andalso file_size(vp) > 0 then
-        vp
-    else
-        path
+    if file_size(vp) > 0 then vp else path
 end
 
 fun read_note_at(path: string): NoteRead =
@@ -84,7 +81,7 @@ fun read_note_at(path: string): NoteRead =
         | ~NoteInvalidUtf8() => NoteRejected(IngressBadUtf8())
 
 implement ingress_read_note(pf | path) = let
-    val vfs = vfs_path_of(path)
+    val vfs = vfs_name_of(path)
     val r = read_note_at(note_source(path, vfs))
     val () = buf_free(vfs)
 in
