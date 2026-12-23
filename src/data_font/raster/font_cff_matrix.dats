@@ -12,6 +12,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 #include "foundation/arith64_strict.hats"
 staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/raster/font_fixed.sats"
 staload "data_font/raster/font_gray.sats"
@@ -677,7 +678,7 @@ end
 
 (* The glyph is empty and keeps the advance of the hmtx table. *)
 fn unplaced{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> Advance26 = let
-    val () = cff_outline_refused(f, "font_matrix")
+    val () = cff_outline_refused(f, CffFontMatrix())
 in
     advance26_of(ft_mulfix{65535,FT_SCALE_MAX,FX_PRODUCT_MAX}(advance_units(f, gid), scale))
 end

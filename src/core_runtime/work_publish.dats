@@ -29,6 +29,49 @@ in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end
 
+fn cff_reason(why: CffRefusal):<> string =
+    case+ why of
+    | CffOperationBudget() => "operation_budget"
+    | CffOperand() => "operand"
+    | CffOperator() => "operator"
+    | CffFontMatrix() => "font_matrix"
+
+fn simple_reason(why: SimpleRefusal):<> string =
+    case+ why of
+    | SimpleTooManyContours() => "too_many_contours"
+    | SimpleEndPointsCut() => "truncated_end_points"
+    | SimpleInstructionLengthCut() => "truncated_instruction_length"
+    | SimpleInstructionsCut() => "truncated_instructions"
+    | SimpleTooManyPoints() => "too_many_points"
+    | SimplePointTableFull() => "point_table_full"
+    | SimpleCoordinatesCut() => "truncated_coordinates"
+
+fn compound_print(why: CompoundRefusal):<1> void =
+    case+ why of
+    | CompoundDepth() => println!(
+            "event=font_outline_compound status=rejected reason=component_depth fallback=empty_glyph"
+        )
+    | CompoundHeaderCut() => println!(
+            "event=font_outline_compound status=rejected reason=glyph_header_truncated fallback=empty_glyph"
+        )
+    | CompoundComponent() => println!(
+            "event=font_outline_compound status=rejected reason=invalid_component fallback=remaining_components_dropped"
+        )
+
+fn font_report_print(x: FontReport):<1> void =
+    case+ x of
+    | ~ReportOutlineCff(why) => println!(
+            "event=font_outline_cff status=rejected reason=",
+            cff_reason(why),
+            " fallback=empty_glyph"
+        )
+    | ~ReportOutlineSimple(why) => println!(
+            "event=font_outline_simple status=rejected reason=",
+            simple_reason(why),
+            " fallback=empty_glyph"
+        )
+    | ~ReportOutlineCompound(why) => compound_print(why)
+
 fn report_print(x: WorkReport):<1> void =
     case+ x of
     | ~ReportWrapKeptOneRow() =>
@@ -66,6 +109,7 @@ fn report_print(x: WorkReport):<1> void =
         )
     | ~ReportSpanCoverage(scalar) => println!("event=native_span_coverage first_scalar=", scalar)
     | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
+    | ~ReportFont(what) => font_report_print(what)
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

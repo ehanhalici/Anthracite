@@ -53,6 +53,37 @@ fun work_tally_add{n:int}(t: WorkTally, k: WorkAmount, n: int(n)):<> WorkTally
 (* A stored word read below 0 where only naturals are written. *)
 typedef NegativeWord = [v:int | v < 0] int(v)
 
+(* Why a CFF glyph has no outline. *)
+datatype CffRefusal =
+    | CffOperationBudget
+    | CffOperand
+    | CffOperator
+    | CffFontMatrix
+
+(* Why a simple TrueType glyph was refused: too long for the outline tables, or cut short. *)
+datatype SimpleRefusal =
+    | SimpleTooManyContours
+    | SimpleEndPointsCut
+    | SimpleInstructionLengthCut
+    | SimpleInstructionsCut
+    | SimpleTooManyPoints
+    | SimplePointTableFull
+    | SimpleCoordinatesCut
+
+(* Why a compound TrueType glyph, or the rest of its components, was dropped. *)
+datatype CompoundRefusal =
+    | CompoundDepth
+    | CompoundHeaderCut
+    | CompoundComponent
+
+(* What a Font found wrong in its face, a glyph or a text (ReportFont). *)
+datavtype FontReport =
+    | ReportOutlineCff of (CffRefusal)
+    | ReportOutlineSimple of (SimpleRefusal)
+    | ReportOutlineCompound of (CompoundRefusal)
+
+fun work_font_report_free(x: FontReport):<> void
+
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
    the text the module logged itself before. *)
@@ -74,6 +105,7 @@ datavtype WorkReport =
     | ReportSpanShaping of ([k:pos | k <= 6] int(k), Nat, Nat, Nat, Nat)
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
+    | ReportFont of (FontReport)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

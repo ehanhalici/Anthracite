@@ -10,6 +10,7 @@ staload "flag.sats"
 staload "os/cstr.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -30,8 +31,8 @@ staload "data_font/raster/private/font_outline_simple.sats"
    and the glyph is rejected, never read. A scan that stops answers ~1 in place of r. *)
 typedef LeftOf(e:int) = [q:int | ~1 <= q; q <= e] int(q)
 
-fn reject_glyph(reason: string):<1> void =
-    println!("event=font_outline_simple status=rejected reason=", reason, " fallback=empty_glyph")
+fn reject_glyph(f: !Font, why: SimpleRefusal):<!wrt> void =
+    font_report(f, ReportFont(ReportOutlineSimple(why)))
 
 (* Counted scans: left is the number of iterations still to run, the plain
    cursors advance in step with it. The glyph owns the end words eb .. eb+ncont-1 and
@@ -337,23 +338,23 @@ fn decode_run
     scale: FtScale
 ):<1> void =
     if r1 < 2 then
-        reject_glyph("truncated_instruction_length")
+        reject_glyph(f, SimpleInstructionLengthCut())
     else let
         val ninstr = file_u16_at(f, sz, e - r1)
         val np = last + 1
     in
         if ninstr > r1 - 2 then
-            reject_glyph("truncated_instructions")
+            reject_glyph(f, SimpleInstructionsCut())
         else if np > FONT_MAX_POINTS then
-            reject_glyph("too_many_points")
+            reject_glyph(f, SimpleTooManyPoints())
         else if base + np >= FONT_OUTLINE_INITIAL_POINTS then
-            reject_glyph("point_table_full")
+            reject_glyph(f, SimplePointTableFull())
         else if decode_points(f, sz, e, (r1 - 2) - ninstr, base, np, scale) then let
             val () = font_set_contour_count(f, eb + nc)
         in
             font_set_point_count(f, base + np)
         end else
-            reject_glyph("truncated_coordinates")
+            reject_glyph(f, SimpleCoordinatesCut())
     end
 
 implement decode_simple(f, n, o, l, ncont, scale) = let
@@ -361,9 +362,9 @@ implement decode_simple(f, n, o, l, ncont, scale) = let
     val eb = font_get_contour_count(f)
 in
     if eb + ncont > 512 then
-        reject_glyph("too_many_contours")
+        reject_glyph(f, SimpleTooManyContours())
     else if l - 10 < 2 * ncont then
-        reject_glyph("truncated_end_points")
+        reject_glyph(f, SimpleEndPointsCut())
     else let
         val e = offset_in(n, o, l)
         val ends = read_ends_walk(ncont, f, n, e, 0, ncont, l - 10, base, eb, 0)

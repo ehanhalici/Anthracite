@@ -20,6 +20,7 @@ staload "os/fs_buf.sats"
 staload "os/cstr.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "core_runtime/work_publish.sats"
 #include "support/test_font_files.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/private/font_storage.sats"
@@ -207,6 +208,7 @@ fun load_outline{g:nat}(f: !Font, gid: int(g)): Advance26 =
 
 fun print_glyph{g:nat}(f: !Font, gid: int(g)): void = let
     val advance = load_outline(f, gid)
+    val () = font_work_publish(f)
     val () = print!("gid=", gid, " adv=", advance, " ends")
     val () = print_ends(font_get_contour_count(f), f, 0)
     val () = print!(" pts")

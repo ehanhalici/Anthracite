@@ -72,6 +72,12 @@ implement work_tally_count(t, k) = tally_more(t, count_place(k), 1)
 
 implement work_tally_add{n}(t, k, n) = tally_more(t, amount_place(k), n)
 
+implement work_font_report_free(x) =
+    case+ x of
+    | ~ReportOutlineCff(why) => ()
+    | ~ReportOutlineSimple(why) => ()
+    | ~ReportOutlineCompound(why) => ()
+
 fn report_free(x: WorkReport):<> void =
     case+ x of
     | ~ReportWrapKeptOneRow() => ()
@@ -84,6 +90,7 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportSpanShaping(code, detail, start, finish, script) => ()
     | ~ReportSpanCoverage(scalar) => ()
     | ~ReportSpanCoverageNone() => ()
+    | ~ReportFont(what) => work_font_report_free(what)
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =
     case+ xs of

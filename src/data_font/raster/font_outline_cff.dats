@@ -11,6 +11,7 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -1124,9 +1125,8 @@ and cff_enter
         cff_run(budget, depth + 1, CffCaller(v, callers), f, subrs, callee)
     end
 
-implement cff_outline_refused(f, reason) = let
-    val () =
-        println!("event=font_outline_cff status=rejected reason=", reason, " fallback=empty_glyph")
+implement cff_outline_refused(f, why) = let
+    val () = font_report(f, ReportFont(ReportOutlineCff(why)))
     val () = font_set_point_count(f, 0)
 in
     font_set_contour_count(f, 0)
@@ -1158,9 +1158,9 @@ in
     in
         case+ cff_run(CFF_OPERATION_BUDGET, 0, CffNoCaller(), f, subrs, v0) of
         | CffDrawn() => ()
-        | CffOverBudget() => cff_outline_refused(f, "operation_budget")
-        | CffOperandRefused() => cff_outline_refused(f, "operand")
-        | CffOperatorRefused() => cff_outline_refused(f, "operator")
+        | CffOverBudget() => cff_outline_refused(f, CffOperationBudget())
+        | CffOperandRefused() => cff_outline_refused(f, CffOperand())
+        | CffOperatorRefused() => cff_outline_refused(f, CffOperator())
     end
 end
 

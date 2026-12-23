@@ -10,6 +10,7 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -213,8 +214,8 @@ in
         move_component(f, base, finish, offset_x(c, scale), offset_y(c, scale))
 end
 
-fn reject(reason: string, fallback: string):<1> void =
-    println!("event=font_outline_compound status=rejected reason=", reason, " fallback=", fallback)
+fn reject(f: !Font, why: CompoundRefusal):<!wrt> void =
+    font_report(f, ReportFont(ReportOutlineCompound(why)))
 
 (* Component glyphs nest at most 8 levels deep: the depth is the first
    measure. Within a level load_glyph > comp_loop > comp_place, and comp_loop
@@ -227,7 +228,7 @@ fun load_glyph{d,g:nat | d <= 9} .<9-d,2,0,0>. (
     depth: int(d)
 ):<1> GlyphPhantom =
     if depth > 8 then let
-        val () = reject("component_depth", "empty_glyph")
+        val () = reject(f, CompoundDepth())
     in
         phantom_of(f, gid, 0, scale)
     end else let
@@ -236,7 +237,7 @@ fun load_glyph{d,g:nat | d <= 9} .<9-d,2,0,0>. (
         if win.length = 0 then
             phantom_of(f, gid, 0, scale)
         else if win.length < 10 then let
-            val () = reject("glyph_header_truncated", "empty_glyph")
+            val () = reject(f, CompoundHeaderCut())
         in
             phantom_of(f, gid, 0, scale)
         end else let
@@ -288,7 +289,7 @@ and comp_loop{d,n,o,l,p:nat | d <= 8; o + l <= n; p <= l} .<9-d,1,l-p,1>. (
 ):<1> GlyphPhantom =
     case+ component_at(f, n, o, l, p) of
     | ~InvalidComponent() => let
-            val () = reject("invalid_component", "remaining_components_dropped")
+            val () = reject(f, CompoundComponent())
         in
             metrics
         end

@@ -1,5 +1,6 @@
 (* Private capability contract: Decoding Type 2 CFF glyph outlines. *)
 staload "mem.sats"
+staload "foundation/work_tally.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -12,5 +13,5 @@ staload "data_font/raster/font_gray.sats"
    way. *)
 fun load_cff_outline{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> Advance26
 
-(* Logs why a glyph has no outline and leaves it empty. *)
-fun cff_outline_refused(f: !Font, reason: string):<1> void
+(* Leaves the glyph empty and reports why it has no outline (font_report). *)
+fun cff_outline_refused(f: !Font, why: CffRefusal):<1> void
