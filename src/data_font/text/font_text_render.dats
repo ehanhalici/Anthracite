@@ -16,7 +16,7 @@ implement font_text_frame$body<FontTextPixels,Rend,FontTextDrawAt> (f, cache, r,
     val+ FontTextCache(key, layout, px, tail) = cache
     val outcome = font_span_paint(f, r, layout, PaintWhole, at.x, at.y, at.color)
 in
-    font_text_raster_pixels(outcome, pixels(font_span_width(layout)))
+    font_text_raster_pixels(f, outcome, pixels(font_span_width(layout)))
 end
 
 (* Raw text is copied into the session's spare buffer (no buffer per call). *)

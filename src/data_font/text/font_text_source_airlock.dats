@@ -1,11 +1,12 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
+staload "foundation/work_tally.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 
 (* Invariant: the C boundary passes the pointer and byte length of a readable text; the length is checked
    here, and the decoder rejects a text past its own capacity bound. *)
-implement font_text_source_rejected() = let
-    val () = println!("event=font_text status=failed reason=invalid_source")
+implement font_text_source_rejected(f) = let
+    val () = font_report(f, ReportFont(ReportTextSource()))
 in
     0
 end

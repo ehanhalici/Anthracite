@@ -83,6 +83,12 @@ implement work_font_report_free(x) =
     | ~ReportRegistryCounter() => ()
     | ~ReportEmbeddedCount() => ()
     | ~ReportEmbeddedSize() => ()
+    | ~ReportSpanRaster(code) => ()
+    | ~ReportTextLayout(detail) => ()
+    | ~ReportTextInactive() => ()
+    | ~ReportTextNoSession() => ()
+    | ~ReportTextSource() => ()
+    | ~ReportMetricMiss(length, bucket) => ()
 
 fn report_free(x: WorkReport):<> void =
     case+ x of

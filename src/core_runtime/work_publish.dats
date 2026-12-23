@@ -85,6 +85,14 @@ fn font_report_print(x: FontReport):<1> void =
         println!("event=embedded_font_count status=rejected reason=negative_count")
     | ~ReportEmbeddedSize() =>
         println!("event=embedded_font_read status=rejected reason=negative_size")
+    | ~ReportSpanRaster(code) => println!("event=native_span_raster reason_code=", code)
+    | ~ReportTextLayout(detail) =>
+        println!("event=native_text_dispatch reason=layout detail=", detail)
+    | ~ReportTextInactive() => println!("event=native_text_dispatch reason=inactive")
+    | ~ReportTextNoSession() => println!("event=font_text status=failed reason=no_native_session")
+    | ~ReportTextSource() => println!("event=font_text status=failed reason=invalid_source")
+    | ~ReportMetricMiss(length, bucket) =>
+        println!("event=metric_miss length=", length, " bucket=", bucket)
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of

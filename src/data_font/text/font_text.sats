@@ -59,8 +59,8 @@ fun font_text_line_plan(
     finish: ParagraphOffset
 ):<1> FontSpanRead
 (* Pixel width of a drawn or measured text (or a direction code), at most the result's bound. Inactive and failed
-   results are logged and read as 0. *)
-fun font_text_result_pixels(result: FontTextPixels):<1> [n:nat | n <= SPAN_PX_MAX] int(n)
+   results are reported (font_report) and read as 0. *)
+fun font_text_result_pixels(f: !Font, result: FontTextPixels):<1> [n:nat | n <= SPAN_PX_MAX] int(n)
 (* Text is drawn and measured only by the native engine; a Font without a
    text session here is a startup contract violation (no unshaped fallback). *)
-fun font_text_inactive():<1> int(0)
+fun font_text_inactive(f: !Font):<!wrt> int(0)

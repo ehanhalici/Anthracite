@@ -91,6 +91,16 @@ datavtype FontReport =
     (* the embedded table: its count, or the size of one face, outside what it can be *)
     | ReportEmbeddedCount of ()
     | ReportEmbeddedSize of ()
+    (* drawing a shaped span stopped, or a text could not be laid out: which reason, by its code *)
+    | ReportSpanRaster of ([k:pos | k <= 5] int(k))
+    | ReportTextLayout of ([k:pos | k <= 9] int(k))
+    (* a text asked of a Font without a text session: found by the query, or before it *)
+    | ReportTextInactive of ()
+    | ReportTextNoSession of ()
+    (* a slice that is not inside its text *)
+    | ReportTextSource of ()
+    (* a width not in the metrics table, while its misses are traced: the length and the bucket *)
+    | ReportMetricMiss of (Nat, Nat)
 
 fun work_font_report_free(x: FontReport):<> void
 

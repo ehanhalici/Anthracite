@@ -114,40 +114,28 @@ fun mandatory{m,i,c:nat | i + m <= c; c <= 536870911} .<m>. (
     else
         mandatory(arith_sub(left, 1), flags, arith_add(i, 1))
 
-(* The end of the segment that starts at base: a flat record (no box per segment). When the scan starts inside the
-   table, ended is true and at is the position of the first mandatory break past base (at least base + 1), or the end of
-   the source when it holds none (base + r, r the bytes past base); else ended is false. *)
-typedef SegmentEnd(b:int,r:int) = [e:bool][j:int | ~e || (b + 1 <= j && j <= b + r)] @{
-    ended = bool(e),
-    at = int(j)
-}
-
-(* room is the number of source bytes past base; the scan covers the flags of those before the source's end, and at
-   most what the table still holds (its L + 1 flags, by its type). *)
-fn segment_end{L,b:nat; r:pos | L <= 536870910; b + r <= SZ_MAX}(
+(* The end of the segment that starts at base, inside the table: the first mandatory break past base (at least
+   base + 1), or the end of the source when it holds none (base + r, r the bytes past base). room is the number of
+   source bytes past base; the scan covers the flags of those before the source's end, and at most what the table still
+   holds (its L + 1 flags, by its type). *)
+fn segment_end{L,b:nat; r:pos | L <= 536870910; b <= L; b + r <= SZ_MAX}(
     flags: !BufN(L + 1),
     length: int(L),
     room: int(r),
     base: int(b)
-):<1> SegmentEnd(b, r) = let
+):<1> [j:int | b + 1 <= j; j <= b + r] int(j) = let
     val i = arith_add(base, 1)
-    val flagged = arith_add(length, 1)
+    val avail = arith_sub(length, base)
 in
-    if i <= flagged then let
-        val avail = arith_sub(flagged, i)
-    in
-        if room <= avail then let
-            val j = mandatory(arith_sub(room, 1), flags, i)
-        in
-            @{ended = true, at = j}
-        end else let
-            val j = mandatory(avail, flags, i)
-        in
-            @{ended = true, at = j}
-        end
-    end else
-        @{ended = false, at = 0}
+    if room <= avail then
+        mandatory(arith_sub(room, 1), flags, i)
+    else
+        mandatory(avail, flags, i)
 end
+
+(* Whether the segment that ends at j was taken into the tables of a source of L bytes: only one that ends inside
+   the source is. *)
+typedef SegmentMerged(j:int,L:int) = [w:bool | ~w || j <= L] bool(w)
 
 (* Segment words 1..count land at base+1..base+count of the whole tables. *)
 fun merge
@@ -201,7 +189,7 @@ fn merge_segment{L,e,g,b,j:nat | b < j; L <= 536870910; j - b + 1 <= e; 4 * (j -
     base: int(b),
     finish: int(j),
     length: int(L)
-):<1> bool =
+):<1> SegmentMerged(j, L) =
     if finish > length then
         false
     else let
@@ -250,7 +238,7 @@ fn merged_segment{T,b,j:nat | b < j; T <= 536870910}{L:nat | L == j - b}(
     base: int(b),
     finish: int(j),
     length: int(T)
-):<1> bool = let
+):<1> SegmentMerged(j, T) = let
     val+ ~WrapTables(lf, la) = part
     val merged = merge_segment(flags, advances, lf, la, base, finish, length)
     val () = bufn_free(lf)
@@ -272,7 +260,7 @@ fn segment_step{m:nat | m <= SZ_MAX}{T,b,j:nat | b < j; j <= m; T <= 536870910}(
     base: int(b),
     finish: int(j),
     options: FontSpanOptions
-):<1> bool = let
+):<1> SegmentMerged(j, T) = let
     val seg_len = arith_sub(finish, base)
 in
     if seg_len <= 536870910 then
@@ -289,8 +277,9 @@ in
 end
 
 (* left is the number of source bytes past the cursor, which stands at total - left; a segment ends at a mandatory
-   break past the cursor, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
-fun segments{m:nat | m <= SZ_MAX}{T,n,L:nat | n <= T; T <= m; L <= 536870910} .<n>. (
+   break past the cursor, so the cursor advances by a proven positive step. The cursor stays inside the tables: a merged
+   segment ends there. False when a segment does not fit the tables. *)
+fun segments{m:nat | m <= SZ_MAX}{T,n,L:nat | n <= T; T <= m; T - n <= L; L <= 536870910} .<n>. (
     total: int(T),
     left: int(n),
     f: !Font,
@@ -306,17 +295,16 @@ fun segments{m:nat | m <= SZ_MAX}{T,n,L:nat | n <= T; T <= m; L <= 536870910} .<
         true
     else let
         val base = arith_sub(total, left)
+        val finish = segment_end(flags, length, left, base)
+        val merged =
+            segment_step(f, assets, cache, source, flags, advances, length, base, finish, options)
+        val step = arith_sub(finish, base)
     in
-        case+ segment_end(flags, length, left, base) of
-        | @{ended = false, at = _} => let
-                val () = println!(
-                    "event=font_text_wrap_metrics status=rejected reason=segment_out_of_range"
-                )
-            in
-                false
-            end
-        | @{ended = true, at = finish} => let
-                val merged = segment_step(
+        if merged then (
+            if step < left then
+                segments(
+                    total,
+                    arith_sub(left, step),
                     f,
                     assets,
                     cache,
@@ -324,30 +312,12 @@ fun segments{m:nat | m <= SZ_MAX}{T,n,L:nat | n <= T; T <= m; L <= 536870910} .<
                     flags,
                     advances,
                     length,
-                    base,
-                    finish,
                     options
                 )
-                val step = arith_sub(finish, base)
-            in
-                if not(merged) then
-                    false
-                else if step < left then
-                    segments(
-                        total,
-                        arith_sub(left, step),
-                        f,
-                        assets,
-                        cache,
-                        source,
-                        flags,
-                        advances,
-                        length,
-                        options
-                    )
-                else
-                    true
-            end
+            else
+                true
+        ) else
+            false
     end
 
 fn split_walk{L:nat | L <= 536870910}(
