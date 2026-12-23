@@ -52,8 +52,11 @@ typedef NegativeWord = [v:int | v < 0] int(v)
    every word of the tables inside them, so only bytes that changed since can be wrong. The run is
    refused, and the shell logs the fault. *)
 datatype TableFault =
+    (* no fault of a table: the line of the refused run that follows is all there is to say *)
+    | FaultNone
     (* the image is shorter than the one the cache was parsed from *)
     | FaultShapeImage
+    | FaultDevice
 
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with

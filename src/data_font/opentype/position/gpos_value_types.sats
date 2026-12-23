@@ -63,9 +63,11 @@ datavtype OtAdjustmentRead =
       AdjustmentAccepted of OtAdjustment
     | AdjustmentRejected of OtError
 
+(* PixelOutside: the image read with does not hold the device table's word. *)
 datatype OtPixelKind =
       PixelResolved
     | PixelVariation
+    | PixelOutside
 
 typedef OtPixelSample = @{
     kind = OtPixelKind,

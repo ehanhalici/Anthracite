@@ -14,19 +14,25 @@ staload "data_font/opentype/tables/opentype_device.sats"
 fn resolved(pixels: OtPixels):<> OtPixelSample =
     @{kind = PixelResolved(), pixels = pixels, outer = 0, inner = 0}
 
+fn device_sample(read: OtDevicePixels):<> OtPixelSample =
+    if read.held then
+        resolved(read.pixels)
+    else
+        @{kind = PixelOutside(), pixels = 0, outer = 0, inner = 0}
+
 fn variation(a: OtAdjustment):<> OtPixelSample =
     @{kind = PixelVariation(), pixels = 0, outer = a.outer, inner = a.inner}
 
 implement ot_adjustment_sample_at(b, a, ppem) =
     case+ a.kind of
     | AdjustmentAbsent() => resolved(0)
-    | AdjustmentDevice() => resolved(ot_device_pixels_at(b, a.device, ppem))
+    | AdjustmentDevice() => device_sample(ot_device_pixels_at(b, a.device, ppem))
     | AdjustmentVariation() => variation(a)
 
 implement ot_adjustment_sample_n(b, a, ppem) =
     case+ a.kind of
     | AdjustmentAbsent() => resolved(0)
-    | AdjustmentDevice() => resolved(ot_device_pixels_at(b, a.device, ppem))
+    | AdjustmentDevice() => device_sample(ot_device_pixels_at(b, a.device, ppem))
     | AdjustmentVariation() => variation(a)
 
 implement ot_adjustment_sample{p}(b, a, ppem) = let

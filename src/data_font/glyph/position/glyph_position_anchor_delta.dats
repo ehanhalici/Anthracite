@@ -26,9 +26,11 @@ fn field{nb:nat}(
 in
     case+ a.kind of
     | PixelVariation() => @{status = PositionVariation(), value = 0}
+    | PixelOutside() => @{status = PositionDevice(), value = 0}
     | PixelResolved() =>
         case+ c.kind of
         | PixelVariation() => @{status = PositionVariation(), value = 0}
+        | PixelOutside() => @{status = PositionDevice(), value = 0}
         | PixelResolved() => glyph_position_coordinate(units, ppem, design, c.pixels - a.pixels)
 end
 

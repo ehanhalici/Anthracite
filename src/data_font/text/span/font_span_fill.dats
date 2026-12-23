@@ -1,6 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/glyph/pass/glyph_pass_types.sats"
+staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "foundation/work_tally.sats"
@@ -108,17 +110,27 @@ fn failure_logged(
         ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)
     )
 
+fn position_fault(status: GlyphPositionStatus):<> TableFault =
+    case+ status of
+    | PositionDevice() => FaultDevice()
+    | PositionReady() => FaultNone()
+    | PositionDomain() => FaultNone()
+    | PositionReference() => FaultNone()
+    | PositionCapacity() => FaultNone()
+    | PositionOverflow() => FaultNone()
+    | PositionVariation() => FaultNone()
+
 (* What the tables of the face did wrong, when that is why the run was refused. *)
-fn run_faulted(f: !Font, error: NativeShapeError):<!wrt> void =
+fn run_fault(error: NativeShapeError):<> TableFault =
     case+ error.reason of
-    | NativeShapeImage() => font_report(f, ReportTableFault(FaultShapeImage()))
-    | NativeShapeFace() => ()
-    | NativeShapeNominal() => ()
-    | NativeShapeSubstitution() => ()
-    | NativeShapePositioning() => ()
+    | NativeShapeImage() => FaultShapeImage()
+    | NativeShapeFace() => FaultNone()
+    | NativeShapeNominal() => FaultNone()
+    | NativeShapeSubstitution() => FaultNone()
+    | NativeShapePositioning() => position_fault(error.position)
 
 fn run_logged(f: !Font, item: NativeTextItem, error: NativeShapeError):<!wrt> void = let
-    val () = run_faulted(f, error)
+    val () = font_report(f, ReportTableFault(run_fault(error)))
 in
     failure_logged(f, item, 6, 0)
 end

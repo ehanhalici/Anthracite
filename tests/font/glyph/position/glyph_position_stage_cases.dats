@@ -83,6 +83,7 @@ fun rollback(): Nat = let
         | PositionReference() => false
         | PositionCapacity() => false
         | PositionVariation() => false
+        | PositionDevice() => false
     val () =
         errors := (errors + test_miss(overflow andalso ieq(applied, 0) andalso ieq(matches, 0)))
     val () =

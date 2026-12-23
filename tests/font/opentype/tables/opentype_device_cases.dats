@@ -12,12 +12,30 @@ staload "data_font/opentype/tables/opentype_packing.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
-fn ot_device_pixels(b: !Buf, device: OtDeviceInfo, ppem: int): int = let
+fn ot_device_read(b: !Buf, device: OtDeviceInfo, ppem: int): OtDevicePixels = let
     val () = buf_index_borrow(b)
     val r = ot_device_pixels_at(b, device, airlock_int(ppem))
     val () = buf_unindex_borrow(b)
 in
     r
+end
+
+(* An entry the image does not hold reads as a value no field has. *)
+fn ot_device_pixels(b: !Buf, device: OtDeviceInfo, ppem: int): int = let
+    val r = ot_device_read(b, device, ppem)
+in
+    if r.held then r.pixels else 1000
+end
+
+(* The same table over an image that ends before its words: a size it covers is not held, a size
+   outside its range still adds nothing. *)
+fn cut_short(device: OtDeviceInfo): Nat = let
+    val short = buf_make(8)
+    val inside = ot_device_read(short, device, device.first)
+    val outside = ot_device_read(short, device, device.last + 1)
+    val () = buf_free(short)
+in
+    test_miss(not(inside.held)) + test_miss(outside.held andalso ieq(outside.pixels, 0))
 end
 
 (* Independent unsigned bit-operation oracle for the division-based kernel. *)
@@ -92,7 +110,7 @@ fun parsed(b: !Buf): Nat =
             val errors: Nat = words(WORD16_MODULUS, b, d, 0, 0)
             val outside = ot_device_pixels(b, d, d.first - 1) + ot_device_pixels(b, d, (d.last + 1))
         in
-            (errors + test_miss(ieq(outside, 0)))
+            (errors + test_miss(ieq(outside, 0)) + cut_short(d))
         end
 
 fun check(s: string): Nat = let

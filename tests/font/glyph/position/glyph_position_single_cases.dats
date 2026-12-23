@@ -59,6 +59,7 @@ fun atomic(): Nat = let
         | PositionReference() => false
         | PositionCapacity() => false
         | PositionVariation() => false
+        | PositionDevice() => false
     val () = errors := (errors + test_miss(ok andalso ieq(v, 0) andalso ieq(matches, 0)))
     val () =
         errors :=

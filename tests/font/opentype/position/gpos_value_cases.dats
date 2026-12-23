@@ -19,10 +19,12 @@ fun pixels(p: OtPixelSample, want: int): Nat =
     case+ p.kind of
     | PixelResolved() => scalar(p.pixels, want)
     | PixelVariation() => 1
+    | PixelOutside() => 1
 
 fun variation(p: OtPixelSample): Nat =
     case+ p.kind of
     | PixelResolved() => 1
+    | PixelOutside() => 1
     | PixelVariation() => scalar(p.outer, WORD16_MAX_VALUE) + scalar(p.inner, 65534)
 
 fun unit_checks(v: OtVector, f: OtValueFormat): Nat = let
