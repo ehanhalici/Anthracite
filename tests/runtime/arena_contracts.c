@@ -7,7 +7,8 @@
  * of blocks are freed by another thread. Every block carries a canary that is
  * verified before free; at the end nothing may be live and no allocation may
  * have fallen back to libc. A thread that allocates while it ends, after it left
- * its heap to the next thread, must not touch that heap.
+ * its heap to the next thread, must not touch that heap. A span is told to take
+ * small pages once, however often it is reused.
  *
  * --scaling (CTest label perf, exit 77 when it cannot measure): per-thread
  * hardware counters via perf_event_open (user mode) for 1..N threads pinned
@@ -59,6 +60,7 @@ static AnthArenaStats anth_arena_stats(void) {
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <time.h>
@@ -225,6 +227,39 @@ static void layout(void) {
     CHECK(b - a >= (uintptr_t)anth_arena_heap_size() && (b / ANTH_CACHE_LINE) != ((a + (uintptr_t)anth_arena_heap_size() - 1) / ANTH_CACHE_LINE),
       "heaps %d and %d share no cache line", i, i + 1);
   }
+}
+
+/* ---- a span is told once to take 4 KiB pages ---- */
+/* The arena's madvise calls come here (this definition stands before libc's). */
+static _Atomic int small_page_calls;
+int madvise(void *address, size_t length, int advice) {
+  if (advice == MADV_NOHUGEPAGE) ++small_page_calls;
+  return (int)syscall(SYS_madvise, address, length, advice);
+}
+/* A block of size bytes, marked and freed: its address, the calls it took and its usable bytes checked. */
+static void *span_round(size_t size, int calls, const char *what) {
+  int before = small_page_calls;
+  unsigned char *p = anth_arena_malloc(size);
+  CHECK(p != NULL, "%s: a block", what);
+  if (!p) return NULL;
+  CHECK(small_page_calls - before == calls, "%s: %d calls, not %d", what, small_page_calls - before, calls);
+  CHECK(anth_arena_usable(p) == (2u << 20) - 65536, "%s: usable bytes %zu", what, anth_arena_usable(p));
+  fill(p, size, 7);
+  CHECK(intact(p, size, 7), "%s: the block holds what was written", what);
+  anth_arena_free(p);
+  return p;
+}
+static void small_pages(void) {
+  const size_t little = 100u << 10, most = 1536u << 10; /* of the one segment both take */
+  void *span = span_round(most, 0, "a fresh span mostly filled");
+  CHECK(span_round(little, 1, "that span, a little of it") == span, "the freed span is reused");
+  CHECK(span_round(little, 0, "the same again") == span, "the freed span is reused");
+  CHECK(span_round(most, 0, "mostly filled again") == span, "the freed span is reused");
+  CHECK(span_round(little, 0, "a little again") == span, "the freed span is reused");
+  void *held = anth_arena_malloc(little);
+  CHECK(held == span, "the freed span is reused");
+  CHECK(span_round(little, 1, "a fresh span, a little of it") != span, "a held span is not reused");
+  anth_arena_free(held);
 }
 
 /* ---- a thread that allocates after it left its heap ---- */
@@ -693,6 +728,7 @@ int main(int argc, char **argv) {
   AnthArenaStats before = anth_arena_stats();
   CHECK(before.enabled, "arena enabled (ANTHRACITE_ARENA unset)");
   layout();
+  small_pages(); /* first: the span cache is empty */
   single_thread();
   late_allocation();
   int counts[] = {1, 2, 3, 4, 6, 8, 12};

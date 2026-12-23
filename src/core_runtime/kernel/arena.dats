@@ -49,6 +49,11 @@ ANTH_KERNEL_ARENA_ROOTS()
 #define SEG_SMALL 1
 #define SEG_LARGE 2
 #define SEG_MAGIC 1095652424
+(* The class byte of page 0, the header's: CLASS_NONE in a small segment, as no block lies there. A
+   large segment has no page with a class and keeps in it whether its span was told to take 4 KiB pages
+   (k_small_pages). A span stays as it was told: it is never told back, split or joined. *)
+#define SPAN_PAGES_ANY 0
+#define SPAN_PAGES_SMALL 1
 macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
 #define COMMIT_STEP 67108864LL
 macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
@@ -94,6 +99,12 @@ typedef ArenaSize = [v:nat | v <= ARENA_SPAN] llint(v)
 datatype SpanFit =
       SpanExact
     | SpanAtLeast
+
+(* Where a span comes from: the cache, whose segments carry the header large_alloc wrote, or the
+   reservation, whose memory nothing has touched. *)
+datatype SpanSource =
+      SpanCached
+    | SpanFresh
 
 (* What a heap statistic counts. *)
 datatype HeapTally =
@@ -771,31 +782,31 @@ end
 
 (* Reuse a cached span first: exact size, else (for large blocks) the
    smallest bigger one, keeping its full span so it returns to its own bucket
-   later; otherwise bump the reservation. (segment, span bytes), segment ~1 on failure. *)
+   later; otherwise bump the reservation. (segment, span bytes, source), segment ~1 on failure. *)
 fn span_take{n:int | 1 <= n; n <= 32769}(
     segments: llint(n),
     fit: SpanFit
-):<!ref,!wrt> @(maybe_seg, Span) = let
+):<!ref,!wrt> @(maybe_seg, Span, SpanSource) = let
     val want = segments * SEG_SIZE
     val (pf | ()) = k_large_lock()
     val @(s, span) = pop_cached(pf | segments, fit, want)
     val () = k_large_unlock(pf | )
 in
     if s >= 0 then
-        @(s, span)
+        @(s, span, SpanCached)
     else let
         (* An offset outside the reservation leaves no room for the span: a failure, as the
                test against the reservation below. *)
         val offset = arena_off(k_next_add(want))
     in
         if offset < 0LL then
-            @(~1, 0LL)
+            @(~1, 0LL, SpanFresh)
         else if offset + want > k_reserve() then
-            @(~1, 0LL)
+            @(~1, 0LL, SpanFresh)
         else if not(commit_to(offset + want)) then
-            @(~1, 0LL)
+            @(~1, 0LL, SpanFresh)
         else
-            @(seg_at(offset), want)
+            @(seg_at(offset), want, SpanFresh)
     end
 end
 
@@ -1014,7 +1025,7 @@ fun mark_pages{i:nat | i <= PAGES} .<PAGES-i>. (s: seg, i: int i):<!wrt> void =
         ()
 
 fn fresh_segment(h: hid):<!ref,!wrt> bool = let
-    val @(s, _) = span_take(1LL, SpanExact)
+    val @(s, _, _) = span_take(1LL, SpanExact)
 in
     if s < 0 then
         false
@@ -1111,17 +1122,27 @@ in
     (PAGE_SIZE + size + SEG_SIZE - 1LL) / SEG_SIZE
 end
 
+(* Whether the span at s takes 4 KiB pages already. A fresh one does not, and its header is not read:
+   that would touch its first page. The byte lies in memory next to user blocks: any value but the one
+   large_alloc writes for small pages reads as a span not told yet, and telling it again is harmless. *)
+fn has_small_pages(s: seg, source: SpanSource):<!ref> bool =
+    case+ source of
+    | SpanFresh() => false
+    | SpanCached() => k_seg_class(s, 0) = SPAN_PAGES_SMALL
+
 fn large_alloc(h: maybe_hid, size: ArenaSize):<!ref,!wrt> ptr = let
     val segments = block_segments(size)
-    val @(s, span) = span_take(segments, SpanAtLeast)
+    val @(s, span, source) = span_take(segments, SpanAtLeast)
 in
     if s < 0 then
         the_null_ptr
     else let
         (* A block that fills a small part of its span keeps 4 KiB pages (set before the header is first touched):
        a 2 MiB huge page would make the whole span resident. *)
+        val told = has_small_pages(s, source)
+        val tell = not(told) andalso size + PAGE_SIZE < span / 2LL
         val () =
-            if size + PAGE_SIZE < span / 2LL then
+            if tell then
                 k_small_pages(seg_offset(s), span)
             else
                 ()
@@ -1130,6 +1151,14 @@ in
         val () = k_seg_set_owner(s, h)
         val () = k_seg_set_span(s, span)
         val () = k_seg_set_usable(s, span - PAGE_SIZE)
+        val () = k_seg_set_class(
+            s,
+            0,
+            if told orelse tell then
+                SPAN_PAGES_SMALL
+            else
+                SPAN_PAGES_ANY
+        )
         val () =
             if h >= 0 then
                 k_heap_set_segments(h, count64_add(k_heap_segments(h), 1LL))
