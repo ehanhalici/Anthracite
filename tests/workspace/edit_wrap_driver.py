@@ -19,6 +19,9 @@ from pathlib import Path
 
 SEEDS = ["11", "4242", "90001"]
 STEPS = "120"
+# The seeds and steps of the note of folded owners (BUG-063: 3 and 4 left a height of 0).
+FOLDED_SEEDS = ["3", "4", "7", "21"]
+FOLDED_STEPS = "40"
 MODES = [("0", "1", "0"), ("1", "1", "0"), ("1", "3", "1"), ("1", "8", "1")]
 
 PARAGRAPH = ("Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; "
@@ -49,6 +52,12 @@ def note():
     return "\n".join(parts) + "\n"
 
 
+def folded_note():
+    """Blocks a node of which starts on a line that folds away and ends on one that does not."""
+    return "\n".join(f"sahip {i}\n  | a | b |\n|---|---|\n| 1 | 2 |\n\nliste sahibi {i}\n  - ic {i}\n- dis {i}\n\n"
+                     f"duz satir {i}\n" for i in range(3)) + "\n"
+
+
 def png(width, height):
     """A small opaque RGB image (filter byte 0 per row)."""
     def chunk(kind, data):
@@ -59,39 +68,50 @@ def png(width, height):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
+def run(binary, path, seed, steps, mode):
+    """One run of the contract; its exit code, its failure lines printed."""
+    parallel, workers, jitter = mode
+    # LP_NUM_THREADS=0: llvmpipe rasterizes on the calling thread. Its threaded fence
+    # wait reads the fence count without the fence mutex and then destroys the mutex
+    # a raster thread may still hold (lp_fence_destroy after each glReadPixels), which
+    # TSan reports as a race inside Mesa. Our worker pool is not affected.
+    env = dict(os.environ, ANTHRACITE_PARALLEL_WRAP=parallel, ANTHRACITE_WORKERS=workers,
+               ANTHRACITE_THREAD_JITTER=jitter, LP_NUM_THREADS="0")
+    result = subprocess.run([binary, str(path), seed, steps], env=env, capture_output=True,
+                            text=True, timeout=900)
+    if result.returncode == 77:
+        return 77
+    lines = result.stdout.splitlines()
+    summary = [l for l in lines if l.startswith("event=edit_wrap_contracts")]
+    print(f"note={path.name} seed={seed} parallel={parallel} workers={workers} jitter={jitter} "
+          f"rc={result.returncode} {summary[-1] if summary else 'no output'}")
+    if result.returncode != 0:
+        # Every diagnostic line of the contract (failure, layout mismatch and its parts,
+        # checkpoint, line cursor), not only the failure summary of each step.
+        print("\n".join(l for l in lines if l.startswith("event=edit_wrap_")
+                         and not l.startswith("event=edit_wrap_contracts"))[-6000:])
+        print(result.stderr[-2000:])
+    return result.returncode
+
+
 def main():
     binary = sys.argv[1]
     seeds = sys.argv[2:] or SEEDS
     failures = 0
     with tempfile.TemporaryDirectory(prefix="anthracite-edit-wrap-") as root:
-        path = Path(root) / "edit.md"
+        path, folded = Path(root) / "edit.md", Path(root) / "katli.md"
         path.write_text(note(), encoding="utf-8")
+        folded.write_text(folded_note(), encoding="utf-8")
         (Path(root) / "hedef.md").write_text("# Hedef\n\nGömülen notun metni.\n", encoding="utf-8")
         (Path(root) / "resim.png").write_bytes(png(48, 32))
-        for seed in seeds:
-            for parallel, workers, jitter in MODES:
-                # LP_NUM_THREADS=0: llvmpipe rasterizes on the calling thread. Its threaded fence
-                # wait reads the fence count without the fence mutex and then destroys the mutex
-                # a raster thread may still hold (lp_fence_destroy after each glReadPixels), which
-                # TSan reports as a race inside Mesa. Our worker pool is not affected.
-                env = dict(os.environ, ANTHRACITE_PARALLEL_WRAP=parallel, ANTHRACITE_WORKERS=workers,
-                           ANTHRACITE_THREAD_JITTER=jitter, LP_NUM_THREADS="0")
-                result = subprocess.run([binary, str(path), seed, STEPS], env=env, capture_output=True,
-                                        text=True, timeout=900)
-                if result.returncode == 77:
-                    print("SKIP: no X display")
-                    return 77
-                lines = result.stdout.splitlines()
-                summary = [l for l in lines if l.startswith("event=edit_wrap_contracts")]
-                print(f"seed={seed} parallel={parallel} workers={workers} jitter={jitter} rc={result.returncode} "
-                      f"{summary[-1] if summary else 'no output'}")
-                if result.returncode != 0:
-                    failures += 1
-                    # Every diagnostic line of the contract (failure, layout mismatch and its parts,
-                    # checkpoint, line cursor), not only the failure summary of each step.
-                    print("\n".join(l for l in lines if l.startswith("event=edit_wrap_")
-                                     and not l.startswith("event=edit_wrap_contracts"))[-6000:])
-                    print(result.stderr[-2000:])
+        runs = [(folded, seed, FOLDED_STEPS, MODES[0]) for seed in sys.argv[2:] or FOLDED_SEEDS]
+        runs += [(path, seed, STEPS, mode) for seed in seeds for mode in MODES]
+        for one in runs:
+            code = run(binary, *one)
+            if code == 77:
+                print("SKIP: no X display")
+                return 77
+            failures += code != 0
     print(f"edit_wrap_driver failures={failures}")
     return 1 if failures else 0
 

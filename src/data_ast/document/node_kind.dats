@@ -75,6 +75,12 @@ in
         orelse c = KIND_CODE_H6
 end
 
+implement has_own_height(k) = let
+    val c = kind_code(k)
+in
+    c = KIND_CODE_IMAGE orelse c = KIND_CODE_EMBED orelse c = KIND_CODE_MATHB
+end
+
 implement is_inline(k) = let
     val c = kind_code(k)
 in

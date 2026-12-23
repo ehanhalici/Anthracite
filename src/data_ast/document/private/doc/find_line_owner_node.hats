@@ -78,6 +78,8 @@ fun stamp_regions{n,t:nat | n <= DOC_NODE_MAX}{i,nr:nat | i <= nr; nr <= FR_RECO
     end else
         ()
 
+(* The height of a block of lines is the layout's, on a folded line too (stamp_height): it is left as
+   it is, since the layout after an edit does not come back to the nodes above it. *)
 fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
@@ -87,8 +89,11 @@ fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(
 in
     if hid = 1 then let
         val () = doc_node_set_hidden_at(d, i, On)
-        val () = doc_layout_store_node_extent(d, i, llint_of_int(0))
     in
+        if has_own_height(doc_node_kind_at(d, i)) then
+            doc_layout_store_node_extent(d, i, llint_of_int(0))
+        else
+            ()
     end else
         doc_node_set_hidden_at(d, i, Off)
 end

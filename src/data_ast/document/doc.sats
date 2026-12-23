@@ -169,6 +169,9 @@ fun is_kind(k: NodeKind, expect: NodeKind):<1> bool
 fun is_delimited_block(k: NodeKind):<1> bool
 fun is_heading(k: NodeKind):<> bool
 fun is_inline(k: NodeKind):<> bool
+(* A block whose height is its picture's, note's or formula's, not that of its lines: the layout
+   does not work it out, so a folded one is given height 0 by the fold sweep. *)
+fun has_own_height(k: NodeKind):<> bool
 
 (* A set of style bits: the thirteen STYLE_ masks of data_ast/syntax/ast.sats, STYLE_BOLD (1) to
    STYLE_SUP (4096), so every set lies below 8192. *)

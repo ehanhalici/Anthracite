@@ -530,12 +530,7 @@ fn stamp_height{n,t:nat}{i:nat | i < n}(
     k: NodeKind,
     first: DocLine
 ):<1> void =
-    if not(doc_visual_active(d))
-        orelse is_inline(k)
-        orelse is_kind(k, KImage)
-        orelse is_kind(k, KEmbed)
-        orelse is_kind(k, KMathb)
-    then
+    if not(doc_visual_active(d)) orelse is_inline(k) orelse has_own_height(k) then
         ()
     else let
         val finish =
@@ -923,47 +918,19 @@ in
     moved
 end
 
-(* Whether no line of [line, n) is folded away. *)
-fun lines_shown{nD1,tD1:nat}{n,l:nat | l <= n; n <= DOC_LINE_MAX} .<n-l>. (
-    d: !DocOf(nD1, tD1),
-    nlines: int(n),
-    line: int(l)
-):<1> bool =
-    if line >= nlines then
-        true
-    else if doc_is_line_hidden(d, line) = 1 then
-        false
-    else
-        lines_shown(d, nlines, arith_add(line, 1))
-
 (* The lines [stop, n) kept their steps and line `stop` its y, so they and the height stand as the
    cached layout left them, and so do the nodes that start on them: a parse carries their y and
-   height (doc_node_readd). A node starting on a folded line is the exception: the fold sweep of an
-   edit clears its height (sync_one_node_hidden), so a folded line below has every node stamped. *)
-fn relayout_settled{nD1,tD1:nat}{n,a,s:nat | a < s; s < n; n <= DOC_LINE_MAX}(
+   height (doc_node_readd). *)
+fn relayout_settled{nD1,tD1:nat}{a,s:nat | a < s; s < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     lh: PxSumNat,
     read: Toggle,
     wc: WrapCols,
-    nlines: int(n),
     a: int(a),
     stop: int(s)
 ):<1> Reflowed = let
-    val () =
-        if lines_shown(d, nlines, stop) then
-            restamp(
-                d,
-                doc_node_count(d),
-                lh,
-                read,
-                wc,
-                0,
-                doc_line_start(d, a),
-                doc_line_start(d, stop),
-                a
-            )
-        else
-            restamp_all(d, lh, read, wc, a)
+    val from = doc_line_start(d, a)
+    val () = restamp(d, doc_node_count(d), lh, read, wc, 0, from, doc_line_start(d, stop), a)
 in
     doc_layout_cache_extent(d)
 end
@@ -993,7 +960,7 @@ in
     else if stop >= nlines then
         relayout_stamped(d, lh, read, wc, a, moved)
     else if moved = doc_line_top(d, stop) then
-        relayout_settled(d, lh, read, wc, nlines, a, stop)
+        relayout_settled(d, lh, read, wc, a, stop)
     else
         relayout_stamped(d, lh, read, wc, a, reflow_at(d, nlines, stop, nlines))
 end
