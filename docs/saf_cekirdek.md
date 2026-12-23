@@ -1593,6 +1593,24 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     testsizdir (M004 özel dosyayı teste kapatır).
   - Sayaçlar: `plain_int_decls` 65 → 59, `pure_effect_calls` 89 → 79, `ignored_signals` 20 → 19, `capacity_branches` 7 → 6.
 
+- **Kernel kilitli (kullanıcı kararı 2026-12-23).** Bellek sırası ATS2'de kanıtlanamadığı için kilitsiz protokol kalmadı,
+  `lock_free_memory_order` varsayımı silindi. Yukarıdaki CAS, tavan ve atomik sıra notları geçersizdir.
+  - İşçi halkaları, yığınların uzak bırakma listeleri, arenanın ortak sözcükleri ve bir kez başlatma mutex altındadır. Hücreler
+    düzdür; yalnız kilidin verdiği doğrusal izinle (`RingHeld`, `HeapHeld`, `ArenaHeld`, `PoolStartHeld`) okunup yazılır. İznin
+    kurucusu dosyanın geri kalanında görünmez. Aynı anda en çok bir kilit tutulur, altında günlük yazılmaz ve ayırma yapılmaz.
+  - İşçi, iş halkasının kilidine bağlı koşul değişkeninde uyur. Halkaya kilit altında bakıldığı için uyandırma kaybolmaz. Boş
+    işçi öbür halkaları yoklamaz: başkasının sonradan biriken işini yalnız uyanıp iş ararken çalar.
+  - Bir kez başlatmanın kanıtı yığın numarasıdır: yığını olan iş parçacığı başlatma kilidinden geçmiştir. Küçük blok ayırmanın ve
+    kendi yığınına bırakmanın sık yolu kilit almaz.
+  - Kalan atomikler yalnız sayar ya da numara dağıtır, hepsi `relaxed`'dır: istatistik sözcükleri, ana iş parçacığı ve satır
+    sahipliği, sayım anahtarı, yığın ve segment numarası, çizim ve yazı kaynağı numarası. Veri yayımlayan atomik eklenmez.
+  - Kilit başına bir önbellek satırı: kilit ve koruduğu küçük alanlar kendi satırını doldurur (`_Static_assert`). Havuza ya da
+    arenaya tek genel kilit konmaz.
+  - `ANTH_CACHE_LINE` (64, 128, 256) derlemede işlemciden ya da `-DANTHRACITE_CACHE_LINE` ile gelir; tanımsızsa derleme durur,
+    çünkü ayrı değerle derlenen iki birim aynı hücreyi ayrı yerde görür. `-DANTHRACITE_MARCH` verilmezse `native`'dir; başka
+    hedefte satır boyu derleyen makineden okunmaz, 64'tür.
+  - Sayaçlar: `ignored_signals` 19 → 18, `[[nonterminating]]` 5 → 3, `tcb.toml` varsayımı 11 → 10.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
