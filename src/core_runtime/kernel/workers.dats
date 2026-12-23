@@ -617,7 +617,7 @@ fn ring_depth{w,r:nat | w < POOL_MAX; r < RINGS}(
 fn ring_room{w,r:nat | w < POOL_MAX; r < RINGS}(
     pf: !RingHeld(w, r) | w: int w,
     r: int r
-):<!ref> bool = ring_depth(pf | w, r) < RING_SLOTS
+):<!ref> bool = g0uint_sub_uint(k_tail(pf | w, r), k_head(pf | w, r)) < uint_of(RING_SLOTS)
 
 (* Puts an entry behind the last one; the ring has room. *)
 fn ring_put{w,r:nat | w < POOL_MAX; r < RINGS}(
