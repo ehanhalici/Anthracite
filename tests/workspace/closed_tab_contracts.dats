@@ -35,6 +35,7 @@ staload "ingress/ingress.sats"
 fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
+    | ~TabsPutNone(ts) => ts
     | ~TabsPutFull(ts) => ts
 
 (* A note for a tab: loaded, its load logged (a note there but not loaded reported), then put. *)

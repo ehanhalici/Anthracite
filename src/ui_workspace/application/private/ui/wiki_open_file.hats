@@ -7,21 +7,59 @@ in
     same
 end
 
-fun app_push_tab_hist(s: &App_record >> _, ts: !Tabs, target: TabIx, next_path: !Buf): void = let
-    val () = app_sync_tab_hists(s, ts)
-in
-    if not(tabs_idx_path_eq(ts, target, next_path)) then let
-        var cp = buf_make(256)
-        val () = tabs_get_path(ts, target, cp)
-        val csc = tabs_get_scroll(ts, target)
-        val cc = tabs_caret(ts, target)
-        val hl = app_take_tab_hists(s)
-        val () = app_put_tab_hists(s, tab_hist_push(hl, target, cp, csc, cc, next_path, 0LL, 0))
-    in
-        buf_free(cp)
-    end else
+(* The place tab target was left at (old_p, its scroll and caret) goes behind the note it shows now. *)
+fun app_push_tab_hist(
+    s: &App_record >> _,
+    ts: !Tabs,
+    target: TabIx,
+    old_p: !Buf,
+    old_sc: DocY,
+    old_c: Nat
+): void =
+    if tabs_idx_path_eq(ts, target, old_p) then
         ()
-end
+    else let
+        var new_p: Buf = buf_make(256)
+        val () = tabs_get_path(ts, target, new_p)
+        val () =
+            if buf_len(new_p) > 0 then let
+                val hl = app_take_tab_hists(s)
+            in
+                app_put_tab_hists(s, tab_hist_push(hl, target, old_p, old_sc, old_c, new_p, 0LL, 0))
+            end else
+                ()
+    in
+        buf_free(new_p)
+    end
+
+(* The note at path opened in tab idx (a new tab when idx names none). The tab's own note is saved
+   first, and its history moves only once the other note is there. *)
+fun app_open_replacing(
+    pf: !Ingress | s: &App_record >> _,
+    ts: Tabs,
+    idx: TabIx,
+    path: Buf
+): TabPlaced =
+    if app_tab_leave(pf | s.notice, ts, idx, s.vault) then let
+        val () = app_sync_tab_hists(s, ts)
+        var old_p: Buf = buf_make(256)
+        val () = tabs_get_path(ts, idx, old_p)
+        val old_sc = tabs_get_scroll(ts, idx)
+        val old_c = tabs_caret(ts, idx)
+        val placed = app_open_note_at(pf | s.notice, ts, idx, path)
+        val () = (
+            case+ placed of
+            | TabShown(ts2) => app_push_tab_hist(s, ts2, idx, old_p, old_sc, old_c)
+            | TabKept(_) => ()
+        ): void
+        val () = buf_free(old_p)
+    in
+        placed
+    end else let
+        val () = buf_free(path)
+    in
+        TabKept(ts)
+    end
 
 fun wiki_open_in_place(
     pf: !Ingress | s: &App_record >> _,
@@ -36,14 +74,19 @@ fun wiki_open_in_place(
         val () = buf_free(shown)
     in
         wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
-    end else let
-        val () = app_push_tab_hist(s, ts, idx, shown)
-        val ts2 = app_open_note_at(pf | s.notice, ts, idx, shown)
-        val ts3 = tabs_jump_anchor_if(pf | ts2, idx, anchor, alen)
-        val () = target_act := idx
-    in
-        ts3
-    end
+    end else
+        case+ app_open_replacing(pf | s, ts, idx, shown) of
+        | ~TabShown(ts2) => let
+                val ts3 = tabs_jump_anchor_if(pf | ts2, idx, anchor, alen)
+                val () = target_act := idx
+            in
+                ts3
+            end
+        | ~TabKept(ts2) => let
+                val () = target_act := ~1
+            in
+                ts2
+            end
 
 fun app_wiki_dispatch_in_place(
     pf: !Ingress | s: &App_record >> _,

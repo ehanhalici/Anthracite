@@ -958,6 +958,16 @@ datatype NavWay =
     | NavBack
     | NavForward
 
+fun nav_way_back(way: NavWay): NavWay =
+    case+ way of
+    | NavBack() => NavForward
+    | NavForward() => NavBack
+
+fun nav_leads(s: &App_record >> _, idx: TabIx, way: NavWay): bool =
+    case+ way of
+    | NavBack() => tab_hist_can_back(s.tab_hists, idx)
+    | NavForward() => tab_hist_can_forward(s.tab_hists, idx)
+
 fun run_nav_step(
     s: &App_record >> _,
     idx: TabIx,
@@ -980,23 +990,38 @@ in
     ok
 end
 
+(* The step way of tab idx's history taken back: from the place it led to (np, its scroll and
+   caret) to the one before. *)
+fun nav_undo(s: &App_record >> _, idx: TabIx, way: NavWay, np: !Buf, nsc: DocY, nc: Nat): void = let
+    var back_p: Buf = buf_make(256)
+    var back_sc: DocY = 0LL
+    var back_c: Nat = 0
+    (* why: the step just taken can be taken back *)
+    val _ = run_nav_step(s, idx, nav_way_back(way), np, nsc, nc, back_p, back_sc, back_c)
+in
+    buf_free(back_p)
+end
+
 (* The history step's note np opened in tab idx at its scroll and caret (nothing for an
    empty path). *)
 fun nav_open(
     pf: !Ingress | notice: &Buf >> _,
     ts: Tabs,
     idx: TabIx,
-    np: Buf,
+    np: !Buf,
     nsc: DocY,
     nc: Nat
-): Tabs =
-    if buf_len(np) > 0 then let
-        val ts2 = app_open_note_at(pf | notice, ts, idx, np)
-        val ts3 = tabs_set_scroll(ts2, idx, nsc)
-    in
-        tabs_set_caret(ts3, idx, nc)
-    end else
-        (buf_free(np); ts)
+): TabPlaced =
+    if buf_len(np) > 0 then (
+        case+ app_open_note_at(pf | notice, ts, idx, buffer_clone(np)) of
+        | ~TabShown(ts2) => let
+                val ts3 = tabs_set_scroll(ts2, idx, nsc)
+            in
+                TabShown(tabs_set_caret(ts3, idx, nc))
+            end
+        | ~TabKept(ts2) => TabKept(ts2)
+    ) else
+        TabKept(ts)
 
 (* The tab a pane shows; without a split the left one's stands for both. *)
 fun pane_tab_ix(s: &App_record, pane: PaneIx): TabIx =
@@ -1005,6 +1030,44 @@ fun pane_tab_ix(s: &App_record, pane: PaneIx): TabIx =
     else
         s.active
 
+(* The history of tab idx one step on and the note there opened; when it was not opened the history
+   steps back to where it was. *)
+fun nav_go(pf: !Ingress | s: &App_record >> _, ts: Tabs, idx: TabIx, way: NavWay): Tabs = let
+    var cp = buf_make(256)
+    var np: Buf = buf_make(256)
+    val () = tabs_get_path(ts, idx, cp)
+    val csc = tabs_get_scroll(ts, idx)
+    val cc = tabs_caret(ts, idx)
+    var nsc: DocY = 0LL
+    var nc: Nat = 0
+    val ok = run_nav_step(s, idx, way, cp, csc, cc, np, nsc, nc)
+    val placed = (
+        if ok then
+            nav_open(pf | s.notice, ts, idx, np, nsc, nc)
+        else
+            TabKept(ts)
+    ): TabPlaced
+    val ts2 = (
+        case+ placed of
+        | ~TabShown(ts2) => ts2
+        | ~TabKept(ts2) => let
+                val () =
+                    if ok then
+                        nav_undo(s, idx, way, np, nsc, nc)
+                    else
+                        ()
+            in
+                ts2
+            end
+    ): Tabs
+    val () = buf_free(cp)
+    val () = buf_free(np)
+in
+    ts2
+end
+
+(* A step in the history of the tab a pane shows. The tab's own note is saved first; one that could
+   not be saved keeps its tab. *)
 fun tabs_nav_step(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
@@ -1012,20 +1075,13 @@ fun tabs_nav_step(
     way: NavWay
 ): Tabs = let
     val idx = pane_tab_ix(s, pane)
-    var cp = buf_make(256)
-    var np = buf_make(256)
-    val () = tabs_get_path(ts, idx, cp)
-    val csc = tabs_get_scroll(ts, idx)
-    val cc = tabs_caret(ts, idx)
-    var nsc: DocY = 0LL
-    var nc: Nat = 0
-    val ok = run_nav_step(s, idx, way, cp, csc, cc, np, nsc, nc)
-    val () = buf_free(cp)
 in
-    if ok then
-        nav_open(pf | s.notice, ts, idx, np, nsc, nc)
+    if not(nav_leads(s, idx, way)) then
+        ts
+    else if app_tab_leave(pf | s.notice, ts, idx, s.vault) then
+        nav_go(pf | s, ts, idx, way)
     else
-        (buf_free(np); ts)
+        ts
 end
 
 fun reveal_seg_if{e:nat}(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end: int(e)): void = let

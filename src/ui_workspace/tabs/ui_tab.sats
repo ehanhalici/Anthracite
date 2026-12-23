@@ -69,11 +69,13 @@ datavtype TabOpen(int) =
     | TabOpenKept(1) of (Need(nk_stamp))
     | TabOpenNote(0) of (Need(nk_note))
 
-(* A tab put in the list (added, appended, copied, replaced in place), or one refused because the
-   list already holds TABS_MAX tabs: the list is kept as it was and the tab's cells are freed. The
-   shell logs a refusal (event=tab_open status=rejected reason=tab_limit). *)
+(* A tab put in the list (added, appended, copied, replaced in place); nothing to put, because the
+   image is not there or the note could not be loaded; or a tab refused because the list already
+   holds TABS_MAX tabs. The last two keep the list as it was and free the tab's cells. The shell
+   logs a refusal (event=tab_open status=rejected reason=tab_limit). *)
 datavtype TabsPut =
     | TabsPutDone of (Tabs)
+    | TabsPutNone of (Tabs)
     | TabsPutFull of (Tabs)
 
 datavtype TabOpened(int) =

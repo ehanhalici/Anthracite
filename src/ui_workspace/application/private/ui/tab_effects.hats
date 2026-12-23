@@ -2,21 +2,35 @@
    tab list returns is answered through the door and handed back to it. The tab list
    decides what to read or write; this file only runs the requests. *)
 
-(* The tab list after a put; a tab refused at TABS_MAX is logged here, with the text the tab
-   list logged itself before. *)
-fun app_tabs_put(r: TabsPut): Tabs =
+(* Whether a tab was put in the list, or the list is as it was. *)
+datavtype TabPlaced =
+    | TabShown of (Tabs)
+    | TabKept of (Tabs)
+
+(* What a put came to; a tab refused at TABS_MAX is logged here, with the text the tab list logged
+   itself before. *)
+fun app_tab_placed(r: TabsPut): TabPlaced =
     case+ r of
-    | ~TabsPutDone(ts) => ts
+    | ~TabsPutDone(ts) => TabShown(ts)
+    | ~TabsPutNone(ts) => TabKept(ts)
     | ~TabsPutFull(ts) => let
             val () = println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
         in
-            ts
+            TabKept(ts)
         end
+
+fun tab_placed_list(r: TabPlaced): Tabs =
+    case+ r of
+    | ~TabShown(ts) => ts
+    | ~TabKept(ts) => ts
+
+(* The tab list after a put. *)
+fun app_tabs_put(r: TabsPut): Tabs = tab_placed_list(app_tab_placed(r))
 
 (* A note for a tab at idx: loaded, its load logged, then put in the list. A note that is there
    but was not loaded is reported (doc_load) and opens nothing, so an empty document is never
    saved over it; a missing note opens an empty document for the new file. *)
-fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): Tabs = let
+fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): TabPlaced = let
     var doc: Doc = doc_open()
     val load = doc_load_read(doc, buffer_c_string(path), r)
     val () =
@@ -30,7 +44,7 @@ fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): Tabs = let
         )
     val dd = doc
 in
-    app_tabs_put(tabs_open_loaded(ts, idx, path, dd, load))
+    app_tab_placed(tabs_open_loaded(ts, idx, path, dd, load))
 end
 
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
@@ -49,7 +63,7 @@ fun app_tab_open_run{s:nat} .<s>. (
     path: Buf,
     step: TabOpen(s),
     kept: &ClosedDocs >> _
-): Tabs =
+): TabPlaced =
     case+ step of
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
@@ -59,12 +73,12 @@ fun app_tab_open_run{s:nat} .<s>. (
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
-            | ~TabOpenedDone(r) => app_tabs_put(r)
+            | ~TabOpenedDone(r) => app_tab_placed(r)
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
     | ~TabOpenKept(n) => (
             case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
-            | ~TabOpenedDone(r) => app_tabs_put(r)
+            | ~TabOpenedDone(r) => app_tab_placed(r)
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
     | ~TabOpenNote(n) => app_tabs_open_note(ts, idx, path, answer_note(ingress_answer(pf | n)))
@@ -76,17 +90,17 @@ fun app_tabs_open_at_kept(
     idx: TabIx,
     path: Buf,
     kept: &ClosedDocs >> _
-): Tabs = let
+): TabPlaced = let
     val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
 in
     app_tab_open_run(pf | ts, idx, path, step, kept)
 end
 
 fun app_tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs =
-    app_tabs_open_at_kept(pf | ts, ~1, path, kept)
+    tab_placed_list(app_tabs_open_at_kept(pf | ts, ~1, path, kept))
 
 (* An open that reuses no kept document. *)
-fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: TabIx, path: Buf): Tabs = let
+fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: TabIx, path: Buf): TabPlaced = let
     var none = closed_docs_make(Off)
     val r = app_tabs_open_at_kept(pf | ts, idx, path, none)
     val () = closed_docs_free(none)
@@ -94,7 +108,8 @@ in
     r
 end
 
-fun app_tabs_open(pf: !Ingress | ts: Tabs, path: Buf): Tabs = app_tabs_open_at(pf | ts, ~1, path)
+fun app_tabs_open(pf: !Ingress | ts: Tabs, path: Buf): Tabs =
+    tab_placed_list(app_tabs_open_at(pf | ts, ~1, path))
 
 (* What a save did: whether the tab's text is safe on disk (nothing to write counts), and
    whether the tab is an image. *)

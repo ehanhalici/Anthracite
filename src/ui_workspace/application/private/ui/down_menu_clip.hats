@@ -128,43 +128,6 @@ in
     ts
 end
 
-fun push_replaced_step(
-    s: &App_record >> _,
-    target: Nat,
-    old_p: !Buf,
-    old_sc: DocY,
-    old_c: Nat,
-    new_p: !Buf
-): void = let
-    val nlen = buf_len(new_p)
-    val changed = nlen > 0 andalso not(cstr_same(buffer_c_string(old_p), buffer_c_string(new_p)))
-in
-    if changed then let
-        val hl = app_take_tab_hists(s)
-    in
-        app_put_tab_hists(s, tab_hist_push(hl, target, old_p, old_sc, old_c, new_p, 0LL, 0))
-    end else
-        ()
-end
-
-(* target: the replaced tab, ~1 when a new tab was opened (nothing replaced). *)
-fun push_replaced_history{k:int | ~1 <= k}(
-    s: &App_record >> _,
-    ts: !Tabs,
-    target: int(k),
-    old_p: !Buf,
-    old_sc: DocY,
-    old_c: Nat
-): void =
-    if target >= 0 then let
-        var new_p = buf_make(256)
-        val () = tabs_get_path(ts, target, new_p)
-        val () = push_replaced_step(s, target, old_p, old_sc, old_c, new_p)
-    in
-        buf_free(new_p)
-    end else
-        ()
-
 fun preview_focus_pane(s: &App_record >> _, act: TabIx): void = let
     val pane = tab_pane_at(s.tab_pane, act)
     val () =
@@ -174,23 +137,6 @@ fun preview_focus_pane(s: &App_record >> _, act: TabIx): void = let
             (s.active := act; s.focus := Off)
 in
 end
-
-fun capture_old_preview{k:int | ~1 <= k}(
-    s: &App_record >> _,
-    ts: !Tabs,
-    target: int(k),
-    old_p: &Buf >> Buf,
-    old_sc: &DocY >> _,
-    old_c: &Nat >> _
-): void =
-    if target >= 0 then let
-        val () = app_sync_tab_hists(s, ts)
-        val () = tabs_get_path(ts, target, old_p)
-        val () = old_sc := tabs_get_scroll(ts, target)
-        val () = old_c := tabs_caret(ts, target)
-    in
-    end else
-        buffer_clear(old_p)
 
 fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act: TabIx): void = let
     val () = app_sync_tab_hists(s, res)
@@ -220,19 +166,13 @@ fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path:
     val t = pane_of(s.focus, s.active, s.righti)
     (* the tab replaced: the focused one when it is a tab, else ~1 (a new tab) *)
     val target = (if t < n then t else ~1): [k:int | ~1 <= k] int(k)
-    var old_p: Buf = buf_make(256)
-    var old_sc: DocY = 0LL;
-    var old_c: Nat = 0
-    val () = capture_old_preview(s, ts, target, old_p, old_sc, old_c)
-    val res = app_open_note_at(pf | s.notice, ts, target, path)
+    val res = tab_placed_list(app_open_replacing(pf | s, ts, target, path))
     val res_len = tabs_len(res)
     val act =
         if target >= 0 then
             target
         else
             arith_sub(res_len, 1)
-    val () = push_replaced_history(s, res, target, old_p, old_sc, old_c)
-    val () = buf_free(old_p)
     val () = finish_tree_open_session(pf | s, res, act)
 in
     res

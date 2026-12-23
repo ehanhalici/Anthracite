@@ -40,8 +40,9 @@ fun note_fallback(e: IngressError): string =
 
 (* A tab opened through the door (tab_effects.hats). A note that is refused is not opened: the
    refusal is logged once and shown in the notice line; a missing note opens an empty
-   document for the new file; an image tab reads no note. *)
-fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, path: Buf): Tabs =
+   document for the new file; an image tab reads no note. An idx that names a tab frees that tab's
+   document: app_tab_leave comes first. *)
+fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, path: Buf): TabPlaced =
     if app_is_image(pf | path) then
         app_tabs_open_at(pf | ts, idx, path)
     else
@@ -53,13 +54,88 @@ fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, pat
                     val () = notice_put(notice, note_refused_text(e), path)
                     val () = buf_free(path)
                 in
-                    ts
+                    TabKept(ts)
                 end
             | ~NoteRead(note) => app_tabs_open_note(ts, idx, path, NoteRead(note))
             | ~NoteMissing() => app_tabs_open_note(ts, idx, path, NoteMissing())
 
 fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =
-    app_open_note_at(pf | notice, ts, ~1, path)
+    tab_placed_list(app_open_note_at(pf | notice, ts, ~1, path))
+
+(* ---- Another note takes the tab of an open one ---------------------------------------
+
+   As when a tab is closed, its note is saved first and a note that could not be saved keeps its
+   tab. The notice line then says why the other note was not opened. *)
+datatype TabLeave =
+    | LeaveDone
+    | LeaveConflict
+    | LeaveRemoved
+    | LeaveUnwritten
+
+fun leave_after_save{n,t:nat}(doc: !DocOf(n, t), path: !Buf, r: TabSaved): TabLeave =
+    if r.saved andalso not(note_writable(doc, path)) then
+        LeaveDone
+    else
+        case+ doc_conflict(doc) of
+        | DocInSync() => LeaveUnwritten
+        | DocConflicted() => LeaveConflict
+        | DocPostponed() => LeaveConflict
+        | DocRemoved() => LeaveRemoved
+
+fun leave_at{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), r: TabSaved): TabLeave =
+    case+ ts of
+    | TNil() => LeaveDone
+    | TCons(doc, path, _, _, rest) =>
+        if idx = 0 then
+            leave_after_save(doc, path, r)
+        else
+            leave_at(rest, arith_sub(idx, 1), r)
+
+(* What keeps the open note in its tab, told with its title. *)
+fun notice_stays(notice: &Buf >> _, ts: !Tabs, idx: TabIx, message: string): void = let
+    var title: Buf = buf_make(64)
+    val () = tabs_get_title(ts, idx, title)
+    val () = notice_put(notice, message, title)
+in
+    buf_free(title)
+end
+
+(* Whether tab idx may take another note: true once nothing of it is left unwritten (an untitled tab
+   with text gets its file first). *)
+fun app_tab_leave(pf: !Ingress | notice: &Buf >> _, ts: !Tabs, idx: TabIx, vault: !Buf): bool =
+    if idx >= 0 then let
+        val () = app_name_untitled(pf | ts, idx, vault, false)
+        val r = app_tab_save(pf | ts, idx)
+    in
+        case+ leave_at(ts, idx, r) of
+        | LeaveDone() => true
+        | LeaveConflict() => let
+                val () = notice_stays(
+                    notice,
+                    ts,
+                    idx,
+                    "Not açılmadı: açık notta çözülmemiş çakışma var: "
+                )
+            in
+                false
+            end
+        | LeaveRemoved() => let
+                val () = notice_stays(
+                    notice,
+                    ts,
+                    idx,
+                    "Not açılmadı: açık not dışarıda silindi (Ctrl+S yeniden oluşturur): "
+                )
+            in
+                false
+            end
+        | LeaveUnwritten() => let
+                val () = notice_stays(notice, ts, idx, "Not açılmadı: açık not kaydedilemedi: ")
+            in
+                false
+            end
+    end else
+        true
 
 fun notice_clear(notice: &Buf >> _): void =
     if buf_len(notice) > 0 then

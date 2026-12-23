@@ -55,6 +55,7 @@ fun check(ok: bool): Nat = test_miss(ok)
 fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
+    | ~TabsPutNone(ts) => ts
     | ~TabsPutFull(ts) => ts
 
 fun fixture(codec: Codec): Buf =
