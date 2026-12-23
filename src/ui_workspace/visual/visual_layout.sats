@@ -41,10 +41,17 @@ typedef VisualLineInput = [a,b:nat | a <= b; b <= SZ_MAX] @{
 (* Rows shaped away from the document (worker threads), indexed by source
    line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
    first row and row count (count ~1 = no result), paragraph analyses, the n
-   lines recorded and those lines in the order they were recorded (n words, so 4 * n bytes:
-   the order's reserve bounds them). *)
+   lines recorded and those lines in the order they were recorded (the first n of the order's m
+   places). *)
 datavtype VisualShaped =
-    {n:nat | 4 * n <= SZ_MAX} VisualShaped of (Buf, Buf, VisualParagraphs, int(n), Buf)
+    {l:addr}{n,m:nat | n <= m; 1 <= m; m <= SZ_MAX} VisualShaped of (
+        Buf,
+        Buf,
+        VisualParagraphs,
+        int(n),
+        arrayptr(DocLine, l, m),
+        int(m)
+    )
 
 (* Lines shaped (visual_wrap_lines) or taken (visual_wrap_apply) by one splice; first > last when
    count = 0. A splice rebuilds the row table only when count > 0, and the rebuilt row data does
@@ -62,6 +69,9 @@ typedef VisualWrapped =
         c <= DOC_LINE_MAX;
         c == 0 || (0 <= f && f <= l && l < DOC_LINE_MAX)
     ] VisualWrappedOf(c, f, l)
+
+(* What a splice that shaped or took no line answers. *)
+fun visual_wrapped_none():<> VisualWrappedOf(0, 0, ~1)
 
 (* How many lines one splice may shape: its first chosen line always, then while fewer than
    this many were shaped. A frame's background share is a small quota (the shell's frame loop

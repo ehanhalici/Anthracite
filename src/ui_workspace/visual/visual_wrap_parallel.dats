@@ -344,6 +344,35 @@ fun collect{w,n:nat | n <= w; w <= 32} .<n>. (
         collect(f, left - 1, workers, stamp, shaped)
     end
 
+(* Whether one of the workers w - left .. w - 1 has a wrap result waiting. *)
+fun any_result{w,n:nat | n <= w; w <= 32} .<n>. (left: int(n), workers: int(w)):<1> bool =
+    if left = 0 then
+        false
+    else if workers_has_result(workers - left, WORKER_JOB_WRAP) then
+        true
+    else
+        any_result(left - 1, workers)
+
+(* The results waiting, spliced into the rows. The tables that hold them have an entry for every
+   line of the document, so a step that finds no result makes none; a result that arrives after the
+   look is the next step's. *)
+fn splice_results{nD1,tD1:nat}{w:nat | w <= 32}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    stamp: WrapStamp,
+    workers: int(w)
+):<1> VisualWrapped =
+    if any_result(workers, workers) then let
+        var shaped = visual_shaped_make(doc_nlines(d))
+        val () = collect(f, workers, workers, stamp, shaped)
+        val wrapped = visual_wrap_apply(f, d, rows, shaped)
+        val () = visual_shaped_dispose(shaped)
+    in
+        wrapped
+    end else
+        visual_wrapped_none()
+
 (* ---- main side: dispatch ---- *)
 (* The job record at word k (9 words, 4 * k <= SZ_MAX): its nine writes are proven against the
    reserve. *)
@@ -526,11 +555,8 @@ implement visual_wrap_parallel_available() = wrap_enabled()
 
 implement visual_wrap_parallel_step(f, d, rows, below) = let
     val stamp = stamp_of(f, d, rows)
-    var shaped = visual_shaped_make(doc_nlines(d))
     val workers = workers_count()
-    val () = collect(f, workers, workers, stamp, shaped)
-    val wrapped = visual_wrap_apply(f, d, rows, shaped)
-    val () = visual_shaped_dispose(shaped)
+    val wrapped = splice_results(f, d, rows, stamp, workers)
     val cursor = wrap_plan(stamp.document, stamp.build, below)
     val sent = dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), cursor)
     (* Every line visited and nothing in flight, yet lines still pending (their

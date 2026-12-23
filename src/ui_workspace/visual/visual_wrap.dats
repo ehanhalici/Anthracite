@@ -11,6 +11,7 @@ macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
 
 staload "airlock.sats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "ui_workspace/common/ui_common.sats"
 staload "foundation/pixel.sats"
 staload "foundation/instant.sats"
@@ -876,7 +877,7 @@ fn first_shaped{c,l:nat}{f:int | c == 0 || (0 <= f && f <= l)}(
 ):<> [r:nat | r <= l] int(r) = if count = 0 then line else first
 
 (* No line shaped: first > last. *)
-fn no_lines():<> VisualWrappedOf(0, 0, ~1) = @{count = 0, first = 0, last = ~1}
+implement visual_wrapped_none() = @{count = 0, first = 0, last = ~1}
 
 (* No row could be stored (the row table is full, or a line lies outside the projection map): the
    lines left get no rows (their line records are closed on the current row count), and the event is
@@ -1604,7 +1605,7 @@ implement visual_wrap_lines{nD1,tD1}(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
     val first = range.first
     val last = line_min(nlines - 1, range.last)
-    val nothing = no_lines()
+    val nothing = visual_wrapped_none()
 in
     if visual_rows_pending(rows) = 0 then
         nothing
@@ -1777,8 +1778,8 @@ end
 macdef SHAPED_LINE_WORDS = 2
 macdef SHAPED_LINE_FIRST = 0
 macdef SHAPED_LINE_COUNT = 1
-(* Room for 16 result lines before the order grows. *)
-macdef SHAPED_ORDER_INITIAL_BYTES = 64
+(* Room for the first result lines, before the order grows. *)
+macdef SHAPED_ORDER_INITIAL_LINES = 16
 
 (* Line l owns words 2l and 2l + 1; the caller states 8 * (l + n) <= c once. *)
 fun shaped_clear{c,n,l:nat | 8 * (l + n) <= c; c <= SZ_MAX} .<n>. (
@@ -1813,21 +1814,22 @@ in
         index,
         visual_paragraphs_make(lines),
         0,
-        buf_make(SHAPED_ORDER_INITIAL_BYTES)
+        mem_array_make_elt<DocLine>(i2sz(SHAPED_ORDER_INITIAL_LINES), 0),
+        SHAPED_ORDER_INITIAL_LINES
     )
 end
 
 implement visual_shaped_dispose(shaped) = let
-    val+ ~VisualShaped(rows, index, paragraphs, count, order) = shaped
+    val+ ~VisualShaped(rows, index, paragraphs, count, order, room) = shaped
     val () = buf_free(rows)
     val () = buf_free(index)
-    val () = buf_free(order)
+    val () = mem_array_free<DocLine>(order, i2sz(room))
 in
     visual_paragraphs_dispose(paragraphs)
 end
 
 implement visual_shaped_count(shaped) = let
-    val+ VisualShaped(rows, index, paragraphs, count, order) = shaped
+    val+ VisualShaped(rows, index, paragraphs, count, order, room) = shaped
 in
     count
 end
@@ -1920,7 +1922,7 @@ in
 end
 
 fn shaped_range(shaped: !VisualShaped, line: DocLine):<1> RowRange = let
-    val+ @VisualShaped(rows, index, paragraphs, count, order) = shaped
+    val+ @VisualShaped(rows, index, paragraphs, count, order, room) = shaped
     val () = buf_index_var(index)
     val range = shaped_range_in(index, line)
     val () = buf_unindex_var(index)
@@ -1942,22 +1944,21 @@ fn shaped_paragraph(
         | ~None_vt() => ()
         | ~Some_vt(moved) => visual_paragraphs_put(paragraphs, line, moved)
 
-(* The n-th line added with rows is word n of the order. The order holds n words (4 * n <= SZ_MAX),
-   so its new length fits an int; the reserve that holds it states 4 * n + 4 <= SZ_MAX for the
-   caller. *)
-fn shaped_order_put{n:nat | 4 * n <= SZ_MAX}(
-    order: &Buf >> _,
+(* The order of n lines with a free place for one more: a full one doubles. *)
+fn order_roomy{l:addr}{n,m:nat | n <= m; 1 <= m; m <= SZ_MAX}(
+    order: arrayptr(DocLine, l, m),
     n: int(n),
-    line: DocLine
-):<1> [4 * n + 4 <= SZ_MAX] void = let
-    val length = 4 * n + 4
-    val () = buf_index_var(order)
-    val () = bufn_reserve(order, length)
-    val () = bufn_set32(order, n, line)
-    val () = bufn_set_len(order, length)
-in
-    buf_unindex_var(order)
-end
+    room: int(m)
+):<1> [l2:addr][k:int | n < k; k <= SZ_MAX] @(arrayptr(DocLine, l2, k), int(k)) =
+    if n < room then
+        @(order, room)
+    else let
+        val wider = room + room
+        val () = mem_array_admit(i2sz(wider))
+        val grown = mem_array_grow<DocLine>(order, i2sz(room), i2sz(wider), 0)
+    in
+        @(grown, wider)
+    end
 
 (* The rows of a range of source, behind the rows recorded so far. False: source does not hold the
    range, nothing is recorded. *)
@@ -1973,14 +1974,18 @@ fn shaped_add_rows{l:nat | l < DOC_LINE_MAX}{f,c:nat | f + c <= VISUAL_ROW_MAX_S
     val () = buf_index_borrow(source)
 in
     if 40 * (first + count) <= bufn_len(source) then let
-        val+ @VisualShaped(rows, index, paragraphs, lines, order) = shaped
+        val+ @VisualShaped(rows, index, paragraphs, lines, order, room) = shaped
         val start = buf_len(rows) / (VISUAL_ROW_WORDS * WORD32_BYTES)
         val () = buf_append_range(rows, source, 40 * first, 40 * count)
         val () = buf_unindex_borrow(source)
         val () = shift_rows_at(ft, rows, start, count, a, line)
         val () = shaped_note(index, line, start, count)
-        val () = shaped_order_put(order, lines, line)
-        val () = lines := lines + 1
+        val n = lines
+        val @(roomier, places) = order_roomy(order, n, room)
+        val () = arrayptr_set_at<DocLine>(roomier, i2sz(n), line)
+        val () = order := roomier
+        val () = room := places
+        val () = lines := n + 1
         prval () = fold@(shaped)
     in
         true
@@ -1997,7 +2002,7 @@ fn shaped_put_paragraph(
     a: Sz,
     paragraph: Option_vt(VisualParagraph)
 ):<1> void = let
-    val+ @VisualShaped(rows, index, paragraphs, lines, order) = shaped
+    val+ @VisualShaped(rows, index, paragraphs, lines, order, room) = shaped
     val () = shaped_paragraph(paragraphs, line, a, paragraph)
     prval () = fold@(shaped)
 in
@@ -2026,7 +2031,7 @@ implement visual_shaped_add(f, shaped, line, a, source, first, count, paragraph)
 
 (* A document line (a natural number) has a record when its two words lie inside the index. *)
 fn shaped_in_range{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)):<> bool = let
-    val+ VisualShaped(rows, index, paragraphs, count, order) = shaped
+    val+ VisualShaped(rows, index, paragraphs, count, order, room) = shaped
 in
     SHAPED_LINE_WORDS * line < buf_len(index) / WORD32_BYTES
 end
@@ -2085,7 +2090,7 @@ fn take_shaped{l:nat | l < DOC_LINE_MAX}(
 ):<1> bool = let
     val span = shaped_range(shaped, line)
     val () = visual_rows_close_line(rows, line)
-    val+ @VisualShaped(source, index, paragraphs, count, order) = shaped
+    val+ @VisualShaped(source, index, paragraphs, count, order, room) = shaped
     val () = buf_index_var(source)
     val taken = take_rows(rows, source, paragraphs, span, line)
     val () = buf_unindex_var(source)
@@ -2163,51 +2168,31 @@ fun apply_lines
         end
     end
 
-(* Whether the splice takes result line i of the order: a document line still pending in the rows
-   (the test apply_lines makes, on the same table). *)
-fn line_taken{nD1,tD1:nat}{c,i:nat | 4 * i + 4 <= c}(
-    d: !DocOf(nD1, tD1),
-    rows: !VisualRows,
-    order: !BufN(c),
-    i: int(i)
-):<1> bool =
-    case+ node_ix(doc_nlines(d), bufn_get32(order, i)) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = line} =>
+(* Whether the splice takes a result line: a line of the document still pending in the rows (the
+   test apply_lines makes, on the same table). *)
+fn line_taken{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: DocLine):<1> bool =
+    if line < doc_nlines(d) then
         case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
         | LineSettled() => false
         | LineOutsideTable() => false
+    else
+        false
 
-(* Words i..n-1 of the order are the result lines not yet looked at. *)
-fun takes_from{nD1,tD1:nat}{n,c,i:nat | i <= n; 4 * n <= c; c <= SZ_MAX} .<n-i>. (
+(* Places i..n-1 of the order are the result lines not yet looked at. *)
+fun takes_from{nD1,tD1:nat}{l:addr}{n,m,i:nat | i <= n; n <= m; m <= SZ_MAX} .<n-i>. (
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    order: !BufN(c),
+    order: !arrayptr(DocLine, l, m),
     n: int(n),
     i: int(i)
 ):<1> bool =
     if i >= n then
         false
-    else if line_taken(d, rows, order, i) then
+    else if line_taken(d, rows, arrayptr_get_at<DocLine>(order, i2sz(i))) then
         true
     else
         takes_from(d, rows, order, n, i + 1)
-
-(* The order holds the n words of the face (4 * n <= SZ_MAX). *)
-fn order_takes{nD1,tD1:nat}{n:nat | 4 * n <= SZ_MAX}(
-    d: !DocOf(nD1, tD1),
-    rows: !VisualRows,
-    order: &Buf >> _,
-    n: int(n)
-):<1> bool = let
-    val () = buf_index_var(order)
-    val () = bufn_reserve(order, 4 * n)
-    val taken = takes_from(d, rows, order, n, 0)
-in
-    buf_unindex_var(order);
-    taken
-end
 
 (* Whether any result line lands on a pending line: O(result lines), no row is read. *)
 fn shaped_takes{nD1,tD1:nat}(
@@ -2215,11 +2200,9 @@ fn shaped_takes{nD1,tD1:nat}(
     rows: !VisualRows,
     shaped: !VisualShaped
 ):<1> bool = let
-    val+ @VisualShaped(source, index, paragraphs, count, order) = shaped
-    val taken = order_takes(d, rows, order, count)
-    prval () = fold@(shaped)
+    val+ VisualShaped(source, index, paragraphs, count, order, room) = shaped
 in
-    taken
+    takes_from(d, rows, order, count, 0)
 end
 
 (* Only a splice that takes a line rebuilds the table, so it returns count > 0 and its caller
@@ -2228,7 +2211,7 @@ end
    that land only on settled lines (the main thread shaped them in the band meanwhile) leave the
    rows, and the index, as they are (BUG-050). *)
 implement visual_wrap_apply(f, d, rows, shaped) = let
-    val nothing = no_lines()
+    val nothing = visual_wrapped_none()
 in
     if visual_rows_pending(rows) = 0 orelse visual_shaped_count(shaped) = 0 then
         nothing
