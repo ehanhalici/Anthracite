@@ -15,11 +15,8 @@ fn slot{nb:nat}(
     | ~ExtensionAccepted(child) =>
         case+ ot_context_parse_bound(b, child.span, glyphs, lookups, OtSubstitution(), mode) of
         | ~ContextBoundRejected(e) => ContextSlotRejected(e)
-        | ~ContextBoundAccepted(program) => let
-                val limits = ot_context_limits_at(b, program)
-            in
-                ContextSlotAccepted(ContextSlot(program, limits))
-            end
+        | ~ContextBoundAccepted(program, limits) =>
+            ContextSlotAccepted(ContextSlot(program, limits))
 
 (* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
 fun read{nb:nat}{total,n,k:nat | n + k == total; total <= 65535} .<n>. (

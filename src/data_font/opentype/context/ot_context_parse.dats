@@ -19,6 +19,7 @@ fn consume_bound{kind:int}{n:nat}(
     info: &OtContextInfoOf(n),
     domain: OtLayoutDomain(kind),
     fields: Buf,
+    limits: OtContextLimits,
     result: OtCoverageCacheReadOf(n)
 ):<1> OtContextBoundRead(kind, n) = let
     val () = buf_free(fields)
@@ -27,34 +28,39 @@ in
     | ~CoverageCacheBoundRejected(e) => ContextBoundRejected(e)
     | ~CoverageCacheBoundAccepted(cache) =>
         if ot_cov_cache_count(cache) > 0 then
-            ContextBoundAccepted(OtContextProgramAt(info, domain, cache))
+            ContextBoundAccepted(OtContextProgramAt(info, domain, cache), limits)
         else let
             val () = ot_cov_cache_dispose(cache)
+            val sets = info.sets
         in
-            ContextBoundRejected(ot_error(OtReference(), info.span))
+            ContextBoundRejected(ot_error(OtReference(), sets.span))
         end
 end
 
 fn coverages_bound{kind:int}{n:nat}(
     b: !BufN(n),
     info: &OtContextInfoOf(n),
-    domain: OtLayoutDomain(kind)
+    domain: OtLayoutDomain(kind),
+    limits: OtContextLimits
 ):<1> OtContextBoundRead(kind, n) = let
     var fields: Buf = ot_context_fields(info)
-    val result = ot_cov_cache_read_n(b, info.span, fields, info.floor, info.glyphs)
+    val sets = info.sets
+    val result = ot_cov_cache_read_n(b, sets.span, fields, info.floor, info.glyphs)
 in
-    consume_bound(info, domain, fields, result)
+    consume_bound(info, domain, fields, limits, result)
 end
 
-fn validated_bound{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn validated_bound{kind:int}{n:nat}(
     b: !BufN(n),
-    sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),
     domain: OtLayoutDomain(kind)
-):<1> OtContextBoundRead(kind, n) =
-    case+ ot_context_validate(b, sp, info, domain) of
+):<1> OtContextBoundRead(kind, n) = let
+    var limits: OtContextLimits = @{back = 0, input = 0, look = 0}
+in
+    case+ ot_context_validate(b, info, domain, limits) of
     | ~Some_vt(e) => ContextBoundRejected(e)
-    | ~None_vt() => coverages_bound(b, info, domain)
+    | ~None_vt() => coverages_bound(b, info, domain, limits)
+end
 
 fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
@@ -69,7 +75,7 @@ fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     | ~ContextHeaderAccepted(info0) => let
             var info: OtContextInfoOf(n) = info0
         in
-            validated_bound(b, s, info, domain)
+            validated_bound(b, info, domain)
         end
 
 implement ot_context_parse_bound{kind}{nb}(b, s0, glyphs, lookups, domain, mode) = let

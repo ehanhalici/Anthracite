@@ -14,6 +14,10 @@ datatype GlyphPassStatus =
     | GlyphPassDomain
     | GlyphPassReference
     | GlyphPassCapacity
+    (* a set, a rule or an action record of a validated context table lies outside the image *)
+    | GlyphPassContextSet
+    | GlyphPassContextRule
+    | GlyphPassContextAction
 
 (* One node's contribution to a count: it matched or it did not. *)
 typedef GlyphBit = [i:nat | i <= 1] int(i)

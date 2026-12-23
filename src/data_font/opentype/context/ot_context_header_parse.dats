@@ -30,11 +30,9 @@ fn sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
         else let
             var info: OtContextInfoOf(n) = ot_context_info(
                 bufn_capacity(b),
-                s,
+                @{span = s, header = header, count = count},
                 mode,
                 encoding,
-                header,
-                count,
                 floor,
                 glyphs,
                 lookups,

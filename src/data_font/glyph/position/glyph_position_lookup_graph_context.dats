@@ -9,29 +9,32 @@ fun matched{n:nat}(
     result: OtContextMatch(2),
     next: GlyphLinkId
 ):<1> GlyphPositionLookupGraphStep =
-    if not(result.matched) then
-        glyph_position_lookup_graph_completed(@{
+    case+ result.outcome of
+    | ContextMissed() => glyph_position_lookup_graph_completed(@{
             status = PositionReady(),
             next = next,
             matched = false
         })
-    else let
-        val last = glyph_window_node(w, span, result.inputCount - 1)
-    in
-        case+ glyph_storage_node(s, last) of
-        | @{found = false, at = _} => glyph_position_lookup_graph_failed(PositionReference(), next)
-        | @{found = true, at = at} => let
-                val links = glyph_storage_links(s, at)
-            in
-                @{
-                    kind = GraphNested(),
-                    status = PositionReady(),
-                    next = links.next,
-                    matched = true,
-                    context = result
-                }
-            end
-    end
+    | ContextSetOutside() => glyph_position_lookup_graph_failed(PositionContextSet(), next)
+    | ContextRuleOutside() => glyph_position_lookup_graph_failed(PositionContextRule(), next)
+    | ContextMatched() => let
+            val last = glyph_window_node(w, span, result.inputCount - 1)
+        in
+            case+ glyph_storage_node(s, last) of
+            | @{found = false, at = _} =>
+                glyph_position_lookup_graph_failed(PositionReference(), next)
+            | @{found = true, at = at} => let
+                    val links = glyph_storage_links(s, at)
+                in
+                    @{
+                        kind = GraphNested(),
+                        status = PositionReady(),
+                        next = links.next,
+                        matched = true,
+                        context = result
+                    }
+                end
+        end
 
 fn query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),

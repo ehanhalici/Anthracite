@@ -33,6 +33,12 @@ fn table_fault_print(fault: TableFault):<1> void =
     | FaultShapeImage() =>
         println!("event=native_shape status=rejected reason=image_shorter_than_cache")
     | FaultDevice() => println!("event=device status=rejected reason=descriptor_outside_image")
+    | FaultContextSet() =>
+        println!("event=context_set_match status=rejected reason=set_outside_image")
+    | FaultContextRule() =>
+        println!("event=context_rule status=rejected reason=pattern_outside_span")
+    | FaultContextAction() =>
+        println!("event=context_action status=rejected reason=record_outside_span")
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of

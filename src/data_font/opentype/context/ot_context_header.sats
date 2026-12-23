@@ -7,13 +7,11 @@ datavtype OtContextHeaderRead(m:int) =
       ContextHeaderAccepted(m) of OtContextInfoOf(m)
     | ContextHeaderRejected(m) of OtError
 
-fun ot_context_info{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
+fun ot_context_info{m:nat}(
     image: int(m),
-    span: OtSpanAt(o, l),
+    sets: OtContextSetsOf(m),
     mode: OtContextMode,
     encoding: OtContextEncoding,
-    header: natLte(12),
-    count: natLte(65535),
     floor: Sz,
     glyphs: OtGlyphCount,
     lookups: natLte(65535),
@@ -21,7 +19,7 @@ fun ot_context_info{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
 ):<> OtContextInfoOf(m)
 fun ot_context_empty_pattern{m,o,l:nat | o + l <= m; o + l <= SZ_MAX}(
     span: OtSpanAt(o, l)
-):<> OtContextPatternOf(m)
+):<> OtContextPatternAt(m, 0)
 fun ot_context_header_parse{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),

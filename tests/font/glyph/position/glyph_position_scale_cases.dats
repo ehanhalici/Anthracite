@@ -41,6 +41,9 @@ fun overflowed(c: GlyphCoordinate): Nat =
     | PositionCapacity() => 1
     | PositionVariation() => 1
     | PositionDevice() => 1
+    | PositionContextSet() => 1
+    | PositionContextRule() => 1
+    | PositionContextAction() => 1
 
 fun held(c: GlyphCoordinate, want: int): Nat =
     test_miss(glyph_position_ready(c.status) andalso ieq(c.value, want))
@@ -58,6 +61,9 @@ end
 fun outside(status: GlyphPositionStatus): bool =
     case+ status of
     | PositionDevice() => true
+    | PositionContextSet() => true
+    | PositionContextRule() => true
+    | PositionContextAction() => true
     | PositionReady() => false
     | PositionDomain() => false
     | PositionReference() => false

@@ -12,6 +12,9 @@ datatype GlyphPositionStatusOf(bool) =
     | PositionVariation(false)
     (* a word of a validated table lies outside the image *)
     | PositionDevice(false)
+    | PositionContextSet(false)
+    | PositionContextRule(false)
+    | PositionContextAction(false)
 
 typedef GlyphPositionStatus = [b:bool] GlyphPositionStatusOf(b)
 typedef GlyphPositionRefusal = GlyphPositionStatusOf(false)

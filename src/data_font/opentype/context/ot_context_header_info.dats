@@ -26,25 +26,12 @@ implement ot_context_empty_pattern{m,o,l}(s) =
         actionCount = 0
     }
 
-implement ot_context_info{m,o,l}(
-    image,
-    s,
-    mode,
-    encoding,
-    header,
-    count,
-    floor,
-    glyphs,
-    lookups,
-    pattern
-) =
+implement ot_context_info{m}(image, sets, mode, encoding, floor, glyphs, lookups, pattern) =
     @{
         image = image,
-        span = s,
+        sets = sets,
         mode = mode,
         encoding = encoding,
-        setHeader = header,
-        setCount = count,
         floor = floor,
         glyphs = glyphs,
         lookups = lookups,

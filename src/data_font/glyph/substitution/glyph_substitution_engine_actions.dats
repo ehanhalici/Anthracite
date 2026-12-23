@@ -66,7 +66,7 @@ fn action{nb:nat}{n,i:nat | i < n}(
 
 in
     case+ ot_context_action_n(b, context, index) of
-    | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassReference())
+    | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassContextAction())
     | ~ContextActionFound(lookup) =>
         if lookup.position >= frame.chain.count then (
             if glyph_substitution_stack_set(

@@ -11,20 +11,14 @@ staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
-(* A rule whose words lie outside its span (never a validated one) is logged and read as the empty
-   pattern, which no match can satisfy. *)
-fn unreadable{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
-    s: OtSpanAt(o, l)
-):<1> OtContextPatternOf(n) = let
-    val () = println!("event=context_rule status=rejected reason=pattern_outside_span")
-in
-    ot_context_empty_pattern{n,o,l}(s)
-end
+(* A rule whose words lie outside its span (never a validated one). *)
+fn unreadable{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(s: OtSpanAt(o, l)):<> OtContextRuleOf(n) =
+    @{held = false, pattern = ot_context_empty_pattern{n,o,l}(s)}
 
 fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-):<1> OtContextPatternOf(n) =
+):<1> OtContextRuleOf(n) =
     if s.length < 4 then
         unreadable{n,o,l}(s)
     else let
@@ -32,20 +26,23 @@ fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
         and actions = ot_u16_at(b, s, 2)
     in
         if count = 0 then
-            ot_context_empty_pattern{n,o,l}(s)
+            @{held = true, pattern = ot_context_empty_pattern{n,o,l}(s)}
         else if 2 + 2 * count > s.length then
             unreadable{n,o,l}(s)
         else
             @{
-                span = s,
-                backAt = 0,
-                backCount = 0,
-                inputAt = 4,
-                inputCount = count,
-                lookAt = 0,
-                lookCount = 0,
-                actionsAt = 2 + 2 * count,
-                actionCount = actions
+                held = true,
+                pattern = @{
+                    span = s,
+                    backAt = 0,
+                    backCount = 0,
+                    inputAt = 4,
+                    inputCount = count,
+                    lookAt = 0,
+                    lookCount = 0,
+                    actionsAt = 2 + 2 * count,
+                    actionCount = actions
+                }
             }
     end
 
@@ -59,7 +56,7 @@ fun look
         ic <= 65535;
         4 + 2 * bc + 2 * ic <= l
     }
-(b: !BufN(n), s: OtSpanAt(o, l), back: int(bc), inputCount: int(ic)):<1> OtContextPatternOf(n) = let
+(b: !BufN(n), s: OtSpanAt(o, l), back: int(bc), inputCount: int(ic)):<1> OtContextRuleOf(n) = let
     val inputAt = 4 + 2 * back
     val lookAt = inputAt + 2 * inputCount
     val lookCount = ot_u16_at(b, s, lookAt - 2)
@@ -71,15 +68,18 @@ in
         val actionCount = ot_u16_at(b, s, actionsAt - 2)
     in
         @{
-            span = s,
-            backAt = 2,
-            backCount = back,
-            inputAt = inputAt,
-            inputCount = inputCount,
-            lookAt = lookAt,
-            lookCount = lookCount,
-            actionsAt = actionsAt,
-            actionCount = actionCount
+            held = true,
+            pattern = @{
+                span = s,
+                backAt = 2,
+                backCount = back,
+                inputAt = inputAt,
+                inputCount = inputCount,
+                lookAt = lookAt,
+                lookCount = lookCount,
+                actionsAt = actionsAt,
+                actionCount = actionCount
+            }
         }
     end
 end
@@ -88,11 +88,11 @@ fn input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 4 + 2 * bc <= 
     b: !BufN(n),
     s: OtSpanAt(o, l),
     back: int(bc)
-):<1> OtContextPatternOf(n) = let
+):<1> OtContextRuleOf(n) = let
     val inputCount = ot_u16_at(b, s, 2 + 2 * back)
 in
     if inputCount = 0 then
-        ot_context_empty_pattern{n,o,l}(s)
+        @{held = true, pattern = ot_context_empty_pattern{n,o,l}(s)}
     else if 4 + 2 * back + 2 * inputCount > s.length then
         unreadable{n,o,l}(s)
     else
@@ -102,7 +102,7 @@ end
 fn chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-):<1> OtContextPatternOf(n) =
+):<1> OtContextRuleOf(n) =
     if s.length < 2 then
         unreadable{n,o,l}(s)
     else let

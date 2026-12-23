@@ -54,6 +54,9 @@ fun overflow(): Nat = let
         | PositionCapacity() => 1
         | PositionVariation() => 1
         | PositionDevice() => 1
+        | PositionContextSet() => 1
+        | PositionContextRule() => 1
+        | PositionContextAction() => 1
     ): Nat
     val checked =
         position_test_values(p, 0, 1024, 0, 536870895, 0) + position_test_values(p, 1, 0, 0, 0, 0)
@@ -86,6 +89,9 @@ fun cycle(): Nat = let
         | PositionCapacity() => 1
         | PositionVariation() => 1
         | PositionDevice() => 1
+        | PositionContextSet() => 1
+        | PositionContextRule() => 1
+        | PositionContextAction() => 1
     ): Nat
     val checked = position_test_values(p, 0, 1024, 0, 0, 0)
     val () = glyph_position_dispose(p)

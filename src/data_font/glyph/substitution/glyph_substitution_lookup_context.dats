@@ -13,26 +13,28 @@ fun matched(
     next: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
-    if not(result.matched) then
-        glyph_substitution_unchanged(next)
-    else let
-        val last = glyph_window_node(w, span, result.inputCount - 1)
-        val row = glyph_run_query(run, last)
-        val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
-    in
-        if not(last = ~1) then
-            @{
-                kind = SubstitutionNested(),
-                status = chain.status,
-                next = row.links.next,
-                matched = true,
-                context = result,
-                chain = chain.chain,
-                insertion = @{node = ~1, first = 0, added = 0}
-            }
-        else
-            glyph_substitution_fault(GlyphPassReference())
-    end
+    case+ result.outcome of
+    | ContextMissed() => glyph_substitution_unchanged(next)
+    | ContextSetOutside() => glyph_substitution_fault(GlyphPassContextSet())
+    | ContextRuleOutside() => glyph_substitution_fault(GlyphPassContextRule())
+    | ContextMatched() => let
+            val last = glyph_window_node(w, span, result.inputCount - 1)
+            val row = glyph_run_query(run, last)
+            val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
+        in
+            if not(last = ~1) then
+                @{
+                    kind = SubstitutionNested(),
+                    status = chain.status,
+                    next = row.links.next,
+                    matched = true,
+                    context = result,
+                    chain = chain.chain,
+                    insertion = @{node = ~1, first = 0, added = 0}
+                }
+            else
+                glyph_substitution_fault(GlyphPassReference())
+        end
 
 fn windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),

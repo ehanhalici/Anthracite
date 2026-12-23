@@ -18,6 +18,9 @@ implement reverse_pass_ready(s) =
     | GlyphPassDomain() => false
     | GlyphPassReference() => false
     | GlyphPassCapacity() => false
+    | GlyphPassContextSet() => false
+    | GlyphPassContextRule() => false
+    | GlyphPassContextAction() => false
 
 implement reverse_pass_parse(b) =
     case+ ot_reverse_lookup_parse_t(b, ot_fixture_span(b), 128) of

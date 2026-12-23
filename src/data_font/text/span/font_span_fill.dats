@@ -110,9 +110,22 @@ fn failure_logged(
         ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)
     )
 
+fn substitution_fault(status: GlyphPassStatus):<> TableFault =
+    case+ status of
+    | GlyphPassContextSet() => FaultContextSet()
+    | GlyphPassContextRule() => FaultContextRule()
+    | GlyphPassContextAction() => FaultContextAction()
+    | GlyphPassApplied() => FaultNone()
+    | GlyphPassDomain() => FaultNone()
+    | GlyphPassReference() => FaultNone()
+    | GlyphPassCapacity() => FaultNone()
+
 fn position_fault(status: GlyphPositionStatus):<> TableFault =
     case+ status of
     | PositionDevice() => FaultDevice()
+    | PositionContextSet() => FaultContextSet()
+    | PositionContextRule() => FaultContextRule()
+    | PositionContextAction() => FaultContextAction()
     | PositionReady() => FaultNone()
     | PositionDomain() => FaultNone()
     | PositionReference() => FaultNone()
@@ -126,7 +139,7 @@ fn run_fault(error: NativeShapeError):<> TableFault =
     | NativeShapeImage() => FaultShapeImage()
     | NativeShapeFace() => FaultNone()
     | NativeShapeNominal() => FaultNone()
-    | NativeShapeSubstitution() => FaultNone()
+    | NativeShapeSubstitution() => substitution_fault(error.substitution)
     | NativeShapePositioning() => position_fault(error.position)
 
 fn run_logged(f: !Font, item: NativeTextItem, error: NativeShapeError):<!wrt> void = let

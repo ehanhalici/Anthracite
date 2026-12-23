@@ -67,6 +67,9 @@ fun status_code(s: GlyphPassStatus): int =
     | GlyphPassDomain() => 1
     | GlyphPassReference() => 2
     | GlyphPassCapacity() => 3
+    | GlyphPassContextSet() => 3
+    | GlyphPassContextRule() => 3
+    | GlyphPassContextAction() => 3
 
 fun rejected(result: GlyphPassResult(1), expected: int, live: int, used: int): Nat = let
     val+ ~GlyphPassResult(run, status, visited, matches) = result

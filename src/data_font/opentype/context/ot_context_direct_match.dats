@@ -44,7 +44,7 @@ fun forward
     start: int(s),
     slot: int(sl),
     i: int(i)
-):<1> bool =
+):<1> Bool =
     if left = 0 then
         true
     else if not(member(b, cache, slot + i, bufn_get32(input, start + i))) then
@@ -64,7 +64,7 @@ fun backtrack
     input: !BufN(c),
     start: int(s),
     i: int(i)
-):<1> bool =
+):<1> Bool =
     if left = 0 then
         true
     else if not(member(b, cache, i, bufn_get32(input, start - 1 - i))) then
@@ -93,28 +93,36 @@ fun matched
     back: int(back),
     inp: int(inp),
     look: int(look)
-):<1> bool =
+):<1> Bool =
     if back + inp + look <= ot_cov_cache_count(cache) then
-        (backtrack(back, b, cache, input, start, 0)
-            andalso forward(inp, b, cache, input, start, back, 0)
-            andalso forward(look, b, cache, input, start + inp, back + inp, 0))
+        if not(backtrack(back, b, cache, input, start, 0)) then
+            false
+        else if not(forward(inp, b, cache, input, start, back, 0)) then
+            false
+        else
+            forward(look, b, cache, input, start + inp, back + inp, 0)
     else
         false
 
-fn fits{nb,m,c,k,s,w,mp:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
+fn fits
+    {nb,m,c,k,s,w,mp:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}
+    {n,ic:nat | ic <= 65535}
+(
     b: !BufN(nb),
-    p: OtContextPatternOf(mp),
+    p: OtContextPatternAt(mp, ic),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     inputLimit: int(w)
-):<1> bool = let
+):<1> [r:bool | ~r || (1 <= ic && ic <= w)] bool(r) = let
     val back = p.backCount
     and inp = p.inputCount
     and look = p.lookCount
 in
     if inp > inputLimit then
+        false
+    else if inp < 1 then
         false
     else if back > start then
         false
@@ -136,8 +144,8 @@ implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s,w}(
 ) = let
     val p = info.pattern
 in
-    if fits{nb,m,c,k,s,w,m}{n}(b, p, cache, input, count, start, inputLimit) then
-        ot_context_result{kind}{m}(domain, p)
+    if fits{nb,m,c,k,s,w,m}(b, p, cache, input, count, start, inputLimit) then
+        ot_context_result{kind}{w,m}(domain, p)
     else
-        ot_context_missing(domain)
+        ot_context_missing{kind}{w}(domain)
 end

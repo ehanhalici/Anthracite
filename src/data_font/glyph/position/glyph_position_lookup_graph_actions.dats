@@ -75,7 +75,7 @@ fn acted{nb:nat}{n,i:nat | i < n}(
     index: int(i)
 ):<1> GlyphPositionLookupGraphEvent =
     case+ ot_context_action_n(b, context, index) of
-    | ~ContextActionOutside() => glyph_position_lookup_graph_event_fault(PositionReference())
+    | ~ContextActionOutside() => glyph_position_lookup_graph_event_fault(PositionContextAction())
     | ~ContextActionFound(action) => let
             val node =
                 glyph_position_lookup_graph_map_node(map, frame.lookup, frame.node, action.position)

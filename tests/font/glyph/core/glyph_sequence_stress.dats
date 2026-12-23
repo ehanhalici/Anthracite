@@ -157,6 +157,9 @@ fun capacity(b: Buf, count: Nat): Nat = let
     val denied =
         case+ status of
         | GlyphPassCapacity() => true
+        | GlyphPassContextSet() => true
+        | GlyphPassContextRule() => true
+        | GlyphPassContextAction() => true
         | GlyphPassApplied() => false
         | GlyphPassDomain() => false
         | GlyphPassReference() => false

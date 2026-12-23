@@ -29,17 +29,16 @@ fn sets
     count: int(k),
     start: int(s),
     inputLimit: int(w)
-):<1> OtContextMatch(kind) = let
+):<1> OtContextMatchIn(kind, w) = let
     val glyph = bufn_get32(input, start)
     val found = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, 0), glyph)
 in
     if not(found.found) then
-        ot_context_missing(domain)
+        ot_context_missing{kind}{w}(domain)
     else
         case+ info.encoding of
         | ContextGlyphs() => ot_context_sets_match(
                 b,
-                info.span,
                 info,
                 domain,
                 input,
@@ -51,7 +50,6 @@ in
             )
         | ContextClasses() => ot_context_sets_match(
                 b,
-                info.span,
                 info,
                 domain,
                 input,
@@ -79,7 +77,7 @@ fn encoded
     count: int(k),
     start: int(s),
     inputLimit: int(w)
-):<1> OtContextMatch(kind) =
+):<1> OtContextMatchIn(kind, w) =
     case+ info.encoding of
     | ContextGlyphs() => sets(b, info, domain, cache, input, count, start, inputLimit)
     | ContextClasses() => sets(b, info, domain, cache, input, count, start, inputLimit)
@@ -102,9 +100,9 @@ fn matched_at
     count: int(k),
     start: int(s),
     inputLimit: int(w)
-):<1> OtContextMatch(kind) =
+):<1> OtContextMatchIn(kind, w) =
     if start >= count then
-        ot_context_missing(domain)
+        ot_context_missing{kind}{w}(domain)
     else
         encoded(b, info, domain, cache, input, count, start, inputLimit)
 

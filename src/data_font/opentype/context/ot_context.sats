@@ -4,7 +4,8 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 
-(* The program bound to the image it is parsed from (m = the image's n), for a holder that compares m once. *)
+(* The program bound to the image it is parsed from (m = the image's n), for a holder that compares m once, with
+   the longest runs of its patterns: they size a reusable context window. *)
 fun ot_context_parse_bound{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
@@ -30,7 +31,7 @@ fun ot_context_match_bounded_at
     count: int(k),
     start: int(s),
     inputLimit: int(w)
-):<1> OtContextMatch(kind)
+):<1> OtContextMatchIn(kind, w)
 (* Whether a window whose first input glyph is `glyph` can match. False only when the glyph is outside
    the primary coverage (formats 1 and 2) or the first input coverage (format 3): every match of such a
    window is a no-match, so a caller may skip gathering it. Unsure cases answer true. *)
@@ -39,11 +40,6 @@ fun ot_context_may_start_at{kind:int}{n,m:nat | m <= n}(
     program: !OtContextProgramOf(kind, m),
     glyph: natLte(65535)
 ):<1> bool
-(* Query once at ingestion to size a reusable context window. *)
-fun ot_context_limits_at{kind:int}{n,m:nat | m <= n}(
-    b: !BufN(n),
-    program: !OtContextProgramOf(kind, m)
-):<1> OtContextLimits
 fun ot_context_dispose_of{kind:int}{m:nat}(program: OtContextProgramOf(kind, m)):<1> void
 fun ot_context_action{kind:int}{n,i:nat | i < n}(
     b: !Buf,

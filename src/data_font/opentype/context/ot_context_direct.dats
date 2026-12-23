@@ -22,11 +22,9 @@ fn accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     val floor = p.actionsAt + 4 * p.actionCount
     val info = ot_context_info(
         bufn_capacity(b),
-        s,
+        @{span = s, header = 0, count = 0},
         mode,
         ContextCoverages(),
-        0,
-        0,
         floor,
         glyphs,
         lookups,

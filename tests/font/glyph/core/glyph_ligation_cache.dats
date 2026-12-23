@@ -104,6 +104,9 @@ fun checked(b: !Buf, m: !GlyphMetadata, expected: int, live: int): Nat =
                 | GlyphPassDomain() => false
                 | GlyphPassReference() => false
                 | GlyphPassCapacity() => false
+                | GlyphPassContextSet() => false
+                | GlyphPassContextRule() => false
+                | GlyphPassContextAction() => false
             val ok =
                 ready
                     andalso q.result.matched

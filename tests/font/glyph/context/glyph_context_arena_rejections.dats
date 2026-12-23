@@ -5,6 +5,9 @@
 fun rejected(s: GlyphPassStatus): bool =
     case+ s of
     | GlyphPassCapacity() => true
+    | GlyphPassContextSet() => true
+    | GlyphPassContextRule() => true
+    | GlyphPassContextAction() => true
     | GlyphPassReference() => true
     | GlyphPassDomain() => false
     | GlyphPassApplied() => false

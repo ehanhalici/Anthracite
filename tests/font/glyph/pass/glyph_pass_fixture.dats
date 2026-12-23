@@ -73,6 +73,9 @@ implement pass_test_take(result, visited, matches, errors) = let
         | GlyphPassDomain() => false
         | GlyphPassReference() => false
         | GlyphPassCapacity() => false
+        | GlyphPassContextSet() => false
+        | GlyphPassContextRule() => false
+        | GlyphPassContextAction() => false
     val () =
         if applied andalso ieq(n, visited) andalso ieq(m, matches) then
             ()
