@@ -5,7 +5,7 @@ fn finish(
     run: GlyphRun(1),
     result: GlyphSubstitutionCounts
 ):<1> GlyphSubstitutionStageResult =
-    if glyph_substitution_ready(result.status) then let
+    if glyph_pass_ready(result.status) then let
         val () = glyph_run_dispose(source)
     in
         SubStageResult(run, result.status, result.visited, result.matches)
@@ -89,12 +89,12 @@ fn slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
 ):<1> GlyphSubstitutionStageResult = let
     val capacity = glyph_substitution_capacity(run, limits)
 in
-    if not(glyph_substitution_ready(capacity.status)) then
+    if not(glyph_pass_ready(capacity.status)) then
         SubStageResult(run, capacity.status, 0, 0)
     else let
         val status = ensure(limits, capacity, slot)
     in
-        if glyph_substitution_ready(status) then
+        if glyph_pass_ready(status) then
             reused(b, entries, s, m, run, slot, remaining)
         else
             SubStageResult(run, status, 0, 0)
@@ -104,7 +104,7 @@ end
 fn slot_made(limits: OtContextLimits):<1> GlyphSubstitutionSlot = let
     val capacity = glyph_substitution_capacity_for(limits)
 in
-    if not(glyph_substitution_ready(capacity.status)) then
+    if not(glyph_pass_ready(capacity.status)) then
         SubSlotEmpty()
     else
         case+ glyph_substitution_workspace_make(limits, capacity) of
@@ -129,7 +129,7 @@ implement glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaini
     val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
     val info = ot_shape_schedule_info(s)
 in
-    if not(glyph_substitution_ready(status)) then
+    if not(glyph_pass_ready(status)) then
         SubStageResult(run, status, 0, 0)
     else if info.count = 0 then
         SubStageResult(run, GlyphPassApplied(), 0, 0)

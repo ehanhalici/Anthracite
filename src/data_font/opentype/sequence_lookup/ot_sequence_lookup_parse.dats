@@ -74,9 +74,6 @@ fn inert_at{m:nat}(
         count = 0,
         markSet = h.markSet
     }
-    val () = println!(
-        "event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables"
-    )
 in
     OtSequenceLookupAt(bare, glyphs, ot_sequence_tables_make{m}(image, 0))
 end
@@ -96,3 +93,9 @@ implement ot_multiple_lookup_parse_bound(b, s, glyphs) =
     case+ ot_sequence_lookup_parse_bound(b, s, glyphs, GsubMultiple()) of
     | ~SequenceLookupBoundRejected(e) => deleting_bound(b, s, glyphs, e)
     | ~SequenceLookupBoundAccepted(t) => SequenceLookupBoundAccepted(t)
+
+implement ot_multiple_lookup_inert_of(h, lookup) = let
+    val+ OtSequenceLookupAt(bare, glyphs, tables) = lookup
+in
+    h.count > 0 andalso bare.count = 0
+end

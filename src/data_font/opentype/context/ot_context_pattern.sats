@@ -5,13 +5,12 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 
 (* The pattern of a rule: its word runs are compared with the span once, so the pattern carries them as
-   facts; a rule whose words do not lie inside the span (never a validated one) is logged and read as the
-   empty pattern. *)
+   facts; a rule whose words do not lie inside the span (never a validated one) is not held. *)
 fun ot_context_rule_info{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     mode: OtContextMode
-):<1> OtContextPatternOf(n)
+):<1> OtContextRuleOf(n)
 fun ot_context_rule_parse{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),

@@ -28,9 +28,11 @@ fun gsub_ligatures_validated{n,m:nat}(
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
-    if info.image <= bufn_capacity(b) then
-        gsub_ligatures_validate_in{n,m}(b, info, remaining)
-    else
+    if info.image <= bufn_capacity(b) then let
+        var maximum: natLte(65535) = 0
+    in
+        gsub_ligatures_validate_in{n,m}(b, info, remaining, maximum)
+    end else
         Some_vt(ot_error(OtBounds(), info.span))
 
 fun gsub_ligatures_validate(
@@ -108,6 +110,9 @@ in
     | LigatureHit() => query.result
     | LigatureMiss() => query.result
     | LigatureBudget() => gsub_ligatures_missing()
+    | LigatureTableOutside() => gsub_ligatures_missing()
+    | LigatureOffsetOutside() => gsub_ligatures_missing()
+    | LigatureRuleOutside() => gsub_ligatures_missing()
 end
 
 fun gsub_ligatures_dispose(table: GsubLigatures): void = let

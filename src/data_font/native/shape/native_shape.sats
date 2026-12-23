@@ -16,6 +16,8 @@ fun native_shape_cache_parse{nb:nat}(
     info: SfntInfo,
     font: FaceId
 ):<1> NativeShapeCacheRead
+(* The GSUB lookups of the face that only delete glyphs: the shaping leaves them out. *)
+fun native_shape_cache_inert(cache: !NativeShapeCache):<1> Nat
 fun native_shape_cache_dispose(cache: NativeShapeCache):<1> void
 fun native_shape_plan_parse{nb:nat}(
     b: !BufN(nb),
@@ -66,4 +68,6 @@ fun native_shape_run{nb:nat}(
     context: ArabicContext,
     scale: NativeShapeScale
 ):<1> NativeShapeRead
+(* The error of a run refused for the reason, before its stages: none of them has failed. *)
+fun native_shape_error(reason: NativeShapeFailure):<> NativeShapeError
 fun native_shape_data_dispose(data: NativeShapeData):<1> void

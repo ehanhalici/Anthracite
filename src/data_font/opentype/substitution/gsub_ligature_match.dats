@@ -17,11 +17,8 @@ staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 
 fn missing():<> GsubLigatureResult = @{matched = false, glyph = 0, components = 0}
 
-fn rule_bad():<1> GsubLigatureMatchStatus = let
-    val () = println!("event=ligature_match status=rejected reason=rule_outside_set")
-in
-    LigatureMiss()
-end
+fn stopped(status: GsubLigatureMatchStatus):<> GsubLigatureMatch =
+    @{status = status, result = missing()}
 
 (* Reads input[s+i], i < n, inside the c glyphs: s+i+n <= c; the rule holds its components
    (4 + 2*(i+n) <= length), so each is a proven read. *)
@@ -53,93 +50,75 @@ fun components
     else
         components(n - 1, b, sp, input, start, i + 1, remaining)
 
-(* The rule's size is a uint16 read: it is checked against the column (s + size <= k, size >= 1) and the rule. *)
-fn checked
-    {nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; k <= c; k <= SZ_MAX; z <= 65535}
-(
-    b: !BufN(nb),
-    sp: OtSpanAt(o, l),
-    input: !arrayptr(natLte(65535), c),
-    count: int(k),
-    start: int(s),
-    size: int(z),
-    remaining: &WorkLeft >> WorkLeft
-):<1> GsubLigatureMatchStatus =
-    if size < 1 then
-        LigatureMiss()
-    else if size > count - start then
-        LigatureMiss()
-    else if 4 + 2 * (size - 1) > sp.length then
-        rule_bad()
-    else
-        components(size - 1, b, sp, input, start + 1, 0, remaining)
-
-(* The result of one rule: a hit carries the glyph read at 0, inside the header the rule holds. *)
+(* The result of one rule: its components are read only when they fit the column (s + size <= k); a hit carries
+   the glyph read at 0, inside the header the rule holds. *)
 fn rule_try{nb,o,l,c,k,s:nat | o + l <= nb; o + l <= SZ_MAX; s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
-    rule: OtSpanAt(o, l),
-    input: !arrayptr(natLte(65535), c),
-    count: int(k),
-    start: int(s),
-    remaining: &WorkLeft >> WorkLeft
-):<1> GsubLigatureMatch =
-    if rule.length < 4 then
-        @{status = rule_bad(), result = missing()}
-    else let
-        val size = ot_u16_at(b, rule, 2)
-    in
-        case+ checked(b, rule, input, count, start, size, remaining) of
-        | LigatureHit() => @{
-                status = LigatureHit(),
-                result = @{matched = true, glyph = ot_u16_at(b, rule, 0), components = size}
-            }
-        | LigatureBudget() => @{status = LigatureBudget(), result = missing()}
-        | LigatureMiss() => @{status = LigatureMiss(), result = missing()}
-    end
-
-fn rule_in{nb,c,k,s:nat | s < k; k <= c; k <= SZ_MAX}(
-    b: !BufN(nb),
-    child: OtChild,
+    span: OtSpanAt(o, l),
     input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch = let
-    val rs = ot_span_lift(child.span)
+    val rule = gsub_ligature_rule_open(b, span)
+    val size = rule.size
 in
-    if ot_span_in(bufn_len(b), rs) then
-        rule_try(b, rs, input, count, start, remaining)
-    else
-        @{status = rule_bad(), result = missing()}
+    if not(rule.held) then
+        stopped(LigatureRuleOutside())
+    else if size > count - start then
+        stopped(LigatureMiss())
+    else let
+        val status = components(size - 1, b, rule.span, input, start + 1, 0, remaining)
+    in
+        case+ status of
+        | LigatureHit() => @{
+                status = LigatureHit(),
+                result = @{matched = true, glyph = ot_u16_at(b, rule.span, 0), components = size}
+            }
+        | LigatureMiss() => stopped(status)
+        | LigatureBudget() => stopped(status)
+        | LigatureTableOutside() => stopped(status)
+        | LigatureOffsetOutside() => stopped(status)
+        | LigatureRuleOutside() => stopped(status)
+    end
 end
 
-fun rules{nb,n,i:nat}{c,k,s:nat | s < k; k <= c; k <= SZ_MAX; i + n <= 65535} .<n>. (
-    n: int(n),
+(* The rule of the step with left still to take is rc - left: font preference order. *)
+fun rules
+    {nb,o,l,rc,n:nat | o + l <= nb; o + l <= SZ_MAX; rc <= 65535; 2 + 2 * rc <= l; n <= rc}
+    {c,k,s:nat | s < k; k <= c; k <= SZ_MAX}
+    .<n>.
+(
+    left: int(n),
     b: !BufN(nb),
-    set: OtSpan,
+    set: OtSpanAt(o, l),
+    rc: int(rc),
     input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
-    index: int(i),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch =
-    if n = 0 then
-        @{status = LigatureMiss(), result = missing()}
+    if left = 0 then
+        stopped(LigatureMiss())
     else if not(ot_layout_charge(remaining, 1)) then
-        @{status = LigatureBudget(), result = missing()}
+        stopped(LigatureBudget())
     else let
-        val child = gsub_ligature_rule_in(b, set, index)
-        val r = (
-            case+ child.kind of
-            | ChildPresent() => rule_in(b, child, input, count, start, remaining)
-            | ChildMissing() => @{status = rule_bad(), result = missing()}
-            | ChildInvalid() => @{status = rule_bad(), result = missing()}
-        ): GsubLigatureMatch
+        val child = gsub_ligature_rule_at(b, set, rc, rc - left)
     in
-        case+ r.status of
-        | LigatureHit() => r
-        | LigatureBudget() => r
-        | LigatureMiss() => rules(n - 1, b, set, input, count, start, index + 1, remaining)
+        case+ child.kind of
+        | ChildMissing() => stopped(LigatureOffsetOutside())
+        | ChildInvalid() => stopped(LigatureOffsetOutside())
+        | ChildPresent() => let
+                val r = rule_try(b, child.span, input, count, start, remaining)
+            in
+                case+ r.status of
+                | LigatureMiss() => rules(left - 1, b, set, rc, input, count, start, remaining)
+                | LigatureHit() => r
+                | LigatureBudget() => r
+                | LigatureTableOutside() => r
+                | LigatureOffsetOutside() => r
+                | LigatureRuleOutside() => r
+            end
     end
 
 (* The slot of the first glyph is a set: the coverage total is the set count. *)
@@ -158,12 +137,14 @@ fn looked{nb,c,k,s,m:nat | s < k; k <= c; k <= SZ_MAX; m <= nb}(
     )
 in
     if not(slot.found) then
-        @{status = LigatureMiss(), result = missing()}
+        stopped(LigatureMiss())
     else let
-        val child = gsub_ligature_set_at(b, info, slot.at)
-        val n = gsub_ligature_set_count_in(b, child)
+        val set = gsub_ligature_set_open(b, gsub_ligature_set_at(b, info, slot.at))
     in
-        rules(n, b, child.span, input, count, start, 0, remaining)
+        if set.held then
+            rules(set.count, b, set.span, set.count, input, count, start, remaining)
+        else
+            stopped(LigatureTableOutside())
     end
 end
 

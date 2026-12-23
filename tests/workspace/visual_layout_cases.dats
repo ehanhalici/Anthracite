@@ -646,6 +646,8 @@ fun refusal_is(report: WorkReport, reason: string, line: int): bool =
         in
             false
         end
+    | ~ReportTableFault(_) => false
+    | ~ReportInertLookups(_) => false
 
 fun no_reports(reports: WorkReports): bool =
     case+ reports of

@@ -61,6 +61,14 @@ anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_con
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME math_preview_contracts COMMAND math_preview_contracts)
+# The text of every fault a face's tables are refused for, as the shell prints the reports.
+anthracite_contract_test(work_report_contracts tests/workspace/work_report_contracts.dats)
+target_link_libraries(work_report_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME work_report_contracts COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:work_report_contracts>"
+  "-DLINES=${CMAKE_SOURCE_DIR}/tests/contracts/work_report_lines.txt"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_work_report_lines.cmake")
 # The size limits at the size where each starts: a table past 64 columns (no width kept for the
 # rest), an insertion past the text limit SZ_MAX (the process ends before a byte is copied).
 anthracite_contract_test(size_limit_contracts tests/workspace/size_limit_contracts.dats)

@@ -57,36 +57,21 @@ in
     r
 end
 
-fun same(a: GlyphPassStatus, b: GlyphPassStatus): bool =
-    case+ a of
-    | GlyphPassApplied() => (
-            case+ b of
-            | GlyphPassApplied() => true
-            | GlyphPassDomain() => false
-            | GlyphPassReference() => false
-            | GlyphPassCapacity() => false
-        )
-    | GlyphPassDomain() => (
-            case+ b of
-            | GlyphPassApplied() => false
-            | GlyphPassDomain() => true
-            | GlyphPassReference() => false
-            | GlyphPassCapacity() => false
-        )
-    | GlyphPassReference() => (
-            case+ b of
-            | GlyphPassApplied() => false
-            | GlyphPassDomain() => false
-            | GlyphPassReference() => true
-            | GlyphPassCapacity() => false
-        )
-    | GlyphPassCapacity() => (
-            case+ b of
-            | GlyphPassApplied() => false
-            | GlyphPassDomain() => false
-            | GlyphPassReference() => false
-            | GlyphPassCapacity() => true
-        )
+fun place(status: GlyphPassStatus): int =
+    case+ status of
+    | GlyphPassApplied() => 0
+    | GlyphPassDomain() => 1
+    | GlyphPassReference() => 2
+    | GlyphPassCapacity() => 3
+    | GlyphPassContextSet() => 4
+    | GlyphPassContextRule() => 5
+    | GlyphPassContextAction() => 6
+    | GlyphPassSequence() => 7
+    | GlyphPassLigatureTable() => 8
+    | GlyphPassLigatureOffset() => 9
+    | GlyphPassLigatureRule() => 10
+
+fun same(a: GlyphPassStatus, b: GlyphPassStatus): bool = ieq(place(a), place(b))
 
 implement lookup_test_reject(result, expected, errors) = let
     val+ ~GlyphPassResult(run, status, visited, matches) = result

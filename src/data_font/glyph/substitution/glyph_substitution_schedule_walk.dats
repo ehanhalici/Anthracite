@@ -29,8 +29,8 @@ fun walk{nb,im,en:nat | im <= nb}{q,l:nat | l <= q}{gm:nat | gm <= nb} .<l>. (
             remaining
         )
     in
-        case+ result.status of
-        | GlyphPassApplied() => walk(
+        if glyph_pass_ready(result.status) then
+            walk(
                 left - 1,
                 count,
                 b,
@@ -42,9 +42,8 @@ fun walk{nb,im,en:nat | im <= nb}{q,l:nat | l <= q}{gm:nat | gm <= nb} .<l>. (
                 glyph_count_sum(matches, result.matches),
                 remaining
             )
-        | GlyphPassDomain() => @{status = result.status, visited = 0, matches = 0}
-        | GlyphPassReference() => @{status = result.status, visited = 0, matches = 0}
-        | GlyphPassCapacity() => @{status = result.status, visited = 0, matches = 0}
+        else
+            @{status = result.status, visited = 0, matches = 0}
     end
 
 implement glyph_substitution_schedule_walk(b, entries, s, m, run, w, remaining) = let

@@ -77,7 +77,10 @@ fun noop(b: !Buf, mode: OtContextMode): Nat =
     | ~ContextAccepted(program) => let
             val v = input()
             val r = ot_context_match_t(b, program, v, 3, 0)
-            val ok = r.matched andalso ieq(r.inputCount, 2) andalso ieq(r.actionCount, 0)
+            val ok =
+                ot_context_matched(r.outcome)
+                    andalso ieq(r.inputCount, 2)
+                    andalso ieq(r.actionCount, 0)
             val () = bufn_free(v)
             and () = ot_context_dispose(program)
         in
@@ -96,7 +99,7 @@ fun empty_set(): Nat = let
                 val () = bufn_free(v)
                 and () = ot_context_dispose(program)
             in
-                if r.matched then 1 else 0
+                if ot_context_matched(r.outcome) then 1 else 0
             end
     val () = buf_free(b)
 in
@@ -114,7 +117,7 @@ fun ignored_extra(): Nat = let
                 val () = bufn_free(v)
                 and () = ot_context_dispose(program)
             in
-                if r.matched then 1 else 0
+                if ot_context_matched(r.outcome) then 1 else 0
             end
     val () = buf_free(b)
 in
@@ -134,7 +137,7 @@ fun priority(b: !Buf, expected: int, lookup: int): Nat =
             val r = ot_context_match_t(b, program, v, 3, 0)
             val w = r
             val error: int =
-                if not(w.matched) orelse ine(w.inputCount, expected) then
+                if not(ot_context_matched(w.outcome)) orelse ine(w.inputCount, expected) then
                     1
                 else if w.actionCount = 1 then let
                     val action = ot_context_action(b, w, 0)
@@ -166,7 +169,7 @@ fun limited_priority(): Nat = let
                         val action = ot_context_action(b, w, 0)
                         val hit = lookup_is(action, 2)
                     in
-                        w.matched
+                        ot_context_matched(w.outcome)
                             andalso ieq(w.inputCount, 1)
                             andalso hit
                             andalso ieq(limits.input, 2)

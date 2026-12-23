@@ -35,7 +35,7 @@ fn anchors{n:nat}(c: !OtAnchorCache(n, n)):<> MemBytes =
 fn pairs_of{m:nat}(t: !GposPairsOf(m)):<> MemBytes =
     case+ t of
     | PairGlyphsAt(info, sets, c) => let
-            val+ GposPairTable(rows, n) = sets
+            val+ GposPairTable(rows, n, width) = sets
         in
             mem_bytes_add(values(c), mem_bytes_array(n, sizeof<GposPairSet>))
         end

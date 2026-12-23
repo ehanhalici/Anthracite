@@ -51,8 +51,43 @@ in
     error
 end
 
+(* The lookups the graph keeps without their subtables, for a Multiple lookup of the given words between two
+   plain ones; ~1 when the graph is rejected. *)
+fun inert_of(multiple: string): int = let
+    val first = ot_fixture_words("0001 0000 0000")
+    val second = ot_fixture_words(multiple)
+    val third = ot_fixture_words("0001 0000 0001 0008 0001 0006 0001 0001 0001 0005")
+    val b = substitution_cache_fixture(first, second, third)
+    val count = (
+        case+ substitution_cache_parse(b) of
+        | ~SubstitutionGraphRejected(e) => ~1
+        | ~SubstitutionGraphAccepted(g) => let
+                val+ OtSubstitutionGraph(image, graph) = g
+                val inert = ot_substitution_graph_inert(graph)
+                val () = ot_substitution_graph_dispose(g)
+            in
+                inert
+            end
+    ): int
+    val () = buf_free(b)
+    and () = buf_free(first)
+    and () = buf_free(second)
+    and () = buf_free(third)
+in
+    count
+end
+
+(* An empty sequence makes the lookup a deletion, which the graph keeps and tells; one with a glyph does not. *)
+fun deleting(): Nat = let
+    val deletes = inert_of("0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0000")
+    val replaces = inert_of("0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0001 0006")
+in
+    test_miss(ieq(deletes, 1)) + test_miss(ieq(replaces, 0))
+end
+
 implement substitution_cache_contexts() =
-    check(PlainGlyph())
+    deleting()
+        + check(PlainGlyph())
         + check(PlainClass())
         + check(PlainCoverage())
         + check(ChainGlyph())

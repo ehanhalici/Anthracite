@@ -15,9 +15,12 @@ fn actions{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     s: OtSpanAt(o, l),
     mode: OtContextMode
 ):<1> OtContextPatternRead(n) = let
-    val p = ot_context_rule_info(b, s, mode)
+    val rule = ot_context_rule_info(b, s, mode)
+    val p = rule.pattern
 in
-    if p.actionsAt + 4 * p.actionCount > s.length then
+    if not(rule.held) then
+        PatternRejected(ot_error(OtBounds(), s))
+    else if p.actionsAt + 4 * p.actionCount > s.length then
         PatternRejected(ot_error(OtBounds(), s))
     else
         PatternAccepted(p)

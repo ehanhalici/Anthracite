@@ -24,7 +24,7 @@ implement context_arena_stress() = let
     var arena: GlyphContextArena = glyph_context_arena_make(WORD16_SIGN_BIT)
     var remaining: WorkLeft = WORD16_MODULUS
     val chain = append(WORD16_SIGN_BIT, arena, glyph_context_chain_empty(), 0, remaining)
-    val last = glyph_context_arena_node(arena, chain.chain, 32767, remaining)
+    val last = glyph_context_arena_node_t(arena, chain.chain, 32767, remaining)
     val ok =
         reverse_pass_ready(chain.status)
             andalso reverse_pass_ready(last.status)

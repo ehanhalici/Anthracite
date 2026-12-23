@@ -3,7 +3,7 @@
 fun outputs{nb:nat}{n,c,i,k:nat | 4 * (i + n) <= c; i + n <= k} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    view: GsubSequenceViewOf(k),
+    view: GsubSequenceViewIn(nb, k),
     output: !BufN(c),
     index: int(i)
 ):<1> void =
@@ -46,7 +46,7 @@ fn staged{nb:nat}{c,k:pos | 4 * k <= c}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: GlyphLinkId,
-    view: GsubSequenceViewOf(k),
+    view: GsubSequenceViewIn(nb, k),
     output: !BufN(c),
     next: GlyphLinkId,
     used: Sz,
@@ -55,11 +55,10 @@ fn staged{nb:nat}{c,k:pos | 4 * k <= c}(
     val () = outputs(view.count, b, view, output, 0)
     val status = reserve(run, used + added)
 in
-    case+ status of
-    | GlyphPassApplied() => expand(run, node, output, view.count, next, used)
-    | GlyphPassDomain() => glyph_substitution_fault(status)
-    | GlyphPassReference() => glyph_substitution_fault(status)
-    | GlyphPassCapacity() => glyph_substitution_fault(status)
+    if glyph_pass_ready(status) then
+        expand(run, node, output, view.count, next, used)
+    else
+        glyph_substitution_fault(status)
 end
 
 (* The output buffer is grown once to the 4*k bytes of the sequence, so staged reads and writes it as an indexed table. *)
@@ -67,7 +66,7 @@ fn reserved{nb:nat}{k:pos}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: GlyphLinkId,
-    view: GsubSequenceViewOf(k),
+    view: GsubSequenceViewIn(nb, k),
     output: &Buf >> Buf,
     next: GlyphLinkId,
     used: Sz,
@@ -85,7 +84,7 @@ fn execute{nb:nat}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: GlyphLinkId,
-    view: GsubSequenceView,
+    view: GsubSequenceViewOf(nb),
     output: &Buf >> Buf,
     maximum: Nat,
     remaining: &WorkLeft >> WorkLeft
@@ -121,10 +120,10 @@ implement glyph_substitution_multiple(b, e, run, node, output, maximum, remainin
             val current = glyph_run_query(run, node)
             val view = ot_multiple_lookup_query_bound(b, t, current.core.glyph)
         in
-            if view.matched then
-                execute(b, run, node, view, output, maximum, remaining)
-            else
-                glyph_substitution_unchanged(current.links.next)
+            case+ view.found of
+            | SequenceMatched() => execute(b, run, node, view, output, maximum, remaining)
+            | SequenceMissed() => glyph_substitution_unchanged(current.links.next)
+            | SequenceOutside() => glyph_substitution_fault(GlyphPassSequence())
         end
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphSingle(h, t) => glyph_substitution_fault(GlyphPassReference())

@@ -10,6 +10,13 @@ staload "font/opentype/context/ot_context_holder.sats"
 #include "font/opentype/tables/opentype_doors.hats"
 #include "font/opentype/ot_query_window.hats"
 
+fun ot_context_matched{f:bool}(outcome: OtContextOutcomeOf(f)): bool =
+    case+ outcome of
+    | ContextMatched() => true
+    | ContextMissed() => false
+    | ContextSetOutside() => false
+    | ContextRuleOutside() => false
+
 fun ot_context_parse{kind:int}{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
@@ -30,7 +37,8 @@ in
     else (
         case+ ot_context_parse_bound(b, span, g, l, domain, mode) of
         | ~ContextBoundRejected(e) => ContextRejected(e)
-        | ~ContextBoundAccepted(p) => ContextAccepted(OtContextProgram(bufn_capacity(b), p))
+        | ~ContextBoundAccepted(p, limits) =>
+            ContextAccepted(OtContextProgram(bufn_capacity(b), limits, p))
     )
 end
 
@@ -39,7 +47,7 @@ fun ot_context_unmatched{kind:int}{m:nat}(
 ): OtContextMatch(kind) = let
     val+ OtContextProgramAt(info, domain, cache) = p
 in
-    ot_context_missing(domain)
+    ot_context_missing{kind}{0}(domain)
 end
 
 (* The program was bound to the first m bytes of its image: the one comparison of a query. A program
@@ -52,7 +60,7 @@ fun ot_context_match_bounded_n{kind:int}{n,c:nat}(
     start: int,
     inputLimit: int
 ): OtContextMatch(kind) = let
-    val+ OtContextProgram(m, inner) = program
+    val+ OtContextProgram(m, limits, inner) = program
 in
     if m <= bufn_capacity(b) then (
         case+ ot_query_window(input, count, start) of
@@ -84,10 +92,10 @@ fun ot_context_limits_n{kind:int}{nb:nat}(
     b: !BufN(nb),
     program: !OtContextProgram(kind)
 ): OtContextLimits = let
-    val+ OtContextProgram(m, inner) = program
+    val+ OtContextProgram(m, limits, inner) = program
 in
     if m <= bufn_capacity(b) then
-        ot_context_limits_at(b, inner)
+        limits
     else
         @{back = 0, input = 0, look = 0}
 end
@@ -101,7 +109,7 @@ in
 end
 
 fun ot_context_dispose{kind:int}(program: OtContextProgram(kind)): void = let
-    val+ ~OtContextProgram(m, inner) = program
+    val+ ~OtContextProgram(m, limits, inner) = program
 in
     ot_context_dispose_of(inner)
 end

@@ -63,11 +63,11 @@ fun parsed(b: !Buf): Nat =
             val () = poke(v)
             val bad = ot_context_match_t(b, program, v, WORD16_MAX_VALUE, 0)
             val ok =
-                r.matched
+                ot_context_matched(r.outcome)
                     andalso ieq(r.inputCount, WORD16_MAX_VALUE)
                     andalso ieq(r.actionCount, 0)
-                    andalso not(short.matched)
-                    andalso not(bad.matched)
+                    andalso not(ot_context_matched(short.outcome))
+                    andalso not(ot_context_matched(bad.outcome))
             val () = bufn_free(v)
             and () = ot_context_dispose(program)
         in

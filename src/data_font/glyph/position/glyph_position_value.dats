@@ -25,6 +25,7 @@ fn field{nb:nat}(
 in
     case+ sample.kind of
     | PixelVariation() => @{status = PositionVariation(), value = 0}
+    | PixelOutside() => @{status = PositionDevice(), value = 0}
     | PixelResolved() => let
             val delta = glyph_position_coordinate(units, ppem, design, sample.pixels)
         in

@@ -36,12 +36,16 @@ datatype GlyphWindowStatus =
     | WindowReference
     | WindowCapacity
 
-typedef GlyphWindowSpan = @{
+(* The slots a gathered window filled; the input run p is in the type, so a match over the span is known to
+   take at most p of them. *)
+typedef GlyphWindowSpanOf(p:int) = @{
     status = GlyphWindowStatus,
     start = Sz,
     count = Sz,
-    input = Sz
+    input = int(p)
 }
+
+typedef GlyphWindowSpan = [p:nat | p <= SZ_MAX] GlyphWindowSpanOf(p)
 
 datavtype GlyphWindowRead =
       WindowAllocated of GlyphContextWindow

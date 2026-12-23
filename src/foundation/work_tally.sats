@@ -104,6 +104,21 @@ datavtype FontReport =
 
 fun work_font_report_free(x: FontReport):<> void
 
+(* A shaping read that found a face other than the one its cache was parsed from: the parse proved
+   every word of the tables inside them, so only bytes that changed since can be wrong. The run is
+   refused, and the shell logs the fault. *)
+datatype TableFault =
+    (* the image is shorter than the one the cache was parsed from *)
+    | FaultShapeImage
+    | FaultDevice
+    | FaultContextSet
+    | FaultContextRule
+    | FaultContextAction
+    | FaultSequence
+    | FaultLigatureTable
+    | FaultLigatureOffset
+    | FaultLigatureRule
+
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
    the text the module logged itself before. *)
@@ -126,6 +141,10 @@ datavtype WorkReport =
     | ReportSpanCoverage of (Nat)
     | ReportSpanCoverageNone of ()
     | ReportFont of (FontReport)
+    (* why the tables of a face refused a run *)
+    | ReportTableFault of (TableFault)
+    (* how many lookups of a face only delete glyphs and are left out of its shaping *)
+    | ReportInertLookups of (Nat)
 
 datavtype WorkReportList(int) =
     | WorkReportsNil(0) of ()

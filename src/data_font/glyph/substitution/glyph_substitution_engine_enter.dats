@@ -32,7 +32,7 @@ fn result(
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent =
-    if not(glyph_substitution_ready(step.status)) then
+    if not(glyph_pass_ready(step.status)) then
         glyph_substitution_event_fault(step.status)
     else
         case+ step.kind of
@@ -58,7 +58,7 @@ fn result(
                     else
                         GlyphPassApplied()
             in
-                if glyph_substitution_ready(status) then
+                if glyph_pass_ready(status) then
                     glyph_substitution_event_done(depth, step.next, step.matched)
                 else
                     glyph_substitution_event_fault(status)
@@ -176,7 +176,7 @@ fn checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
         remaining
     )
 in
-    if glyph_substitution_ready(status) then
+    if glyph_pass_ready(status) then
         execute(b, entries, m, run, o, w, depth, generation, remaining)
     else
         glyph_substitution_event_fault(status)

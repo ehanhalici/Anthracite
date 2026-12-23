@@ -51,6 +51,7 @@ fun check(words: string, kind: OtAnchorKind, point: int): Nat = let
                             andalso (
                                 case+ dy.kind of
                                 | PixelResolved() => false
+                                | PixelOutside() => false
                                 | PixelVariation() =>
                                     ieq(dy.outer, WORD16_MAX_VALUE) andalso ieq(dy.inner, 65534)
                             )

@@ -148,6 +148,13 @@ fun applied(
         | GlyphPassDomain() => false
         | GlyphPassReference() => false
         | GlyphPassCapacity() => false
+        | GlyphPassContextSet() => false
+        | GlyphPassContextRule() => false
+        | GlyphPassContextAction() => false
+        | GlyphPassSequence() => false
+        | GlyphPassLigatureTable() => false
+        | GlyphPassLigatureOffset() => false
+        | GlyphPassLigatureRule() => false
     val ok =
         ready
             andalso ieq(matches, 1)

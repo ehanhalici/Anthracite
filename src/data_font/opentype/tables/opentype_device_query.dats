@@ -10,14 +10,8 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 staload "data_font/opentype/tables/opentype_packing.sats"
 
-(* The stored descriptor is bound to the image once per query: its span inside the bytes and
-   the word of the entry inside its span. A validated device always binds; one that does not is
-   logged and adjusts by 0, never reads outside its words. *)
-fn unbound():<1> [d:int | ~128 <= d; d <= 127] int(d) = let
-    val () = println!("event=device status=rejected reason=descriptor_outside_image")
-in
-    0
-end
+(* An entry outside the image or the span: a parsed table always holds it. *)
+fn absent():<> OtDevicePixels = @{held = false, pixels = 0}
 
 (* The field of the entry at an index of the table, in the word its slot names. *)
 fn field_at{n,o,l,i:nat | o + l <= n; o + l <= SZ_MAX; i <= 65535}(
@@ -25,17 +19,17 @@ fn field_at{n,o,l,i:nat | o + l <= n; o + l <= SZ_MAX; i <= 65535}(
     s: OtSpanAt(o, l),
     packing: OtPacking,
     index: int(i)
-):<1> [d:int | ~128 <= d; d <= 127] int(d) = let
+):<1> OtDevicePixels = let
     val slot = ot_packing_slot(packing, index)
     val k = slot.word
     and after = slot.after
 in
     if 6 + 2 * k + 2 > s.length then
-        unbound()
+        absent()
     else let
-        val word = ot_u16_at(b, s, 6 + 2 * k)
+        val pixels = ot_packing_field(packing, ot_u16_at(b, s, 6 + 2 * k), after)
     in
-        ot_packing_field(packing, word, after)
+        @{held = true, pixels = pixels}
     end
 end
 
@@ -47,7 +41,7 @@ fn entry_at{n,o,l,f,p:nat | o + l <= n; o + l <= SZ_MAX; f <= p; p <= 65535}(
     packing: OtPacking,
     first: int(f),
     ppem: int(p)
-):<1> [d:int | ~128 <= d; d <= 127] int(d) = field_at(b, s, packing, ppem - first)
+):<1> OtDevicePixels = field_at(b, s, packing, ppem - first)
 
 (* A ppem inside the stored size range [first, last] of uint16 sizes: the descriptor's span is
    bound to the image once, the entry then read with no further test. *)
@@ -55,9 +49,9 @@ implement ot_device_pixels_at(b, d, ppem) = let
     val first = d.first
 in
     if ppem < first then
-        0
+        @{held = true, pixels = 0}
     else if ppem > d.last then
-        0
+        @{held = true, pixels = 0}
     else let
         val s = ot_span_lift(d.span)
         val m = bufn_len(b)
@@ -65,6 +59,6 @@ in
         if ot_span_in(m, s) then
             entry_at(b, s, d.packing, first, ppem)
         else
-            unbound()
+            absent()
     end
 end

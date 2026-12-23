@@ -34,17 +34,27 @@ in
     | @{found = true, at = at} => changed(s, at, result)
 end
 
+fn chosen(
+    run: !GlyphRun(1),
+    node: GlyphLinkId,
+    result: GsubAlternateResult
+):<!wrt> GlyphSubstitutionStep = let
+    val glyph = result.glyph
+in
+    case+ result.found of
+    | SequenceMatched() => replace(run, node, @{matched = true, glyph = glyph})
+    | SequenceMissed() => replace(run, node, @{matched = false, glyph = glyph})
+    | SequenceOutside() => glyph_substitution_fault(GlyphPassSequence())
+end
+
 implement glyph_substitution_scalar(b, e, run, options, node) = let
     val view = glyph_run_query(run, node)
 in
     case+ e of
     | SubstitutionGraphSingle(h, t) =>
         replace(run, node, ot_single_lookup_query_bound(b, t, view.core.glyph))
-    | SubstitutionGraphAlternate(h, t) => replace(
-            run,
-            node,
-            ot_alternate_lookup_query_bound(b, t, view.core.glyph, options.alternate)
-        )
+    | SubstitutionGraphAlternate(h, t) =>
+        chosen(run, node, ot_alternate_lookup_query_bound(b, t, view.core.glyph, options.alternate))
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphMultiple(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphLigature(h, t) => glyph_substitution_fault(GlyphPassReference())

@@ -3,7 +3,7 @@
 fn context():<> OtContextMatch(1) =
     @{
         domain = OtSubstitution(),
-        matched = false,
+        outcome = ContextMissed(),
         inputCount = 0,
         actions = @{offset = 0, length = 0},
         actionCount = 0

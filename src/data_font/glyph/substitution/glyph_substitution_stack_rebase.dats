@@ -52,11 +52,10 @@ fun frames{n:nat} .<n>. (
     else let
         val status = rebase(stack, left - 1, arena, run, insertion, remaining)
     in
-        case+ status of
-        | GlyphPassApplied() => frames(left - 1, stack, arena, run, insertion, remaining)
-        | GlyphPassDomain() => status
-        | GlyphPassReference() => status
-        | GlyphPassCapacity() => status
+        if glyph_pass_ready(status) then
+            frames(left - 1, stack, arena, run, insertion, remaining)
+        else
+            status
     end
 
 implement glyph_substitution_stack_rebase(stack, depth, arena, run, insertion, remaining) =

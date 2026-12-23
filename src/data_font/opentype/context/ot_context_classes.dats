@@ -33,11 +33,9 @@ end
 fn with_input{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
-        span = info.span,
+        sets = info.sets,
         mode = info.mode,
         encoding = info.encoding,
-        setHeader = info.setHeader,
-        setCount = info.setCount,
         floor = info.floor,
         glyphs = info.glyphs,
         lookups = info.lookups,
@@ -50,11 +48,9 @@ fn with_input{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtC
 fn with_back{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
-        span = info.span,
+        sets = info.sets,
         mode = info.mode,
         encoding = info.encoding,
-        setHeader = info.setHeader,
-        setCount = info.setCount,
         floor = info.floor,
         glyphs = info.glyphs,
         lookups = info.lookups,
@@ -67,11 +63,9 @@ fn with_back{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtCo
 fn with_look{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
-        span = info.span,
+        sets = info.sets,
         mode = info.mode,
         encoding = info.encoding,
-        setHeader = info.setHeader,
-        setCount = info.setCount,
         floor = info.floor,
         glyphs = info.glyphs,
         lookups = info.lookups,

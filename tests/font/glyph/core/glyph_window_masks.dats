@@ -68,7 +68,7 @@ fun selected(
     val result = glyph_window_match_t(b, p, w, span)
     val ok =
         glyph_window_status_valid(span.status)
-            andalso result.matched
+            andalso ot_context_matched(result.outcome)
             andalso ieq(result.inputCount, expected)
     val () = glyph_window_dispose(w)
 in

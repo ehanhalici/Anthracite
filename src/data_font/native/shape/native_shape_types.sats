@@ -86,6 +86,8 @@ datavtype NativeShapeCacheRead =
 datavtype NativeShapePlanRead =
       NativePlanAccepted of NativeShapePlan
     | NativePlanRejected of OtError
+    (* the image is shorter than the one the cache was parsed from *)
+    | NativePlanImageShort
 
 datavtype NativeShapeText =
     NativeShapeText of (ScalarText, OtShapeProfile)
@@ -113,8 +115,10 @@ datavtype NativePosPlanRead =
 datavtype NativeShapeData =
     NativeShapeData of (UnicodeDb, PropertyMap(6), PropertyMap(8), PropertyMap(3))
 
+(* NativeShapeImage: the image is shorter than the one the cache was parsed from. *)
 datatype NativeShapeFailure =
       NativeShapeFace
+    | NativeShapeImage
     | NativeShapeNominal
     | NativeShapeSubstitution
     | NativeShapePositioning

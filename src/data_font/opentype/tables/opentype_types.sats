@@ -198,6 +198,13 @@ typedef OtDeviceInfo = @{
     last = natLte(65535)
 }
 
+(* The pixels a device table adds at a size (0 outside its size range), a 2, 4 or 8 bit signed field; or not
+   held (0 pixels): the image read with does not hold the entry's word, which a parsed table always does. *)
+typedef OtDevicePixels = [h:bool][d:int | ~128 <= d; d <= 127; h || d == 0] @{
+    held = bool(h),
+    pixels = int(d)
+}
+
 datavtype OtDeviceRead =
     | DeviceAccepted of OtDeviceInfo
     | DeviceVariation of (natLte(65535), natLte(65535))

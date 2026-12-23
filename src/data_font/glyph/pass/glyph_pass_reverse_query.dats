@@ -88,15 +88,10 @@ fun query{nb,lm:nat | lm <= nb}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
             val () = remaining := steps - 1
             val r = read{nb,lm}(b, rows, count - left, m, s, meta, o, node, w, remaining)
         in
-            case+ r.status of
-            | GlyphPassDomain() => r
-            | GlyphPassReference() => r
-            | GlyphPassCapacity() => r
-            | GlyphPassApplied() =>
-                if r.matched then
-                    r
-                else
-                    query(left - 1, b, rows, count, m, s, meta, o, node, w, remaining)
+            if r.matched orelse not(glyph_pass_ready(r.status)) then
+                r
+            else
+                query(left - 1, b, rows, count, m, s, meta, o, node, w, remaining)
         end
     end
 

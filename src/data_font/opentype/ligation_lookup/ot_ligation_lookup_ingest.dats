@@ -45,6 +45,15 @@ in
     ot_ligation_tables_append(t, info)
 end
 
+fn refused{m,n,i:nat | i <= n}(
+    t: OtLigationTables(m, n, i),
+    e: OtError
+):<1> OtLigationTablesRead(m) = let
+    val () = ot_ligation_tables_dispose(t)
+in
+    LigationTablesRejected(e)
+end
+
 fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= 65535} .<n-i>. (
     b: !BufN(nb),
     h: OtLookupInfo(1),
@@ -59,19 +68,12 @@ in
         LigationTablesAccepted(t)
     else
         case+ payload(b, h, glyphs, filled) of
-        | ~LigaturesBoundRejected(e) => let
-                val () = ot_ligation_tables_dispose(t)
-            in
-                LigationTablesRejected(e)
-            end
+        | ~LigaturesBoundRejected(e) => refused(t, e)
         | ~LigaturesBoundAccepted(info) =>
-            if ot_ligation_charge{nb,nb}(b, info, remaining) then
-                read(b, h, glyphs, append(info, t, maximum), remaining, maximum)
-            else let
-                val () = ot_ligation_tables_dispose(t)
-            in
-                LigationTablesRejected(ot_error(OtCapacity(), h.span))
-            end
+            case+ ot_ligation_charge{nb,nb}(b, info, remaining) of
+            | LigationPaid() => read(b, h, glyphs, append(info, t, maximum), remaining, maximum)
+            | LigationUnpaid() => refused(t, ot_error(OtCapacity(), h.span))
+            | LigationUnread() => refused(t, ot_error(OtBounds(), h.span))
 end
 
 (* The subtable count is a uint16 in the header's type, so a size. *)

@@ -1,6 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/glyph/pass/glyph_pass_types.sats"
+staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "foundation/work_tally.sats"
@@ -108,6 +110,51 @@ fn failure_logged(
         ReportSpanShaping(code, detail, item.sourceStart, item.sourceEnd, item.script.code)
     )
 
+fn substitution_fault(status: GlyphPassStatus):<> Option_vt(TableFault) =
+    case+ status of
+    | GlyphPassContextSet() => Some_vt(FaultContextSet())
+    | GlyphPassContextRule() => Some_vt(FaultContextRule())
+    | GlyphPassContextAction() => Some_vt(FaultContextAction())
+    | GlyphPassSequence() => Some_vt(FaultSequence())
+    | GlyphPassLigatureTable() => Some_vt(FaultLigatureTable())
+    | GlyphPassLigatureOffset() => Some_vt(FaultLigatureOffset())
+    | GlyphPassLigatureRule() => Some_vt(FaultLigatureRule())
+    | GlyphPassApplied() => None_vt()
+    | GlyphPassDomain() => None_vt()
+    | GlyphPassReference() => None_vt()
+    | GlyphPassCapacity() => None_vt()
+
+fn position_fault(status: GlyphPositionStatus):<> Option_vt(TableFault) =
+    case+ status of
+    | PositionDevice() => Some_vt(FaultDevice())
+    | PositionContextSet() => Some_vt(FaultContextSet())
+    | PositionContextRule() => Some_vt(FaultContextRule())
+    | PositionContextAction() => Some_vt(FaultContextAction())
+    | PositionReady() => None_vt()
+    | PositionDomain() => None_vt()
+    | PositionReference() => None_vt()
+    | PositionCapacity() => None_vt()
+    | PositionOverflow() => None_vt()
+    | PositionVariation() => None_vt()
+
+(* What the tables of the face did wrong, when that is why the run was refused. *)
+fn run_fault(error: NativeShapeError):<> Option_vt(TableFault) =
+    case+ error.reason of
+    | NativeShapeImage() => Some_vt(FaultShapeImage())
+    | NativeShapeFace() => None_vt()
+    | NativeShapeNominal() => None_vt()
+    | NativeShapeSubstitution() => substitution_fault(error.substitution)
+    | NativeShapePositioning() => position_fault(error.position)
+
+fn run_logged(f: !Font, item: NativeTextItem, error: NativeShapeError):<!wrt> void = let
+    val () =
+        case+ run_fault(error) of
+        | ~None_vt() => ()
+        | ~Some_vt(fault) => font_report(f, ReportTableFault(fault))
+in
+    failure_logged(f, item, 6, 0)
+end
+
 (* A shaping failure is reported on f with its reason code and its detail (the OpenType reason,
    or the text error's); the shell logs it. *)
 fn logged(f: !Font, item: NativeTextItem, result: !FontNativeRead):<!wrt> void =
@@ -118,7 +165,7 @@ fn logged(f: !Font, item: NativeTextItem, result: !FontNativeRead):<!wrt> void =
     | FontNativeUnsupported(script) => failure_logged(f, item, 3, 0)
     | FontNativePlanError(error) => failure_logged(f, item, 4, ot_reason_code(error.reason))
     | FontNativeTextError(error) => failure_logged(f, item, 5, error.detail)
-    | FontNativeRunError(error) => failure_logged(f, item, 6, 0)
+    | FontNativeRunError(error) => run_logged(f, item, error)
 
 fn stored{n,i:nat | i < n}(
     f: !Font,

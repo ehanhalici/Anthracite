@@ -24,6 +24,13 @@ fun check(m: !GlyphMetadata, quota: WorkLeft): Nat = let
         case+ status of
         | GlyphPassReference() => ieq(quota, 4096)
         | GlyphPassCapacity() => ieq(quota, 24)
+        | GlyphPassContextSet() => ieq(quota, 24)
+        | GlyphPassContextRule() => ieq(quota, 24)
+        | GlyphPassContextAction() => ieq(quota, 24)
+        | GlyphPassSequence() => ieq(quota, 24)
+        | GlyphPassLigatureTable() => ieq(quota, 24)
+        | GlyphPassLigatureOffset() => ieq(quota, 24)
+        | GlyphPassLigatureRule() => ieq(quota, 24)
         | GlyphPassApplied() => false
         | GlyphPassDomain() => false
     val a = glyph_run_query(r, 0)

@@ -142,7 +142,10 @@ implement seq_font_multiple(b, t, m, glyphs, input, oracle, at, count) = let
     val () = errors := (errors + (out_e))
     val meta = glyph_run_meta(run)
     val () =
-        if view.matched andalso ieq(view.count, count) andalso ieq(meta.live, count) then
+        if gsub_sequence_matched(view.found)
+            andalso ieq(view.count, count)
+            andalso ieq(meta.live, count)
+        then
             ()
         else
             errors := errors + 1
@@ -177,7 +180,7 @@ fun alternate(
     )
     val () = errors := errors + seq_test_core(run, 0, expected, 0)
     val () =
-        if r.matched andalso ieq(r.glyph, expected) then
+        if gsub_sequence_matched(r.found) andalso ieq(r.glyph, expected) then
             ()
         else
             errors := errors + 1

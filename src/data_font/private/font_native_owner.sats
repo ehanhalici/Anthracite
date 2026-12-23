@@ -35,6 +35,8 @@ fun font_native_item_covered(
     item: NativeTextItem,
     face: FontGlyphFace
 ):<1> bool
+(* A call that parses the face's cache leaves in inert the lookups the cache leaves out
+   (native_shape_cache_inert), once per cache; any other call leaves it as it was. *)
 fun font_native_slot_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
@@ -47,7 +49,8 @@ fun font_native_slot_shape(
     token: FontNativeToken,
     language: OtShapeLanguage,
     masks: OtShapeMasks,
-    scale: NativeShapeScale
+    scale: NativeShapeScale,
+    inert: &Nat >> Nat
 ):<1> FontNativeRead
 fun font_native_primary_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
@@ -61,7 +64,8 @@ fun font_native_primary_shape(
     token: FontNativeToken,
     language: OtShapeLanguage,
     masks: OtShapeMasks,
-    scale: NativeShapeScale
+    scale: NativeShapeScale,
+    inert: &Nat >> Nat
 ):<1> FontNativeRead
 fun font_native_fallback_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
@@ -75,5 +79,6 @@ fun font_native_fallback_shape(
     token: FontNativeToken,
     language: OtShapeLanguage,
     masks: OtShapeMasks,
-    scale: NativeShapeScale
+    scale: NativeShapeScale,
+    inert: &Nat >> Nat
 ):<1> FontNativeRead

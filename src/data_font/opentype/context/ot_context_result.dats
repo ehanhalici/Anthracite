@@ -13,18 +13,20 @@ staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 #include "foundation/arith_strict.hats"
 
-implement ot_context_missing(domain) =
+implement ot_context_refused{kind}{w}(domain, outcome) =
     @{
         domain = domain,
-        matched = false,
+        outcome = outcome,
         inputCount = 0,
         actions = @{offset = 0, length = 0},
         actionCount = 0
     }
 
+implement ot_context_missing{kind}{w}(domain) = ot_context_refused{kind}{w}(domain, ContextMissed())
+
 (* Hot path (per match): the pattern's counts are uint16 and its action position is bounded by its type;
    the span's offset is a size, so the action span's offset adds without a check. *)
-implement ot_context_result{kind}{m}(domain, p) = let
+implement ot_context_result{kind}{w,m}{ic}(domain, p) = let
     val count = p.actionCount
     and offset = p.span.offset
     and at = p.actionsAt
@@ -32,17 +34,11 @@ implement ot_context_result{kind}{m}(domain, p) = let
 in
     @{
         domain = domain,
-        matched = true,
+        outcome = ContextMatched(),
         inputCount = inputCount,
         actions = @{offset = offset + at, length = 4 * count},
         actionCount = count
     }
-end
-
-fn outside{kind:int}():<1> OtContextActionRead(kind) = let
-    val () = println!("event=context_action status=rejected reason=record_outside_span")
-in
-    ContextActionOutside()
 end
 
 fn found{kind:int}{bn,o,l,a:nat | o + l <= bn; o + l <= SZ_MAX; a <= 262140}(
@@ -57,10 +53,10 @@ in
     if pw.ok andalso lw.ok then
         ContextActionFound(@{domain = domain, position = pw.value, lookup = lw.value})
     else
-        outside()
+        ContextActionOutside()
 end
 
-(* An action record lies inside the matched rule's span (validated); one outside it is logged and
+(* An action record lies inside the matched rule's span (validated); one outside it
    answers ContextActionOutside, which the caller rejects as a reference fault. The result's stored
    span is bound to the image once per record. *)
 implement ot_context_action_n{kind}{bn,n,i}(b, result, index) = let
@@ -69,7 +65,7 @@ in
     if ot_span_in(bufn_len(b), sp) then
         found(b, sp, result.domain, 4 * index)
     else
-        outside()
+        ContextActionOutside()
 end
 
 implement ot_context_action(b, result, index) = let

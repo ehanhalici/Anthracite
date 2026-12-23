@@ -31,13 +31,13 @@ fun glyph_window_match{nb:nat}{kind:int}(
     w: !GlyphContextWindow,
     span: GlyphWindowSpan
 ): OtContextMatch(kind) = let
-    val+ OtContextProgram(m, inner) = p
+    val+ OtContextProgram(m, limits, inner) = p
 in
     if m <= bufn_capacity(b) then
         glyph_window_match_at(b, inner, w, span)
     else let
         val+ OtContextProgramAt(info, domain, cache) = inner
     in
-        ot_context_missing(domain)
+        ot_context_missing{kind}{0}(domain)
     end
 end

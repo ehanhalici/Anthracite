@@ -4,7 +4,7 @@
 fn no_context():<> OtContextMatch(2) =
     @{
         domain = OtPositioning(),
-        matched = false,
+        outcome = ContextMissed(),
         inputCount = 0,
         actions = @{offset = 0, length = 0},
         actionCount = 0

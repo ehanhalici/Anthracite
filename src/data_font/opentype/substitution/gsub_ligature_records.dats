@@ -12,12 +12,6 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
-fn bad_child():<1> OtChild = let
-    val () = println!("event=gsub_ligature status=rejected reason=offset_outside_image")
-in
-    @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-end
-
 (* The offset words lie inside the span (head + 2*count <= length): a slot below the count is a proven read. *)
 implement gsub_ligature_set_at{n,m,c,i}(b, info, index) =
     ot_optional_child(
@@ -26,54 +20,36 @@ implement gsub_ligature_set_at{n,m,c,i}(b, info, index) =
         info.head + info.count * 2
     )
 
-implement gsub_ligature_rule_in{n}{i}(b, set, index) = let
-    val s = ot_span_lift(set)
+implement gsub_ligature_set_open{n}(b, set) = let
+    val s = ot_span_lift(set.span)
 in
     if not(ot_span_in(bufn_len(b), s)) then
-        bad_child()
+        @{held = false, span = @{offset = 0, length = 0}, count = 0}
     else if s.length < 2 then
-        bad_child()
-    else if index > 65535 then
-        bad_child()
-    else if 2 + 2 * index + 2 > s.length then
-        bad_child()
-    else
-        ot_optional_child(s, ot_u16_at(b, s, 2 + 2 * index), 2 + ot_u16_at(b, s, 0) * 2)
+        @{held = false, span = s, count = 0}
+    else let
+        val count = ot_u16_at(b, s, 0)
+    in
+        if 2 + 2 * count > s.length then
+            @{held = false, span = s, count = 0}
+        else
+            @{held = true, span = s, count = count}
+    end
 end
 
-fn count_unbound():<1> [r:nat | r <= 65535] int(r) = let
-    val () = println!("event=gsub_ligature status=rejected reason=table_outside_image")
-in
-    0
-end
+implement gsub_ligature_rule_at{n,o,l,c,i}(b, set, count, index) =
+    ot_child_at{n,o,l}(set, ot_u16_at(b, set, 2 + 2 * index), 2 + 2 * count)
 
-(* The first word of a present table (rule count of a set, glyph of a rule) lies inside its span. *)
-implement gsub_ligature_set_count_in(b, set) =
-    case+ set.kind of
-    | ChildMissing() => count_unbound()
-    | ChildInvalid() => count_unbound()
-    | ChildPresent() => let
-            val s = ot_span_lift(set.span)
-        in
-            if not(ot_span_in(bufn_len(b), s)) then
-                count_unbound()
-            else if s.length < 2 then
-                count_unbound()
-            else
-                ot_u16_at(b, s, 0)
-        end
-
-implement gsub_ligature_rule_size_in(b, rule) =
-    case+ rule.kind of
-    | ChildMissing() => count_unbound()
-    | ChildInvalid() => count_unbound()
-    | ChildPresent() => let
-            val s = ot_span_lift(rule.span)
-        in
-            if not(ot_span_in(bufn_len(b), s)) then
-                count_unbound()
-            else if s.length < 4 then
-                count_unbound()
-            else
-                ot_u16_at(b, s, 2)
-        end
+implement gsub_ligature_rule_open{n,o,l}(b, rule) =
+    if rule.length < 4 then
+        @{held = false, span = rule, size = 0}
+    else let
+        val size = ot_u16_at(b, rule, 2)
+    in
+        if size < 1 then
+            @{held = false, span = rule, size = 0}
+        else if 2 + 2 * size > rule.length then
+            @{held = false, span = rule, size = 0}
+        else
+            @{held = true, span = rule, size = size}
+    end

@@ -65,7 +65,7 @@ end
 fun query(b: !Buf, t: !OtSequenceLookup(3), choice: int, matched: bool, glyph: int): Nat = let
     val r = ot_alternate_lookup_query(b, t, 10, choice)
 in
-    if r.matched = matched andalso ieq(r.glyph, glyph) then
+    if gsub_sequence_matched(r.found) = matched andalso ieq(r.glyph, glyph) then
         0
     else
         1

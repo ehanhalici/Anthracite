@@ -18,7 +18,7 @@ in
 end
 
 implement glyph_substitution_workspace_make(limits, capacity) =
-    if not(glyph_substitution_ready(capacity.status)) then
+    if not(glyph_pass_ready(capacity.status)) then
         SubWorkspaceRejected(capacity.status)
     else
         case+ glyph_window_make(limits) of

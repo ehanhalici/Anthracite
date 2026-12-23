@@ -94,6 +94,13 @@ fun example{sq:nat}(
         | GlyphPassDomain() => false
         | GlyphPassReference() => false
         | GlyphPassCapacity() => false
+        | GlyphPassContextSet() => false
+        | GlyphPassContextRule() => false
+        | GlyphPassContextAction() => false
+        | GlyphPassSequence() => false
+        | GlyphPassLigatureTable() => false
+        | GlyphPassLigatureOffset() => false
+        | GlyphPassLigatureRule() => false
     val live = airlock_int(meta.live)
     val errors: Nat =
         if ready andalso ieq(meta.live, (buf_len(expected) - 8) / 2) then (

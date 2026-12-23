@@ -56,7 +56,7 @@ fun queried{kind:int}(
     and second = glyph_window_node(w, span, 1)
     val ok =
         glyph_window_status_valid(span.status)
-            andalso result.matched
+            andalso ot_context_matched(result.outcome)
             andalso ieq(result.inputCount, 2)
             andalso ieq(result.actionCount, 2)
             andalso ieq(first, 2)

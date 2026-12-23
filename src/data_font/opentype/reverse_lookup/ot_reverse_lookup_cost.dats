@@ -3,13 +3,13 @@ staload "foundation/mem_bytes.sats"
 staload _ = "foundation/mem_bytes.dats"
 
 fn table_limits{m:nat}(t: !GsubReverseOf(m)):<> OtContextLimits = let
-    val+ GsubReverseAt(info, c) = t
+    val+ GsubReverseAt(info, main, c) = t
 in
     @{back = info.back, input = 1, look = info.look}
 end
 
 fn table_rows{m:nat}(t: !GsubReverseOf(m)):<> Sz = let
-    val+ GsubReverseAt(info, c) = t
+    val+ GsubReverseAt(info, main, c) = t
     val+ OtCoverageCache(rows, n, i) = c
 in
     n

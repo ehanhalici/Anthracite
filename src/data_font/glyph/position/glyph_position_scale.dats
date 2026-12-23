@@ -24,6 +24,10 @@ implement glyph_position_ready{b}(status): bool(b) =
     | PositionCapacity() => false
     | PositionOverflow() => false
     | PositionVariation() => false
+    | PositionDevice() => false
+    | PositionContextSet() => false
+    | PositionContextRule() => false
+    | PositionContextAction() => false
 
 (* The one gate into GlyphCoord: past either end is the overflow status. The narrowing inside the
    range is proven (int_of_llint). *)

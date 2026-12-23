@@ -5,8 +5,9 @@ staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
 (* A reverse-chaining subtable bound to the first m bytes of its image: its span inside them, its output
    array (after the offset oc) inside the span, its coverage cache bound to the same image. The output
-   array follows the 10 head bytes and the b + l coverage offsets of the table. *)
-typedef GsubReverseInfoOf(m:int,b:int,l:int) = [o,ln,oc,c:nat |
+   array follows the 10 head bytes and the b + l coverage offsets of the table; it holds c glyphs. *)
+typedef GsubReverseInfoAt(m:int,b:int,l:int,c:int) = [o,ln,oc:nat |
+    c >= 0;
     b >= 0;
     l >= 0;
     b <= 65535;
@@ -24,9 +25,15 @@ typedef GsubReverseInfoOf(m:int,b:int,l:int) = [o,ln,oc,c:nat |
     glyphs = OtGlyphCount
 }
 
+typedef GsubReverseInfoOf(m:int,b:int,l:int) = [c:nat] GsubReverseInfoAt(m, b, l, c)
+
+(* The coverage of the replaced glyphs has the c slots of the output array (the parse compared the two
+   counts), so the slot of a covered glyph is an output; the cache holds that coverage and those of the
+   context rows. *)
 datavtype GsubReverseOf(m:int) =
-    | {b,l:nat} GsubReverseAt(m) of (
-          GsubReverseInfoOf(m, b, l),
+    | {b,l,c:nat} GsubReverseAt(m) of (
+          GsubReverseInfoAt(m, b, l, c),
+          OtCoverageBoundOf(m, c),
           OtCoverageCache(m, b + l + 1, b + l + 1)
       )
 

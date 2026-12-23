@@ -72,6 +72,14 @@ in
             substitutions(b, info, font, glyphs, glyph_metadata_unicode_of(m))
 end
 
+implement native_shape_cache_inert(cache) = let
+    val+ NativeShapeCache(md, sub, pos, info, plans) = cache
+in
+    case+ sub of
+    | NativeSubMissing() => 0
+    | NativeSubTables(table, graph, slot) => ot_substitution_graph_inert(graph)
+end
+
 implement native_shape_cache_dispose(cache) = let
     val+ ~NativeShapeCache(md, sub, pos, info, plans) = cache
     val () = native_shape_plans_dispose(plans)

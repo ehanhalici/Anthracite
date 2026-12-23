@@ -69,7 +69,7 @@ fun look(mb: !Buf, m: !GlyphMetadata, r: !GlyphRun(1)): Nat = let
                 val result = glyph_window_match_t(b, p, w, span)
                 val ok =
                     glyph_window_status_valid(span.status)
-                        andalso result.matched
+                        andalso ot_context_matched(result.outcome)
                         andalso ieq(remaining, 0)
                         andalso ieq(span.input, 1)
                         andalso ieq(result.actionCount, 0)

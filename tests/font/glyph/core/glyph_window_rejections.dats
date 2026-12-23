@@ -90,8 +90,8 @@ fun malformed(b: !Buf, p: !OtContextProgram(1), w: !GlyphContextWindow): Nat = l
     val a = glyph_window_match_t(b, p, w, beyond)
     and c = glyph_window_match_t(b, p, w, input)
     val ok =
-        not(a.matched)
-            andalso not(c.matched)
+        not(ot_context_matched(a.outcome))
+            andalso not(ot_context_matched(c.outcome))
             andalso ieq(glyph_window_node(w, beyond, 0), ~1)
             andalso ieq(glyph_window_node(w, input, 0), ~1)
 in

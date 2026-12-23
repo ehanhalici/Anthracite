@@ -46,7 +46,7 @@ fun forward
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom,
     i: int(i)
-):<1> bool =
+):<1> Bool =
     if n = 0 then
         true
     else let
@@ -80,7 +80,7 @@ fun backtrack
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom,
     i: int(i)
-):<1> bool =
+):<1> Bool =
     if n = 0 then
         true
     else let
@@ -94,16 +94,19 @@ fun backtrack
 
 (* The pattern's three word runs lie inside its span (its type): the window and the input limit are
    the only comparisons a match makes. *)
-fn matched_in{nb,c,k,s,w,m:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fn matched_in
+    {nb,c,k,s,w,m:nat | s < k; s + w <= k; 4 * k <= c; c <= SZ_MAX; m <= nb}
+    {ic:nat | ic <= 65535}
+(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
-    p: OtContextPatternOf(nb),
+    p: OtContextPatternAt(nb, ic),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     inputLimit: int(w),
     atom: OtContextAtom
-):<1> bool = let
+):<1> [r:bool | ~r || (1 <= ic && ic <= w)] bool(r) = let
     val ps = p.span
     and back = p.backCount
     and inp = p.inputCount
@@ -120,11 +123,21 @@ in
         false
     else if look > count - start - inp then
         false
+    else if not(backtrack(back, b, ps, ba, input, start, info.backClass, atom, 0)) then
+        false
+    else if not(forward(inp - 1, b, ps, ia, input, start + 1, info.inputClass, atom, 0)) then
+        false
     else
-        backtrack(back, b, ps, ba, input, start, info.backClass, atom, 0)
-            andalso forward(inp - 1, b, ps, ia, input, start + 1, info.inputClass, atom, 0)
-            andalso forward(look, b, ps, la, input, start + inp, info.lookClass, atom, 0)
+        forward(look, b, ps, la, input, start + inp, info.lookClass, atom, 0)
 end
 
-implement ot_context_atoms_match{nb,c,k,s,w,m}(b, info, p, input, count, start, inputLimit, atom) =
-    matched_in{nb,c,k,s,w,m}(b, info, p, input, count, start, inputLimit, atom)
+implement ot_context_atoms_match{nb,c,k,s,w,m}{ic}(
+    b,
+    info,
+    p,
+    input,
+    count,
+    start,
+    inputLimit,
+    atom
+) = matched_in{nb,c,k,s,w,m}{ic}(b, info, p, input, count, start, inputLimit, atom)

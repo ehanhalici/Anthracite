@@ -99,7 +99,8 @@ fn slotted{nb:nat}(
     token: FontNativeToken,
     language: OtShapeLanguage,
     masks: OtShapeMasks,
-    scale: NativeShapeScale
+    scale: NativeShapeScale,
+    inert: &Nat >> Nat
 ):<1> FontNativeRead = let
     val font = token.font
 in
@@ -133,6 +134,7 @@ in
                     FontNativeCacheError(e)
                 end
             | ~NativeCacheAccepted(cache) => let
+                    val () = inert := native_shape_cache_inert(cache)
                     val () = slot := Some_vt(cache)
                 in
                     borrowed(
@@ -166,10 +168,12 @@ implement font_native_slot_shape(
     token,
     language,
     masks,
-    scale
+    scale,
+    inert
 ) = let
     val () = buf_index_borrow(b)
-    val r = slotted(slot, dir, b, info, assets, a, contexts, item, token, language, masks, scale)
+    val r =
+        slotted(slot, dir, b, info, assets, a, contexts, item, token, language, masks, scale, inert)
     val () = buf_unindex_borrow(b)
 in
     r

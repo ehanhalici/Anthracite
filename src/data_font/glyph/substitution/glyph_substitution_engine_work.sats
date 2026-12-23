@@ -41,7 +41,6 @@ fun glyph_substitution_next(
     node: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextNode
-fun glyph_substitution_ready(status: GlyphPassStatus):<> bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(
     font: FaceId,
     glyphs: natLte(65535),

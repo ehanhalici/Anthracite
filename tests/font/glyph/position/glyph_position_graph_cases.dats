@@ -74,6 +74,10 @@ in
                 | PositionOverflow() => false
                 | PositionReady() => false
                 | PositionVariation() => false
+                | PositionDevice() => false
+                | PositionContextSet() => false
+                | PositionContextRule() => false
+                | PositionContextAction() => false
             val e =
                 ((position_test_values(p, 0, 0, 0, 0, 1) + position_test_values(p, 1, 0, 0, 0, 2))
                     + test_miss(valid))

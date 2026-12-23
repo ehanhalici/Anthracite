@@ -88,7 +88,7 @@ fun action_is{kind:int}(a: OtContextActionRead(kind), position: int, lookup: int
 fun actions{kind:int}(b: !Buf, r: OtContextMatch(kind)): Nat = let
     val w = r
 in
-    if not(w.matched) orelse ine(w.inputCount, 2) then
+    if not(ot_context_matched(w.outcome)) orelse ine(w.inputCount, 2) then
         1
     else if w.actionCount = 2 then let
         val first = ot_context_action(b, w, 0)
@@ -117,9 +117,9 @@ fun bounded{kind:int}{n:nat}(
         | ContextPlain() => 0
         | ContextChained() => 2
     val valid =
-        not(short.matched)
-            andalso not(negative.matched)
-            andalso not(beyond.matched)
+        not(ot_context_matched(short.outcome))
+            andalso not(ot_context_matched(negative.outcome))
+            andalso not(ot_context_matched(beyond.outcome))
             andalso ieq(limits.input, 2)
             andalso ieq(limits.back, context)
             andalso ieq(limits.look, context)
@@ -141,10 +141,10 @@ fun queried{kind:int}(b: !Buf, p: !OtContextProgram(kind), which: ContextFixture
 in
     (bounded_errors
         + (actions(b, r)
-            + test_miss(not(boundary.matched)
-                andalso not(before.matched)
-                andalso not(miss.matched)
-                andalso (changed.matched = expected))))
+            + test_miss(not(ot_context_matched(boundary.outcome))
+                andalso not(ot_context_matched(before.outcome))
+                andalso not(ot_context_matched(miss.outcome))
+                andalso (ot_context_matched(changed.outcome) = expected))))
 end
 
 fun parsed{kind:int}(b: !Buf, which: ContextFixture, domain: OtLayoutDomain(kind)): Nat =
@@ -165,8 +165,79 @@ in
     errors
 end
 
+fun set_outside{kind:int}(r: OtContextMatch(kind)): bool =
+    case+ r.outcome of
+    | ContextSetOutside() => true
+    | ContextMatched() => false
+    | ContextMissed() => false
+    | ContextRuleOutside() => false
+
+fun rule_outside{kind:int}(r: OtContextMatch(kind)): bool =
+    case+ r.outcome of
+    | ContextRuleOutside() => true
+    | ContextMatched() => false
+    | ContextMissed() => false
+    | ContextSetOutside() => false
+
+fun action_outside{kind:int}(b: !Buf, r: OtContextMatch(kind)): bool =
+    if r.actionCount > 0 then (
+        case+ ot_context_action(b, r, 0) of
+        | ~ContextActionOutside() => true
+        | ~ContextActionFound(x) => false
+    ) else
+        false
+
+(* The match with the word at an offset of the table changed after the parse; the word is put back. *)
+fun damaged{kind:int}{n:nat}(
+    b: !Buf,
+    p: !OtContextProgram(kind),
+    v: !BufN(n),
+    at: int,
+    old: int
+): OtContextMatch(kind) = let
+    val () = ot_fixture_put16(b, at, WORD16_MAX_VALUE)
+    val r = ot_context_match_t(b, p, v, 6, 2)
+    val () = ot_fixture_put16(b, at, old)
+in
+    r
+end
+
+(* PlainGlyph: the set's offset is the word at 6, its rule count at 14, the offset of its rule at 16 and the
+   rule's glyph count at 18. A word changed after the parse is not a missed match but its own answer. *)
+fun outside(): Nat = let
+    val b = context_fixture(PlainGlyph())
+    val errors: Nat =
+        case+ ot_context_parse_t(b, ot_fixture_span(b), 10, 3, OtSubstitution(), ContextPlain()) of
+        | ~ContextRejected(e) => 1
+        | ~ContextAccepted(p) => let
+                val v = input()
+                val empty = buf_make(4)
+                val r = ot_context_match_t(b, p, v, 6, 2)
+                val moved = set_outside(damaged(b, p, v, 6, 14))
+                val counted = set_outside(damaged(b, p, v, 14, 1))
+                val rule = rule_outside(damaged(b, p, v, 16, 4))
+                val glyphs = rule_outside(damaged(b, p, v, 18, 2))
+                val action = action_outside(empty, r)
+                val held = not(action_outside(b, r))
+                val () = buf_free(empty)
+                val () = bufn_free(v)
+                val () = ot_context_dispose(p)
+            in
+                test_miss(moved
+                    andalso counted
+                    andalso rule
+                    andalso glyphs
+                    andalso action
+                    andalso held)
+            end
+    val () = buf_free(b)
+in
+    errors
+end
+
 implement context_test_match() =
-    check(PlainGlyph())
+    outside()
+        + check(PlainGlyph())
         + check(PlainClass())
         + check(PlainCoverage())
         + check(ChainGlyph())

@@ -82,7 +82,7 @@ fun walk_finish(
     run: GlyphRun(1),
     counts: GlyphSubstitutionCounts
 ): GlyphPassResult(1) =
-    if glyph_substitution_ready(counts.status) then let
+    if glyph_pass_ready(counts.status) then let
         val () = glyph_run_dispose(source)
     in
         GlyphPassResult(run, counts.status, counts.visited, counts.matches)
@@ -197,15 +197,7 @@ implement substitution_test_lookup_budget(b, g, m, run, lookup, selection, remai
         substitution_test_schedule_budget(b, g, s, m, run, remaining)
     val () = ot_shape_schedule_dispose(s)
 in
-    GlyphPassResult(
-        run,
-        status,
-        if glyph_substitution_ready(status) then
-            nodes
-        else
-            rows,
-        matches
-    )
+    GlyphPassResult(run, status, if glyph_pass_ready(status) then nodes else rows, matches)
 end
 
 implement substitution_test_lookup(b, g, m, run, lookup, selection) = let
@@ -227,15 +219,7 @@ fun scheduled_entry{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     val+ ~SubStageResult(run, status, rows, matches) = slotted(b, g, s, m, run, remaining)
     val () = ot_shape_schedule_dispose(s)
 in
-    GlyphPassResult(
-        run,
-        status,
-        if glyph_substitution_ready(status) then
-            nodes
-        else
-            rows,
-        matches
-    )
+    GlyphPassResult(run, status, if glyph_pass_ready(status) then nodes else rows, matches)
 end
 
 fun entry_lend{im:nat}(

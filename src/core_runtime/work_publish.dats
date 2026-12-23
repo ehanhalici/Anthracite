@@ -94,6 +94,37 @@ fn font_report_print(x: FontReport):<1> void =
     | ~ReportMetricMiss(length, bucket) =>
         println!("event=metric_miss length=", length, " bucket=", bucket)
 
+fn table_fault_print(fault: TableFault):<1> void =
+    case+ fault of
+    | FaultShapeImage() =>
+        println!("event=native_shape status=rejected reason=image_shorter_than_cache")
+    | FaultDevice() => println!("event=device status=rejected reason=descriptor_outside_image")
+    | FaultContextSet() =>
+        println!("event=context_set_match status=rejected reason=set_outside_image")
+    | FaultContextRule() =>
+        println!("event=context_rule status=rejected reason=pattern_outside_span")
+    | FaultContextAction() =>
+        println!("event=context_action status=rejected reason=record_outside_span")
+    | FaultSequence() =>
+        println!("event=sequence_query status=rejected reason=sequence_outside_image")
+    | FaultLigatureTable() =>
+        println!("event=gsub_ligature status=rejected reason=table_outside_image")
+    | FaultLigatureOffset() =>
+        println!("event=gsub_ligature status=rejected reason=offset_outside_image")
+    | FaultLigatureRule() =>
+        println!("event=ligature_match status=rejected reason=rule_outside_set")
+
+fun inert_print{n:nat} .<n>. (count: int(n)):<1> void =
+    if count = 0 then
+        ()
+    else let
+        val () = println!(
+            "event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables"
+        )
+    in
+        inert_print(count - 1)
+    end
+
 fn report_print(x: WorkReport):<1> void =
     case+ x of
     | ~ReportWrapKeptOneRow() =>
@@ -132,6 +163,8 @@ fn report_print(x: WorkReport):<1> void =
     | ~ReportSpanCoverage(scalar) => println!("event=native_span_coverage first_scalar=", scalar)
     | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
     | ~ReportFont(what) => font_report_print(what)
+    | ~ReportTableFault(fault) => table_fault_print(fault)
+    | ~ReportInertLookups(count) => inert_print(count)
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of

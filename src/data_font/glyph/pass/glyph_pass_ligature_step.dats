@@ -11,6 +11,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
+staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
@@ -25,11 +26,10 @@ fn finished{n:nat}(
     last: GlyphLink(n),
     next: GlyphLink(n)
 ):<> GlyphLigatureStep(n) =
-    case+ result.status of
-    | GlyphPassApplied() => @{next = last, matched = true, status = GlyphPassApplied()}
-    | GlyphPassDomain() => rejected{n}(next, GlyphPassDomain())
-    | GlyphPassReference() => rejected{n}(next, GlyphPassReference())
-    | GlyphPassCapacity() => rejected{n}(next, GlyphPassCapacity())
+    if glyph_pass_ready(result.status) then
+        @{next = last, matched = true, status = GlyphPassApplied()}
+    else
+        rejected{n}(next, result.status)
 
 fn weighed{n,c,d:nat}{k:pos | 4 * k <= c; k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
@@ -143,28 +143,28 @@ fn queried
     next: GlyphLink(n),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphLigatureStep(n) =
-    case+ input.status of
-    | GlyphPassApplied() => let
-            val query = ot_ligation_tables_query_n(b, t, glyphs, input.count, 0, remaining)
-        in
-            case+ query.status of
-            | LigatureMiss() => rejected{n}(next, GlyphPassApplied())
-            | LigatureBudget() => rejected{n}(next, GlyphPassCapacity())
-            | LigatureHit() => merge(
-                    m,
-                    s,
-                    meta,
-                    nodes,
-                    weights,
-                    slots,
-                    query.result.components,
-                    query.result.glyph,
-                    next
-                )
-        end
-    | GlyphPassDomain() => rejected{n}(next, GlyphPassDomain())
-    | GlyphPassReference() => rejected{n}(next, GlyphPassReference())
-    | GlyphPassCapacity() => rejected{n}(next, GlyphPassCapacity())
+    if glyph_pass_ready(input.status) then let
+        val query = ot_ligation_tables_query_n(b, t, glyphs, input.count, 0, remaining)
+    in
+        case+ query.status of
+        | LigatureMiss() => rejected{n}(next, GlyphPassApplied())
+        | LigatureBudget() => rejected{n}(next, GlyphPassCapacity())
+        | LigatureTableOutside() => rejected{n}(next, GlyphPassLigatureTable())
+        | LigatureOffsetOutside() => rejected{n}(next, GlyphPassLigatureOffset())
+        | LigatureRuleOutside() => rejected{n}(next, GlyphPassLigatureRule())
+        | LigatureHit() => merge(
+                m,
+                s,
+                meta,
+                nodes,
+                weights,
+                slots,
+                query.result.components,
+                query.result.glyph,
+                next
+            )
+    end else
+        rejected{n}(next, input.status)
 
 fn prepared
     {nb:nat}
@@ -230,6 +230,7 @@ implement glyph_ligature_step{nb}{n,k,c,d}{q}(
     remaining
 ) = let
     val core = glyph_storage_core(s, node)
+    and links = glyph_storage_links(s, node)
     val needed = ot_ligation_tables_input_n(b, t, core.glyph, remaining)
 in
     case+ needed.status of
@@ -250,9 +251,7 @@ in
             slots,
             remaining
         )
-    | LigationInputBudget() => let
-            val links = glyph_storage_links(s, node)
-        in
-            rejected{n}(links.next, GlyphPassCapacity())
-        end
+    | LigationInputBudget() => rejected{n}(links.next, GlyphPassCapacity())
+    | LigationInputTableOutside() => rejected{n}(links.next, GlyphPassLigatureTable())
+    | LigationInputOffsetOutside() => rejected{n}(links.next, GlyphPassLigatureOffset())
 end

@@ -25,11 +25,13 @@ datavtype GlyphContextArena =
 (* head and tail are slot ids, or ~1 while the chain is empty (count 0). The ids carry their
    value in the type. The count is what the caller states: that it is the number of slots the chain
    really has is checked by the rebase gate (glyph_context_arena_chain_count). *)
-typedef GlyphContextChain = [h,t:int] @{
+typedef GlyphContextChainOf(n:int) = [h,t:int] @{
     head = int(h),
     tail = int(t),
-    count = Nat
+    count = int(n)
 }
+
+typedef GlyphContextChain = [n:nat] GlyphContextChainOf(n)
 
 (* One slot row: the value (a run node) and next words of slot id; outside the arena found is
    false and both words are ~1. *)

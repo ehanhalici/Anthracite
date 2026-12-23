@@ -1,5 +1,24 @@
+(* The lookups a cache leaves out are reported once, by the call that parsed it. *)
+fn inert_reported(f: !Font, inert: Nat):<!wrt> void =
+    if inert > 0 then
+        font_report(f, ReportInertLookups(inert))
+    else
+        ()
+
 (* Record borrowing stays in Font's owner; all shaping lives elsewhere. *)
-implement font_shape_native_item(f, assets, a, contexts, item, face, font, language, masks, scale) =
+fn face_shaped(
+    f: !Font,
+    assets: !NativeTextAssets,
+    a: !NativeTextAnalysis,
+    contexts: !NativeTextContexts,
+    item: NativeTextItem,
+    face: FontGlyphFace,
+    font: FaceId,
+    language: OtShapeLanguage,
+    masks: OtShapeMasks,
+    scale: NativeShapeScale,
+    inert: &Nat >> Nat
+):<1> FontNativeRead =
     case+ face of
     | GlyphPrimaryFace() => (
             case+ f of
@@ -16,7 +35,8 @@ implement font_shape_native_item(f, assets, a, contexts, item, face, font, langu
                         @{face = face, font = font, generation = s.native_generation},
                         language,
                         masks,
-                        scale
+                        scale,
+                        inert
                     )
                     prval () = fold@(f)
                 in
@@ -38,7 +58,8 @@ implement font_shape_native_item(f, assets, a, contexts, item, face, font, langu
                         @{face = face, font = font, generation = s.native_fb_generation},
                         language,
                         masks,
-                        scale
+                        scale,
+                        inert
                     )
                     prval () = fold@(f)
                 in
@@ -60,7 +81,8 @@ implement font_shape_native_item(f, assets, a, contexts, item, face, font, langu
                         @{face = face, font = font, generation = s.native_sy_generation},
                         language,
                         masks,
-                        scale
+                        scale,
+                        inert
                     )
                     prval () = fold@(f)
                 in
@@ -82,9 +104,30 @@ implement font_shape_native_item(f, assets, a, contexts, item, face, font, langu
                     @{face = face, font = font, generation = s.native_em_generation},
                     language,
                     masks,
-                    scale
+                    scale,
+                    inert
                 )
                 prval () = fold@(f)
             in
                 result
             end
+
+implement font_shape_native_item(
+    f,
+    assets,
+    a,
+    contexts,
+    item,
+    face,
+    font,
+    language,
+    masks,
+    scale
+) = let
+    var inert: Nat = 0
+    val result =
+        face_shaped(f, assets, a, contexts, item, face, font, language, masks, scale, inert)
+    val () = inert_reported(f, inert)
+in
+    result
+end

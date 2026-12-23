@@ -5,6 +5,13 @@
 fun rejected(s: GlyphPassStatus): bool =
     case+ s of
     | GlyphPassCapacity() => true
+    | GlyphPassContextSet() => true
+    | GlyphPassContextRule() => true
+    | GlyphPassContextAction() => true
+    | GlyphPassSequence() => true
+    | GlyphPassLigatureTable() => true
+    | GlyphPassLigatureOffset() => true
+    | GlyphPassLigatureRule() => true
     | GlyphPassReference() => true
     | GlyphPassDomain() => false
     | GlyphPassApplied() => false
@@ -17,9 +24,9 @@ fun append(arena: &GlyphContextArena >> GlyphContextArena): Nat = let
     val first = glyph_context_chain_push(arena, glyph_context_chain_empty(), a.id)
     val second = glyph_context_chain_push(arena, first.chain, c.id)
     val chain = second.chain
-    val badIndex = glyph_context_arena_node(arena, chain, 2, remaining)
+    val badIndex = glyph_context_arena_node_t(arena, chain, 2, remaining)
     val () = remaining := 0
-    val limited = glyph_context_arena_node(arena, chain, 0, remaining)
+    val limited = glyph_context_arena_node_t(arena, chain, 0, remaining)
     val ok =
         reverse_pass_ready(a.status)
             andalso reverse_pass_ready(c.status)

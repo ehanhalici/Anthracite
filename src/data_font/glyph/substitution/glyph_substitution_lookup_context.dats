@@ -4,35 +4,37 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "data_font/glyph/pass/glyph_pass_reverse_work.sats"
 
-fun matched(
+fun matched{x:nat | x <= SZ_MAX}(
     run: !GlyphRun(1),
     w: !GlyphContextWindow,
-    span: GlyphWindowSpan,
-    result: OtContextMatch(1),
+    span: GlyphWindowSpanOf(x),
+    result: OtContextMatchIn(1, x),
     arena: &GlyphContextArena >> GlyphContextArena,
     next: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep =
-    if not(result.matched) then
-        glyph_substitution_unchanged(next)
-    else let
-        val last = glyph_window_node(w, span, result.inputCount - 1)
-        val row = glyph_run_query(run, last)
-        val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
-    in
-        if not(last = ~1) then
-            @{
-                kind = SubstitutionNested(),
-                status = chain.status,
-                next = row.links.next,
-                matched = true,
-                context = result,
-                chain = chain.chain,
-                insertion = @{node = ~1, first = 0, added = 0}
-            }
-        else
-            glyph_substitution_fault(GlyphPassReference())
-    end
+    case+ result.outcome of
+    | ContextMissed() => glyph_substitution_unchanged(next)
+    | ContextSetOutside() => glyph_substitution_fault(GlyphPassContextSet())
+    | ContextRuleOutside() => glyph_substitution_fault(GlyphPassContextRule())
+    | ContextMatched() => let
+            val last = glyph_window_node(w, span, result.inputCount - 1)
+            val row = glyph_run_query(run, last)
+            val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
+        in
+            if not(last = ~1) then
+                @{
+                    kind = SubstitutionNested(),
+                    status = chain.status,
+                    next = row.links.next,
+                    matched = true,
+                    context = result,
+                    chain = chain.chain,
+                    insertion = @{node = ~1, first = 0, added = 0}
+                }
+            else
+                glyph_substitution_fault(GlyphPassReference())
+        end
 
 fn windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -144,15 +146,10 @@ in
             val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
             val () = ot_context_slot_dispose(loan)
         in
-            case+ result.status of
-            | GlyphPassDomain() => result
-            | GlyphPassReference() => result
-            | GlyphPassCapacity() => result
-            | GlyphPassApplied() =>
-                if result.matched then
-                    result
-                else
-                    tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
+            if result.matched orelse not(glyph_pass_ready(result.status)) then
+                result
+            else
+                tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
         end
     end
 end

@@ -16,3 +16,5 @@ fun ot_substitution_graph_parse_bound{nb,m:nat | m <= nb}(
     glyphs: OtGlyphCount
 ):<1> OtSubstitutionGraphBoundRead(nb)
 fun ot_substitution_graph_dispose_of{m:nat}(graph: OtSubstitutionGraphOf(m)):<1> void
+(* The lookups of the graph kept without their subtables because they only delete glyphs. *)
+fun ot_substitution_graph_inert{m:nat}(graph: !OtSubstitutionGraphOf(m)):<1> Nat

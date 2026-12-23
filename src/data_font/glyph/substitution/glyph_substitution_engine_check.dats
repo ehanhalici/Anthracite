@@ -1,12 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-implement glyph_substitution_ready(status) =
-    case+ status of
-    | GlyphPassApplied() => true
-    | GlyphPassDomain() => false
-    | GlyphPassReference() => false
-    | GlyphPassCapacity() => false
-
 (* The entry of the step with left still to take is n - left: the rows are read in order. *)
 fun headers{im,n,l:nat | l <= n}{gm:nat} .<l>. (
     left: int(l),
@@ -32,7 +25,7 @@ in
         val () = array_exch_at<OtSubstitutionGraphEntryOf(im)>(!rows, i2sz(index), entry)
         val () = ot_substitution_graph_entry_dispose(entry)
     in
-        if glyph_substitution_ready(status) then
+        if glyph_pass_ready(status) then
             headers(left - 1, entries, m, meta)
         else
             status
