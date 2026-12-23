@@ -21,10 +21,10 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 
 (* The search of the set is a proven read: the set was bound to the first m bytes of the image once, at parse. *)
-fn explicit_in{nb,m,n,r:nat | m <= nb; r <= SZ_MAX}(
+fn explicit_in{nb,m,n,r:nat | m <= nb; r <= SZ_MAX}{w:int}(
     b: !BufN(nb),
     info: GposPairInfoOf(m, n),
-    sets: !GposPairTable(m, n, r),
+    sets: !GposPairTable(m, n, r, w),
     cache: !OtValueCache(r, r),
     first: natLte(65535),
     second: natLte(65535)
@@ -34,7 +34,8 @@ in
     if found.found then let
         val set = gpos_pair_table_get(sets, found.at)
         val sp = set.span
-        val r = gpos_pair_search(set.count, b, sp, info.formats.stride, second, 0, set.count)
+        val r =
+            gpos_pair_search(set.count, b, sp, gpos_pair_table_width(sets), second, 0, set.count)
     in
         if r < 0 then
             gpos_pair_missing()

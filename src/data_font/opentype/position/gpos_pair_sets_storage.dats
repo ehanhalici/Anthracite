@@ -30,32 +30,38 @@ implement gpos_pair_sets_get(sets, index) = ot_filled_table_get<GposPairSet>(set
 
 implement gpos_pair_sets_dispose(sets) = ot_filled_table_dispose<GposPairSet>(sets)
 
-implement gpos_pair_table_make{m,n,r}(count) = let
-    val zero: GposPairSetOf(m, r) = @{
+implement gpos_pair_table_make{m,n,r}{w}(count, width) = let
+    val zero: GposPairSetOf(m, r, w) = @{
         span = @{offset = 0, length = 0},
         count = 0,
         start = 0,
         floor = 0
     }
-    val rows = mem_array_make_elt<GposPairSetOf(m,r)>(g1int2uint_int_size(count), zero)
+    val rows = mem_array_make_elt<GposPairSetOf(m,r,w)>(g1int2uint_int_size(count), zero)
 in
-    GposPairTable(rows, count)
+    GposPairTable(rows, count, width)
 end
 
-implement gpos_pair_table_put{m,n,r,i}(table, index, value) = let
-    val+ GposPairTable(rows, count) = table
+implement gpos_pair_table_put{m,n,r,i}{w}(table, index, value) = let
+    val+ GposPairTable(rows, count, width) = table
 in
-    arrayptr_set_at<GposPairSetOf(m,r)>(rows, g1int2uint_int_size(index), value)
+    arrayptr_set_at<GposPairSetOf(m,r,w)>(rows, g1int2uint_int_size(index), value)
 end
 
-implement gpos_pair_table_get{m,n,r,i}(table, index) = let
-    val+ GposPairTable(rows, count) = table
+implement gpos_pair_table_get{m,n,r,i}{w}(table, index) = let
+    val+ GposPairTable(rows, count, width) = table
 in
-    arrayptr_get_at<GposPairSetOf(m,r)>(rows, g1int2uint_int_size(index))
+    arrayptr_get_at<GposPairSetOf(m,r,w)>(rows, g1int2uint_int_size(index))
+end
+
+implement gpos_pair_table_width(table) = let
+    val+ GposPairTable(rows, count, width) = table
+in
+    width
 end
 
 implement gpos_pair_table_dispose(table) = let
-    val+ ~GposPairTable(rows, count) = table
+    val+ ~GposPairTable(rows, count, width) = table
 in
     mem_array_free(rows, i2sz(count))
 end

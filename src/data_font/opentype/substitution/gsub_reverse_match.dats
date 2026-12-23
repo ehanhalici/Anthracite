@@ -73,35 +73,10 @@ fun lookahead
     else
         lookahead(left - 1, b, cache, input, start, slot, i + 1)
 
-(* The replacement glyph of the covered index: the output array lies inside the table's span (validated
-   at the parse and typed in the bound subtable); a slot outside it is logged and a miss. The main
-   coverage total and the output count are equal by the parse, which the type does not state. *)
-fn output_of{nb,m,bb,ll,i:nat | m <= nb}{g:int}(
-    b: !BufN(nb),
-    info: GsubReverseInfoOf(m, bb, ll),
-    index: int(i),
-    glyph: int(g)
-):<1> GsubSingleResult = let
-    val miss: GsubSingleResult = @{matched = false, glyph = glyph}
-
-    fn unbound():<1> GsubSingleResult = let
-        val () = println!("event=reverse_match status=rejected reason=output_outside_table")
-    in
-        miss
-    end
-in
-    if index >= info.count then
-        unbound()
-    else let
-        val output = ot_u16_at(b, info.span, info.output + 2 * index)
-    in
-        @{matched = true, glyph = output}
-    end
-end
-
-fn fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{g:int}(
+(* The slot of the covered glyph is one of the oc outputs: its replacement is a proven read. *)
+fn fitted{nb,m,c,k,s,bb,l,oc,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb; i < oc}{g:int}(
     bt: !BufN(nb),
-    info: GsubReverseInfoOf(m, bb, l),
+    info: GsubReverseInfoAt(m, bb, l, oc),
     cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
     input: !BufN(c),
     count: int(k),
@@ -117,17 +92,20 @@ in
         miss
     else if not(backtrack(info.back, bt, cache, input, start, 0)) then
         miss
-    else if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then
-        output_of{nb,m,bb,l,i}{g}(bt, info, index, glyph)
-    else
+    else if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then let
+        val output = ot_u16_at(bt, info.span, info.output + 2 * index)
+    in
+        @{matched = true, glyph = output}
+    end else
         miss
 end
 
 (* The window of k words fits the 4 * k bytes it is read from and start is one of its slots or its end
    (s <= k): a start at the end is a no-match. *)
-fun matched{nb,m,c,bb,l:nat | m <= nb; c <= SZ_MAX}{k,s:nat | s <= k; 4 * k <= c}(
+fun matched{nb,m,c,bb,l,oc:nat | m <= nb; c <= SZ_MAX}{k,s:nat | s <= k; 4 * k <= c}(
     b: !BufN(nb),
-    info: GsubReverseInfoOf(m, bb, l),
+    info: GsubReverseInfoAt(m, bb, l, oc),
+    main: OtCoverageBoundOf(m, oc),
     cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
     input: !BufN(c),
     count: int(k),
@@ -137,22 +115,22 @@ fun matched{nb,m,c,bb,l:nat | m <= nb; c <= SZ_MAX}{k,s:nat | s <= k; 4 * k <= c
         @{matched = false, glyph = 0}
     else let
         val glyph = bufn_get32(input, start)
-        val first = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, 0), glyph)
+        val first = ot_coverage_slot_bound{nb,m}{oc}(b, main, glyph)
     in
         if first.found then
-            fitted(b, info, cache, input, count, start, first.index, glyph)
+            fitted(b, info, cache, input, count, start, first.at, glyph)
         else
             @{matched = false, glyph = glyph}
     end
 
 implement gsub_reverse_match_bound{nb,m,c}{k,s}(b, table, input, count, start) = let
-    val+ GsubReverseAt(info, cache) = table
+    val+ GsubReverseAt(info, main, cache) = table
 in
-    matched(b, info, cache, input, count, start)
+    matched(b, info, main, cache, input, count, start)
 end
 
 implement gsub_reverse_dispose_of(table) = let
-    val+ ~GsubReverseAt(info, cache) = table
+    val+ ~GsubReverseAt(info, main, cache) = table
 in
     ot_cov_cache_dispose(cache)
 end

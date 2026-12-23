@@ -79,14 +79,22 @@ fun gpos_pair_set_ingest{bn,im,n,m:nat | im <= bn; im <= SZ_MAX; m <= SZ_MAX}(
     count: int(m)
 ):<1> GposPairBoundRead(im)
 (* The candidate among the left (from lo) whose glyph word is the glyph, or ~1: the set is sorted by
-   glyph and its records are stride + 2 bytes after the count word. *)
+   glyph and holds its c records of w bytes after the count word. *)
 fun gpos_pair_search
-    {k,lo,c,nb,o,l,z:nat | lo + k <= c; c <= 65535; o + l <= nb; o + l <= SZ_MAX; z <= 32}
+    {k,lo,c,nb,o,l,w:nat |
+        lo + k <= c;
+        c <= 65535;
+        o + l <= nb;
+        o + l <= SZ_MAX;
+        2 <= w;
+        w <= 34;
+        c == 0 || 2 + c * w <= l
+    }
 (
     left: int(k),
     b: !BufN(nb),
     span: OtSpanAt(o, l),
-    stride: int(z),
+    width: int(w),
     glyph: natLte(65535),
     lo: int(lo),
     count: int(c)

@@ -14,10 +14,10 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fn reject{im,n,m,j:nat | j <= m}(
+fn reject{im,n,m,j:nat | j <= m}{w:int}(
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(im, n, m),
+    table: GposPairTable(im, n, m, w),
     cache: OtValueCache(m, j)
 ):<1> GposPairBoundRead(im) = let
     val () = gpos_pair_sets_dispose(sets)
@@ -27,10 +27,10 @@ in
     PairBoundRejected(ot_error(OtReference(), info.span))
 end
 
-fn complete{im,n,m,j:nat | j <= m; m <= SZ_MAX}(
+fn complete{im,n,m,j:nat | j <= m; m <= SZ_MAX}{w:int}(
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(im, n, m),
+    table: GposPairTable(im, n, m, w),
     cache: OtValueCache(m, j)
 ):<1> GposPairBoundRead(im) =
     if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then let
@@ -43,15 +43,15 @@ fn complete{im,n,m,j:nat | j <= m; m <= SZ_MAX}(
 (* One check per set: its rows [start, start+2*count) must lie in the m rows. The row total of
    the raw parse makes it true; it is checked here once so that queries index by type. The start
    is tested against the rows first so that the sum is never formed past them. The set's span is bound
-   to the image here too (once per set, at parse): the search of a set at query time reads it with no
-   comparison. *)
-fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; m <= SZ_MAX; i < n} .<n-i,0>. (
+   to the image and its records to the span here too (once per set, at parse): the search of a set at
+   query time reads it with no comparison. *)
+fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; m <= SZ_MAX; i < n}{w:int} .<n-i,0>. (
     index: int(i),
     b: !BufN(bn),
     image: int(im),
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(im, n, m),
+    table: GposPairTable(im, n, m, w),
     cache: OtValueCache(m, j),
     set: GposPairSet,
     capacity: int(m)
@@ -60,8 +60,12 @@ fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; m <= SZ_MAX; i < n
     and c = set.count
     and sets_n = gpos_pair_sets_count(sets)
     val sp = ot_span_lift(set.span)
+    val (pf | records) = arith_mul_bounded{65535,34}(c, gpos_pair_table_width(table))
+    prval () = mul_elim(pf)
 in
     if not(ot_span_in(image, sp)) then
+        reject(info, sets, table, cache)
+    else if records > sp.length - 2 then
         reject(info, sets, table, cache)
     else if s > capacity then
         reject(info, sets, table, cache)
@@ -74,13 +78,13 @@ in
     end else
         reject(info, sets, table, cache)
 end
-and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m; m <= SZ_MAX} .<n-i,1>. (
+and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m; m <= SZ_MAX}{w:int} .<n-i,1>. (
     index: int(i),
     b: !BufN(bn),
     image: int(im),
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(im, n, m),
+    table: GposPairTable(im, n, m, w),
     cache: OtValueCache(m, j),
     capacity: int(m)
 ):<1> GposPairBoundRead(im) =
@@ -108,7 +112,7 @@ in
         image,
         info,
         sets,
-        gpos_pair_table_make{im,n,m}(rows),
+        gpos_pair_table_make{im,n,m}(rows, info.formats.stride + 2),
         ot_value_cache_make(count),
         count
     )

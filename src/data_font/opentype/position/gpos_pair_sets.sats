@@ -21,14 +21,21 @@ fun gpos_pair_sets_read
     formats: GposPairFormatOf(x, y),
     glyphs: OtGlyphCount
 ):<1> GposPairSetRead(n)
-fun gpos_pair_table_make{m,n,r:nat | n <= SZ_MAX}(count: int(n)):<1> GposPairTable(m, n, r)
-fun gpos_pair_table_put{m,n,r,i:nat | i < n}(
-    table: !GposPairTable(m, n, r),
+fun gpos_pair_table_make{m,n,r:nat | n <= SZ_MAX}{w:int | 2 <= w; w <= 34}(
+    count: int(n),
+    width: int(w)
+):<1> GposPairTable(m, n, r, w)
+fun gpos_pair_table_put{m,n,r,i:nat | i < n}{w:int}(
+    table: !GposPairTable(m, n, r, w),
     index: int(i),
-    value: GposPairSetOf(m, r)
+    value: GposPairSetOf(m, r, w)
 ):<!wrt> void
-fun gpos_pair_table_get{m,n,r,i:nat | i < n}(
-    table: !GposPairTable(m, n, r),
+fun gpos_pair_table_get{m,n,r,i:nat | i < n}{w:int}(
+    table: !GposPairTable(m, n, r, w),
     index: int(i)
-):<> GposPairSetOf(m, r)
-fun gpos_pair_table_dispose{m:int}{n,r:nat}(table: GposPairTable(m, n, r)):<1> void
+):<> GposPairSetOf(m, r, w)
+(* The bytes of a record of the sets. *)
+fun gpos_pair_table_width{m,n,r:nat}{w:int}(
+    table: !GposPairTable(m, n, r, w)
+):<> [2 <= w; w <= 34] int(w)
+fun gpos_pair_table_dispose{m,w:int}{n,r:nat}(table: GposPairTable(m, n, r, w)):<1> void

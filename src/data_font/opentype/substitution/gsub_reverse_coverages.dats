@@ -14,9 +14,9 @@ staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/substitution/gsub_reverse_work.sats"
 
-fn validated{nb:nat}{back,look:nat}{n:nat}(
+fn validated{nb:nat}{back,look,c:nat}{n:nat}(
     font: !BufN(nb),
-    info: GsubReverseInfoOf(nb, back, look),
+    info: GsubReverseInfoAt(nb, back, look, c),
     cache: OtCoverageCache(nb, n, n)
 ):<1> GsubReverseBoundRead(nb) =
     if ot_cov_cache_count(cache) != info.back + info.look + 1 then let
@@ -26,12 +26,12 @@ fn validated{nb:nat}{back,look:nat}{n:nat}(
     end else let
         val main = ot_cov_cache_get(cache, 0)
     in
-        if main.total <> info.count then let
+        if main.total != info.count then let
             val () = ot_cov_cache_dispose(cache)
         in
             ReverseBoundRejected(ot_error(OtCoverageIndex(), info.span))
         end else
-            ReverseBoundAccepted(GsubReverseAt(info, cache))
+            ReverseBoundAccepted(GsubReverseAt(info, main, cache))
     end
 
 fn consume{nb:nat}{back,look:nat}(
