@@ -1098,6 +1098,7 @@ fun embed_reload{nD1,tD1:nat}(
     val () = performance_reset()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val first = cached_first_byte(cache)
+    val () = font_work_publish(f)
 in
     test_miss(performance_value(PERF_DOCUMENT_LOADS) = 1ULL andalso ieq(first, expected))
 end
@@ -1203,6 +1204,7 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val () = font_work_publish(f)
     val () = performance_reset()
     val total = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+    val () = font_work_publish(f)
     val loaded =
         performance_value(PERF_DOCUMENT_LOADS) = 1ULL
             andalso performance_value(PERF_AST_PARSES) = 1ULL
@@ -1214,8 +1216,8 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val () = font_work_publish(f)
     val () = performance_reset()
     val warm = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
-    val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL andalso ieq(total, warm)
     val () = font_work_publish(f)
+    val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL andalso ieq(total, warm)
     val no_layout =
         performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
@@ -1535,6 +1537,7 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val () = font_work_publish(f)
     val () = performance_reset()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+    val () = font_work_publish(f)
     val loaded = performance_value(PERF_DOCUMENT_LOADS) = g0int2uint_int_ullint(expected)
     val () = rend_begin(r, 640, 480)
     val () = test_draw_doc(
@@ -1558,8 +1561,8 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val () = font_work_publish(f)
     val () = performance_reset()
     val warm = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
-    val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL
     val () = font_work_publish(f)
+    val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL
     val () = performance_enable(0)
     val () = cache_free(cache)
     val () = doc_free(d)

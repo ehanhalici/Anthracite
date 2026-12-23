@@ -15,6 +15,9 @@ implement work_publish(t) = let
     val () = performance_note_total(PERF_PAINT_ROWS, t.paint_rows)
     val () = performance_note_total(PERF_EMBED_HITS, t.embed_hits)
     val () = performance_note_total(PERF_EMBED_MISSES, t.embed_misses)
+    (* each miss loads one embedded note (embed_take); the other loads are counted where they
+       are logged (document_log.dats) *)
+    val () = performance_note_total(PERF_DOCUMENT_LOADS, t.embed_misses)
     val () = performance_note_total(PERF_SHAPED_BYTES, t.shaped_bytes)
     val () = performance_note_total(PERF_SHAPE_HEAP_ALLOCS, t.shape_heap_allocs)
     val () = performance_note_total(PERF_SHAPE_CALLS, t.shape_calls)

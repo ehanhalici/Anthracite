@@ -26,47 +26,77 @@ fn embed_source{l:nat}(c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedSour
             EmbedReady(stamp)
     end
 
-fn obtain_embed_doc(
+(* The document of a ready source taken from the cache, or why it is not: its answer still
+   waited for (Asked) or the note could not be read (Unread). A taken document goes back with
+   save_embed_cache (or is held on by the caller). *)
+datavtype EmbedTake =
+    | EmbedTaken of (Doc)
+    | EmbedAsked of ()
+    | EmbedUnread of ()
+
+fn embed_not_taken(c: &Cache >> _, shown: !Buf):<1> EmbedTake =
+    if memo_note_pending(c, shown) then
+        EmbedAsked()
+    else
+        EmbedUnread()
+
+(* The note as the shell read it, loaded into a document of its own. *)
+fn embed_load(
+    c: &Cache >> _,
+    shown: !Buf,
+    stamp: EmbedSourceStamp,
+    level: Nat,
+    note: NoteRead
+):<1> EmbedTake = let
+    var loaded: Doc = doc_open()
+    val load = embedded_doc_load(loaded, buf_cstr(shown), level, note)
+    val child = loaded
+in
+    case+ load of
+    | ~DocLoaded() => let
+            val () = cache_view_begin(c, shown, stamp)
+        in
+            EmbedTaken(child)
+        end
+    | ~DocLoadMissing() => let
+            val () = doc_free(child)
+        in
+            embed_not_taken(c, shown)
+        end
+    | ~DocLoadRejected(_) => let
+            val () = doc_free(child)
+        in
+            embed_not_taken(c, shown)
+        end
+end
+
+fn embed_take(
     f: !Font,
     c: &Cache >> _,
     shown: !Buf,
-    path: string,
-    mtime: EmbedSourceStamp,
+    stamp: EmbedSourceStamp,
     level: Nat
-):<1> @(Doc, bool) = let
-
-in
+):<1> EmbedTake =
     if cache_view_busy(c.views, shown) then
-        @(doc_open(), false)
-    else let
-        val cached = cache_take_embed(c, shown, mtime)
-    in
-        case+ cached of
+        embed_not_taken(c, shown)
+    else
+        case+ cache_take_embed(c, shown, stamp) of
         | ~Some_vt(child) => let
                 val () = font_count(f, CountEmbedHits)
                 val () = doc_set_embed_level(child, level)
-                val () = cache_view_begin(c, shown, mtime)
+                val () = cache_view_begin(c, shown, stamp)
             in
-                @(child, true)
+                EmbedTaken(child)
             end
         (* A miss reads the note through the shell: until it is answered the embed is not loaded. *)
         | ~None_vt() =>
             case+ memo_take_note(c, shown) of
-            | ~None_vt() => @(doc_open(), false)
+            | ~None_vt() => embed_not_taken(c, shown)
             | ~Some_vt(note) => let
                     val () = font_count(f, CountEmbedMisses)
-                    var child: Doc = doc_open()
-                    val loaded = embedded_doc_load(child, path, level, note)
-                    val () =
-                        if loaded then
-                            cache_view_begin(c, shown, mtime)
-                        else
-                            ()
                 in
-                    @(child, loaded)
+                    embed_load(c, shown, stamp, level, note)
                 end
-    end
-end
 
 fn save_embed_cache(
     c: &Cache >> _,
@@ -82,33 +112,6 @@ fn save_embed_cache(
     val () = buffer_append_all(path, shown)
 in
     cache_put_embed(c, path, mtime, child, width, height)
-end
-
-(* The document of a ready source taken from the cache, or why it is not: its answer still
-   waited for (Asked) or the note could not be read (Unread). A taken document goes back with
-   save_embed_cache (or is held on by the caller). *)
-datavtype EmbedTake =
-    | EmbedTaken of (Doc)
-    | EmbedAsked of ()
-    | EmbedUnread of ()
-
-fn embed_take(
-    f: !Font,
-    c: &Cache >> _,
-    shown: !Buf,
-    stamp: EmbedSourceStamp,
-    level: Nat
-):<1> EmbedTake = let
-    val @(child, loaded) = obtain_embed_doc(f, c, shown, buf_cstr(shown), stamp, level)
-in
-    if loaded then
-        EmbedTaken(child)
-    else let
-        val pending = memo_note_pending(c, shown)
-        val () = doc_free(child)
-    in
-        if pending then EmbedAsked() else EmbedUnread()
-    end
 end
 
 (* A note opened or not, for the callers that only need its document: the source is ready and

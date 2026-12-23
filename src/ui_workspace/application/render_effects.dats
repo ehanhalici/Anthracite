@@ -16,6 +16,7 @@ staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "ingress/watch.sats"
 staload "os/diag.sats"
+staload "core_runtime/document_log.sats"
 staload "data_image/img_common.sats"
 staload "data_image/image.sats"
 
@@ -63,9 +64,10 @@ in
 end
 
 fun answer_note_slot(pf: !Ingress | a: !Buf): MemoSlot = let
-    val r = ingress_answer(pf | NeedNote(need_path_of(a)))
+    val note = answer_note(ingress_answer(pf | NeedNote(need_path_of(a))))
+    val () = embedded_note_log(buffer_c_string(a), note)
 in
-    SlotNote(answer_note(r))
+    SlotNote(note)
 end
 
 fun answer_file_slot(pf: !Ingress | a: !Buf): MemoSlot = let

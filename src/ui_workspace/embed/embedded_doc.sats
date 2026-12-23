@@ -10,5 +10,6 @@ fun embedded_source_equal(a: EmbedSourceStamp, b: EmbedSourceStamp):<1> bool
 (* The stamp of a source that is not there (also what a stamp not yet answered reads as). *)
 fun embedded_source_absent():<> EmbedSourceStamp
 
-(* The embedded note, as the shell read it (NeedNote), becomes the document d at this nesting level. *)
-fun embedded_doc_load(d: &Doc >> Doc, path: string, level: Nat, note: NoteRead):<1> bool
+(* The embedded note, as the shell read it (NeedNote) and logged it, becomes the document d at this
+   nesting level. *)
+fun embedded_doc_load(d: &Doc >> Doc, path: string, level: Nat, note: NoteRead):<1> DocLoad

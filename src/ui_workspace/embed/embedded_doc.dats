@@ -8,7 +8,6 @@ staload "data_ast/document/doc.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "mem.sats"
 staload "effect/need.sats"
-staload "core_runtime/document_log.sats"
 
 implement embedded_source_equal(a, b) = source_stamp_same(a, b)
 
@@ -25,9 +24,6 @@ implement embedded_source_absent() =
 
 implement embedded_doc_load(d, path, level, note) = let
     val () = doc_set_embed_level(d, level)
-    val load = doc_load_read(d, path, note)
-    val loaded = doc_load_log(path, load)
-    val () = doc_load_free(load)
 in
-    loaded
+    doc_load_read(d, path, note)
 end

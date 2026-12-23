@@ -8,21 +8,18 @@ staload "os/diag.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/document_log.sats"
 
+fun load_ok_log(path: string):<1> void = log_info("DOC", "load_ok", path)
+
 implement doc_loaded_log(path) = let
     val () = performance_note(PERF_DOCUMENT_LOADS, 1)
 in
-    log_info("DOC", "load_ok", path)
+    load_ok_log(path)
 end
 
-fun load_failed_log(path: string):<1> bool = let
-    val () = performance_note(PERF_DOCUMENT_LOADS, 1)
-    val () = log_warn("DOC", "load_failed", path)
-in
-    false
-end
+fun load_failed_log(path: string):<1> void = log_warn("DOC", "load_failed", path)
 
 (* Every rejection is a failed load; an invalid note is named first. *)
-fun load_rejected_log(path: string, e: IngressError):<1> bool =
+fun load_rejected_log(path: string, e: IngressError):<1> void =
     case+ e of
     | IngressBadUtf8() => let
             val () = println!(
@@ -38,12 +35,29 @@ fun load_rejected_log(path: string, e: IngressError):<1> bool =
     | IngressOutOfRange() => load_failed_log(path)
     | IngressMalformed() => load_failed_log(path)
 
-implement doc_load_log(path, load) =
+implement doc_load_log(path, load) = let
+    val () = performance_note(PERF_DOCUMENT_LOADS, 1)
+in
     case+ load of
     | DocLoaded() => let
-            val () = doc_loaded_log(path)
+            val () = load_ok_log(path)
         in
             true
         end
-    | DocLoadMissing() => load_failed_log(path)
-    | DocLoadRejected(e) => load_rejected_log(path, e)
+    | DocLoadMissing() => let
+            val () = load_failed_log(path)
+        in
+            false
+        end
+    | DocLoadRejected(e) => let
+            val () = load_rejected_log(path, e)
+        in
+            false
+        end
+end
+
+implement embedded_note_log(path, note) =
+    case+ note of
+    | NoteRead(_) => load_ok_log(path)
+    | NoteMissing() => load_failed_log(path)
+    | NoteRejected(e) => load_rejected_log(path, e)
