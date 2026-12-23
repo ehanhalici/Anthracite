@@ -1696,6 +1696,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Yalnız silen Multiple araması** alt tablosuz tutulur; sayısı yüzün önbelleği kurulurken bir kez bildirilir.
   - **Satır ve düzen tabloları** ham bayt değil tipli dizidir (`LineTableOf`, `Layout`): okunan satır başı ve kayıt sınanmaz.
     Düzenlemeyle kayan satır başı kaydığı yerde bir kez sınanır (`line_moved`); yeri aşan düzen bir kez bildirilir.
+  - **Görsel satır tablosu** da tipli dizidir (`RowColumn`, `RowLines`). Ham sözcük yalnız işçinin kaydındadır ve tek kapıda
+    ayrıştırılır (`row_words_read`): bozuk kayıt bildirilir, satır beklemede kalır; eskiden saklanıp okunurken reddedilirdi.
+    Araya ekleme satır tablosunu kopyalamaz, eski yer `before` alanındadır; düğüm indeksinin yeri yeni tabloya geçer.
+  - **Çekirdekte kalan iki etki** `font_span_build`'dedir: şekillendirmenin yığın ayırmalarını sayacın kendisinden okur
+    (`shape_heap_allocs` bütçesi). Yeri kullanıcının kararını bekler.
   - **Kırık skaler pencere** sıfıra kırpılmaz, reddedilir (`AnalysisOffsets`, `reason=plan_paragraph`). Atlas yüklemesi
     `GL_UNPACK_ROW_LENGTH`'i kendisi kurup geri alır (`rend_tex_sub_bufn`).
 
