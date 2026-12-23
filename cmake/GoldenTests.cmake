@@ -120,6 +120,17 @@ add_test(NAME ft_synthetic_refused COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_refused.golden" --
   "$<TARGET_FILE:ft_synthetic_golden>" refused "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_refused.otf")
 set_tests_properties(ft_synthetic_refused PROPERTIES LABELS golden)
+# The TrueType glyphs our loader refuses (cut short, or past the outline tables), each with its line.
+add_test(NAME ft_synthetic_broken COMMAND python3 -B "${GOLDEN_CHECK}"
+  --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_broken.golden" --
+  "$<TARGET_FILE:ft_synthetic_golden>" broken "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_broken.ttf")
+set_tests_properties(ft_synthetic_broken PROPERTIES LABELS golden)
+
+# The line of every report a Font can hold (foundation/work_tally.sats, FontReport), and the reports
+# its text and metrics faces leave, published in the order they were made.
+anthracite_golden_harness(font_report_golden)
+anthracite_golden_test(font_report_golden
+  "${CMAKE_SOURCE_DIR}/tests/font/resources/font_report_golden.golden" 0)
 
 # The PNG and JPEG files built in the program, byte for byte.
 anthracite_golden_harness(image_fixture_golden)

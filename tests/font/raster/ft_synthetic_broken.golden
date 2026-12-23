@@ -1,0 +1,26 @@
+section broken
+gid=0 contours=0 points=0
+gid=1 contours=1 points=4
+event=font_outline_compound status=rejected reason=glyph_header_truncated fallback=empty_glyph
+gid=2 contours=0 points=0
+event=font_outline_simple status=rejected reason=too_many_contours fallback=empty_glyph
+gid=3 contours=0 points=0
+event=font_outline_simple status=rejected reason=truncated_end_points fallback=empty_glyph
+gid=4 contours=0 points=0
+event=font_outline_simple status=rejected reason=truncated_instruction_length fallback=empty_glyph
+gid=5 contours=0 points=0
+event=font_outline_simple status=rejected reason=truncated_instructions fallback=empty_glyph
+gid=6 contours=0 points=0
+event=font_outline_simple status=rejected reason=too_many_points fallback=empty_glyph
+gid=7 contours=0 points=0
+event=font_outline_simple status=rejected reason=truncated_coordinates fallback=empty_glyph
+gid=8 contours=0 points=0
+gid=9 contours=1 points=3000
+event=font_outline_simple status=rejected reason=point_table_full fallback=empty_glyph
+gid=10 contours=1 points=3000
+event=font_outline_compound status=rejected reason=invalid_component fallback=remaining_components_dropped
+gid=11 contours=0 points=0
+event=font_outline_compound status=rejected reason=component_depth fallback=empty_glyph
+gid=12 contours=0 points=0
+event=font_document_metrics status=rejected reason=negative_face_metric value=-200
+document_ascent=0

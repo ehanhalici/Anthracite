@@ -5,7 +5,8 @@
    cubic 2).
    Arguments: where the faces are written, one path for each in the order of golden_faces; or
    refused and one path: the glyphs FreeType refuses too, and those we alone do (random, a matrix
-   that enlarges past every glyph), each with the line that says why. *)
+   that enlarges past every glyph), each with the line that says why; or broken and one path: the
+   TrueType glyphs our loader refuses, by their counts, and a face with a negative ascender. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -29,13 +30,22 @@ staload "data_font/raster/font_decompose.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
+staload "data_font/resources/font_document_metrics.sats"
 #include "font/raster/synthetic_sfnt.hats"
 #include "font/raster/outline_print.hats"
 #include "font/raster/synthetic_cff.hats"
 #include "font/raster/synthetic_cff_faces.hats"
 
-(* ---- the TrueType face: placed components ---- *)
-#define COMPOUND_GLYPHS 7
+(* ---- the TrueType faces: placed components, and glyphs that are refused ---- *)
+datatype TtfGlyphs =
+    | TtfPlaced
+    | TtfBroken
+
+fun ttf_glyphs(set: TtfGlyphs): [n:nat] int(n) =
+    case+ set of
+    | TtfPlaced() => 7
+    | TtfBroken() => 13
+
 (* The fixed tables behind the directory of seven tables; maxp 1.0, glyf and
    loca follow them. *)
 #define COMPOUND_TABLES_AT 124
@@ -128,39 +138,124 @@ fun compound_glyph(k: int, b: &Buf >> _): void =
             placed_plain(b, OFFSET_SCALED, 550, 60, 0, 16384, ~16384, 0)
     end
 
-fun compound_length(k: int): int = let
+(* The header of a simple glyph of n contours whose box is empty. *)
+fun simple_head(b: &Buf >> _, contours: int): void = let
+    val () = put16(b, contours)
+in
+    put_box(b, 0, 0, 0, 0)
+end
+
+(* A flag byte (on the curve, both coordinates as before, repeated) for each run of 256 points of
+   3000: 11 of them and one of 184. *)
+fun same_points{r:nat} .<r>. (left: int(r), b: &Buf >> _): void =
+    if left = 0 then
+        put16(b, 57 * 256 + 183)
+    else let
+        val () = put16(b, 57 * 256 + 255)
+    in
+        same_points(left - 1, b)
+    end
+
+(* A component of gid at (0, 0), its arguments words. *)
+fun plain_part(b: &Buf >> _, flags: int, gid: int): void = let
+    val () = put16(b, flags + PLACED)
+    val () = put16(b, gid)
+in
+    put32(b, 0)
+end
+
+(* gid 1 is whole; 2 is shorter than a header; 3 has more contours than the table; 4 ends inside its
+   end points, 5 before its instruction length, 6 inside its instructions; 7 has more points than a
+   glyph may; 8 has flags and no coordinates; 9 is 3000 points, 10 two of it; 11 ends inside its
+   component; 12 is a component of itself. Their bytes end on a multiple of four, where loca starts. *)
+fun broken_glyph(k: int, b: &Buf >> _): void =
+    if k = 0 then
+        ()
+    else if k = 1 then
+        plain_glyph(b)
+    else if k = 2 then
+        put_zeros(6, b)
+    else if k = 3 then
+        simple_head(b, 600)
+    else if k = 4 then let
+        val () = simple_head(b, 5)
+    in
+        put32(b, 0)
+    end else if k <= 9 then let
+        val () = simple_head(b, 1)
+        val () = put16(b, if k = 7 then 5000 else if k = 9 then 2999 else 3)
+    in
+        if k = 5 then
+            ()
+        else if k = 6 then
+            put16(b, 100)
+        else let
+            val () = put16(b, 0)
+        in
+            if k = 8 then
+                put32(b, 16843009)
+            else if k = 9 then
+                same_points(11, b)
+            else
+                ()
+        end
+    end else let
+        val () = compound_head(b)
+    in
+        if k = 10 then let
+            val () = plain_part(b, MORE_COMPONENTS, 9)
+        in
+            plain_part(b, 0, 9)
+        end else if k = 11 then
+            put16(b, PLACED)
+        else
+            plain_part(b, 0, 12)
+    end
+
+fun ttf_glyph(set: TtfGlyphs, k: int, b: &Buf >> _): void =
+    case+ set of
+    | TtfPlaced() => compound_glyph(k, b)
+    | TtfBroken() => broken_glyph(k, b)
+
+fun compound_length(set: TtfGlyphs, k: int): int = let
     var t: Buf = buf_make(64)
-    val () = compound_glyph(k, t)
+    val () = ttf_glyph(set, k, t)
     val len = buf_len(t)
     val () = buf_free(t)
 in
     len
 end
 
-fun compound_glyf{r:nat} .<r>. (left: int(r), k: int, b: &Buf >> _): void =
+fun compound_glyf{r:nat} .<r>. (set: TtfGlyphs, left: int(r), k: int, b: &Buf >> _): void =
     if left = 0 then
         ()
     else let
-        val () = compound_glyph(k, b)
+        val () = ttf_glyph(set, k, b)
     in
-        compound_glyf(left - 1, k + 1, b)
+        compound_glyf(set, left - 1, k + 1, b)
     end
 
 (* The short loca: half of each glyph's start, and half of the end. *)
-fun compound_loca{r:nat} .<r>. (left: int(r), k: int, at: int, b: &Buf >> _): void = let
+fun compound_loca{r:nat} .<r>. (
+    set: TtfGlyphs,
+    left: int(r),
+    k: int,
+    at: int,
+    b: &Buf >> _
+): void = let
     val () = put16(b, at / 2)
 in
     if left = 0 then
         ()
     else
-        compound_loca(left - 1, k + 1, at + compound_length(k), b)
+        compound_loca(set, left - 1, k + 1, at + compound_length(set, k), b)
 end
 
 (* maxp 1.0: the points and contours of a glyph and of a compound, one zone, two components of
    one level. *)
-fun compound_maxp(b: &Buf >> _): void = let
+fun compound_maxp(b: &Buf >> _, glyphs: int): void = let
     val () = put32(b, WORD16_MODULUS)
-    val () = put16(b, COMPOUND_GLYPHS)
+    val () = put16(b, glyphs)
     val () = put16(b, 4)
     val () = put16(b, 1)
     val () = put16(b, 8)
@@ -172,9 +267,10 @@ in
     put16(b, 1)
 end
 
-fun compound_face(): Buf = let
+fun compound_face(set: TtfGlyphs): Buf = let
+    val glyphs = ttf_glyphs(set)
     var glyf: Buf = buf_make(256)
-    val () = compound_glyf(COMPOUND_GLYPHS, 0, glyf)
+    val () = compound_glyf(set, glyphs, 0, glyf)
     val loca_at = COMPOUND_GLYF_AT + buf_len(glyf)
     var b: Buf = buf_make(512)
     val () = put32(b, WORD16_MODULUS)
@@ -188,13 +284,13 @@ fun compound_face(): Buf = let
     val () = table_record(b, 1751672161, COMPOUND_TABLES_AT + SFNT_HHEA_IN, 36) (* hhea *)
     val () =
         table_record(b, 1752003704, COMPOUND_TABLES_AT + SFNT_HMTX_IN, SFNT_HMTX_BYTES) (* hmtx *)
-    val () = table_record(b, 1819239265, loca_at, 2 * COMPOUND_GLYPHS + 2) (* loca *)
+    val () = table_record(b, 1819239265, loca_at, 2 * glyphs + 2) (* loca *)
     val () = table_record(b, 1835104368, COMPOUND_MAXP_AT, 32) (* maxp *)
     val () = sfnt_cmap(b)
     val () = sfnt_metrics_tables(b)
-    val () = compound_maxp(b)
+    val () = compound_maxp(b, glyphs)
     val () = append_owned(b, glyf)
-    val () = compound_loca(COMPOUND_GLYPHS, 0, 0, b)
+    val () = compound_loca(set, glyphs, 0, 0, b)
 in
     b
 end
@@ -264,7 +360,7 @@ end
 
 (* The faces of the golden, in the order of SYNTHETIC_FACES in tools/font/ft_parity_golden.py. *)
 fun golden_faces(): int =
-    print_fixture(c_argv(1), "compound", compound_face())
+    print_fixture(c_argv(1), "compound", compound_face(TtfPlaced()))
         + print_fixture(c_argv(2), "cff", parity_named(MatrixNone(), ParityGlyphs(), PARITY_GLYPHS))
         + print_fixture(
             c_argv(3),
@@ -289,11 +385,80 @@ fun refused_faces(path: string): int =
     print_fixture(path, "refused", parity_named(MatrixNone(), RefusedGlyphs(), REFUSED_GLYPHS))
         + print_fixture(path, "unusable", parity_named(MatrixUnusable(), ParityGlyphs(), 2))
 
+(* ---- the refused TrueType glyphs: their counts, after the line that says why ---- *)
+fun print_counts{r,g:nat} .<r>. (left: int(r), f: !Font, gid: int(g)): void =
+    if left = 0 then
+        ()
+    else let
+        val _ = load_outline(f, gid)
+        val () = font_work_publish(f)
+        val () = println!(
+            "gid=",
+            gid,
+            " contours=",
+            font_get_contour_count(f),
+            " points=",
+            font_get_point_count(f)
+        )
+    in
+        print_counts(left - 1, f, gid + 1)
+    end
+
+(* The two bytes at at made the word -200, inside b. *)
+fun word_negated{n:nat}(b: !BufN(n), at: Nat): bool =
+    if bufn_capacity(b) - 2 >= at then let
+        val () = bufn_set(b, at, 255)
+        val () = bufn_set(b, at + 1, 56)
+    in
+        true
+    end else
+        false
+
+(* The hhea ascender of a face of compound_face made -200. *)
+fun ascender_negated(b: !Buf): bool = let
+    val () = buf_index_borrow(b)
+    val done = word_negated(b, COMPOUND_TABLES_AT + SFNT_HHEA_IN + 4)
+    val () = buf_unindex_borrow(b)
+in
+    done
+end
+
+fun broken_face(path: string): int = let
+    val image = compound_face(TtfBroken())
+    val negated = ascender_negated(image)
+    val wrote = fs_write_buf(path, image, buf_len(image))
+    val () = buf_free(image)
+    val f = font_open()
+    val loaded = font_use_file(f, path)
+    val () = println!("section broken")
+    val () = print_counts(ttf_glyphs(TtfBroken()), f, 0)
+    val metrics = font_document_metrics(f)
+    val () = font_work_publish(f)
+    val () = println!("document_ascent=", metrics.ascent)
+    val () = font_free(f)
+in
+    if not(negated) then
+        1
+    else if wrote <> 1 then
+        1
+    else if loaded then
+        0
+    else
+        1
+end
+
+(* The one-path modes: refused or broken. *)
+fun one_face(mode: string, path: string): int =
+    if mode = "broken" then
+        broken_face(path)
+    else
+        refused_faces(path)
+
 implement main0() =
     if ieq(c_argc(), 9) then
         (if igt(golden_faces(), 0) then exit(1) else ())
     else if ieq(c_argc(), 3) then (
-        if igt(refused_faces(c_argv(2)), 0) then
+        if igt(one_face(c_argv(1), c_argv(2)), 0) then
             exit(1)
         else
             ()
