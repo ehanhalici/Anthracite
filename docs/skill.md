@@ -209,7 +209,7 @@ Worker havuzu ortamı da kabuktan gelir: çekirdek (`kernel/workers.dats`) `gete
 `_PARALLEL_SEARCH` (bool) değişkenlerini bir kez okur, `main.dats` sonucu `workers_configure`
 ile verir. Tanımsız: adlı varsayılan, log yok; boş/bozuk: `env.<ad>` reddi + adlı yedek
 (`workers_auto`, `workers_limit`, `thread_jitter_off`, `worker_counters_off`, `parallel_wrap_on`,
-`parallel_search_on`). Havuz boyutu/jitter/sayaç yalnız havuz başlamadan etkilidir; wrap/search
+`parallel_search_off`). Havuz boyutu/jitter/sayaç yalnız havuz başlamadan etkilidir; wrap/search
 anahtarları `workers_set_wrap/_search` ile her an değişir (testler `setenv` yerine bunu kullanır).
 Arena ortamı da kabuktan gelir: çekirdek (`kernel/arena.dats`) `getenv` çağırmaz; arena ya
 `arena_configure(ArenaConfig)` ile (`enabled`, `reserve_cap`, `prefault`; açılış hakkını kazanırsa
@@ -290,8 +290,10 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
   (`EmbedSourceStamp`). Not ve resim baytları bir kez alınır (`memo_take_*`); diğer yanıtlar
   kareler arası tutulur.
 - Kabuk (`ui_workspace/application/render_effects.dats`, `app_draw`): kareden önce
-  `render_refresh` (önceki karenin baktığı her kayıt `ingress_answer` ile yeniden
-  sorulur, bakılmayan düşer: tazelik bugünkü kare başı okumayla aynı); kare çizilir;
+  `frame_answers`, dosyalara yalnız bir izleyici değişiklik bildirdiyse, izleyicilerden biri her
+  değişikliği bildiremiyorsa (`ingress_watch_complete`) ya da hafıza `ANSWER_MEMO_LIMIT`'i aştıysa
+  yeniden sorar (`render_refresh_changed`, `render_refresh`: son yenilemeden beri bakılan kayıt
+  `ingress_answer` ile sorulur, bakılmayan düşer); öbür kareler eldeki yanıtlarla çizilir;
   kare istek kaydettiyse `render_settle` yanıtlar ve kare `rend_begin`'den yeniden çizilir
   (en çok `FRAME_SETTLE_PASSES` geçiş; her geçiş bir zincir adımı çözer: bağlantı, dosya var
   mı, damga, not, iç içe gömme; artan istek sonraki karede sürer: `cache_work_mark_pending`).

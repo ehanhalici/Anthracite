@@ -9,7 +9,8 @@
      ANTHRACITE_THREAD_JITTER   "1"/"0"; unset or rejected: off (thread_jitter_off)
      ANTHRACITE_WORKER_COUNTERS "1"/"0"; unset or rejected: off (worker_counters_off)
      ANTHRACITE_PARALLEL_WRAP   "1"/"0"; unset or rejected: on (parallel_wrap_on)
-     ANTHRACITE_PARALLEL_SEARCH "1"/"0"; unset or rejected: on (parallel_search_on)
+     ANTHRACITE_PARALLEL_SEARCH "1"/"0"; unset or rejected: on when config.json's search_threads
+                                is above 1; its default is 1: off (parallel_search_off)
    An unset ANTHRACITE_WORKERS, _PARALLEL_WRAP, _PARALLEL_SEARCH, _THREAD_JITTER or
    _WORKER_COUNTERS takes the settings window's choice in config.json. *)
 staload "effect/need.sats"

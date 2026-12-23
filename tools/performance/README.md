@@ -14,21 +14,23 @@
 ## Benchmarks
 
 ```
-document_performance VAULT FILE [read|edit] [jump|wheel|page]
+document_performance VAULT FILE [read|edit] [jump|wheel|page|type|caret]
 search_performance VAULT QUERY [REPEAT]
 ```
 
 Scroll scenarios:
 
 - `jump`: 30 positions spread over the whole document, pre-visited once (scrollbar drag).
-  Each frame shows an entirely new viewport, so the 128-slot `VisualPlans` cache misses
-  by construction.
+  Each frame shows an entirely new viewport; the rows of the note fit the 4096 slots of
+  `VisualPlans`, so after the first visit their plans are kept.
 - `wheel`: the app's 48 px wheel step, 60 frames down then 60 up from mid-document.
   This is what normal reading looks like.
 - `page`: one viewport per frame from the top (PageDown).
+- `type`, `caret` (edit view): one inserted character, or one caret move down, per frame in the
+  middle of the document; frames `type_edit` / `caret_move`, then `type_drain` and `type_idle`.
 
 Frame labels: `first` (one frame, viewport band only), `background` (frames that
-drain deferred wrapping at 6 ms CPU each, before the idle frames), `warm_idle`,
+drain deferred wrapping, each given the default work quota, before the idle frames), `warm_idle`,
 `warm_scroll_<scenario>`. Profile tags: `first`, `background`, `idle`, `scroll`, `prewarm`.
 
 Frame lines carry `elapsed_ns` (wall), `cpu_ns` (draw + `rend_flush` submission),
@@ -95,9 +97,9 @@ harness. A run on the real display needs the user's agreement for that run.
 
 | Variable | Effect |
 |---|---|
-| `ANTHRACITE_WORKERS=n` | Worker count (default: physical cores in the affinity mask and cgroup quota, minus the main thread's). `0` disables the pool. |
+| `ANTHRACITE_WORKERS=n` | Worker count (default: physical cores in the affinity mask and cgroup quota, minus the main thread's, at most 4). `0` disables the pool. |
 | `ANTHRACITE_PARALLEL_WRAP=0` | Background line shaping on the main thread (6 ms budget per frame). |
-| `ANTHRACITE_PARALLEL_SEARCH=0` | Sequential vault search. |
+| `ANTHRACITE_PARALLEL_SEARCH=1` | Vault search on the workers. The default is sequential, unless `search_threads` in the settings is above 1; `0` keeps it sequential. |
 | `ANTHRACITE_ARENA=0` | libc allocator instead of the arena. `ANTHRACITE_ARENA_MAX=bytes` caps the reservation (100 MiB to 64 GiB); `ANTHRACITE_ARENA_NO_PREFAULT=1` skips the background prefault. Read by the app's `main` only (rejected values are logged); test drivers use the defaults. |
 | `ANTHRACITE_TAB_CACHE=0` | Do not keep documents of closed tabs. |
 | `ANTHRACITE_THREAD_JITTER=1` | Random worker delays (tests). |

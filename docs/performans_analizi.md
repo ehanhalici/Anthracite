@@ -843,4 +843,5 @@ gösterdi; ama o kod ölçülen karelerde soğuk (bir koşuda 15 çağrı, `nati
   varyantlarının aralığındaysa koddan değildir. Koddan gelen fark, değişen sıcak fonksiyonun
   makine kodunda gösterilir.
 - **Denenmedi:** bağlayıcı sıralama dosyası, PGO/BOLT, döngü hizalaması. Mekanizma (i-cache,
-  iTLB, dal tahmini, sayfa sınırı) ölçülmedi; makinede `perf` yok.
+  iTLB, dal tahmini, sayfa sınırı) ölçülmedi. nixpkgs'teki `perf` ile ölçülebilir; kullanımı
+  [ölçüm araçlarında](../tools/performance/README.md).

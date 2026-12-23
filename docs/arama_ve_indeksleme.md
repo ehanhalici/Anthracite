@@ -3,8 +3,8 @@
 Kasa ve belge arama paneli ham kaynak üzerinde büyük/küçük harfe duyarsız
 literal eşleme yapar. Sorgunun tamamı aranır: boşluk, `file:`, `[[` veya `.*`
 operatör/regex değildir. Eşleşme için Doc/AST oluşturulmaz; bir sözcüğün içinde
-geçen alt metin de eşleşir. Harici `rg` süreci kullanılmaz. Kasa araması işçi
-havuzunda paralel koşar; belge araması ana iş parçacığındadır.
+geçen alt metin de eşleşir. Harici `rg` süreci kullanılmaz. Arama ana iş
+parçacığındadır; kasa araması istenirse işçi havuzunda paralel koşar.
 
 ## Modüller ve veri akışı
 
@@ -48,12 +48,13 @@ dosya kataloğunu yeniler. Açık dosyanın kaydedilmemiş metni önceliklidir; 
 dosyalarda Doc yüklemeyle aynı nonempty VFS shadow politikası, ardından fiziksel
 kaynak kullanılır. Katalog taraması sembol/AST indeksleme değildir.
 
-Kasa aramasında katalog, işçi başına en az iki parça düşecek biçimde bölünür. Her
+Kasa araması varsayılan olarak sıralıdır. Paralel yolu `ANTHRACITE_PARALLEL_SEARCH=1` ya da
+ayarlardaki `search_threads` değerinin 1'den büyük olması açar (varsayılanı 1); değişken tanımlıysa
+ayarın yerine geçer, `0` kapatır. Paralel yolda katalog, işçi başına en az iki parça düşecek biçimde bölünür. Her
 işçi kendi dosyalarını kendi `WorkerIngress` yetkisiyle okur ve eşler; ana iş
 parçacığı biten parçaları her karede katalog sırasıyla birleştirir ve sonuç sınırını
 sıralı aramadaki gibi uygular. Açık dosyalar ana iş parçacığında, bellekteki metinden
-aranır. `ANTHRACITE_PARALLEL_SEARCH=0` paralel yolu kapatır; sonucun sıralı aramayla
-aynı olduğunu `parallel_search_contracts` sınar.
+aranır. Sonucun sıralı aramayla aynı olduğunu `parallel_search_contracts` sınar.
 
 Belge araması ve paralel yol kapalıyken kasa araması ana iş parçacığında yürür:
 UI işi dosyalar arasında kontrol edilen 4 ms esnek bütçeyle takip karelerine
