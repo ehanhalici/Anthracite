@@ -8,6 +8,8 @@ staload "data_text/normalization/normalization_types.sats"
 
 datatype NativeAnalysisFailure =
       AnalysisSpan
+    (* a scalar of a window starts or ends before the window's first scalar *)
+    | AnalysisOffsets
     | AnalysisNormalization
     | AnalysisScriptCapacity
     | AnalysisBidi

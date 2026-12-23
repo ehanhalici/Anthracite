@@ -7,6 +7,10 @@ staload "effect/need.sats"
    carries its range. A buffer C fills is passed with its capacity as a static fact, so C is never
    told of more room than there is. *)
 
+(* The one log line of a broken C answer (here and in core_platform/platform.dats): the value v that
+   site read outside its range lo .. hi. *)
+fun int_range_rejected{lo,hi:int}{v:int | v < lo || v > hi}(site: string, v: int(v)):<1> void
+
 (* ---- Descriptors ---------------------------------------------------------------- *)
 
 (* What a call that opens something answers: a descriptor, or ~1 when it could not. *)

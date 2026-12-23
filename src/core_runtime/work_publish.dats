@@ -93,6 +93,8 @@ fn font_report_print(x: FontReport):<1> void =
     | ~ReportTextSource() => println!("event=font_text status=failed reason=invalid_source")
     | ~ReportMetricMiss(length, bucket) =>
         println!("event=metric_miss length=", length, " bucket=", bucket)
+    | ~ReportNegativeHit(v) =>
+        println!("event=int_range status=rejected op=font_span_hit value=", v)
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of

@@ -1,5 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
+staload "data_font/resources/font.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/text/span/font_span_hit.sats"
 staload "data_font/raster/font_position.sats"
@@ -9,14 +11,14 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 #include "foundation/saturating.hats"
 
 (* The value of a hit is a pixel or a source byte, any int: read once against 0 <= x; a negative one is
-   logged under the site name and read as 0. *)
-fn hit_value(hit: TextHit):<1> [r:nat | r <= I32_MAX] int(r) = let
+   reported on f and read as 0. *)
+fn hit_value(f: !Font, hit: TextHit):<1> [r:nat | r <= I32_MAX] int(r) = let
     val i = int_word(hit.value)
 in
     if i >= 0 then
         i
     else let
-        val () = int_range_rejected{0,I32_MAX}("font_span_hit", i)
+        val () = font_report(f, ReportFont(ReportNegativeHit(i)))
     in
         0
     end
@@ -83,7 +85,7 @@ implement font_span_fold$step<TextHit,FontSpanNone,FontSpanNone,Probe> (
     best
 ) = placed(runs, row, p, query, best)
 
-implement font_span_hit(layout, query) = let
+implement font_span_hit(f, layout, query) = let
     var none = FontSpanNone()
     var q: Probe = query
     val result = font_span_fold<TextHit,FontSpanNone,FontSpanNone,Probe>(
@@ -94,5 +96,5 @@ implement font_span_hit(layout, query) = let
         @{distance = 2147483647LL, value = 0}
     )
 in
-    hit_value(result)
+    hit_value(f, result)
 end

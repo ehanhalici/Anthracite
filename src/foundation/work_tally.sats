@@ -101,6 +101,8 @@ datavtype FontReport =
     | ReportTextSource of ()
     (* a width not in the metrics table, while its misses are traced: the length and the bucket *)
     | ReportMetricMiss of (Nat, Nat)
+    (* a caret left of the start of its text, read as 0 *)
+    | ReportNegativeHit of (NegativeWord)
 
 fun work_font_report_free(x: FontReport):<> void
 

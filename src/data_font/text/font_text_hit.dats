@@ -57,8 +57,8 @@ fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: Sz):<>
         )
     }
 
-implement font_span_text_hit(layout, query, length) = let
-    val raw = font_span_hit(layout, bounded(layout, query, length))
+implement font_span_text_hit(f, layout, query, length) = let
+    val raw = font_span_hit(f, layout, bounded(layout, query, length))
 in
     if query.caret then
         rounded(raw)

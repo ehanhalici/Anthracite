@@ -212,6 +212,7 @@ fn row_query{b:bool}{v:int | v >= COLX_MIN; ~b || v >= 0}(
         QueryClick(click_units(value, base))
 
 fn queried{b:bool}{v:int | v >= COLX_MIN; ~b || v >= 0}(
+    f: !Font,
     rows: !VisualRows,
     row: VisualRow,
     layout: !FontSpanLayout,
@@ -223,7 +224,7 @@ fn queried{b:bool}{v:int | v >= COLX_MIN; ~b || v >= 0}(
     val asked = row_query(query.caret, query.value, base)
     (* a row ends at or after its start *)
     val length = max(0, row.finish - row.start)
-    val value = font_span_text_hit(layout, asked, length)
+    val value = font_span_text_hit(f, layout, asked, length)
 in
     @{base = base, value = value}
 end
@@ -239,7 +240,7 @@ in
     in
         case+ slot of
         | @VisualPlanOwned(saved, layout, charge) => let
-                val v = queried(rows, row, layout, colx, query)
+                val v = queried(f, rows, row, layout, colx, query)
                 prval () = fold@(slot)
                 val () = visual_plans_return(plans, slot)
             in
@@ -253,7 +254,7 @@ in
                     @{base = colx, value = 0}
                 end
             | ~FontSpanAccepted(layout) => let
-                    val v = queried(rows, row, layout, colx, query)
+                    val v = queried(f, rows, row, layout, colx, query)
                     val () = visual_plans_put(plans, index, layout)
                 in
                     v

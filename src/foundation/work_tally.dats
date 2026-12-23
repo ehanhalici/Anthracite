@@ -89,6 +89,7 @@ implement work_font_report_free(x) =
     | ~ReportTextNoSession() => ()
     | ~ReportTextSource() => ()
     | ~ReportMetricMiss(length, bucket) => ()
+    | ~ReportNegativeHit(v) => ()
 
 fn report_free(x: WorkReport):<> void =
     case+ x of
