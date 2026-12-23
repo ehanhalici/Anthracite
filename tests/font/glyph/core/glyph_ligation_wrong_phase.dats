@@ -18,7 +18,7 @@ fun illegal
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(2) >> GlyphRun(2),
     options: GlyphSubstitutionOptions,
-    glyphs: !BufN(c),
+    glyphs: !arrayptr(natLte(65535), d),
     nodes: !BufN(c),
     weights: !arrayptr(GlyphComponents, d),
     slots: int(q),

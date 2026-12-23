@@ -12,13 +12,10 @@ fun ot_ligation_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     span: OtSpan,
     glyphs: int(g)
 ):<1> OtLigationLookupBoundRead(nb)
-fun ot_ligation_lookup_query_bound
-    {nb,c,m:nat | m <= nb}
-    {k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}
-(
+fun ot_ligation_lookup_query_bound{nb,c,m:nat | m <= nb}{k,s:nat | s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
     t: !OtLigationLookupOf(m),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft

@@ -10,7 +10,7 @@ fn make(
     and arena = glyph_context_arena_make(c.slots)
     val output = buf_make(64)
     val slots = c.input
-    val glyphs = bufn_make(4 * slots)
+    val glyphs = mem_array_make_elt<natLte(65535)>(i2sz(slots), 0)
     and nodes = bufn_make(4 * slots)
     and weights = mem_array_make_elt<GlyphComponents>(i2sz(slots), 0)
 in
@@ -47,7 +47,7 @@ implement glyph_substitution_workspace_dispose(w) = let
     and () = glyph_substitution_stack_dispose(stack)
     and () = glyph_context_arena_dispose(arena)
     val () = buf_free(output)
-    and () = bufn_free(glyphs)
+    and () = mem_array_free<natLte(65535)>(glyphs, i2sz(slots))
     and () = bufn_free(nodes)
 in
     mem_array_free<GlyphComponents>(weights, i2sz(slots))

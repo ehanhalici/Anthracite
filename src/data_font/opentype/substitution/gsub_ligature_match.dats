@@ -23,22 +23,22 @@ in
     LigatureMiss()
 end
 
-(* Reads input[s+i], i < n, inside the c bytes: 4*(s+i+n) <= c; the rule holds its components
+(* Reads input[s+i], i < n, inside the c glyphs: s+i+n <= c; the rule holds its components
    (4 + 2*(i+n) <= length), so each is a proven read. *)
 fun components
     {nb,o,l,n,i,s,c:nat |
         o + l <= nb;
         o + l <= SZ_MAX;
         4 + 2 * (i + n) <= l;
-        4 * (s + i + n) <= c;
-        4 * (s + i + n) <= SZ_MAX
+        s + i + n <= c;
+        s + i + n <= SZ_MAX
     }
     .<n>.
 (
     n: int(n),
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     start: int(s),
     i: int(i),
     remaining: &WorkLeft >> WorkLeft
@@ -47,16 +47,19 @@ fun components
         LigatureHit()
     else if not(ot_layout_charge(remaining, 1)) then
         LigatureBudget()
-    else if ot_u16_at(b, sp, 4 + 2 * i) <> bufn_get32(input, start + i) then
+    else if ot_u16_at(b, sp, 4 + 2 * i) <> arrayptr_get_at<natLte(65535)>(input, i2sz(start + i))
+    then
         LigatureMiss()
     else
         components(n - 1, b, sp, input, start, i + 1, remaining)
 
 (* The rule's size is a uint16 read: it is checked against the column (s + size <= k, size >= 1) and the rule. *)
-fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
+fn checked
+    {nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; k <= c; k <= SZ_MAX; z <= 65535}
+(
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     size: int(z),
@@ -72,10 +75,10 @@ fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c;
         components(size - 1, b, sp, input, start + 1, 0, remaining)
 
 (* The result of one rule: a hit carries the glyph read at 0, inside the header the rule holds. *)
-fn rule_try{nb,o,l,c,k,s:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
+fn rule_try{nb,o,l,c,k,s:nat | o + l <= nb; o + l <= SZ_MAX; s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
@@ -94,10 +97,10 @@ fn rule_try{nb,o,l,c,k,s:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; 
         | LigatureMiss() => @{status = LigatureMiss(), result = missing()}
     end
 
-fn rule_in{nb,c,k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}(
+fn rule_in{nb,c,k,s:nat | s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
     child: OtChild,
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
@@ -110,11 +113,11 @@ in
         @{status = rule_bad(), result = missing()}
 end
 
-fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX; i + n <= 65535} .<n>. (
+fun rules{nb,n,i:nat}{c,k,s:nat | s < k; k <= c; k <= SZ_MAX; i + n <= 65535} .<n>. (
     n: int(n),
     b: !BufN(nb),
     set: OtSpan,
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     index: int(i),
@@ -140,15 +143,19 @@ fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX; i + n <= 6
     end
 
 (* The slot of the first glyph is a set: the coverage total is the set count. *)
-fn looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX; m <= nb}(
+fn looked{nb,c,k,s,m:nat | s < k; k <= c; k <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubLigatureMatch = let
-    val slot = ot_coverage_slot_bound{nb,m}(b, info.coverage, bufn_get32(input, start))
+    val slot = ot_coverage_slot_bound{nb,m}(
+        b,
+        info.coverage,
+        arrayptr_get_at<natLte(65535)>(input, i2sz(start))
+    )
 in
     if not(slot.found) then
         @{status = LigatureMiss(), result = missing()}

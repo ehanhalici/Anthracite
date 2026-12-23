@@ -35,13 +35,10 @@ fun ot_ligation_charge{nb,m:nat | m <= nb}(
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
 ):<1> bool
-fun ot_ligation_tables_query_n
-    {m,n,c,nb:nat | m <= nb}
-    {k,s:nat | s < k; 4 * k <= c; 4 * k <= SZ_MAX}
-(
+fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}{k,s:nat | s < k; k <= c; k <= SZ_MAX}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
-    input: !BufN(c),
+    input: !arrayptr(natLte(65535), c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft

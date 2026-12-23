@@ -34,8 +34,14 @@ in
         LigatureIncompatible()
 end
 
-(* count words are filled, count <= q: the next one fits while count < q (4*q <= c, q <= 65535). *)
-fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | gm <= nb} .<k>. (
+(* count words are filled, count <= q: the next one fits while count < q (4*q <= c, q <= d, q <= 65535). *)
+fun walk
+    {nb:nat}
+    {n,k,c,d:nat}
+    {j,q:pos | j <= q; q <= 65535; 4 * q <= c; q <= d}
+    {gm:nat | gm <= nb}
+    .<k>.
+(
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -47,12 +53,12 @@ fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | g
     first: GlyphNode(n),
     node: GlyphLink(n),
     maximum: Nat,
-    glyphs: !BufN(c),
+    glyphs: !arrayptr(natLte(65535), d),
     nodes: !BufN(c),
     slots: int(q),
     count: int(j),
     remaining: &WorkLeft >> WorkLeft
-):<1> GlyphLigatureInput(c) =
+):<1> GlyphLigatureInput(q) =
     if node < 0 then
         @{count = count, status = GlyphPassApplied()}
     else if count >= maximum then
@@ -94,7 +100,7 @@ fun walk{nb:nat}{n,k,c:nat}{j,q:pos | j <= q; q <= 65535; 4 * q <= c}{gm:nat | g
                 | LigatureAffinityCapacity() => @{count = count, status = GlyphPassCapacity()}
                 | LigatureCompatible() =>
                     if count < slots then let
-                        val () = bufn_set32(glyphs, count, core.glyph)
+                        val () = arrayptr_set_at<natLte(65535)>(glyphs, i2sz(count), core.glyph)
                         and () = bufn_set32(nodes, count, node)
                     in
                         walk(
@@ -137,7 +143,7 @@ implement glyph_ligature_input(
 ) = let
     val core = glyph_storage_core(s, node)
     and links = glyph_storage_links(s, node)
-    val () = bufn_set32(glyphs, 0, core.glyph)
+    val () = arrayptr_set_at<natLte(65535)>(glyphs, i2sz(0), core.glyph)
     and () = bufn_set32(nodes, 0, node)
     val live = meta.live
 in

@@ -14,6 +14,7 @@ staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_ligation_lookup_holder.sats"
 #include "font/opentype/tables/opentype_doors.hats"
 #include "font/opentype/ot_query_window.hats"
+#include "font/opentype/ot_query_glyphs.hats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
 fun ot_ligation_lookup_parse{nb:nat}(
@@ -45,8 +46,13 @@ fun ot_ligation_lookup_query{nb,c:nat}(
 in
     if m <= bufn_capacity(b) then (
         case+ ot_query_window(input, count, start) of
-        | ~OtQueryWindowFits(k, s) =>
-            ot_ligation_lookup_query_bound(b, inner, input, k, s, remaining)
+        | ~OtQueryWindowFits(k, s) => let
+                val glyphs = ot_query_glyphs(input, k)
+                val r = ot_ligation_lookup_query_bound(b, inner, glyphs, k, s, remaining)
+                val () = mem_array_free<natLte(65535)>(glyphs, i2sz(k))
+            in
+                r
+            end
         | ~OtQueryWindowOutside() => @{
                 status = LigatureMiss(),
                 result = @{matched = false, glyph = 0, components = 0}

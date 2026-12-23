@@ -17,8 +17,8 @@ datatype GlyphLigatureAffinity =
     | LigatureIncompatible
     | LigatureAffinityCapacity
 
-(* The matched words of a column of c bytes: at least the first glyph, at most the q <= 65535 slots. *)
-typedef GlyphLigatureInput(c:int) = [k:pos | 4 * k <= c; k <= 65535] @{
+(* The matched entries of the glyph and node tables: at least the first glyph, at most the q slots. *)
+typedef GlyphLigatureInput(q:int) = [k:pos | k <= q] @{
     count = int(k),
     status = GlyphPassStatus
 }
@@ -34,9 +34,14 @@ typedef GlyphLigatureStep(n:int) = @{
     status = GlyphPassStatus
 }
 
-(* nodes is a table of c bytes and weights a column of d component counts, each holding q entries (4*q <= c, q <= d); the
+(* nodes is a table of c bytes, glyphs and weights are columns of d entries, each holding q entries (4*q <= c, q <= d); the
    node count is parsed once per match against q (1 <= k <= q) and every walk over them is then proven. *)
-fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat | gm <= nb}(
+fun glyph_ligature_input
+    {nb:nat}
+    {n,c,d:nat}
+    {q:pos | q <= 65535; 4 * q <= c; q <= d}
+    {gm:nat | gm <= nb}
+(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -46,11 +51,11 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{q:pos | q <= 65535; 4 * q <= c}{gm:nat
     selection: GlyphSelection,
     node: GlyphNode(n),
     maximum: Nat,
-    glyphs: !BufN(c),
+    glyphs: !arrayptr(natLte(65535), d),
     nodes: !BufN(c),
     slots: int(q),
     remaining: &WorkLeft >> WorkLeft
-):<1> GlyphLigatureInput(c)
+):<1> GlyphLigatureInput(q)
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -106,7 +111,7 @@ fun glyph_ligature_step
     set: natLte(65535),
     selection: GlyphSelection,
     node: GlyphNode(n),
-    glyphs: !BufN(c),
+    glyphs: !arrayptr(natLte(65535), d),
     nodes: !BufN(c),
     weights: !arrayptr(GlyphComponents, d),
     slots: int(q),
