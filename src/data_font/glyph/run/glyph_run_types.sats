@@ -13,10 +13,8 @@ stadef GLYPH_COMPONENT_MAX =
     268435456 (* the same limit as a static: a component count is at most it *)
 typedef GlyphComponents = [c:nat | c <= GLYPH_COMPONENT_MAX] int(c)
 
-macdef GLYPH_RUN_OUTPUT_LIMIT = 268435456 (* glyph ids one multiple substitution may emit *)
-
 stadef GLYPH_RUN_OUTPUT_MAX =
-    268435456 (* the same limit as a static, for the proof 4 * count fits an int *)
+    268435456 (* glyph ids one multiple substitution may emit: 4 * count fits an int *)
 
 macdef GLYPH_ALLOCATION_BYTES_LIMIT =
     268435456 (* bytes of auxiliary tables (stacks, windows, arenas, lookup maps) one pass may allocate *)

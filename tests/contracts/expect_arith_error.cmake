@@ -1,7 +1,11 @@
 # One unproven operation under foundation/arith_strict.hats must be rejected by
 # the type checker, for the stated reason and inside the rejected_* function.
 #   -DPATSOPT=... -DSOURCE_DIR=... -DCASE=arith_reject_add -DEXPECT=<regex of the constraint>
-set(source "${SOURCE_DIR}/tests/memory/${CASE}.dats")
+#   [-DCASE_DIR=tests/memory] the directory of the case
+if(NOT DEFINED CASE_DIR)
+  set(CASE_DIR tests/memory)
+endif()
+set(source "${SOURCE_DIR}/${CASE_DIR}/${CASE}.dats")
 execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src" -d "${source}"
   RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)
 if(RESULT EQUAL 0)

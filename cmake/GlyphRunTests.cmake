@@ -24,3 +24,15 @@ add_test(NAME glyph_run_conformance COMMAND glyph_run_conformance)
 add_test(NAME glyph_run_phase_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_glyph_run_phase_error.cmake")
+# A multiple substitution the types refuse: no glyphs, a table shorter than the sequence, a
+# sequence past the output limit.
+function(anthracite_glyph_run_multiple_type_error name expect)
+  add_test(NAME glyph_run_multiple_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DCASE_DIR=tests/font/glyph/run" "-DCASE=glyph_run_multiple_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+  set_tests_properties(glyph_run_multiple_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+anthracite_glyph_run_multiple_type_error(empty "S2Ecst\\(>\\); S2EVar\\([0-9]+->S2Eintinf\\(0\\)\\), S2Eintinf\\(0\\)")
+anthracite_glyph_run_multiple_type_error(short_table "S2Ecst\\(\\*\\); S2Eintinf\\(4\\), S2EVar\\([0-9]+->S2Eintinf\\(3\\)")
+anthracite_glyph_run_multiple_type_error(past_limit "S2Ecst\\(GLYPH_RUN_OUTPUT_MAX\\)")

@@ -65,7 +65,7 @@ fun glyph_run_initial{n:nat}(
     previous: GlyphLink(n),
     next: GlyphLink(n)
 ):<!wrt> void
-(* The glyph-ID table holds count words in 4*count <= c bytes (parsed once by glyph_run_multiple). Each word is
+(* The glyph-ID table holds count words in 4*count <= c bytes. Each word is
    accepted only as a glyph of the run (0 <= w < meta.glyphs). Replaces node's glyph by the first word and inserts
    count-1 fresh nodes after it, at rows start .. start+count-2 (they must fit: start+count-1 <= n), from the
    other words; answers the last node of the sequence. A rejected word answers false and leaves every node of the

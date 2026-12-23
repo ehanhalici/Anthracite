@@ -22,7 +22,7 @@ in
     glyph_substitution_edit_status(status)
 end
 
-fn expand{c,k:pos}(
+fn expand{c,k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX}(
     run: &GlyphRun(1) >> GlyphRun(1),
     node: GlyphLinkId,
     output: !BufN(c),

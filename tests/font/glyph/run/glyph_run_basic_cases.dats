@@ -99,12 +99,6 @@ fun capacity(): Nat = let
     val () = bufn_set32(output, 0, 77)
     and () = bufn_set32(output, 1, 78)
     val run = run_test_take(glyph_run_multiple(run, 0, output, 2), run_test_rejected, errors)
-    val run = run_test_take(glyph_run_multiple(run, 0, output, 0), run_test_rejected, errors)
-    val run = run_test_take(
-        glyph_run_multiple(run, 0, output, SIGNED_INT_MAX_VALUE),
-        run_test_rejected,
-        errors
-    )
     val v = glyph_run_query(run, 0)
     val meta = glyph_run_meta(run)
     val () =

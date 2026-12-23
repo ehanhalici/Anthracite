@@ -34,53 +34,19 @@ in
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
 end
 
-fn table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
-    phase: GlyphRunPhase(1),
-    meta: &GlyphRunMeta,
-    s: GlyphStorage(n),
-    at: GlyphNode(n),
-    node: GlyphLinkId,
-    output: !BufN(c),
-    count: int(k),
-    used: int(u)
-):<1> GlyphRunEdit(1) =
-    if 4 * count > bufn_capacity(output) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
-    else
-        expand(phase, meta, s, at, node, used, output, count)
-
-fn fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
-    phase: GlyphRunPhase(1),
-    meta: &GlyphRunMeta,
-    s: GlyphStorage(n),
-    at: GlyphNode(n),
-    node: GlyphLinkId,
-    output: !BufN(c),
-    count: int(k),
-    used: int(u)
-):<1> GlyphRunEdit(1) =
-    if count - 1 > glyph_storage_count(s) - used then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
-    else
-        table(phase, meta, s, at, node, output, count, used)
-
-(* The sequence fits when used + count - 1 <= the storage count, compared as count - 1 <= n - used.
-   The count is parsed once against the glyph-ID table: 1 <= k <= the output limit, else GlyphDomain. *)
+(* The sequence fits when used + count - 1 <= the storage count, compared as count - 1 <= n - used. *)
 implement glyph_run_multiple(run, node, output, count) = let
     val+ ~GlyphRun(phase, meta, s) = run
-    val k = count
     var mm: GlyphRunMeta = meta
 in
     case+ glyph_run_live(s, mm, node) of
     | @{found = false, at = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
-    | @{found = true, at = at} =>
-        if k < 1 then
-            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
-        else if k > GLYPH_RUN_OUTPUT_LIMIT then
-            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
-        else let
+    | @{found = true, at = at} => let
             val used = meta.used
         in
-            fitted(phase, mm, s, at, node, output, k, used)
+            if count - 1 > glyph_storage_count(s) - used then
+                GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
+            else
+                expand(phase, mm, s, at, node, used, output, count)
         end
 end
