@@ -23,6 +23,7 @@ staload "data_font/private/font_metrics.sats"
 staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
 #include "font/raster/synthetic_sfnt.hats"
+#include "font/raster/synthetic_cff.hats"
 #include "font/raster/outline_print.hats"
 
 (* Type 2 subroutine calls (callsubr / callgsubr) over synthetic CFF faces built byte by byte:
@@ -49,11 +50,6 @@ staload "data_font/raster/private/font_outline_cff.sats"
 (* Two font dictionaries of 11 bytes each behind a one-byte-offset INDEX header. *)
 #define FDARRAY_BYTES 28
 
-(* Where the fixed tables start: behind the directory of six tables; maxp 0.5 (6 bytes,
-   padded to 8) and the CFF table follow them. *)
-#define SFNT_TABLES_AT 108
-#define SFNT_CFF_AT 272
-
 (* The subroutine bias of the Type 2 specification, written here independently of the engine. *)
 fun subr_bias(count: int): int =
     if count < 1240 then
@@ -62,49 +58,6 @@ fun subr_bias(count: int): int =
         1131
     else
         32768
-
-(* ---- Type 2 charstring words ---- *)
-fun cs_num(b: &Buf >> _, v: int): void = let
-    val () = put8(b, 28)
-in
-    put16(b, v)
-end
-
-fun cs_line(b: &Buf >> _, dx: int, dy: int): void = let
-    val () = cs_num(b, dx)
-    val () = cs_num(b, dy)
-in
-    put8(b, 5)
-end
-
-fun cs_move(b: &Buf >> _, dx: int, dy: int): void = let
-    val () = cs_num(b, dx)
-    val () = cs_num(b, dy)
-in
-    put8(b, 21)
-end
-
-fun cs_callsubr(b: &Buf >> _, operand: int): void = let
-    val () = cs_num(b, operand)
-in
-    put8(b, 10)
-end
-
-fun cs_callgsubr(b: &Buf >> _, operand: int): void = let
-    val () = cs_num(b, operand)
-in
-    put8(b, 29)
-end
-
-fun cs_return(b: &Buf >> _): void = put8(b, 11)
-
-fun cs_endchar(b: &Buf >> _): void = put8(b, 14)
-
-fun dict_int(b: &Buf >> _, v: int): void = let
-    val () = put8(b, 29)
-in
-    put32(b, v)
-end
 
 (* ---- the subroutines and glyphs of the faces ---- *)
 
@@ -294,81 +247,7 @@ fun item_bytes(kind: CffItems, n: int, k: int, b: &Buf >> _): void =
     | CidLocals1() => cid_local1(k, b)
     | CidGlyphs() => cid_glyph(k, b)
 
-fun item_length(kind: CffItems, n: int, k: int): int = let
-    var t: Buf = buf_make(16)
-    val () = item_bytes(kind, n, k, t)
-    val len = buf_len(t)
-    val () = buf_free(t)
-in
-    len
-end
-
-(* ---- INDEX, DICT and table assembly ---- *)
-fun index_offsets{r:nat} .<r>. (
-    left: int(r),
-    kind: CffItems,
-    n: int,
-    k: int,
-    off: int,
-    b: &Buf >> _
-): void =
-    if left = 0 then
-        ()
-    else let
-        val () = put32(b, off)
-    in
-        if left = 1 then
-            ()
-        else
-            index_offsets(left - 1, kind, n, k + 1, off + item_length(kind, n, k), b)
-    end
-
-fun index_items{r:nat} .<r>. (left: int(r), kind: CffItems, n: int, k: int, b: &Buf >> _): void =
-    if left = 0 then
-        ()
-    else let
-        val () = item_bytes(kind, n, k, b)
-    in
-        index_items(left - 1, kind, n, k + 1, b)
-    end
-
-(* An INDEX of count items with four-byte offsets. *)
-fun index_buf{c:nat}(kind: CffItems, count: int(c), n: int): Buf = let
-    var b: Buf = buf_make(64)
-    val () = put16(b, count)
-    val () =
-        if count = 0 then
-            ()
-        else let
-            val () = put8(b, 4)
-            val () = index_offsets(count + 1, kind, n, 0, 1, b)
-        in
-            index_items(count, kind, n, 0, b)
-        end
-in
-    b
-end
-
-fun cff_head_and_name(b: &Buf >> _): void = let
-    val () = put8(b, 1)
-    val () = put8(b, 0)
-    val () = put8(b, 4)
-    val () = put8(b, 4)
-    val () = put16(b, 1)
-    val () = put8(b, 1)
-    val () = put8(b, 1)
-    val () = put8(b, 2)
-in
-    put8(b, 65)
-end
-
-fun top_index_head(b: &Buf >> _, dict_bytes: int): void = let
-    val () = put16(b, 1)
-    val () = put8(b, 1)
-    val () = put8(b, 1)
-in
-    put8(b, 1 + dict_bytes)
-end
+#include "font/raster/synthetic_cff_index.hats"
 
 fun private_subrs(b: &Buf >> _): void = let
     val () = dict_int(b, PRIVATE_DICT_BYTES)
@@ -481,29 +360,6 @@ fun cff_cid(fmt: FdSelectFormat): Buf = let
     val () = append_owned(c, l1)
 in
     c
-end
-
-fun sfnt_wrap(glyphs: int, cff: Buf): Buf = let
-    var b: Buf = buf_make(512)
-    val () = put32(b, 1330926671) (* OTTO *)
-    val () = put16(b, 6)
-    val () = put16(b, 64)
-    val () = put16(b, 2)
-    val () = put16(b, 32)
-    val () = table_record(b, 1128678944, SFNT_CFF_AT, buf_len(cff)) (* CFF  *)
-    val () = table_record(b, 1668112752, SFNT_TABLES_AT + SFNT_CMAP_IN, 48) (* cmap *)
-    val () = table_record(b, 1751474532, SFNT_TABLES_AT + SFNT_HEAD_IN, 54) (* head *)
-    val () = table_record(b, 1751672161, SFNT_TABLES_AT + SFNT_HHEA_IN, 36) (* hhea *)
-    val () = table_record(b, 1752003704, SFNT_TABLES_AT + SFNT_HMTX_IN, 16) (* hmtx *)
-    val () = table_record(b, 1835104368, SFNT_TABLES_AT + SFNT_FIXED_BYTES, 6) (* maxp *)
-    val () = sfnt_cmap(b)
-    val () = sfnt_metrics_tables(b)
-    val () = put32(b, 20480)
-    val () = put16(b, glyphs)
-    val () = put16(b, 0)
-    val () = append_owned(b, cff)
-in
-    b
 end
 
 (* ---- outline printing ---- *)

@@ -11,3 +11,6 @@ staload "data_font/raster/font_gray.sats"
    FT_MulFix(v, scale) (65536 keeps font units); the advance is the hmtx advance scaled the same
    way. *)
 fun load_cff_outline{g:nat}(f: !Font, gid: int(g), scale: FtScale):<1> Advance26
+
+(* Logs why a glyph has no outline and leaves it empty. *)
+fun cff_outline_refused(f: !Font, reason: string):<1> void

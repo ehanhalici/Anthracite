@@ -17,7 +17,9 @@ function(anthracite_golden_harness name)
       -o "${generated}" -d "${ANTHRACITE_TEST_${name}}"
     DEPENDS "${ANTHRACITE_TEST_${name}}" tests/support/test_font_files.hats
       tests/support/test_doc_load.hats tests/font/raster/outline_print.hats
-      tests/font/raster/synthetic_sfnt.hats ${ATS_INTERFACES})
+      tests/font/raster/synthetic_sfnt.hats tests/font/raster/synthetic_cff.hats
+      tests/font/raster/synthetic_cff_index.hats tests/font/raster/synthetic_cff_faces.hats
+      ${ATS_INTERFACES})
   add_executable(${name} EXCLUDE_FROM_ALL "${generated}")
   add_dependencies(${name} unicode_data unicode_properties normalization_data script_data)
   target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
@@ -102,13 +104,22 @@ add_test(NAME ft_parity_golden COMMAND python3 -B "${GOLDEN_CHECK}"
 set_tests_properties(ft_parity_golden PROPERTIES LABELS golden TIMEOUT 600)
 
 # The same over faces the test builds byte by byte (what no vendored face has: component offsets under
-# a slanted or turned matrix); it writes them into the build directory, where the golden's writer
-# reads them.
+# a slanted or turned matrix, CFF programs with fractions and arithmetic, font matrices of one
+# dictionary and of two); it writes them into the build directory, where the golden's writer reads them.
+set(FT_SYNTHETIC_FACES "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_compound.ttf")
+foreach(face cff cff_slanted cff_turned cff_coarse cid_joined cid_slanted cid_alone)
+  list(APPEND FT_SYNTHETIC_FACES "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_${face}.otf")
+endforeach()
 anthracite_golden_harness(ft_synthetic_golden)
 add_test(NAME ft_synthetic_golden COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_golden.golden" --
-  "$<TARGET_FILE:ft_synthetic_golden>" "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_compound.ttf")
+  "$<TARGET_FILE:ft_synthetic_golden>" ${FT_SYNTHETIC_FACES})
 set_tests_properties(ft_synthetic_golden PROPERTIES LABELS golden)
+# The glyphs that are refused: empty, with the advance of the table and one line that names the reason.
+add_test(NAME ft_synthetic_refused COMMAND python3 -B "${GOLDEN_CHECK}"
+  --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_refused.golden" --
+  "$<TARGET_FILE:ft_synthetic_golden>" refused "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_refused.otf")
+set_tests_properties(ft_synthetic_refused PROPERTIES LABELS golden)
 
 # The PNG and JPEG files built in the program, byte for byte.
 anthracite_golden_harness(image_fixture_golden)

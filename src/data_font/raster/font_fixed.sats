@@ -49,6 +49,10 @@ fun ft_muldiv
     {a,b,c:int | ~A <= a; a <= A; ~B <= b; b <= B; ~C <= c; c <= C}
 (a: llint(a), b: llint(b), c: llint(c)):<> Fx(R)
 
+(* FT_SqrtFixed (ftcalc.c:880): the square root of a positive 16.16 value, rounded to the
+   nearest. *)
+fun ft_sqrt_fixed{v:pos | v <= I32_MAX}(v: llint(v)):<> [r:nat | r <= 16777217] llint(r)
+
 (* The largest multiple-of-d step at or below x, as its index: floor(x / d), an arithmetic right
    shift when d is a power of two. *)
 fun ft_floor_div{x:int | I32_MIN <= x; x <= I32_MAX}{d:pos}(

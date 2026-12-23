@@ -1,6 +1,6 @@
 (* FreeType's fixed-point arithmetic (data_font/raster/font_fixed.sats) against values computed
    with FreeType's own formulas (freetype-2.14.3 ftcalc.h FT_MulFix_64, ftcalc.c FT_DivFix and
-   FT_MulDiv, the ftobjs.h pixel macros) and the exact products the rasterizer's DDA takes:
+   FT_MulDiv and FT_SqrtFixed, the ftobjs.h pixel macros) and the exact products the rasterizer's DDA takes:
    half-way cases, negative operands, zero divisors and the ends of the operand ranges. The vector
    lengths (data_font/raster/font_hypot.sats) are what freetype-2.14.3's FT_Vector_Length answers:
    on an axis, in every quadrant, the smallest and the largest matrix entries. *)
@@ -325,6 +325,17 @@ implement main0() = let
                 (0LL - 9007199254740992LL)
             )
             + expect("mul 65536 65536", fx_mul{65536,65536}(65536LL, 65536LL), 4294967296LL)
+            + expect("sqrt 1", ft_sqrt_fixed(1LL), 256LL)
+            + expect("sqrt 2", ft_sqrt_fixed(2LL), 362LL)
+            + expect("sqrt 3", ft_sqrt_fixed(3LL), 443LL)
+            + expect("sqrt 65535", ft_sqrt_fixed(65535LL), 65535LL)
+            + expect("sqrt 65536", ft_sqrt_fixed(65536LL), 65536LL)
+            + expect("sqrt 65537", ft_sqrt_fixed(65537LL), 65536LL)
+            + expect("sqrt 98304", ft_sqrt_fixed(98304LL), 80265LL)
+            + expect("sqrt 131072", ft_sqrt_fixed(131072LL), 92682LL)
+            + expect("sqrt 1000000", ft_sqrt_fixed(1000000LL), 256000LL)
+            + expect("sqrt 16777216", ft_sqrt_fixed(16777216LL), 1048576LL)
+            + expect("sqrt 2147483647", ft_sqrt_fixed(2147483647LL), 11863283LL)
             + expect_int("hypot 65536 0", ft_hypot(65536, 0), 65536)
             + expect_int("hypot 0 -32768", ft_hypot(0, ~32768), 32768)
             + expect_int("hypot 65536 65536", ft_hypot(65536, 65536), 92682)

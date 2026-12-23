@@ -139,3 +139,22 @@ implement ft_pix_floor(x) = ft_floor_div(x, 64)
 implement ft_pix_ceil(x) = ft_floor_div(x + 63, 64)
 
 implement ft_pix_round(x) = ft_floor_div(x + 32, 64)
+
+(* The mean of a root t and of v / t rounded up, over and over: from above the root it only falls,
+   and stops on it or one below it. *)
+fun sqrt_descend{v,t:pos | v <= FX_PRODUCT_MAX; t <= 16777216} .<t>. (
+    v: llint(v),
+    t: llint(t)
+):<> [r:nat | r <= 16777217] llint(r) = let
+    prval () = quotient_le{v - 1,t}()
+    val next = (t + (v - 1LL) / t + 1LL) / 2LL
+in
+    if next > t then
+        t + 1LL
+    else if next = t then
+        t
+    else
+        sqrt_descend(v, next)
+end
+
+implement ft_sqrt_fixed(v) = sqrt_descend(65536LL * v, 16777216LL)

@@ -240,6 +240,24 @@ implement font_cff_glyph_subrs(f, gid) =
             res
         end
 
+implement font_cff_glyph_matrices(f, gid) =
+    case+ f of
+    | @FONT(s) => let
+            val res = sfnt_cff_glyph_matrices(s.file, s.cff_ctx, gid)
+        in
+            fold@(f);
+            res
+        end
+
+implement font_cff_operand(f, image, offset, length, p) =
+    case+ f of
+    | @FONT(s) => let
+            val res = sfnt_cff_operand(s.file, image, offset, length, p)
+        in
+            fold@(f);
+            res
+        end
+
 implement font_cff_gsubr(f, subrs, operand) =
     case+ f of
     | @FONT(s) => let

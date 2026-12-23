@@ -17,7 +17,8 @@ Regenerate (FreeType 2.14.3, the version the engine follows):
   nix-shell -p "python3.withPackages(ps: [ps.freetype-py])" \
     --run "python3 -I tools/font/ft_parity_golden.py ."
   nix-shell -p "python3.withPackages(ps: [ps.freetype-py])" \
-    --run "python3 -I tools/font/ft_parity_golden.py . build/ft_synthetic_compound.ttf"
+    --run "python3 -I tools/font/ft_parity_golden.py . build/ft_synthetic_compound.ttf \
+      build/ft_synthetic_{cff,cff_slanted,cff_turned,cff_coarse,cid_joined,cid_slanted,cid_alone}.otf"
 then check `python3 -c "import freetype; print(freetype.version())"` says (2, 14, 3).
 """
 
@@ -46,7 +47,8 @@ SETS = {
 }
 STRIDE = 64
 GOLDEN = os.path.join(ROOT, "tests", "font", "raster", "ft_parity_golden.golden")
-SYNTHETIC_FACES = ["compound"]
+SYNTHETIC_FACES = ["compound", "cff", "cff_slanted", "cff_turned", "cff_coarse", "cid_joined",
+                   "cid_slanted", "cid_alone"]
 SYNTHETIC_SIZES = [12, 31, 48]
 SYNTHETIC_GOLDEN = os.path.join(ROOT, "tests", "font", "raster", "ft_synthetic_golden.golden")
 

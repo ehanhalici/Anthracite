@@ -3,7 +3,9 @@
    font, and cover what no vendored face has. A section per face and size; a record names its glyph
    by index and lists the advance, the contour ends and the points (26.6, on the curve 1, conic 0,
    cubic 2).
-   Arguments: where the TrueType face is written. *)
+   Arguments: where the faces are written, one path for each in the order of golden_faces; or
+   refused and one path: the glyphs FreeType refuses too, and those we alone do (random, a matrix
+   that enlarges past every glyph), each with the line that says why. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -25,16 +27,19 @@ staload "data_font/raster/font_gray.sats"
 staload "data_font/raster/font_decompose.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
+staload "data_font/raster/private/font_outline_cff.sats"
 #include "font/raster/synthetic_sfnt.hats"
 #include "font/raster/outline_print.hats"
+#include "font/raster/synthetic_cff.hats"
+#include "font/raster/synthetic_cff_faces.hats"
 
 (* ---- the TrueType face: placed components ---- *)
 #define COMPOUND_GLYPHS 7
 (* The fixed tables behind the directory of seven tables; maxp 1.0, glyf and
    loca follow them. *)
 #define COMPOUND_TABLES_AT 124
-#define COMPOUND_MAXP_AT 280
-#define COMPOUND_GLYF_AT 312
+#define COMPOUND_MAXP_AT 328
+#define COMPOUND_GLYF_AT 360
 
 (* Component flags: word arguments that are offsets, more components, a 2x2 matrix, and the offset
    scaled by it. *)
@@ -180,7 +185,8 @@ fun compound_face(): Buf = let
     val () = table_record(b, 1735162214, COMPOUND_GLYF_AT, buf_len(glyf)) (* glyf *)
     val () = table_record(b, 1751474532, COMPOUND_TABLES_AT + SFNT_HEAD_IN, 54) (* head *)
     val () = table_record(b, 1751672161, COMPOUND_TABLES_AT + SFNT_HHEA_IN, 36) (* hhea *)
-    val () = table_record(b, 1752003704, COMPOUND_TABLES_AT + SFNT_HMTX_IN, 16) (* hmtx *)
+    val () =
+        table_record(b, 1752003704, COMPOUND_TABLES_AT + SFNT_HMTX_IN, SFNT_HMTX_BYTES) (* hmtx *)
     val () = table_record(b, 1819239265, loca_at, 2 * COMPOUND_GLYPHS + 2) (* loca *)
     val () = table_record(b, 1835104368, COMPOUND_MAXP_AT, 32) (* maxp *)
     val () = sfnt_cmap(b)
@@ -193,8 +199,14 @@ in
 end
 
 (* ---- printing ---- *)
+fun load_outline{g:nat}(f: !Font, gid: int(g)): Advance26 =
+    if font_outline_is_cff(f) then
+        load_cff_outline(f, gid, font_scale26(f))
+    else
+        load_ttf_outline(f, gid, font_scale26(f))
+
 fun print_glyph{g:nat}(f: !Font, gid: int(g)): void = let
-    val advance = load_ttf_outline(f, gid, font_scale26(f))
+    val advance = load_outline(f, gid)
     val () = print!("gid=", gid, " adv=", advance, " ends")
     val () = print_ends(font_get_contour_count(f), f, 0)
     val () = print!(" pts")
@@ -248,10 +260,40 @@ in
     if wrote = 1 then print_face(path, name) else 1
 end
 
+(* The faces of the golden, in the order of SYNTHETIC_FACES in tools/font/ft_parity_golden.py. *)
+fun golden_faces(): int =
+    print_fixture(c_argv(1), "compound", compound_face())
+        + print_fixture(c_argv(2), "cff", parity_named(MatrixNone(), ParityGlyphs(), PARITY_GLYPHS))
+        + print_fixture(
+            c_argv(3),
+            "cff_slanted",
+            parity_named(MatrixSlanted(), ParityGlyphs(), PARITY_GLYPHS)
+        )
+        + print_fixture(
+            c_argv(4),
+            "cff_turned",
+            parity_named(MatrixTurned(), ParityGlyphs(), PARITY_GLYPHS)
+        )
+        + print_fixture(
+            c_argv(5),
+            "cff_coarse",
+            parity_named(MatrixCoarse(), ParityGlyphs(), PARITY_GLYPHS)
+        )
+        + print_fixture(c_argv(6), "cid_joined", parity_keyed(MatrixUsual(), FontDicts()))
+        + print_fixture(c_argv(7), "cid_slanted", parity_keyed(MatrixSlanted(), FontDicts()))
+        + print_fixture(c_argv(8), "cid_alone", parity_keyed(MatrixNone(), FontDictsAlone()))
+
+fun refused_faces(path: string): int =
+    print_fixture(path, "refused", parity_named(MatrixNone(), RefusedGlyphs(), REFUSED_GLYPHS))
+        + print_fixture(path, "unusable", parity_named(MatrixUnusable(), ParityGlyphs(), 2))
+
 implement main0() =
-    if ine(c_argc(), 2) then
+    if ieq(c_argc(), 9) then
+        (if igt(golden_faces(), 0) then exit(1) else ())
+    else if ieq(c_argc(), 3) then (
+        if igt(refused_faces(c_argv(2)), 0) then
+            exit(1)
+        else
+            ()
+    ) else
         exit(2)
-    else if igt(print_fixture(c_argv(1), "compound", compound_face()), 0) then
-        exit(1)
-    else
-        ()

@@ -1,0 +1,51 @@
+section refused_12
+gid=0 adv=384 ends 2 pts 8,8,1 238,8,1 238,238,1
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=1 adv=384 ends pts
+event=font_outline_cff status=rejected reason=operator fallback=empty_glyph
+gid=2 adv=384 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=3 adv=384 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=4 adv=384 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=5 adv=384 ends pts
+section refused_31
+gid=0 adv=992 ends 2 pts 20,20,1 615,20,1 615,615,1
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=1 adv=992 ends pts
+event=font_outline_cff status=rejected reason=operator fallback=empty_glyph
+gid=2 adv=992 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=3 adv=992 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=4 adv=992 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=5 adv=992 ends pts
+section refused_48
+gid=0 adv=1536 ends 2 pts 31,31,1 952,31,1 952,952,1
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=1 adv=1536 ends pts
+event=font_outline_cff status=rejected reason=operator fallback=empty_glyph
+gid=2 adv=1536 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=3 adv=1536 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=4 adv=1536 ends pts
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+gid=5 adv=1536 ends pts
+section unusable_12
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=0 adv=384 ends pts
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=1 adv=384 ends pts
+section unusable_31
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=0 adv=992 ends pts
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=1 adv=992 ends pts
+section unusable_48
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=0 adv=1536 ends pts
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+gid=1 adv=1536 ends pts

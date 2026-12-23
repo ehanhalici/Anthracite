@@ -235,6 +235,32 @@ typedef SfntCffSubrs = [n,l:nat | l <= n][gp,lp:int] @{
     locals = int(lp)
 }
 
+(* How a CFF face finds a glyph's font dictionary: the top one is the only one, or FDSelect names it. *)
+datatype SfntCffKeying =
+      CffNameKeyed
+    | CffCidKeyed
+
+(* The FontMatrix entries over one glyph: the top dictionary's and, in a CID face, the one of the
+   glyph's font dictionary. A slot starts at the entry's first operand (it holds six at least) and
+   ends with its dictionary; it is absent where the dictionary states no matrix. *)
+typedef SfntCffMatrixSlot = [b:bool][n,o,l:nat | o + l <= n; l <= SZ_MAX] @{
+    present = bool(b),
+    image = int(n),
+    offset = int(o),
+    length = int(l)
+}
+
+typedef SfntCffMatrices = @{
+    top = SfntCffMatrixSlot,
+    keying = SfntCffKeying,
+    sub = SfntCffMatrixSlot
+}
+
+typedef SfntCffOperandOf(p:int,l:int) = [q,v:int | p < q; q <= l] @{
+    next = int(q),
+    value = int(v)
+}
+
 (* The glyf spans of the glyphs of a face, one per glyph, decoded once from loca when the face is
    parsed: element k is the span of glyph k proven inside the image of image bytes, so a lookup
    reads it without a check. glyf is where the glyf table starts (the place of an empty glyph). A
@@ -412,6 +438,16 @@ fun sfnt_cff_glyph_window{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)):<> S
 (* The subroutine INDEXes of glyph gid, found once per glyph (in a CID face through FDSelect and
    the glyph's font dict); none when the context is invalid or holds none. *)
 fun sfnt_cff_glyph_subrs{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)):<1> SfntCffSubrs
+fun sfnt_cff_glyph_matrices{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)):<1> SfntCffMatrices
+(* The operand at p of a dictionary entry (l bytes at o of the image): where the next one starts and
+   the value of an integer, 0 for a real and for bytes that are no operand. *)
+fun sfnt_cff_operand{n,o,l,p:nat | o + l <= n; p < l}(
+    b: &Buf,
+    image: int(n),
+    offset: int(o),
+    length: int(l),
+    p: int(p)
+):<> SfntCffOperandOf(p, l)
 (* The subroutine a callgsubr / callsubr operand names: the bias is added to the operand here, and
    the window is absent when the biased index lies outside the INDEX. *)
 fun sfnt_cff_gsubr{i:int}(b: &Buf, subrs: SfntCffSubrs, operand: int(i)):<> SfntWindowSlot

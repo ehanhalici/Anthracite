@@ -82,7 +82,8 @@ add_custom_command(OUTPUT "${CFF_SUBR_GENERATED}"
     -o "${CFF_SUBR_GENERATED}" -d "${ANTHRACITE_TEST_cff_subr_contracts}"
   DEPENDS "${ANTHRACITE_TEST_cff_subr_contracts}" tests/support/test_os_airlock.sats
     tests/support/test_font_files.hats tests/font/raster/outline_print.hats
-    tests/font/raster/synthetic_sfnt.hats ${ATS_INTERFACES})
+    tests/font/raster/synthetic_sfnt.hats tests/font/raster/synthetic_cff.hats
+    tests/font/raster/synthetic_cff_index.hats ${ATS_INTERFACES})
 add_executable(cff_subr_contracts EXCLUDE_FROM_ALL "${CFF_SUBR_GENERATED}")
 target_compile_definitions(cff_subr_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(cff_subr_contracts PRIVATE anthracite_host native_text_engine m

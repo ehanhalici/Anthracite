@@ -46,7 +46,7 @@ staload "data_font/private/font_storage.sats"
    every access below is an index proven against it (words: 4 bytes each). *)
 #define FONT_FLAG_BYTES 8192
 #define FONT_CACHE_ROWS 1024
-#define FONT_CFF_STACK_WORDS 64
+#define FONT_CFF_STACK_WORDS 80
 
 (* A style face of the primary face: its bytes, tables, glyph locations and CFF context, the
    parts a swap trades with the primary's (no character map: the glyph id is the primary's). *)

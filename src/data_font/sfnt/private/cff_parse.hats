@@ -307,19 +307,21 @@ fun cff_nibbles_end{c,p,r:nat | p + r <= c; c <= SZ_MAX} .<r>. (
             cff_nibbles_end(rem - 1, b, p + 1)
     end
 
-(* The operands read so far (~1: no entry yet): the state of the dictionary scan. *)
-typedef CffDictState = [cs,ps,po,sb,fa,fs:int] @{
+(* The operands read so far (~1: no entry yet): the state of the dictionary scan. matrix is where the
+   operands of the FontMatrix entry start. *)
+typedef CffDictState = [cs,ps,po,sb,fa,fs,fm:int] @{
     charstrings = int(cs),
     priv_sz = int(ps),
     priv_off = int(po),
     subrs = int(sb),
     fdarray = int(fa),
-    fdselect = int(fs)
+    fdselect = int(fs),
+    matrix = int(fm)
 }
 
 (* A dictionary read: a malformed one (valid false) has no entry at all, a fact of the type. *)
-typedef CffDictVals = [v:bool][cs,ps,po,sb,fa,fs:int |
-    v || (cs == ~1 && ps == 0 && po == ~1 && sb == ~1 && fa == ~1 && fs == ~1)
+typedef CffDictVals = [v:bool][cs,ps,po,sb,fa,fs,fm:int |
+    v || (cs == ~1 && ps == 0 && po == ~1 && sb == ~1 && fa == ~1 && fs == ~1 && fm == ~1)
 ] @{
     valid = bool(v),
     charstrings = int(cs),
@@ -327,11 +329,20 @@ typedef CffDictVals = [v:bool][cs,ps,po,sb,fa,fs:int |
     priv_off = int(po),
     subrs = int(sb),
     fdarray = int(fa),
-    fdselect = int(fs)
+    fdselect = int(fs),
+    matrix = int(fm)
 }
 
 fn cff_dict_init():<> CffDictState =
-    @{charstrings = ~1, priv_sz = 0, priv_off = ~1, subrs = ~1, fdarray = ~1, fdselect = ~1}
+    @{
+        charstrings = ~1,
+        priv_sz = 0,
+        priv_off = ~1,
+        subrs = ~1,
+        fdarray = ~1,
+        fdselect = ~1,
+        matrix = ~1
+    }
 
 fn cff_dict_apply1{o:nat}{cnt:nat}{a,v:int}(
     d: CffDictState,
@@ -347,7 +358,8 @@ fn cff_dict_apply1{o:nat}{cnt:nat}{a,v:int}(
             priv_off = d.priv_off,
             subrs = d.subrs,
             fdarray = d.fdarray,
-            fdselect = d.fdselect
+            fdselect = d.fdselect,
+            matrix = d.matrix
         }
     else if d_op = 18 && cnt >= 2 then
         @{
@@ -356,7 +368,8 @@ fn cff_dict_apply1{o:nat}{cnt:nat}{a,v:int}(
             priv_off = v,
             subrs = d.subrs,
             fdarray = d.fdarray,
-            fdselect = d.fdselect
+            fdselect = d.fdselect,
+            matrix = d.matrix
         }
     else if d_op = 19 && cnt >= 1 then
         @{
@@ -365,16 +378,19 @@ fn cff_dict_apply1{o:nat}{cnt:nat}{a,v:int}(
             priv_off = d.priv_off,
             subrs = v,
             fdarray = d.fdarray,
-            fdselect = d.fdselect
+            fdselect = d.fdselect,
+            matrix = d.matrix
         }
     else
         d
 
-fn cff_dict_apply2{o:nat}{cnt:nat}{v:int}(
+(* v is the last operand of the entry, entry where its first one starts. *)
+fn cff_dict_apply2{o:nat}{cnt:nat}{v,e:int}(
     d: CffDictState,
     op2: int(o),
     cnt: int(cnt),
-    v: int(v)
+    v: int(v),
+    entry: int(e)
 ):<> CffDictState =
     if op2 = 36 && cnt >= 1 then
         @{
@@ -383,7 +399,8 @@ fn cff_dict_apply2{o:nat}{cnt:nat}{v:int}(
             priv_off = d.priv_off,
             subrs = d.subrs,
             fdarray = v,
-            fdselect = d.fdselect
+            fdselect = d.fdselect,
+            matrix = d.matrix
         }
     else if op2 = 37 && cnt >= 1 then
         @{
@@ -392,7 +409,18 @@ fn cff_dict_apply2{o:nat}{cnt:nat}{v:int}(
             priv_off = d.priv_off,
             subrs = d.subrs,
             fdarray = d.fdarray,
-            fdselect = v
+            fdselect = v,
+            matrix = d.matrix
+        }
+    else if op2 = 7 && cnt >= 6 then
+        @{
+            charstrings = d.charstrings,
+            priv_sz = d.priv_sz,
+            priv_off = d.priv_off,
+            subrs = d.subrs,
+            fdarray = d.fdarray,
+            fdselect = d.fdselect,
+            matrix = entry
         }
     else
         d
@@ -495,7 +523,8 @@ fn cff_dict_bad():<> CffDictVals =
         priv_off = ~1,
         subrs = ~1,
         fdarray = ~1,
-        fdselect = ~1
+        fdselect = ~1,
+        matrix = ~1
     }
 
 (* left counts the bytes still unread (p + left = lim); every entry consumes at least one,
@@ -508,9 +537,11 @@ fn cff_dict_done(d: CffDictState):<> CffDictVals =
         priv_off = d.priv_off,
         subrs = d.subrs,
         fdarray = d.fdarray,
-        fdselect = d.fdselect
+        fdselect = d.fdselect,
+        matrix = d.matrix
     }
 
+(* entry is where the operands of the entry being read start: past the operator before it. *)
 fun cff_dict_scan{c,lim,k,p,n:nat | lim <= c; p + k == lim; c <= SZ_MAX; n <= p} .<k>. (
     left: int(k),
     b: !BufN(c),
@@ -519,6 +550,7 @@ fun cff_dict_scan{c,lim,k,p,n:nat | lim <= c; p + k == lim; c <= SZ_MAX; n <= p}
     cnt: int(n),
     a: [a:int] int(a),
     v: [v:int] int(v),
+    entry: [e:int] int(e),
     acc: CffDictState
 ):<> CffDictVals =
     if left = 0 then
@@ -539,15 +571,26 @@ fun cff_dict_scan{c,lim,k,p,n:nat | lim <= c; p + k == lim; c <= SZ_MAX; n <= p}
                         0,
                         0,
                         0,
-                        cff_dict_apply2(acc, bufn_get(b, p + 1), cnt, v)
+                        p + 2,
+                        cff_dict_apply2(acc, bufn_get(b, p + 1), cnt, v, entry)
                     )
             ) else
-                cff_dict_scan(left - 1, b, lim, p + 1, 0, 0, 0, cff_dict_apply1(acc, b0, cnt, a, v))
+                cff_dict_scan(
+                    left - 1,
+                    b,
+                    lim,
+                    p + 1,
+                    0,
+                    0,
+                    0,
+                    p + 1,
+                    cff_dict_apply1(acc, b0, cnt, a, v)
+                )
         ) else let
             val step = cff_dict_num(b, lim, p, b0)
         in
             if step.valid then
-                cff_dict_scan(lim - step.at, b, lim, step.at, cnt + 1, v, step.value, acc)
+                cff_dict_scan(lim - step.at, b, lim, step.at, cnt + 1, v, step.value, entry, acc)
             else
                 cff_dict_bad()
         end
@@ -558,7 +601,7 @@ fn cff_parse_dict{c,lim,o,l:nat | lim <= c; o + l <= lim; c <= SZ_MAX}(
     lim: int(lim),
     off: int(o),
     len: int(l)
-):<> CffDictVals = cff_dict_scan(len, b, off + len, off, 0, 0, 0, cff_dict_init())
+):<> CffDictVals = cff_dict_scan(len, b, off + len, off, 0, 0, 0, off, cff_dict_init())
 
 fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>. (
     rem: int(r),
@@ -942,6 +985,21 @@ fn cff_fd_for_gid{c,lim:nat | c <= SZ_MAX}{fds,g:int | lim <= c; g >= 0}(
             ~1
     end
 
+(* The font dictionary of a glyph of a CID face (the empty span when FDSelect names none). *)
+fn cff_fd_span{c,lim:nat | c <= SZ_MAX}{g:int | lim <= c; g >= 0}(
+    b: !BufN(c),
+    lim: int(lim),
+    ctx: SfntCffContext,
+    gid: int(g)
+):<1> CffSpanOf(lim) = let
+    val fdi = cff_fd_for_gid(b, lim, ctx.fdselect, gid)
+in
+    if fdi < 0 then
+        cff_span_none(lim)
+    else
+        cff_index_item_at(b, lim, ctx.fdarray, fdi)
+end
+
 fn cff_lsubr_pos_for_gid{c,lim:nat | c <= SZ_MAX}{g:int | lim <= c; g >= 0}(
     b: !BufN(c),
     lim: int(lim),
@@ -951,29 +1009,23 @@ fn cff_lsubr_pos_for_gid{c,lim:nat | c <= SZ_MAX}{g:int | lim <= c; g >= 0}(
     if ctx.fdarray < 0 then
         ctx.lsubrs
     else let
-        val fdi = cff_fd_for_gid(b, lim, ctx.fdselect, gid)
+        val item = cff_fd_span(b, lim, ctx, gid)
     in
-        if fdi < 0 then
+        if not(item.present) then
             ~1
         else let
-            val item = cff_index_item_at(b, lim, ctx.fdarray, fdi)
+            val fd = cff_parse_dict(b, lim, item.offset, item.length)
         in
-            if not(item.present) then
+            if not(fd.valid) then
+                ~1
+            else if ctx.cff.offset < 0 then
+                ~1
+            else if ctx.cff.offset > lim then
                 ~1
             else let
-                val fd = cff_parse_dict(b, lim, item.offset, item.length)
+                val p = cff_priv_lsubr_at(b, lim, ctx.cff.offset, fd.priv_sz, fd.priv_off)
             in
-                if not(fd.valid) then
-                    ~1
-                else if ctx.cff.offset < 0 then
-                    ~1
-                else if ctx.cff.offset > lim then
-                    ~1
-                else let
-                    val p = cff_priv_lsubr_at(b, lim, ctx.cff.offset, fd.priv_sz, fd.priv_off)
-                in
-                    if p < 0 then ~1 else p
-                end
+                if p < 0 then ~1 else p
             end
         end
     end
@@ -1055,6 +1107,65 @@ in
     end
 end
 
+fn cff_matrix_none{n:nat}(len: int(n)):<> SfntCffMatrixSlot =
+    @{present = false, image = len, offset = 0, length = 0}
+
+(* The FontMatrix entry of the dictionary in the span d, from its first operand to the end of the
+   dictionary; absent when the dictionary has none. *)
+fn cff_matrix_slot{c,lim,n:nat | lim <= c; lim <= n; c <= SZ_MAX}(
+    b: !BufN(c),
+    lim: int(lim),
+    len: int(n),
+    d: CffSpanOf(lim)
+):<> SfntCffMatrixSlot = let
+    val at = (cff_parse_dict(b, lim, d.offset, d.length)).matrix
+    val finish = d.offset + d.length
+in
+    if at < 0 then
+        cff_matrix_none(len)
+    else if at > finish then
+        cff_matrix_none(len)
+    else
+        @{present = true, image = len, offset = at, length = finish - at}
+end
+
+(* The top dictionary: the first item of the INDEX behind the header and the name INDEX. *)
+fn cff_top_span{c,lim:nat | lim <= c; c <= SZ_MAX}{co:int}(
+    b: !BufN(c),
+    lim: int(lim),
+    cff_off: int(co)
+):<> CffSpanOf(lim) =
+    if cff_off < 0 then
+        cff_span_none(lim)
+    else if cff_off > lim then
+        cff_span_none(lim)
+    else if lim - cff_off < 4 then
+        cff_span_none(lim)
+    else let
+        val names = cff_index_read(b, lim, cff_off + bufn_get(b, cff_off + 2))
+    in
+        cff_index_item_at(b, lim, names.next, 0)
+    end
+
+fn cff_glyph_matrices_n{c,g:nat | c <= SZ_MAX}(
+    b: !BufN(c),
+    ctx: SfntCffContext,
+    gid: int(g)
+):<1> SfntCffMatrices = let
+    val len = bufn_len(b)
+    val e = cff_ctx_limit(len, ctx)
+    val top = cff_matrix_slot(b, e.lim, len, cff_top_span(b, e.lim, ctx.cff.offset))
+in
+    if ctx.fdarray < 0 then
+        @{top = top, keying = CffNameKeyed(), sub = cff_matrix_none(len)}
+    else
+        @{
+            top = top,
+            keying = CffCidKeyed(),
+            sub = cff_matrix_slot(b, e.lim, len, cff_fd_span(b, e.lim, ctx, gid))
+        }
+end
+
 (* The subroutine an operand names in the INDEX at pos: the header is read once, the bias added,
    and the biased index compared with the count once; the item read takes it as i < count. *)
 fn cff_subr_item{c,lim:nat | c <= SZ_MAX}{pos,i:int | lim <= c}(
@@ -1091,6 +1202,23 @@ in
         cff_slot_of(len, lim, cff_subr_item(b, lim, pos, operand))
 end
 
+(* The operand is bound to the bytes by one comparison of the image length, like a subroutine. *)
+fn cff_operand_n{c,n,o,l,p:nat | c <= SZ_MAX; o + l <= n; p < l}(
+    b: !BufN(c),
+    image: int(n),
+    offset: int(o),
+    length: int(l),
+    p: int(p)
+):<> SfntCffOperandOf(p, l) =
+    if image != bufn_len(b) then
+        @{next = length - (length - p - 1), value = 0}
+    else let
+        val at = offset + p
+        val step = cff_dict_num(b, offset + length, at, bufn_get(b, at))
+    in
+        @{next = step.at - offset, value = step.value}
+    end
+
 implement sfnt_cff_context_empty() = cff_ctx_invalid()
 
 (* The table of the face is bound to the blob (one length comparison): a face of other bytes has
@@ -1116,6 +1244,22 @@ end
 implement sfnt_cff_glyph_subrs(b, ctx, gid) = let
     val () = buf_index_var(b)
     val r = cff_glyph_subrs_n(b, ctx, gid)
+    val () = buf_unindex_var(b)
+in
+    r
+end
+
+implement sfnt_cff_glyph_matrices(b, ctx, gid) = let
+    val () = buf_index_var(b)
+    val r = cff_glyph_matrices_n(b, ctx, gid)
+    val () = buf_unindex_var(b)
+in
+    r
+end
+
+implement sfnt_cff_operand(b, image, offset, length, p) = let
+    val () = buf_index_var(b)
+    val r = cff_operand_n(b, image, offset, length, p)
     val () = buf_unindex_var(b)
 in
     r

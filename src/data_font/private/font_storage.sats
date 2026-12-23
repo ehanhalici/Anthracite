@@ -195,8 +195,20 @@ fun font_cff_glyph_window{g:nat}(f: !Font, gid: int(g)):<1> SfntWindowSlot
 (* The subroutines of a glyph are found once (font_cff_glyph_subrs); a call names one by its
    unbiased operand (sfnt_cff_gsubr / sfnt_cff_lsubr). *)
 fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)):<1> SfntCffSubrs
+fun font_cff_glyph_matrices{g:nat}(f: !Font, gid: int(g)):<1> SfntCffMatrices
+fun font_cff_operand{n,o,l,p:nat | o + l <= n; p < l}(
+    f: !Font,
+    image: int(n),
+    offset: int(o),
+    length: int(l),
+    p: int(p)
+):<1> SfntCffOperandOf(p, l)
 fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
 fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
-(* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
-fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)):<> Cff16
-fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: Cff16):<!wrt> void
+
+(* The words of a charstring at work: its operand stack (48 of them), then its 32 transient ones (put
+   and get). *)
+stadef CFF_WORDS = 80
+
+fun font_cff_stk_get{i:nat | i < CFF_WORDS}(f: !Font, i: int(i)):<> Cff16
+fun font_cff_stk_set{i:nat | i < CFF_WORDS}(f: !Font, i: int(i), v: Cff16):<!wrt> void

@@ -1,11 +1,12 @@
 (* Synthetic font files built byte by byte for the raster tests: the big-endian writers, a table
    directory record and the fixed tables both kinds of face share (cmap, head, hhea, hmtx, in
-   this order and 156 bytes in all); maxp and the outline tables come after them. *)
+   this order and 204 bytes in all); maxp and the outline tables come after them. *)
 #define SFNT_CMAP_IN 0
 #define SFNT_HEAD_IN 48
 #define SFNT_HHEA_IN 104
 #define SFNT_HMTX_IN 140
-#define SFNT_FIXED_BYTES 156
+#define SFNT_HMTX_BYTES 64
+#define SFNT_FIXED_BYTES 204
 
 fun put8(b: &Buf >> _, v: int): void = buf_push(b, test_byte(v))
 
@@ -70,7 +71,8 @@ in
     put_zeros(8, b)
 end
 
-(* head (54 bytes, padded to 56), hhea (36), hmtx (one long metric, 16). *)
+(* head (54 bytes, padded to 56), hhea (36), hmtx (one long metric and the bearings
+   of 30 more glyphs, 64). *)
 fun sfnt_metrics_tables(b: &Buf >> _): void = let
     val () = put_zeros(12, b)
     val () = put32(b, 1594834165)
@@ -85,5 +87,5 @@ fun sfnt_metrics_tables(b: &Buf >> _): void = let
     val () = put16(b, 1)
     val () = put16(b, 500)
 in
-    put_zeros(14, b)
+    put_zeros(62, b)
 end
