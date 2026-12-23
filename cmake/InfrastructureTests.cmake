@@ -219,6 +219,10 @@ anthracite_contract_test(budget_contracts tests/memory/budget_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME budget_contracts COMMAND budget_contracts)
 set_tests_properties(budget_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=budget_contracts errors=0")
+# The most lines a document's table holds, and one more, asked without a table.
+anthracite_contract_test(line_limit_contracts tests/memory/line_limit_contracts.dats)
+add_test(NAME line_limit_contracts COMMAND line_limit_contracts)
+set_tests_properties(line_limit_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=line_limit_contracts errors=0")
 function(anthracite_budget_type_error name expect)
   add_test(NAME budget_${name}_type_error COMMAND "${CMAKE_COMMAND}"
     "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

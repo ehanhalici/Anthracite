@@ -173,7 +173,7 @@ fun lines_apply_splice
     val deleted = arith_sub(tail, keep)
     val new_n = arith_sub(arith_add(old_n, added), deleted)
 in
-    if new_n <= DOC_LINE_LIMIT then let
+    if line_count_fits(new_n) then let
         val new_b = bufn_make(max(4096, arith_mul(arith_add(new_n, 4), 4)))
         val () = copy_keep_lines(d, new_b, 0, keep)
         val after_nl = scan_add_edit_nls(d, at, en, new_b, keep, added)

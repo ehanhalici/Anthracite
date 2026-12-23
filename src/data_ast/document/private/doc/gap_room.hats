@@ -94,12 +94,12 @@ implement doc_line_extent(d, i) =
 
 (* The start of line ln, in a table with room for its word: a full table at least doubles, up to the
    SZ_MAX bytes that hold every line there may be (bufn_reserve). *)
-fun store_line_start{c,l:nat | c <= SZ_MAX}(
+fun store_line_start{c,l:nat | c <= SZ_MAX; l <= SZ_MAX}(
     lines: &BufN(c) >> BufN(c2),
     ln: int(l),
     off: DocPos
 ):<1> #[c2:nat | c <= c2; 4 * l + 4 <= c2; c2 <= SZ_MAX] void =
-    if ln < DOC_LINE_LIMIT then let
+    if line_count_fits(arith_add(ln, 1)) then let
         val () = bufn_reserve(lines, arith_mul(arith_add(ln, 1), 4))
     in
         line_word_set(lines, ln, off)
