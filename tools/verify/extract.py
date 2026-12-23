@@ -1,7 +1,7 @@
 """usage: extract.py TREE IN OUT : IN with the private functions compared exhaustively, verbatim from a tree, at its EXTRACTED mark."""
 import re,sys
 T,I,O=sys.argv[1:4]; U=T+'/src/ui_workspace/'
-L=[(U+'application/private/ui/down_menu_clip.hats','tab_pane_shift_down'),
+L=[(U+'application/private/ui/pane_header.hats','tab_pane_shift_down'),
 (U+'application/private/ui/open_general_context.hats','tab_pane_shift_r'),
 (U+'application/private/ui/open_general_context.hats','tab_pane_move_in'),
 (U+'application/private/ui/open_general_context.hats','tab_pane_move'),
