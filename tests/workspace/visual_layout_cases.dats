@@ -1492,6 +1492,53 @@ in
             andalso cleared)
 end
 
+fun selected_to(
+    f: !Font,
+    r: !Rend,
+    tabs: !Tabs,
+    root: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _,
+    x: CaretX,
+    extend: Toggle
+): bool = let
+    val top = selection_top(tabs, 0)
+    val lh = font_line_h(f)
+in
+    tabs_embed_select(f, r, tabs, 0, x, top + 1, 0, 640, lh, root, cache, scratch, extend)
+end
+
+fun word_width(f: !Font, r: !Rend, text: string): PxNat = let
+    val word = bytes(text)
+    val width = font_width_buf(f, r, word, buf_len(word))
+    val () = buf_free(word)
+in
+    width
+end
+
+(* A selection that does not begin where its text does copies that text: "beta" of the child. *)
+fun selection_middle(
+    f: !Font,
+    r: !Rend,
+    tabs: !Tabs,
+    root: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): Nat = let
+    val x = selection_x(f, r, tabs)
+    val began = selected_to(f, r, tabs, root, cache, scratch, x + word_width(f, r, "alpha "), Off)
+    val width = word_width(f, r, "alpha beta")
+    val extended = selected_to(f, r, tabs, root, cache, scratch, x + width, On)
+    var clipboard: Buf = buf_make(0)
+    val copied = cache_copy_embed_selection(cache, clipboard)
+    val content = ieq(buf_len(clipboard), 4) andalso test_text_token_is(clipboard, 0, 4, "beta")
+    val () = println!("event=embed_selection_middle copied=", copied, " bytes=", buf_len(clipboard))
+    val () = buf_free(clipboard)
+    val () = cache_clear_embed_selection(cache)
+in
+    test_miss(began andalso extended andalso copied andalso content)
+end
+
 fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val child = bytes("alpha beta gamma ^a\n")
     val length = buf_len(child)
@@ -1507,11 +1554,12 @@ fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = l
     var scratch = buf_make(256)
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
     val errors = selection_drag(f, r, tabs, root, cache, scratch)
+    val middle = selection_middle(f, r, tabs, root, cache, scratch)
     val () = tabs_free(tabs)
     val () = cache_free(cache)
     val () = buf_free(scratch)
 in
-    (errors + test_miss(ieq(written, 1)))
+    (errors + middle + test_miss(ieq(written, 1)))
 end
 
 fun write_note(root: !Buf, name: string, text: string): Buf = let
