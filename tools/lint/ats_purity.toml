@@ -225,7 +225,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/document" = 7
 "src/data_ast/layout" = 10
 "src/data_ast/parser/block" = 4
-"src/data_font/glyph/context" = 3
 "src/data_font/raster" = 3
 "src/data_font/resources" = 12
 "src/data_font/text" = 9

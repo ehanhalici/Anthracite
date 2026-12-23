@@ -15,19 +15,19 @@ typedef GlyphWindowRows(x:int) = [k,p:nat | k <= x; p <= k] @{
 }
 
 (* The slots a span takes of a window of n slots: k of them, the input run the p from start s on
-   (s + p <= k). A span that is not valid for the window takes none (k = p = 0). *)
-typedef GlyphWindowTaken(n:int) = [s,k,p:nat | k <= n; s + p <= k] @{
+   (s + p <= k), at most the x of the span. A span that is not valid for the window takes none (k = p = 0). *)
+typedef GlyphWindowTaken(n:int,x:int) = [s,k,p:nat | k <= n; s + p <= k; p <= x] @{
     start = int(s),
     count = int(k),
     input = int(p)
 }
 
 fun glyph_window_status_valid(status: GlyphWindowStatus):<> bool
-fun glyph_window_span_taken{b,i,l,n:nat}(
-    span: GlyphWindowSpan,
+fun glyph_window_span_taken{b,i,l,n:nat}{x:nat | x <= SZ_MAX}(
+    span: GlyphWindowSpanOf(x),
     limits: GlyphWindowLimits(b, i, l),
     capacity: int(n)
-):<> GlyphWindowTaken(n)
+):<> GlyphWindowTaken(n, x)
 (* Turns the k filled slots around; they fit the glyph column (4*k <= c) and the node column (k <= q). *)
 fun glyph_window_reverse{c:nat | c <= SZ_MAX}{q,k:nat | 4 * k <= c; k <= q}(
     glyphs: !BufN(c),

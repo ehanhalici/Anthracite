@@ -63,28 +63,31 @@ fn action{nb:nat}{n,i:nat | i < n}(
     generation: Sz,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionEvent = let
-
+    val chain = frame.chain
 in
     case+ ot_context_action_n(b, context, index) of
     | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassContextAction())
-    | ~ContextActionFound(lookup) =>
-        if lookup.position >= frame.chain.count then (
-            if glyph_substitution_stack_set(
-                stack,
-                depth,
-                glyph_substitution_frame_action(frame, index)
-            )
-            then
-                glyph_substitution_event_continue(depth)
-            else
-                glyph_substitution_event_fault(GlyphPassReference())
-        ) else let
-            val target = glyph_context_arena_node(arena, frame.chain, lookup.position, remaining)
+    | ~ContextActionFound(lookup) => let
+            val position = lookup.position
         in
-            if glyph_pass_ready(target.status) then
-                push(stack, frame, index, depth, lookup.lookup, target.node, generation)
-            else
-                glyph_substitution_event_fault(target.status)
+            if position >= chain.count then (
+                if glyph_substitution_stack_set(
+                    stack,
+                    depth,
+                    glyph_substitution_frame_action(frame, index)
+                )
+                then
+                    glyph_substitution_event_continue(depth)
+                else
+                    glyph_substitution_event_fault(GlyphPassReference())
+            ) else let
+                val target = glyph_context_arena_node(arena, chain, position, remaining)
+            in
+                if glyph_pass_ready(target.status) then
+                    push(stack, frame, index, depth, lookup.lookup, target.node, generation)
+                else
+                    glyph_substitution_event_fault(target.status)
+            end
         end
 end
 

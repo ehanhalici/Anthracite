@@ -15,8 +15,9 @@ fn without{i,p,j:int}(
 ):<1> GlyphContextChain = let
     val head = moved(chain.head, id, next)
     val tail = moved(chain.tail, id, previous)
+    val count = glyph_context_pred(chain.count)
 in
-    @{head = head, tail = tail, count = glyph_context_pred(chain.count)}
+    @{head = head, tail = tail, count = count}
 end
 
 implement glyph_context_arena_remove(arena, chain, id, previous, next) =
@@ -32,8 +33,9 @@ fn with_inserted{i:int}(
     inserted: GlyphContextChain
 ):<1> GlyphContextChain = let
     val tail = moved(chain.tail, id, inserted.tail)
+    val count = glyph_context_sum(chain.count, inserted.count)
 in
-    @{head = chain.head, tail = tail, count = glyph_context_sum(chain.count, inserted.count)}
+    @{head = chain.head, tail = tail, count = count}
 end
 
 implement glyph_context_arena_splice(arena, chain, id, next, inserted) =

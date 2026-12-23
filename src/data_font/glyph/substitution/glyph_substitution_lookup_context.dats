@@ -4,11 +4,11 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "data_font/glyph/pass/glyph_pass_reverse_work.sats"
 
-fun matched(
+fun matched{x:nat | x <= SZ_MAX}(
     run: !GlyphRun(1),
     w: !GlyphContextWindow,
-    span: GlyphWindowSpan,
-    result: OtContextMatch(1),
+    span: GlyphWindowSpanOf(x),
+    result: OtContextMatchIn(1, x),
     arena: &GlyphContextArena >> GlyphContextArena,
     next: GlyphLinkId,
     remaining: &WorkLeft >> WorkLeft

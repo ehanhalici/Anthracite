@@ -70,7 +70,7 @@ fun captured{n:nat}(
         remaining
     )
 in
-    glyph_context_arena_capture(arena, w, span, count, remaining)
+    glyph_context_arena_capture_t(arena, w, span, count, remaining)
 end
 
 fun capture(
@@ -125,7 +125,7 @@ fun sequence(
         if left = 0 then
             acc
         else let
-            val node = glyph_context_arena_node(arena, chain, index, remaining)
+            val node = glyph_context_arena_node_t(arena, chain, index, remaining)
             val error = test_miss(reverse_pass_ready(node.status)
                 andalso ieq(node.node, ot_fixture_read16(expected, index * 2)))
         in
