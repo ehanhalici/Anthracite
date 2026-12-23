@@ -552,8 +552,8 @@ typedef ReadViewAt(l:int) = @{
 
 typedef ReadView = [l:nat | l <= EMBED_LEVEL_MAX] ReadViewAt(l)
 
-fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef, dst: &Buf >> _):<1> void
-fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: NodeRef, dst: &Buf >> _):<1> void
+fun take_path{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _):<1> void
+fun take_anchor{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _):<1> void
 fun with_md(path: !Buf, dst: &Buf >> _):<1> void
 (* The laid-out document height in pixels. *)
 fun prepare_document_layout{nD1,tD1:nat}(

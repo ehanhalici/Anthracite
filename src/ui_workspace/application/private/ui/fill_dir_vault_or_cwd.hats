@@ -94,9 +94,13 @@ fun fill_node_path{nD1,tD1:nat}(
     vault: !Buf,
     dst: &Buf >> _
 ): void = let
-    var rel = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
+    var rel: Buf = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
     var full = buf_make(FILL_NODE_PATH_FULL_INITIAL_BYTES)
-    val () = take_if(doc, ni, rel, toggle_of(ni >= 0))
+    val () = (
+        case+ node_ix(doc_node_count(doc), ni) of
+        | @{found = false, at = _} => buffer_preserve(rel)
+        | @{found = true, at = k} => take_path(doc, k, rel)
+    )
     (* why: a link that is not told leaves full empty, and then dst: a path to nothing *)
     val _ = render_resolve(pf | vault, rel, full)
     val () = with_md(full, dst)

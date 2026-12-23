@@ -75,6 +75,22 @@ typedef LineMark = [l:int | ~1 <= l] int(l)
 (* The characters typed into one undo step, at most 8. *)
 typedef TypingCount = [c:nat | c <= 8] int(c)
 
+(* The media nodes of a table of n nodes, each below n: a table of another count is another type, so
+   an index cannot outlive the table it was built from. *)
+datavtype MediaIndex(int) =
+    | {n:nat} MediaStale(n)
+    | {n:nat} MediaNone(n)
+    | {n:nat}{k:nat | k <= n; k <= DOC_NODE_MAX}{l:addr} MediaBuilt(n) of (
+          arrayptr(NodeIx(n), l, k),
+          int(k)
+      )
+
+fun media_index_free{n:nat}(index: MediaIndex(n)):<1> void =
+    case+ index of
+    | ~MediaStale() => ()
+    | ~MediaNone() => ()
+    | ~MediaBuilt(nodes, k) => mem_array_free<NodeIx(n)>(nodes, i2sz(k))
+
 datavtype Doc_(int,int) =
     {n,t:nat} DOC(n, t) of @{
         gap = GapAt(t),
@@ -82,7 +98,7 @@ datavtype Doc_(int,int) =
         nodes = NodesOf(n),
         lay = Buf,
         visual = Option_vt(VisualRows),
-        media = Buf,
+        media = MediaIndex(n),
         anchors = AnchorIndex,
         uhist = Hist,
         rhist = Hist,
@@ -159,7 +175,7 @@ implement doc_open() =
         nodes = nodes_make(NODES_ROOM_INITIAL),
         lay = layout_open(),
         visual = None_vt(),
-        media = buf_make(0),
+        media = MediaStale(),
         anchors = AnchorsUnbuilt(),
         uhist = HNil(),
         rhist = HNil(),
@@ -278,7 +294,7 @@ implement doc_set_cursor_active(d, active) =
 implement doc_free(d) = let
     val+ ~DOC(s) = d
     val () = visual_release(s.visual)
-    val () = buf_free(s.media)
+    val () = media_index_free(s.media)
     val () = anchor_index_free(s.anchors)
     val () = gap_free(s.gap)
     val () = buf_free(s.lines)

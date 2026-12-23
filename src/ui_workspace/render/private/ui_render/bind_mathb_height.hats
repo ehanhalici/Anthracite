@@ -85,74 +85,15 @@ fn bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
             ()
     end
 
-(* The media index is word 0 (the parse generation it was built for) followed by
-   one node word per image/embed/math block. bufn_len is a static index bounded
-   by the capacity, so the word loops below are proven. *)
-fn media_index_append(index: &Buf >> _, node: Nat):<1> void = let
-    val () = buf_index_var(index)
-    val k = bufn_len(index) / WORD32_BYTES
-    val () = bufn_reserve(index, 4 * k + 4)
-    val () = bufn_set32(index, k, node)
-    val () = bufn_set_len(index, 4 * k + 4)
-in
-    buf_unindex_var(index)
-end
-
-fn media_index_stamp(index: &Buf >> _, generation: Nat):<1> void = let
-    val () = buf_index_var(index)
-    val () = bufn_reserve(index, 4)
-    val () = bufn_set32(index, 0, generation)
-in
-    buf_unindex_var(index)
-end
-
-fn media_index_current_in{c:nat}(index: !BufN(c), generation: Nat):<1> bool = let
-    val [l:int] l = bufn_len(index)
-in
-    if l >= 4 then
-        bufn_get32(index, 0) = generation
-    else
-        false
-end
-
-fn media_index_current(index: &Buf >> _, generation: Nat):<1> bool = let
-    val () = buf_index_var(index)
-    val r = media_index_current_in(index, generation)
-    val () = buf_unindex_var(index)
-in
-    r
-end
-
-fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
-    nn: int(nD1),
-    d: !DocOf(nD1, tD1),
-    index: &Buf >> _,
-    i: int(i)
-):<1> void =
-    if i >= nn then
-        ()
-    else let
-        prval () = doc_bounds(d)
-        val k = doc_node_kind_at(d, i)
-        val () =
-            if is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb) then
-                media_index_append(index, i)
-            else
-                ()
-    in
-        media_index_fill(nn, d, index, i + 1)
-    end
-
-fn media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), index: &Buf >> _):<1> void =
-    if media_index_current(index, doc_parse_generation(d)) then
-        ()
-    else let
-        val () = font_count(f, CountMediaIndexBuilds)
-        val () = buf_extend(index, WORD32_BYTES)
-        val () = media_index_fill(doc_node_count(d), d, index, 0)
-    in
-        media_index_stamp(index, doc_parse_generation(d))
-    end
+(* The index of the media nodes, built once for each node table. *)
+fn media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1)):<1> void =
+    case+ doc_media_state(d) of
+    | MediaReady() => ()
+    | MediaUnbuilt() => let
+            val () = font_count(f, CountMediaIndexBuilds)
+        in
+            doc_media_build(d)
+        end
 
 fn bind_media_node{nD1,tD1:nat}(
     f: !Font,
@@ -180,30 +121,9 @@ in
     work_set_scope(cc, previous)
 end
 
-fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <= w} .<w-i>. (
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    cc: &Cache >> _,
-    r: !Rend,
-    vault: !Buf,
-    lh: PxSumNat,
-    colw: PxNat,
-    index: !BufN(c),
-    i: int(i),
-    w: int(w)
-):<1> void =
-    if i >= w then
-        ()
-    else let
-        val node = node_ix(doc_node_count(d), bufn_get32(index, i))
-        val () = bind_media_node(f, d, cc, r, vault, lh, colw, node)
-    in
-        bind_media_index(f, d, cc, r, vault, lh, colw, index, i + 1, w)
-    end
-
-(* A current index is read where it lies in the document (no take/put, no allocation per frame).
-   The word read is w - left: the walk counts the words left down (measure left). *)
-fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
+(* The index is read where it lies in the document (no allocation per frame). The node read is
+   number k - left: the walk counts the numbers left down. *)
+fun bind_media_read{nD1,tD1:nat}{l,k:nat | l <= k} .<l>. (
     f: !Font,
     d: !DocOf(nD1, tD1),
     cc: &Cache >> _,
@@ -212,65 +132,16 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     lh: PxSumNat,
     colw: PxNat,
     left: int(l),
-    w: int(w)
+    k: int(k)
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val word = doc_media_word(d, w - left)
-        val () =
-            if word.found then let
-                val node = node_ix(doc_node_count(d), word.value)
-            in
-                bind_media_node(f, d, cc, r, vault, lh, colw, node)
-            end else
-                ()
+        val node = doc_media_node(d, k - left)
+        val () = bind_media_node(f, d, cc, r, vault, lh, colw, node)
     in
-        bind_media_read(f, d, cc, r, vault, lh, colw, left - 1, w)
+        bind_media_read(f, d, cc, r, vault, lh, colw, left - 1, k)
     end
-
-fn media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool = let
-    val head = doc_media_word(d, 0)
-in
-    head.found andalso head.value = doc_parse_generation(d)
-end
-
-fn bind_media_all{nD1,tD1:nat}{c:nat}(
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    cc: &Cache >> _,
-    r: !Rend,
-    vault: !Buf,
-    lh: PxSumNat,
-    colw: PxNat,
-    index: !BufN(c)
-):<1> void = let
-    val w = bufn_len(index) / 4
-in
-    if w >= 1 then
-        bind_media_index(f, d, cc, r, vault, lh, colw, index, 1, w)
-    else
-        ()
-end
-
-fn bind_media_rebuilt{nD1,tD1:nat}(
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    c: &Cache >> _,
-    r: !Rend,
-    vault: !Buf,
-    lh: PxSumNat,
-    colw: PxNat
-):<1> void = let
-    var index = doc_media_take(d)
-    val () = media_index_prepare(f, d, index)
-    val () = buf_index_var(index)
-    val () = bind_media_all(f, d, c, r, vault, lh, colw, index)
-    val () = buf_unindex_var(index)
-    val () = media_index_stamp(index, doc_parse_generation(d))
-in
-    doc_media_put(d, index)
-end
 
 fn bind_media{nD1,tD1:nat}(
     f: !Font,
@@ -280,16 +151,12 @@ fn bind_media{nD1,tD1:nat}(
     vault: !Buf,
     lh: PxSumNat,
     colw: PxNat
-):<1> void =
-    if media_current(d) then let
-        val w = doc_media_words(d)
-    in
-        if w >= 1 then
-            bind_media_read(f, d, c, r, vault, lh, colw, w - 1, w)
-        else
-            ()
-    end else
-        bind_media_rebuilt(f, d, c, r, vault, lh, colw)
+):<1> void = let
+    val () = media_index_prepare(f, d)
+    val k = doc_media_count(d)
+in
+    bind_media_read(f, d, c, r, vault, lh, colw, k, k)
+end
 
 (* Top-level documents drawn in a viewport shape only the visible band now and
    the rest in background frames. Embedded documents stay exact: their height
@@ -351,74 +218,27 @@ fn seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: NodeIxRead(nD1), lh: 
                 ()
         end
 
-fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <= w} .<w-i>. (
-    d: !DocOf(nD1, tD1),
-    index: !BufN(c),
-    i: int(i),
-    w: int(w),
-    lh: PxSumNat
-):<1> void =
-    if i >= w then
-        ()
-    else let
-        val () = seed_media_node(d, node_ix(doc_node_count(d), bufn_get32(index, i)), lh)
-    in
-        seed_media_index(d, index, i + 1, w, lh)
-    end
-
-(* The word read is w - left: the walk counts the words left down (measure left). *)
-fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
+(* The node read is number k - left: the walk counts the numbers left down. *)
+fun seed_media_read{nD1,tD1:nat}{l,k:nat | l <= k} .<l>. (
     d: !DocOf(nD1, tD1),
     left: int(l),
-    w: int(w),
+    k: int(k),
     lh: PxSumNat
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val word = doc_media_word(d, w - left)
-        val () =
-            if word.found then
-                seed_media_node(d, node_ix(doc_node_count(d), word.value), lh)
-            else
-                ()
+        val () = seed_media_node(d, doc_media_node(d, k - left), lh)
     in
-        seed_media_read(d, left - 1, w, lh)
+        seed_media_read(d, left - 1, k, lh)
     end
 
-fn seed_media_all{nD1,tD1:nat}{c:nat}(
-    d: !DocOf(nD1, tD1),
-    index: !BufN(c),
-    lh: PxSumNat
-):<1> void = let
-    val w = bufn_len(index) / 4
+fn seed_media{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat):<1> void = let
+    val () = media_index_prepare(f, d)
+    val k = doc_media_count(d)
 in
-    if w >= 1 then
-        seed_media_index(d, index, 1, w, lh)
-    else
-        ()
+    seed_media_read(d, k, k, lh)
 end
-
-fn seed_media_rebuilt{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat):<1> void = let
-    var index = doc_media_take(d)
-    val () = media_index_prepare(f, d, index)
-    val () = buf_index_var(index)
-    val () = seed_media_all(d, index, lh)
-    val () = buf_unindex_var(index)
-in
-    doc_media_put(d, index)
-end
-
-fn seed_media{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat):<1> void =
-    if media_current(d) then let
-        val w = doc_media_words(d)
-    in
-        if w >= 1 then
-            seed_media_read(d, w - 1, w, lh)
-        else
-            ()
-    end else
-        seed_media_rebuilt(f, d, lh)
 
 (* Convergence loops (layout stabilises when no media height changes). A pass
    binds the media in view and re-lays out; the loop ends when the layout version

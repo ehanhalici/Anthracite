@@ -496,5 +496,8 @@ fun find_wiki_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     else
         find_wiki_run(doc, n, caret, k + 1)
 
-fun find_wiki{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): TabIx =
+fun find_wiki{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): NodeRefOf(n) = let
+    prval () = doc_bounds(doc)
+in
     find_wiki_run(doc, doc_node_count(doc), caret, 0)
+end

@@ -343,7 +343,7 @@ fun selftest_flow(
     var scratch = buf_make(256)
     val height = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
     val () = font_free(f)
-    val ii = find_img(doc, 0)
+    val ii = find_img(doc)
     val @(iy, ih) = node_y_height(doc, ii)
     val checks = selftest_flow_checks(pf | r, root)
     val flow_ok =

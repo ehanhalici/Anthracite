@@ -36,12 +36,8 @@ in
     end
 end
 
-(* An index outside the nodes names no node: the destination stays empty. *)
-fn take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    dst: &Buf >> _
-):<1> void = let
+implement take_path{nD1,tD1}(d, i, dst) = let
+    val () = buffer_clear(dst)
     val kd = doc_find_child(d, i, KLinkDest)
     val target = (
         if kd < 0 then
@@ -56,19 +52,8 @@ in
         take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
 end
 
-implement take_path(d, i, dst) = let
+implement take_anchor{nD1,tD1}(d, i, dst) = let
     val () = buffer_clear(dst)
-in
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = x} => take_path_at(d, x, dst)
-    | @{found = false, at = _} => ()
-end
-
-fn take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    dst: &Buf >> _
-):<1> void = let
     val kb = doc_find_child(d, i, KWikiBlock)
     val target = (
         if kb < 0 then
@@ -98,14 +83,6 @@ in
         doc_buf_push_range(d, cs, ce, dst)
     end else
         ()
-end
-
-implement take_anchor(d, i, dst) = let
-    val () = buffer_clear(dst)
-in
-    case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = x} => take_anchor_at(d, x, dst)
-    | @{found = false, at = _} => ()
 end
 
 (* What stands for a link that may not be used (vault_resolve gave no path): a file that

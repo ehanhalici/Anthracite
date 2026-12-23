@@ -26,19 +26,14 @@ in
     end
 end
 
-fun take_anchor_if{nD1,tD1:nat}(
-    doc: !DocOf(nD1, tD1),
-    w: TabIx,
-    anchor: &Buf >> _,
-    go: Toggle
-): void =
-    if is_on(go) then
+fun take_anchor_if{n,t:nat}(doc: !DocOf(n, t), w: NodeRefOf(n), anchor: &Buf >> _): void =
+    if w >= 0 then
         take_anchor(doc, w, anchor)
     else
         buffer_preserve(anchor)
 
-fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: TabIx, rel: &Buf >> _, go: Toggle): void =
-    if is_on(go) then
+fun take_if{n,t:nat}(doc: !DocOf(n, t), w: NodeRefOf(n), rel: &Buf >> _): void =
+    if w >= 0 then
         take_path(doc, w, rel)
     else
         buffer_preserve(rel)
@@ -129,17 +124,16 @@ in
         end
 end
 
-fun wiki_target_prep{nD1,tD1:nat}(
-    pf: !Ingress | doc: !DocOf(nD1, tD1),
+fun wiki_target_prep{n,t:nat}(
+    pf: !Ingress | doc: !DocOf(n, t),
     vault: !Buf,
-    w: TabIx,
+    w: NodeRefOf(n),
     anchor: &Buf >> _,
     shown: &Buf >> _
 ): WikiTarget = let
     var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
-    val has_w = toggle_of(w >= 0)
-    val () = take_if(doc, w, rel, has_w)
-    val () = take_anchor_if(doc, w, anchor, has_w)
+    val () = take_if(doc, w, rel)
+    val () = take_anchor_if(doc, w, anchor)
     val target = wiki_resolve(pf | vault, rel, shown)
     val () = buf_free(rel)
 in
@@ -193,12 +187,15 @@ fun find_link_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     else
         find_link_run(doc, n, caret, k + 1)
 
-fun find_link{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): TabIx =
+fun find_link{n,t:nat}(doc: !DocOf(n, t), caret: TabIx): NodeRefOf(n) = let
+    prval () = doc_bounds(doc)
+in
     find_link_run(doc, doc_node_count(doc), caret, 0)
+end
 
-fun handle_link_click{nD1,tD1:nat}(
-    pf: !Ingress | doc: !DocOf(nD1, tD1),
-    lnk: TabIx,
+fun handle_link_click{n,t:nat}{k:nat | k < n}(
+    pf: !Ingress | doc: !DocOf(n, t),
+    lnk: int(k),
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _

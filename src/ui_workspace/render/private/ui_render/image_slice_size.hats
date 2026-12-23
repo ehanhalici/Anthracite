@@ -246,16 +246,40 @@ fn embed_scope{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):
     else
         EmbedWhole
 
-fn embedded_target{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
+(* The part of a text of t bytes that an embed shows; [0, 0) when it names none. *)
+typedef EmbedTarget(t:int) = [b:bool][s,f:nat |
+    s <= t;
+    f <= t;
+    s <= DOC_TEXT_MAX;
+    f <= DOC_TEXT_MAX;
+    b || (s == 0 && f == 0)
+] @{
+    found = bool(b),
+    start = int(s),
+    finish = int(f)
+}
+
+fn embedded_target{n,t:nat}(
+    d: !DocOf(n, t),
     scope: EmbedScope,
     anchor: !Buf
-):<1> AnchorTarget = let
+):<1> EmbedTarget(t) = let
     prval () = doc_bounds(d)
 in
     case+ scope of
-    | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
-    | EmbedAnchored() => doc_resolve_anchor(d, anchor)
+    | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d)}
+    | EmbedAnchored() => let
+            val target = doc_resolve_anchor(d, anchor)
+            val start = target.start
+            val finish = target.finish
+            val length = doc_text_len(d)
+        in
+            (* a target that does not lie in the text is none *)
+            if max(start, finish) <= length then
+                @{found = target.found, start = start, finish = finish}
+            else
+                @{found = false, start = 0, finish = 0}
+        end
 end
 
 (* The line of the last byte of [start, finish), or of start when that is empty. *)
@@ -283,23 +307,13 @@ end
 
 fn embedded_target_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    target: AnchorTarget,
+    target: EmbedTarget(tD1),
     lh: PxSumNat
 ):<1> WindowH =
-    if not(target.found) then
+    if target.found then
+        target_height(d, target.start, target.finish, lh)
+    else
         lh
-    else let
-        prval () = doc_bounds(d)
-        val reach = doc_text_len(d) + 1
-    in
-        (* a target that does not lie in the text spans no lines *)
-        case+ text_ix(reach, target.start) of
-        | @{found = false, at = _} => lh
-        | @{found = true, at = a} =>
-            case+ text_ix(reach, target.finish) of
-            | @{found = false, at = _} => lh
-            | @{found = true, at = b} => target_height(d, a, b, lh)
-    end
 
 fn embedded_content_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

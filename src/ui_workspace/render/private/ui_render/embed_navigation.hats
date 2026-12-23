@@ -117,7 +117,7 @@ fn embed_link_probe{nD1,tD1:nat}(
     r: !Rend,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    target: AnchorTarget,
+    target: EmbedTarget(tD1),
     box: EmbedHitBox,
     x: CaretX,
     y: PointY,
@@ -203,7 +203,7 @@ fn embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     nested: EmbedHitBox,
     vault: !Buf,
     cache: &Cache >> _
-):<1> AnchorTarget = let
+):<1> EmbedTarget(tD2) = let
     val height = prepare_embed_hit_view(
         f,
         r,
@@ -278,14 +278,14 @@ fun embed_held_unwind{k:nat}{nT,tT:nat} .<k>. (
 (* One embed level inside the clicked one, at nesting level l: cur is held by the walk (with
    its stamp, stored size, paths and the node embedding it), held keeps the levels outside it.
    A deeper level is opened only while its nesting level stays <= MAX_EMBED_DEPTH. *)
-fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_DEPTH-l>. (
+fun embed_link_walk{k:nat}{nT,tT,nC,tC:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_DEPTH-l>. (
     level: int(l),
     f: !Font,
     r: !Rend,
     top: !DocOf(nT, tT),
     top_path: !Buf,
     held: EmbedHeld(k),
-    cur: Doc,
+    cur: DocOf(nC, tC),
     stamp: EmbedSourceStamp,
     width: PxNat,
     lh: PxSumNat,
@@ -294,7 +294,7 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     full: Buf,
     anchor: Buf,
     pnode: Nat,
-    target: AnchorTarget,
+    target: EmbedTarget(tC),
     box: EmbedHitBoxAt(l),
     x: CaretX,
     y: PointY,
@@ -394,7 +394,7 @@ fn embed_link_hit{nD1,tD1:nat}(
     r: !Rend,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    target: AnchorTarget,
+    target: EmbedTarget(tD1),
     box: EmbedHitBox,
     x: CaretX,
     y: PointY,
@@ -480,14 +480,18 @@ fun embed_link_find{n:nat} .<n>. (
             orelse not(embedded_source_equal(s, hit.source))
         then
             None_vt()
-        else let
-            var relative: Buf = buf_make(0)
-            val () = take_path(d, hit.node, relative)
-            var target_anchor: Buf = buf_make(0)
-            val () = take_anchor(d, hit.node, target_anchor)
-        in
-            Some_vt(EmbedLinkFound(view_path_copy(p), s, relative, target_anchor))
-        end
+        else (
+            case+ node_ix(doc_node_count(d), hit.node) of
+            | @{found = false, at = _} => None_vt()
+            | @{found = true, at = k} => let
+                    var relative: Buf = buf_make(0)
+                    val () = take_path(d, k, relative)
+                    var target_anchor: Buf = buf_make(0)
+                    val () = take_anchor(d, k, target_anchor)
+                in
+                    Some_vt(EmbedLinkFound(view_path_copy(p), s, relative, target_anchor))
+                end
+        )
 
 (* Where the link goes: path (and anchor) become the note it names, resolved by the shell's
    answer; None while that answer is a request. *)

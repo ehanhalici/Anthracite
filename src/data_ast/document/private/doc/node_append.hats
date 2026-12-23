@@ -6,6 +6,8 @@ fun node_push{n,t:nat | n < DOC_NODE_MAX}(
     case+ d of
     | @DOC(s) => let
             val () = nodes_push(s.nodes, row)
+            val () = media_index_free(s.media)
+            val () = s.media := MediaStale()
         in
             fold@(d)
         end
@@ -134,6 +136,8 @@ in
     | @DOC(s) => let
             val+ ~NODES(recs, room, _) = s.nodes
             val () = s.nodes := nodes_make(min(n + NODES_ROOM_SPARE, DOC_NODE_ROOM))
+            val () = media_index_free(s.media)
+            val () = s.media := MediaStale()
             val () = fold@(d)
             val () = parse_state_clear(d)
         in
@@ -337,6 +341,8 @@ in
     case+ d of
     | @DOC(s) => let
             val () = nodes_clear(s.nodes)
+            val () = media_index_free(s.media)
+            val () = s.media := MediaStale()
         in
             fold@(d)
         end

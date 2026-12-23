@@ -917,7 +917,7 @@ typedef PeekSeen = @{
 }
 
 fun peek_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): WindowH = let
-    val @(_, ih) = node_y_height(d, find_img(d, 0))
+    val @(_, ih) = node_y_height(d, find_img(d))
 in
     ih
 end

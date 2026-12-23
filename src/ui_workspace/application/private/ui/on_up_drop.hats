@@ -532,7 +532,7 @@ fun find_img_run{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     doc: !DocOf(n, t),
     n: int(n),
     i: int(i)
-): [r:int | ~1 <= r; r < n] int(r) =
+): NodeRefOf(n) =
     if i >= n then
         ~1
     else if is_kind(doc_node_kind_at(doc, i), KImage) then
@@ -540,19 +540,18 @@ fun find_img_run{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     else
         find_img_run(doc, n, i + 1)
 
-fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: Nat): TabIx =
-    case+ node_ix(doc_node_count(doc), i) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = c} => find_img_run(doc, doc_node_count(doc), c)
+fun find_img{n,t:nat}(doc: !DocOf(n, t)): NodeRefOf(n) = let
+    prval () = doc_bounds(doc)
+in
+    find_img_run(doc, doc_node_count(doc), 0)
+end
 
-(* The y and height of node ni, (~1, 0) when ni is not a node. *)
-fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx): @(WindowY, WindowH) =
-    case+ node_ix(doc_node_count(doc), ni) of
-    | @{found = false, at = _} => @(~1, 0)
-    | @{found = true, at = k} => @(
-            docpx_offset(doc_node_top_at(doc, k), 0LL),
-            docpx_height(doc_node_extent_at(doc, k))
-        )
+(* The y and height of node ni, (~1, 0) when there is none. *)
+fun node_y_height{n,t:nat}(doc: !DocOf(n, t), ni: NodeRefOf(n)): @(WindowY, WindowH) =
+    if ni < 0 then
+        @(~1, 0)
+    else
+        @(docpx_offset(doc_node_top_at(doc, ni), 0LL), docpx_height(doc_node_extent_at(doc, ni)))
 
 fun selftest_write_notes(pf: !Ingress | root: string): natLte(1) = let
     val f1 = need_path_in(root, "a.md")
@@ -602,7 +601,7 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     (* why: the document height is not what the test checks; the image node's height is *)
     val _ = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
     val () = font_free(f)
-    val ii = find_img(doc, 0)
+    val ii = find_img(doc)
     val @(_, ih) = node_y_height(doc, ii)
     val ok = if native andalso ih = 90 then 1 else 0
     val () = doc_free(doc)
@@ -622,7 +621,7 @@ fun selftest_external_link(): natLte(1) = let
     )
     val lnk = find_link(doc, 10)
     var url = buf_make(16)
-    val () = take_if(doc, lnk, url, toggle_of(lnk >= 0))
+    val () = take_if(doc, lnk, url)
     val ext = is_external_prefix(url)
     val ok = if lnk >= 0 andalso ext then 1 else 0
     val () = buf_free(url)

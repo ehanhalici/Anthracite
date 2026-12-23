@@ -145,7 +145,7 @@ fn draw_embed_contents{nD1,tD1:nat}{l:pos | l <= EMBED_LEVEL_MAX}(
     r: !Rend,
     child: !DocOf(nD1, tD1),
     level: int(l),
-    target: AnchorTarget,
+    target: EmbedTarget(tD1),
     x: BoxXAt(l - 1),
     y: WindowY,
     width: PxNat,
