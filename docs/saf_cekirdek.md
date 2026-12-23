@@ -1651,6 +1651,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Temiz sekme** kaydedilirken not okunmaz; okunamayan not temiz sekmenin kapanmasını engellemez.
   - **Oturum ve tercihler** ilk değişiklikten 1,5 sn sonra, yalnız baytlar farklıysa yazılır; kasa değişimi ve kapanış beklemez.
   - **Arama kataloğu** yalnız izleyici tamken korunur; kesik liste "kısmi sonuç" bilgisini taşır (`CatalogCut`).
+  - **Metninden ayrı duran aralık** (tablo sözcükleri, tarama uçları) okunduğu yerde bir kez sınanır: `buffer_append_sized`
+    `RangeCopied` ya da `RangeOutside` döner, her çağıran iki kolu da işler. Sınır metnin uzunluğudur, kapasite değil. Metnin
+    tamamı (`buffer_append_all`) ve bir yerden sonrası (`buffer_append_rest`) reddi olmayan kanıtlı kopyalardır. Reddi kabuk
+    yazar (`event=stored_range`); `ui_workspace/common` günlüğü içeri almaz, M008 tablosu boştur. Aramada yolu bozuk kayıt
+    aranmamış sayılır; bozuk kasa tablosu `vaults.json`'a yazılmaz.
+  - **Kalan dört kapasite dalı** bilinçlidir: `word_at` ve `font_text_cache` sonuç döner; `rec_get` henüz açılmamış kaydı 0 okur;
+    `byte_or_zero` kesik görselde 0 okur (görselin kendi denetimi reddeder) ve çözmenin sıcak yoludur.
   - `mem_set_i32`, `buf_fill` ve `bufn_zero` kalktı; testler `tests/support/test_fill.hats` kullanır.
   - Yapılmayanlar: OVERLAP bayrakları (hiçbir yüz kullanmıyor), kelime glif önbelleği, fark temelli geri alma, tembel sekme
     yükleme, kirli sekmede damgayla çakışma denetimi, tmpfs'te `fsync`'i kaldırma, tuşları toplu yazma.
