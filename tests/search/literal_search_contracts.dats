@@ -44,7 +44,7 @@ end
 
 fun checked(pattern: LiteralPattern, text: !Buf, count: int, first: int, finish: int): int = let
     var ranges = buf_make(0)
-    val found = literal_collect(pattern, text, ranges, 32)
+    val found = (literal_collect(pattern, text, ranges, 32)).count
     val start = read_word(ranges, LITERAL_RANGE_START)
     val stop = read_word(ranges, ((found - 1) * LITERAL_RANGE_WORDS) + LITERAL_RANGE_FINISH)
     val () = literal_pattern_free(pattern)
@@ -90,32 +90,11 @@ fun cases(pf: !Ingress | ): int =
         + check(pf | "ss", "ßẞ", 0, 0, 0)
         + check(pf | "ß", "ßẞ", 2, 0, 5)
 
-(* Rejected requests answer ~1 (and log): a negative limit, one above the match limit. *)
-fun rejected{l:int}(pf: !Ingress | limit: int(l)): int = let
-    val q = bytes("a")
-    val text = bytes("aaa")
-    val errors =
-        case+ app_literal_pattern(pf | q, c_argv(1)) of
-        | ~None_vt() => 1
-        | ~Some_vt(pattern) => let
-                var ranges = buf_make(0)
-                val found = literal_collect(pattern, text, ranges, limit)
-                val () = literal_pattern_free(pattern)
-                val () = buf_free(ranges)
-            in
-                if ieq(found, ~1) then 0 else 1
-            end
-    val () = buf_free(q)
-    val () = buf_free(text)
-in
-    errors
-end
-
 fun main_with(pf: !Ingress | ): void = let
     val before = mem_live()
     val () = performance_enable(1)
     val () = performance_reset()
-    val errors = cases(pf | ) + rejected(pf | ~1) + rejected(pf | 4097)
+    val errors = cases(pf | )
     val balanced = ieq(before, mem_live())
     val raw =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL

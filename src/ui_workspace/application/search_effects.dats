@@ -107,10 +107,26 @@ in
     cover
 end
 
+fun too_large_log{n:nat} .<n>. (files: int(n)): void =
+    if files = 0 then
+        ()
+    else let
+        val () = println!("event=literal_collect status=rejected reason=source_too_large")
+    in
+        too_large_log(files - 1)
+    end
+
+implement search_cut_log(cut) =
+    case+ cut of
+    | SearchWhole() => ()
+    | SearchCutShort() => ()
+    | SearchSourceTooLarge() => too_large_log(1)
+
 implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata, jumps, rows) =
     case+ search_tab_text(path, tabs) of
     | ~Some_vt(source) => let
             val r = search_append_matches(source, path, pattern, file, text, metadata, jumps, rows)
+            val () = search_cut_log(r.cut)
             val () = buf_free(source)
             val () = buf_free(path)
         in
@@ -119,6 +135,7 @@ implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata,
     | ~None_vt() => let
             val @(read, back) = answer_source_file_at(ingress_answer(pf | search_source_need(path)))
             val r = search_append_read(back, pattern, file, text, metadata, jumps, rows, read)
+            val () = search_cut_log(r.cut)
             val () = buf_free(back)
         in
             r
@@ -176,18 +193,22 @@ fun step_run{b:nat} .<b>. (
     rows: &SearchRows >> _
 ): SearchMerged =
     case+ step of
-    | ~SearchStepDone(merged) => merged
+    | ~SearchStepDone(merged) => let
+            val () = too_large_log(merged.too_large)
+        in
+            merged
+        end
     | ~SearchStepRead(n, cursor, planned) =>
         case+ budget_check(budget) of
         | BudgetExhausted() => let
                 val () = need_free(n)
-                val () = search_merge_cursor_free(cursor)
+                val () = too_large_log(search_merge_cursor_free(cursor))
                 val () = search_parallel_cancel()
                 val () = println!(
                     "event=search_parallel status=rejected reason=too_many_requests fallback=search_cut"
                 )
             in
-                @{files = 0, matched = 0, truncated = true, done = true}
+                @{files = 0, matched = 0, truncated = true, too_large = 0, done = true}
             end
         | BudgetLeft() => step_run(
                 pf | budget_spend(budget),

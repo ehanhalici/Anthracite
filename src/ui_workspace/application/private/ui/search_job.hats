@@ -101,7 +101,7 @@ fun append_search_document{n,i:nat} .<n>. (
     rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ tabs of
-    | TNil() => @{matches = 0, truncated = false}
+    | TNil() => @{matches = 0, cut = SearchWhole()}
     | TCons(doc, path, title, scroll, rest) =>
         if index > 0 then
             append_search_document(rest, arith_sub(index, 1), pattern, hits, meta, jumps, rows)
@@ -111,6 +111,7 @@ fun append_search_document{n,i:nat} .<n>. (
             val copied = doc_slice_buf(doc, 0, length, source, length)
             val () = buf_extend(source, copied)
             val result = search_append_matches(source, path, pattern, 0, hits, meta, jumps, rows)
+            val () = search_cut_log(result.cut)
             val () = buf_free(source)
         in
             result
@@ -139,7 +140,7 @@ fun append_search_file{n:nat}(
         in
             result
         end
-    | ~None_vt() => @{matches = 0, truncated = true}
+    | ~None_vt() => @{matches = 0, cut = SearchCutShort()}
 
 fun search_with_pattern{b:bool}(
     pf: !Ingress | slot: !option_vt(LiteralPattern, b),
@@ -155,7 +156,7 @@ fun search_with_pattern{b:bool}(
     rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ slot of
-    | None_vt() => @{matches = 0, truncated = true}
+    | None_vt() => @{matches = 0, cut = SearchCutShort()}
     | Some_vt(pattern) =>
         if is_scope_document(scope) then let
             val index = (if document >= 0 then document else 0): intGte(0)
@@ -187,7 +188,7 @@ fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let
         s.hn
     )
     val () =
-        if result.truncated then
+        if is_search_cut(result.cut) then
             s.search_skipped := true
         else
             ()
@@ -256,7 +257,7 @@ fun search_parallel_with{b:bool}(
     | None_vt() => let
             val () = search_parallel_cancel()
         in
-            @{files = 0, matched = 0, truncated = true, done = true}
+            @{files = 0, matched = 0, truncated = true, too_large = 0, done = true}
         end
     | Some_vt(pattern) => app_search_parallel_step(
             pf | files,

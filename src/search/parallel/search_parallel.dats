@@ -85,13 +85,7 @@ fn search_source(
     val stored = search_store_matches(source, path, pattern, file_room(first), text, store)
     val result = stored.result
 in
-    @{
-        file = file,
-        first = first,
-        rows = stored.rows,
-        matches = result.matches,
-        truncated = result.truncated
-    }
+    @{file = file, first = first, rows = stored.rows, matches = result.matches, cut = result.cut}
 end
 
 (* A file recorded without rows: not searched (~1), or searched without a source to read (0). *)
@@ -99,15 +93,9 @@ fn done_without(
     file: Nat,
     store: !SearchStore,
     rows: [x:int | ~1 <= x; x <= 0] int(x),
-    truncated: bool
+    cut: SearchCut
 ):<> SearchDone =
-    @{
-        file = file,
-        first = search_store_count(store),
-        rows = rows,
-        matches = 0,
-        truncated = truncated
-    }
+    @{file = file, first = search_store_count(store), rows = rows, matches = 0, cut = cut}
 
 fn job_path{l:addr}{n,i:nat | i < n}(
     paths: !Buf,
@@ -134,7 +122,7 @@ implement search_job_start(job) = let
     val+ ~SearchJob(stamp, query, map, paths, records, count) = job
     val done = mem_array_make_elt<SearchDone>(
         i2sz(count),
-        @{file = 0, first = 0, rows = SEARCH_NOT_SEARCHED, matches = 0, truncated = false}
+        @{file = 0, first = 0, rows = SEARCH_NOT_SEARCHED, matches = 0, cut = SearchWhole()}
     )
 in
     SearchRunOf(
@@ -166,7 +154,7 @@ fun run_unsearched{r:nat} .<r>. (run: SearchRun(r)):<1> SearchResult = let
     val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
 in
     if i < count then let
-        val row = done_without(job_file(records, i), store, SEARCH_NOT_SEARCHED, false)
+        val row = done_without(job_file(records, i), store, SEARCH_NOT_SEARCHED, SearchWhole())
         val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
     in
         run_unsearched(SearchRunOf(
@@ -215,11 +203,11 @@ fn run_matched{b:bool}{r:pos}(
     val file = job_file(records, i)
     val row = (
         case+ source of
-        | ~None_vt() => done_without(file, store, 0, true)
+        | ~None_vt() => done_without(file, store, 0, SearchCutShort())
         | ~Some_vt(src) => let
                 val found = (
                     case+ slot of
-                    | None_vt() => done_without(file, store, SEARCH_NOT_SEARCHED, false)
+                    | None_vt() => done_without(file, store, SEARCH_NOT_SEARCHED, SearchWhole())
                     | Some_vt(pattern) => search_source(pattern, src, path, file, t, store)
                 ): SearchDone
                 val () = buf_free(src)
@@ -564,6 +552,13 @@ fn span_length(start: Sz, at: Sz, length: Sz):<> natLte(I32_MAX) =
     else
         0
 
+(* What the taken rows leave out of the file: matches past the room, or what its search left out. *)
+fn cut_taken(taken: Nat, done: SearchDone):<> SearchCut =
+    if taken < done.matches then
+        SearchCutShort()
+    else
+        done.cut
+
 (* The rows [f, f+c) of the r rows the worker sealed, c >= 1: taking min(c, room) of them,
    room = LIMIT - rows >= 2, reproduces the sequential output. *)
 fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESULT_ROWS}(
@@ -594,7 +589,7 @@ fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESUL
     val taken = k - 1
     val () = rows := used + k
 in
-    @{matches = taken, truncated = taken < done.matches orelse done.truncated}
+    @{matches = taken, cut = cut_taken(taken, done)}
 end
 
 (* The record's row range is validated against the sealed rows once; a range the store does
@@ -614,11 +609,11 @@ fn take_rows{r:nat}(
     val used = rows
 in
     if count <= 0 then
-        @{matches = done.matches, truncated = done.truncated}
+        @{matches = done.matches, cut = done.cut}
     else if used >= SEARCH_RESULT_LIMIT - 1 then
-        @{matches = 0, truncated = true}
+        @{matches = 0, cut = SearchCutShort()}
     else if first > held - count then
-        @{matches = 0, truncated = true}
+        @{matches = 0, cut = SearchCutShort()}
     else
         take_checked(text, store, first, count, used, done, hits, hmeta, hjumps, rows)
 end
@@ -667,6 +662,12 @@ fn merge_path{tn,n,r:nat}(
             take_rows(text, store, record, hits, meta, jumps, rows)
         end
 
+fn too_large_after(files: Nat, cut: SearchCut):<> Nat =
+    case+ cut of
+    | SearchWhole() => files
+    | SearchCutShort() => files
+    | SearchSourceTooLarge() => held_sum(files, 1)
+
 fn merged_add(acc: SearchMerged, out: SearchAppendResult):<1> SearchMerged =
     @{
         files = held_sum(acc.files, 1),
@@ -675,7 +676,8 @@ fn merged_add(acc: SearchMerged, out: SearchAppendResult):<1> SearchMerged =
                 held_sum(acc.matched, 1)
             else
                 acc.matched,
-        truncated = acc.truncated orelse out.truncated,
+        truncated = acc.truncated orelse is_search_cut(out.cut),
+        too_large = too_large_after(acc.too_large, out.cut),
         done = acc.done
     }
 
@@ -731,7 +733,7 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 32 * n <= SZ_MAX} .<k>. (
                 meta,
                 jumps,
                 rows,
-                merged_add(acc, @{matches = 0, truncated = true})
+                merged_add(acc, @{matches = 0, cut = SearchCutShort()})
             )
         | ~Some_vt(path) =>
             if record.rows < 0 then (
@@ -867,6 +869,7 @@ in
         files = merged.files,
         matched = merged.matched,
         truncated = merged.truncated orelse not(planned),
+        too_large = merged.too_large,
         done = finished
     }
 end
@@ -891,7 +894,13 @@ fn step_in{n,tn:nat}(
     val workers = workers_count()
     val () = collect(workers, workers)
     val planned = dispatch(SEARCH_JOBS_PER_WORKER - 1, workers, workers, files, paths, query, map)
-    val start: SearchMerged = @{files = 0, matched = 0, truncated = false, done = false}
+    val start: SearchMerged = @{
+        files = 0,
+        matched = 0,
+        truncated = false,
+        too_large = 0,
+        done = false
+    }
     val merged =
         merge_chunks(search_chunks(), files, paths, tabs, pattern, hits, meta, jumps, rows, start)
 in
@@ -903,8 +912,9 @@ implement search_parallel_step(files, paths, query, map, tabs, pattern, hits, me
 
 implement search_merge_cursor_free(cursor) = let
     val+ ~SearchMergeCursorOf(result, i, file, acc) = cursor
+    val () = result_dispose(result)
 in
-    result_dispose(result)
+    acc.too_large
 end
 
 (* The file the merge stopped at, searched from the source the shell read; the merge goes on

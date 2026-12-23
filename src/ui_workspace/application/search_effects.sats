@@ -22,6 +22,8 @@ fun app_literal_pattern_default(pf: !Ingress | query: !Buf): Option_vt(LiteralPa
 fun is_catalog_cut(cover: IxCover):<> bool
 (* The search catalog of the vault (ix_build ix_walk_start) and whether it holds every note. *)
 fun app_ix_walk_vault(pf: !Ingress | vault: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _): IxCover
+(* The line of a file whose source was too large to search; nothing for the other cuts. *)
+fun search_cut_log(cut: SearchCut): void
 (* One file searched in its open tab's text, else in its source (the path is consumed). *)
 fun app_search_append_file{n:nat}(
     pf: !Ingress | path: Buf,

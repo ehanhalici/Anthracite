@@ -33,6 +33,12 @@ macdef EMPTY_ROW = @{
     column = 0
 }
 
+implement is_search_cut(cut) =
+    case+ cut of
+    | SearchWhole() => false
+    | SearchCutShort() => true
+    | SearchSourceTooLarge() => true
+
 implement search_store_make() =
     SearchStoreOf(
         mem_array_make_elt<SearchRow>(i2sz(STORE_FIRST_SLOTS), EMPTY_ROW),
@@ -311,12 +317,22 @@ fn store_file
     val () = emit_checked(indexed, length, ranges, count, text, store, room - 1)
     val n = search_store_count(store) - before - 1
 in
-    @{rows = n + 1, result = @{matches = n, truncated = n < count}}
+    @{
+        rows = n + 1,
+        result = @{
+            matches = n,
+            cut =
+                if n < count then
+                    SearchCutShort()
+                else
+                    SearchWhole()
+        }
+    }
 end
 
 implement search_ranges_store(source, path, ranges, count, room, text, store) =
     if room < 2 then
-        @{rows = 0, result = @{matches = 0, truncated = true}}
+        @{rows = 0, result = @{matches = 0, cut = SearchCutShort()}}
     else let
         val () = buf_index_borrow(source)
         val () = buf_index_borrow(path)
@@ -329,18 +345,21 @@ implement search_ranges_store(source, path, ranges, count, room, text, store) =
         stored
     end
 
-(* A count of 0 is no match and a negative one a rejected search (a truncated result). *)
-fn unmatched{k:int | k <= 0}(count: int(k)):<> SearchAppendResult =
-    @{matches = 0, truncated = count < 0}
+(* The result of a file without a match, or not searched at all. *)
+fn unmatched(source: LiteralSource):<> SearchAppendResult =
+    case+ source of
+    | LiteralSearched() => @{matches = 0, cut = SearchWhole()}
+    | LiteralSourceTooLarge() => @{matches = 0, cut = SearchSourceTooLarge()}
 
 implement search_store_matches(source, path, pattern, room, text, store) = let
     var ranges = buf_make(0)
-    val count = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
+    val found = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
+    val count = found.count
 in
-    if count <= 0 then let
+    if count = 0 then let
         val () = buf_free(ranges)
     in
-        @{rows = 0, result = unmatched(count)}
+        @{rows = 0, result = unmatched(found.source)}
     end else let
         val stored = search_ranges_store(source, path, ranges, count, room, text, store)
         val () = buf_free(ranges)
@@ -444,10 +463,11 @@ end
 implement search_append_matches(source, path, pattern, file, text, metadata, jumps, rows) = let
     val used = rows
     var ranges: Buf = buf_make(0)
-    val count = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
+    val found = literal_collect(pattern, source, ranges, SEARCH_RESULT_LIMIT + 1)
+    val count = found.count
     val result = (
-        if count <= 0 then
-            unmatched(count)
+        if count = 0 then
+            unmatched(found.source)
         else let
             val @(stored, store) =
                 matches_stored(source, path, ranges, count, SEARCH_RESULT_LIMIT - used, text)
@@ -505,5 +525,5 @@ implement search_append_read(path, pattern, file, text, metadata, jumps, rows, r
         in
             result
         end
-    | ~FileMissing() => @{matches = 0, truncated = true}
-    | ~FileRejected(e) => @{matches = 0, truncated = true}
+    | ~FileMissing() => @{matches = 0, cut = SearchCutShort()}
+    | ~FileRejected(e) => @{matches = 0, cut = SearchCutShort()}

@@ -23,9 +23,18 @@ macdef SEARCH_JUMP_FILE = 0
 macdef SEARCH_JUMP_LINE = 1
 macdef SEARCH_JUMP_COLUMN = 2
 
+(* Why a file may have matches that are not among its rows. SearchSourceTooLarge: nothing in it was
+   searched (LiteralSourceTooLarge); the shell logs it (search_cut_log). *)
+datatype SearchCut =
+    | SearchWhole
+    | SearchCutShort
+    | SearchSourceTooLarge
+
+fn is_search_cut(cut: SearchCut):<> bool
+
 typedef SearchAppendResult = @{
     matches = Nat,
-    truncated = bool
+    cut = SearchCut
 }
 
 (* One result row as the search holds it: where the match starts in the row's text

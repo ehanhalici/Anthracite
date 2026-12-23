@@ -20,6 +20,10 @@ macdef LITERAL_RANGE_FINISH = 1
 macdef LITERAL_SOURCE_LIMIT_BYTES = 16777216
 macdef LITERAL_QUERY_LIMIT_BYTES = 4096
 macdef LITERAL_MATCH_LIMIT = 4096
+
+(* LITERAL_MATCH_LIMIT as a static number. *)
+stadef LITERAL_MATCHES = 4096
+
 (* A folded scalar takes at most 4 bytes, so a query within LITERAL_QUERY_LIMIT_BYTES folds to
    at most 4 times as many bytes. *)
 macdef LITERAL_FOLDED_QUERY_LIMIT_BYTES = 16384
@@ -53,13 +57,23 @@ fun literal_pattern_need(query: !Buf, case_map_path: string):<1> Option_vt(Need(
 fun literal_pattern_from(query: !Buf, map: Answer(nk_file)):<1> PatternMade
 fun literal_pattern_free(pattern: LiteralPattern):<1> void
 fun literal_pattern_release(pattern: Option_vt(LiteralPattern)):<1> void
-(* Clears ranges. Returns the match count (0..4096, the LITERAL_MATCH_LIMIT), or
-   ~1 for a rejected request (logged): a source over the size limit, a limit
-   outside 0..4096, or ranges that do not fit. Ranges are original UTF8 bytes;
-   overlapping matches are retained. *)
-fn literal_collect{l:int}(
+
+(* LiteralSourceTooLarge: the source passes LITERAL_SOURCE_LIMIT_BYTES (a note open in a tab may),
+   so nothing in it was searched. *)
+datatype LiteralSource =
+    | LiteralSearched
+    | LiteralSourceTooLarge
+
+typedef LiteralFound(l:int) = @{
+    source = LiteralSource,
+    count = natLte(l)
+}
+
+(* Clears ranges, then collects at most limit matches (none in a source too large). Ranges are
+   original UTF8 bytes; overlapping matches are retained. *)
+fn literal_collect{l:nat | l <= LITERAL_MATCHES}(
     pattern: !LiteralPattern,
     source: !Buf,
     ranges: &Buf >> _,
     limit: int(l)
-):<1> [r:int | r >= ~1; r <= 4096] int(r)
+):<1> LiteralFound(l)

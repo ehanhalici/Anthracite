@@ -10,9 +10,6 @@ staload "effect/need.sats"
 staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 
-(* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
-macdef NO_COUNT = arith_neg(1)
-
 (* The query holds m bytes inside its capacity q and the failure table 4*m
    bytes inside f (both proven when the pattern is built); a state s is a
    position in the query. next_state returns at most s + 1 and at most m, which
@@ -244,7 +241,9 @@ end
 
 (* The ranges buffer was reserved for l ranges (8*l bytes), and count <= l ranges were
    written, so the length 8*count lies inside the reserved capacity. *)
-fn collect_open{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096; 1 <= m}(
+fn collect_open
+    {q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= LITERAL_MATCHES; 1 <= m}
+(
     query: !BufN(q),
     failure: !BufN(f),
     m: int(m),
@@ -269,7 +268,7 @@ in
     count
 end
 
-fn collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 4096}(
+fn collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= LITERAL_MATCHES}(
     query: !BufN(q),
     failure: !BufN(f),
     m: int(m),
@@ -284,12 +283,12 @@ fn collect_any{q,m,f,l:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX; l <= 
     else
         collect_open(query, failure, m, text, starts, ends, ranges, l)
 
-fn collect_folded{l:nat | l <= 4096}(
+fn collect_folded{l:nat | l <= LITERAL_MATCHES}(
     p: !LiteralPattern,
     source: !Buf,
     ranges: &Buf >> _,
     limit: int(l)
-):<1> [r:int | r >= ~1; r <= 4096] int(r) = let
+):<1> natLte(l) = let
     val+ LiteralPattern(table, query, m, failure) = p
     var text = buf_make(0)
     var starts = buf_make(0)
@@ -304,21 +303,11 @@ in
     count
 end
 
-implement literal_collect(p, source, ranges, l) = let
+implement literal_collect(p, source, ranges, limit) = let
     val () = buf_clear(ranges)
 in
-    if buf_len(source) > LITERAL_SOURCE_LIMIT_BYTES then let
-        val () = println!("event=literal_collect status=rejected reason=source_too_large")
-    in
-        NO_COUNT
-    end else if l < 0 then let
-        val () = println!("event=literal_collect status=rejected reason=negative_limit value=", l)
-    in
-        NO_COUNT
-    end else if l > 4096 then let
-        val () = println!("event=literal_collect status=rejected reason=limit_too_large value=", l)
-    in
-        NO_COUNT
-    end else
-        collect_folded(p, source, ranges, l)
+    if buf_len(source) > LITERAL_SOURCE_LIMIT_BYTES then
+        @{source = LiteralSourceTooLarge(), count = 0}
+    else
+        @{source = LiteralSearched(), count = collect_folded(p, source, ranges, limit)}
 end

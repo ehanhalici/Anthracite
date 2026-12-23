@@ -21,6 +21,26 @@ foreach(test search_geometry_contracts search_results_contracts)
   add_dependencies(${test} search_case_data)
   add_test(NAME ${test} COMMAND ${test} "${search_case_data}")
 endforeach()
+# A source past the 16 MiB limit is not searched, one of exactly that size is; the shell writes one
+# line for each search, on this thread and with the workers (the line stands behind each heading).
+anthracite_contract_test(search_too_large_contracts tests/search/search_too_large_contracts.dats)
+target_link_libraries(search_too_large_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_dependencies(search_too_large_contracts search_case_data)
+add_test(NAME search_too_large_contracts COMMAND search_too_large_contracts "${search_case_data}")
+set(too_large_line "event=literal_collect status=rejected reason=source_too_large\n")
+set_tests_properties(search_too_large_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "^event=search_too_large search=one_by_one\n${too_large_line}event=search_too_large search=workers\n${too_large_line}event=search_too_large errors=0")
+# The limit of a search is 0..4096, by its type.
+function(anthracite_literal_limit_type_error name expect)
+  add_test(NAME literal_limit_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DCASE=../search/literal_limit_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+  set_tests_properties(literal_limit_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+anthracite_literal_limit_type_error(negative "S2Ecst\\(>=\\); S2EVar\\([0-9]+->S2Eapp\\(S2Ecst\\(neg_int\\)")
+anthracite_literal_limit_type_error(above "S2Ecst\\(<=\\); S2EVar\\([0-9]+->S2Eintinf\\(4097\\)\\), S2Ecst\\(LITERAL_MATCHES\\)")
 # Parallel vault search must equal the sequential search for every worker count.
 anthracite_contract_test(parallel_search_contracts tests/search/parallel_search_contracts.dats)
 target_link_libraries(parallel_search_contracts PRIVATE anthracite_host native_text_engine

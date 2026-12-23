@@ -60,7 +60,7 @@ typedef SearchDone = @{
     first = Nat,
     rows = [r:int | r >= ~1] int(r),
     matches = Nat,
-    truncated = bool
+    cut = SearchCut
 }
 
 (* Text, then the r rows (row numbers and text offsets relative to this result), then the
@@ -147,11 +147,13 @@ fun search_job_read{b:bool}{r:pos}(
 ):<1> SearchRun(r - 1)
 
 (* Main side. files: files merged this step; matched: of those, files with
-   matches; truncated: some file was cut short; done: search finished. *)
+   matches; truncated: some file was cut short; too_large: of those, files whose source was too
+   large to search; done: search finished. *)
 typedef SearchMerged = @{
     files = Nat,
     matched = Nat,
     truncated = bool,
+    too_large = Nat,
     done = bool
 }
 
@@ -183,7 +185,8 @@ fun search_parallel_step(
     jumps: &Buf >> _,
     rows: &SearchRows >> _
 ):<1> SearchStep
-fun search_merge_cursor_free(cursor: SearchMergeCursor):<1> void
+(* The files too large to search that the merge had met. *)
+fun search_merge_cursor_free(cursor: SearchMergeCursor):<1> Nat
 fun search_parallel_resume(
     cursor: SearchMergeCursor,
     a: Answer(nk_srcfile),
