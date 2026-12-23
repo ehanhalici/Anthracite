@@ -239,6 +239,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods(free, "ATS036"), [])
         # Only the () arm of a release function: a value it answers still counts, and so does () outside one.
         self.assertEqual(mods(free.replace("=> ()", "=> false"), "ATS036"), ["src/zz"])
+        # An answer that is the argument's index loses nothing; a dropped payload or a plain bool does.
+        ready = "implement ready{b}(s): bool(b) =\n    case+ s of\n    | Ready() => true\n    | ReadOverflow() => false\n"
+        self.assertEqual(mods(ready, "ATS036"), [])
+        self.assertEqual(mods(ready.replace("ReadOverflow()", "~ReadFailed(_)"), "ATS036"), ["src/zz"])
+        self.assertEqual(mods(ready.replace("bool(b)", "bool"), "ATS036"), ["src/zz"])
         self.assertEqual(mods(free.replace("read_free", "read_drop"), "ATS036"), ["src/zz"])
         self.assertEqual(mods(free + "fn other(r: R): void =\n    case+ r of\n    | ParseRejected(e) => ()\n",
                               "ATS036"), ["src/zz"])
@@ -360,6 +365,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("fun draw(bold: bool): int = if bold andalso x > 0 then 1 else 2\n", "ATS029"), [])
         self.assertEqual(mods("fun draw{b:bool}(bold: bool(b)): int = if bold then 1 else 2\n", "ATS029"), [])
         self.assertEqual(mods("fun keep(bold: bool): bool = bold\n", "ATS029"), [])
+        # A conversion into one of two empty constructors is data, not a choice; a call in an arm is one.
+        self.assertEqual(mods("fun weight_of(bold: bool): Weight = if bold then Heavy else Light\n", "ATS029"), [])
+        self.assertEqual(mods("fun draw(bold: bool): Drawn = if bold then Heavy(ink()) else Light\n", "ATS029"),
+                         ["src/zz"])
         # A column-0 `in` of a top-level let does not end the body.
         self.assertEqual(mods("fun draw(bold: bool): int = let\n  val x = 1\nin\n  if bold then x else 2\nend\n",
                               "ATS029"), ["src/zz"])

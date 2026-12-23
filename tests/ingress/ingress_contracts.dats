@@ -82,7 +82,7 @@ in
 end
 
 fun write_all(pf: !Ingress | path: !Buf, body: Buf): bool = let
-    val ok = effect_took(ingress_write_file(pf | buf_cstr(path), body))
+    val ok = ingress_told("selftest", ingress_write_file(pf | buf_cstr(path), body))
     val () = buf_free(body)
 in
     ok
@@ -294,7 +294,7 @@ fun count_entries{k:nat} .<k>. (
 
 fun effect_cases(pf: !Ingress | dir: string): Nat = let
     val sub = path_in(dir, "alt")
-    val made = test_miss(effect_took(ingress_mkdir(pf | buf_cstr(sub)))
+    val made = test_miss(ingress_told("selftest", ingress_mkdir(pf | buf_cstr(sub)))
         andalso ingress_is_dir(pf | buf_cstr(sub)))
     val listed = (
         case+ ingress_dir_open(pf | dir) of
@@ -309,13 +309,16 @@ fun effect_cases(pf: !Ingress | dir: string): Nat = let
     ): Nat
     val src = path_in(dir, "gecerli.md")
     val dst = path_in(dir, "alt/tasindi.md")
-    val moved = test_miss(effect_took(ingress_rename(pf | buf_cstr(src), buf_cstr(dst)))
+    val moved = test_miss(ingress_told(
+        "selftest",
+        ingress_rename(pf | buf_cstr(src), buf_cstr(dst))
+    )
         andalso not(ingress_exists(pf | buf_cstr(src)))
         andalso ingress_exists(pf | buf_cstr(dst)))
     val bad = path_in(dir, "bozuk.md")
-    val removed = test_miss(effect_took(ingress_unlink(pf | buf_cstr(dst)))
-        andalso effect_took(ingress_unlink(pf | buf_cstr(bad)))
-        andalso effect_took(ingress_rmdir(pf | buf_cstr(sub))))
+    val removed = test_miss(ingress_told("selftest", ingress_unlink(pf | buf_cstr(dst)))
+        andalso ingress_told("selftest", ingress_unlink(pf | buf_cstr(bad)))
+        andalso ingress_told("selftest", ingress_rmdir(pf | buf_cstr(sub))))
     val () = buf_free(sub)
     val () = buf_free(src)
     val () = buf_free(dst)
@@ -1244,7 +1247,7 @@ fun lock_cases(pf: !Ingress | dir: string): Nat = let
     val again = ingress_instance_lock(pf | buf_cstr(path))
     val reheld = test_miss(lock_held(again))
     val () = ingress_instance_release(pf | again)
-    val gone = effect_took(ingress_unlink(pf | buf_cstr(path)))
+    val gone = ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val nowhere = ingress_instance_lock(pf | "/ingress-contracts/no-such-dir/instance.lock")
     val unavailable = test_miss(lock_unavailable(nowhere))
@@ -1296,7 +1299,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
     val path = path_in(dir, "istek.md")
     val wrote = (
         case+ ingress_answer(pf | NeedWrite(WriteFile(), need_path_of(path), bytes_of("bir\n"))) of
-        | ~AnswerWrite(r) => test_miss(effect_took(r))
+        | ~AnswerWrite(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val file = (
         case+ ingress_answer(pf | NeedFile(need_path_of(path), 64)) of
@@ -1331,7 +1334,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
         case+ ingress_answer(
             pf | NeedWrite(WriteNoteShadow(), need_path_of(path), bytes_of("iki\n"))
         ) of
-        | ~AnswerWrite(r) => test_miss(effect_took(r))
+        | ~AnswerWrite(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val state1 = (
         case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of
@@ -1358,7 +1361,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
         case+ ingress_answer(
             pf | NeedWrite(WriteNotePhysical(), need_path_of(path), bytes_of("uc\n"))
         ) of
-        | ~AnswerWrite(r) => test_miss(effect_took(r))
+        | ~AnswerWrite(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val state2 = (
         case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of
@@ -1382,7 +1385,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
     val sub = path_in(dir, "istek-alt")
     val made = (
         case+ ingress_answer(pf | NeedOp(FsMkdir(need_path_of(sub)))) of
-        ~AnswerOp(r) => test_miss(effect_took(r))
+        ~AnswerOp(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val listed = (
         case+ answer_dir(ingress_answer(pf | NeedDir(need_path(dir)))) of
@@ -1425,11 +1428,11 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
     ): Nat
     val removed = (
         case+ ingress_answer(pf | NeedOp(FsRmdir(need_path_of(sub)))) of
-        ~AnswerOp(r) => test_miss(effect_took(r))
+        ~AnswerOp(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val unlinked = (
         case+ ingress_answer(pf | NeedOp(FsUnlink(need_path_of(path)))) of
-        ~AnswerOp(r) => test_miss(effect_took(r))
+        ~AnswerOp(r) => test_miss(ingress_told("selftest", r))
     ): Nat
     val gone = (
         case+ ingress_answer(pf | NeedStat(need_path_of(path))) of
@@ -1477,9 +1480,10 @@ in
 end
 
 fun note_put(pf: !Ingress | to: WriteTo, path: !Buf, text: string): bool =
-    effect_took(answer_written(ingress_answer(
-        pf | NeedWrite(to, need_path_of(path), bytes_of(text))
-    )))
+    ingress_told(
+        "selftest",
+        answer_written(ingress_answer(pf | NeedWrite(to, need_path_of(path), bytes_of(text))))
+    )
 
 (* A note save that fails (its directory is not there) leaves the unsaved copy and the base of the
    edits; the save that succeeds later removes both. *)
@@ -1502,12 +1506,12 @@ fun unsaved_kept_case(pf: !Ingress | dir: string): Nat = let
         | ~FileMissing() => false
         | ~FileRejected(_) => false
     ): bool
-    val made = effect_took(ingress_mkdir(pf | buf_cstr(folder)))
+    val made = ingress_told("selftest", ingress_mkdir(pf | buf_cstr(folder)))
     val saved = note_put(pf | WriteNotePhysical(), path, "yeni\n")
     val cleared = not(note_shadowed(pf | path))
     val gone =
-        effect_took(ingress_unlink(pf | buf_cstr(path)))
-            andalso effect_took(ingress_rmdir(pf | buf_cstr(folder)))
+        ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
+            andalso ingress_told("selftest", ingress_rmdir(pf | buf_cstr(folder)))
     val () = buf_free(folder)
     val () = buf_free(path)
 in

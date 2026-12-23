@@ -37,13 +37,14 @@ implement glyph_position_anchor_attach(b, s, c, cross, node, parent, mark, targe
                 val delta = glyph_position_anchor_delta(b, s, mark.anchor, target.anchor)
                 val old = glyph_position_cache_get(c, node)
                 val y = glyph_position_sum(delta.y, cross.value)
-                val status =
+                val status = (
                     if not(glyph_position_ready(cross.status)) then
                         cross.status
                     else if glyph_position_ready(delta.status) then
                         y.status
                     else
                         delta.status
+                ): GlyphPositionStatus
                 val () =
                     if glyph_position_ready(status) then
                         glyph_position_cache_set(c, node, attached(old, parent, delta.x, y.value))

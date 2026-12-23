@@ -63,8 +63,6 @@ datavtype EffectEnd(bool) =
 
 vtypedef Effected = [d:bool] EffectEnd(d)
 
-(* Whether it took effect, for a caller that only asks this (the reason is let go). *)
-fun effect_took{d:bool}(r: EffectEnd(d)):<> bool(d)
 fun effect_free{d:bool}(r: EffectEnd(d)):<> void
 
 (* A whole file (Buf of its size, capacity size + 1), absent, or rejected. *)

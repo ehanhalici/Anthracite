@@ -37,7 +37,7 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
         @{kind = GlyphAll(), mask = 0u},
         workspace
     )
-    val status =
+    val status = (
         if glyph_position_ready(prepared) then
             glyph_position_schedule_walk(
                 b,
@@ -55,6 +55,7 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
             )
         else
             prepared
+    ): GlyphPositionStatus
     val () =
         if glyph_position_ready(status) then
             glyph_position_lookup_workspace_commit(workspace, s)

@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 (* A design value times a ppem times 64: at most 65535 * 65535 * 64 either way, below 2^38. *)
 stadef SCALED_MAX = 65535 * 65535 * 64
 
-implement glyph_position_ready(status) =
+implement glyph_position_ready{b}(status): bool(b) =
     case+ status of
     | PositionReady() => true
     | PositionDomain() => false

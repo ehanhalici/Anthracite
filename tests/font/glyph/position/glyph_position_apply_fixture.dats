@@ -96,7 +96,7 @@ fun masked_walk{nb:nat}{gp:nat | gp <= nb}{gm:nat | gm <= nb}(
     var matches: int = 0
     and remaining: WorkLeft = GLYPH_WORK_BUDGET
     val prepared = glyph_position_lookup_workspace_prepare(b, g, m, s, meta, selection, workspace)
-    val status =
+    val status = (
         if glyph_position_ready(prepared) then
             glyph_position_lookup_workspace_walk(
                 b,
@@ -115,6 +115,7 @@ fun masked_walk{nb:nat}{gp:nat | gp <= nb}{gm:nat | gm <= nb}(
             )
         else
             prepared
+    ): GlyphPositionStatus
     val () =
         if glyph_position_ready(status) then
             glyph_position_lookup_workspace_commit(workspace, s)

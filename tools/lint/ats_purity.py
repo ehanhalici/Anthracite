@@ -858,10 +858,18 @@ DECLARATION_START = re.compile(r"(?m)^(?:implement|primplement|fun|fn|fnx|prfun|
                                r"abstype|stadef|overload|#)\b")
 
 
-def release_bodies(code: str) -> list:
-    """The (start, end) offsets of the bodies of the release functions of code."""
+# A question whose answer is its argument's own index (`implement ready{b}(status): bool(b) =`, int(c) alike). The type
+# checker accepts an arm there only when the constructor carries that index, so the answer false still says
+# "refused" to every caller and no signal is lost. Only an arm of a constructor without a payload is exempt:
+# one that drops a payload (`EffectFailed(_) => false`) loses the reason and still counts.
+INDEX_ANSWER_HEAD = re.compile(r"(?m)^(?:implement|fun|fn)\s+[A-Za-z_]\w*\s*\{\s*([a-z]\w*)\s*(?::\s*(?:bool|int)\s*)?\}\s*"
+                               r"\((?:[^()]|\([^()]*\))*\)\s*:(?:<[^<>]*>)?\s*(?:bool|int)\(\1\)\s*=")
+EMPTY_ARM = re.compile(r"\w+\s*(?:\(\s*\))?\s*=>\s*(?:true|false|\d+)\s*\Z")
+
+
+def _bodies(head: re.Pattern, code: str) -> list:
     spans = []
-    for m in RELEASE_HEAD.finditer(code):
+    for m in head.finditer(code):
         nxt = DECLARATION_START.search(code, m.end())
         spans.append((m.start(), nxt.start() if nxt else len(code)))
     return spans
@@ -869,10 +877,14 @@ def release_bodies(code: str) -> list:
 
 def error_to_constant(src: Source) -> list:
     arms = [m for m in CONSTANT_ARM.finditer(src.code) if ERROR_NAME.search(m.group(1))]
-    bodies = release_bodies(src.code)
+    released, answered = _bodies(RELEASE_HEAD, src.code), _bodies(INDEX_ANSWER_HEAD, src.code)
+
+    def inside(m, spans) -> bool:
+        return any(start <= m.start() < end for start, end in spans)
+
     return [m for m in arms
-            if not (m.group(0).split("=>", 1)[1].strip() == "()"
-                    and any(start <= m.start() < end for start, end in bodies))]
+            if not (m.group(0).split("=>", 1)[1].strip() == "()" and inside(m, released))
+            and not (EMPTY_ARM.match(m.group(0)) and inside(m, answered))]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1120,8 +1132,15 @@ def _found_records(src: Source, ctx: dict) -> int:
     return fields + values
 
 
+# A conversion selects no behaviour: the whole body turns the truth value into one of two empty
+# constructors (`if b then On else Off`), and the caller's case+ over that data does the selecting.
+CONVERSION_BODY = r"\s*=?\s*if\s+%s\s+then\s+[A-Z]\w*(?:\s*\(\s*\))?\s+else\s+[A-Z]\w*(?:\s*\(\s*\))?\s*\Z"
+
+
 def _branches_on(name: str, body: str) -> bool:
     q = re.escape(name)
+    if re.match(CONVERSION_BODY % q, body):
+        return False
     return re.search(r"\bif\s+\(?\s*(?:~\s*|not\s*\(\s*)?" + q + r"\b\s*\)?\s*\)?\s*then\b"
                      r"|\bcase[+-]?\s+" + q + r"\s+of\b", body) is not None
 

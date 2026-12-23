@@ -15,11 +15,6 @@ implement ingress_error_name(e) =
     | IngressOutOfRange() => "out_of_range"
     | IngressMalformed() => "malformed"
 
-implement effect_took(r) =
-    case+ r of
-    | ~EffectDone() => true
-    | ~EffectFailed(_) => false
-
 implement effect_free(r) =
     case+ r of
     | ~EffectDone() => ()

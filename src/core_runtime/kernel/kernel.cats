@@ -76,15 +76,11 @@ static inline void anth_k_tls_set_is_main(int v) { ((void)(anth_tls_is_main = (v
 static inline long anth_k_clock_ns(void) { return __extension__({ struct timespec anth_k_ts; clock_gettime(CLOCK_MONOTONIC, &anth_k_ts); (long)anth_k_ts.tv_sec * 1000000000L + (long)anth_k_ts.tv_nsec; }); }
 
 /* ---- worker pool: typed payload transfer (any module) ---- */
-void anth_workers_submit(int worker, int kind, void *job);
-void *anth_workers_take(int worker, int kind);
-void anth_search_park(int chunk, void *result);
-void *anth_search_unpark(int chunk);
-/* An ATS box (job / result) is a pointer; ownership moves with it. */
-static inline void anth_k_submit_box(int w, int k, void *x) { anth_workers_submit((w), (k), (void *)(x)); }
-static inline void * anth_k_take_box(int w, int k) { return anth_workers_take((w), (k)); }
-static inline void anth_k_park_box(int c, void *x) { anth_search_park((c), (void *)(x)); }
-static inline void * anth_k_unpark_box(int c) { return anth_search_unpark((c)); }
+/* A box (job / result) is a pointer; ownership moves with it. */
+void *anth_workers_submit(int worker, int kind, void *job, void *sent);
+void *anth_workers_take(int worker, int kind, void *none);
+void *anth_search_park(int chunk, void *result, void *parked);
+void *anth_search_unpark(int chunk, void *none);
 
 /* ---- SIGPROF sampler: developer tool, only with -DANTHRACITE_PROFILER=ON ---- */
 #ifdef ANTHRACITE_PROFILER
@@ -257,7 +253,6 @@ static inline int anth_k_hw_open(int cfg) { return __extension__({ struct perf_e
 static inline void anth_k_hw_enable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_ENABLE, 0)); }
 static inline void anth_k_hw_disable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_DISABLE, 0)); }
 static inline long anth_k_hw_read(int fd) { return __extension__({ uint64_t anth_k_v = 0; (void)!read((fd), &anth_k_v, sizeof(anth_k_v)); (long)anth_k_v; }); }
-static inline void anth_k_die(const char *msg) { (fprintf(stderr, "anthracite: worker pool misuse: %s\n", (msg)), abort()); }
 static inline void * anth_k_run_job(void *c, void *j) { return anth_worker_run((c), (j)); }
 static inline void * anth_k_context_open(void) { return anth_worker_context_open(); }
 #endif /* ANTH_KERNEL_POOL_IMPL */

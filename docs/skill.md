@@ -618,7 +618,8 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
     (`mmap`, `mprotect`, `madvise`, `open`/`read`, `sched_*`, `pthread_*`,
     `perf_event_open`, `clock_gettime`);
   - kutu aktarımı: bir ATS kutusu (iş, sonuç) halkaya işaretçi olarak girer ve
-    aynı tipte çıkar (`anth_k_submit_box` / `anth_k_take_box`);
+    aynı tipte çıkar; yalnız dört bildirim, gövdeleri ATS2'dedir (`anth_workers_submit`, `anth_workers_take`,
+    `anth_search_park`, `anth_search_unpark`);
   - bağlantı için zayıf (`weak`) varsayılanlar (işçi kancası bağlı değilken iş koşarsa
     `event=worker_run status=failed` ile durur) ve sözdizimsel olarak
     gereken `pthread_attr`/`perf_event_attr` doldurma.

@@ -445,6 +445,15 @@ in
     limit > 0 andalso search_inflight() >= limit
 end
 
+fn job_dispose(job: SearchJob):<1> void = let
+    val+ ~SearchJob(stamp, query, map, paths, records, count) = job
+    val () = buf_free(query)
+    val () = buf_free(map)
+    val () = buf_free(paths)
+in
+    mem_array_free<SearchJobFile>(records, i2sz(count))
+end
+
 (* Up to SEARCH_JOBS_PER_WORKER jobs a worker: the left jobs of this round of workers jobs,
    then rounds more rounds. false when a planned chunk range is not a catalog range: the
    run is cut short. *)
@@ -477,13 +486,20 @@ fun dispatch{m,n,w,nf:nat} .<m,n>. (
             else
                 case+ chunk_job(files, paths, query, map, chunk) of
                 | ~None_vt() => false
-                | ~Some_vt(job) => let
-                        val () = search_job_submit(worker, job)
-                        val () = search_sent()
-                        val () = search_set_dispatched(chunk + 1)
-                    in
-                        dispatch(rounds, left - 1, workers, files, paths, query, map)
-                    end
+                | ~Some_vt(job) =>
+                    case+ search_job_submit(worker, job) of
+                    | ~None_vt() => let
+                            val () = search_sent()
+                            val () = search_set_dispatched(chunk + 1)
+                        in
+                            dispatch(rounds, left - 1, workers, files, paths, query, map)
+                        end
+                    (* no room after all: the chunk is made again at the next step *)
+                    | ~Some_vt(back) => let
+                            val () = job_dispose(back)
+                        in
+                            true
+                        end
         end
     end
 
@@ -502,30 +518,31 @@ in
     stamp
 end
 
+(* A result of the running plan waits in its chunk's slot; one of an older plan, or one that found
+   its slot taken, is dropped. *)
 fn keep(result: SearchResult):<1> void = let
     val stamp = result_stamp(result)
 in
-    if search_active()
-        andalso stamp.generation = search_generation()
-        andalso not(search_has_parked(stamp.chunk))
-    then
-        search_result_park(stamp.chunk, result)
-    else
+    if search_active() andalso stamp.generation = search_generation() then (
+        case+ search_result_park(stamp.chunk, result, SearchResultNone()) of
+        | ~SearchResultNone() => ()
+        | back as SearchResult(_, _, _, _, _) => result_dispose(back)
+    ) else
         result_dispose(result)
 end
 
 fun collect_worker{n,w:nat | w < 32} .<n>. (left: int(n), worker: int(w)):<1> void =
     if left = 0 then
         ()
-    else if not(workers_has_result(worker, WORKER_JOB_SEARCH)) then
-        ()
-    else let
-        val result = search_result_take(worker)
-        val () = search_got()
-        val () = keep(result)
-    in
-        collect_worker(left - 1, worker)
-    end
+    else
+        case+ search_result_take(worker) of
+        | ~None_vt() => ()
+        | ~Some_vt(result) => let
+                val () = search_got()
+                val () = keep(result)
+            in
+                collect_worker(left - 1, worker)
+            end
 
 (* Worker count - left next, in order: left workers remain. *)
 fun collect{n,k:nat | k <= n; n <= 32} .<k>. (count: int(n), left: int(k)):<1> void =
@@ -805,30 +822,40 @@ fun merge_chunks{nf,tn,n:nat} .<n>. (
     in
         if chunk >= search_chunks() then
             FilesDone(acc)
-        else if not(search_has_parked(chunk)) then
-            FilesDone(acc)
-        else let
-            val result = search_result_unpark(chunk)
-            val () = search_set_merged(chunk + 1)
-        in
-            case+ merge_files(
-                result_count(result),
-                result,
-                0,
-                files,
-                paths,
-                tabs,
-                pattern,
-                hits,
-                meta,
-                jumps,
-                rows,
-                acc
-            ) of
-            | ~FilesDone(next) =>
-                merge_chunks(left - 1, files, paths, tabs, pattern, hits, meta, jumps, rows, next)
-            | ~FilesAsk(need, cursor) => FilesAsk(need, cursor)
-        end
+        else
+            case+ search_result_unpark(chunk, SearchResultNone()) of
+            | ~SearchResultNone() => FilesDone(acc)
+            | result as SearchResult(_, _, _, _, _) => let
+                    val () = search_set_merged(chunk + 1)
+                in
+                    case+ merge_files(
+                        result_count(result),
+                        result,
+                        0,
+                        files,
+                        paths,
+                        tabs,
+                        pattern,
+                        hits,
+                        meta,
+                        jumps,
+                        rows,
+                        acc
+                    ) of
+                    | ~FilesDone(next) => merge_chunks(
+                            left - 1,
+                            files,
+                            paths,
+                            tabs,
+                            pattern,
+                            hits,
+                            meta,
+                            jumps,
+                            rows,
+                            next
+                        )
+                    | ~FilesAsk(need, cursor) => FilesAsk(need, cursor)
+                end
     end
 
 (* Chunk count - left next, in order: left chunks remain. *)
@@ -836,12 +863,11 @@ fun drop_parked{n,k:nat | k <= n; n <= 4096} .<k>. (count: int(n), left: int(k))
     if left = 0 then
         ()
     else let
-        val chunk = count - left
-        val () =
-            if search_has_parked(chunk) then
-                result_dispose(search_result_unpark(chunk))
-            else
-                ()
+        val () = (
+            case+ search_result_unpark(count - left, SearchResultNone()) of
+            | ~SearchResultNone() => ()
+            | result as SearchResult(_, _, _, _, _) => result_dispose(result)
+        )
     in
         drop_parked(count, left - 1)
     end

@@ -1405,7 +1405,8 @@ fn project_run{nD1,tD1:nat}{cm,cq,ct,cp,m:nat | m <= tD1; m <= PROJECTION_MAX}(
     val () = bufn_reserve(text, l)
     val () = bufn_set_len(text, l)
 in
-    ()
+    (* the map has a word for every byte of the document and one for its end *)
+    bufn_set_len(map, 4 * m + 4)
 end
 
 (* The n bytes of the text: n past the end of the text is the end of the text. *)

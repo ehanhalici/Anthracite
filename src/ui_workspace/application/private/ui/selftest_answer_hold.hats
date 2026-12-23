@@ -78,11 +78,11 @@ end
 
 fun selftest_hold_lost_root(pf: !Ingress | root: string): bool = let
     val path = need_path_in(root, "hold-gone")
-    val made = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
+    val made = ingress_told("selftest", ingress_mkdir(pf | buffer_c_string(path)))
     var w: Watcher = ingress_watch_open(pf | )
     val () = ingress_watch_tree(pf | w, path)
     val before = ingress_watch_complete(w)
-    val removed = effect_took(ingress_rmdir(pf | buffer_c_string(path)))
+    val removed = ingress_told("selftest", ingress_rmdir(pf | buffer_c_string(path)))
     val+ ~WatchReadOf(xs, _, _) = ingress_watch_poll(pf | w)
     val () = changes_free(xs)
     val after = ingress_watch_complete(w)
@@ -108,8 +108,10 @@ fun selftest_hold_copy{n:nat}(pf: !Ingress | root: string, lines: int(n), to: Wr
     val () = selftest_hold_lines(body, lines)
     var doc: Doc = doc_open()
     val () = doc_insert(doc, buf_ptr(body), buf_len(body))
-    val ok =
-        effect_took(doc_saved(ingress_answer(pf | doc_save_need(doc, buffer_c_string(path), to))))
+    val ok = ingress_told(
+        "selftest",
+        doc_saved(ingress_answer(pf | doc_save_need(doc, buffer_c_string(path), to)))
+    )
     val () = doc_free(doc)
     val () = buf_free(body)
     val () = buf_free(path)

@@ -1,13 +1,18 @@
 staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
-datatype GlyphPositionStatus =
-      PositionReady
-    | PositionDomain
-    | PositionReference
-    | PositionCapacity
-    | PositionOverflow
-    | PositionVariation
+(* How a step of the positioning ended: ready, or why it was refused. The index says which of the two
+   a value is, so a refusal cannot hold the ready status. *)
+datatype GlyphPositionStatusOf(bool) =
+    | PositionReady(true)
+    | PositionDomain(false)
+    | PositionReference(false)
+    | PositionCapacity(false)
+    | PositionOverflow(false)
+    | PositionVariation(false)
+
+typedef GlyphPositionStatus = [b:bool] GlyphPositionStatusOf(b)
+typedef GlyphPositionRefusal = GlyphPositionStatusOf(false)
 
 (* The scale of a run as its readers outside the pass take it: 0 stands for no scale. *)
 typedef GlyphScale = @{
@@ -67,11 +72,11 @@ datavtype GlyphPositioned(phase:int) =
 
 datavtype GlyphPositionRead =
       PositionInitialized of GlyphPositioned(0)
-    | PositionRejected of (GlyphRun(2), GlyphPositionStatus)
+    | PositionRejected of (GlyphRun(2), GlyphPositionRefusal)
 
 datavtype GlyphPositionFinished =
       PositionFinished of GlyphPositioned(1)
-    | PositionUnfinished of (GlyphPositioned(0), GlyphPositionStatus)
+    | PositionUnfinished of (GlyphPositioned(0), GlyphPositionRefusal)
 
 datavtype GlyphPositionCache(int) =
     {n:nat}{l:addr} GlyphPositionCache(n) of (arrayptr(GlyphPosition, l, n), int(n))

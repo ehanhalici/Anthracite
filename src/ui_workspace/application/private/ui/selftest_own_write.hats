@@ -96,7 +96,8 @@ fun own_moved_over(pf: !Ingress | s: &App_record >> _, root: string): bool = let
     val () = buf_free(outside)
     val from = need_path_in(root, "disarida.md")
     val note = need_path_in(buf_cstr(s.vault), "a.md")
-    val moved = effect_took(answer_done(ingress_answer(pf | NeedOp(FsRename(from, note)))))
+    val moved =
+        ingress_told("selftest", answer_done(ingress_answer(pf | NeedOp(FsRename(from, note)))))
     val told = watch_poll(pf | s)
     val seen = leave_text_is(s, "a.md", "araya giren\n")
     val () = own_settled(s)

@@ -65,21 +65,35 @@ typedef SearchDone = @{
 
 (* Text, then the r rows (row numbers and text offsets relative to this result), then the
    n file records. A record's row range is validated against r once, when the main thread merges
-   the record. *)
-datavtype SearchResultOf(n:int,r:int) =
-    {l:addr | 32 * n <= SZ_MAX} SearchResult(n, r) of (
-        SearchStamp,
-        Buf,
-        SearchStoreOf(r),
-        arrayptr(SearchDone, l, n),
-        int(n)
-    )
+   the record. The index b says whether there is a result at all: SearchResultNone, the empty value of
+   a parking slot, holds no memory. *)
+datavtype SearchSlotOf(b:bool,n:int,r:int) =
+    | SearchResultNone(false, 0, 0) of ()
+    | {l:addr | 32 * n <= SZ_MAX} SearchResult(true, n, r) of (
+          SearchStamp,
+          Buf,
+          SearchStoreOf(r),
+          arrayptr(SearchDone, l, n),
+          int(n)
+      )
 
+vtypedef SearchResultOf(n:int,r:int) = SearchSlotOf(true, n, r)
 vtypedef SearchResult = [n,r:nat] SearchResultOf(n, r)
+vtypedef SearchSlot = [b:bool; n,r:nat] SearchSlotOf(b, n, r)
+vtypedef SearchNoResult = SearchSlotOf(false, 0, 0)
 
-(* Typed transfer through the pool (ui_workspace/workers/worker_jobs.dats). *)
-fn search_result_park(chunk: SearchChunk, result: SearchResult):<> void = "mac#anth_k_park_box"
-fn search_result_unpark(chunk: SearchChunk):<> SearchResult = "mac#anth_k_unpark_box"
+(* The parking slots of the running plan (core_runtime/workers.sats, search_park_raw): park answers the
+   empty value given, or the result when it was not parked; unpark the parked result, or the empty
+   value given. *)
+fn search_result_park(
+    chunk: SearchChunk,
+    result: SearchResult,
+    parked: SearchNoResult
+):<!ref,!wrt> SearchSlot = "mac#anth_search_park"
+fn search_result_unpark(
+    chunk: SearchChunk,
+    none: SearchNoResult
+):<!ref,!wrt> SearchSlot = "mac#anth_search_unpark"
 
 (* Worker side: the worker keeps one compiled pattern, keyed by its query. A job with a new
    query asks for the case map (search_job_pattern_need; none when the key is the job's

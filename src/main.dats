@@ -25,10 +25,17 @@ datavtype Session =
       SessionNormal of (Option_vt(string))
     | SessionSelfTest of ()
 
-(* How the run ended: a failure ends the process with status 1, once, at the end of main0. *)
-datatype RunOutcome =
-      RunSucceeded
-    | RunFailed
+(* How the run ended. The index is the exit status of the process, the result of main. *)
+datatype RunOutcomeOf(int) =
+    | RunSucceeded(0)
+    | RunFailed(1)
+
+typedef RunOutcome = [c:nat | c <= 1] RunOutcomeOf(c)
+
+fun exit_status{c:int}(outcome: RunOutcomeOf(c)): int(c) =
+    case+ outcome of
+    | RunSucceeded() => 0
+    | RunFailed() => 1
 
 fun session_free(mode: Session): void =
     case+ mode of
@@ -193,7 +200,7 @@ fun run_mode(pf: !Ingress | mode: RunMode): RunOutcome =
    readers of outside input receive it from here (src/ingress/ingress.sats). The
    arguments are parsed once, here. The arena is configured first: nothing before it
    allocates (an allocation would open the arena with its defaults). *)
-implement main0() = let
+implement main() = let
     val (ingress | ()) = ingress_open()
     val () = arena_config_apply(arena_config_read(ingress | ))
     val () = performance_runtime_init()
@@ -202,7 +209,5 @@ implement main0() = let
     val outcome = run_mode(ingress | ingress_args(ingress | ))
     prval () = ingress_close(ingress)
 in
-    case+ outcome of
-    | RunSucceeded() => ()
-    | RunFailed() => exit(1)
+    exit_status(outcome)
 end

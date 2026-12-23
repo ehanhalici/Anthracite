@@ -21,11 +21,12 @@ implement glyph_position_finish(p, d) = let
     and graph = glyph_position_graph_make(count)
     val () = glyph_position_cache_copy(s, cache)
     val preflight = glyph_position_graph_prefix(s, read, cache, graph, d)
-    val status =
+    val status = (
         if glyph_position_ready(preflight) then
             glyph_position_graph_resolve(s, read, cache, graph, @{final = true, direction = d})
         else
             preflight
+    ): GlyphPositionStatus
     val () =
         if glyph_position_ready(status) then
             glyph_position_cache_commit(cache, s)

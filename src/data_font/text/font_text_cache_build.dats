@@ -10,7 +10,7 @@ in
 end
 
 (* The key is copied while the source is indexed, before the layout is made: the copy proves its range by the
-   one capacity test (a length past the capacity is refused here, before any shaping); a rejected layout frees it. *)
+   one test of the length (one past the text is refused here, before any shaping); a rejected layout frees it. *)
 fn fresh{n:nat}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
@@ -21,7 +21,7 @@ fn fresh{n:nat}(
 ):<1> Option_vt(FontSpanFailure) = let
     val () = buf_index_borrow(b)
 in
-    if length <= bufn_capacity(b) then let
+    if length <= bufn_len(b) then let
         val key = key_of(b, length)
         val () = buf_unindex_borrow(b)
     in
@@ -127,7 +127,7 @@ fn head{a:bool}(
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
 
-(* A length past the buffer's capacity is refused by fresh before any shaping (no cached key can match it: a key
+(* A length past the end of the buffer is refused by fresh before any shaping (no cached key can match it: a key
    matches only bytes inside the buffer's length). *)
 implement font_text_cache_prepare(slot, f, assets, b, length, options) =
     if head(slot, f, b, length, options.scale.yPpem) then

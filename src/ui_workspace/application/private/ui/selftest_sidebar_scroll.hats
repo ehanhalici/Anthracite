@@ -17,7 +17,7 @@ end
 
 fun selftest_scroll_dir(pf: !Ingress | root: string, name: string): void = let
     val path = need_path_in(root, name)
-    val made = effect_took(ingress_mkdir(pf | buffer_c_string(path)))
+    val made = ingress_told("selftest", ingress_mkdir(pf | buffer_c_string(path)))
     val () =
         if made then
             ()
@@ -519,7 +519,7 @@ fun selftest_scroll_search(pf: !Ingress | f: !Font, r: !Rend, root: string): boo
     val bar = selftest_scroll_results_bar(pf | f, r, s)
     val none = selftest_scroll_results_none(pf | s)
     val path = need_path_in(root, "search-jobs.md")
-    val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
+    val removed = ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val () = selftest_search_release(s)
 in

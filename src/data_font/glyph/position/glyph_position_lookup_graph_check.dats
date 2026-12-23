@@ -44,11 +44,12 @@ in
         val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val info = glyph_position_lookup_graph_header(loan)
         val h = info.header
-        val status =
+        val status = (
             if info.vacant then
                 PositionReference()
             else
                 glyph_position_filter_check(m, meta, meta.glyphs, h.flags, h.markSet)
+        ): GlyphPositionStatus
         val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val () = ot_position_graph_entry_dispose(loan)
     in

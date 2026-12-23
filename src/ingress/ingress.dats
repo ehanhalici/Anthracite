@@ -198,6 +198,15 @@ in
         end
 end
 
+implement ingress_told(kind, r) =
+    case+ r of
+    | ~EffectDone() => true
+    | ~EffectFailed(e) => let
+            val () = ingress_reject(kind, e, "none")
+        in
+            false
+        end
+
 implement ingress_write_file(pf | path, b) = write_file(path, b)
 
 implement ingress_rename(pf | src, dst) = rename_path(src, dst)

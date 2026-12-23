@@ -743,9 +743,10 @@ fun save_note(pf: !Ingress | vs: string, tail: string): bool = let
     val p = make_child_path(vs, tail)
     var body: Buf = buf_make(16)
     val () = buffer_append_string(body, "saved\n")
-    val ok = effect_took(answer_written(ingress_answer(
-        pf | NeedWrite(WriteNotePhysical(), need_path_of(p), body)
-    )))
+    val ok = ingress_told(
+        "selftest",
+        answer_written(ingress_answer(pf | NeedWrite(WriteNotePhysical(), need_path_of(p), body)))
+    )
     val () = buf_free(p)
     val () = ingress_pause(pf | 30000)
 in
@@ -844,16 +845,16 @@ end
    one it can read is. *)
 fun prefs_kept_contracts(pf: !Ingress | ): Nat = let
     var base: Buf = buf_make(TEST_BUFFER_BYTES)
-    val ok_dir = effect_took(ingress_config_dir(pf | base))
+    val ok_dir = ingress_told("selftest", ingress_config_dir(pf | base))
     val () = buffer_append_string(base, "/config.json")
     val path = buffer_c_string(base)
     var seed: Buf = buf_make(TEST_BUFFER_BYTES)
     val () = buffer_append_string(seed, "{\"font_px\": 22}\n")
-    val small = effect_took(ingress_write_file(pf | path, seed))
+    val small = ingress_told("selftest", ingress_write_file(pf | path, seed))
     val replaced = ine(prefs_saved(pf | path), buf_len(seed))
     val big = doubled(20, seed)
     val size = buf_len(big)
-    val written = effect_took(ingress_write_file(pf | path, big))
+    val written = ingress_told("selftest", ingress_write_file(pf | path, big))
     val kept = ieq(prefs_saved(pf | path), size)
     val () = buf_free(big)
     val () = buf_free(base)
@@ -863,7 +864,7 @@ end
 
 fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
     var base: Buf = buf_make(TEST_BUFFER_BYTES)
-    val ok_dir = effect_took(ingress_config_dir(pf | base))
+    val ok_dir = ingress_told("selftest", ingress_config_dir(pf | base))
     val () = buffer_append_string(base, "/config.json")
     var body = buf_make(TEST_BUFFER_BYTES)
     val () = buffer_append_string(

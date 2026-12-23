@@ -45,13 +45,13 @@ void *anth_arena_malloc(size_t size);
 void anth_arena_free(void *ptr);
 long long anth_arena_stat(int field);
 int anth_workers_ensure(void);
-void anth_workers_configure(int size, int jitter, int counters, int wrap, int search);
+int anth_workers_configure(int size, int jitter, int counters, int wrap, int search);
 int anth_workers_count(void);
 int anth_workers_has_room(int worker);
 int anth_workers_queued(int worker);
 int anth_workers_has_result(int worker, int kind);
-void anth_workers_submit(int worker, int kind, void *job);
-void *anth_workers_take(int worker, int kind);
+void *anth_workers_submit(int worker, int kind, void *job, void *sent);
+void *anth_workers_take(int worker, int kind, void *none);
 long long anth_workers_total(int field);
 int anth_thread_is_main(void);
 void anth_performance_enable(int enabled);
@@ -137,7 +137,7 @@ static int take_all(int workers) {
   for (int w = 0; w < workers; w++)
     for (int kind = 0; kind < 2; kind++)
       while (TRUTH(anth_workers_has_result(w, kind))) {
-        Result *r = anth_workers_take(w, kind);
+        Result *r = anth_workers_take(w, kind, NULL);
         CHECK(r != NULL, "null result");
         if (r == NULL) return taken;
         CHECK(r->sum == expected_sum(r->id), "checksum job %llu", (unsigned long long)r->id);
@@ -159,7 +159,9 @@ static void drive(int workers, uint64_t first, uint64_t last, int only_kind, int
       if (TRUTH(anth_workers_has_room(w))) {
         Job *j = anth_arena_malloc(sizeof *j);
         j->id = next;
-        anth_workers_submit(w, only_kind >= 0 ? only_kind : (int)(next & 1), j);
+        void *back = anth_workers_submit(w, only_kind >= 0 ? only_kind : (int)(next & 1), j, NULL);
+        CHECK(back == NULL, "job %llu refused by a ring with room", (unsigned long long)next);
+        if (back != NULL) { anth_arena_free(back); return; }
         next++; sent++; progressed = 1;
       }
     if (drain && take_all(workers) > 0) progressed = 1;

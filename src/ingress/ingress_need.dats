@@ -826,12 +826,13 @@ fun remove_entry{s:pos}(name: Buf, kind: EntryKind, here: RemoveStack(s)): [t:po
             here
         end
     | EntryUntold() =>
-        if effect_took(unlink_in(remove_place(here), buf_cstr(name))) then let
-            val () = buf_free(name)
-        in
-            here
-        end else
-            remove_open(name, here)
+        case+ unlink_in(remove_place(here), buf_cstr(name)) of
+        | ~EffectDone() => let
+                val () = buf_free(name)
+            in
+                here
+            end
+        | ~EffectFailed(_) => remove_open(name, here)
 
 (* One entry of the innermost directory per step; the budget bounds the steps of one removal (a cut
    is logged and the removal fails). The steps are one loop (fnx), as the copy's. *)
@@ -927,8 +928,11 @@ end
    and the one line of the failure tells whether anything stays. A root that is a link by now is
    another program's: the removal refuses it. *)
 fun copy_undone(dst: !Buf, e: IngressError): Effected = let
-    val gone = effect_took(remove_tree(dst))
-    val () = ingress_reject("copy_tree", e, if gone then "not_copied" else "partial_copy_left")
+    val () = (
+        case+ remove_tree(dst) of
+        | ~EffectDone() => ingress_reject("copy_tree", e, "not_copied")
+        | ~EffectFailed(_) => ingress_reject("copy_tree", e, "partial_copy_left")
+    )
 in
     EffectFailed(e)
 end

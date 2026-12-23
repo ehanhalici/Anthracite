@@ -18,7 +18,7 @@ fun selftest_search_state(pf: !Ingress | root: string): App_record = let
     val length = buf_len(body)
     var doc: Doc = doc_open()
     val () = doc_insert_buf(doc, body, length)
-    val wrote = effect_took(ingress_write_file(pf | buf_cstr(path), body))
+    val wrote = ingress_told("selftest", ingress_write_file(pf | buf_cstr(path), body))
     val () = buf_free(body)
     val tabs = TCons(doc, path, buf_make(0), 0LL, TNil())
 in
@@ -224,7 +224,7 @@ fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val (state, expired) = selftest_search_expired(pf | state)
     val () = font_free(f)
     val path = need_path_in(root, "search-jobs.md")
-    val removed = effect_took(ingress_unlink(pf | buf_cstr(path)))
+    val removed = ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)
     val () = selftest_search_release(state)
     val balanced = before = mem_live()

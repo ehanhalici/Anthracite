@@ -413,7 +413,6 @@ extern fun k_hw_open(config: HwConfig):<!wrt> int = "mac#anth_k_hw_open"
 extern fun k_hw_enable(fd: int):<!wrt> void = "mac#anth_k_hw_enable"
 extern fun k_hw_disable(fd: int):<!wrt> void = "mac#anth_k_hw_disable"
 extern fun k_hw_read(fd: int):<!ref> I64 = "mac#anth_k_hw_read"
-extern fun k_die(msg: string):<!wrt> void = "mac#anth_k_die"
 (* The box's own WorkerJob(k) tag selects the work (worker_jobs.dats). *)
 extern fun k_run_job(context: ptr, job: ptr):<1> ptr = "mac#anth_k_run_job"
 extern fun k_context_open():<1> ptr = "mac#anth_k_context_open"
@@ -509,12 +508,6 @@ in
 end
 
 (* ---- small helpers ---- *)
-(* The one place of this file that stops the process: a call that broke the contract of the
-   raw ring API (a worker, kind or chunk that does not exist, a ring without room, a result
-   that is not there), or a pool size the C test driver passed above the limit. The reasons are
-   the log lines. No ring lock is held here. *)
-fn contract_halt_die(msg: string):<!wrt> void = k_die(msg)
-
 fn uint_of(i: Nat):<> uint = g0int2uint_int_uint(i)
 
 (* An indexed int as an llint, the same value. *)
@@ -1643,30 +1636,24 @@ implement search_worker_limit() = reg_tally(REG_SEARCH_LIMIT)
 implement workers_host_cores() = reg_pool(REG_HOST_CORES)
 
 (* The size the C test driver passed: a negative one is the automatic size (size_auto), counted 0. *)
-fn flat_size{n:int}(n: int(n)):<!wrt> [r:nat |
-    r <= 32;
-    (n < 0 && r == 0) || (0 <= n && n <= 32 && r == n) || n > 32
-] int(r) =
-    if n >= 0 then (
-        if n <= POOL_MAX then
-            n
-        else let
-            val () = contract_halt_die("workers_configure size above the pool limit")
-        in
-            0
-        end
-    ) else
-        0
-
-implement workers_configure_flat(size, jitter, counters, wrap, search) =
-    workers_configure(@{
-        size_auto = size < 0,
-        size = flat_size(int_of_llint(llint_of_any_int(size))),
-        jitter = jitter <> 0,
-        counters = counters <> 0,
-        wrap = wrap <> 0,
-        search = search <> 0
-    })
+implement workers_configure_flat(size, jitter, counters, wrap, search) = let
+    val size = int_of_llint(llint_of_any_int(size))
+in
+    if size > POOL_MAX then
+        false
+    else let
+        val () = workers_configure(@{
+            size_auto = size < 0,
+            size = (if size < 0 then 0 else size): natLte(POOL_MAX),
+            jitter = jitter <> 0,
+            counters = counters <> 0,
+            wrap = wrap <> 0,
+            search = search <> 0
+        })
+    in
+        true
+    end
+end
 
 (* Starts the pool on the first call. The starter holds the lock until the workers run, so a thread
    that comes meanwhile waits for it there and then sees what it wrote (REG_COUNT and the rest). A
@@ -2009,15 +1996,17 @@ end
 
 (* The signal comes after the job is in the ring and its lock released (sleep_once says why that
    wake cannot be lost). *)
-implement workers_submit(worker, kind, job) = let
+implement workers_submit(worker, kind, job, sent) = let
     val w = started_worker(worker)
 in
     if w < 0 then
-        contract_halt_die("submit target")
-    else if ring_push(w, RING_JOBS, kind, job) then
-        k_ring_wake(w)
-    else
-        contract_halt_die("submit without room")
+        job
+    else if ring_push(w, RING_JOBS, kind, job) then let
+        val () = k_ring_wake(w)
+    in
+        sent
+    end else
+        job
 end
 
 implement workers_has_result(worker, kind) = let
@@ -2035,26 +2024,16 @@ in
     end
 end
 
-implement workers_take(worker, kind) = let
+implement workers_take(worker, kind, none) = let
     val w = started_worker(worker)
-    val entry = (
-        if w >= 0 then
-            ring_take(w, result_ring(kind))
-        else
-            no_entry()
-    ): RingEntry
-    val () =
-        if entry.0 then
-            ()
-        else
-            contract_halt_die(
-                if w < 0 then
-                    "take target"
-                else
-                    "take without result"
-            )
 in
-    entry.2
+    if w < 0 then
+        none
+    else let
+        val entry = ring_take(w, result_ring(kind))
+    in
+        if entry.0 then entry.2 else none
+    end
 end
 
 (* Sums over the pool, for tests and benchmarks. *)
@@ -2246,50 +2225,34 @@ in
         false
 end
 
-implement search_park_raw(chunk, result) = let
-    val [i:int] c = planned_chunk(chunk)
-    val free = (
-        if c >= 0 then
-            (if ptr_is_null(k_parked(c)) then true else false)
-        else
-            false
-    ): [b:bool | ~b || i >= 0] bool(b)
+implement search_park_raw(chunk, result, parked) = let
+    val c = planned_chunk(chunk)
 in
-    if free then
-        k_set_parked(c, result)
-    else
-        contract_halt_die(
-            if c < 0 then
-                "search park slot"
-            else
-                "search park slot taken"
-        )
+    if c < 0 then
+        result
+    else if ptr_is_null(k_parked(c)) then let
+        val () = k_set_parked(c, result)
+    in
+        parked
+    end else
+        result
 end
 
-implement search_unpark_raw(chunk) = let
-    val [i:int] c = planned_chunk(chunk)
-    (* The parked result, read once; a slot that does not exist reads as empty. *)
-    val p = (if c >= 0 then k_parked(c) else the_null_ptr): ptr
-    val full = (
-        if c >= 0 then
-            (if ptr_isnot_null(p) then true else false)
-        else
-            false
-    ): [b:bool | ~b || i >= 0] bool(b)
+implement search_unpark_raw(chunk, none) = let
+    val c = planned_chunk(chunk)
 in
-    if full then let
-        val () = k_set_parked(c, the_null_ptr)
+    if c < 0 then
+        none
+    else let
+        val result = k_parked(c)
     in
-        p
-    end else let
-        val () = contract_halt_die(
-            if c < 0 then
-                "search unpark slot"
-            else
-                "search unpark empty slot"
-        )
-    in
-        the_null_ptr
+        if ptr_is_null(result) then
+            none
+        else let
+            val () = k_set_parked(c, the_null_ptr)
+        in
+            result
+        end
     end
 end
 

@@ -53,6 +53,10 @@ fun ingress_reject(kind: string, e: IngressError, fallback: string): void
    allocating (the arena's settings are read with it before the first allocation). *)
 fun ingress_reject_in(group: string, name: string, e: IngressError, fallback: string): void
 
+(* Whether an effect took place, for a caller with no other answer to a failure: the line of the
+   rejection tells the reason (fallback=none). *)
+fun ingress_told{d:bool}(kind: string, r: EffectEnd(d)): bool(d)
+
 (* A whole file (FileRead, effect/need.sats). *)
 fun ingress_read_file{l:int}(pf: !Ingress | path: string, limit: int(l)): FileRead
 

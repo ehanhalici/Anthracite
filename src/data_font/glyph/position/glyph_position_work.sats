@@ -6,7 +6,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 
-fun glyph_position_ready(status: GlyphPositionStatus):<> bool
+fun glyph_position_ready{b:bool}(status: GlyphPositionStatusOf(b)):<> bool(b)
 (* A 64-bit value inside the coordinate range (GlyphCoord) is ready, one past either end is an overflow. *)
 fun glyph_position_checked{v:int | I64_MIN <= v; v <= I64_MAX}(value: llint(v)):<1> GlyphCoordinate
 (* first + second and first - second of two coordinates, exact in an int, then checked. *)

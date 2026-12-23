@@ -81,8 +81,10 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
     )
     val disk_path = need_path_in(root, "vfs.txt")
     val p = buf_cstr(disk_path)
-    val shadow_ok =
-        effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow()))))
+    val shadow_ok = ingress_told(
+        "selftest",
+        doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
+    )
     val s1 = note_state(pf | p)
     val vfs_ok1 = (
         if shadow_ok andalso s1.shadow andalso not(s1.exists) then
@@ -90,8 +92,10 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
         else
             0
     ): Passed
-    val physical_ok =
-        effect_took(doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical()))))
+    val physical_ok = ingress_told(
+        "selftest",
+        doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical())))
+    )
     val s2 = note_state(pf | p)
     val vfs_ok2 = (
         if physical_ok andalso s2.exists andalso not(s2.shadow) then

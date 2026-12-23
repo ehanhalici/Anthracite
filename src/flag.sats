@@ -6,6 +6,7 @@ datatype Toggle =
       Off
     | On
 
+(* The answer of a comparison as data. *)
 fun toggle_of(b: bool): Toggle
 fun is_on(t: Toggle): bool
 fun is_off(t: Toggle): bool

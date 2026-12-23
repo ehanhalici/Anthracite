@@ -95,15 +95,18 @@ end
 
 (* Whether the change took effect; a failure is reported here. *)
 fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool = let
-    val r = answer_done(a)
-    val () = (
-        case+ r of
-        | EffectDone() => ()
-        | EffectFailed(_) => report_failure(event, buffer_c_string(path))
-    )
+    val done = (
+        case+ answer_done(a) of
+        | ~EffectDone() => true
+        | ~EffectFailed(_) => let
+                val () = report_failure(event, buffer_c_string(path))
+            in
+                false
+            end
+    ): bool
     val () = buf_free(path)
 in
-    effect_took(r)
+    done
 end
 
 fun op_run(pf: !Ingress | t: TreeOp): bool =
@@ -151,7 +154,7 @@ fun dup_run{b:nat} .<b>. (
 ): bool =
     case+ step of
     | ~DupNone() => false
-    | ~DupCopy(need) => effect_took(answer_done(ingress_answer(pf | need)))
+    | ~DupCopy(need) => ingress_told("tree_duplicate", answer_done(ingress_answer(pf | need)))
     | ~DupAsk(need, k) =>
         case+ budget_check(budget) of
         | BudgetExhausted() => let
@@ -189,16 +192,14 @@ implement app_do_delete_in_vault(pf | vault, target, is_dir) =
                 tree_delete_gone(ingress_answer(pf | NeedStat(need_path_of(target))))
             end
 
-implement app_do_move(pf | src, dst) = let
-    val r = ingress_rename(pf | buffer_c_string(src), buffer_c_string(dst))
-    val () = (
-        case+ r of
-        | EffectDone() => ()
-        | EffectFailed(_) => report_failure("tree_move", buffer_c_string(src))
-    )
-in
-    effect_took(r)
-end
+implement app_do_move(pf | src, dst) =
+    case+ ingress_rename(pf | buffer_c_string(src), buffer_c_string(dst)) of
+    | ~EffectDone() => true
+    | ~EffectFailed(_) => let
+            val () = report_failure("tree_move", buffer_c_string(src))
+        in
+            false
+        end
 
 implement ensure_dir_report(pf | path) =
     if ingress_is_dir(pf | path) then

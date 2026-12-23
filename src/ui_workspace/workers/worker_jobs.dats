@@ -50,22 +50,25 @@ fun job_font(
             f
         end
 
-implement wrap_job_submit(worker, job) = worker_job_submit(worker, WORKER_JOB_WRAP, JobWrap(job))
+implement wrap_job_submit(worker, job) =
+    case+ worker_job_submit(worker, WORKER_JOB_WRAP, JobWrap(job), JobNone()) of
+    | ~JobNone() => None_vt()
+    | ~JobWrap(back) => Some_vt(back)
 
-implement wrap_result_take(worker) = let
-    val+ ~ResultWrap(result) = worker_result_take(worker, WORKER_JOB_WRAP)
-in
-    result
-end
+implement wrap_result_take(worker) =
+    case+ worker_result_take(worker, WORKER_JOB_WRAP, ResultNone()) of
+    | ~ResultNone() => None_vt()
+    | ~ResultWrap(result) => Some_vt(result)
 
 implement search_job_submit(worker, job) =
-    worker_job_submit(worker, WORKER_JOB_SEARCH, JobSearch(job))
+    case+ worker_job_submit(worker, WORKER_JOB_SEARCH, JobSearch(job), JobNone()) of
+    | ~JobNone() => None_vt()
+    | ~JobSearch(back) => Some_vt(back)
 
-implement search_result_take(worker) = let
-    val+ ~ResultSearch(result) = worker_result_take(worker, WORKER_JOB_SEARCH)
-in
-    result
-end
+implement search_result_take(worker) =
+    case+ worker_result_take(worker, WORKER_JOB_SEARCH, ResultNone()) of
+    | ~ResultNone() => None_vt()
+    | ~ResultSearch(result) => Some_vt(result)
 
 fun run_wrap(context: !WorkerContext, job: WrapJob): WrapResult = let
     val+ @WorkerContext(w | font, source, pattern, query, files) = context

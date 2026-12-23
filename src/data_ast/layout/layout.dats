@@ -57,9 +57,9 @@ stadef LAYOUT_WORD_LIMIT = 268435451
    states capacity >= LAYOUT_HEADER_BYTES as a static index (layout_open
    allocates more and no accessor shrinks it; bufn_reserve is a no-op while that
    holds), so the header words are proven. Record words are written after
-   bufn_reserve of exactly the words written; a record read is explicit: a
-   record that was never stored (a node or line added since the last layout)
-   reads 0 until the next layout stores it. *)
+   bufn_reserve of exactly the words written, and read after the same reserve: growth
+   zeroes what it adds, so a record that was never stored (a node or line added since
+   the last layout) is a record of zeros until the next layout stores it. *)
 fn lay_open(layout: &Buf >> BufN(c)):<1> #[c:nat | c >= 44] void = let
     val () = buf_index_var(layout)
 in
@@ -114,13 +114,13 @@ end
 (* The coordinate in words u and u + 1 of a record. *)
 fn rec_get{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
     what: string,
-    b: !BufN(c),
+    b: &BufN(c) >> BufN(c2),
     u: int(u)
-):<1> DocPx =
-    if 4 * u + 8 <= bufn_capacity(b) then
-        stored_docpx(what, b, u, u + 1)
-    else
-        llint_of_int(0)
+):<1> #[c2:nat | c2 >= c] DocPx = let
+    val () = bufn_reserve(b, 4 * u + 8)
+in
+    stored_docpx(what, b, u, u + 1)
+end
 
 fn rec_put{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
     b: &BufN(c) >> BufN(c2),

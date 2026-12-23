@@ -406,16 +406,17 @@ in
 end
 
 fun selftest_move_ops(pf: !Ingress | sub: !Buf, src: !Buf, dstp: !Buf): natLte(1) = let
-    val mv = effect_took(ingress_rename(pf | buffer_c_string(src), buffer_c_string(dstp)))
+    val mv =
+        ingress_told("selftest", ingress_rename(pf | buffer_c_string(src), buffer_c_string(dstp)))
     val moved = ingress_exists(pf | buffer_c_string(dstp))
-    val unlinked = effect_took(ingress_unlink(pf | buffer_c_string(dstp)))
+    val unlinked = ingress_told("selftest", ingress_unlink(pf | buffer_c_string(dstp)))
     val () =
         if unlinked then
             ()
         else
             println!("event=selftest_cleanup status=failed reason=unlink_failed")
     val gone = ingress_exists(pf | buffer_c_string(dstp))
-    val removed = effect_took(ingress_rmdir(pf | buffer_c_string(sub)))
+    val removed = ingress_told("selftest", ingress_rmdir(pf | buffer_c_string(sub)))
     val () =
         if removed then
             ()

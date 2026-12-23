@@ -9,23 +9,33 @@ staload "search/parallel/search_parallel.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "ui_workspace/workers/worker_context.sats"
 
-datavtype WorkerJob(int) =
-    | JobWrap(0) of WrapJob
-    | JobSearch(1) of SearchJob
+(* The index b says whether there is a job (a result) at all: the empty value holds no memory. *)
+datavtype WorkerJobOf(int,bool) =
+    | {k:int} JobNone(k, false) of ()
+    | JobWrap(0, true) of WrapJob
+    | JobSearch(1, true) of SearchJob
 
-datavtype WorkerResult(int) =
-    | ResultWrap(0) of WrapResult
-    | ResultSearch(1) of SearchResult
+datavtype WorkerResultOf(int,bool) =
+    | {k:int} ResultNone(k, false) of ()
+    | ResultWrap(0, true) of WrapResult
+    | ResultSearch(1, true) of SearchResult
 
+vtypedef WorkerJob(k:int) = WorkerJobOf(k, true)
+vtypedef WorkerResult(k:int) = WorkerResultOf(k, true)
+
+(* The empty value when the job is in the worker's ring, the job itself when it is not. *)
 fun worker_job_submit{k:nat | k < 2}(
     worker: WorkerIx,
     kind: int k,
-    job: WorkerJob(k)
-): void = "mac#anth_k_submit_box"
+    job: WorkerJob(k),
+    sent: WorkerJobOf(k, false)
+): [b:bool] WorkerJobOf(k, b) = "mac#anth_workers_submit"
+(* The oldest result of the kind, or the empty value given. *)
 fun worker_result_take{k:nat | k < 2}(
     worker: WorkerIx,
-    kind: int k
-): WorkerResult(k) = "mac#anth_k_take_box"
+    kind: int k,
+    none: WorkerResultOf(k, false)
+): [b:bool] WorkerResultOf(k, b) = "mac#anth_workers_take"
 
 (* Called by the pool on a worker thread (kernel.cats anth_k_run_job). *)
 fun worker_run{k:int}(
@@ -33,8 +43,10 @@ fun worker_run{k:int}(
     job: WorkerJob(k)
 ): WorkerResult(k) = "ext#anth_worker_run"
 
-(* Typed transfer of one job kind through the pool (worker_jobs.dats). *)
-fun wrap_job_submit(worker: WorkerIx, job: WrapJob): void
-fun wrap_result_take(worker: WorkerIx): WrapResult
-fun search_job_submit(worker: WorkerIx, job: SearchJob): void
-fun search_result_take(worker: WorkerIx): SearchResult
+(* Typed transfer of one job kind through the pool (worker_jobs.dats): a submit answers None when the
+   job is sent, or the job a worker without room did not take; a take answers None when no result
+   waits. *)
+fun wrap_job_submit(worker: WorkerIx, job: WrapJob): Option_vt(WrapJob)
+fun wrap_result_take(worker: WorkerIx): Option_vt(WrapResult)
+fun search_job_submit(worker: WorkerIx, job: SearchJob): Option_vt(SearchJob)
+fun search_result_take(worker: WorkerIx): Option_vt(SearchResult)

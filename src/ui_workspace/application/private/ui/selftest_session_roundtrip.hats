@@ -182,7 +182,7 @@ end
 
 fun selftest_files(pf: !Ingress | root: string): natLte(1) = let
     val sub = need_path_in(root, "sub")
-    val made = effect_took(ingress_mkdir(pf | buffer_c_string(sub)))
+    val made = ingress_told("selftest", ingress_mkdir(pf | buffer_c_string(sub)))
     val () =
         if made then
             ()

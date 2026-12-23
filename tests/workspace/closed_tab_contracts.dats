@@ -116,7 +116,7 @@ fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): 
 
 (* Whether the write took effect; a failed write is reported (doc_save), as the shell does. *)
 fun tabs_save_done(ts: !Tabs, idx: TabIx, a: Answer(nk_write)): bool =
-    if effect_took(answer_written(a)) then
+    if ingress_told("selftest", answer_written(a)) then
         true
     else if ilt(idx, 0) orelse ige(idx, tabs_len(ts)) then
         false

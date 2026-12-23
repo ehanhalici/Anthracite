@@ -23,11 +23,12 @@ fn change{nb:nat}{n:nat}(
 ):<1> GlyphPairStep = let
     val a = glyph_position_value(b, scale, query.first, glyph_position_cache_get(cache, first))
     val c = glyph_position_value(b, scale, query.second, glyph_position_cache_get(cache, second))
-    val status =
+    val status = (
         if glyph_position_ready(a.status) then
             c.status
         else
             a.status
+    ): GlyphPositionStatus
     val () =
         if glyph_position_ready(status) then let
             val () = glyph_position_cache_set(cache, first, a.value)

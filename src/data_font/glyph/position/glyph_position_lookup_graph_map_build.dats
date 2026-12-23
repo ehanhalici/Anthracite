@@ -140,11 +140,12 @@ in
         val () = ot_position_graph_entry_dispose(loan)
         var rank: GraphCount(w) = 0
         val o = glyph_position_lookup_graph_row_start(pf | index, wd)
-        val status =
+        val status = (
             if info.vacant then
                 PositionReference()
             else
                 walked(b, md, s, meta, h, nodes, ranks, o, wd, rank)
+        ): GlyphPositionStatus
         val () = arrayptr_set_at<GraphCount(w)>(counts, g1int2uint_int_size(index), rank)
     in
         if glyph_position_ready(status) then

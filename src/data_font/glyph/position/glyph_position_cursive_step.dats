@@ -39,11 +39,12 @@ fn apply{nb:nat}{n:nat}(
         exit,
         entry
     )
-    val status =
+    val status = (
         if glyph_position_ready(main.status) then
             delta.status
         else
             main.status
+    ): GlyphPositionStatus
 in
     if not(glyph_position_ready(status)) then
         @{status = status, matched = true}

@@ -194,12 +194,18 @@ in
     WrapResult(stamp, rows, info, paragraphs, count, WrapShapedJob())
 end
 
-fn failed_job(job: WrapJob):<1> WrapResult = let
+fn job_dispose(job: WrapJob):<1> void = let
     val+ ~WrapJob(stamp, records, text, count, primary, fallback) = job
     val () = bufn_free(records)
     val () = buf_free(text)
     val () = buf_free(primary)
-    val () = buf_free(fallback)
+in
+    buf_free(fallback)
+end
+
+fn failed_job(job: WrapJob):<1> WrapResult = let
+    val+ WrapJob(stamp, records, text, count, primary, fallback) = job
+    val () = job_dispose(job)
 in
     WrapResult(stamp, buf_make(1), bufn_make(1), WrapParagraphsNil(), 0, WrapNoFont())
 end
@@ -314,15 +320,15 @@ fun drain{n:nat} .<n>. (
 ):<1> void =
     if left = 0 then
         ()
-    else if not(workers_has_result(worker, WORKER_JOB_WRAP)) then
-        ()
-    else let
-        val result = wrap_result_take(worker)
-        val () = wrap_received(worker)
-        val () = absorb(f, result, stamp, shaped)
-    in
-        drain(f, left - 1, worker, stamp, shaped)
-    end
+    else
+        case+ wrap_result_take(worker) of
+        | ~None_vt() => ()
+        | ~Some_vt(result) => let
+                val () = wrap_received(worker)
+                val () = absorb(f, result, stamp, shaped)
+            in
+                drain(f, left - 1, worker, stamp, shaped)
+            end
 
 (* Workers w - left .. w - 1 are left to drain, in order. *)
 fun collect{w,n:nat | n <= w; w <= 32} .<n>. (
@@ -470,6 +476,12 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
             end
     end
 
+(* What became of the lines a job was made of: sent, or none of them needed shaping; or left where
+   they are, because the worker had no room after all. *)
+datatype LinesSent =
+    | LinesSent
+    | LinesKept
+
 (* The record count is the number of whole 36-byte records the table holds: a static bound. *)
 fn send_job{c:nat | c <= SZ_MAX}(
     f: !Font,
@@ -477,26 +489,35 @@ fn send_job{c:nat | c <= SZ_MAX}(
     worker: WorkerIx,
     records: BufN(c),
     text: Buf
-):<1> void = let
+):<1> LinesSent = let
     val n = bufn_len(records) / (WRAP_JOB_LINE_WORDS * WORD32_BYTES)
 in
     if n > 0 then let
         var primary = buf_make(0)
         var fallback = buf_make(0)
         val () = font_source_paths(f, primary, fallback)
-        val () = wrap_job_submit(worker, WrapJob(stamp, records, text, n, primary, fallback))
-        val () = wrap_sent(worker)
     in
-        ()
+        case+ wrap_job_submit(worker, WrapJob(stamp, records, text, n, primary, fallback)) of
+        | ~None_vt() => let
+                val () = wrap_sent(worker)
+            in
+                LinesSent()
+            end
+        | ~Some_vt(back) => let
+                val () = job_dispose(back)
+            in
+                LinesKept()
+            end
     end else let
         val () = bufn_free(records)
         val () = buf_free(text)
     in
-        ()
+        LinesSent()
     end
 end
 
-(* nlines - cursor lines are left to visit. *)
+(* nlines - cursor lines are left to visit. The cursor after the lines of one job; where it was when
+   the job was not sent. *)
 fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     f: !Font,
     d: !DocOf(nD1, tD1),
@@ -514,9 +535,10 @@ fn send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     var previous: LineSeen(N) = ~1
     val next = fill(nlines - cursor, nlines, start, f, d, rows, records, text, cur, previous)
     val () = buf_index_var(records)
-    val () = send_job(f, stamp, worker, records, text)
 in
-    next
+    case+ send_job(f, stamp, worker, records, text) of
+    | LinesSent() => next
+    | LinesKept() => cursor
 end
 
 (* Up to WRAP_JOBS_PER_WORKER jobs per worker slot: `slots` slots are left after the current

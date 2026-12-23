@@ -1722,10 +1722,14 @@ fn segment_rows{s:nat | s <= VISUAL_ROW_PLAN_SLOTS}(
     var lines = buf_make(3 * WORD32_BYTES)
     val () = buf_zero(lines)
     val () = buf_extend(lines, 12)
+    (* one word: the first byte of the text stands for the first byte of the source *)
+    var map = buf_make(WORD32_BYTES)
+    val () = buf_zero(map)
+    val () = buf_extend(map, WORD32_BYTES)
 in
     VisualRows(
         copy,
-        buf_make(WORD32_BYTES),
+        map,
         lines,
         buf_index_open(buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)),
         0,

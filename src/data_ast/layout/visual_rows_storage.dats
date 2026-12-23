@@ -222,7 +222,7 @@ end
    the same miss. *)
 fn word_at{c:nat | c <= SZ_MAX}{m:pos}(b: !BufN(c), w: Nat, m: int(m)):<> WordBelow(m) = let
     val v = (
-        if w < bufn_capacity(b) / 4 then
+        if w < bufn_len(b) / 4 then
             index_below(m, bufn_get32(b, w))
         else
             NO_INDEX
