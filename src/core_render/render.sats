@@ -100,17 +100,45 @@ typedef RenderClip = @{
 
 (* A clip in force: a rectangle inside the viewport, which starts at 0, 0 (a rectangle beside it is
    empty). *)
-typedef RenderClipBox = @{
-    x = [v:nat | v <= DRAW_PLACE_MAX] int(v),
-    y = [v:nat | v <= DRAW_PLACE_MAX] int(v),
-    width = PxNat,
-    height = PxNat
+typedef RenderClipBoxAt(x:int,y:int,w:int,h:int) = @{
+    x = int(x),
+    y = int(y),
+    width = int(w),
+    height = int(h)
 }
 
-(* Nested clips only restrict the current parent; pop restores it exactly. *)
+typedef RenderClipBox =
+    [x,y,w,h:nat |
+        x <= DRAW_PLACE_MAX;
+        y <= DRAW_PLACE_MAX;
+        w <= PX_MAX;
+        h <= PX_MAX
+    ] RenderClipBoxAt(x, y, w, h)
+
+(* A clip pushed and not popped yet, over the parent clip (x, y, w, h). It is linear: a push without
+   its pop does not compile, and the pop takes the parent the push gave, not another one. *)
+dataview ClipOpen(x:int,y:int,w:int,h:int) =
+    ClipOpened(x, y, w, h)
+
+vtypedef ClipPushed =
+    [x,y,w,h:nat | x <= DRAW_PLACE_MAX; y <= DRAW_PLACE_MAX; w <= PX_MAX; h <= PX_MAX] (
+        ClipOpen(x, y, w, h) | RenderClipBoxAt(x, y, w, h)
+    )
+
+(* Nested clips only restrict the current parent, which the push gives back to its caller: the
+   renderer holds the clip in force alone, and pop puts the parent back exactly. *)
 fun render_clip_intersection(parent: RenderClipBox, child: RenderClip):<> RenderClipBox
-fun rend_clip_push(r: !Rend, x: DrawPlace, y: DrawPlace, width: WindowY, height: WindowY): void
-fun rend_clip_pop(r: !Rend): void
+fun rend_clip_push(
+    r: !Rend,
+    x: DrawPlace,
+    y: DrawPlace,
+    width: WindowY,
+    height: WindowY
+): ClipPushed
+fun rend_clip_pop{x,y,w,h:nat | x <= DRAW_PLACE_MAX; y <= DRAW_PLACE_MAX; w <= PX_MAX; h <= PX_MAX}(
+    pf: ClipOpen(x, y, w, h) | r: !Rend,
+    parent: RenderClipBoxAt(x, y, w, h)
+): void
 fun rend_capture(r: !Rend): void
 fun rend_blur_rect(
     r: !Rend,

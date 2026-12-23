@@ -1171,10 +1171,10 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
         Vertical
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
-    val () = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
+    val (pf_clip | outer) = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
     val n = settings_count(s)
     val () = draw_items_from(n, f, r, g, s, 0, 0LL)
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     if total > g.ch then
         ui_scroll_bar(

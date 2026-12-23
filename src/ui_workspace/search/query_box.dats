@@ -254,7 +254,8 @@ in
             inset = px_half(g.queryLine - font_line_h(f)),
             ink = ink
         }
-        val () = rend_clip_push(r, col.left, top + 2, col.width, max(1, g.queryHeight - 4))
+        val (pf_clip | outer) =
+            rend_clip_push(r, col.left, top + 2, col.width, max(1, g.queryHeight - 4))
         val () = draw_text(
             f,
             r,
@@ -268,7 +269,7 @@ in
             scratch
         )
     in
-        rend_clip_pop(r)
+        rend_clip_pop(pf_clip | r, outer)
     end else
         ()
 end

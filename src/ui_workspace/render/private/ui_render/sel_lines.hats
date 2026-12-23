@@ -479,7 +479,7 @@ fn draw_document_prepared_ex{nD1,tD1:nat}(
     look: EditorLook
 ):<1> void = let
     val colx = column.x
-    val () = rend_clip_push(r, ox, oy, pw, ph)
+    val (pf_clip | outer) = rend_clip_push(r, ox, oy, pw, ph)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
     val caret: GutterCaret =
         if show_active then
@@ -520,7 +520,7 @@ fn draw_document_prepared_ex{nD1,tD1:nat}(
             draw_caret(f, r, d, colx, oy, scroll, lh, look.caret, scratch)
         else
             ()
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     if height > llint_of_int(ph) then
         ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, scroll, shover, sdrag)

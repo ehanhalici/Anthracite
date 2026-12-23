@@ -21,10 +21,12 @@ sıralaması gerçek attribute düzeniyle uyuşmuyordu.
 
 Quad verileri batch tamponunda birikir; doku/çizim durumu değişimi veya doluluk
 flush gerektirebilir. Bir belgenin tek draw call ile çizildiği garanti edilmez.
-Rend sahipli clip yığını `rend_clip_push` ile istenen dikdörtgeni ebeveynle
-kesiştirir; boş kesişim boş kalır. Push/pop önce batch'i flush eder; pop önceki
-clip'i geri yükler, köke dönünce scissor kapanır. `rend_begin` derinliği sıfırlar.
-Kırpmanın tek yolu bu yığın arayüzüdür. Düğüm/sekme
+`Rend` yalnız yürürlükteki clip'i tutar, yığın yoktur: `rend_clip_push` istenen dikdörtgeni
+ebeveynle kesiştirir (boş kesişim boş kalır), ebeveyni ve doğrusal `ClipOpen` iznini çağırana
+döndürür; `rend_clip_pop` ikisini geri ister. Kapatılmayan push ve başka push'un ebeveyniyle pop
+derlenmez (`clip_*_type_error`). Push/pop önce batch'i flush eder; köke dönünce scissor kapanır.
+`rend_begin` clip'i bütün pencereye alır.
+Kırpmanın tek yolu bu arayüzdür. Düğüm/sekme
 kendi clip'ini büyüterek üst panel alanını boyayamaz (BUG-019 çözüldü).
 GL kaynakları sahibinin kapanışında bırakılır; `mem_live` GPU belleğini ölçmez.
 

@@ -144,11 +144,11 @@ fn ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
             ()
         else let
             val cx = bx + off
-            val () = rend_clip_push(r, cx, by, cw, bh)
+            val (pf_clip | outer) = rend_clip_push(r, cx, by, cw, bh)
             val ty = centered_at(by, bh, font_line_h(f))
             val () = ui_draw_in_span(f, r, cx, ty, cw, centered, p, n, col)
         in
-            rend_clip_pop(r)
+            rend_clip_pop(pf_clip | r, outer)
         end
     end else
         ()

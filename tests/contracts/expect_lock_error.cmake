@@ -1,6 +1,7 @@
 # A cell of the runtime kernel that a lock protects is out of reach without the lock: the case file
 # includes the kernel source and breaks one rule in its rejected_* function; it must be rejected
-# there, for the stated reason, and the kernel source itself must typecheck.
+# there, for the stated reason, and the kernel source itself must typecheck. The renderer's open clip
+# (clip_reject_*) is a linear permission of the same kind and is checked the same way.
 # A case that names something out of its scope fails before the types are looked at, so no tool that
 # reads every .dats could read it: it is a .dats.in, copied to the build directory to be tried.
 #   -DPATSOPT=... -DSOURCE_DIR=... -DBINARY_DIR=... -DCASE=lock_reject_ring_unlocked
@@ -13,7 +14,7 @@ endif()
 execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src" -d "${source}"
   RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)
 if(RESULT EQUAL 0)
-  message(FATAL_ERROR "${CASE}: an access against the lock rules was accepted")
+  message(FATAL_ERROR "${CASE}: a use against the rules of the permission was accepted")
 endif()
 string(REPLACE ";" "," ERROR "${ERROR}")  # a semicolon would split the message as a CMake list
 string(REGEX MATCHALL "[^\n]*: error\\([0-9]+\\)[^\n]*" errors "${ERROR}")

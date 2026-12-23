@@ -632,9 +632,9 @@ fn peek_missing{bw:nat | bw <= PX_MAX}(
     val bx = peek_left(at.x, bw, at.w)
     val by = peek_top(at.below, at.above, bh, at.h)
     val () = ui_pane_begin(r, bx, by, bw, bh, col_bg())
-    val () = rend_clip_push(r, bx, by, bw, bh)
+    val (pf_clip | outer) = rend_clip_push(r, bx, by, bw, bh)
     val () = draw_s(f, r, bx + 2 * PEEK_PAD, by + PEEK_PAD, "Not bulunamadı", col_muted())
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     @{drawn = PeekBox, x = bx, y = by, w = bw, h = bh}
 end
@@ -834,11 +834,11 @@ fn peek_view_box
     val by = peek_top(at.below, at.above, bh, at.h)
     val () = ui_pane_begin(r, bx, by, bw, bh, col_bg())
     val top = by + PEEK_PAD
-    val () = rend_clip_push(r, bx, top, bw, inner)
+    val (pf_clip | outer) = rend_clip_push(r, bx, top, bw, inner)
     val view = peek_view(f, bx, top, bw, inner, width, laid)
     val () =
         draw_read_view(f, r, child, view, peek_selection(child), vault, c, scratch, ViewRead, ~1)
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
     val () = work_set_scope(c, state.scope)
 in
     @{drawn = PeekBox, x = bx, y = by, w = bw, h = bh}

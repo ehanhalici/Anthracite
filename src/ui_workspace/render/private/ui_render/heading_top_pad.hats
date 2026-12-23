@@ -214,7 +214,7 @@ fn draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{ix:nat | ix < nD1}{l:nat | l < EMBED_L
     val content_y = box.contenty
     val content_h = max(view.lh, box.h - EMBED_FRAME_PADDING_PIXELS)
     val () = draw_embed_bar(r, x, content_y, min(content_h, max(view.lh, content_height)))
-    val () = rend_clip_push(r, x, content_y, box.w, content_h)
+    val (pf_clip | outer) = rend_clip_push(r, x, content_y, box.w, content_h)
     val () = draw_embed_selection(
         f,
         r,
@@ -247,7 +247,7 @@ fn draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{ix:nat | ix < nD1}{l:nat | l < EMBED_L
         c,
         scratch
     )
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     ()
 end

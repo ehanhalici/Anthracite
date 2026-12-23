@@ -420,7 +420,8 @@ fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: PxSumNat, pw: Px, rel
     val max_right = arith_sub(split_btn_x(ox, pw, s.hdr_h), 6)
     (* clamp: a header shorter than the font line starts the text at the header top *)
     val ty = arith_add(hy, arith_ndiv(max(0, arith_sub(s.hdr_h, font_line_h(f))), 2))
-    val () = rend_clip_push(r, start0, hy, max(1, arith_sub(max_right, start0)), s.hdr_h)
+    val (pf_clip | outer) =
+        rend_clip_push(r, start0, hy, max(1, arith_sub(max_right, start0)), s.hdr_h)
     val () =
         if rlen > 0 then let
             val lead = crumb_leading_offset(rel, rlen)
@@ -429,7 +430,7 @@ fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: PxSumNat, pw: Px, rel
         end else
             ()
 in
-    rend_clip_pop(r)
+    rend_clip_pop(pf_clip | r, outer)
 end
 
 fun draw_pane_header(
@@ -768,7 +769,7 @@ fun draw_pane_doc_title(
     val rows = doc_title_rows(f, r, tbuf, colw)
     val th = docpx_height(doc_title_extent(doc_lh, rows))
     val () = rend_rect(r, ox, doc_top, pw, th, col_bg())
-    val () = rend_clip_push(r, ox, doc_top, pw, th)
+    val (pf_clip | outer) = rend_clip_push(r, ox, doc_top, pw, th)
     var tmp = buf_make(256)
     val tlen = buf_len(tbuf)
     val () = doc_title_paint(
@@ -786,7 +787,7 @@ fun draw_pane_doc_title(
     )
     val () = buf_free(tmp)
     val () = rend_rect(r, colx, doc_top + th - 8, colw, 1, col_line())
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     buf_free(tbuf)
 end

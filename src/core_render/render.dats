@@ -6,7 +6,6 @@
 #include "core_render/render_layout.hats"
 
 staload "mem.sats"
-#include "mem_array.hats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
@@ -23,16 +22,6 @@ staload "core_runtime/performance.sats"
 (* The vertices waiting in the batch: fewer than a full batch, because push flushes before the
    last slot is taken. *)
 typedef VertexCount = [n:nat | n < RENDER_BATCH_MAX_VERTICES] int(n)
-
-macdef RENDER_CLIP_INITIAL_COUNT = 16
-
-(* The nested clips, the last pushed at count - 1. *)
-datavtype ClipStack =
-    {l:addr}{c:pos}{k:nat | k <= c} ClipStack of (
-        arrayptr(RenderClipBox, l, c),
-        size_t(c),
-        size_t(k)
-    )
 
 datavtype Rend_ =
     REND of @{
@@ -54,7 +43,8 @@ datavtype Rend_ =
         rect_loc_border = UniformLoc,
         rect_loc_params = UniformLoc,
         batch = Buf,
-        clips = ClipStack,
+        (* the clip in force; the whole viewport when none is pushed *)
+        clip = RenderClipBox,
         nvert = VertexCount,
         mode = Shade,
         tex = uint,

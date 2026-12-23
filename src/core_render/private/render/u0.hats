@@ -64,7 +64,7 @@ fun make_rend(
         rect_loc_border = gl_uloc(rect_prog, "u_border_col"),
         rect_loc_params = gl_uloc(rect_prog, "u_params"),
         batch = buf_make(nbytes),
-        clips = clips_make(),
+        clip = viewport_box(1, 1),
         nvert = 0,
         mode = ShadeNone,
         tex = u0(),
@@ -91,7 +91,6 @@ end
 
 implement rend_close(r) = let
     val+ ~REND(s) = r
-    val () = clips_free(s.clips)
     val () = glDeleteProgram(s.prog)
     val () = glDeleteProgram(s.blur_prog)
     val () = glDeleteProgram(s.rect_prog)
@@ -288,7 +287,7 @@ implement rend_begin(r, w, h) =
             val () = s.vw := w
             val () = s.vh := h
             val () = s.nvert := 0
-            val () = clips_clear(s.clips)
+            val () = s.clip := viewport_box(w, h)
             val () = s.mode := ShadeNone
             val () = glViewport(0, 0, s.vw, s.vh)
             val () = glDisable(GL_SCISSOR_TEST)

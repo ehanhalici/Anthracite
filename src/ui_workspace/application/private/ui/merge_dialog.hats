@@ -961,13 +961,13 @@ in
                 ))
             )
             val () = ui_divider(r, g.mx, arith_sub(g.body_y, 6), g.dw, Horizontal)
-            val () = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
+            val (pf_clip | outer) = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
             val () = let
                 val+ MergePlaces(places, n) = rows
             in
                 merge_draw_chunks(n, f, r, g, m, places, 0, scroll, hx, hy)
             end
-            val () = rend_clip_pop(r)
+            val () = rend_clip_pop(pf_clip | r, outer)
             val () =
                 if total > g.body_h then
                     ui_scroll_bar(

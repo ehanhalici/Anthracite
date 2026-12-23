@@ -39,86 +39,13 @@ in
     if extent <= 0LL then 0 else int_of_llint(extent)
 end
 
-implement render_clip_intersection(parent, child) =
-    @{
-        x = max(parent.x, child.x),
-        y = max(parent.y, child.y),
-        width = clip_overlap(parent.x, parent.width, child.x, child.width),
-        height = clip_overlap(parent.y, parent.height, child.y, child.height)
-    }
-
-fn clips_make():<1> ClipStack =
-    ClipStack(
-        mem_array_make_elt<RenderClipBox>(
-            i2sz(RENDER_CLIP_INITIAL_COUNT),
-            @{x = 0, y = 0, width = 0, height = 0}
-        ),
-        i2sz(RENDER_CLIP_INITIAL_COUNT),
-        i2sz(0)
-    )
-
-fn clips_free(clips: ClipStack):<1> void = let
-    val+ ~ClipStack(boxes, room, count) = clips
+implement render_clip_intersection(parent, child) = let
+    val x = max(parent.x, child.x)
+    val y = max(parent.y, child.y)
+    val width = clip_overlap(parent.x, parent.width, child.x, child.width)
+    val height = clip_overlap(parent.y, parent.height, child.y, child.height)
 in
-    mem_array_free<RenderClipBox>(boxes, room)
-end
-
-fn clips_clear(clips: !ClipStack):<!wrt> void = let
-    val+ @ClipStack(boxes, room, count) = clips
-    val () = count := i2sz(0)
-in
-    fold@(clips)
-end
-
-(* The clip in force: the last one pushed, the whole viewport when there is none. *)
-fn clips_top(clips: !ClipStack, viewport: RenderClipBox):<> RenderClipBox = let
-    val+ ClipStack(boxes, room, count) = clips
-in
-    if count > i2sz(0) then
-        arrayptr_get_at<RenderClipBox>(boxes, pred(count))
-    else
-        viewport
-end
-
-fn clips_empty(clips: !ClipStack):<> bool = let
-    val+ ClipStack(boxes, room, count) = clips
-in
-    count = i2sz(0)
-end
-
-(* The stack grows to twice its room when it is full. *)
-fn clips_push(clips: !ClipStack, clip: RenderClipBox):<1> void = let
-    val+ @ClipStack(boxes, room, count) = clips
-    val n = count
-in
-    if n < room then let
-        val () = arrayptr_set_at<RenderClipBox>(boxes, n, clip)
-        val () = count := succ(n)
-    in
-        fold@(clips)
-    end else let
-        val m = room
-        val () = mem_array_admit(m + m)
-        val () = boxes := mem_array_grow<RenderClipBox>(boxes, m, m + m, clip)
-        val () = room := m + m
-        val () = count := succ(n)
-    in
-        fold@(clips)
-    end
-end
-
-(* Popping an empty clip stack leaves it empty (no clip, scissor off): the
-   stack is a total function of its length. *)
-fn clips_pop(clips: !ClipStack):<!wrt> void = let
-    val+ @ClipStack(boxes, room, count) = clips
-    val n = count
-in
-    if n > i2sz(0) then let
-        val () = count := pred(n)
-    in
-        fold@(clips)
-    end else
-        fold@(clips)
+    @{x = x, y = y, width = width, height = height}
 end
 
 (* The scissor's origin is the bottom left of the surface: height pixels up from the top, less the
@@ -132,26 +59,34 @@ end
 fn viewport_box(width: PxPos, height: PxPos):<> RenderClipBox =
     @{x = 0, y = 0, width = width, height = height}
 
+fn clip_is(a: RenderClipBox, b: RenderClipBox):<> bool =
+    a.x = b.x andalso a.y = b.y andalso a.width = b.width andalso a.height = b.height
+
+(* The whole viewport needs no scissor. *)
+fn clip_in_force(width: PxPos, height: PxPos, clip: RenderClipBox):<1> void =
+    if clip_is(clip, viewport_box(width, height)) then
+        glDisable(GL_SCISSOR_TEST)
+    else
+        clip_apply(height, clip)
+
 implement rend_clip_push(r, x, y, width, height) = let
     val () = rend_flush(r)
     val+ @REND(s) = r
-    val parent = clips_top(s.clips, viewport_box(s.vw, s.vh))
+    val parent = s.clip
     val clip = render_clip_intersection(parent, @{x = x, y = y, width = width, height = height})
-    val () = clips_push(s.clips, clip)
-    val () = clip_apply(s.vh, clip)
+    val () = s.clip := clip
+    val () = clip_in_force(s.vw, s.vh, clip)
 in
-    fold@(r)
+    fold@(r);
+    (ClipOpened() | parent)
 end
 
-implement rend_clip_pop(r) = let
+implement rend_clip_pop(pf | r, parent) = let
+    prval ClipOpened() = pf
     val () = rend_flush(r)
     val+ @REND(s) = r
-    val () = clips_pop(s.clips)
-    val () =
-        if clips_empty(s.clips) then
-            glDisable(GL_SCISSOR_TEST)
-        else
-            clip_apply(s.vh, clips_top(s.clips, viewport_box(s.vw, s.vh)))
+    val () = s.clip := parent
+    val () = clip_in_force(s.vw, s.vh, parent)
 in
     fold@(r)
 end

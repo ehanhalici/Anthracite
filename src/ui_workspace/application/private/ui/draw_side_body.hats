@@ -12,7 +12,7 @@ fun draw_side(pf: !Ingress | f: !Font, r: !Rend, a: !App, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.fontpx)
-            val () = draw_side_frame(r, s, h)
+            val (pf_clip | outer) = draw_side_frame(r, s, h)
             val () =
                 if is_side_files(s.side) then
                     draw_explorer_header(f, r, s)
@@ -22,7 +22,7 @@ fun draw_side(pf: !Ingress | f: !Font, r: !Rend, a: !App, h: PxPos): void =
                     draw_side_title(f, r, s)
             val () = ensure_tree_fresh(pf | s)
             val () = draw_side_body(f, r, s, h)
-            val () = rend_clip_pop(r)
+            val () = rend_clip_pop(pf_clip | r, outer)
         in
             fold@(a)
         end
@@ -294,9 +294,9 @@ fun draw_pane_strip(
 ): Tabs = let
     val run = tab_strip_run(st, m.scroll)
     val left = run.left
-    val () = rend_clip_push(r, left, 0, arith_sub(run.right, left), s.tb_h)
+    val (pf_clip | outer) = rend_clip_push(r, left, 0, arith_sub(run.right, left), s.tb_h)
     val ts_out = draw_tabrow_run(f, r, ts, run, act, filter, s.tab_pane, s.hoverx, s.hovery)
-    val () = rend_clip_pop(r)
+    val () = rend_clip_pop(pf_clip | r, outer)
 in
     if tab_strip_overflows(st) then let
         val sx = st.x

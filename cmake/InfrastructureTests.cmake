@@ -453,6 +453,16 @@ anthracite_lock_type_error(ring_unlocked "proof arity mismatch: the function req
 anthracite_lock_type_error(ring_other "unsolved constraint: [^\n]*S2Eeqeq\\(S2Eintinf\\(0\\), S2Eintinf\\(1\\)\\)")
 anthracite_lock_type_error(ring_leak "the linear dynamic variable \\[pf[^]]*\\] needs to be consumed")
 anthracite_lock_type_error(ring_forged "the dynamic identifier \\[RingLockedIntro\\] is unrecognized")
+# A pushed clip (core_render/render.sats) that is not popped, and one popped with another push's parent.
+function(anthracite_clip_type_error name expect)
+  add_test(NAME clip_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DCASE=clip_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_lock_error.cmake")
+  set_tests_properties(clip_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+anthracite_clip_type_error(leak "the linear dynamic variable \\[pf_clip[^]]*\\] needs to be consumed")
+anthracite_clip_type_error(parent "unsolved constraint: [^\n]*S2Eeqeq\\(S2Evar\\(x[^\n]*S2Evar\\(x")
 anthracite_contract_test(closed_tab_contracts tests/workspace/closed_tab_contracts.dats)
 target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

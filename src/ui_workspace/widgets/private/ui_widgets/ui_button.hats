@@ -235,7 +235,7 @@ fn line_edit_draw_box(
     val ty = centered_at(y, h, font_line_h(f))
     (* clamp: a box narrower than its padding still gets a one-pixel view *)
     val view_w = max(1, w - pad_l - 6)
-    val () = rend_clip_push(r, x + pad_l, y + 2, view_w, max(1, h - 4))
+    val (pf_clip | outer) = rend_clip_push(r, x + pad_l, y + 2, view_w, max(1, h - 4))
     val caret_x = (
         if is_on(is_focused) then
             line_edit_caret_offset(f, r, b, cursor, n)
@@ -282,7 +282,7 @@ fn line_edit_draw_box(
                 ()
         end
 in
-    rend_clip_pop(r)
+    rend_clip_pop(pf_clip | r, outer)
 end
 
 implement ui_line_edit_draw(f, r, x, y, w, h, b, cursor, mark, is_focused, placeholder) = let

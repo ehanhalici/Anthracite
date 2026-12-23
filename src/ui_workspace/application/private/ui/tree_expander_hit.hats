@@ -824,7 +824,7 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: Nat, y: SearchPx)
     | ~None_vt() => ()
 
 fun draw_search_row{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y: SearchPx): void = let
-    val () = rend_clip_push(
+    val (pf_clip | outer) = rend_clip_push(
         r,
         SEARCH_LEFT_PIXELS,
         y,
@@ -837,7 +837,7 @@ fun draw_search_row{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y: S
         else
             draw_search_match(f, r, s, row, y)
 in
-    rend_clip_pop(r)
+    rend_clip_pop(pf_clip | r, outer)
 end
 
 (* The rows from index on that fit whole in the room left below y; a row is row_h tall. *)
@@ -1230,9 +1230,11 @@ in
         ()
 end
 
-fun draw_side_frame(r: !Rend, s: &App_record, h: PxSumPos): void = let
+(* The sidebar's ground and edge, drawn inside its clip; the caller pops the clip once the sidebar
+   is drawn. *)
+fun draw_side_frame(r: !Rend, s: &App_record, h: PxSumPos): ClipPushed = let
     val body_h = arith_sub(h, s.tb_h)
-    val () = rend_clip_push(r, 0, s.tb_h, s.sidew, body_h)
+    val (pf_clip | outer) = rend_clip_push(r, 0, s.tb_h, s.sidew, body_h)
     val () = rend_rect(r, 0, s.tb_h, s.sidew, body_h, col_side())
     val () =
         if is_side_search(s.side) then
@@ -1241,11 +1243,13 @@ fun draw_side_frame(r: !Rend, s: &App_record, h: PxSumPos): void = let
             ui_divider(r, 0, doc_top_y_of(s), s.sidew, Horizontal)
     val active_div =
         is_drag_split(s.drag) orelse (not(is_drag_file(s.drag)) andalso side_divider_hovered(s))
+    val () =
+        if active_div then
+            rend_rect(r, arith_sub(s.sidew, 3), s.tb_h, 3, body_h, col_accent())
+        else
+            ui_divider(r, arith_sub(s.sidew, 1), s.tb_h, body_h, Vertical)
 in
-    if active_div then
-        rend_rect(r, arith_sub(s.sidew, 3), s.tb_h, 3, body_h, col_accent())
-    else
-        ui_divider(r, arith_sub(s.sidew, 1), s.tb_h, body_h, Vertical)
+    (pf_clip | outer)
 end
 
 fun side_title(sd: Sidebar): string =
