@@ -429,7 +429,7 @@ endforeach()
 function(anthracite_lock_type_error name expect)
   add_test(NAME lock_${name}_type_error COMMAND "${CMAKE_COMMAND}"
     "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
-    "-DCASE=lock_reject_${name}" "-DEXPECT=${expect}"
+    "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DCASE=lock_reject_${name}" "-DEXPECT=${expect}"
     -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_lock_error.cmake")
   set_tests_properties(lock_${name}_type_error PROPERTIES LABELS negative)
 endfunction()
