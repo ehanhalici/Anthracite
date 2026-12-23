@@ -1,5 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+#endif
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "mem.sats"
 staload "foundation/work_tally.sats"
@@ -140,17 +143,17 @@ in
     end
 end
 
-(* One shaping call of length source bytes begins: the call and its bytes counted on f, and the
-   calling thread's own heap_allocs returned for shape_allocs_since. *)
-fn shape_begin{l:int}(f: !Font, length: int(l)):<1> [s:nat] int(s) = let
+(* One shaping call of length source bytes, counted on f with its bytes. *)
+fn shape_counted{l:int}(f: !Font, length: int(l)):<1> void = let
     val () = font_count(f, CountShapeCalls())
-    val () = font_count_amount(f, AmountShapedBytes(), length)
 in
-    performance_here(PERF_HEAP_ALLOCS)
+    font_count_amount(f, AmountShapedBytes(), length)
 end
 
-(* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after,
-   counted on f. *)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+(* The heap allocations of one shaping call, counted on f: the calling thread's own heap_allocs now,
+   less those at its start. Debug builds only: the shell sees the whole frame, not this part of it. *)
 fn shape_allocs_since{s:nat}(f: !Font, start: int(s)):<1> void =
     font_count_amount(
         f,
@@ -158,22 +161,38 @@ fn shape_allocs_since{s:nat}(f: !Font, start: int(s)):<1> void =
         arith_sub(performance_here(PERF_HEAP_ALLOCS), start)
     )
 
+#endif
+
 implement font_span_make(f, assets, source, length, options) = let
-    val start = shape_begin(f, length)
+    val () = shape_counted(f, length)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+    val start = performance_here(PERF_HEAP_ALLOCS)
+#endif
     val r = (
         case+ native_text_analyze(assets, source, length, AutoLtr()) of
         | ~NativeAnalysisRejected(e) => FontSpanRejected(SpanAnalysis())
         | ~NativeAnalysisAccepted(a) => paragraph(f, assets, a, options)
     ): FontSpanRead
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
     val () = shape_allocs_since(f, start)
+#endif
 in
     r
 end
 
 implement font_span_from_analysis(f, assets, analysis, length, options) = let
-    val start = shape_begin(f, length)
+    val () = shape_counted(f, length)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
+    val start = performance_here(PERF_HEAP_ALLOCS)
+#endif
     val r = paragraph(f, assets, analysis, options)
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
     val () = shape_allocs_since(f, start)
+#endif
 in
     r
 end

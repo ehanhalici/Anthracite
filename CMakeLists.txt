@@ -107,9 +107,10 @@ endif()
 
 # The debug phase probe (docs/saf_cekirdek.md §9, 2026-12-21): the pure core's phase times are taken
 # by the shell; with this on, the core also times its old sub-intervals (visual_paint, visual_prepare,
-# doc_layout, font_glyph, ast_reparse) inside #ifdef ANTHRACITE_PHASE_PROBE. Off, patsopt drops those
+# doc_layout, font_glyph, ast_reparse) and counts the heap allocations of the shaping calls
+# (shape_heap_allocs) inside #ifdef ANTHRACITE_PHASE_PROBE. Off, patsopt drops those
 # blocks before type checking: no trace in the program. Never in Release (check-perf, verify.sh).
-option(ANTHRACITE_PHASE_PROBE "Time the pure core's phase sub-intervals (debug builds only)" OFF)
+option(ANTHRACITE_PHASE_PROBE "Time the pure core's phase sub-intervals, count shaping allocations (debug builds only)" OFF)
 set(ANTHRACITE_ATS_DEFINES "")
 if(ANTHRACITE_PHASE_PROBE)
   if(CMAKE_BUILD_TYPE STREQUAL "Release")

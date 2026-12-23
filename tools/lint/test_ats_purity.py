@@ -259,12 +259,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("val () = glFlush()\n", "ATS024", path="src/core_render/r.dats"), [])
         self.assertEqual(mods('(* println!("x") *)\nval s = "log_warn(x)"\n', "ATS024"), [])
         self.assertEqual(mods("fun log_warn(s: string): void\nval n = print_count(1)\n", "ATS024"), [])
-        # The debug probe: only performance_mark / _end, only inside #ifdef ANTHRACITE_PHASE_PROBE
+        # The debug probe: only performance_mark / _end / _here, only inside #ifdef ANTHRACITE_PHASE_PROBE
         # with no other branch, is not counted.
         probe = "#ifdef ANTHRACITE_PHASE_PROBE\n#then\nval t0 = performance_mark()\n#endif\n"
         end = "#ifdef ANTHRACITE_PHASE_PROBE\n#then\nval () = performance_mark_end(P, t0)\n#endif\n"
         self.assertEqual(mods(probe + "val x = 1\n" + end, "ATS024"), [])
         self.assertEqual(mods("val t0 = performance_mark()\n", "ATS024"), ["src/zz"])
+        self.assertEqual(mods(probe.replace("performance_mark()", "performance_here(K)"), "ATS024"), [])
+        self.assertEqual(mods("val n = performance_here(K)\n", "ATS024"), ["src/zz"])
         self.assertEqual(mods(probe.replace("performance_mark()", "performance_note(1, 1)"), "ATS024"), ["src/zz"])
         self.assertEqual(mods(probe.replace("ANTHRACITE_PHASE_PROBE", "OTHER_FLAG"), "ATS024"), ["src/zz"])
         self.assertEqual(mods(probe.replace("#endif", "#else\nval t0 = performance_mark()\n#endif"), "ATS024"),

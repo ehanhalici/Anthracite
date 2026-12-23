@@ -28,7 +28,7 @@ tests() {
   [ "$a$b$c$d$e" = 00000 ]
 }
 budgets() { local a; (cd build; DISPLAY=:5.0 ctest -R performance_budgets -V) > "$R/budgets.log" 2>&1; a=$?
-  grep -oE 'budget ok first counter.(alloc_calls|heap_allocs|shape_heap_allocs).*' "$R/budgets.log"; return $a; }
+  grep -oE 'budget ok first counter.(alloc_calls|heap_allocs).*' "$R/budgets.log"; return $a; }
 bad=0; names=(); pids=()
 lane() { n=$1; cores=$2; shift 2; ( a=$SECONDS; taskset -cp $cores $BASHPID > /dev/null; "$@"; s=$?; echo "sure $n $((SECONDS-a))"; exit $s ) > "$R/$n.txt" 2>&1 9>&- & names+=("$n"); pids+=($!); }
 lane testler 0-7 tests; lane izler 0-7 bash "$V/compare.sh" "$T" "$R"

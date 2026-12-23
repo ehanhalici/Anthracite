@@ -124,5 +124,6 @@ busy) and, in a `-DANTHRACITE_TSAN=ON` build directory, `ctest -L tsan`.
   function-level CPU sample difference using gperftools' `libprofiler.so` (`$ANTHRACITE_LIBPROFILER` in `nix-shell`)
   (no `pprof` needed).
 - Counters: `heap_allocs` counts every ATS allocation through the arena hooks
-  (`alloc_calls` counts `Buf` only); `shape_heap_allocs` is the part made
-  inside shaping calls. Both are budgeted in `tests/performance/perf_budget.py`.
+  (`alloc_calls` counts `Buf` only). Both are budgeted in `tests/performance/perf_budget.py`.
+  `shape_heap_allocs`, the part made inside shaping calls, is counted only in Debug builds
+  configured with `-DANTHRACITE_PHASE_PROBE=ON`; elsewhere it prints 0 and has no budget.

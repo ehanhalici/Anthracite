@@ -33,7 +33,7 @@ saf ve tipte kanıtlıdır.
 | Ürün sınırları | Metin en çok 2^30−1 bayt (depolama sınırı; 2026-12-07 kararı, 512 MiB'ın yerine), 2^30 satır. BMP piksel ofseti en çok 1 GiB, görüntü kenarı en çok 8192. `Buf` uzunluk ve kapasitesi ≤ `SZ_MAX` = 2^30−1. Aşan girdi girişte görünür biçimde reddedilir. Kapasite aşımı süreci sonlandırır (bellek tükenmesiyle aynı). |
 | Etki açıklamaları | Saf fonksiyonlarda `:<>` zorunludur; dizin dizin aşamalı uygulanır. |
 | Tipli diziler | `arrayptr` depoları `mem_array_*` yüzünden geçer; `mem_live`, `alloc_calls` ve `alloc_bytes` sayımına girer (2026-12-09). Prelude `arrayptr_*` depolama çağrısı `src/mem_array.hats` ve `src/mem.dats` dışında yasaktır (ATS037); öğe erişimi serbesttir. |
-| Perf bütçeleri | Ölçülenin ~%10 üstü. Yalnız kullanıcı onayıyla yükselir; her istisna §9'da kayıtlıdır. Güncel sınırlar: ilk karede `alloc_calls` 3700, `heap_allocs` 15700, `shape_heap_allocs` 10300, `gl_flush_calls` 6; `warm_scroll_wheel` p95 için `alloc_calls` 290, `heap_allocs` 320; `warm_idle` `heap_allocs` 0. |
+| Perf bütçeleri | Ölçülenin ~%10 üstü. Yalnız kullanıcı onayıyla yükselir; her istisna §9'da kayıtlıdır. Güncel sınırlar: ilk karede `alloc_calls` 3700, `heap_allocs` 15700, `gl_flush_calls` 6; `warm_scroll_wheel` p95 için `alloc_calls` 290, `heap_allocs` 320; `warm_idle` `heap_allocs` 0. |
 | Derleme denetimleri | `src/airlock.cats` şunları `_Static_assert` ile denetler: `int` 32 bit ikiye tümleyendir, `atstype_int32` tam olarak `int`'tir, `long long` 64 bittir, konak küçük-endiandır. |
 | Release bayrağı | `-falign-functions=64`. |
 | Lint açığı düzeltmeleri | Kural gerçekten eksik sayıyorsa düzeltilir. Tablo yalnız ATS035'in "yeniden dondurma" yoluyla büyür (§7). |
@@ -1699,8 +1699,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Görsel satır tablosu** da tipli dizidir (`RowColumn`, `RowLines`). Ham sözcük yalnız işçinin kaydındadır ve tek kapıda
     ayrıştırılır (`row_words_read`): bozuk kayıt bildirilir, satır beklemede kalır; eskiden saklanıp okunurken reddedilirdi.
     Araya ekleme satır tablosunu kopyalamaz, eski yer `before` alanındadır; düğüm indeksinin yeri yeni tabloya geçer.
-  - **Çekirdekte kalan iki etki** `font_span_build`'dedir: şekillendirmenin yığın ayırmalarını sayacın kendisinden okur
-    (`shape_heap_allocs` bütçesi). Yeri kullanıcının kararını bekler.
+  - **Şekillendirmenin yığın ayırmaları** (`shape_heap_allocs`) yalnız `ANTHRACITE_PHASE_PROBE` hata ayıklama derlemesinde
+    sayılır (kullanıcı kararı, 2026-12-24): kabuk karenin toplamını görür, şekillendirmenin payını ayıramaz. Release'de sayaç 0
+    basar, bütçe satırı kalktı; ayırmaları toplam `heap_allocs` bütçesi korur. ATS024 istisnasına yalnız okuyan
+    `performance_here` eklendi, yine yalnız `#else`'siz bayrak bloğunda. `pure_effect_calls` tablosu boştur.
   - **Kırık skaler pencere** sıfıra kırpılmaz, reddedilir (`AnalysisOffsets`, `reason=plan_paragraph`). Atlas yüklemesi
     `GL_UNPACK_ROW_LENGTH`'i kendisi kurup geri alır (`rend_tex_sub_bufn`).
 

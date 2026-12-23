@@ -36,10 +36,9 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.shape_calls", "max", 48),         # 40 today (was 824)
     ("first", "counter.alloc_calls", "max", 3_700),      # 3,373 today, typed arrays counted (1,780 Buf only; 85,049 before in-place layout buffer writes; was 173,073)
     ("first", "counter.gl_flush_calls", "max", 6),       # 2 today: an atlas upload writes a box no queued quad reads, so it no longer flushes (119 when each upload flushed in rend_tex_sub_r8; 85 before the style faces; was 91)
-    # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
-    # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
+    # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf.
+    # The part made inside shaping calls (shape_heap_allocs) is counted only by a debug probe build.
     ("first", "counter.heap_allocs", "max", 15_700),           # 14,238 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
-    ("first", "counter.shape_heap_allocs", "max", 10_300),     # 9,328 today (per-face substitution workspace; 10,890 before), 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
     ("background", "counter.wrap_builds", "max", 0),     # no rebuild while draining
     ("background", "counter.layout_builds", "max", 0),   # incremental only
     ("background", "counter.layout_updates", "max", 1),
