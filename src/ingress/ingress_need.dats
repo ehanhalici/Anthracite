@@ -287,6 +287,212 @@ fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
         | ~EffectFailed(e) => EffectFailed(e)
     end
 
+(* ---- A note replaced only as it was known -------------------------------------------
+
+   The caller read the note, compared it and made its new text; another program may write the note
+   meanwhile. So the new text is written beside the note first, and the two files then change places
+   in one step: what the note held at that moment is at hand and is compared again. If another
+   program's bytes came out they go back under the note's name and the write is refused. What stays
+   open is a program that had the note open before the step and writes into that file after the
+   comparison. *)
+
+(* The bytes of path up to and with its last '/'. *)
+fun folder_end{n:nat} .<n>. (path: !Buf, n: int(n)): [r:nat | r <= n] int(r) =
+    if n = 0 then
+        0
+    else if buf_byte_is(path, n - 1, 47) then
+        n
+    else
+        folder_end(path, n - 1)
+
+(* Where the new text waits: in the note's folder, since a change of places stays in one file system.
+   The tree, the search and the watcher pass over dot names. *)
+fun staged_beside(path: string): Buf = let
+    val whole = need_path(path)
+    val n = folder_end(whole, buf_len(whole))
+    var out: Buf = buf_make(n + 16)
+    val () = buf_push_cstr_range(out, path, 0, n)
+    val () = buf_push_cstr(out, ".anthracite.tmp")
+    val () = buf_terminate(out)
+    val () = buf_free(whole)
+in
+    out
+end
+
+(* What the file at path holds against the bytes it is to hold. *)
+datatype FileHolds =
+    | HoldsThem
+    (* other bytes, or bytes that cannot be read *)
+    | HoldsOthers
+    | HoldsNone
+
+fun file_holds(pf: !Ingress | path: string, bytes: !Buf): FileHolds =
+    case+ ingress_read_file(pf | path, INGRESS_NOTE_MAX_BYTES) of
+    | ~FileBytes(now) => let
+            val n = buf_len(bytes)
+            val same = buf_len(now) = n andalso buf_range_eq(now, 0, bytes, 0, n)
+            val () = buf_free(now)
+        in
+            if same then HoldsThem() else HoldsOthers()
+        end
+    | ~FileMissing() => HoldsNone()
+    | ~FileRejected(e) => let
+            val () = ingress_reject("note_replace", e, "not_replaced")
+        in
+            HoldsOthers()
+        end
+
+fun is_stamped(path: string, stamp: FileStamp): bool =
+    case+ $FS.file_stamp(path) of
+    | ~Some_vt(now) => file_stamp_same(now, stamp)
+    | ~None_vt() => false
+
+(* Another program's file is at staged and the text of this one, known by its stamp, at path. The two
+   change places again. If a still newer file came out then, that one goes back: its program wrote
+   over ours. A note that was removed meanwhile gets the other program's file, unless a new one
+   is there. A file that found no way back stays at staged, and that is logged. *)
+fun put_back(path: string, staged: string, stamp: FileStamp): void =
+    case+ swap_paths(path, staged) of
+    | ~EffectDone() =>
+        if is_stamped(staged, stamp) then
+            forget_copy(staged)
+        else (
+            case+ swap_paths(path, staged) of
+            | ~EffectDone() => forget_copy(staged)
+            | ~EffectFailed(_) => report_failure("note_put_back", staged)
+        )
+    | ~EffectFailed(_) =>
+        case+ rename_new(staged, path) of
+        | ~EffectDone() => ()
+        | ~EffectFailed(_) => report_failure("note_put_back", staged)
+
+(* The staged text is not needed. *)
+fun staged_dropped(staged: string, r: NoteReplaced): NoteReplaced = let
+    val () = forget_copy(staged)
+in
+    r
+end
+
+(* The staged text renamed over the note: for a file system without a change of places, so another
+   program's write between the comparison and the rename is not seen. *)
+fun staged_renamed(path: string, staged: string, stamp: FileStamp): NoteReplaced =
+    case+ rename_path(staged, path) of
+    | ~EffectDone() => NoteReplaceDone(stamp, 1)
+    | ~EffectFailed(e) => staged_dropped(staged, NoteReplaceFailed(e))
+
+fun staged_over(
+    pf: !Ingress | path: string,
+    staged: string,
+    stamp: FileStamp,
+    was: !Buf
+): NoteReplaced =
+    case+ swap_paths(path, staged) of
+    | ~EffectDone() => (
+            case+ file_holds(pf | staged, was) of
+            | HoldsThem() => staged_dropped(staged, NoteReplaceDone(stamp, 2))
+            | HoldsOthers() => let
+                    val () = put_back(path, staged, stamp)
+                in
+                    NoteReplaceForeign()
+                end
+            | HoldsNone() => let
+                    val () = put_back(path, staged, stamp)
+                in
+                    NoteReplaceForeign()
+                end
+        )
+    | ~EffectFailed(_) =>
+        case+ file_holds(pf | path, was) of
+        | HoldsThem() => staged_renamed(path, staged, stamp)
+        | HoldsOthers() => staged_dropped(staged, NoteReplaceForeign())
+        | HoldsNone() => staged_dropped(staged, NoteReplaceGone())
+
+(* A note that is not there yet. *)
+fun staged_new(path: string, staged: string, stamp: FileStamp): NoteReplaced =
+    case+ rename_new(staged, path) of
+    | ~EffectDone() => NoteReplaceDone(stamp, 1)
+    | ~EffectFailed(_) =>
+        if path_exists(path) then
+            staged_dropped(staged, NoteReplaceForeign())
+        else
+            staged_renamed(path, staged, stamp)
+
+fun staged_placed(
+    pf: !Ingress | path: string,
+    staged: string,
+    stamp: FileStamp,
+    was: NoteWas
+): NoteReplaced =
+    case+ was of
+    | ~NoteWasBytes(b) => let
+            val r = staged_over(pf | path, staged, stamp, b)
+            val () = buf_free(b)
+        in
+            r
+        end
+    | ~NoteWasAbsent() => staged_new(path, staged, stamp)
+
+(* The new text at staged with the note's creation time, and its stamp. *)
+fun text_staged(pf: !Ingress | path: string, staged: string, b: !Buf): Option_vt(FileStamp) =
+    case+ ingress_write_file(pf | staged, b) of
+    | ~EffectDone() => let
+            var seconds: lint = 0L
+            var nanoseconds: SubSecond = 0
+            val () =
+                if creation_of(path, seconds, nanoseconds) then
+                    keep_creation(staged, seconds, nanoseconds)
+                else
+                    ()
+        in
+            $FS.file_stamp(staged)
+        end
+    | ~EffectFailed(_) => None_vt()
+
+(* The end of a replacement, logged as the write of a note is. *)
+fun replace_told(path: string, r: NoteReplaced): NoteReplaced = let
+    val () = (
+        case+ r of
+        | NoteReplaceDone(_, _) => let
+                val () = log_info("DOC", "save_ok", path)
+                val () = forget_shadow(path)
+            in
+                forget_base(path)
+            end
+        | NoteReplaceForeign() => ()
+        | NoteReplaceGone() => ()
+        | NoteReplaceFailed(_) => log_error("DOC", "save_failed", path)
+    ): void
+in
+    r
+end
+
+fun note_was_let_go(was: NoteWas): void =
+    case+ was of
+    | ~NoteWasBytes(b) => buf_free(b)
+    | ~NoteWasAbsent() => ()
+
+fun note_replace(pf: !Ingress | path: string, was: NoteWas, b: !Buf): NoteReplaced =
+    if cstr_is_empty(path) then let
+        val () = note_was_let_go(was)
+    in
+        NoteReplaceFailed(IngressMissing())
+    end else let
+        val staged = staged_beside(path)
+        val sp = buf_cstr(staged)
+        val r = (
+            case+ text_staged(pf | path, sp, b) of
+            | ~Some_vt(stamp) => staged_placed(pf | path, sp, stamp, was)
+            | ~None_vt() => let
+                    val () = note_was_let_go(was)
+                in
+                    staged_dropped(sp, NoteReplaceFailed(IngressIoFailed()))
+                end
+        ): NoteReplaced
+        val () = buf_free(staged)
+    in
+        replace_told(path, r)
+    end
+
 fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): Effected =
     case+ to of
     | WriteFile() => ingress_write_file(pf | path, b)
@@ -1078,6 +1284,13 @@ implement ingress_answer(pf | n) =
             val () = buf_free(b)
         in
             AnswerWrite(r)
+        end
+    | ~NeedReplace(p, was, b) => let
+            val r = note_replace(pf | buf_cstr(p), was, b)
+            val () = buf_free(p)
+            val () = buf_free(b)
+        in
+            AnswerReplace(r)
         end
     | ~NeedOp(fop) => AnswerOp(run_op(pf | fop))
     | ~NeedPause(us) => let

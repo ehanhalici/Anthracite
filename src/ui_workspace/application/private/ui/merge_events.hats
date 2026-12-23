@@ -26,10 +26,9 @@ in
     in
         false
     end else if doc_text_equals(doc, theirs) then let
-        val () = buf_free(theirs)
         val () = doc_set_conflict(doc, DocInSync)
         val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
-        val ok = note_write_now(pf | doc, need)
+        val ok = note_replace_now(pf | doc, need, NoteWasBytes(theirs))
         val () =
             if ok then
                 ()
@@ -485,26 +484,27 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
                 val same = doc_text_equals(doc, b)
                 val based = doc_base_equals(doc, b)
                 val clean = doc_unsaved_at(doc) = 0LL
-                val () = buf_free(b)
             in
-                if same then (
-                    if clean then
+                if same andalso not(clean) then let
+                    val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
+                    val ok = note_replace_now(pf | doc, need, NoteWasBytes(b))
+                in
+                    if ok then
+                        ()
+                    else
+                        note_fault_log(NoteNotSaved(), buffer_c_string(path))
+                end else let
+                    val () = buf_free(b)
+                in
+                    if same then
                         doc_mark_saved(doc)
-                    else let
-                        val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
-                        val ok = note_rewrite_now(pf | doc, path, need)
-                    in
-                        if ok then
-                            ()
-                        else
-                            note_fault_log(NoteNotSaved(), buffer_c_string(path))
-                    end
-                ) else if clean then
-                    external_reload(pf | doc, path, notice)
-                else if based then
-                    doc_set_conflict(doc, DocInSync)
-                else
-                    doc_set_conflict(doc, DocConflicted)
+                    else if clean then
+                        external_reload(pf | doc, path, notice)
+                    else if based then
+                        doc_set_conflict(doc, DocInSync)
+                    else
+                        doc_set_conflict(doc, DocConflicted)
+                end
             end
     end
 
@@ -584,10 +584,10 @@ end
 
 (* ---- The changes this program made ------------------------------------------------
 
-   A save is told by the watcher as any change is. The document of the note holds the stamp it had
-   right after the save (note_rewrite_now): one change of that path is then ours, if the note still
-   has that stamp. Every other change is another program's: a write that came between the save and
-   its stamp is told too, as a second change. *)
+   A save is told by the watcher as any change is. The document of the note holds the stamp of the file
+   the save wrote and the number of changes it made (note_replace_now): that many changes of the path
+   are ours, while the note still has that stamp. Every other change is another program's, and one
+   the kernel told together with ours is seen by the stamp. *)
 datavtype OwnHolder =
     (* no tab shows the note *)
     | HolderNone of ()
@@ -671,7 +671,7 @@ fun own_writes_forget(s: &App_record >> _): void = let
         case+ ts of
         | TNil() => ()
         | TCons(doc, _, _, _, rest) => let
-                val () = stamp_let_go(doc_own_write_take(doc))
+                val () = doc_own_write_forget(doc)
             in
                 walk(rest)
             end

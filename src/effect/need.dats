@@ -122,6 +122,15 @@ fn fs_op_free(fop: FsOp):<!ntm,!ref,!wrt> void =
     | ~FsCopyFile(a, b) => (buf_free(a); buf_free(b))
     | ~FsCopyTree(a, b) => (buf_free(a); buf_free(b))
 
+implement need_replace(n, was) =
+    case+ n of
+    | ~NeedWrite(_, path, text) => NeedReplace(path, was, text)
+
+fn note_was_free(was: NoteWas):<!ntm,!ref,!wrt> void =
+    case+ was of
+    | ~NoteWasBytes(b) => buf_free(b)
+    | ~NoteWasAbsent() => ()
+
 implement need_free(n) =
     case+ n of
     | ~NeedNote(p) => buf_free(p)
@@ -135,6 +144,7 @@ implement need_free(n) =
     | ~NeedStampedDir(p, _) => buf_free(p)
     | ~NeedNoteBase(p) => buf_free(p)
     | ~NeedWrite(_, p, b) => (buf_free(p); buf_free(b))
+    | ~NeedReplace(p, was, b) => (buf_free(p); note_was_free(was); buf_free(b))
     | ~NeedOp(fop) => fs_op_free(fop)
     | ~NeedPause(_) => ()
     | ~NeedResolve(v, r) => (buf_free(v); buf_free(r))
@@ -166,6 +176,13 @@ implement answer_free(a) =
         )
     | ~AnswerNoteBase(r) => file_read_free(r)
     | ~AnswerWrite(r) => effect_free(r)
+    | ~AnswerReplace(r) => (
+            case+ r of
+            | ~NoteReplaceDone(_, _) => ()
+            | ~NoteReplaceForeign() => ()
+            | ~NoteReplaceGone() => ()
+            | ~NoteReplaceFailed(_) => ()
+        )
     | ~AnswerOp(r) => effect_free(r)
     | ~AnswerPause() => ()
     | ~AnswerResolve(b) => buf_free(b)
@@ -304,6 +321,10 @@ implement answer_note_base(a) =
 implement answer_written(a) =
     case+ a of
     ~AnswerWrite(r) => r
+
+implement answer_replaced(a) =
+    case+ a of
+    ~AnswerReplace(r) => r
 
 implement answer_done(a) =
     case+ a of

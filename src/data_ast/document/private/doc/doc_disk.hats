@@ -82,11 +82,19 @@ implement doc_base_equals(d, b) =
             same
         end
 
-implement doc_own_write_hold(d, stamp) =
+implement doc_own_write_hold(d, stamp, changes) =
     case+ d of
     | @DOC(s) => let
             val () = s.own_stamp := stamp
-            val () = s.own_write := OwnHeld
+            val () = s.own_changes := changes
+        in
+            fold@(d)
+        end
+
+implement doc_own_write_forget(d) =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.own_changes := 0
         in
             fold@(d)
         end
@@ -94,14 +102,16 @@ implement doc_own_write_hold(d, stamp) =
 implement doc_own_write_take(d) =
     case+ d of
     | @DOC(s) => let
-            val held = s.own_write
+            val left = s.own_changes
             val stamp = s.own_stamp
-            val () = s.own_write := OwnNone
         in
-            fold@(d);
-            case+ held of
-            | OwnHeld() => Some_vt(stamp)
-            | OwnNone() => None_vt()
+            if left > 0 then let
+                val () = s.own_changes := left - 1
+            in
+                fold@(d);
+                Some_vt(stamp)
+            end else
+                (fold@(d); None_vt())
         end
 
 fun text_equals_from{n,t:nat | t <= DOC_TEXT_MAX}{i:nat | i <= t} .<t-i>. (
@@ -135,7 +145,7 @@ in
     case+ d of
     | @DOC(s) => let
             val () = s.adopted := false
-            val () = s.own_write := OwnNone
+            val () = s.own_changes := 0
         in
             fold@(d)
         end

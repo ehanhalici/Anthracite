@@ -19,7 +19,7 @@ RAX, RSI, RDI, ORIG_RAX = 10, 13, 14, 15
 WORD = 1 << 64
 # System call numbers (asm/unistd_64.h).
 NANOSLEEP, FLOCK, GETDENTS64, CLOCK_NANOSLEEP = 35, 73, 217, 230
-INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1 = 254, 257, 294
+INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1, RENAMEAT2 = 254, 257, 294, 316
 
 LIBC = ctypes.CDLL(None, use_errno=True)
 LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]

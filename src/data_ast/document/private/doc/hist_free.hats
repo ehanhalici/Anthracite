@@ -91,11 +91,6 @@ fun media_index_free{n:nat}(index: MediaIndex(n)):<1> void =
     | ~MediaNone() => ()
     | ~MediaBuilt(nodes, k) => mem_array_free<NodeIx(n)>(nodes, i2sz(k))
 
-(* Whether a write of this program waits for the watcher to tell of it (doc_own_write_hold). *)
-datatype OwnWrite =
-    | OwnNone
-    | OwnHeld
-
 datavtype Doc_(int,int) =
     {n,t:nat} DOC(n, t) of @{
         gap = GapAt(t),
@@ -154,8 +149,9 @@ datavtype Doc_(int,int) =
         unsaved_at = Instant,
         conflict = DocConflict,
         base = Buf,
-        own_write = OwnWrite,
-        (* meaningful while own_write is OwnHeld *)
+        (* the changes of a write of this program the watcher has not told of (doc_own_write_hold) *)
+        own_changes = OwnChanges,
+        (* meaningful while own_changes is above 0 *)
         own_stamp = FileStamp
     }
 
@@ -221,7 +217,7 @@ implement doc_open() =
         unsaved_at = 0LL,
         conflict = DocInSync,
         base = buf_make(0),
-        own_write = OwnNone,
+        own_changes = 0,
         own_stamp = @{seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
     })
 

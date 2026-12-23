@@ -108,6 +108,17 @@ implement make_dir(path) = zero_is_done(int_word(fs_mkdir(path)))
 
 implement rename_path(src, dst) = zero_is_done(int_word(fs_rename(src, dst)))
 
+(* Linux ABI values (fcntl.h, linux/fs.h). *)
+macdef AT_FDCWD = ~100
+macdef RENAME_NOREPLACE = 1
+macdef RENAME_EXCHANGE = 2
+
+implement swap_paths(a, b) =
+    zero_is_done(int_word(os_renameat2(AT_FDCWD, a, AT_FDCWD, b, i2u(RENAME_EXCHANGE))))
+
+implement rename_new(src, dst) =
+    zero_is_done(int_word(os_renameat2(AT_FDCWD, src, AT_FDCWD, dst, i2u(RENAME_NOREPLACE))))
+
 implement unlink_file(path) = zero_is_done(int_word(fs_unlink(path)))
 
 implement remove_dir(path) = zero_is_done(int_word(fs_rmdir(path)))

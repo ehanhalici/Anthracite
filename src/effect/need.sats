@@ -212,6 +212,25 @@ datatype WriteTo =
     (* the base of a note's unsaved edits, kept beside its unsaved copy *)
     | WriteNoteBase
 
+(* What a note held when its new text was made: a replacement goes over that and nothing else. *)
+datavtype NoteWas =
+    | NoteWasBytes of (Buf)
+    | NoteWasAbsent of ()
+
+(* The changes of one path a write of this program still has the watcher tell of. *)
+typedef OwnChanges = [n:nat | n <= 2] int(n)
+
+(* How the replacement of a note ended. NoteReplaceDone: the stamp of the file written, taken before it
+   had the note's name, so it is never another program's, and the changes of the path it made. In
+   every other end the note is as its last writer left it: other bytes than those it was to hold
+   (NoteReplaceForeign), no note where one was (NoteReplaceGone), or the new text could not be
+   written. *)
+datavtype NoteReplaced =
+    | NoteReplaceDone of (FileStamp, OwnChanges)
+    | NoteReplaceForeign of ()
+    | NoteReplaceGone of ()
+    | NoteReplaceFailed of IngressError
+
 (* The other output effects on the file system; each answers how it ended (Effected). *)
 datavtype FsOp =
     | FsMkdir of (Buf)
@@ -243,6 +262,7 @@ stadef nk_media = 12
 stadef nk_srcfile = 13
 stadef nk_stamped = 14
 stadef nk_base = 15
+stadef nk_replace = 16
 
 (* Every path in a request is an owned, terminated Buf (need_path / need_path_of). *)
 datavtype Need(int) =
@@ -263,6 +283,9 @@ datavtype Need(int) =
     | NeedNoteBase(nk_base) of (Buf)
     (* where, path, bytes: the whole length of bytes is written. *)
     | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
+    (* path, what the note held, its new text: logged and followed by the removal of the unsaved copy
+     as a WriteNotePhysical is. *)
+    | NeedReplace(nk_replace) of (Buf, NoteWas, Buf)
     | NeedOp(nk_op) of (FsOp)
     (* A wait of about this many microseconds. *)
     | NeedPause(nk_pause) of (Microseconds)
@@ -287,6 +310,7 @@ datavtype Answer(int) =
     | AnswerStampedDir(nk_stamped) of (StampedRead)
     | AnswerNoteBase(nk_base) of (FileRead)
     | AnswerWrite(nk_write) of (Effected)
+    | AnswerReplace(nk_replace) of (NoteReplaced)
     | AnswerOp(nk_op) of (Effected)
     | AnswerPause(nk_pause) of ()
     | AnswerResolve(nk_resolve) of (Buf)
@@ -309,6 +333,7 @@ fun answer_dir(a: Answer(nk_dir)):<!ntm,!ref,!wrt> DirRead
 fun answer_stamped_dir(a: Answer(nk_stamped)):<> StampedRead
 fun answer_note_base(a: Answer(nk_base)):<> FileRead
 fun answer_written(a: Answer(nk_write)):<> Effected
+fun answer_replaced(a: Answer(nk_replace)):<> NoteReplaced
 fun answer_done(a: Answer(nk_op)):<> Effected
 fun answer_paused(a: Answer(nk_pause)):<> void
 fun answer_media(a: Answer(nk_media)):<> Option_vt(Buf)
@@ -324,6 +349,8 @@ fun answer_free{k:nat}(a: Answer(k)):<!ntm,!ref,!wrt> void
 (* A terminated owned copy of a path, for a request. *)
 fun need_path(s: string):<1> Buf
 fun need_path_of(b: !Buf):<1> Buf
+(* The same bytes for the same path as n writes, over a note that held was. *)
+fun need_replace(n: Need(nk_write), was: NoteWas):<> Need(nk_replace)
 (* The path of name in the directory dir: dir, a '/' and name. *)
 fun need_path_in(dir: string, name: string):<1> Buf
 

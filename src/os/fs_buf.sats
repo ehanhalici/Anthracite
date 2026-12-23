@@ -40,6 +40,11 @@ fun write_file(path: string, b: !Buf):<1> Effected
 fun create_empty_file(path: string):<1> Effected
 fun make_dir(path: string):<!wrt> Effected
 fun rename_path(src: string, dst: string):<!wrt> Effected
+(* The files at a and b change places in one step: neither path is ever without a file. It fails when
+   one of them is not there and on a file system that cannot. *)
+fun swap_paths(a: string, b: string):<!wrt> Effected
+(* The file at src goes to dst, where nothing may be. *)
+fun rename_new(src: string, dst: string):<!wrt> Effected
 fun unlink_file(path: string):<!wrt> Effected
 fun remove_dir(path: string):<!wrt> Effected
 fun copy_file(src: string, dst: string):<!ntm,!ref,!wrt> Effected

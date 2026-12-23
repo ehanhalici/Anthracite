@@ -329,6 +329,14 @@ add_test(NAME remove_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
 set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
+# A note replaced while another program writes it: the script stops the runner at its system calls.
+anthracite_contract_test(note_replace_contracts tests/ingress/note_replace_contracts.dats)
+target_link_libraries(note_replace_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME note_replace_contracts COMMAND python3
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_replace.py" "$<TARGET_FILE:note_replace_contracts>")
+set_tests_properties(note_replace_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+
 anthracite_contract_test(copy_tree_contracts tests/ingress/copy_tree_contracts.dats)
 target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

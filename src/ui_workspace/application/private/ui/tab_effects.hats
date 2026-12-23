@@ -270,32 +270,50 @@ fun note_edited{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Inst
         | ~EffectFailed(_) => note_fault_log(NoteCopyNotKept(), buffer_c_string(path))
     end
 
-fun note_write_now{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), n: Need(nk_write)): bool = let
-    val ok = effect_took(answer_written(ingress_answer(pf | n)))
-    val () = if ok then doc_mark_saved(doc) else ()
-in
-    ok
-end
+(* Whether the changes a write makes are told as this program's: a note that was not there is a new
+   file to the tree and the search, so its change is told as any other. *)
+fun was_there(was: !NoteWas): bool =
+    case+ was of
+    | NoteWasBytes(_) => true
+    | NoteWasAbsent() => false
 
-(* The same over a note that was there: the change the watcher will tell of is this write, known by
-   the stamp the note has now (doc_own_write_hold). A write of another program right after this one
-   may give the stamp, but it is told as a change of its own. A note that was not there is a new
-   file to the tree and the search: its change is told as any other. *)
-fun note_rewrite_now{n,t:nat}(
+(* The note written, over what it held when it was compared (was) and nothing else. The changes the
+   watcher will tell of are then this write, known by the stamp of the file written
+   (doc_own_write_hold). A note another program changed or removed since is left as it is, and its
+   tab says so. *)
+fun note_replace_now{n,t:nat}(
     pf: !Ingress | doc: !DocOf(n, t),
-    path: !Buf,
-    n: Need(nk_write)
+    n: Need(nk_write),
+    was: NoteWas
 ): bool = let
-    val ok = note_write_now(pf | doc, n)
-    val () =
-        if ok then (
-            case+ answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path)))) of
-            | ~Some_vt(stamp) => doc_own_write_hold(doc, stamp)
-            | ~None_vt() => ()
-        ) else
-            ()
+    val over = was_there(was)
 in
-    ok
+    case+ answer_replaced(ingress_answer(pf | need_replace(n, was))) of
+    | ~NoteReplaceDone(stamp, changes) => let
+            val () = doc_mark_saved(doc)
+            val () =
+                if over then
+                    doc_own_write_hold(doc, stamp, changes)
+                else
+                    ()
+        in
+            true
+        end
+    | ~NoteReplaceForeign() => let
+            val () = doc_set_conflict(doc, DocConflicted)
+        in
+            false
+        end
+    | ~NoteReplaceGone() => let
+            val () = doc_set_conflict(doc, DocRemoved)
+        in
+            false
+        end
+    | ~NoteReplaceFailed(e) => let
+            val () = ingress_reject("note_save", e, "not_written")
+        in
+            false
+        end
 end
 
 (* Who asks for a note write: an explicit save (Ctrl+S, a save of every tab) may bring back a
@@ -371,7 +389,7 @@ in
                 in
                     false
                 end else
-                    note_write_now(pf | doc, n)
+                    note_replace_now(pf | doc, n, NoteWasAbsent())
             end
         | ~FileRejected(e) => let
                 val () = ingress_reject("note_save", e, "not_written")
@@ -384,15 +402,16 @@ in
                 val clean = doc_unsaved_at(doc) = 0LL
                 val same = doc_text_equals(doc, b)
                 val based = doc_base_equals(doc, b)
-                val () = buf_free(b)
             in
                 if clean then let
+                    val () = buf_free(b)
                     val () = need_free(n)
                 in
                     true
                 end else if same orelse based then
-                    note_rewrite_now(pf | doc, path, n)
+                    note_replace_now(pf | doc, n, NoteWasBytes(b))
                 else let
+                    val () = buf_free(b)
                     val () = doc_set_conflict(doc, DocConflicted)
                     val () = need_free(n)
                 in

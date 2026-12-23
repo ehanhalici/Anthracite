@@ -22,6 +22,9 @@
 #include <sys/inotify.h>
 #include <linux/stat.h>
 
+/* glibc declares it only under _GNU_SOURCE; the declaration alone, checked by c_bindings.py. */
+extern int renameat2(int, const char *, int, const char *, unsigned int);
+
 static inline int anth_open_read(const char *p) { return open(p, O_RDONLY); }
 static inline int anth_read(int fd, void *b, int n) {
   if (fd < 0 || !b || n <= 0) return -1;

@@ -1,4 +1,4 @@
-(* The watcher tells of the saves of this program too (note_rewrite_now): such a change reads no note
+(* The watcher tells of the saves of this program too (note_replace_now): such a change reads no note
    again and leaves the tree and the search as they are, and every change of another program, one
    right after a save too, is still seen. The vault is that of selftest_open_in_place, watched for
    real. *)
@@ -87,26 +87,21 @@ in
     saved andalso told andalso seen
 end
 
-(* The other write came between the save and its stamp, so the stamp held is that of its text. *)
-fun own_stamped_foreign(pf: !Ingress | s: &App_record >> _): bool = let
+(* Another program's file, made outside the vault, moved over the note right after the save. *)
+fun own_moved_over(pf: !Ingress | s: &App_record >> _, root: string): bool = let
     val () = own_edit(pf | s, "uc ")
     val saved = own_save(pf | s)
-    val () = leave_file(pf | s.vault, "a.md", "araya giren\n")
-    val path = need_path_in(buf_cstr(s.vault), "a.md")
-    val () = (
-        case+ s.tabs of
-        | TNil() => ()
-        | TCons(doc, _, _, _, _) =>
-            case+ answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path)))) of
-            | ~Some_vt(stamp) => doc_own_write_hold(doc, stamp)
-            | ~None_vt() => ()
-    ): void
-    val () = buf_free(path)
+    val outside = need_path(root)
+    val () = leave_file(pf | outside, "disarida.md", "araya giren\n")
+    val () = buf_free(outside)
+    val from = need_path_in(root, "disarida.md")
+    val note = need_path_in(buf_cstr(s.vault), "a.md")
+    val moved = effect_took(answer_done(ingress_answer(pf | NeedOp(FsRename(from, note)))))
     val told = watch_poll(pf | s)
     val seen = leave_text_is(s, "a.md", "araya giren\n")
     val () = own_settled(s)
 in
-    saved andalso told andalso seen
+    saved andalso moved andalso told andalso seen
 end
 
 (* Edits go on after the save and another program writes: a conflict, neither text lost. *)
@@ -338,7 +333,7 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
     val quiet = own_reads_nothing(pf | s)
     val reorders = own_reorders(pf | s)
     val foreign = own_then_foreign(pf | s)
-    val stamped = own_stamped_foreign(pf | s)
+    val moved = own_moved_over(pf | s, root)
     val conflict = own_then_conflict(pf | s)
     val fresh = own_new_file(pf | s)
     val forgets = own_forgets(pf | s)
@@ -354,8 +349,8 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
         reorders,
         " foreign=",
         foreign,
-        " stamped=",
-        stamped,
+        " moved=",
+        moved,
         " conflict=",
         conflict,
         " new_file=",
@@ -369,7 +364,7 @@ fun selftest_own_write(pf: !Ingress | root: string): natLte(1) = let
         " clean=",
         clean
     )
-    val seen = quiet andalso reorders andalso foreign andalso stamped andalso conflict
+    val seen = quiet andalso reorders andalso foreign andalso moved andalso conflict
 in
     if seen andalso fresh andalso forgets andalso two andalso kept andalso clean andalso catalog
     then

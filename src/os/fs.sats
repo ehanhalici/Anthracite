@@ -104,6 +104,14 @@ fun fs_exists_uncounted(path: string):<!ref> int = "mac#anth_exists"
 fun fs_mkdir(path: string):<!wrt> int = "mac#anth_mkdir"
 fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_temp_dir"
 fun fs_rename(a: string, b: string):<!wrt> int = "mac#rename"
+(* Two directories (AT_FDCWD: the paths stand for themselves), two paths, and the flags. *)
+fun os_renameat2(
+    from: int,
+    src: string,
+    to: int,
+    dst: string,
+    flags: uint
+):<!wrt> int = "mac#renameat2"
 fun fs_unlink(path: string):<!wrt> int = "mac#unlink"
 fun fs_rmdir(path: string):<!wrt> int = "mac#rmdir"
 (* The first n bytes of what the symbolic link at path names, without following it: below 0 when
