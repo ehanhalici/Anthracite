@@ -14,29 +14,21 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 
-fn cross(flags: OtLookupFlags, delta: I32):<1> GlyphCoordinate =
-    if flags.rtl then
-        glyph_position_checked(llint_of_any_int(delta))
-    else
-        glyph_position_negated(delta)
+fn cross(flags: OtLookupFlags, delta: GlyphCoord):<> GlyphCoord =
+    if flags.rtl then delta else ~delta
 
 implement glyph_position_cursive_connect{n}(s, meta, c, f, first, second, delta) = let
     val child = (if f.rtl then first else second): GlyphNode(n)
     and parent = (if f.rtl then second else first): GlyphNode(n)
     val y = cross(f, delta.y)
-    val reversed =
-        if glyph_position_ready(y.status) then
-            glyph_position_cursive_reverse(s, meta, c, child, parent)
-        else
-            y.status
+    val reversed = glyph_position_cursive_reverse(s, meta, c, child, parent)
 in
     if not(glyph_position_ready(reversed)) then
         reversed
     else let
         val p = glyph_position_cache_get(c, child)
         and base = glyph_position_cache_get(c, parent)
-        val () =
-            glyph_position_cache_set(c, child, glyph_position_cursive_attached(p, parent, y.value))
+        val () = glyph_position_cache_set(c, child, glyph_position_cursive_attached(p, parent, y))
         val () =
             if base.parent = child then
                 glyph_position_cache_set(c, parent, glyph_position_cursive_detached(base))

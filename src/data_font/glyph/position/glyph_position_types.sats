@@ -34,15 +34,15 @@ typedef GlyphScaleIn = @{
 typedef GlyphDesign = [d:int | ~65535 <= d; d <= 65535] int(d)
 typedef GlyphDevicePixels = [p:int | ~255 <= p; p <= 255] int(p)
 
-(* The sum of one 32-bit value per node a walk has passed (advances, offsets): a walk visits at most
-   the SZ_MAX live nodes, k of them still left, so the sum stays within (SZ_MAX - k) * 2^31 either
-   way, below 2^61 even at its end. *)
-stadef GLYPH_WALK_SUM(k:int) = (SZ_MAX - k) * 2147483648
+(* The sum of one coordinate per node a walk has passed (advances, offsets): a walk visits at most
+   the SZ_MAX live nodes, k of them still left, so the sum stays within (SZ_MAX - k) * 2^29 either
+   way, below 2^59 even at its end. *)
+stadef GLYPH_WALK_SUM(k:int) = (SZ_MAX - k) * GLYPH_COORD_MAX
 typedef GlyphWalkSum(k:int) = [t:int | ~GLYPH_WALK_SUM(k) <= t; t <= GLYPH_WALK_SUM(k)] llint(t)
 
 typedef GlyphCoordinate = @{
     status = GlyphPositionStatus,
-    value = I32
+    value = GlyphCoord
 }
 
 typedef GlyphPositionChange = @{

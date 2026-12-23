@@ -27,7 +27,11 @@ fun glyph_position_cursive_main(
     entry: GlyphAnchorOffset
 ):<1> GlyphCursiveChange
 fun glyph_position_cursive_detached(p: GlyphPosition):<> GlyphPosition
-fun glyph_position_cursive_attached(p: GlyphPosition, parent: GlyphLinkId, y: I32):<> GlyphPosition
+fun glyph_position_cursive_attached(
+    p: GlyphPosition,
+    parent: GlyphLinkId,
+    y: GlyphCoord
+):<> GlyphPosition
 fun glyph_position_cursive_reverse{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

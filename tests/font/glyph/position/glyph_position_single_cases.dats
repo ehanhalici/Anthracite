@@ -39,7 +39,7 @@ fun atomic(): Nat = let
         p,
         1,
         @{
-            xAdvance = SIGNED_INT_MAX_VALUE,
+            xAdvance = GLYPH_COORD_MAX_VALUE,
             yAdvance = 0,
             xOffset = 0,
             yOffset = 0,
@@ -64,7 +64,7 @@ fun atomic(): Nat = let
         errors :=
             errors
                 + position_test_values(p, 0, 1024, 0, 0, 0)
-                + position_test_values(p, 1, SIGNED_INT_MAX_VALUE, 0, 0, 0)
+                + position_test_values(p, 1, GLYPH_COORD_MAX_VALUE, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
     and () = ot_position_graph_dispose(g)

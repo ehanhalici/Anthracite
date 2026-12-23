@@ -42,11 +42,9 @@ fn marked{n:nat}(
     val delta = origin_delta(d, own, at)
     val xa: GlyphCoordinate = @{status = PositionReady(), value = p.xAdvance}
     val ya: GlyphCoordinate = @{status = PositionReady(), value = p.yAdvance}
-    val x = glyph_position_checked(llint_add(
-        llint_add(llint_of_any_int(p.xOffset), llint_of_any_int(parent.xOffset)),
-        delta.x
-    ))
-    val y = glyph_position_checked(llint_add(llint_of_any_int(p.yOffset), delta.y))
+    val x =
+        glyph_position_checked(llint_add(g1int2int_int_llint(p.xOffset + parent.xOffset), delta.x))
+    val y = glyph_position_checked(llint_add(g1int2int_int_llint(p.yOffset), delta.y))
 in
     glyph_position_change(xa, ya, x, y, p)
 end

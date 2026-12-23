@@ -23,7 +23,7 @@ fun walk{n,k:nat} .<k>. (
     cursor: GlyphLinkId,
     previous: GlyphLinkId,
     parent: GlyphLinkId,
-    y: I32
+    y: GlyphCoord
 ):<1> GlyphPositionStatus =
     if cursor = parent then
         PositionReady()
@@ -34,23 +34,17 @@ fun walk{n,k:nat} .<k>. (
         | @{found = false, at = _} => PositionReference()
         | @{found = true, at = at} => let
                 val p = glyph_position_cache_get(c, at)
-                val reverse = glyph_position_negated(y)
+                val () = glyph_position_cache_set(
+                    c,
+                    at,
+                    glyph_position_cursive_attached(p, previous, ~y)
+                )
             in
-                if not(glyph_position_ready(reverse.status)) then
-                    reverse.status
-                else let
-                    val () = glyph_position_cache_set(
-                        c,
-                        at,
-                        glyph_position_cursive_attached(p, previous, reverse.value)
-                    )
-                in
-                    case+ p.attachment of
-                    | AttachmentNone() => PositionReady()
-                    | AttachmentMark() => PositionReady()
-                    | AttachmentCursive() =>
-                        walk(left - 1, s, meta, c, p.parent, cursor, parent, p.yOffset)
-                end
+                case+ p.attachment of
+                | AttachmentNone() => PositionReady()
+                | AttachmentMark() => PositionReady()
+                | AttachmentCursive() =>
+                    walk(left - 1, s, meta, c, p.parent, cursor, parent, p.yOffset)
             end
 
 implement glyph_position_cursive_reverse(s, meta, c, child, parent) = let

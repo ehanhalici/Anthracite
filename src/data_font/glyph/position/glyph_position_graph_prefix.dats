@@ -32,8 +32,8 @@ fun walk{n,r:nat | r <= SZ_MAX} .<r>. (
         | @{found = true, at = at} => let
                 val p = glyph_position_cache_get(cache, at)
                 val next: @{x = GlyphWalkSum(r - 1), y = GlyphWalkSum(r - 1)} = @{
-                    x = llint_add(pen.x, llint_of_any_int(p.xAdvance)),
-                    y = llint_add(pen.y, llint_of_any_int(p.yAdvance))
+                    x = llint_add(pen.x, g1int2int_int_llint(p.xAdvance)),
+                    y = llint_add(pen.y, g1int2int_int_llint(p.yAdvance))
                 }
                 val origin: GlyphPositionOrigin =
                     case+ d of

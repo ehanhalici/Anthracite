@@ -19,7 +19,7 @@ staload "data_font/private/font_run_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "foundation/arith.sats"
 
-fun position(advance: I32): GlyphPosition =
+fun position(advance: GlyphCoord): GlyphPosition =
     @{
         xAdvance = advance,
         yAdvance = 0,
@@ -51,13 +51,27 @@ in
     errors
 end
 
+(* The advance of the k nodes from first on. *)
+fun advances{f,k:nat} .<k>. (
+    p: !GlyphPositioned(0),
+    first: int(f),
+    left: int(k),
+    advance: GlyphCoord
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = position_test_set(p, first, position(advance))
+    in
+        advances(p, first + 1, left - 1, advance)
+    end
+
+(* Five greatest advances leave the int range (four do not); the five least bring the pen back to 0. *)
 fun overflow(d: GlyphPositionDirection): Nat = let
     var errors: Nat = 0
-    val p = position_test_run("0005 0005 0005 0005", errors)
-    val () = position_test_set(p, 0, position(SIGNED_INT_MAX_VALUE))
-    and () = position_test_set(p, 1, position(SIGNED_INT_MAX_VALUE))
-    val () = position_test_set(p, 2, position(~SIGNED_INT_MAX_VALUE))
-    and () = position_test_set(p, 3, position(~SIGNED_INT_MAX_VALUE))
+    val p = position_test_run("0005 0005 0005 0005 0005 0005 0005 0005 0005 0005", errors)
+    val () = advances(p, 0, 5, GLYPH_COORD_MAX_VALUE)
+    val () = advances(p, 5, 5, ~GLYPH_COORD_MAX_VALUE)
     val p = position_test_frozen(glyph_position_finish(p, d), errors)
     val extent = font_run_measure(p)
     val bad =

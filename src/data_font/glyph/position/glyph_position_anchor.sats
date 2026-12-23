@@ -7,8 +7,8 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 
 typedef GlyphAnchorOffset = @{
     status = GlyphPositionStatus,
-    x = I32,
-    y = I32
+    x = GlyphCoord,
+    y = GlyphCoord
 }
 
 (* Native unhinted static outlines: format 2 uses its design coordinates.

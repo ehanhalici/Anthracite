@@ -12,7 +12,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/text/run/font_run.sats"
 
 (* The pen and the extremes it reached, each a GlyphWalkSum of the k nodes still left: the walk
-   visits at most SZ_MAX nodes of one 32-bit advance each, so every sum stays below 2^61. The pen
+   visits at most SZ_MAX nodes of one coordinate each, so every sum stays below 2^59. The pen
    starts at 0 and the extremes take it in, so the least is at most 0 and the pen, the greatest at
    least both. *)
 typedef RunBounds(k:int) = [x,lx,hx,y,ly,hy:int |
@@ -49,8 +49,8 @@ fn lower{a,b:int}(a: llint(a), b: llint(b)):<> llint(min(a, b)) = if a < b then 
 fn upper{a,b:int}(a: llint(a), b: llint(b)):<> llint(max(a, b)) = if a > b then a else b
 
 fn advance{k:pos | k <= SZ_MAX}(b: RunBounds(k), p: GlyphPosition):<> RunBounds(k - 1) = let
-    val x = llint_add(b.x, llint_of_any_int(p.xAdvance))
-    and y = llint_add(b.y, llint_of_any_int(p.yAdvance))
+    val x = llint_add(b.x, g1int2int_int_llint(p.xAdvance))
+    and y = llint_add(b.y, g1int2int_int_llint(p.yAdvance))
 in
     @{
         x = x,

@@ -34,7 +34,7 @@ fun overflow(): Nat = let
         @{
             xAdvance = 1024,
             yAdvance = 0,
-            xOffset = 2147483631,
+            xOffset = 536870895,
             yOffset = 0,
             attachment = AttachmentNone(),
             parent = ~1,
@@ -55,7 +55,7 @@ fun overflow(): Nat = let
         | PositionVariation() => 1
     ): Nat
     val checked =
-        position_test_values(p, 0, 1024, 0, 2147483631, 0) + position_test_values(p, 1, 0, 0, 0, 0)
+        position_test_values(p, 0, 1024, 0, 536870895, 0) + position_test_values(p, 1, 0, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = ot_position_graph_dispose(g)
     val () = glyph_metadata_dispose(m)

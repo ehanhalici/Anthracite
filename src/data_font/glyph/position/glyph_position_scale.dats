@@ -25,23 +25,19 @@ implement glyph_position_ready(status) =
     | PositionOverflow() => false
     | PositionVariation() => false
 
-(* A 64-bit coordinate held to the int range: past either end is the overflow status. The bound
-   names the int range; the narrowing inside it is proven (int_of_llint). *)
+(* The one gate into GlyphCoord: past either end is the overflow status. The narrowing inside the
+   range is proven (int_of_llint). *)
 implement glyph_position_checked{v}(value) =
-    if value < llint_sub(0LL, 2147483648LL) then
+    if value < llint_sub(0LL, 536870911LL) then
         @{status = PositionOverflow(), value = 0}
-    else if value > 2147483647LL then
+    else if value > 536870911LL then
         @{status = PositionOverflow(), value = 0}
     else
         @{status = PositionReady(), value = int_of_llint(value)}
 
-implement glyph_position_sum(a, b) =
-    glyph_position_checked(llint_add(llint_of_any_int(a), llint_of_any_int(b)))
+implement glyph_position_sum(a, b) = glyph_position_checked(g1int2int_int_llint(a + b))
 
-implement glyph_position_difference(a, b) =
-    glyph_position_checked(llint_sub(llint_of_any_int(a), llint_of_any_int(b)))
-
-implement glyph_position_negated(a) = glyph_position_checked(llint_sub(0LL, llint_of_any_int(a)))
+implement glyph_position_difference(a, b) = glyph_position_checked(g1int2int_int_llint(a - b))
 
 (* value / units rounded half away from zero, as C divides the shifted magnitude: |value| stays
    below 2^38, so every step is a proven 64-bit operation. *)

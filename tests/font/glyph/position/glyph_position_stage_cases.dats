@@ -63,7 +63,7 @@ fun rollback(): Nat = let
         p,
         0,
         @{
-            xAdvance = 2147483646,
+            xAdvance = 536870910,
             yAdvance = 0,
             xOffset = 0,
             yOffset = 0,
@@ -88,7 +88,7 @@ fun rollback(): Nat = let
     val () =
         errors :=
             errors
-                + position_test_values(p, 0, 2147483646, 0, 0, 0)
+                + position_test_values(p, 0, 536870910, 0, 0, 0)
                 + position_test_values(p, 1, 0, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = position_test_stage_dispose(PositionTestStage(g, s))

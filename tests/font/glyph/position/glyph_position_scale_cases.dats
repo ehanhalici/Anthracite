@@ -29,9 +29,7 @@ in
         1
 end
 
-fun overflow(): Nat = let
-    val c = glyph_position_sum(SIGNED_INT_MAX_VALUE, 1)
-in
+fun overflowed(c: GlyphCoordinate): Nat =
     case+ c.status of
     | PositionOverflow() => 0
     | PositionReady() => 1
@@ -39,6 +37,18 @@ in
     | PositionReference() => 1
     | PositionCapacity() => 1
     | PositionVariation() => 1
+
+fun held(c: GlyphCoordinate, want: int): Nat =
+    test_miss(glyph_position_ready(c.status) andalso ieq(c.value, want))
+
+(* Both ends of the coordinate range are ready, one past either is the overflow. *)
+fun range(): Nat = let
+    macdef MAX = GLYPH_COORD_MAX_VALUE
+in
+    held(glyph_position_sum(MAX - 1, 1), MAX)
+        + held(glyph_position_difference(1 - MAX, 1), ~MAX)
+        + overflowed(glyph_position_sum(MAX, 1))
+        + overflowed(glyph_position_difference(~MAX, 1))
 end
 
 implement position_test_scale_cases() =
@@ -47,4 +57,4 @@ implement position_test_scale_cases() =
         + sample(1024, 16, 10, 2, 138)
         + sample(2048, 16, 1, 0, 1)
         + sample(2048, 16, ~1, 0, ~1)
-        + overflow()
+        + range()

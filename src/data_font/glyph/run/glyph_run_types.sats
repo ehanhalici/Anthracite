@@ -77,16 +77,25 @@ typedef GlyphLinks = @{
     next = GlyphLinkId
 }
 
+(* A coordinate of a positioned glyph in 26.6 pixels. The bound is symmetric and leaves two spare bits: a
+   coordinate negates with no test, and the sum or difference of two is an int. glyph_position_checked is the
+   one gate into it; a font whose coordinates leave it is refused as PositionOverflow. *)
+stadef GLYPH_COORD_MAX = 536870911
+
+macdef GLYPH_COORD_MAX_VALUE = 536870911
+
+typedef GlyphCoord = [v:int | ~GLYPH_COORD_MAX <= v; v <= GLYPH_COORD_MAX] int(v)
+
 (* parent is the node id of the attachment parent, or -1 when there is none; nothing below -1 exists. *)
 typedef GlyphPosition = @{
-    xAdvance = I32,
-    yAdvance = I32,
-    xOffset = I32,
-    yOffset = I32,
+    xAdvance = GlyphCoord,
+    yAdvance = GlyphCoord,
+    xOffset = GlyphCoord,
+    yOffset = GlyphCoord,
     attachment = GlyphAttachment,
     parent = GlyphLinkId,
-    anchorX = I32,
-    anchorY = I32
+    anchorX = GlyphCoord,
+    anchorY = GlyphCoord
 }
 
 (* sizeof<GlyphPosition>: a byte budget divides by it as a constant (the layout test compares them). *)

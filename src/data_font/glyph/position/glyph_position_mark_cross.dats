@@ -31,7 +31,7 @@ fun walk{n,k:nat | k <= SZ_MAX} .<k>. (
         | @{found = false, at = _} => @{status = PositionReference(), value = 0}
         | @{found = true, at = at} => let
                 val p = glyph_position_cache_get(c, at)
-                val next = llint_add(sum, llint_of_any_int(p.yOffset))
+                val next = llint_add(sum, g1int2int_int_llint(p.yOffset))
             in
                 case+ p.attachment of
                 | AttachmentNone() => glyph_position_checked(next)
