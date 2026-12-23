@@ -33,7 +33,7 @@ saf ve tipte kanıtlıdır.
 | Ürün sınırları | Metin en çok 2^30−1 bayt (depolama sınırı; 2026-12-07 kararı, 512 MiB'ın yerine), 2^30 satır. BMP piksel ofseti en çok 1 GiB, görüntü kenarı en çok 8192. `Buf` uzunluk ve kapasitesi ≤ `SZ_MAX` = 2^30−1. Aşan girdi girişte görünür biçimde reddedilir. Kapasite aşımı süreci sonlandırır (bellek tükenmesiyle aynı). |
 | Etki açıklamaları | Saf fonksiyonlarda `:<>` zorunludur; dizin dizin aşamalı uygulanır. |
 | Tipli diziler | `arrayptr` depoları `mem_array_*` yüzünden geçer; `mem_live`, `alloc_calls` ve `alloc_bytes` sayımına girer (2026-12-09). Prelude `arrayptr_*` depolama çağrısı `src/mem_array.hats` ve `src/mem.dats` dışında yasaktır (ATS037); öğe erişimi serbesttir. |
-| Perf bütçeleri | Ölçülenin ~%10 üstü. Yalnız kullanıcı onayıyla yükselir; her istisna §9'da kayıtlıdır. Güncel sınırlar: ilk karede `alloc_calls` 3700, `heap_allocs` 15700, `shape_heap_allocs` 10300, `gl_flush_calls` 120; `warm_scroll_wheel` p95 için `alloc_calls` 290, `heap_allocs` 800; `warm_idle` `heap_allocs` 0. |
+| Perf bütçeleri | Ölçülenin ~%10 üstü. Yalnız kullanıcı onayıyla yükselir; her istisna §9'da kayıtlıdır. Güncel sınırlar: ilk karede `alloc_calls` 3700, `heap_allocs` 15700, `shape_heap_allocs` 10300, `gl_flush_calls` 6; `warm_scroll_wheel` p95 için `alloc_calls` 290, `heap_allocs` 320; `warm_idle` `heap_allocs` 0. |
 | Derleme denetimleri | `src/airlock.cats` şunları `_Static_assert` ile denetler: `int` 32 bit ikiye tümleyendir, `atstype_int32` tam olarak `int`'tir, `long long` 64 bittir, konak küçük-endiandır. |
 | Release bayrağı | `-falign-functions=64`. |
 | Lint açığı düzeltmeleri | Kural gerçekten eksik sayıyorsa düzeltilir. Tablo yalnız ATS035'in "yeniden dondurma" yoluyla büyür (§7). |
@@ -391,7 +391,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - `font_pick_contracts` silindi.
   - Bütçe istisnası (kullanıcı onaylı): ilk karede `gl_flush_calls` 85 → 120 (ölçülen 119); `warm_scroll_wheel`
     p95 `heap_allocs` 750 → 800 (temiz koşuda 678). Neden: üç biçem yüzünün glifleri atlasa yükleniyor ve
-    her yükleme `rend_tex_sub_r8` içinde boşaltma yapıyor.
+    her yükleme `rend_tex_sub_r8` içinde boşaltma yapıyor. Bu boşaltma sonradan kalktı: sınırlar bugün 6 ve 320.
 - **A7 küçük dizinler (2026-12-16):**
   - Arama panelinde kaydırma tek kapıdan geçer; sınırı aşan kaydırma `scroll_above_limit` nedeniyle reddedilir.
   - Tipte imkânsız olduğu için silinen günlükler: `tab_history_trim` (imleç düşen kayıtta) ve negatif ağaç
@@ -1610,6 +1610,47 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     çünkü ayrı değerle derlenen iki birim aynı hücreyi ayrı yerde görür. `-DANTHRACITE_MARCH` verilmezse `native`'dir; başka
     hedefte satır boyu derleyen makineden okunmaz, 64'tür.
   - Sayaçlar: `ignored_signals` 19 → 18, `[[nonterminating]]` 5 → 3, `tcb.toml` varsayımı 11 → 10.
+
+- **Beşinci dalga: §2–§5 (kullanıcı kararı 2026-12-23).** Yukarıdaki notlarla çelişen yerde bu madde geçerlidir.
+  - **Glif koordinatı** ±(2^29−1)'dir (`GlyphCoord`). Tek kapı `glyph_position_checked`; negatifleme ve iki koordinatın
+    toplamı ya da farkı sınanmaz. `glyph_run_multiple` sayısının sığdığı çağıranın kanıtıdır, çalışırken ret yoktur.
+  - **Yerinde yerleşim** değişen son satırda, eskisiyle aynı yerde bitiyorsa durur; aşağıda katlanmış satır varsa durmaz.
+    `Reflowed` tek koordinattır, −1 "yerleşimi baştan kur" demektir.
+  - **OpenType düzeni** ret günlüğü yazmaz: altı satır kalktı, nedeni var olan plan ve önbellek hatası taşır.
+  - **CFF** FreeType 2.14.3 `FT_LOAD_NO_HINTING` ile aynıdır. Çizilemeyen glif boş kalır, nedeni günlüğe yazılır. Bilinçli farklar:
+    `random` reddedilir; `endchar` içindeki örtük `seac` yapılmaz; taşan koordinat ve aritmetik uçta kalır (FreeType sarar);
+    sınır 3000 nokta ve 512 konturdur; dolu yığına itme ve olmayan altprogram atlanır; işleneni eksik flex yığını boşaltır;
+    `put`, `get`, `index`, `roll` aritmetikten gelen tam sayıyı da alır; 8192 katı aşan matris reddedilir; altıdan az sayılı
+    FontMatrix yok sayılır; son kontur bir kez kapanır.
+  - **Eksen dışı ölçekli bileşen ofseti** FreeType'ın tamsayı CORDIC'iyle hesaplanır (`font_hypot`), aralıklar tiptedir.
+  - **Genişlik tablosu** tipli satırlardır; arena ofsetinin kanıtı satırın tipindedir, isabette sınama yoktur.
+  - **Kırpma** yığını yoktur: önceki kırpmayı çağıran taşır. Eksik ya da yanlış `pop` derlenmez. Kırpma değişmesi çizim çağrısı
+    açmaz; makas yalnız kenarı kesen dörtgende yer değiştirir.
+  - **Görsel dokusu** dosya damgasıyla tutulur, en çok 48'dir; o karede görülen doku atılmaz. `MediaIndex(n)` düğüm tablosunun
+    boyuyla indekslidir, tablo değişince bırakılır.
+  - **Arama** çekirdeği günlük yazmaz: fazla büyük kaynak sonuçta durum olarak taşınır, kabuk basar.
+  - **İzleyici** `errno` okumaz: reddedilen izlemenin nedeni aynı klasörün açılıp açılmadığından çıkarılır (`WatchKernelFull`).
+  - **Silme** kökü sembolik bağsa reddeder; kural yalnız `remove_tree`'dedir. Denetim ile silme arasında bağa çevrilen kök
+    yakalanmaz.
+  - **Not kopyasının klasörünü** yalnız yazan istek açar, okuyan ve silen `stat`'lamaz.
+  - **Arena:** büyük segmentin `page_class[0]`'ı "küçük sayfa istendi" demektir ve yalnız önbellekten gelen alanda okunur.
+  - **Süreç yarışları** zamanla değil `ptrace` duraklarıyla sınanır.
+  - **Yerinde açma (BUG-062):** eski not önce kaydedilir (`app_tab_leave`); kaydedilemezse yeni not açılmaz, neden bildirim
+    satırında yazar. Açılmayan not geçmişi ilerletmez.
+  - **Kapalı sekme önbelleği:** yerinden çıkan belge, metni diskteyse ve izleyici tamsa girer; dışarıda değişince düşer.
+  - **Not yazma karşılaştırmayı yazdıktan sonra da yapar** (`NeedReplace`). Yeni metin notun klasöründe `.anthracite.tmp`'ye
+    yazılır, damgası orada alınır, sonra iki dosya tek adımda yer değiştirir (`renameat2`, `RENAME_EXCHANGE`). Yerinden çıkan
+    dosya karşılaştırılan metin değilse geri konur ve sekme çakışmaya düşer; yeni notta ad dolmuşsa üzerine yazılmaz. Dosya
+    sistemi bu çağrıyı bilmiyorsa not yeniden okunup karşılaştırılır ve adlandırılır: orada küçük bir aralık kalır. Kapanmayan
+    durum: notu önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
+  - **Kendi yazımımız** o damga ve değişiklik sayısıyla (yer değiştirmede iki, adlandırmada bir) tanınır; damga dosya nota
+    dönüşmeden alındığı için başkasının olamaz. İzleyici olay kaçırırsa bütün damgalar ve kapalı belgeler bırakılır.
+  - **Temiz sekme** kaydedilirken not okunmaz; okunamayan not temiz sekmenin kapanmasını engellemez.
+  - **Oturum ve tercihler** ilk değişiklikten 1,5 sn sonra, yalnız baytlar farklıysa yazılır; kasa değişimi ve kapanış beklemez.
+  - **Arama kataloğu** yalnız izleyici tamken korunur; kesik liste "kısmi sonuç" bilgisini taşır (`CatalogCut`).
+  - `mem_set_i32`, `buf_fill` ve `bufn_zero` kalktı; testler `tests/support/test_fill.hats` kullanır.
+  - Yapılmayanlar: OVERLAP bayrakları (hiçbir yüz kullanmıyor), kelime glif önbelleği, fark temelli geri alma, tembel sekme
+    yükleme, kirli sekmede damgayla çakışma denetimi, tmpfs'te `fsync`'i kaldırma, tuşları toplu yazma.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

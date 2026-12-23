@@ -2,9 +2,16 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-061'dir; yeni bulgular BUG-062'den devam eder.
+Son kullanılan kimlik BUG-063'tür; yeni bulgular BUG-064'ten devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
-Listede şu an madde yok.
+## BUG-063: katlanmış satırda başlayan düğümün yüksekliği düzenlemeden sonra 0 kalıyor
+
+- **Ne zaman:** düğüm katlanmış bir satırda başlayıp görünür bir satırda bitiyor ve düzenleme onun altındaysa.
+- **Neden:** `sync_one_node_hidden` (`find_line_owner_node.hats`) düğümün boyunu siliyor; `restamp` düzenlemeden önce biten düğümleri
+  atladığı için boy geri gelmiyor. Baştan kurulan yerleşim doğru boyu veriyor.
+- **Yeniden üretme:** `edit_wrap_contracts <not> 3 40` (tohum 4 de düşer); not, "sahip / tablo / iç içe liste / düz satır"
+  bloğunun üç kez yinelenmesidir. Çıktı: `part=node_geometry first=57 entry=115`.
+- **Durum:** `28fc6e7e`'de de var; düzeltilmedi.
