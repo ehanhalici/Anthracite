@@ -312,14 +312,12 @@ typedef struct { alignas(ANTH_CACHE_LINE) char *base; int64_t reserve; int enabl
 _Static_assert(sizeof(AnthArenaOpened) % ANTH_CACHE_LINE == 0, "what the arena opened with fills whole cache lines");
 extern AnthHeapRoot anth_root_heaps[ANTH_ARENA_HEAPS];
 extern AnthArenaOpened anth_root_arena;
-extern void *anth_root_arena_raw;
 extern AnthCommitLine anth_root_commit;
 extern AnthLargeRoot anth_root_large;
 extern AnthAbandonedRoot anth_root_abandoned;
 extern alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next;
 extern _Atomic int anth_root_heap_count;
 extern _Atomic uint64_t anth_root_libc_fallback;
-extern uint16_t anth_root_class_size[ANTH_NCLASS];
 extern _Thread_local int anth_tls_heap;                     /* heap + 1, 0 = none */
 extern _Thread_local int anth_tls_freed_slot;               /* see arena_freed_slot */
 void anth_arena_heap_abandon(void *value);
@@ -335,8 +333,8 @@ __attribute__((cold, noinline)) int anth_arena_first_heap(void);
   _Pragma("clang diagnostic pop") \
   AnthCommitLine anth_root_commit = {.lock = PTHREAD_MUTEX_INITIALIZER}; AnthLargeRoot anth_root_large = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
   AnthAbandonedRoot anth_root_abandoned = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
-  AnthArenaOpened anth_root_arena; void *anth_root_arena_raw; alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next; \
-  _Atomic int anth_root_heap_count; _Atomic uint64_t anth_root_libc_fallback; uint16_t anth_root_class_size[ANTH_NCLASS]; \
+  AnthArenaOpened anth_root_arena; alignas(ANTH_CACHE_LINE) _Atomic int64_t anth_root_arena_next; \
+  _Atomic int anth_root_heap_count; _Atomic uint64_t anth_root_libc_fallback; \
   _Thread_local int anth_tls_heap; _Thread_local int anth_tls_freed_slot;
 
 #define ANTH_SEG(s) ((AnthSegHeader *)(anth_root_arena.base + ((int64_t)(s) << ANTH_SEG_SHIFT)))
@@ -383,8 +381,6 @@ static inline void * anth_k_block_next(void *p) { return (*(void **)(p)); }
 static inline void anth_k_block_set_next(void *p, void *q) { ((void)(*(void **)(p) = (q))); }
 static inline long anth_k_ptr_off(void *p) { return ((long)((uintptr_t)(p) - (uintptr_t)anth_root_arena.base)); }
 static inline void * anth_k_off_ptr(long o) { return ((void *)(anth_root_arena.base + (o))); }
-static inline int anth_k_class_size(int c) { return ((int)anth_root_class_size[(c)]); }
-static inline void anth_k_set_class_size(int c, int v) { ((void)(anth_root_class_size[(c)] = (uint16_t)(v))); }
 static inline int anth_k_class_of(int i) { return ((int)anth_root_arena.class_of[(i)]); }
 static inline void anth_k_set_class_of(int i, int v) { ((void)(anth_root_arena.class_of[(i)] = (uint8_t)(v))); }
 static inline int anth_k_large_free(int b) { return (anth_root_large.free[(b)]); }
@@ -423,7 +419,6 @@ static inline long anth_k_phys_bytes(void) { return ((long)sysconf(_SC_PHYS_PAGE
 static inline void * anth_k_map_reserve(long n) { return mmap(NULL, (size_t)(n), PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); }
 static inline int anth_k_map_failed(void *p) { return ((p) == MAP_FAILED); }
 static inline void anth_k_unmap(void *p, long n) { ((void)munmap((p), (size_t)(n))); }
-#define anth_k_set_raw(p) ((void)(anth_root_arena_raw = (p)))
 static inline long anth_k_raw_off_aligned(void *p) { return ((long)((((uintptr_t)(p) + ((uintptr_t)1 << ANTH_SEG_SHIFT) - 1) & ~(((uintptr_t)1 << ANTH_SEG_SHIFT) - 1)) - (uintptr_t)(p))); }
 static inline void anth_k_set_base(void *p, long off) { ((void)(anth_root_arena.base = (char *)(p) + (off))); }
 static inline int anth_k_protect(long off, long n) { return mprotect(anth_root_arena.base + (off), (size_t)(n), PROT_READ | PROT_WRITE); }
@@ -439,6 +434,5 @@ static inline void anth_k_zero(void *p, long n) { ((void)memset((p), 0, (size_t)
 static inline void anth_k_copy(void *d, void *s, long n) { ((void)memcpy((d), (s), (size_t)(n))); }
 static inline long anth_k_size_lint(size_t n) { return ((long)(n)); }
 static inline size_t anth_k_lint_size(long n) { return ((size_t)(n)); }
-static inline long anth_k_size_max(void) { return ((long)PTRDIFF_MAX); }
 static inline void anth_k_arena_die(const char *msg) { (fprintf(stderr, "anthracite: arena invariant violated: %s\n", (msg)), abort()); }
 #endif /* ANTH_KERNEL_ARENA_IMPL */

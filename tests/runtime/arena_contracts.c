@@ -6,7 +6,8 @@
  * multi-thread stress (1..12 threads, ~10 M operations in total) where ~30%
  * of blocks are freed by another thread. Every block carries a canary that is
  * verified before free; at the end nothing may be live and no allocation may
- * have fallen back to libc.
+ * have fallen back to libc. A thread that allocates while it ends, after it left
+ * its heap to the next thread, must not touch that heap.
  *
  * --scaling (CTest label perf, exit 77 when it cannot measure): per-thread
  * hardware counters via perf_event_open (user mode) for 1..N threads pinned
@@ -224,6 +225,55 @@ static void layout(void) {
     CHECK(b - a >= (uintptr_t)anth_arena_heap_size() && (b / ANTH_CACHE_LINE) != ((a + (uintptr_t)anth_arena_heap_size() - 1) / ANTH_CACHE_LINE),
       "heaps %d and %d share no cache line", i, i + 1);
   }
+}
+
+/* ---- a thread that allocates after it left its heap ---- */
+/* late_key's destructor runs after the arena's own (glibc runs them in the order the keys were
+ * created), so its thread has already left its heap. A second thread adopts that heap and holds it
+ * while the ending thread allocates: those blocks must come from another heap, and freeing the second
+ * thread's block must be a remote free. */
+static pthread_key_t late_key;
+static pthread_barrier_t late_turn;
+static void *late_adopter(void *arg) {
+  *(void **)arg = anth_arena_malloc(64);
+  pthread_barrier_wait(&late_turn); /* the block is there */
+  pthread_barrier_wait(&late_turn); /* the ending thread is done with this heap */
+  return NULL;
+}
+static void late_destructor(void *value) {
+  void *theirs = NULL;
+  pthread_t adopter;
+  (void)value;
+  if (pthread_create(&adopter, NULL, late_adopter, &theirs) != 0) { CHECK(0, "the adopting thread starts"); return; }
+  pthread_barrier_wait(&late_turn);
+  void *own = anth_arena_malloc(64);
+  long long remote = anth_arena_stat(4);
+  CHECK(own != NULL && theirs != NULL && own != theirs, "both threads have a block");
+  anth_arena_free(theirs);
+  CHECK(anth_arena_stat(4) == remote + 1, "an ending thread writes to a heap it has left");
+  anth_arena_free(own);
+  pthread_barrier_wait(&late_turn);
+  pthread_join(adopter, NULL);
+}
+static void *late_main(void *arg) {
+  anth_arena_free(anth_arena_malloc(64));
+  pthread_setspecific(late_key, arg);
+  return NULL;
+}
+static void late_thread(void) {
+  pthread_t thread;
+  CHECK(pthread_create(&thread, NULL, late_main, &late_key) == 0, "the ending thread starts");
+  pthread_join(thread, NULL);
+}
+static void late_allocation(void) {
+  anth_arena_free(anth_arena_malloc(64)); /* the arena's key exists before late_key */
+  CHECK(pthread_key_create(&late_key, late_destructor) == 0 && pthread_barrier_init(&late_turn, NULL, 2) == 0, "key and barrier");
+  late_thread();
+  long long heaps = anth_arena_stat(3);
+  late_thread(); /* the heap taken late is left behind too: the second round needs no new one */
+  CHECK(anth_arena_stat(3) == heaps, "a heap taken by an ending thread is reused (%lld heaps, then %lld)", heaps, anth_arena_stat(3));
+  pthread_barrier_destroy(&late_turn);
+  pthread_key_delete(late_key);
 }
 
 /* ---- scaling with hardware counters ---- */
@@ -644,6 +694,7 @@ int main(int argc, char **argv) {
   CHECK(before.enabled, "arena enabled (ANTHRACITE_ARENA unset)");
   layout();
   single_thread();
+  late_allocation();
   int counts[] = {1, 2, 3, 4, 6, 8, 12};
   for (unsigned i = 0; i < sizeof(counts) / sizeof(counts[0]); ++i) stress(counts[i], 1500000 / counts[i] + 20000); /* ~10.5 M ops over 7 configurations */
   AnthArenaStats after = anth_arena_stats();

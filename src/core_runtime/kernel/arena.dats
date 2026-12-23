@@ -835,7 +835,10 @@ end
    that starts. LOCK_ABANDONED orders the two owners: all the first one wrote to the heap comes
    before it leaves the heap here, and the next one touches the heap only after it took it from here.
    The threads that free the heap's blocks meanwhile do not care who owns it: they put them on its
-   remote list under the heap's own lock, and both stay with the heap, so no block is lost. *)
+   remote list under the heap's own lock, and both stay with the heap, so no block is lost.
+   The thread's heap index goes first: a key destructor that runs later in this thread and allocates
+   gets a heap of its own (heap), left behind in the next round of destructors, and frees the blocks
+   of the heap it left as any other thread does. *)
 implement arena_heap_abandon(value) = let
     (* the key's value is heap + 1; 0 or less names none *)
     val link = k_key_value(value)
@@ -844,6 +847,7 @@ in
     if h < 0 then
         ()
     else let
+        val () = k_tls_set_heap(0)
         val (pf | ()) = k_abandoned_lock()
         val n = k_abandoned_count(pf | )
         val () =
