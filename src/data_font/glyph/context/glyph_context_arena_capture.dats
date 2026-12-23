@@ -16,20 +16,16 @@ fun capture{c,l:nat | l <= c; c <= 65535} .<l>. (
         val node = glyph_window_node(w, span, count - left)
         val entry = glyph_context_arena_append(arena, node, remaining)
     in
-        case+ entry.status of
-        | GlyphPassApplied() => let
-                val pushed = glyph_context_chain_push(arena, chain, entry.id)
-            in
-                case+ pushed.status of
-                | GlyphPassApplied() =>
-                    capture(left - 1, count, arena, w, span, pushed.chain, remaining)
-                | GlyphPassDomain() => @{status = pushed.status, chain = chain}
-                | GlyphPassReference() => @{status = pushed.status, chain = chain}
-                | GlyphPassCapacity() => @{status = pushed.status, chain = chain}
-            end
-        | GlyphPassDomain() => @{status = entry.status, chain = chain}
-        | GlyphPassReference() => @{status = entry.status, chain = chain}
-        | GlyphPassCapacity() => @{status = entry.status, chain = chain}
+        if not(glyph_pass_ready(entry.status)) then
+            @{status = entry.status, chain = chain}
+        else let
+            val pushed = glyph_context_chain_push(arena, chain, entry.id)
+        in
+            if glyph_pass_ready(pushed.status) then
+                capture(left - 1, count, arena, w, span, pushed.chain, remaining)
+            else
+                @{status = pushed.status, chain = chain}
+        end
     end
 
 implement glyph_context_arena_capture(arena, w, span, count, remaining) = let

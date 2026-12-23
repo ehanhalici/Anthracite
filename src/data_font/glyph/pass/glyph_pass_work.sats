@@ -4,6 +4,8 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 
+(* The pass goes on; any other status is why it stopped. *)
+fun glyph_pass_ready(status: GlyphPassStatus):<> bool
 fun glyph_pass_domain_check{gm:nat}(
     meta: &GlyphRunMeta,
     metadata: !GlyphMetadataOf(gm),

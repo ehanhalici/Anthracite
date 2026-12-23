@@ -46,7 +46,7 @@ fn push{i:nat | i < 65535}(
 ):<1> GlyphSubstitutionEvent = let
     val status = glyph_substitution_stack_reserve(stack, depth + 2)
 in
-    if not(glyph_substitution_ready(status)) then
+    if not(glyph_pass_ready(status)) then
         glyph_substitution_event_fault(status)
     else
         pushed(stack, frame, index, depth, lookup, node, generation)
@@ -81,7 +81,7 @@ in
         ) else let
             val target = glyph_context_arena_node(arena, frame.chain, lookup.position, remaining)
         in
-            if glyph_substitution_ready(target.status) then
+            if glyph_pass_ready(target.status) then
                 push(stack, frame, index, depth, lookup.lookup, target.node, generation)
             else
                 glyph_substitution_event_fault(target.status)
@@ -96,7 +96,7 @@ fn advance(
 ):<1> GlyphSubstitutionEvent = let
     val next = glyph_substitution_next(run, frame.next, remaining)
 in
-    if glyph_substitution_ready(next.status) then
+    if glyph_pass_ready(next.status) then
         glyph_substitution_event_done(depth, next.node, frame.matched)
     else
         glyph_substitution_event_fault(next.status)

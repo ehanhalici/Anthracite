@@ -46,8 +46,8 @@ fun walk{n,k,a:nat}{i,p:int} .<k>. (
                     remaining
                 )
             in
-                case+ r.status of
-                | GlyphPassApplied() => walk(
+                if glyph_pass_ready(r.status) then
+                    walk(
                         left - 1,
                         arena,
                         r.chain,
@@ -59,9 +59,8 @@ fun walk{n,k,a:nat}{i,p:int} .<k>. (
                         added,
                         remaining
                     )
-                | GlyphPassDomain() => @{status = r.status, chain = r.chain}
-                | GlyphPassReference() => @{status = r.status, chain = r.chain}
-                | GlyphPassCapacity() => @{status = r.status, chain = r.chain}
+                else
+                    @{status = r.status, chain = r.chain}
             end
         end
     end
@@ -72,8 +71,8 @@ in
     if counted.valid then let
         val read = glyph_context_arena_insertion_valid(s, meta, insertion, remaining)
     in
-        case+ read.status of
-        | GlyphPassApplied() => walk(
+        if glyph_pass_ready(read.status) then
+            walk(
                 counted.count,
                 arena,
                 chain,
@@ -85,9 +84,8 @@ in
                 read.added,
                 remaining
             )
-        | GlyphPassDomain() => @{status = GlyphPassDomain(), chain = chain}
-        | GlyphPassReference() => @{status = GlyphPassReference(), chain = chain}
-        | GlyphPassCapacity() => @{status = GlyphPassCapacity(), chain = chain}
+        else
+            @{status = read.status, chain = chain}
     end else
         @{status = GlyphPassReference(), chain = chain}
 end

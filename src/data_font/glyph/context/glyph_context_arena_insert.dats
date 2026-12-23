@@ -13,20 +13,16 @@ fun insert{n:nat} .<n>. (
     else let
         val entry = glyph_context_arena_append(arena, node, remaining)
     in
-        case+ entry.status of
-        | GlyphPassApplied() => let
-                val pushed = glyph_context_chain_push(arena, chain, entry.id)
-            in
-                case+ pushed.status of
-                | GlyphPassApplied() =>
-                    insert(left - 1, arena, glyph_context_succ(node), pushed.chain, remaining)
-                | GlyphPassDomain() => @{status = pushed.status, chain = chain}
-                | GlyphPassReference() => @{status = pushed.status, chain = chain}
-                | GlyphPassCapacity() => @{status = pushed.status, chain = chain}
-            end
-        | GlyphPassDomain() => @{status = entry.status, chain = chain}
-        | GlyphPassReference() => @{status = entry.status, chain = chain}
-        | GlyphPassCapacity() => @{status = entry.status, chain = chain}
+        if not(glyph_pass_ready(entry.status)) then
+            @{status = entry.status, chain = chain}
+        else let
+            val pushed = glyph_context_chain_push(arena, chain, entry.id)
+        in
+            if glyph_pass_ready(pushed.status) then
+                insert(left - 1, arena, glyph_context_succ(node), pushed.chain, remaining)
+            else
+                @{status = pushed.status, chain = chain}
+        end
     end
 
 implement glyph_context_arena_insert(arena, insertion, added, remaining) =

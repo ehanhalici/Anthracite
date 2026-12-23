@@ -14,12 +14,7 @@ fn substitutions{nb,m,k:nat | k <= m; m <= nb}(
 ):<1> NativeShapeRead = let
     val+ ~SubStageResult(run, status, applied, matches) =
         native_shape_substitute(b, md, sub, plan, run)
-    val ready =
-        case+ status of
-        | GlyphPassApplied() => true
-        | GlyphPassDomain() => false
-        | GlyphPassReference() => false
-        | GlyphPassCapacity() => false
+    val ready = glyph_pass_ready(status)
 in
     if ready then
         native_shape_positioned(b, info, md, pos, plan, run, scale)

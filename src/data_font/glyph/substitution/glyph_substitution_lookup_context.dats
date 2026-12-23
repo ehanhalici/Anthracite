@@ -144,15 +144,10 @@ in
             val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
             val () = ot_context_slot_dispose(loan)
         in
-            case+ result.status of
-            | GlyphPassDomain() => result
-            | GlyphPassReference() => result
-            | GlyphPassCapacity() => result
-            | GlyphPassApplied() =>
-                if result.matched then
-                    result
-                else
-                    tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
+            if result.matched orelse not(glyph_pass_ready(result.status)) then
+                result
+            else
+                tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
         end
     end
 end

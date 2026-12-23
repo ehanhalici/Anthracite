@@ -55,11 +55,10 @@ fn staged{nb:nat}{c,k:pos | 4 * k <= c}(
     val () = outputs(view.count, b, view, output, 0)
     val status = reserve(run, used + added)
 in
-    case+ status of
-    | GlyphPassApplied() => expand(run, node, output, view.count, next, used)
-    | GlyphPassDomain() => glyph_substitution_fault(status)
-    | GlyphPassReference() => glyph_substitution_fault(status)
-    | GlyphPassCapacity() => glyph_substitution_fault(status)
+    if glyph_pass_ready(status) then
+        expand(run, node, output, view.count, next, used)
+    else
+        glyph_substitution_fault(status)
 end
 
 (* The output buffer is grown once to the 4*k bytes of the sequence, so staged reads and writes it as an indexed table. *)

@@ -50,11 +50,10 @@ fn settled{p:int}(
     previous: int(p),
     chain: GlyphContextChain
 ):<> GlyphContextRebaseStep =
-    case+ r.status of
-    | GlyphPassApplied() => @{status = r.status, previous = previous, chain = r.chain}
-    | GlyphPassDomain() => @{status = r.status, previous = previous, chain = chain}
-    | GlyphPassReference() => @{status = r.status, previous = previous, chain = chain}
-    | GlyphPassCapacity() => @{status = r.status, previous = previous, chain = chain}
+    if glyph_pass_ready(r.status) then
+        @{status = r.status, previous = previous, chain = r.chain}
+    else
+        @{status = r.status, previous = previous, chain = chain}
 
 fn insert{a:nat}{i,j:int}(
     arena: &GlyphContextArena >> GlyphContextArena,
@@ -67,12 +66,10 @@ fn insert{a:nat}{i,j:int}(
 ):<1> GlyphContextRebaseStep = let
     val r = glyph_context_arena_insert(arena, insertion, added, remaining)
 in
-    case+ r.status of
-    | GlyphPassApplied() =>
+    if glyph_pass_ready(r.status) then
         settled(glyph_context_arena_splice(arena, chain, id, next, r.chain), r.chain.tail, chain)
-    | GlyphPassDomain() => @{status = r.status, previous = id, chain = chain}
-    | GlyphPassReference() => @{status = r.status, previous = id, chain = chain}
-    | GlyphPassCapacity() => @{status = r.status, previous = id, chain = chain}
+    else
+        @{status = r.status, previous = id, chain = chain}
 end
 
 implement glyph_context_arena_rebase_step(

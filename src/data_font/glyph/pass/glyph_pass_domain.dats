@@ -13,6 +13,13 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 
+implement glyph_pass_ready(status) =
+    case+ status of
+    | GlyphPassApplied() => true
+    | GlyphPassDomain() => false
+    | GlyphPassReference() => false
+    | GlyphPassCapacity() => false
+
 implement glyph_pass_domain_check(meta, metadata, glyphs, flags, set, count) = let
     val info = glyph_metadata_info_of(metadata)
 in
