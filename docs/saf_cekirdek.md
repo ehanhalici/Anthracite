@@ -1668,7 +1668,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Ret durumu taşıyan sonuç** hazır değildir: `GlyphPositionStatusOf(b)`; `PositionReady` ile ret kurulamaz.
   - **Sekiz arena durması kalır** (`arena_fault_die`): bozulmuş yığında sonuç dönmek, bozuk belleği nota yazmak olabilir. Süreç
     nedenini yazıp durur.
-  - **Kapasite dalı yoktur:** `word_at`, `font_text_cache`, `byte_or_zero` ve `rec_get` uzunluğa bakar.
+  - **Kapasite dalı yoktur:** `word_at`, `font_text_cache`, `byte_or_zero` ve `record_at` uzunluğa bakar.
   - **Sarma işi** ham sözcük tablosu değil, 32 satırlık tipli `WrapLine` dizisidir; işçi satırlarının yerini aynı diziye yazar.
     Satır, konum ve ölçü tipte olduğu için eski ret kolları (`negative_line`, `beyond_lines`, `beyond_text`) yazılamaz.
   - **Tablo satırları** ham dört sözcük olarak dolaşmaz: `meta_at` satırı kanıtlar, her okuyucu kendi sözcüğünü ayrıştırır.
@@ -1683,6 +1683,21 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Yığını büyüten dört özyineleme** kalır: her birinin derinliği tipte sabit bir sayının altındadır (12, 8, 6, 13).
   - **Lint netleşmesi:** bir sorunun yanıtını yalnız tipteki indekse çeviren `case`, değeri boş kuruculara çeviren
     `if` ve hiçbir çağrının sağlayamayacağı koşullu bildirim (`arith_unproven_*`) artık sayılmaz.
+  - **Çekirdek basmaz, bildirir:** yazı tipi, OpenType, belge ve ayrıştırıcı bulduğu bozuk değeri veri olarak bırakır
+    (`FontReport`, `TableFault`, `WorkReport`), yaptığı işi `WorkTally`'de sayar. Yalnız `core_runtime/work_publish.dats` basar ve
+    başarım sayacına yazar. Satır metinleri aynıdır; bir kısmı artık olay anında değil, kabuk yayımlarken çıkar.
+  - **Belgenin işi doğrusaldır:** `doc_free`, `tabs_free` ve `cache_free` kalan işi `PendingWork` olarak geri verir; onu
+    yayımlamayan ya da ileri vermeyen çağıran derlenmez. Düzen, belgenin işini çizdiği Font'a taşır.
+  - **"Eşleşme yok" ile "tablo görüntünün dışında" ayrı yanıttır:** ayrıştırılmış bir bağlam, dizi, bağ ya da cihaz tablosunun
+    sözcüğü görüntüde yoksa koşu nedeniyle reddedilir; eskiden eşleşme yok sayılıp sürdürülürdü. Sağlam yazı tipinde bu yol
+    çalışmaz. Durumdan `TableFault`'a çeviri tipin tam kapsamasıyla güvencededir; bozuk yazı tipini baştan sona geçiren test yoktur.
+  - **Tablonun uzunluğu ayrıştırılmış kayıttadır:** bağlam kümeleri, bağ kuralları, dizi glifleri, pencerenin girdi sayısı ve
+    bağlam zincirinin uzunluğu tiptedir; sorgu yeniden sınamaz.
+  - **Yalnız silen Multiple araması** alt tablosuz tutulur; sayısı yüzün önbelleği kurulurken bir kez bildirilir.
+  - **Satır ve düzen tabloları** ham bayt değil tipli dizidir (`LineTableOf`, `Layout`): okunan satır başı ve kayıt sınanmaz.
+    Düzenlemeyle kayan satır başı kaydığı yerde bir kez sınanır (`line_moved`); yeri aşan düzen bir kez bildirilir.
+  - **Kırık skaler pencere** sıfıra kırpılmaz, reddedilir (`AnalysisOffsets`, `reason=plan_paragraph`). Atlas yüklemesi
+    `GL_UNPACK_ROW_LENGTH`'i kendisi kurup geri alır (`rend_tex_sub_bufn`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
