@@ -23,6 +23,8 @@ implement work_publish(t) = let
     val () = performance_note_total(PERF_SHAPE_CALLS, t.shape_calls)
     val () = performance_note_total(PERF_LAYOUT_BUILDS, t.layout_builds)
     val () = performance_note_total(PERF_LAYOUT_UPDATES, t.layout_updates)
+    val () = performance_note_total(PERF_WIDTH_QUERIES, t.width_queries)
+    val () = performance_note_total(PERF_FONT_ATLAS_UPLOADS, t.atlas_uploads)
 in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end

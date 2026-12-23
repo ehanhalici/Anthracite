@@ -9,12 +9,10 @@ macdef FONT_OPEN_BUFFER_INITIAL_BYTES = 8192
 
 staload "mem.sats"
 #include "mem_array.hats"
-staload "core_runtime/performance.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"

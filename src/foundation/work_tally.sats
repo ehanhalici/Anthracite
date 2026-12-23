@@ -17,6 +17,9 @@ datatype WorkCount =
     (* a full document layout; a document layout updated in place *)
     | CountLayoutBuilds
     | CountLayoutUpdates
+    (* the width of a text asked for; a write to the glyph atlas texture *)
+    | CountWidthQueries
+    | CountAtlasUploads
 
 typedef WorkTally = @{
     wrap_builds = uint,
@@ -29,7 +32,9 @@ typedef WorkTally = @{
     shape_heap_allocs = uint,
     shape_calls = uint,
     layout_builds = uint,
-    layout_updates = uint
+    layout_updates = uint,
+    width_queries = uint,
+    atlas_uploads = uint
 }
 
 fun work_tally_zero():<> WorkTally

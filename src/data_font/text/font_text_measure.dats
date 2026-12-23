@@ -1,7 +1,7 @@
 #include "data_font/private/font_text_internal.hats"
 #include "data_font/text/font_text_pixels.hats"
 #include "foundation/arith_strict.hats"
-staload "core_runtime/performance.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_font/resources/face_id.sats"
 
@@ -119,7 +119,7 @@ fn raw_width{n:nat}(
 
 implement font_text_width_raw(f, p, length) = let
     var state = font_text_take(f)
-    val () = performance_note(PERF_WIDTH_QUERIES, 1)
+    val () = font_count(f, CountWidthQueries())
     val result = raw_width(f, state, p, length)
     val () = font_text_put(f, state)
 in
@@ -147,7 +147,7 @@ fn session_width(
 
 implement font_text_width(f, b, length) = let
     var state = font_text_take(f)
-    val () = performance_note(PERF_WIDTH_QUERIES, 1)
+    val () = font_count(f, CountWidthQueries())
     val result = session_width(f, state, b, length)
     val () = font_text_put(f, state)
 in
