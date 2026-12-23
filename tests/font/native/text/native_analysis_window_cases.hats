@@ -188,6 +188,47 @@ in
     errors
 end
 
+(* A parent whose third scalar claims the source start of the first: a window that starts at the second
+   refuses it (AnalysisOffsets) instead of placing it. *)
+fun window_offsets_case(assets: !NativeTextAssets): int = let
+    val source = bytes("abc")
+    val errors =
+        case+ native_text_analyze(assets, source, 3, AutoLtr()) of
+        | ~NativeAnalysisRejected(e) => 1
+        | ~NativeAnalysisAccepted(parent) => let
+                val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) =
+                    parent
+                val whole = scalar_count(text) = 3
+                val () =
+                    if whole then
+                        scalar_put_at(text, 2, 99, 0, 3)
+                    else
+                        ()
+                val refused =
+                    case+ native_text_analysis_window(parent, 1, 3) of
+                    | ~NativeAnalysisRejected(e) => (
+                            case+ e.reason of
+                            | AnalysisOffsets() => true
+                            | AnalysisSpan() => false
+                            | AnalysisNormalization() => false
+                            | AnalysisScriptCapacity() => false
+                            | AnalysisBidi() => false
+                            | AnalysisBreaks() => false
+                        )
+                    | ~NativeAnalysisAccepted(window) => let
+                            val () = native_text_analysis_dispose(window)
+                        in
+                            false
+                        end
+                val () = native_text_analysis_dispose(parent)
+            in
+                if whole andalso refused then 0 else 1
+            end
+    val () = buf_free(source)
+in
+    errors
+end
+
 fun window_reject_text(
     assets: !NativeTextAssets,
     text: string,
@@ -223,3 +264,4 @@ fun native_analysis_window_cases(assets: !NativeTextAssets): int =
         + window_accept(assets, "", 0, 0, 0, 0)
         + window_reject_text(assets, "a\nb", 0, 3)
         + window_invalid_cases(assets)
+        + window_offsets_case(assets)

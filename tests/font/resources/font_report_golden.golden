@@ -1,0 +1,39 @@
+section lines
+event=font_outline_cff status=rejected reason=operation_budget fallback=empty_glyph
+event=font_outline_cff status=rejected reason=operand fallback=empty_glyph
+event=font_outline_cff status=rejected reason=operator fallback=empty_glyph
+event=font_outline_cff status=rejected reason=font_matrix fallback=empty_glyph
+event=font_outline_simple status=rejected reason=too_many_contours fallback=empty_glyph
+event=font_outline_simple status=rejected reason=truncated_end_points fallback=empty_glyph
+event=font_outline_simple status=rejected reason=truncated_instruction_length fallback=empty_glyph
+event=font_outline_simple status=rejected reason=truncated_instructions fallback=empty_glyph
+event=font_outline_simple status=rejected reason=too_many_points fallback=empty_glyph
+event=font_outline_simple status=rejected reason=point_table_full fallback=empty_glyph
+event=font_outline_simple status=rejected reason=truncated_coordinates fallback=empty_glyph
+event=font_outline_compound status=rejected reason=component_depth fallback=empty_glyph
+event=font_outline_compound status=rejected reason=glyph_header_truncated fallback=empty_glyph
+event=font_outline_compound status=rejected reason=invalid_component fallback=remaining_components_dropped
+event=font_file_read status=rejected reason=image_length_mismatch fallback=zero
+event=font_document_metrics status=rejected reason=negative_face_metric value=-200
+event=font_source_next status=rejected reason=counter_wrapped
+event=font_registry_next status=rejected reason=negative_counter
+event=embedded_font_count status=rejected reason=negative_count
+event=embedded_font_read status=rejected reason=negative_size
+event=native_span_raster reason_code=3
+event=native_text_dispatch reason=layout detail=9
+event=native_text_dispatch reason=inactive
+event=font_text status=failed reason=no_native_session
+event=font_text status=failed reason=invalid_source
+event=metric_miss length=12 bucket=34
+section text
+widths=0 whole=5
+event=native_text_dispatch reason=inactive
+event=font_text status=failed reason=no_native_session
+event=font_text status=failed reason=invalid_source
+event=native_span_raster reason_code=3
+event=native_text_dispatch reason=layout detail=6
+event=native_text_dispatch reason=layout detail=7
+section metrics
+found=false
+found=false
+event=metric_miss length=1 bucket=66
