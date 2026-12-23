@@ -115,6 +115,9 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportParseStartOutside(from, text) => ()
     | ~ReportLinesOutsideCapacity() => ()
     | ~ReportLayoutBeyond(_) => ()
+    | ~ReportLayoutValue(_, _, _) => ()
+    | ~ReportLayoutBeyondInt(_, _) => ()
+    | ~ReportLayoutDirtyPastEnd(_, _) => ()
     | ~ReportStoredValue(reason, field, v) => ()
 
 fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)):<> void =

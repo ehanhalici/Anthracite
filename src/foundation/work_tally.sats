@@ -96,6 +96,12 @@ datavtype WorkReport =
     (* a value a document read back or was handed that is none of its field (reason, field, value) *)
     (* a line or node past the records a layout table holds: field *)
     | ReportLayoutBeyond of (string)
+    (* a layout value past the bound of its place (event, reason, value); a document height past an int
+       (what the layout was made by, the height); changed rows past the last line (the first, the
+       line count) *)
+    | ReportLayoutValue of (string, string, llint)
+    | ReportLayoutBeyondInt of (string, llint)
+    | ReportLayoutDirtyPastEnd of (Nat, Nat)
     | ReportStoredValue of (string, string, [v:int | v >= ~SZ_MAX] int(v))
 
 datavtype WorkReportList(int) =
