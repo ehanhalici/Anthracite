@@ -78,6 +78,8 @@ fn report_print(x: WorkReport):<1> void =
         println!("event=parse status=failed reason=text_range from=", from, " text=", text)
     | ~ReportLinesOutsideCapacity() =>
         println!("event=lines_length status=failed reason=outside_capacity")
+    | ~ReportLayoutBeyond(field) =>
+        println!("event=layout_put status=rejected reason=beyond_buffer field=", field)
     | ~ReportStoredValue(reason, field, v) => println!(
             "event=stored_value status=rejected reason=",
             reason,

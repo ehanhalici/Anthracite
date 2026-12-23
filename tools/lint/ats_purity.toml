@@ -222,7 +222,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # (no #else): the debug-only phase probe, dropped by patsopt when the flag is off (user decision
 # 2026-12-21; ats_purity.py PROBE_BLOCK).
 [pure_effect_calls]
-"src/data_ast/layout" = 10
+"src/data_ast/layout" = 7
 "src/data_font/glyph/context" = 3
 "src/data_font/native/shape" = 1
 "src/data_font/opentype/context" = 5

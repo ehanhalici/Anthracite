@@ -94,6 +94,8 @@ datavtype WorkReport =
     (* an edit that would leave more lines than a line table holds *)
     | ReportLinesOutsideCapacity of ()
     (* a value a document read back or was handed that is none of its field (reason, field, value) *)
+    (* a line or node past the records a layout table holds: field *)
+    | ReportLayoutBeyond of (string)
     | ReportStoredValue of (string, string, [v:int | v >= ~SZ_MAX] int(v))
 
 datavtype WorkReportList(int) =

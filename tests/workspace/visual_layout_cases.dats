@@ -646,6 +646,7 @@ fun refusal_is(report: WorkReport, reason: string, line: int): bool =
     | ~ReportParseTextRange() => false
     | ~ReportParseStartOutside(_, _) => false
     | ~ReportLinesOutsideCapacity() => false
+    | ~ReportLayoutBeyond(_) => false
     | ~ReportStoredValue(_, _, _) => false
 
 fun no_reports(reports: WorkReports): bool =

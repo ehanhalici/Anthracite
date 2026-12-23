@@ -7,6 +7,7 @@ set(expected
   "event=parse status=failed reason=text_range\n"
   "event=parse status=failed reason=text_range from=9 text=4\n"
   "event=lines_length status=failed reason=outside_capacity\n"
+  "event=layout_put status=rejected reason=beyond_buffer field=line_index\n"
   "event=stored_value status=rejected reason=negative field=line_start value=-3\n")
 string(CONCAT expected ${expected})
 string(FIND "${output}" "${expected}" at)
