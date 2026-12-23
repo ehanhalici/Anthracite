@@ -99,7 +99,7 @@ fun delete_row_from{n,i:nat | i <= n; n <= TREE_ROWS_MAX} .<n-i>. (
         ~1
     else let
         var path = buf_make(256)
-        val () = row_path(s.tree, s.tmeta, i, path)
+        val () = tree_path_of(s.tree, s.tmeta, i, path)
         val same = cstr_same(buffer_c_string(path), buffer_c_string(want))
         val () = buf_free(path)
     in

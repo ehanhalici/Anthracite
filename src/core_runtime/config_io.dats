@@ -149,7 +149,8 @@ in
         in
             buf_free(j)
         end
-    | ~None_vt() => ()
+    | ~None_vt() =>
+        println!("event=vault_config_save status=rejected reason=broken_vault_table path=", path)
 end
 
 implement config_set_active_vault(pf | vault) = let

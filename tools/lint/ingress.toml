@@ -20,7 +20,7 @@
 "src/data_font/text" = 1
 "src/data_font/text/span" = 1
 "src/ui_workspace/commands" = 1
-"src/ui_workspace/common" = 2
+"src/ui_workspace/common" = 1
 "src/ui_workspace/render" = 1
 "src/ui_workspace/visual" = 4
 "src/ui_workspace/widgets" = 1
@@ -30,4 +30,3 @@
 # log line or the fixture call moves to the shell. Regenerate with
 #   python3 tools/lint/ats_modules.py --freeze-shell-faces
 [shell_face_importers]
-"src/ui_workspace/common/ui_common.dats" = ["src/os/diag.sats"]

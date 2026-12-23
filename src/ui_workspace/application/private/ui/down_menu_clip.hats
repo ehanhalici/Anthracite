@@ -105,7 +105,7 @@ fun tree_open_file(
     mods: Mods
 ): Tabs = let
     var cur = buf_make(TREE_OPEN_FILE_CUR_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, row, cur)
+    val () = tree_path_of(s.tree, s.tmeta, row, cur)
 in
     if mods.ctrl then
         tree_open_new_tab(pf | s, ts, cur)

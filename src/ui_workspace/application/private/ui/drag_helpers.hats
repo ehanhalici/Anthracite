@@ -478,7 +478,7 @@ in
     if row >= 0 andalso row < s.tn then let
         var pbuf = buf_make(128);
         var nbuf = buf_make(64)
-        val () = row_path(s.tree, s.tmeta, row, pbuf)
+        val () = tree_path_of(s.tree, s.tmeta, row, pbuf)
         val () = draw_file_drag_name(s, row, pbuf, nbuf)
         val () = draw_file_drag_buf(f, r, w, s.hoverx, s.hovery, nbuf)
         val () = buf_free(pbuf)

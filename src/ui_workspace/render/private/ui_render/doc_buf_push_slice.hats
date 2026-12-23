@@ -89,8 +89,7 @@ end
    is never there, so the link shows as one to a missing file. *)
 fn rejected_link_path(vault: !Buf, shown: &Buf >> Buf):<1> void = let
     val () = buffer_clear(shown)
-    val length = buf_len(vault)
-    val () = buffer_append_range_of(shown, vault, 0, length)
+    val () = buffer_append_all(shown, vault)
 in
     buffer_append_string(shown, "/.rejected-link.md")
 end

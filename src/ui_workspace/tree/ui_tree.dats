@@ -319,6 +319,16 @@ in
     not(cstr_same(ts, ".") orelse cstr_same(ts, "..") orelse rn_has_slash(trimmed, tlen))
 end
 
+(* The name given back, or released when it is no usable file name. *)
+fn rn_usable(trimmed: Buf):<1> Option_vt(Buf) =
+    if rn_valid(trimmed) then
+        Some_vt(trimmed)
+    else let
+        val () = buf_free(trimmed)
+    in
+        None_vt()
+    end
+
 (* The name trimmed of blanks, when it is a usable file name. *)
 fn rn_trimmed(name: !Buf):<1> Option_vt(Buf) = let
     val n = buf_len(name)
@@ -329,15 +339,14 @@ in
         None_vt()
     else let
         var trimmed = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
-        val () = buffer_append_range_of(trimmed, name, st, en)
     in
-        if rn_valid(trimmed) then
-            Some_vt(trimmed)
-        else let
-            val () = buf_free(trimmed)
-        in
-            None_vt()
-        end
+        case+ buffer_append_sized(trimmed, name, st, en - st) of
+        | RangeCopied() => rn_usable(trimmed)
+        | RangeOutside() => let
+                val () = buf_free(trimmed)
+            in
+                None_vt()
+            end
     end
 end
 
@@ -380,12 +389,13 @@ fn split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf)
     ): [k:int | ~1 <= k] int(k)
     val () = buffer_clear(stem)
     val () = buffer_clear(ext)
+    val () = buffer_append_all(stem, name)
 in
     if dot > 0 then (
-        buffer_append_range_of(stem, name, 0, dot);
-        buffer_append_range_of(ext, name, dot, n)
+        buf_truncate(stem, dot);
+        buffer_append_rest(ext, name, dot)
     ) else
-        buffer_append_range_of(stem, name, 0, n)
+        ()
 end
 
 fn make_dup_candidate(

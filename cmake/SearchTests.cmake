@@ -14,6 +14,13 @@ target_link_libraries(literal_search_contracts PRIVATE anthracite_host native_te
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_dependencies(literal_search_contracts search_case_data)
 add_test(NAME literal_search_contracts COMMAND literal_search_contracts "${search_case_data}")
+# A range kept apart from its text: held ones are copied, any other takes nothing and is told, by
+# the append itself and by every reader of a stored range (row and hit paths, the search job).
+anthracite_contract_test(stored_range_contracts tests/workspace/stored_range_contracts.dats)
+target_link_libraries(stored_range_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_dependencies(stored_range_contracts search_case_data)
+add_test(NAME stored_range_contracts COMMAND stored_range_contracts "${search_case_data}")
 add_test(NAME search_case_map_compiler_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/search/test_compile_case_map.py")
 foreach(test search_geometry_contracts search_results_contracts)
   anthracite_contract_test(${test} "tests/search/${test}.dats")

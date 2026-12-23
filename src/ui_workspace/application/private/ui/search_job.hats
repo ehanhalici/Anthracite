@@ -140,15 +140,8 @@ fun append_search_file{n:nat}(
     rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ ix_file_ix(files, file) of
-    | ~Some_vt(i) => let
-            val at = ix_file_row(files, i)
-            var path = buffer_make_spare(at.path_length, 1, 1)
-            val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
-            val result =
-                app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
-        in
-            result
-        end
+    | ~Some_vt(i) =>
+        search_catalog_file(pf | files, paths, tabs, pattern, i, hits, meta, jumps, rows)
     | ~None_vt() => @{matches = 0, cut = SearchCutShort()}
 
 fun search_with_pattern{b:bool}(

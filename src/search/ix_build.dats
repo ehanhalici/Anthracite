@@ -303,7 +303,7 @@ fn register_in{n:nat}(
         val plen = buf_len(path)
     in
         if ix_files_room(ixf) then let
-            val () = buffer_append_range_of(ixp, path, 0, plen)
+            val () = buffer_append_all(ixp, path)
             val fid = ix_file_add(ixf, poff, plen, sz)
             val () = table_reserve(table, ixf, ixp)
             val () = table_put_path(table, path, fid)
@@ -569,4 +569,10 @@ implement ix_walk_stamped(w, a, ixf, ixp, cover) = let
     val+ ~IxStampWalkOf(dl, path, xs, fs, table) = w
 in
     advance(IxFramesCons(dl, path, xs, a, fs), table, ixf, ixp, cover)
+end
+
+implement ix_file_path(files, paths, i, path) = let
+    val at = ix_file_row(files, i)
+in
+    buffer_append_sized(path, paths, at.path_offset, at.path_length)
 end

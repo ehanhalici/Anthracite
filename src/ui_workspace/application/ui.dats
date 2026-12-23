@@ -116,6 +116,7 @@ staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "ui_workspace/application/private/ui/stored_text.hats"
 #include "ui_workspace/application/private/ui/tab_effects.hats"
 #include "ui_workspace/application/private/ui/iand.hats"
 #include "ui_workspace/application/private/ui/init_vault_tabs.hats"

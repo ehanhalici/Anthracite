@@ -262,6 +262,22 @@ implement app_search_parallel_step(
 
 (* ---- The whole search, waiting for the workers (was ui_search refresh_search) ---- *)
 
+(* Catalog record i searched; one without a path in the catalog's text is a file that was not
+   searched, which is told. *)
+implement search_catalog_file(pf | files, paths, tabs, pattern, i, hits, meta, jumps, rows) = let
+    val at = ix_file_row(files, i)
+    var path = buffer_make_spare(at.path_length, 1, 1)
+in
+    case+ ix_file_path(files, paths, i, path) of
+    | RangeCopied() => app_search_append_file(pf | path, tabs, pattern, i, hits, meta, jumps, rows)
+    | RangeOutside() => let
+            val () = buf_free(path)
+            val () = println!("event=search_file status=rejected reason=broken_path file=", i)
+        in
+            @{matches = 0, cut = SearchCutShort()}
+        end
+end
+
 fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     pf: !Ingress | left: int(k),
     files: !IxFilesOf(n),
@@ -279,10 +295,8 @@ fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     else if rows >= SEARCH_RESULT_LIMIT then
         ()
     else let
-        val at = ix_file_row(files, file)
-        var path = buffer_make_spare(at.path_length, 1, 1)
-        val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
-        val result = app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
+        val result =
+            search_catalog_file(pf | files, paths, tabs, pattern, file, hits, meta, jumps, rows)
     in
         refresh_files(pf | left - 1, files, paths, pattern, tabs, file + 1, hits, meta, jumps, rows)
     end

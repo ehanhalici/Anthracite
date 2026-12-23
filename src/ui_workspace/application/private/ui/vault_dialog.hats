@@ -69,9 +69,9 @@ fun vault_row_fill(s: &App_record, vi: Nat, name: &Buf >> _, path: &Buf >> _): v
 in
     case+ path_meta_row(s.vmeta, vi) of
     | ~Some_vt(row) => let
-            val () = buffer_append_sized(path, s.vpaths, row.path_off, row.path_len)
+            val () = append_stored(path, s.vpaths, row.path_off, row.path_len, "vault_path")
         in
-            buffer_append_sized(name, s.vnames, row.name_off, row.name_len)
+            append_stored(name, s.vnames, row.name_off, row.name_len, "vault_name")
         end
     | ~None_vt() => ()
 end
@@ -105,7 +105,7 @@ fun vault_path_lines_loop{n,a:nat | a + n <= 3}{p,o:nat | p <= SZ_MAX} .<n>. (
         acc
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
-        val () = buffer_append_range_of(tmp, path, off, plen)
+        val () = buffer_append_rest(tmp, path, off)
         val tn = buf_len(tmp)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val () = buf_free(tmp)
@@ -385,7 +385,7 @@ fun draw_vault_path_lines
         ()
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
-        val () = buffer_append_range_of(tmp, path, off, plen)
+        val () = buffer_append_rest(tmp, path, off)
         val tn = buf_len(tmp)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val next = vault_path_next(plen, off, fit)

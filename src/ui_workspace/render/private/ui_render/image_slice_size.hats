@@ -566,8 +566,7 @@ in
                     | MemoUnknown() => false
                     | MemoYes() => let
                             val () = buffer_clear(shown)
-                            val length = buf_len(full)
-                            val () = buffer_append_range_of(shown, full, 0, length)
+                            val () = buffer_append_all(shown, full)
                         in
                             true
                         end

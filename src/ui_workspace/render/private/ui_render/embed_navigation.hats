@@ -507,7 +507,7 @@ fn embed_link_finish(
     val length = buf_len(relative)
 in
     if external then let
-        val () = buffer_append_range_of(path, relative, 0, length)
+        val () = buffer_append_all(path, relative)
     in
         EmbedNavigationExternal()
     end else if length = 0 then let

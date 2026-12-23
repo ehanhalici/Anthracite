@@ -278,7 +278,7 @@ fun pane_rel_file(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
             andalso buf_byte_is(path, vlen, CHAR_SLASH)
             andalso buf_range_eq(path, 0, vault, 0, vlen)
         then
-            buffer_append_range_of(dst, path, arith_add(vlen, 1), plen)
+            buffer_append_rest(dst, path, arith_add(vlen, 1))
         else if plen > 0 then
             buffer_append_all(dst, path)
         else
@@ -324,7 +324,7 @@ in
         0
     else let
         var seg = buf_make(max(4, slen))
-        val () = buffer_append_range_of(seg, rel, i, sl)
+        val () = text_slice(rel, i, sl, seg)
         val w = font_width_buf(f, r, seg, slen)
         val () = buf_free(seg)
     in
@@ -558,13 +558,6 @@ fun doc_content_top_y{t:nat | t <= PX_SUM_MAX}(
     rows: TitleRows
 ): WindowH = docpx_height(llint_of_int(doc_top) + doc_title_extent(doc_lh, rows))
 
-(* Copies title bytes [st, en) into tmp. *)
-fun doc_title_slice{s,e:nat | s <= e}(t: !Buf, st: int(s), en: int(e), tmp: &Buf >> _): void = let
-    val () = buf_clear(tmp)
-in
-    buffer_append_range_of(tmp, t, st, en)
-end
-
 fun doc_title_fits{s,e:nat | s <= e}(
     f: !Font,
     r: !Rend,
@@ -574,7 +567,7 @@ fun doc_title_fits{s,e:nat | s <= e}(
     max_w: PxNat,
     tmp: &Buf >> _
 ): bool = let
-    val () = doc_title_slice(t, st, en, tmp)
+    val () = text_slice(t, st, en, tmp)
     val len = buf_len(tmp)
 in
     font_width_scaled_buf(f, r, tmp, len, UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN) <= max_w
@@ -743,7 +736,7 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
         ()
     else let
         val en = doc_title_row_end(f, r, t, st, n, max_w, tmp)
-        val () = doc_title_slice(t, st, en, tmp)
+        val () = text_slice(t, st, en, tmp)
         val len = buf_len(tmp)
         (* why: font_draw_scaled_buf answers the drawn width; the row was measured to fit before it was drawn *)
         val () = seen_int(font_draw_scaled_buf(
@@ -895,7 +888,7 @@ fun open_dirs_add_chain_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         var full = buf_make(256)
         val () = buffer_append_all(full, vault)
         val () = push_slash_if_needed(full, vault)
-        val () = buffer_append_range_of(full, rel, 0, sl)
+        val () = append_stored(full, rel, 0, sl, "open_dir")
         val () = open_dirs_add_line(open_dirs, full)
         val () = buf_free(full)
     in
@@ -985,15 +978,9 @@ end
 
 (* The open page: its parent directories are opened and its own row flashes. *)
 fun app_reveal_file_in_tree(pf: !Ingress | s: &App_record >> _, rel_file: !Buf): void = let
-    val n = buf_len(rel_file)
-    val sl = buf_rfind_byte(rel_file, 0, n, CHAR_SLASH)
     var dirs: Buf = buf_make(256)
-    (* a file in the vault root has no slash (sl = ~1) and so no parent directories *)
-    val () =
-        if sl > 0 then
-            buffer_append_range_of(dirs, rel_file, 0, sl)
-        else
-            ()
+    (* a file in the vault root has no slash and so no parent directories: dirs stays empty *)
+    val () = dirname_of(rel_file, dirs)
     val () = app_reveal_in_tree(pf | s, dirs, rel_file)
 in
     buf_free(dirs)
@@ -1161,7 +1148,7 @@ fun reveal_seg_if{e:nat}(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end:
 in
     if hit_end > lead then let
         var seg = buf_make(256)
-        val () = buffer_append_range_of(seg, rel, lead, hit_end)
+        val () = text_slice(rel, lead, hit_end, seg)
         val () = app_reveal_rel_in_tree(pf | s, seg)
     in
         buf_free(seg)

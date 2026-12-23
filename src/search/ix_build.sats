@@ -3,6 +3,7 @@
 staload "mem.sats"
 staload "search/ix_store.sats"
 staload "effect/need.sats"
+staload "ui_workspace/common/ui_common.sats"
 
 (* The vault walk of the search catalog reads nothing itself: depth first, each directory is
    one NeedDir, then one batch of NeedStamp for its notes (the .md files) among the entries the walk
@@ -67,3 +68,12 @@ fun ix_walk_stamped{k:nat}(
 ):<1> IxWalkStep
 fun ix_walk_free(w: IxWalk):<1> void
 fun ix_stamp_walk_free{k:nat}(w: IxStampWalk(k)):<1> void
+
+(* The path of catalog record i after the bytes of path; RangeOutside when the record's range is no
+   range of the paths. *)
+fun ix_file_path{n:nat}{i:nat | i < n}(
+    files: !IxFilesOf(n),
+    paths: !Buf,
+    i: int(i),
+    path: &Buf >> Buf
+):<1> RangeCopy

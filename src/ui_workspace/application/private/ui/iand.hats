@@ -577,10 +577,10 @@ fun collect_open_dirs_m{k,rem:nat | rem <= k} .<rem>. (
         val () =
             if is_dir andalso is_open then (
                 case+ tree_meta_row(meta, i) of
-                | ~Some_vt(row) =>
-                    (
-                        buffer_append_sized(open_dirs, tree, row.text_off, row.text_len);
-                        buf_push(open_dirs, CHAR_LF)
+                | ~Some_vt(row) => (
+                        case+ buffer_append_sized(open_dirs, tree, row.text_off, row.text_len) of
+                        | RangeCopied() => buf_push(open_dirs, CHAR_LF)
+                        | RangeOutside() => stored_range_told("open_dir")
                     )
                 | ~None_vt() => ()
             ) else

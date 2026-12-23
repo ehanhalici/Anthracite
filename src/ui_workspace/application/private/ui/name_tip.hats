@@ -239,7 +239,7 @@ fun name_tip_line_end{s,n:nat | s < n; n <= SZ_MAX}(
     seg: &Buf >> _
 ): [e:int | s < e; e <= n] int(e) = let
     val () = buffer_clear(seg)
-    val () = buffer_append_range_of(seg, text, st, n)
+    val () = buffer_append_rest(seg, text, st)
     val len = buf_len(seg)
     val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), len, max_w)
 in

@@ -157,7 +157,7 @@ fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: Nat): natLte
         0
     else let
         var tmp = buf_make(CHECK_ROW_OPEN_TMP_INITIAL_BYTES)
-        val () = row_path(tree, meta, i, tmp)
+        val () = tree_path_of(tree, meta, i, tmp)
         val is_open = is_in_lines(open_dirs, tmp)
         val () = buf_free(tmp)
     in

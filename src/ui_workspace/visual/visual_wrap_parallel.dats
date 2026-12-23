@@ -135,12 +135,16 @@ fn shape_record{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_M
 ):<1> WrapParagraphList(i + 1) = let
     val length = record_get(records, i, WRAP_JOB_LENGTH)
     val () = buf_clear(scratch)
-    val () = buffer_append_sized(scratch, text, record_get(records, i, WRAP_JOB_TEXT), length)
+    val held = buffer_append_sized(scratch, text, record_get(records, i, WRAP_JOB_TEXT), length)
     val first = row_total(rows)
     var complete: bool = true
-    val paragraph = record_segment(f, records, i, scratch, rows, complete)
+    val paragraph = (
+        case+ held of
+        | RangeCopied() => record_segment(f, records, i, scratch, rows, complete)
+        | RangeOutside() => refused(complete)
+    ): Option_vt(VisualParagraph)
     val total = row_total(rows)
-    (* ~1: the line's row table filled up, there is no result for it *)
+    (* ~1: the line's row table filled up or its record is broken, there is no result for it *)
     val count: LineRowCount = if complete then total - first else ~1
     val () = info_fill(info, records, i, first, count)
 in
@@ -206,21 +210,13 @@ in
     stamp.source
 end
 
-(* Every byte of src: the length is at most the capacity, so the copy is proven. *)
-fn append_all(dst: &Buf >> _, src: !Buf):<1> void = let
-    val () = buf_index_borrow(src)
-    val () = buf_append_range(dst, src, 0, bufn_len(src))
-in
-    buf_unindex_borrow(src)
-end
-
 implement wrap_job_faces(job, p, b) = let
     val+ WrapJob(stamp, records, text, count, primary, fallback) = job
     val () = buf_clear(p)
-    val () = append_all(p, primary)
+    val () = buffer_append_all(p, primary)
     val () = buf_terminate(p)
     val () = buf_clear(b)
-    val () = append_all(b, fallback)
+    val () = buffer_append_all(b, fallback)
     val () = buf_terminate(b)
 in
     ()
@@ -396,22 +392,29 @@ in
     bufn_set32(records, k + WRAP_JOB_TOP, input.style.top)
 end
 
-(* The record's end and first word come from the table's length (a size): both are naturals. *)
+(* The record is written once its text is: false, and no record, when the line is no range of the
+   source. The record's end and first word come from the table's length (a size): both are naturals. *)
 fn append_record(
     records: &Buf >> _,
     text: &Buf >> _,
     source: !Buf,
     input: VisualLineInput
-):<1> void = let
+):<1> bool = let
     val at = buf_len(records)
     val bytes = WRAP_JOB_LINE_WORDS * WORD32_BYTES
     val length = input.b - input.a
-    val () = buf_extend(records, at + bytes)
-    val () = buf_index_var(records)
-    val () = job_fill(records, (at / bytes) * WRAP_JOB_LINE_WORDS, input, length, buf_len(text))
-    val () = buf_unindex_var(records)
+    val text_at = buf_len(text)
 in
-    buffer_append_range_of(text, source, input.a, input.b)
+    case+ buffer_append_sized(text, source, input.a, length) of
+    | RangeCopied() => let
+            val () = buf_extend(records, at + bytes)
+            val () = buf_index_var(records)
+            val () = job_fill(records, (at / bytes) * WRAP_JOB_LINE_WORDS, input, length, text_at)
+            val () = buf_unindex_var(records)
+        in
+            true
+        end
+    | RangeOutside() => false
 end
 
 fn job_full(records: !Buf, text: !Buf):<> bool =
@@ -450,10 +453,12 @@ fun fill{nD1,tD1:nat}{N,l,s:nat | l <= N; s < N; N <= DOC_LINE_MAX} .<l>. (
                 val input = visual_wrap_line_input(d, rows, line, cur)
                 val+ VisualRows(source, m, ls, data, n, k, plans) = rows
                 val () =
-                    if input.shaped then
-                        append_record(records, text, source, input)
-                    else
+                    if not(input.shaped) then
                         ()
+                    else if append_record(records, text, source, input) then
+                        ()
+                    else
+                        font_report(f, ReportLineOutsideTable(line))
             in
                 fill(left - 1, nlines, start, f, d, rows, records, text, cur, previous)
             end

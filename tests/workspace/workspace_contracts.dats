@@ -648,12 +648,13 @@ fun row_is{m:nat}(x: !Scanned, i: Nat, tail: string(m)): bool =
     case+ x of
     | @ScannedOf(meta, text, n) => let
             var path: Buf = buf_make(256)
-            val () =
-                if ilt(i, n) then
-                    row_path(text, meta, i, path)
-                else
-                    buffer_clear(path)
-            val ok = ends(path, tail)
+            val read = (
+                case+ row_path(text, meta, i, path) of
+                | RowPathRead() => true
+                | RowPathNone() => false
+                | RowPathBroken() => false
+            ): bool
+            val ok = ilt(i, n) andalso read andalso ends(path, tail)
             val () = buf_free(path)
             prval () = fold@(x)
         in

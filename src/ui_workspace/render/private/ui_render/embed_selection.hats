@@ -529,8 +529,9 @@ fn copy_projected{nD1,tD1:nat}(
         val () = buffer_clear(destination)
         val copied = (
             if ok_a andalso ok_b andalso a < b then (
-                buffer_append_range_of(destination, text, a, b);
-                true
+                case+ buffer_append_sized(destination, text, a, b - a) of
+                | RangeCopied() => true
+                | RangeOutside() => false
             ) else
                 false
         ): bool

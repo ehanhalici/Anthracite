@@ -20,51 +20,56 @@ implement buffer_append_string_if(b, go, s) =
     else
         buffer_preserve(b)
 
-fn append_refused():<1> void =
-    log_error("buffer_append_range", "range outside the source capacity; nothing appended", "")
-
-(* The len bytes at off of src, whose capacity is m: a positive length inside the capacity is
-   the proven copy of buf_append_range (dst grows as needed); an empty one appends nothing, any
-   other is refused. What is left of the capacity after a non-negative off is a size minus a
-   natural number: it cannot overflow, and is negative past the end. *)
-fn sized_in{m:nat}{o,l:int}(dst: &Buf >> Buf, src: !BufN(m), off: int(o), len: int(l)):<1> void =
-    if len <= 0 then
-        buffer_preserve(dst)
-    else if off < 0 then
-        append_refused()
-    else if len <= bufn_capacity(src) - off then
-        buf_append_range(dst, src, off, len)
-    else
-        append_refused()
-
-(* The range [i, n) of src is the n - i bytes at i; the difference of a natural i below n fits. *)
-fn append_in{m:nat}{i,n:int}(dst: &Buf >> Buf, src: !BufN(m), i: int(i), n: int(n)):<1> void =
-    if i >= n then
-        buffer_preserve(dst)
-    else if i >= 0 then
-        sized_in(dst, src, i, n - i)
-    else
-        append_refused()
-
-implement buffer_append_range_of(dst, src, i, n) = let
+implement buffer_append_all(dst, src) = let
     val () = buf_index_borrow(src)
-    val () = append_in(dst, src, i, n)
+    val () = buf_append_whole(dst, src)
 in
     buf_unindex_borrow(src)
 end
 
-(* The words of a metadata row are the offset and the length of the range. *)
+fn rest_in{m,i:nat}(dst: &Buf >> Buf, src: !BufN(m), i: int(i)):<1> void = let
+    val n = bufn_len(src)
+in
+    if i < n then
+        buf_append_range(dst, src, i, n - i)
+    else
+        buffer_preserve(dst)
+end
+
+implement buffer_append_rest(dst, src, i) = let
+    val () = buf_index_borrow(src)
+    val () = rest_in(dst, src, i)
+in
+    buf_unindex_borrow(src)
+end
+
+(* What is left of the length after a non-negative off is a size minus a natural number: it cannot
+   overflow, and is negative past the end. *)
+fn sized_in{m:nat}{o,l:int}(
+    dst: &Buf >> Buf,
+    src: !BufN(m),
+    off: int(o),
+    len: int(l)
+):<1> RangeCopy =
+    if len = 0 then
+        RangeCopied()
+    else if len < 0 then
+        RangeOutside()
+    else if off < 0 then
+        RangeOutside()
+    else if len <= bufn_len(src) - off then let
+        val () = buf_append_range(dst, src, off, len)
+    in
+        RangeCopied()
+    end else
+        RangeOutside()
+
 implement buffer_append_sized(dst, src, off, len) = let
     val () = buf_index_borrow(src)
-    val () = sized_in(dst, src, off, len)
+    val r = sized_in(dst, src, off, len)
+    val () = buf_unindex_borrow(src)
 in
-    buf_unindex_borrow(src)
-end
-
-implement buffer_append_all(dst, src) = let
-    val n = buf_len(src)
-in
-    buffer_append_range_of(dst, src, 0, n)
+    r
 end
 
 (* The digits of v, least significant first. *)
@@ -170,7 +175,7 @@ implement buffer_equal_from(a, b, i) =
 implement buffer_clone(src) = let
     val n = buf_len(src)
     var d = buf_make(n + 1)
-    val () = buffer_append_range_of(d, src, 0, n)
+    val () = buffer_append_all(d, src)
 in
     d
 end
@@ -266,9 +271,9 @@ implement join2(a, b) = let
     val nb = buf_len(b)
     var d = buffer_make_for(na, nb, 2)
     val slash = na > 0 andalso not(buf_byte_is(a, na - 1, CHAR_SLASH))
-    val () = buffer_append_range_of(d, a, 0, na)
+    val () = buffer_append_all(d, a)
     val () = push_if(d, toggle_of(slash), CHAR_SLASH)
-    val () = buffer_append_range_of(d, b, 0, nb)
+    val () = buffer_append_all(d, b)
 in
     d
 end
@@ -283,7 +288,7 @@ implement base_name(path, dst) = let
     val a = last_slash(path)
     val () = buffer_clear(dst)
 in
-    buffer_append_range_of(dst, path, a, buf_len(path))
+    buffer_append_rest(dst, path, a)
 end
 
 implement base_name_no_md(path, dst) = let
@@ -296,16 +301,18 @@ implement dirname_of(path, dst) = let
     val sl = buf_rfind_byte(path, 0, buf_len(path), CHAR_SLASH)
     val () = buffer_clear(dst)
 in
-    if sl >= 0 then
-        buffer_append_range_of(dst, path, 0, sl)
-    else
+    if sl >= 0 then let
+        val () = buffer_append_all(dst, path)
+    in
+        buf_truncate(dst, sl)
+    end else
         buffer_preserve(dst)
 end
 
 implement child_path(dir, name, dst) = let
     val () = buffer_clear(dst)
     val nd = buf_len(dir)
-    val () = buffer_append_range_of(dst, dir, 0, nd)
+    val () = buffer_append_all(dst, dir)
     val need_slash = nd > 0 andalso not(buf_byte_is(dir, nd - 1, CHAR_SLASH))
     val () =
         if need_slash then
@@ -313,18 +320,19 @@ implement child_path(dir, name, dst) = let
         else
             ()
 in
-    buffer_append_range_of(dst, name, 0, buf_len(name))
+    buffer_append_all(dst, name)
 end
 
-(* A row the table does not hold leaves dst empty. *)
 implement row_path(text, meta, row, dst) = let
     val () = buffer_clear(dst)
     val q = meta_words(meta, row)
 in
-    if q.found then
-        buffer_append_sized(dst, text, q.w2, q.w3)
-    else
-        ()
+    if q.found then (
+        case+ buffer_append_sized(dst, text, q.w2, q.w3) of
+        | RangeCopied() => RowPathRead()
+        | RangeOutside() => RowPathBroken()
+    ) else
+        RowPathNone()
 end
 
 implement has_dot_char_at(b, i) = buf_find_byte(b, i, buf_len(b), CHAR_DOT) >= 0

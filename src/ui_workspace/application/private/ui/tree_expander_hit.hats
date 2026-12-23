@@ -67,7 +67,8 @@ fun dirs_unseen_collect{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
             if row >= 0 then
                 ()
             else let
-                val () = buffer_append_range_of(s.dirs_unseen, s.open_dirs, cur, e)
+                val len = arith_sub(e, cur)
+                val () = append_stored(s.dirs_unseen, s.open_dirs, cur, len, "open_dir")
             in
                 buf_push(s.dirs_unseen, CHAR_LF)
             end
@@ -82,7 +83,7 @@ fun dirs_unseen_collect{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
    selected row the one an earlier cut listing left out stays. *)
 fun tree_selection_keep(s: &App_record >> _): void =
     if s.sel >= 0 andalso s.sel < s.tn then
-        row_path(s.tree, s.tmeta, s.sel, s.sel_unseen)
+        tree_path_of(s.tree, s.tmeta, s.sel, s.sel_unseen)
     else
         ()
 
@@ -288,7 +289,7 @@ in
     @(m_st, m_en)
 end
 
-fun slice_width{s,e:int}(
+fun slice_width{s,e:nat}(
     f: !Font,
     r: !Rend,
     b: !Buf,
@@ -299,8 +300,7 @@ fun slice_width{s,e:int}(
     if st >= en then
         0
     else let
-        val () = buffer_clear(seg)
-        val () = buffer_append_range_of(seg, b, st, en)
+        val () = text_slice(b, st, en, seg)
         val slen = buf_len(seg)
     in
         font_width_buf(f, r, seg, slen)
@@ -398,8 +398,7 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
     else if max_w <= 0 then
         st
     else let
-        val () = buffer_clear(seg)
-        val () = buffer_append_range_of(seg, b, st, en)
+        val () = text_slice(b, st, en, seg)
         val slen = buf_len(seg)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), slen, max_w)
     in
@@ -415,7 +414,7 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
         end
     end
 
-fun draw_buf_range{s,e:int}(
+fun draw_buf_range{s,e:nat}(
     f: !Font,
     r: !Rend,
     b: !Buf,
@@ -427,8 +426,7 @@ fun draw_buf_range{s,e:int}(
     seg: &Buf >> _
 ): void =
     if st < en then let
-        val () = buffer_clear(seg)
-        val () = buffer_append_range_of(seg, b, st, en)
+        val () = text_slice(b, st, en, seg)
         val slen = buf_len(seg)
     in
         (* why: the drawn width is not needed after painting *)
@@ -470,7 +468,7 @@ fun draw_match_pre{m:nat | m <= SZ_MAX}(
             fit_suffix_start(f, r, norm, 0, e0, tw, seg)
         else
             0
-    ): [k:int] int(k)
+    ): Nat
 in
     if s0 < e0 then
         draw_buf_range(f, r, norm, s0, e0, tx, ty0, col_muted(), seg)
@@ -506,7 +504,7 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
             fit_prefix_end(f, r, norm, s2, nlen, tw, seg)
         else
             s2
-    ): [k:int] int(k)
+    ): Nat
 in
     if s2 < e2 then
         draw_buf_range(f, r, norm, s2, e2, tx, ty2, col_muted(), seg)
@@ -595,7 +593,13 @@ fun search_header_label(s: &App_record, off: Nat, length: Nat, label: &Buf >> _)
         else if length > SZ_MAX_VALUE then
             println!("event=search_header status=rejected reason=range_outside_limit")
         else
-            buffer_append_range_of(label, s.hits, arith_add(off, skip), arith_add(off, length))
+            append_stored(
+                label,
+                s.hits,
+                arith_add(off, skip),
+                arith_sub(length, skip),
+                "search_header"
+            )
 in
     if length = 0 then
         buffer_append_string(label, "Adsız belge")
@@ -713,8 +717,7 @@ fun fit_keyword_end{e:int}(
     if st >= en then
         st
     else let
-        val () = buffer_clear(seg)
-        val () = buffer_append_range_of(seg, b, st, en)
+        val () = text_slice(b, st, en, seg)
         val slen = buf_len(seg)
     in
         arith_add(st, ui_fit_str_bytes(f, r, buf_ptr(seg), slen, mw))
@@ -742,12 +745,11 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     val () = draw_match_pre(f, r, norm, m_st, tx, ty0, ty1, tw, mx, seg)
     val nlen = buf_len(norm)
     val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, arith_add(mx, kw_w), seg)
-    val () = buffer_clear(seg)
     val () =
         if m_st < kfit then
-            buffer_append_range_of(seg, norm, m_st, kfit)
+            text_slice(norm, m_st, kfit, seg)
         else
-            ()
+            buffer_clear(seg)
     val klen = buf_len(seg)
 in
     draw_search_card_keyword(f, r, seg, klen, tx, ty1, tw, text_lh, mx, kw_w)
@@ -1032,7 +1034,7 @@ fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
 (* The name a tree row shows: the last part of its path, a note without ".md". *)
 fun tree_row_label(tree: !Buf, off: Sz, n: Sz, mark: DirMark, dst: &Buf >> _): void = let
     var base = buf_make(DRAW_TREE_ROW_BASE_INITIAL_BYTES)
-    val () = buffer_append_sized(base, tree, off, n)
+    val () = append_stored(base, tree, off, n, "tree_path")
     val () = base_name(base, dst)
     val () =
         if is_dir_mark(mark, DirNo) then

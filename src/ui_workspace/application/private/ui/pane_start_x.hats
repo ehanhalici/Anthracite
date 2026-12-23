@@ -514,10 +514,10 @@ in
         if row = s.dragi then
             false
         else if is_dir_mark(meta_dir(s.tmeta, row), DirYes) then
-            (row_path(s.tree, s.tmeta, row, dstp); true)
+            (tree_path_of(s.tree, s.tmeta, row, dstp); true)
         else let
             var tmp = buf_make(256)
-            val () = row_path(s.tree, s.tmeta, row, tmp)
+            val () = tree_path_of(s.tree, s.tmeta, row, tmp)
             val () = dirname_of(tmp, dstp)
             val () = buf_free(tmp)
         in
@@ -567,7 +567,7 @@ fun move_dragged_file_to_dir(pf: !Ingress | s: &App_record >> _, dstp: !Buf): vo
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
     var name = buf_make(MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES)
     var final = buf_make(MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
+    val () = tree_path_of(s.tree, s.tmeta, s.dragi, srcp)
     val () = base_name(srcp, name)
     val () = child_path(dstp, name, final)
     val () = try_finish_move(pf | s, dstp, srcp, final)
@@ -579,7 +579,7 @@ end
 
 fun open_dropped_file_in_pane(pf: !Ingress | s: &App_record >> _, target_pane: PaneIx): void = let
     var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
-    val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
+    val () = tree_path_of(s.tree, s.tmeta, s.dragi, srcp)
     val ex = tabs_find_path(s.tabs, srcp)
 in
     if ex >= 0 then (

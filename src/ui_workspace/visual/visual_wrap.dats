@@ -711,17 +711,26 @@ fn wrap_projected_line{a,b:nat | a <= b; b <= SZ_MAX}(
 ):<1> bool = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buffer_append_range_of(scratch, text, a, b)
-    val old_px = font_get_px(f)
-    val () = font_set_px_of(f, rs.px)
-    val stored =
-        case+ font_text_paragraph_analysis(f, scratch, b - a) of
-        | ~NativeAnalysisRejected(error) => append_known(rows, a, b, line, 0, 0, rs)
-        | ~NativeAnalysisAccepted(analysis) =>
-            wrap_analyzed(f, rows, analysis, scratch, line, a, b, target_w, rs)
-    val () = font_set_px_of(f, old_px)
 in
-    stored
+    case+ buffer_append_sized(scratch, text, a, b - a) of
+    | RangeCopied() => let
+            val old_px = font_get_px(f)
+            val () = font_set_px_of(f, rs.px)
+            val stored =
+                case+ font_text_paragraph_analysis(f, scratch, b - a) of
+                | ~NativeAnalysisRejected(error) => append_known(rows, a, b, line, 0, 0, rs)
+                | ~NativeAnalysisAccepted(analysis) =>
+                    wrap_analyzed(f, rows, analysis, scratch, line, a, b, target_w, rs)
+            val () = font_set_px_of(f, old_px)
+        in
+            stored
+        end
+    (* the line is no range of the projection's text: a row without a shape, as for a rejected one *)
+    | RangeOutside() => let
+            val () = font_report(f, ReportLineOutsideTable(line))
+        in
+            append_known(rows, a, b, line, 0, 0, rs)
+        end
 end
 
 implement visual_wrap_line_input(d, rows, line, cur) = let

@@ -238,7 +238,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 9
 "src/data_font/text/span" = 2
 "src/foundation" = 1
-"src/ui_workspace/common" = 1
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
@@ -265,7 +264,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/layout" = 2
 "src/data_font/text" = 1
 "src/data_image" = 1
-"src/ui_workspace/common" = 1
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]

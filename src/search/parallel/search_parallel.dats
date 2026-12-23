@@ -10,6 +10,7 @@ staload _ = "foundation/doc_pixel.dats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "search/ix_store.sats"
+staload "search/ix_build.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/results/search_file_cache.sats"
@@ -26,13 +27,6 @@ macdef SEARCH_JOBS_PER_WORKER = 2
 macdef SEARCH_CHUNKS_PER_WORKER = 2
 macdef SEARCH_RESULTS_PER_STEP = 256
 macdef SEARCH_INITIAL_BYTES = 256
-
-fn append_whole(dst: &Buf >> _, src: !Buf):<1> void = let
-    val () = buf_index_borrow(src)
-    val () = buf_append_whole(dst, src)
-in
-    buf_unindex_borrow(src)
-end
 
 (* ---- worker side ---- *)
 implement search_job_pattern_need(key, job) = let
@@ -52,7 +46,7 @@ in
     | ~MapNew(answer) => let
             val () = literal_pattern_release(slot)
             val () = buf_clear(key)
-            val () = append_whole(key, query)
+            val () = buffer_append_all(key, query)
         in
             case+ answer of
             | ~None_vt() => @(None_vt(), CaseMapSound())
@@ -97,16 +91,22 @@ fn done_without(
 ):<> SearchDone =
     @{file = file, first = search_store_count(store), rows = rows, matches = 0, cut = cut}
 
+(* The path of record i; None when its range is no range of the paths. *)
 fn job_path{l:addr}{n,i:nat | i < n}(
     paths: !Buf,
     records: !arrayptr(SearchJobFile, l, n),
     i: int(i)
-):<1> Buf = let
+):<1> Option_vt(Buf) = let
     val at = arrayptr_get_at_gint<SearchJobFile>(records, i)
     var path = buf_make(max(1, at.path_length))
-    val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
 in
-    path
+    case+ buffer_append_sized(path, paths, at.path_offset, at.path_length) of
+    | RangeCopied() => Some_vt(path)
+    | RangeOutside() => let
+            val () = buf_free(path)
+        in
+            None_vt()
+        end
 end
 
 fn job_file{l:addr}{n,i:nat | i < n}(
@@ -149,46 +149,40 @@ in
     SearchResult(stamp, text, store, done, count)
 end
 
-(* Without a pattern the files left are recorded as not searched. *)
-fun run_unsearched{r:nat} .<r>. (run: SearchRun(r)):<1> SearchResult = let
+(* The next file is recorded as not searched: the run moves past it. *)
+fn run_passed{r:pos}(run: SearchRun(r)):<1> SearchRun(r - 1) = let
     val+ ~SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
+    val row = done_without(job_file(records, i), store, SEARCH_NOT_SEARCHED, SearchWhole())
+    val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
 in
-    if i < count then let
-        val row = done_without(job_file(records, i), store, SEARCH_NOT_SEARCHED, SearchWhole())
-        val () = arrayptr_set_at_gint<SearchDone>(done, i, row)
-    in
-        run_unsearched(SearchRunOf(
-            stamp,
-            query,
-            map,
-            paths,
-            records,
-            count,
-            i + 1,
-            text,
-            store,
-            done
-        ))
-    end else
-        run_sealed(SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done))
+    SearchRunOf(stamp, query, map, paths, records, count, i + 1, text, store, done)
 end
+
+fn run_left{r:nat}(run: !SearchRun(r)):<1> int(r) = let
+    val+ SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
+in
+    count - i
+end
+
+(* Without a pattern the files left are recorded as not searched. *)
+fun run_unsearched{r:nat} .<r>. (run: SearchRun(r)):<1> SearchResult =
+    if run_left(run) > 0 then
+        run_unsearched(run_passed(run))
+    else
+        run_sealed(run)
 
 implement search_job_next(slot, run) =
     case+ slot of
     | None_vt() => SearchNextDone(run_unsearched(run))
     | Some_vt(pattern) => let
-            val+ @SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
+            val+ SearchRunOf(stamp, query, map, paths, records, count, i, text, store, done) = run
         in
-            if i < count then let
-                val need = search_source_stamp_need(job_path(paths, records, i))
-                prval () = fold@(run)
-            in
-                SearchNextFile(need, run)
-            end else let
-                prval () = fold@(run)
-            in
+            if i < count then (
+                case+ job_path(paths, records, i) of
+                | ~Some_vt(path) => SearchNextFile(search_source_stamp_need(path), run)
+                | ~None_vt() => SearchNextPassed(run_passed(run))
+            ) else
                 SearchNextDone(run_sealed(run))
-            end
         end
 
 (* The file at i, matched from source: its rows appended and recorded, the run moves on. *)
@@ -342,7 +336,8 @@ implement search_parallel_begin(files) = begin_in(files)
 
 (* ---- main side: dispatch ---- *)
 (* Job record j of the chunk starting at catalog record first: first + j is a
-   catalog record (f + j < nf). *)
+   catalog record (f + j < nf). A path the catalog's text does not hold is no path in the job
+   either: its record has an empty one, which names no file. *)
 fn add_file{l:addr}{nf,n,f,j:nat | f + j < nf; nf <= SZ_MAX; j < n}(
     files: !IxFilesOf(nf),
     paths: !Buf,
@@ -353,13 +348,18 @@ fn add_file{l:addr}{nf,n,f,j:nat | f + j < nf; nf <= SZ_MAX; j < n}(
 ):<1> void = let
     val fid = first + j
     val at = ix_file_row(files, fid)
-    val () = arrayptr_set_at_gint<SearchJobFile>(
+    val offset = buf_len(text)
+    val length = (
+        case+ ix_file_path(files, paths, fid, text) of
+        | RangeCopied() => at.path_length
+        | RangeOutside() => 0
+    ): Sz
+in
+    arrayptr_set_at_gint<SearchJobFile>(
         records,
         j,
-        @{file = fid, path_offset = buf_len(text), path_length = at.path_length}
+        @{file = fid, path_offset = offset, path_length = length}
     )
-in
-    buffer_append_sized(text, paths, at.path_offset, at.path_length)
 end
 
 fun add_files{l:addr}{nf,n,f,k,j:nat | f + j + k <= nf; nf <= SZ_MAX; j + k <= n} .<k>. (
@@ -381,7 +381,7 @@ fun add_files{l:addr}{nf,n,f,k,j:nat | f + j + k <= nf; nf <= SZ_MAX; j + k <= n
 
 fn copy_of(b: !Buf):<1> Buf = let
     var c = buf_make(max(1, buf_len(b)))
-    val () = append_whole(c, b)
+    val () = buffer_append_all(c, b)
 in
     c
 end
@@ -538,20 +538,6 @@ fun collect{n,k:nat | k <= n; n <= 32} .<k>. (count: int(n), left: int(k)):<1> v
     end
 
 (* ---- main side: merge (same limits as the sequential search) ---- *)
-(* The bytes from start to the end of a row's text (at + length). A span that is no natural number
-   within an int is no span of any buffer (a row lies inside the text it was cut from), so it
-   copies nothing (clamp: 0). *)
-fn span_length(start: Sz, at: Sz, length: Sz):<> natLte(I32_MAX) =
-    if at < start then (
-        if length <= start - at then
-            0
-        else
-            length - (start - at)
-    ) else if length <= 2147483647 - (at - start) then
-        at - start + length
-    else
-        0
-
 (* What the taken rows leave out of the file: matches past the room, or what its search left out. *)
 fn cut_taken(taken: Nat, done: SearchDone):<> SearchCut =
     if taken < done.matches then
@@ -560,7 +546,8 @@ fn cut_taken(taken: Nat, done: SearchDone):<> SearchCut =
         done.cut
 
 (* The rows [f, f+c) of the r rows the worker sealed, c >= 1: taking min(c, room) of them,
-   room = LIMIT - rows >= 2, reproduces the sequential output. *)
+   room = LIMIT - rows >= 2, reproduces the sequential output. Rows whose text is no range of the
+   worker's text are not taken: the file counts as cut short. *)
 fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESULT_ROWS}(
     text: !Buf,
     store: !SearchStoreOf(r),
@@ -579,17 +566,18 @@ fn take_checked{r,f,c,u:nat | f + c <= r; r <= STORE_ROWS; c >= 1; u + 1 < RESUL
     val last = search_store_row(store, first + (k - 1))
     val start = head.text_offset
     val shift = buf_len(hits) - start
-    val () = buffer_append_sized(
-        hits,
-        text,
-        start,
-        span_length(start, last.text_offset, last.text_length)
-    )
-    val () = search_rows_publish(store, first, k, done.file, shift, hmeta, hjumps, used)
-    val taken = k - 1
-    val () = rows := used + k
+    (* two offsets and a length of one text: their sum is below twice SZ_MAX, inside an int *)
+    val span = last.text_offset - start + last.text_length
 in
-    @{matches = taken, cut = cut_taken(taken, done)}
+    case+ buffer_append_sized(hits, text, start, span) of
+    | RangeCopied() => let
+            val () = search_rows_publish(store, first, k, done.file, shift, hmeta, hjumps, used)
+            val taken = k - 1
+            val () = rows := used + k
+        in
+            @{matches = taken, cut = cut_taken(taken, done)}
+        end
+    | RangeOutside() => @{matches = 0, cut = SearchCutShort()}
 end
 
 (* The record's row range is validated against the sealed rows once; a range the store does
@@ -618,15 +606,21 @@ in
         take_checked(text, store, first, count, used, done, hits, hmeta, hjumps, rows)
 end
 
-(* The path of catalog record file, or None when the catalog holds no such record. *)
+(* The path of catalog record file, or None when the catalog holds no such record or no path
+   for it. *)
 fn catalog_path{n:nat}{f:int}(files: !IxFilesOf(n), paths: !Buf, file: int(f)):<1> Option_vt(Buf) =
     case+ ix_file_ix(files, file) of
     | ~Some_vt(i) => let
             val at = ix_file_row(files, i)
             var path = buf_make(max(1, at.path_length))
-            val () = buffer_append_sized(path, paths, at.path_offset, at.path_length)
         in
-            Some_vt(path)
+            case+ ix_file_path(files, paths, i, path) of
+            | RangeCopied() => Some_vt(path)
+            | RangeOutside() => let
+                    val () = buf_free(path)
+                in
+                    None_vt()
+                end
         end
     | ~None_vt() => None_vt()
 

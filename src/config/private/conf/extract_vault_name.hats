@@ -57,10 +57,10 @@ fn scan_one_vault{n,p:nat | p + KEY_PATH_LEN <= SZ_MAX}(
     val () = extract_vault_name(content, p_pos, tmp_p, tmp_n)
     val poff = buf_len(paths)
     val plen = buf_len(tmp_p)
-    val () = buffer_append_range_of(paths, tmp_p, 0, plen)
+    val () = buffer_append_all(paths, tmp_p)
     val noff = buf_len(names)
     val nlen = buf_len(tmp_n)
-    val () = buffer_append_range_of(names, tmp_n, 0, nlen)
+    val () = buffer_append_all(names, tmp_n)
 in
     record_vault_meta(meta, cnt, poff, plen, noff, nlen)
 end
@@ -209,7 +209,8 @@ in
     found
 end
 
-(* Record vi of nv: words 4vi..4vi+3 of a table grown to 16nv bytes, so the four reads are proven. *)
+(* The strings of a record; false when one of its ranges is no range of its text (a broken table).
+   Record vi of nv: words 4vi..4vi+3 of a table grown to 16nv bytes, so the four reads are proven. *)
 fn load_vault_strings{c,vi:nat | 16 * vi + 16 <= c; c <= SZ_MAX}(
     paths: !Buf,
     names: !Buf,
@@ -217,16 +218,21 @@ fn load_vault_strings{c,vi:nat | 16 * vi + 16 <= c; c <= SZ_MAX}(
     vi: int(vi),
     p_cur: &Buf >> Buf,
     n_cur: &Buf >> Buf
-):<1> void = let
+):<1> bool = let
     val poff = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_POFF)
     val plen = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_PLEN)
     val noff = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_NOFF)
     val nlen = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_NLEN)
     val () = buffer_clear(p_cur)
-    val () = buffer_append_sized(p_cur, paths, poff, plen)
     val () = buffer_clear(n_cur)
-    val () = buffer_append_sized(n_cur, names, noff, nlen)
 in
+    case+ buffer_append_sized(p_cur, paths, poff, plen) of
+    | RangeCopied() => (
+            case+ buffer_append_sized(n_cur, names, noff, nlen) of
+            | RangeCopied() => true
+            | RangeOutside() => false
+        )
+    | RangeOutside() => false
 end
 
 fn mark_existing_vault(p_cur: !Buf, vault: string, already_in: &bool >> bool):<1> void =
@@ -251,7 +257,8 @@ fn append_vault_entry(new_json: &Buf >> Buf, vi: Nat, p_cur: !Buf, n_cur: !Buf):
 in
 end
 
-(* vi counts the entries written so far; the measure is the entries still to write. *)
+(* Whether every entry was written. vi counts the entries written so far; the measure is the entries
+   still to write. *)
 fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv} .<nv-vi>. (
     vi: int(vi),
     nvaults: int(nv),
@@ -263,9 +270,10 @@ fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv}
     n_cur: &Buf >> Buf,
     vault: string,
     already_in: &bool >> bool
-):<1> void =
-    if vi < nvaults then let
-        val () = load_vault_strings(paths, names, meta, vi, p_cur, n_cur)
+):<1> bool =
+    if vi >= nvaults then
+        true
+    else if load_vault_strings(paths, names, meta, vi, p_cur, n_cur) then let
         val () = mark_existing_vault(p_cur, vault, already_in)
         val () = append_vault_entry(new_json, vi, p_cur, n_cur)
     in
@@ -282,7 +290,7 @@ fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv}
             already_in
         )
     end else
-        ()
+        false
 
 fn append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: VaultCnt):<1> void = let
     val () =
@@ -325,7 +333,7 @@ fn build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX; nv <= VAULTS_MAX}(
     names: !Buf,
     meta: !BufN(c),
     nvaults: int(nv)
-):<1> Buf = let
+):<1> Option_vt(Buf) = let
     var new_json = buf_make(BUF_SZ_LARGE)
     val () = buffer_append_string(new_json, "{\n  \"active_vault\": \"")
     val () = buffer_append_string(new_json, vault)
@@ -333,7 +341,7 @@ fn build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX; nv <= VAULTS_MAX}(
     var already_in: bool = false
     var p_cur = buf_make(BUF_SZ_PATH)
     var n_cur = buf_make(BUF_SZ_NAME)
-    val () = write_existing_vaults_rec(
+    val whole = write_existing_vaults_rec(
         0,
         nvaults,
         paths,
@@ -347,13 +355,26 @@ fn build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX; nv <= VAULTS_MAX}(
     )
     val () = buf_free(p_cur)
     val () = buf_free(n_cur)
-    val () = append_new_vault_if_needed(new_json, toggle_of(already_in), vault, nvaults)
-    val () = buffer_append_string(new_json, "  ]\n}\n")
 in
-    new_json
+    if whole then let
+        val () = append_new_vault_if_needed(new_json, toggle_of(already_in), vault, nvaults)
+        val () = buffer_append_string(new_json, "  ]\n}\n")
+    in
+        Some_vt(new_json)
+    end else let
+        val () = buf_free(new_json)
+    in
+        None_vt()
+    end
 end
 
-fn vaults_json_of(vault: string, paths: Buf, names: Buf, meta: Buf, nv: VaultCnt):<1> Buf = let
+fn vaults_json_of(
+    vault: string,
+    paths: Buf,
+    names: Buf,
+    meta: Buf,
+    nv: VaultCnt
+):<1> Option_vt(Buf) = let
     var m = meta
     val () = buf_index_var(m)
     val () = bufn_reserve(m, VAULT_META_STRIDE_BYTES * nv)
@@ -372,5 +393,5 @@ implement conf_vaults_json(content, vault) = let
     var meta = buf_make(BUF_SZ_PATH)
     val nvaults = vaults_collect(content, paths, names, meta)
 in
-    Some_vt(vaults_json_of(vault, paths, names, meta, nvaults))
+    vaults_json_of(vault, paths, names, meta, nvaults)
 end

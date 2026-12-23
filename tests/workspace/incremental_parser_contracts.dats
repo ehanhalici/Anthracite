@@ -161,12 +161,21 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
         var whole = buf_make(total)
         val () = buf_append(whole, c_str_ptr(text), total)
         var slice = buf_make(airlock_int(length))
-        val () = buffer_append_sized(
-            slice,
-            whole,
-            i32_clamped(llint_of_any_int(start)),
-            i32_clamped(llint_of_any_int(length))
-        )
+        val held = (
+            case+ buffer_append_sized(
+                slice,
+                whole,
+                i32_clamped(llint_of_any_int(start)),
+                i32_clamped(llint_of_any_int(length))
+            ) of
+            | RangeCopied() => true
+            | RangeOutside() => false
+        ): bool
+        val () =
+            if held then
+                ()
+            else
+                println!("event=parser_case status=failed reason=range_outside_text start=", start)
         val copied = buf_len(slice)
         val () = doc_insert_buf(d, slice, copied)
         val () = buf_free(slice)

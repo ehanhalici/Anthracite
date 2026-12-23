@@ -59,11 +59,16 @@ fun shape_line(
     shaped: &VisualShaped >> _
 ): void = let
     val () = buf_clear(scratch)
-    val () = buffer_append_range_of(scratch, source, input.a, input.b)
+    val held = buffer_append_sized(scratch, source, input.a, input.b - input.a)
     var out: Buf = buf_make(SCRATCH_BYTES)
     var complete: bool = true
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
-    val count: intGte(~1) = if complete then row_total(out) else ~1
+    val whole = (
+        case+ held of
+        | RangeCopied() => complete
+        | RangeOutside() => false
+    ): bool
+    val count: intGte(~1) = if whole then row_total(out) else ~1
     val () = visual_shaped_add(f, shaped, input.line, input.a, out, 0, count, paragraph)
     (* The shaping reports (native_span lines) are logged where the line was shaped. *)
     val () = font_work_publish(f)

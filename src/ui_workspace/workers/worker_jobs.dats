@@ -97,6 +97,7 @@ fun run_files{b:bool}{r:nat} .<r>. (
 ): SearchResult =
     case+ search_job_next(slot, run) of
     | ~SearchNextDone(result) => result
+    | ~SearchNextPassed(run1) => run_files(w | slot, cache, run1)
     | ~SearchNextFile(need, run1) =>
         case+ search_job_stamped(slot, cache, run1, ingress_worker_answer(w | need)) of
         | ~SearchFileDone(run2) => run_files(w | slot, cache, run2)

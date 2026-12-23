@@ -169,7 +169,7 @@ fun prefill_rename_prompt(s: &App_record >> _): void = let
 in
     if row >= 0 andalso row < s.tn then let
         var cur = buf_make(256)
-        val () = row_path(s.tree, s.tmeta, row, cur)
+        val () = tree_path_of(s.tree, s.tmeta, row, cur)
         val () = base_name(cur, s.promptb)
         val () =
             if is_dir_mark(meta_dir(s.tmeta, row), DirNo) then
@@ -201,7 +201,7 @@ in
     if row >= 0 andalso row < s.tn then let
         var cur = buf_make(256)
         var outp = buf_make(256)
-        val () = row_path(s.tree, s.tmeta, row, cur)
+        val () = tree_path_of(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | s.tabs)
         val () =
@@ -245,7 +245,7 @@ fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
 in
     if row >= 0 andalso row < s.tn then let
         var cur: Buf = buf_make(256)
-        val () = row_path(s.tree, s.tmeta, row, cur)
+        val () = tree_path_of(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | ts0)
         (* what could not be deleted keeps its tabs *)

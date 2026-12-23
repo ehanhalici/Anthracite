@@ -118,8 +118,11 @@ datavtype SearchRun(int) =
           arrayptr(SearchDone, d, n)
       )
 
+(* The run is over, its next file waits for a source, or the next file has no path of its own in the
+   job (a broken record): it is recorded as not searched and the run is past it. *)
 datavtype SearchNext(int) =
     | {r:nat} SearchNextDone(r) of (SearchResult)
+    | {r:pos} SearchNextPassed(r) of (SearchRun(r - 1))
     | {r:pos} SearchNextFile(r) of (Need(nk_source), SearchRun(r))
 
 datavtype SearchFile(int) =

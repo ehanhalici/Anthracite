@@ -12,12 +12,26 @@ fun buffer_push_byte(b: &Buf >> Buf, v: natLt(256)):<1> void
 fun push_if(b: &Buf >> Buf, go: Toggle, v: natLt(256)):<1> void
 fun buffer_append_string(b: &Buf >> Buf, s: string):<1> void
 fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string):<1> void
-(* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range
-   appends nothing, a range outside the source capacity appends nothing and is logged. *)
-fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)):<1> void
-(* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
-fun buffer_append_sized{o,l:int}(dst: &Buf >> Buf, src: !Buf, off: int(o), len: int(l)):<1> void
+(* Every byte of src. *)
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf):<1> void
+(* The bytes of src from offset i on: none when it ends before i. *)
+fun buffer_append_rest(dst: &Buf >> Buf, src: !Buf, i: Nat):<1> void
+
+(* What the append of a range did. A range is an offset and a length kept apart from the text they
+   were taken of (the words of a table, the ends of a scan), so whether the text holds it is tested
+   where it is read, and one it does not hold is the caller's to handle. *)
+datatype RangeCopy =
+    | RangeCopied
+    | RangeOutside
+
+(* The len bytes at off of src; RangeOutside, with dst as it was, when they are not all bytes of
+   src. No byte is asked of an empty range, so it is inside any text. *)
+fun buffer_append_sized{o,l:int}(
+    dst: &Buf >> Buf,
+    src: !Buf,
+    off: int(o),
+    len: int(l)
+):<1> RangeCopy
 (* The decimal digits of n, any int. *)
 fun buffer_append_integer{v:int}(b: &Buf >> Buf, n: int(v)):<1> void
 fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)):<1> bool
@@ -58,7 +72,14 @@ fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
    is read (meta_words): a row at or past it is not found. *)
 typedef MetaRow = [r:int | ~1 <= r] int(r)
 
-fun row_path(text: !Buf, meta: &Buf >> _, row: MetaRow, dst: &Buf >> Buf):<1> void
+(* The path of a row: read into dst, or dst left empty because the table holds no such row, or
+   because the row's range is no range of the text. *)
+datatype RowPath =
+    | RowPathRead
+    | RowPathNone
+    | RowPathBroken
+
+fun row_path(text: !Buf, meta: &Buf >> _, row: MetaRow, dst: &Buf >> Buf):<1> RowPath
 fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<> bool
 fun texture_is_valid(t: uint):<> bool
 fun scan_skip(name: !Buf):<1> bool

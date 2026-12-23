@@ -508,7 +508,7 @@ fun key_dispatch{n:nat}(
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: TreeSource, cur: &Buf >> _, go: Toggle): void =
     if is_on(go) then
-        row_path(tree, meta, sel, cur)
+        tree_path_of(tree, meta, sel, cur)
     else
         buffer_preserve(cur)
 
@@ -529,7 +529,7 @@ fun fill_dir_from_dirname(dir: &Buf >> _, cur: !Buf, vault: !Buf): void = let
     val () = dirname_of(cur, dir)
     val () =
         if buf_len(dir) = 0 andalso buf_len(vault) > 0 then
-            buffer_append_range_of(dir, vault, 0, buf_len(vault))
+            buffer_append_all(dir, vault)
         else
             ()
 in

@@ -137,7 +137,7 @@ end
 fn clone_buf(src: !Buf):<1> Buf = let
     val len = buf_len(src)
     var dst = buf_make(len + 16)
-    val () = buffer_append_range_of(dst, src, 0, len)
+    val () = buffer_append_all(dst, src)
     val res = dst
 in
     res

@@ -63,9 +63,10 @@ in
         if head >= 0 then let
             val off = bufn_get32(hmeta, 4 * head + 1)
             val len = bufn_get32(hmeta, 4 * head + 2)
-            val () = buffer_append_sized(dst, hits, off, len)
         in
-            true
+            case+ buffer_append_sized(dst, hits, off, len) of
+            | RangeCopied() => true
+            | RangeOutside() => false
         end else
             false
     end

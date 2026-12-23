@@ -46,13 +46,14 @@ fn unshaped(f: !Font, error: FontSpanFailure, row: VisualRow):<1> void =
 fn fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _):<1> FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buffer_append_range_of(scratch, text, row.start, row.finish)
     val first = row.start
     val last = row.finish
 in
-    if first <= last then
-        font_text_row_plan(f, scratch, last - first)
-    else
+    if first <= last then (
+        case+ buffer_append_sized(scratch, text, first, last - first) of
+        | RangeCopied() => font_text_row_plan(f, scratch, last - first)
+        | RangeOutside() => FontSpanRejected(SpanAnalysis())
+    ) else
         FontSpanRejected(SpanAnalysis())
 end
 

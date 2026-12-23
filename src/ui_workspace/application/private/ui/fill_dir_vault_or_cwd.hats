@@ -1,8 +1,8 @@
 fun fill_dir_vault_or_cwd(pf: !Ingress | dir: &Buf >> _, vault: !Buf): void = let
-    val n = buf_len(vault)
+
 in
-    if n > 0 then
-        buffer_append_range_of(dir, vault, 0, n)
+    if buf_len(vault) > 0 then
+        buffer_append_all(dir, vault)
     else
         fill_dir_cwd(pf | dir)
 end
@@ -14,11 +14,9 @@ fun fill_dir(
     use_dir: Toggle,
     sel: TreeSource
 ): void =
-    if is_on(use_dir) andalso buf_len(cur) > 0 then let
-        val n = buf_len(cur)
-    in
-        buffer_append_range_of(dir, cur, 0, n)
-    end else if sel >= 0 andalso buf_len(cur) > 0 then
+    if is_on(use_dir) andalso buf_len(cur) > 0 then
+        buffer_append_all(dir, cur)
+    else if sel >= 0 andalso buf_len(cur) > 0 then
         fill_dir_from_dirname(dir, cur, vault)
     else
         fill_dir_vault_or_cwd(pf | dir, vault)

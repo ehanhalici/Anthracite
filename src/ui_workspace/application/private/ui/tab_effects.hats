@@ -641,12 +641,17 @@ in
     buffer_append_string(out, ".md")
 end
 
-(* The path without its ".md". *)
+(* dst (empty) becomes the path without its ".md". *)
 fun without_md(path: !Buf, dst: &Buf >> _): void = let
     val n = buf_len(path)
-    val keep = (if ends(path, ".md") then arith_sub(n, 3) else n): [k:int] int(k)
+    val () = buffer_append_all(dst, path)
 in
-    buffer_append_range_of(dst, path, 0, keep)
+    if n < 3 then
+        ()
+    else if ends(path, ".md") then
+        buf_truncate(dst, arith_sub(n, 3))
+    else
+        ()
 end
 
 (* The first name from i on that no file has. *)

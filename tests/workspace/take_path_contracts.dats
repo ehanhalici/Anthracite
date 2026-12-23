@@ -32,8 +32,7 @@ fun append_paths{n,t,i:nat | i <= n} .<n-i>. (
                 val () = take_path(d, i, rel)
                 val () = buffer_append_string(out, kind_name(k))
                 val () = buffer_append_string(out, "=")
-                val length = buf_len(rel)
-                val () = buffer_append_range_of(out, rel, 0, length)
+                val () = buffer_append_all(out, rel)
                 val () = buffer_append_string(out, ";")
                 val () = buf_free(rel)
             in
