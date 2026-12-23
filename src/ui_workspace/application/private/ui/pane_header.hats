@@ -1005,7 +1005,7 @@ end
 (* The history step's note np opened in tab idx at its scroll and caret (nothing for an
    empty path). *)
 fun nav_open(
-    pf: !Ingress | notice: &Buf >> _,
+    pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
     idx: TabIx,
     np: !Buf,
@@ -1013,7 +1013,7 @@ fun nav_open(
     nc: Nat
 ): TabPlaced =
     if buf_len(np) > 0 then (
-        case+ app_open_note_at(pf | notice, ts, idx, buffer_clone(np)) of
+        case+ app_open_over(pf | s, ts, idx, buffer_clone(np)) of
         | ~TabShown(ts2) => let
                 val ts3 = tabs_set_scroll(ts2, idx, nsc)
             in
@@ -1043,7 +1043,7 @@ fun nav_go(pf: !Ingress | s: &App_record >> _, ts: Tabs, idx: TabIx, way: NavWay
     val ok = run_nav_step(s, idx, way, cp, csc, cc, np, nsc, nc)
     val placed = (
         if ok then
-            nav_open(pf | s.notice, ts, idx, np, nsc, nc)
+            nav_open(pf | s, ts, idx, np, nsc, nc)
         else
             TabKept(ts)
     ): TabPlaced

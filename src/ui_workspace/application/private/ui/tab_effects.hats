@@ -8,10 +8,16 @@ datavtype TabPlaced =
     | TabKept of (Tabs)
 
 (* What a put came to; a tab refused at TABS_MAX is logged here, with the text the tab list logged
-   itself before. *)
+   itself before. A document whose tab another took is let go. *)
 fun app_tab_placed(r: TabsPut): TabPlaced =
     case+ r of
     | ~TabsPutDone(ts) => TabShown(ts)
+    | ~TabsPutReplaced(ts, doc, path) => let
+            val () = doc_free(doc)
+            val () = buf_free(path)
+        in
+            TabShown(ts)
+        end
     | ~TabsPutNone(ts) => TabKept(ts)
     | ~TabsPutFull(ts) => let
             val () = println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
@@ -30,7 +36,7 @@ fun app_tabs_put(r: TabsPut): Tabs = tab_placed_list(app_tab_placed(r))
 (* A note for a tab at idx: loaded, its load logged, then put in the list. A note that is there
    but was not loaded is reported (doc_load) and opens nothing, so an empty document is never
    saved over it; a missing note opens an empty document for the new file. *)
-fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): TabPlaced = let
+fun tabs_put_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): TabsPut = let
     var doc: Doc = doc_open()
     val load = doc_load_read(doc, buffer_c_string(path), r)
     val () =
@@ -44,7 +50,7 @@ fun app_tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): TabPlaced 
         )
     val dd = doc
 in
-    app_tab_placed(tabs_open_loaded(ts, idx, path, dd, load))
+    tabs_open_loaded(ts, idx, path, dd, load)
 end
 
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
@@ -56,60 +62,95 @@ fun app_is_image(pf: !Ingress | path: !Buf): bool =
             answer_note_state(ingress_answer(pf | NeedNoteState(need_path_of(path), true)))
         )
 
+(* A path whose tab holds a note's text (not an image, not untitled). *)
+fun note_has_path(pf: !Ingress | path: !Buf): bool =
+    buf_len(path) > 0 andalso not(app_is_image(pf | path))
+
+(* A document whose tab another note took goes to the store of the closed ones: a note whose text is
+   all on disk (app_tab_leave). *)
+fun app_replaced_keep(pf: !Ingress | doc: Doc, path: Buf, kept: &ClosedDocs >> _): void =
+    if closed_docs_on(kept) andalso doc_unsaved_at(doc) = 0LL andalso note_has_path(pf | path)
+    then let
+        val () =
+            closed_docs_keep(kept, doc, path, ingress_answer(pf | NeedStamp(need_path_of(path))))
+    in
+        buf_free(path)
+    end else let
+        val () = doc_free(doc)
+    in
+        buf_free(path)
+    end
+
+(* What a put came to, for an open with a store (app_tab_placed otherwise). *)
+fun app_tab_placed_kept(pf: !Ingress | r: TabsPut, kept: &ClosedDocs >> _): TabPlaced =
+    case+ r of
+    | ~TabsPutReplaced(ts, doc, path) => let
+            val () = app_replaced_keep(pf | doc, path, kept)
+        in
+            TabShown(ts)
+        end
+    | ~TabsPutDone(ts) => TabShown(ts)
+    | ~TabsPutNone(ts) => TabKept(ts)
+    | ~TabsPutFull(ts) => app_tab_placed(TabsPutFull(ts))
+
+(* How far an open came without a note's text: to its end (an image, a kept document), or to the
+   note as it was read, for the tab of path. *)
+datavtype TabReach =
+    | TabReachedEnd of (TabPlaced)
+    | TabReachedNote of (Tabs, Buf, NoteRead)
+
 (* The open loop: the index of TabOpen(s) falls with each request. *)
 fun app_tab_open_run{s:nat} .<s>. (
     pf: !Ingress | ts: Tabs,
     idx: TabIx,
     path: Buf,
     step: TabOpen(s),
+    reuse: Toggle,
     kept: &ClosedDocs >> _
-): TabPlaced =
+): TabReach =
     case+ step of
     | ~TabOpenCheck(n) => (
-            case+ tabs_open_checked(
-                ts,
-                idx,
-                path,
-                toggle_of(closed_docs_on(kept)),
-                ingress_answer(pf | n)
-            ) of
-            | ~TabOpenedDone(r) => app_tab_placed(r)
-            | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
+            case+ tabs_open_checked(ts, idx, path, reuse, ingress_answer(pf | n)) of
+            | ~TabOpenedDone(r) => TabReachedEnd(app_tab_placed_kept(pf | r, kept))
+            | ~TabOpenedAsk(ts2, path2, next) =>
+                app_tab_open_run(pf | ts2, idx, path2, next, reuse, kept)
         )
     | ~TabOpenKept(n) => (
-            case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
-            | ~TabOpenedDone(r) => app_tab_placed(r)
-            | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
+            case+ tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n)) of
+            | ~TabOpenedDone(r) => TabReachedEnd(app_tab_placed_kept(pf | r, kept))
+            | ~TabOpenedAsk(ts2, path2, next) =>
+                app_tab_open_run(pf | ts2, idx, path2, next, reuse, kept)
         )
-    | ~TabOpenNote(n) => app_tabs_open_note(ts, idx, path, answer_note(ingress_answer(pf | n)))
+    | ~TabOpenNote(n) => TabReachedNote(ts, path, answer_note(ingress_answer(pf | n)))
 
-(* Opens path in a tab at idx (replacing tab idx, appended past the end); a store that keeps
-   closed documents lends one when its file is unchanged. *)
-fun app_tabs_open_at_kept(
+(* The open of path at idx (replacing tab idx, appended past the end) up to the note's text. A store
+   that keeps closed documents lends one when its file is unchanged; not for a note some tab shows,
+   which may hold newer text than the file. *)
+fun app_tab_reach(
     pf: !Ingress | ts: Tabs,
     idx: TabIx,
     path: Buf,
     kept: &ClosedDocs >> _
-): TabPlaced = let
-    val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
+): TabReach = let
+    val reuse = toggle_of(closed_docs_on(kept) andalso tabs_find_path(ts, path) < 0)
+    val step = tab_open_plan(path, reuse)
 in
-    app_tab_open_run(pf | ts, idx, path, step, kept)
+    app_tab_open_run(pf | ts, idx, path, step, reuse, kept)
 end
 
 fun app_tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs =
-    tab_placed_list(app_tabs_open_at_kept(pf | ts, ~1, path, kept))
+    case+ app_tab_reach(pf | ts, ~1, path, kept) of
+    | ~TabReachedEnd(r) => tab_placed_list(r)
+    | ~TabReachedNote(ts2, path2, r) => app_tabs_put(tabs_put_note(ts2, ~1, path2, r))
 
 (* An open that reuses no kept document. *)
-fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: TabIx, path: Buf): TabPlaced = let
+fun app_tabs_open(pf: !Ingress | ts: Tabs, path: Buf): Tabs = let
     var none = closed_docs_make(Off)
-    val r = app_tabs_open_at_kept(pf | ts, idx, path, none)
+    val r = app_tabs_open_kept(pf | ts, path, none)
     val () = closed_docs_free(none)
 in
     r
 end
-
-fun app_tabs_open(pf: !Ingress | ts: Tabs, path: Buf): Tabs =
-    tab_placed_list(app_tabs_open_at(pf | ts, ~1, path))
 
 (* What a save did: whether the tab's text is safe on disk (nothing to write counts), and
    whether the tab is an image. *)
@@ -133,10 +174,6 @@ fun ms_ns(ms: OptValue): Duration = llint_of_int(ms) * 1000000LL
 
 fun note_disk(pf: !Ingress | path: !Buf): FileRead =
     ingress_read_file(pf | buffer_c_string(path), INGRESS_NOTE_MAX_BYTES)
-
-(* A path whose tab holds a note's text (not an image, not untitled). *)
-fun note_has_path(pf: !Ingress | path: !Buf): bool =
-    buf_len(path) > 0 andalso not(app_is_image(pf | path))
 
 fun note_write_bytes(pf: !Ingress | to: WriteTo, path: !Buf, b: !Buf): Effected =
     answer_written(ingress_answer(pf | NeedWrite(to, need_path_of(path), need_path_of(b))))

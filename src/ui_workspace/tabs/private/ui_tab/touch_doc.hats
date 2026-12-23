@@ -118,22 +118,24 @@ implement tabs_append(ts, doc, path, title, sc) = tabs_append_impl(ts, doc, path
 
 implement tabs_add(ts, doc, path, title) = tabs_append_impl(ts, doc, path, title, 0LL)
 
-(* Tab idx gets the new document (scroll 0). *)
+(* Tab idx gets the new document (scroll 0); doc and path become those it held. *)
 fun tabs_replace_at{n,i:nat | i < n} .<n>. (
     ts: &TabList(n) >> TabList(n),
     idx: int(i),
-    doc: Doc,
-    path: Buf,
+    doc: &Doc >> _,
+    path: &Buf >> _,
     title: Buf
 ):<1> void =
     case+ ts of
     | @TCons(d, p, t, sc, rest) =>
         if idx = 0 then let
-            val () = doc_free(d)
-            val () = buf_free(p)
-            val () = buf_free(t)
+            val old_doc = d
             val () = d := doc
+            val () = doc := old_doc
+            val old_path = p
             val () = p := path
+            val () = path := old_path
+            val () = buf_free(t)
             val () = t := title
             val () = sc := 0LL
             prval () = fold@(ts)
@@ -152,9 +154,11 @@ implement tabs_replace(ts, idx, doc, path, title) =
         tabs_add(ts, doc, path, title)
     else if idx < tabs_len(ts) then let
         var cells = ts
-        val () = tabs_replace_at(cells, idx, doc, path, title)
+        var held = doc
+        var held_path = path
+        val () = tabs_replace_at(cells, idx, held, held_path, title)
     in
-        TabsPutDone(cells)
+        TabsPutReplaced(cells, held, held_path)
     end else
         tabs_add(ts, doc, path, title)
 

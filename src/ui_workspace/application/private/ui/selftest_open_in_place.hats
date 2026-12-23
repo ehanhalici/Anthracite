@@ -296,6 +296,36 @@ in
     wrote andalso opened andalso told
 end
 
+(* The vault watched for real: a watcher that tells of every change. *)
+fun leave_watch(pf: !Ingress | s: &App_record >> _): void = let
+    val idle = s.watch
+    val () = s.watch := ingress_watch_open(pf | )
+    val () = ingress_watch_close(idle)
+in
+    ingress_watch_tree(pf | s.watch, s.vault)
+end
+
+fun leave_doc_id(s: &App_record >> _): ptr = (search_doc_stamp_of(s.tabs, 0)).document
+
+(* b.md takes the tab and the way back brings a.md: the document it was, nothing loaded. *)
+fun leave_reuses(pf: !Ingress | root: string): bool = let
+    var s: App_record = leave_state(pf | root, LeaveByTree())
+    val () = leave_watch(pf | s)
+    val before = leave_doc_id(s)
+    val () = leave_go(pf | s, LeaveByTree())
+    val between = leave_doc_id(s)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val () = leave_go(pf | s, LeaveByBack())
+    val loaded = performance_value(PERF_DOCUMENT_LOADS)
+    val () = performance_enable(0)
+    val same = leave_doc_id(s) = before andalso between <> before
+    val text = leave_text_is(s, "a.md", "yeni a\n")
+    val () = selftest_search_release(s)
+in
+    same andalso text andalso loaded = 0ULL
+end
+
 fun selftest_open_in_place(pf: !Ingress | root: string): natLte(1) = let
     val made = selftest_bound_dir(pf | root, "leave-vault")
     val tree = leave_way(pf | root, LeaveByTree())
@@ -303,10 +333,10 @@ fun selftest_open_in_place(pf: !Ingress | root: string): natLte(1) = let
     val back = leave_way(pf | root, LeaveByBack())
     val untitled = leave_untitled(pf | root)
     val split = leave_split(pf | root)
-    val () = println!("event=open_in_place untitled=", untitled, " split=", split)
+    val reused = leave_reuses(pf | root)
+    val () =
+        println!("event=open_in_place untitled=", untitled, " split=", split, " reused=", reused)
+    val ok = made andalso tree andalso link andalso back andalso untitled andalso split
 in
-    if made andalso tree andalso link andalso back andalso untitled andalso split then
-        1
-    else
-        0
+    if ok andalso reused then 1 else 0
 end

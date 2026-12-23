@@ -55,6 +55,12 @@ fun check(ok: bool): Nat = test_miss(ok)
 fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
+    | ~TabsPutReplaced(ts, doc, path) => let
+            val () = doc_free(doc)
+            val () = buf_free(path)
+        in
+            ts
+        end
     | ~TabsPutNone(ts) => ts
     | ~TabsPutFull(ts) => ts
 

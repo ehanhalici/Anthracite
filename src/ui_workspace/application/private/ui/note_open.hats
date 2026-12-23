@@ -40,27 +40,59 @@ fun note_fallback(e: IngressError): string =
 
 (* A tab opened through the door (tab_effects.hats). A note that is refused is not opened: the
    refusal is logged once and shown in the notice line; a missing note opens an empty
-   document for the new file; an image tab reads no note. An idx that names a tab frees that tab's
-   document: app_tab_leave comes first. *)
-fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, path: Buf): TabPlaced =
-    if app_is_image(pf | path) then
-        app_tabs_open_at(pf | ts, idx, path)
-    else
-        case+ ingress_answer(pf | NeedNote(need_path_of(path))) of
-        | ~AnswerNote(r) =>
-            case+ r of
-            | ~NoteRejected(e) => let
-                    val () = ingress_reject("note", e, note_fallback(e))
-                    val () = notice_put(notice, note_refused_text(e), path)
-                    val () = buf_free(path)
-                in
-                    TabKept(ts)
-                end
-            | ~NoteRead(note) => app_tabs_open_note(ts, idx, path, NoteRead(note))
-            | ~NoteMissing() => app_tabs_open_note(ts, idx, path, NoteMissing())
+   document for the new file; an image tab reads no note. A tab named by idx is taken over: its
+   note is saved before (app_tab_leave), and its document goes to the store. *)
+fun app_open_note_at(
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
+    idx: TabIx,
+    path: Buf,
+    kept: &ClosedDocs >> _
+): TabPlaced =
+    case+ app_tab_reach(pf | ts, idx, path, kept) of
+    | ~TabReachedEnd(r) => r
+    | ~TabReachedNote(ts2, path2, r) =>
+        case+ r of
+        | ~NoteRejected(e) => let
+                val () = ingress_reject("note", e, note_fallback(e))
+                val () = notice_put(notice, note_refused_text(e), path2)
+                val () = buf_free(path2)
+            in
+                TabKept(ts2)
+            end
+        | ~NoteRead(note) =>
+            app_tab_placed_kept(pf | tabs_put_note(ts2, idx, path2, NoteRead(note)), kept)
+        | ~NoteMissing() =>
+            app_tab_placed_kept(pf | tabs_put_note(ts2, idx, path2, NoteMissing()), kept)
+
+(* The same without a store. *)
+fun app_open_note_alone(
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
+    idx: TabIx,
+    path: Buf
+): TabPlaced = let
+    var none = closed_docs_make(Off)
+    val r = app_open_note_at(pf | notice, ts, idx, path, none)
+    val () = closed_docs_free(none)
+in
+    r
+end
 
 fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =
-    tab_placed_list(app_open_note_at(pf | notice, ts, ~1, path))
+    tab_placed_list(app_open_note_alone(pf | notice, ts, ~1, path))
+
+(* The note at path in the place of tab idx's (app_tab_leave comes first). The store of the closed
+   documents takes part only while the watcher tells of every change: the stamp of a note changed
+   unseen would name the text its tab still held. *)
+fun app_open_over(pf: !Ingress | s: &App_record >> _, ts: Tabs, idx: TabIx, path: Buf): TabPlaced =
+    if ingress_watch_complete(s.watch) then let
+        val placed = app_open_note_at(pf | s.notice, ts, idx, path, s.closed)
+        val () = trim_closed(s)
+    in
+        placed
+    end else
+        app_open_note_alone(pf | s.notice, ts, idx, path)
 
 (* ---- Another note takes the tab of an open one ---------------------------------------
 

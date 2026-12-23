@@ -2,6 +2,8 @@
    - reopening an unchanged file after closing its tab loads nothing and
      returns the kept document (same identity, same text);
    - a file changed on disk after closing is loaded again;
+   - a note that takes the tab of another (an open at that tab) puts the document it replaces into
+     the store, and opening the first one there again finds it, at the same place;
    - ANTHRACITE_TAB_CACHE=0 keeps nothing;
    - a trim keeps an entry whose bytes just fit and drops it one byte below;
    - clearing the cache frees everything (main-thread live bytes balance).
@@ -35,11 +37,31 @@ staload "ingress/ingress.sats"
 fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
+    | ~TabsPutReplaced(ts, doc, path) => let
+            val () = doc_free(doc)
+            val () = buf_free(path)
+        in
+            ts
+        end
+    | ~TabsPutNone(ts) => ts
+    | ~TabsPutFull(ts) => ts
+
+(* The same for an open with a store: the document whose tab another note took is kept. *)
+fun tabs_of_kept(pf: !Ingress | r: TabsPut, kept: &ClosedDocs >> _): Tabs =
+    case+ r of
+    | ~TabsPutReplaced(ts, doc, path) => let
+            val stamp = ingress_answer(pf | NeedStamp(need_path_of(path)))
+            val () = closed_docs_keep(kept, doc, path, stamp)
+            val () = buf_free(path)
+        in
+            ts
+        end
+    | ~TabsPutDone(ts) => ts
     | ~TabsPutNone(ts) => ts
     | ~TabsPutFull(ts) => ts
 
 (* A note for a tab: loaded, its load logged (a note there but not loaded reported), then put. *)
-fun tabs_open_note(ts: Tabs, path: Buf, a: Answer(nk_note)): Tabs = let
+fun tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, a: Answer(nk_note)): TabsPut = let
     var doc: Doc = doc_open()
     val load = doc_load_read(doc, buf_cstr(path), answer_note(a))
     val () =
@@ -53,11 +75,12 @@ fun tabs_open_note(ts: Tabs, path: Buf, a: Answer(nk_note)): Tabs = let
         )
     val dd = doc
 in
-    tabs_of(tabs_open_loaded(ts, ~1, path, dd, load))
+    tabs_open_loaded(ts, idx, path, dd, load)
 end
 
 fun open_run{s:nat} .<s>. (
     pf: !Ingress | ts: Tabs,
+    idx: TabIx,
     path: Buf,
     step: TabOpen(s),
     kept: &ClosedDocs >> _
@@ -66,26 +89,30 @@ fun open_run{s:nat} .<s>. (
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
                 ts,
-                ~1,
+                idx,
                 path,
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
-            | ~TabOpenedDone(r) => tabs_of(r)
-            | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
+            | ~TabOpenedDone(r) => tabs_of_kept(pf | r, kept)
+            | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, idx, p2, next, kept)
         )
     | ~TabOpenKept(n) => (
-            case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
-            | ~TabOpenedDone(r) => tabs_of(r)
-            | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
+            case+ tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n)) of
+            | ~TabOpenedDone(r) => tabs_of_kept(pf | r, kept)
+            | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, idx, p2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_open_note(ts, path, ingress_answer(pf | n))
+    | ~TabOpenNote(n) =>
+        tabs_of_kept(pf | tabs_open_note(ts, idx, path, ingress_answer(pf | n)), kept)
 
-fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
+fun tabs_open_at(pf: !Ingress | ts: Tabs, idx: TabIx, path: Buf, kept: &ClosedDocs >> _): Tabs = let
     val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
 in
-    open_run(pf | ts, path, step, kept)
+    open_run(pf | ts, idx, path, step, kept)
 end
+
+fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs =
+    tabs_open_at(pf | ts, ~1, path, kept)
 
 (* Whether the write took effect; a failed write is reported (doc_save), as the shell does. *)
 fun tabs_save_done(ts: !Tabs, idx: TabIx, a: Answer(nk_write)): bool =
@@ -180,6 +207,42 @@ fun cycle(pf: !Ingress | path: !Buf, kept: &ClosedDocs >> _): @(int, ptr, int) =
     val () = tabs_free(ts)
 in
     @(loads, identity, length)
+end
+
+(* The document loads since the last reset. *)
+fun loads(): int =
+    if performance_value(PERF_DOCUMENT_LOADS) = 0ULL then
+        0
+    else
+        1
+
+(* Two tabs, first and last. other takes the first tab, then first comes back there: the same
+   document, nothing loaded, the last tab untouched. A change of first on disk is seen. *)
+fun taken_over(pf: !Ingress | first: !Buf, other: !Buf, kept: &ClosedDocs >> _): bool = let
+    val ts = tabs_open_kept(pf | TNil(), path_copy(first), kept)
+    val ts = tabs_of(tabs_add(ts, doc_open(), buf_make(0), buf_make(0)))
+    val first_id = head_identity(ts)
+    val ts = tabs_open_at(pf | ts, 0, path_copy(other), kept)
+    val other_id = head_identity(ts)
+    val stored = closed_docs_count(kept)
+    val () = performance_reset()
+    val ts = tabs_open_at(pf | ts, 0, path_copy(first), kept)
+    val loaded = loads()
+    val back_id = head_identity(ts)
+    val back = ieq(loaded, 0) andalso back_id = first_id andalso other_id <> first_id
+    val at = tabs_find_path(ts, first)
+    val other_at = tabs_find_path(ts, other)
+    val count = tabs_len(ts)
+    val placed = ieq(at, 0) andalso ieq(other_at, ~1) andalso ieq(count, 2)
+    val left = closed_docs_count(kept)
+    val ts = tabs_open_at(pf | ts, 0, path_copy(other), kept)
+    val () = write_text(first, "# Taken over\nwritten by another program while it was away\n")
+    val () = performance_reset()
+    val ts = tabs_open_at(pf | ts, 0, path_copy(first), kept)
+    val seen = ieq(loads(), 1)
+    val () = tabs_free(ts)
+in
+    ieq(stored, 1) andalso ieq(left, 1) andalso back andalso placed andalso seen
 end
 
 (* A tab list of one untitled note holding text, its caret at c. *)
@@ -323,6 +386,11 @@ implement main0() = let
     val negative = trim_left(pf | path, kept, 1, ~1)
     val none = trim_left(pf | path, kept, 0, test_nat(charge))
     val trimmed = ieq(fits, 1) andalso ieq(over, 0) andalso ieq(negative, 0) andalso ieq(none, 0)
+    val other = need_path_in(buf_cstr(root), "taken-over.md")
+    val () = write_text(other, "# Other\n")
+    val taken = taken_over(pf | path, other, kept)
+    val _ = fs_unlink(buf_cstr(other))
+    val () = buf_free(other)
     val prefixes = line_prefixes_ok()
     val jumps = jumps_ok()
     (* ANTHRACITE_TAB_CACHE=0 reaches the store as closed_docs_make(false) (read once by the shell). *)
@@ -342,6 +410,8 @@ implement main0() = let
         disabled,
         " trimmed=",
         trimmed,
+        " taken_over=",
+        taken,
         " prefixes=",
         prefixes,
         " jumps=",
@@ -365,6 +435,7 @@ in
         andalso reloaded
         andalso disabled
         andalso trimmed
+        andalso taken
         andalso prefixes
         andalso jumps
         andalso balanced

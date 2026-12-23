@@ -49,6 +49,9 @@ fun closed_docs_free(kept: ClosedDocs):<1> void
 fun closed_docs_trim(kept: &ClosedDocs >> _, count: Nat, bytes: TabIx):<1> void
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
 fun closed_docs_count(kept: !ClosedDocs):<> [c:nat] int(c)
+(* A document that left its tab without closing it (another note took the tab), nothing of it
+   unwritten: kept under the stamp of the note at path, freed when there is none. *)
+fun closed_docs_keep(kept: &ClosedDocs >> _, doc: Doc, path: !Buf, a: Answer(nk_stamp)):<1> void
 (* Whether the store keeps documents (a store made with closed_docs_make(false), the
    shell read ANTHRACITE_TAB_CACHE=0, keeps nothing). *)
 fun closed_docs_on(kept: !ClosedDocs):<> bool
@@ -69,12 +72,14 @@ datavtype TabOpen(int) =
     | TabOpenKept(1) of (Need(nk_stamp))
     | TabOpenNote(0) of (Need(nk_note))
 
-(* A tab put in the list (added, appended, copied, replaced in place); nothing to put, because the
+(* A tab put in the list (added, appended, copied); a tab whose place another took, with the document
+   it held and that document's path; nothing to put, because the
    image is not there or the note could not be loaded; or a tab refused because the list already
    holds TABS_MAX tabs. The last two keep the list as it was and free the tab's cells. The shell
    logs a refusal (event=tab_open status=rejected reason=tab_limit). *)
 datavtype TabsPut =
     | TabsPutDone of (Tabs)
+    | TabsPutReplaced of (Tabs, Doc, Buf)
     | TabsPutNone of (Tabs)
     | TabsPutFull of (Tabs)
 
@@ -94,9 +99,10 @@ fun tabs_open_checked(
     use_kept: Toggle,
     a: Answer(nk_state)
 ):<1> TabOpened(2)
-(* The kept document when its file is unchanged (appended), else the note is asked for. *)
+(* The kept document when its file is unchanged, else the note is asked for. *)
 fun tabs_open_kept_stamped(
     ts: Tabs,
+    idx: TabIx,
     path: Buf,
     kept: &ClosedDocs >> _,
     a: Answer(nk_stamp)

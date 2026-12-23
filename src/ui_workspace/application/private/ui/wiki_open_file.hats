@@ -46,7 +46,7 @@ fun app_open_replacing(
         val () = tabs_get_path(ts, idx, old_p)
         val old_sc = tabs_get_scroll(ts, idx)
         val old_c = tabs_caret(ts, idx)
-        val placed = app_open_note_at(pf | s.notice, ts, idx, path)
+        val placed = app_open_over(pf | s, ts, idx, path)
         val () = (
             case+ placed of
             | TabShown(ts2) => app_push_tab_hist(s, ts2, idx, old_p, old_sc, old_c)

@@ -166,6 +166,8 @@ fn closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(Fi
             )
         end
 
+implement closed_docs_keep(kept, doc, path, a) = closed_keep(doc, path, kept, answer_stamp(a))
+
 implement closed_docs_trim(kept, count, bytes) =
     if bytes >= 0 then
         closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, count, bytes)
@@ -263,10 +265,10 @@ implement tabs_drop_kept_saved(ts, i, saved, kept, stamp) =
             ts
         end
 
-implement tabs_open_kept_stamped(ts, path, kept, a) =
+implement tabs_open_kept_stamped(ts, idx, path, kept, a) =
     case+ answer_stamp(a) of
     | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))
     | ~Some_vt(now) =>
         case+ closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now) of
-        | ~Some_vt(doc) => TabOpenedDone(open_loaded(ts, doc, path))
+        | ~Some_vt(doc) => TabOpenedDone(open_doc_at(ts, idx, doc, path))
         | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))
