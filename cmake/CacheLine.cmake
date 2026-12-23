@@ -1,7 +1,8 @@
 # The cache line the runtime kernel lays its locks and per-thread structures out on
 # (ANTH_CACHE_LINE, src/core_runtime/kernel/kernel.cats). Every C unit gets the same value: two
 # units with different ones would disagree on where the cells lie. 64, 128 or 256 bytes.
-#   -DANTHRACITE_CACHE_LINE=<n>   the value; empty or absent: read from this machine
+#   -DANTHRACITE_CACHE_LINE=<n>   the value; empty or absent: read from this machine, or 64 when the
+#   build is for another processor (ANTHRACITE_MARCH, cmake/TargetCpu.cmake; cross compiling)
 # What was read is never written to the cache, so the next configuration reads it again.
 set(ANTHRACITE_CACHE_LINE "" CACHE STRING "Önbellek satırı (bayt): 64, 128 ya da 256; boşsa derleyen işlemciden okunur")
 set(ANTHRACITE_CACHE_LINES "^(64|128|256)$")
@@ -30,6 +31,8 @@ if(NOT "${ANTHRACITE_CACHE_LINE}" STREQUAL "")
   set(ANTHRACITE_CACHE_LINE_SOURCE "parametre")
 elseif(CMAKE_CROSSCOMPILING)
   set(ANTHRACITE_CACHE_LINE_SOURCE "varsayılan, çapraz derleme")
+elseif(NOT ANTHRACITE_MARCH_VALUE STREQUAL "native")
+  set(ANTHRACITE_CACHE_LINE_SOURCE "varsayılan, hedef işlemci ${ANTHRACITE_MARCH_VALUE}")
 else()
   anthracite_read_cache_line(ANTHRACITE_CACHE_LINE_READ)
   if(ANTHRACITE_CACHE_LINE_READ MATCHES "${ANTHRACITE_CACHE_LINES}")
