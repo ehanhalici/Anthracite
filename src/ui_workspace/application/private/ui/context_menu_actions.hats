@@ -244,18 +244,21 @@ fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
     val row = s.menu_tree_idx
 in
     if row >= 0 andalso row < s.tn then let
-        var cur = buf_make(256)
+        var cur: Buf = buf_make(256)
         val () = row_path(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | ts0)
-        val ts1 = tab_keep_one(tabs_deleted(s, ts0, tabs_len(ts0), cur, toggle_of(is_d)))
+        (* what could not be deleted keeps its tabs *)
+        val ts1 = (
+            if app_do_delete_in_vault(pf | s.vault, cur, is_d) then
+                tab_keep_one(tabs_deleted(s, ts0, tabs_len(ts0), cur, toggle_of(is_d)))
+            else let
+                val () = println!("event=tree_delete status=failed reason=not_deleted")
+            in
+                ts0
+            end
+        ): Tabs
         val () = validate_panes_len(s, tabs_len(ts1))
-        val deleted = app_do_delete_in_vault(pf | s.vault, cur, is_d)
-        val () =
-            if deleted then
-                ()
-            else
-                println!("event=tree_delete status=failed reason=not_deleted")
         val () = tree_select(s, ~1)
         val () = (s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog := CatalogStale)
         val () = buf_free(cur)

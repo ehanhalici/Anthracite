@@ -109,14 +109,19 @@ fun delete_row_from{n,i:nat | i <= n; n <= TREE_ROWS_MAX} .<n-i>. (
             delete_row_from(s, want, n, i + 1)
     end
 
-(* The tree's Delete on name, as the menu does it. *)
-fun delete_named(pf: !Ingress | s: &App_record >> _, name: string): void = let
+(* The menu of the tree is open on name. *)
+fun delete_menu_on(pf: !Ingress | s: &App_record >> _, name: string): void = let
     val () = s.side := SideFiles
     val () = s.treedirty := On
     val () = ensure_tree_fresh(pf | s)
     val want = need_path_in(buf_cstr(s.vault), name)
     val () = s.menu_tree_idx := delete_row_from(s, want, s.tn, 0)
-    val () = buf_free(want)
+in
+    buf_free(want)
+end
+
+(* The menu's Delete. *)
+fun delete_chosen(pf: !Ingress | s: &App_record >> _): void = let
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     val ts = exec_tree_delete(pf | s, ts0)
@@ -124,6 +129,12 @@ fun delete_named(pf: !Ingress | s: &App_record >> _, name: string): void = let
     val () = s.tabs := ts
 in
     tabs_free(ph)
+end
+
+fun delete_named(pf: !Ingress | s: &App_record >> _, name: string): void = let
+    val () = delete_menu_on(pf | s, name)
+in
+    delete_chosen(pf | s)
 end
 
 (* The tab at idx was at a.md before: it has a way back, and no other tab has one. *)
@@ -207,13 +218,42 @@ in
     alone andalso not(back)
 end
 
+(* What could not be deleted keeps its tab, in its pane: the vault is another one by now, so the row
+   lies outside it and its note is not touched. *)
+fun delete_failed_keeps(pf: !Ingress | root: string): bool = let
+    var s: App_record = close_state(pf | root)
+    val () = delete_menu_on(pf | s, "b.md")
+    val vault = s.vault
+    val () = s.vault := need_path_in(root, "baska-kasa")
+    val () = delete_chosen(pf | s)
+    val other = s.vault
+    val () = s.vault := vault
+    val () = buf_free(other)
+    val stays = tabs_len(s.tabs) = 4 andalso leave_tab_is(s, 1, "b.md")
+    val pane = tab_pane_at(s.tab_pane, 1) = 1
+    val inside = leave_file_is(pf | s.vault, "b.md", "not\n")
+    val () = selftest_search_release(s)
+in
+    stays andalso pane andalso inside
+end
+
 fun selftest_tab_delete(pf: !Ingress | root: string): natLte(1) = let
     val note = delete_note(pf | root)
     val directory = delete_directory(pf | root)
     val only = delete_only_tab(pf | root)
-    val () = println!("event=tab_delete note=", note, " directory=", directory, " only=", only)
+    val failed = delete_failed_keeps(pf | root)
+    val () = println!(
+        "event=tab_delete note=",
+        note,
+        " directory=",
+        directory,
+        " only=",
+        only,
+        " failed=",
+        failed
+    )
 in
-    if note andalso directory andalso only then
+    if note andalso directory andalso only andalso failed then
         1
     else
         0
