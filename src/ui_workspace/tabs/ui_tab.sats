@@ -52,6 +52,10 @@ fun closed_docs_count(kept: !ClosedDocs):<> [c:nat] int(c)
 (* A document that left its tab without closing it (another note took the tab), nothing of it
    unwritten: kept under the stamp of the note at path, freed when there is none. *)
 fun closed_docs_keep(kept: &ClosedDocs >> _, doc: Doc, path: !Buf, a: Answer(nk_stamp)):<1> void
+(* The own-write stamp of the document kept for path (doc_own_write_take), none without one. *)
+fun closed_docs_own_write_take(kept: !ClosedDocs, path: !Buf):<1> Option_vt(FileStamp)
+(* The document kept for path is let go: another program changed its note. *)
+fun closed_docs_forget(kept: &ClosedDocs >> _, path: !Buf):<1> void
 (* Whether the store keeps documents (a store made with closed_docs_make(false), the
    shell read ANTHRACITE_TAB_CACHE=0, keeps nothing). *)
 fun closed_docs_on(kept: !ClosedDocs):<> bool

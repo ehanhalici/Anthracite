@@ -277,6 +277,27 @@ in
     ok
 end
 
+(* The same over a note that was there: the change the watcher will tell of is this write, known by
+   the stamp the note has now (doc_own_write_hold). A write of another program right after this one
+   may give the stamp, but it is told as a change of its own. A note that was not there is a new
+   file to the tree and the search: its change is told as any other. *)
+fun note_rewrite_now{n,t:nat}(
+    pf: !Ingress | doc: !DocOf(n, t),
+    path: !Buf,
+    n: Need(nk_write)
+): bool = let
+    val ok = note_write_now(pf | doc, n)
+    val () =
+        if ok then (
+            case+ answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path)))) of
+            | ~Some_vt(stamp) => doc_own_write_hold(doc, stamp)
+            | ~None_vt() => ()
+        ) else
+            ()
+in
+    ok
+end
+
 (* Who asks for a note write: an explicit save (Ctrl+S, a save of every tab) may bring back a
    note another program changed or removed; any other save is guarded and leaves it. *)
 datatype NoteWrite =
@@ -363,7 +384,7 @@ in
                 in
                     true
                 end else if same orelse based then
-                    note_write_now(pf | doc, n)
+                    note_rewrite_now(pf | doc, path, n)
                 else let
                     val () = doc_set_conflict(doc, DocConflicted)
                     val () = need_free(n)

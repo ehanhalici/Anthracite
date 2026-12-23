@@ -90,13 +90,12 @@ fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
                 ()
             end
 
-(* Removes the entry for `path`; returns its document when the file is unchanged. *)
-fun closed_take{n:nat} .<n>. (
+(* Takes the entry for `path` out of the list. *)
+fun closed_out{n:nat} .<n>. (
     left: int(n),
     kept: &ClosedDocs >> _,
-    path: !Buf,
-    now: FileStamp
-):<1> Option_vt(Doc) =
+    path: !Buf
+):<1> Option_vt(@(FileStamp, Doc)) =
     if left = 0 then
         None_vt()
     else
@@ -105,21 +104,14 @@ fun closed_take{n:nat} .<n>. (
         | ClosedOff() => None_vt()
         | @ClosedKept(p, stamp, bytes, doc, rest) =>
             if buffer_equal_from(p, path, 0) then let
-                val same = same_stamp(stamp, now)
                 prval () = fold@(kept)
             in
                 case+ kept of
-                | ~ClosedKept(p2, _, _, found, tail) => let
+                | ~ClosedKept(p2, held, _, found, tail) => let
                         val () = buf_free(p2)
                         val () = kept := tail
                     in
-                        if same then
-                            Some_vt(found)
-                        else let
-                            val () = doc_free(found)
-                        in
-                            None_vt()
-                        end
+                        Some_vt(@(held, found))
                     end
                 | ~ClosedNone() => let
                         val () = kept := ClosedNone()
@@ -132,11 +124,41 @@ fun closed_take{n:nat} .<n>. (
                         None_vt()
                     end
             end else let
-                val result = closed_take(left - 1, rest, path, now)
+                val result = closed_out(left - 1, rest, path)
                 prval () = fold@(kept)
             in
                 result
             end
+
+(* Removes the entry for `path`; returns its document when the file is unchanged. *)
+fn closed_take(kept: &ClosedDocs >> _, path: !Buf, now: FileStamp):<1> Option_vt(Doc) =
+    case+ closed_out(CLOSED_DOCS_WALK_FUEL, kept, path) of
+    | ~None_vt() => None_vt()
+    | ~Some_vt(@(stamp, doc)) =>
+        if same_stamp(stamp, now) then
+            Some_vt(doc)
+        else let
+            val () = doc_free(doc)
+        in
+            None_vt()
+        end
+
+implement closed_docs_forget(kept, path) =
+    case+ closed_out(CLOSED_DOCS_WALK_FUEL, kept, path) of
+    | ~None_vt() => ()
+    | ~Some_vt(@(_, doc)) => doc_free(doc)
+
+fun closed_own_write{n:nat} .<n>. (kept: !ClosedDocList(n), path: !Buf):<1> Option_vt(FileStamp) =
+    case+ kept of
+    | ClosedNone() => None_vt()
+    | ClosedOff() => None_vt()
+    | ClosedKept(p, _, _, doc, rest) =>
+        if buffer_equal_from(p, path, 0) then
+            doc_own_write_take(doc)
+        else
+            closed_own_write(rest, path)
+
+implement closed_docs_own_write_take(kept, path) = closed_own_write(kept, path)
 
 fn closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(FileStamp)):<1> void =
     case+ stamp of
@@ -150,7 +172,7 @@ fn closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(Fi
                     CLOSED_DOC_TEXT_LIMIT_BYTES
             ): [c:nat | c <= 16777216] int(c)
             val bytes = capped * CLOSED_DOC_BYTES_PER_TEXT_BYTE
-            val stale = closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, stamp)
+            val stale = closed_take(kept, path, stamp)
             val () =
                 case+ stale of
                 | ~None_vt() => ()
@@ -269,6 +291,6 @@ implement tabs_open_kept_stamped(ts, idx, path, kept, a) =
     case+ answer_stamp(a) of
     | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))
     | ~Some_vt(now) =>
-        case+ closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now) of
+        case+ closed_take(kept, path, now) of
         | ~Some_vt(doc) => TabOpenedDone(open_doc_at(ts, idx, doc, path))
         | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))

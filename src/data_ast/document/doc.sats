@@ -362,6 +362,10 @@ fun doc_set_base{n,t:nat}(d: !DocOf(n, t), b: Buf):<1> void
 fun doc_base_copy{n,t:nat}(d: !DocOf(n, t), dst: &Buf >> _):<1> void
 fun doc_base_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf):<1> bool
 fun doc_text_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf):<1> bool
+(* The stamp of the note right after this program wrote it, held for the change the watcher will
+   tell of that write: taken once, so any change told after it is another program's. *)
+fun doc_own_write_hold{n,t:nat}(d: !DocOf(n, t), stamp: FileStamp):<!wrt> void
+fun doc_own_write_take{n,t:nat}(d: !DocOf(n, t)):<!wrt> Option_vt(FileStamp)
 (* Everything is on disk: no unwritten edit, no base, no conflict. *)
 fun doc_mark_saved{n,t:nat}(d: !DocOf(n, t)):<1> void
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)

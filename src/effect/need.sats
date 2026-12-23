@@ -157,7 +157,7 @@ datavtype StampedRead =
 fun stamped_list_free{n:nat}(xs: StampedList(n)):<!ntm,!ref,!wrt> void
 
 (* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
-   unchanged file. The same record as the raw face's, by structure. *)
+   unchanged file. *)
 typedef FileStamp = @{
     seconds = lint,
     nanoseconds = SubSecond,

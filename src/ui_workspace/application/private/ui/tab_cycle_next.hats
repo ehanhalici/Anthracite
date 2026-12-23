@@ -219,7 +219,14 @@ fun key_editor_step{n:nat}(
     val () = key_tabs_step(pf | s, fx, f, k, text, cmd, toggle_of(hit_go))
     val () =
         if is_cmd(cmd, CMD_SAVE) then let
-            val () = (s.treedirty := On; s.search_catalog_ready := false)
+            (* a watcher that tells of every change tells of this save too, and knows it (watch_poll) *)
+            val () =
+                if ingress_watch_complete(s.watch) then
+                    ()
+                else (
+                    s.treedirty := On;
+                    s.search_catalog_ready := false
+                )
             val () = save_app_session(pf | s)
         in
         end else

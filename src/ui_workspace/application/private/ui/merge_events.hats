@@ -492,7 +492,7 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
                         doc_mark_saved(doc)
                     else let
                         val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
-                        val ok = note_write_now(pf | doc, need)
+                        val ok = note_rewrite_now(pf | doc, path, need)
                     in
                         if ok then
                             ()
@@ -582,19 +582,141 @@ in
     merge_refresh(s, xs)
 end
 
-(* What the watchers saw since the last poll. A change in the vault goes to the tabs and
-   the tree, and the next frame asks the renderer's answers again; a changed unsaved copy
+(* ---- The changes this program made ------------------------------------------------
+
+   A save is told by the watcher as any change is. The document of the note holds the stamp it had
+   right after the save (note_rewrite_now): one change of that path is then ours, if the note still
+   has that stamp. Every other change is another program's: a write that came between the save and
+   its stamp is told too, as a second change. *)
+datavtype OwnHolder =
+    (* no tab shows the note *)
+    | HolderNone of ()
+    (* a tab without a stamp, or more than one tab: the others hold the text of before *)
+    | HolderUntold of ()
+    | HolderTold of (FileStamp)
+
+fun stamp_let_go(stamp: Option_vt(FileStamp)): void =
+    case+ stamp of
+    | ~Some_vt(_) => ()
+    | ~None_vt() => ()
+
+fun own_holder_with(before: OwnHolder, mine: Option_vt(FileStamp)): OwnHolder =
+    case+ before of
+    | ~HolderNone() => (
+            case+ mine of
+            | ~Some_vt(stamp) => HolderTold(stamp)
+            | ~None_vt() => HolderUntold()
+        )
+    | ~HolderUntold() => let
+            val () = stamp_let_go(mine)
+        in
+            HolderUntold()
+        end
+    | ~HolderTold(_) => let
+            val () = stamp_let_go(mine)
+        in
+            HolderUntold()
+        end
+
+(* The stamps the tabs of path hold, taken. *)
+fun own_holder{k:nat} .<k>. (ts: !TabList(k), path: !Buf, found: OwnHolder): OwnHolder =
+    case+ ts of
+    | TNil() => found
+    | TCons(doc, p, _, _, rest) =>
+        if cstr_same(buffer_c_string(p), buffer_c_string(path)) then
+            own_holder(rest, path, own_holder_with(found, doc_own_write_take(doc)))
+        else
+            own_holder(rest, path, found)
+
+fun own_write_take(s: &App_record >> _, path: !Buf): Option_vt(FileStamp) =
+    case+ own_holder(s.tabs, path, HolderNone()) of
+    | ~HolderNone() => closed_docs_own_write_take(s.closed, path)
+    | ~HolderUntold() => None_vt()
+    | ~HolderTold(stamp) => Some_vt(stamp)
+
+(* Whether a change of path is a save of this program. *)
+fun is_own_change(pf: !Ingress | s: &App_record >> _, path: !Buf): bool =
+    case+ own_write_take(s, path) of
+    | ~None_vt() => false
+    | ~Some_vt(held) =>
+        case+ answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path)))) of
+        | ~Some_vt(now) => file_stamp_same(held, now)
+        | ~None_vt() => false
+
+(* The changes of xs that other programs made, before those of acc (t in all). A document kept for a
+   note another program changed is let go. *)
+fun foreign_changes{n,k:nat} .<n>. (
+    pf: !Ingress | s: &App_record >> _,
+    xs: Changes(n),
+    acc: Changes(k),
+    t: int(n + k)
+): [m:nat | m <= n + k] @(Changes(m), int(m)) =
+    case+ xs of
+    | ~ChangesNil() => @(acc, t)
+    | ~ChangesCons(path, rest) =>
+        if is_own_change(pf | s, path) then let
+            val () = buf_free(path)
+        in
+            foreign_changes(pf | s, rest, acc, t - 1)
+        end else let
+            val () = closed_docs_forget(s.closed, path)
+        in
+            foreign_changes(pf | s, rest, ChangesCons(path, acc), t)
+        end
+
+(* Changes were dropped: no stamp tells ours from the others' any more, and no kept document is
+   known to be its note. *)
+fun own_writes_forget(s: &App_record >> _): void = let
+    fun walk{k:nat} .<k>. (ts: !TabList(k)): void =
+        case+ ts of
+        | TNil() => ()
+        | TCons(doc, _, _, _, rest) => let
+                val () = stamp_let_go(doc_own_write_take(doc))
+            in
+                walk(rest)
+            end
+
+    val () = walk(s.tabs)
+in
+    closed_docs_trim(s.closed, 0, 0)
+end
+
+(* A save of this program was told. The tabs, the tree and the search have it already (the search
+   reads a note when it looks into it), except a tree ordered by the time of change. The removal of
+   the unsaved copy asks the answers that read the note again; a note that had none is asked with
+   the rest. *)
+fun own_apply(s: &App_record >> _, copy_told: Toggle): void = let
+    val () =
+        case+ tree_sort_stamp(s.tree_sort) of
+        | StampModified() => s.treedirty := On
+        | StampCreated() => ()
+        | StampNone() => ()
+in
+    case+ copy_told of
+    | On() => ()
+    | Off() => s.answers_stale := true
+end
+
+(* What the watchers saw since the last poll. Another program's change in the vault goes to the tabs
+   and the tree, and the next frame asks the renderer's answers again; a changed unsaved copy
    asks again only what read that note. true when what is shown may differ. *)
 fun watch_poll(pf: !Ingress | s: &App_record >> _): bool = let
-    val+ ~WatchReadOf(xs, n, lost) = ingress_watch_poll(pf | s.watch)
-    val changed = n > 0 orelse lost
+    val+ ~WatchReadOf(told, n, lost) = ingress_watch_poll(pf | s.watch)
+    val () = if lost then own_writes_forget(s) else ()
+    val @(xs, others) = foreign_changes(pf | s, told, ChangesNil(), n)
     val () =
-        if changed then
+        if others > 0 orelse lost then
             external_apply(pf | s, xs, lost)
         else
             ()
     val () = changes_free(xs)
     val+ ~WatchReadOf(copies, m, copies_lost) = ingress_watch_poll(pf | s.copies)
+    val () =
+        if others < n then
+            own_apply(s, toggle_of(m > 0))
+        else
+            ()
+    val changed = n > 0 orelse lost
     val asked = (
         if m > 0 orelse copies_lost then
             render_copies_changed(pf | s.cache, copies, copies_lost)

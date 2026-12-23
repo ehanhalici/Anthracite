@@ -91,6 +91,11 @@ fun media_index_free{n:nat}(index: MediaIndex(n)):<1> void =
     | ~MediaNone() => ()
     | ~MediaBuilt(nodes, k) => mem_array_free<NodeIx(n)>(nodes, i2sz(k))
 
+(* Whether a write of this program waits for the watcher to tell of it (doc_own_write_hold). *)
+datatype OwnWrite =
+    | OwnNone
+    | OwnHeld
+
 datavtype Doc_(int,int) =
     {n,t:nat} DOC(n, t) of @{
         gap = GapAt(t),
@@ -148,7 +153,10 @@ datavtype Doc_(int,int) =
         adopted = bool,
         unsaved_at = Instant,
         conflict = DocConflict,
-        base = Buf
+        base = Buf,
+        own_write = OwnWrite,
+        (* meaningful while own_write is OwnHeld *)
+        own_stamp = FileStamp
     }
 
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
@@ -212,7 +220,9 @@ implement doc_open() =
         adopted = false,
         unsaved_at = 0LL,
         conflict = DocInSync,
-        base = buf_make(0)
+        base = buf_make(0),
+        own_write = OwnNone,
+        own_stamp = @{seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
     })
 
 implement doc_set_flash_span(d, line, start, finish, until) =
