@@ -45,15 +45,6 @@ in
     }
 end
 
-(* Slot w of the table: slot < 4*b and field < 13 give word 13*slot+field < 52*b. *)
-fn word_is{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}{v:int}(
-    t: !BufN(208 * b),
-    nb: int(b),
-    slot: int(s),
-    field: int(f),
-    v: int(v)
-):<> bool = bufn_get32(t, 13 * slot + field) = v
-
 fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     left: int(n),
     arena: !BufN(a),
@@ -67,39 +58,19 @@ fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
         bufn_get(arena, offset + i) = buf_peek(b, i)
             andalso bytes(left - 1, arena, b, offset, i + 1)
 
-(* The stored offset is table data: it is read once as a word and range-checked against the arena
-   (0 <= offset <= a, then the key length against what is left of the arena); the arena bytes are then proven. *)
-fn arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
-    t: !BufN(208 * b),
-    nb: int(b),
-    arena: !BufN(a),
-    na: int(a),
-    b: !Buf,
-    length: Sz,
-    slot: natLt(4 * b)
-):<1> bool = let
-    val offset = bufn_get32(t, 13 * slot + 1)
+implement font_text_metric_matches{b,a}{l}(t, arena, b, k, slot) = let
+    val row = arrayptr_get_at<MetricRow(a)>(t, i2sz(slot))
 in
-    if offset < 0 then
-        false
-    else if offset > na then
-        false
-    else if length <= na - offset then
-        bytes(length, arena, b, offset, 0)
-    else
-        false
+    row.taken
+        andalso row.length = k.length
+        andalso row.px = k.px
+        andalso row.primaryGeneration = k.primaryGeneration
+        andalso row.fallbackGeneration = k.fallbackGeneration
+        andalso row.primary = k.primary
+        andalso row.fallback = k.fallback
+        andalso row.symbol = k.symbol
+        andalso row.symbolGeneration = k.symbolGeneration
+        andalso row.emoji = k.emoji
+        andalso row.emojiGeneration = k.emojiGeneration
+        andalso bytes(row.length, arena, b, row.offset, 0)
 end
-
-implement font_text_metric_matches(t, nb, arena, na, b, k, slot) =
-    word_is(t, nb, slot, 0, 1)
-        andalso word_is(t, nb, slot, 2, k.length)
-        andalso word_is(t, nb, slot, 3, k.px)
-        andalso word_is(t, nb, slot, 4, k.primaryGeneration)
-        andalso word_is(t, nb, slot, 5, k.fallbackGeneration)
-        andalso word_is(t, nb, slot, 6, k.primary)
-        andalso word_is(t, nb, slot, 7, k.fallback)
-        andalso word_is(t, nb, slot, 9, k.symbol)
-        andalso word_is(t, nb, slot, 10, k.symbolGeneration)
-        andalso word_is(t, nb, slot, 11, k.emoji)
-        andalso word_is(t, nb, slot, 12, k.emojiGeneration)
-        andalso arena_match(t, nb, arena, na, b, k.length, slot)

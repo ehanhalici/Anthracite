@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
+#include "mem_array.hats"
 staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
@@ -19,47 +20,48 @@ fn trace(on: Toggle, k: FontTextMetricKey):<1> void =
 #define MAIN_ARENA 2097152
 #define SMALL_BUCKETS 1024
 #define SMALL_ARENA 262144
-implement font_text_metrics_make(on) =
+
+fn vacant_row{a:pos}():<> MetricRow(a) =
+    @{
+        taken = false,
+        offset = 0,
+        length = 0,
+        px = 0,
+        primaryGeneration = 0,
+        fallbackGeneration = 0,
+        primary = ~1,
+        fallback = ~1,
+        value = 0,
+        symbol = ~1,
+        symbolGeneration = 0,
+        emoji = ~1,
+        emojiGeneration = 0
+    }
+
+fn made{b,a:pos | 4 * b <= SZ_MAX; a <= SZ_MAX}(
+    nb: int(b),
+    na: int(a),
+    on: Toggle
+):<1> FontTextMetrics =
     FontTextMetrics(
-        bufn_make(208 * MAIN_BUCKETS),
-        bufn_make(MAIN_ARENA),
-        MAIN_BUCKETS,
-        MAIN_ARENA,
+        mem_array_make_elt<MetricRow(a)>(i2sz(4 * nb), vacant_row{a}()),
+        bufn_make(na),
+        nb,
+        na,
         0,
         on
     )
+
+implement font_text_metrics_make(on) = made{MAIN_BUCKETS,MAIN_ARENA}(MAIN_BUCKETS, MAIN_ARENA, on)
 
 implement font_text_metrics_make_small(on) =
-    FontTextMetrics(
-        bufn_make(208 * SMALL_BUCKETS),
-        bufn_make(SMALL_ARENA),
-        SMALL_BUCKETS,
-        SMALL_ARENA,
-        0,
-        on
-    )
+    made{SMALL_BUCKETS,SMALL_ARENA}(SMALL_BUCKETS, SMALL_ARENA, on)
 
 implement font_text_metrics_dispose(m) = let
-    val+ ~FontTextMetrics(table, arena, nb, na, cursor, on) = m
+    val+ ~FontTextMetrics{b,a}{l}(table, arena, nb, na, cursor, on) = m
     val () = bufn_free(arena)
 in
-    bufn_free(table)
-end
-
-(* The recorded pixel width of a slot: it is written as the word at field 8 and is below 2^24, so on the little-endian
-   host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0. Read byte by byte, the
-   value is below 2^24 by the type of a byte: no run-time test. *)
-fn stored_width{b:pos | 208 * b <= SZ_MAX}{s:nat | s < 4 * b}(
-    t: !BufN(208 * b),
-    nb: int(b),
-    slot: int(s)
-):<> [v:nat | v <= SPAN_PX_MAX] int(v) = let
-    val at = 4 * (13 * slot + 8)
-    val low = bufn_get(t, at)
-    val middle = bufn_get(t, at + 1)
-    val high = bufn_get(t, at + 2)
-in
-    low + 256 * middle + 65536 * high
+    mem_array_free<MetricRow(a)>(table, i2sz(4 * nb))
 end
 
 (* The matching way, in a flat record: found => at < 4*b, otherwise at = 0. *)
@@ -68,29 +70,27 @@ typedef MetricWay(b:int) = [f:bool][k:int | (f && k >= 0 && k < 4 * b) || (~f &&
     at = int(k)
 }
 
-fun find{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}{n,i:nat | i + n <= 4 * b} .<n>. (
+fun find{b,a:pos | 4 * b <= SZ_MAX; a <= SZ_MAX}{l:addr}{n,i:nat | i + n <= 4 * b} .<n>. (
     left: int(n),
-    table: !BufN(208 * b),
-    nb: int(b),
+    table: !arrayptr(MetricRow(a), l, 4 * b),
     arena: !BufN(a),
-    na: int(a),
     b: !Buf,
     k: FontTextMetricKey,
     i: int(i)
 ):<1> MetricWay(b) =
     if left = 0 then
         @{found = false, at = 0}
-    else if font_text_metric_matches(table, nb, arena, na, b, k, i) then
+    else if font_text_metric_matches{b,a}{l}(table, arena, b, k, i) then
         @{found = true, at = i}
     else
-        find(left - 1, table, nb, arena, na, b, k, i + 1)
+        find{b,a}{l}(left - 1, table, arena, b, k, i + 1)
 
 (* The key's bucket (0..8191) reduced to this table's b buckets. *)
 (* The main table has 8192 buckets, so its bucket is the hash itself: no division on that path. *)
 fn bucket_in{h:nat}{b:pos}(h: int(h), nb: int(b)):<> [r:nat | r < b] int(r) =
     if h < nb then h else h % nb
 
-fn base_of{b:pos | 208 * b <= SZ_MAX}(
+fn base_of{b:pos | 4 * b <= SZ_MAX}(
     k: FontTextMetricKey,
     nb: int(b)
 ):<> [x:nat | x + 4 <= 4 * b] int(x) = 4 * bucket_in(k.bucket, nb)
@@ -102,12 +102,13 @@ fn absent():<> FontTextMetricRead = @{found = false, value = 0}
    is a miss (and is not traced: no key exists for it). *)
 implement font_text_metrics_lookup(m, f, b, n, px) =
     if n <= buf_len(b) then let
-        val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
+        val+ FontTextMetrics{b,a}{l}(table, arena, nb, na, cursor, on) = m
         val k = font_text_metric_key(f, b, n, px)
     in
-        case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
+        case+ find{b,a}{l}(4, table, arena, b, k, base_of(k, nb)) of
         | @{found = true, at = i} => let
-                val v = stored_width(table, nb, i)
+                val row = arrayptr_get_at<MetricRow(a)>(table, i2sz(i))
+                val v = row.value
             in
                 @{found = true, value = v}
             end
@@ -119,29 +120,28 @@ implement font_text_metrics_lookup(m, f, b, n, px) =
     end else
         absent()
 
-fn record{b:pos | 208 * b <= SZ_MAX}(
-    t: !BufN(208 * b),
-    nb: int(b),
-    slot: natLt(4 * b),
+(* The row of a key whose bytes are the arena's at offset. *)
+fn row_of{a:nat}{o,n:nat | o + n <= a}(
     k: FontTextMetricKey,
-    offset: Nat,
+    offset: int(o),
+    length: int(n),
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
-):<!wrt> void = let
-    val () = bufn_set32(t, 13 * slot + 1, offset)
-    val () = bufn_set32(t, 13 * slot + 2, k.length)
-    val () = bufn_set32(t, 13 * slot + 3, k.px)
-    val () = bufn_set32(t, 13 * slot + 4, k.primaryGeneration)
-    val () = bufn_set32(t, 13 * slot + 5, k.fallbackGeneration)
-    val () = bufn_set32(t, 13 * slot + 6, k.primary)
-    val () = bufn_set32(t, 13 * slot + 7, k.fallback)
-    val () = bufn_set32(t, 13 * slot + 8, value)
-    val () = bufn_set32(t, 13 * slot + 9, k.symbol)
-    val () = bufn_set32(t, 13 * slot + 10, k.symbolGeneration)
-    val () = bufn_set32(t, 13 * slot + 11, k.emoji)
-    val () = bufn_set32(t, 13 * slot + 12, k.emojiGeneration)
-in
-    bufn_set32(t, 13 * slot, 1)
-end
+):<> MetricRow(a) =
+    @{
+        taken = true,
+        offset = offset,
+        length = length,
+        px = k.px,
+        primaryGeneration = k.primaryGeneration,
+        fallbackGeneration = k.fallbackGeneration,
+        primary = k.primary,
+        fallback = k.fallback,
+        value = value,
+        symbol = k.symbol,
+        symbolGeneration = k.symbolGeneration,
+        emoji = k.emoji,
+        emojiGeneration = k.emojiGeneration
+    }
 
 (* Whether the key bytes were all copied: Stopped when a byte lies past the logical length of b (buf_peek reports ~1),
    and nothing is then recorded. *)
@@ -170,31 +170,29 @@ fun copy{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
         end
     end
 
-fun vacant{b:pos | 208 * b <= SZ_MAX}{n,i:nat | i + n <= 4 * b} .<n>. (
+fun vacant{b,a:pos | 4 * b <= SZ_MAX}{l:addr}{n,i:nat | i + n <= 4 * b} .<n>. (
     left: int(n),
-    table: !BufN(208 * b),
-    nb: int(b),
+    table: !arrayptr(MetricRow(a), l, 4 * b),
     i: int(i),
     victim: natLt(4 * b)
 ):<> natLt(4 * b) =
     if left = 0 then
         victim
-    else if bufn_get32(table, 13 * i) = 0 then
-        i
+    else if (arrayptr_get_at<MetricRow(a)>(table, i2sz(i))).taken then
+        vacant{b,a}{l}(left - 1, table, i + 1, victim)
     else
-        vacant(left - 1, table, nb, i + 1, victim)
+        i
 
 (* The rotating victim is the first way plus cursor mod 4: the cursor is a natural (it lies inside the arena). *)
-fn victim_of{b:pos | 208 * b <= SZ_MAX}{x:nat | x + 4 <= 4 * b}(
+fn victim_of{b:pos | 4 * b <= SZ_MAX}{x:nat | x + 4 <= 4 * b}(
     nb: int(b),
     base: int(x),
     cursor: Nat
 ):<> natLt(4 * b) = base + cursor % 4
 
-fn admission{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
-    t: !BufN(208 * b),
+fn admission{b,a:pos | 4 * b <= SZ_MAX; a <= SZ_MAX}{l:addr}(
+    t: !arrayptr(MetricRow(a), l, 4 * b),
     arena: !BufN(a),
-    na: int(a),
     nb: int(b),
     b: !Buf,
     k: FontTextMetricKey,
@@ -202,9 +200,9 @@ fn admission{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
 ):<1> natLt(4 * b) = let
     val base = base_of(k, nb)
 in
-    case+ find(4, t, nb, arena, na, b, k, base) of
+    case+ find{b,a}{l}(4, t, arena, b, k, base) of
     | @{found = true, at = i} => i
-    | @{found = false, at = _} => vacant(4, t, nb, base, victim_of(nb, base, cursor))
+    | @{found = false, at = _} => vacant{b,a}{l}(4, t, base, victim_of(nb, base, cursor))
 end
 
 (* The write starts at the cursor while the key still fits what is left of the arena (n <= a - cursor), else at 0. *)
@@ -225,7 +223,20 @@ fn cursor_after{a:pos | a <= SZ_MAX}{n,s:nat | s + n <= a}(
     | Copied() => start + n
     | Stopped() => start
 
-(* In place: the owner keeps its box; the table is zeroed when the arena wraps. *)
+(* Every row of the table made vacant: the arena starts over, so no recorded key keeps its bytes. *)
+fun vacated{b,a:pos | 4 * b <= SZ_MAX}{l:addr}{n:nat | n <= 4 * b} .<n>. (
+    left: int(n),
+    table: !arrayptr(MetricRow(a), l, 4 * b)
+):<!wrt> void =
+    if left = 0 then
+        ()
+    else let
+        val () = arrayptr_set_at<MetricRow(a)>(table, i2sz(left - 1), vacant_row{a}())
+    in
+        vacated{b,a}{l}(left - 1, table)
+    end
+
+(* In place: the owner keeps its box; the table is emptied when the arena wraps. *)
 fn insert_at{n:nat}(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
@@ -234,19 +245,27 @@ fn insert_at{n:nat}(
     px: FontPx,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ):<1> void = let
-    val+ @FontTextMetrics(table, arena, nb, na, cursor, on) = m
+    val+ @FontTextMetrics{b,a}{l}(table, arena, nb, na, cursor, on) = m
 in
     if n <= na then let
-        val () = if cursor > na - n then bufn_zero(table) else ()
+        val () =
+            if cursor > na - n then
+                vacated{b,a}{l}(4 * nb, table)
+            else
+                ()
         val start = start_of(cursor, n, na)
         val k = font_text_metric_key(f, b, n, px)
         val copied = copy(n, arena, b, start, 0)
         val () =
             case+ copied of
             | Copied() => let
-                    val target = admission(table, arena, na, nb, b, k, start)
+                    val target = admission{b,a}{l}(table, arena, nb, b, k, start)
                 in
-                    record(table, nb, target, k, start, value)
+                    arrayptr_set_at<MetricRow(a)>(
+                        table,
+                        i2sz(target),
+                        row_of{a}(k, start, n, value)
+                    )
                 end
             | Stopped() => ()
         val () = cursor := cursor_after(copied, start, n, na)
