@@ -66,12 +66,8 @@ stadef PAD_MAX_S = 120
 
 macdef PAD_DASH = 128
 
-(* A pad entry as it is stored: at most a byte. No cell is wider than its column (the column is
-   the widest of its cells), so none is negative; the arithmetic of the gaps does not prove it. *)
-typedef PadEntry = [v:int | ~SZ_MAX <= v; v < 256] int(v)
-
-(* The byte the pad keeps of an entry: its low eight bits, as any int is stored in a byte. *)
-fn pad_byte(v: PadEntry):<> ByteValue = byte_nat(byte_of_int(v))
+(* A pad entry as it is stored: a byte. *)
+typedef PadEntry = [v:nat | v < 256] int(v)
 
 (* mask[i, i + left) = v; the entry proves i + left <= capacity (bufn_reserve
    states it as a static index, a no-op while the mask covers the document). *)
@@ -120,7 +116,7 @@ end
 fn pad_set_k{k:nat | k <= SZ_MAX}(pad: &Buf >> _, k: int(k), v: PadEntry):<1> void = let
     val () = buf_index_var(pad)
     val () = bufn_reserve(pad, k + 1)
-    val () = bufn_set(pad, k, pad_byte(v))
+    val () = bufn_set(pad, k, v)
     val () = buf_unindex_var(pad)
 in
 end
@@ -133,7 +129,7 @@ fn pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: PadEntry):<1> void =
     else let
         val () = buf_index_var(pad)
         val () = bufn_reserve(pad, SZ_MAX_VALUE + 1)
-        val () = bufn_set(pad, k, pad_byte(v))
+        val () = bufn_set(pad, k, v)
         val () = buf_unindex_var(pad)
     in
     end
@@ -500,35 +496,39 @@ in
         ()
 end
 
-(* Half of a gap, truncated toward zero as the C division: a natural gap halves to a natural at
-   most itself, a negative one (a cell wider than its column) is the negation of that. *)
-fn half_gap{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
-    gap: int(g)
-):<> [h:int | (0 <= h && h <= g) || (g <= h && h <= 0)] int(h) =
-    if gap >= 0 then
-        quotient(gap, 2)
-    else
-        ~quotient(~gap, 2)
+(* The slack a column of width cw leaves a content of width w. The column is the widest of its
+   cells, so the content fits; the two passes over the cells do not prove it, so a content that
+   does not is noted and gets no slack. *)
+fn column_slack{c,w:nat | c <= SZ_MAX; w <= SZ_MAX}(
+    notes: &WorkReports >> WorkReports,
+    cw: int(c),
+    w: int(w)
+):<!wrt> [g:nat | g <= SZ_MAX] int(g) =
+    if cw >= w then
+        cw - w
+    else let
+        val held = notes
+        val () = notes := WorkReportsCons(ReportNegativePosition("column_slack", cw - w), held)
+    in
+        0
+    end
 
 (* The space before a cell's content or after it: a blank and a share of the column's slack. *)
-typedef CellGap = [g:int | ~SZ_MAX < g; g <= SZ_MAX + 1] int(g)
+typedef CellGap = [g:nat | g <= SZ_MAX + 1] int(g)
 
 (* The space before the content and the space after it: one blank gap each side
    plus the alignment share of the column's slack. *)
-fn cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
-    gap: int(g),
-    align: ColumnAlign
-):<> @(CellGap, CellGap) =
+fn cell_gaps{g:nat | g <= SZ_MAX}(gap: int(g), align: ColumnAlign):<> @(CellGap, CellGap) =
     case+ align of
     | AlignRight() => @(1 + gap, 1)
     | AlignCentre() => let
-            val half = half_gap(gap)
+            val half = quotient(gap, 2)
         in
             @(1 + half, 1 + (gap - half))
         end
     | AlignLeft() => @(1, 1 + gap)
 
-fn cap_pad{x:int}(
+fn cap_pad{x:nat}(
     x: int(x)
 ):<> [r:int | (r == x && x < PAD_MAX_S) || (r == PAD_MAX_S && x >= PAD_MAX_S)] int(r) =
     if x < PAD_MAX then x else PAD_MAX
@@ -572,7 +572,7 @@ fn pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
     val b = cell_last(d, mask, a, e)
     val w = shown_cps(d, mask, a, b, 0)
     val align = column_align(notes, d, delim, col)
-    val @(left, right) = cell_gaps(cw - w, align)
+    val @(left, right) = cell_gaps(column_slack(notes, cw, w), align)
     val () = if s < a then mask_fill_at(mask, s, a, 0) else ()
     val () = if b < e then mask_fill_at(mask, b, e, 0) else ()
 in
