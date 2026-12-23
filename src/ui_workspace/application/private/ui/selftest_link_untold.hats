@@ -43,7 +43,7 @@ fun selftest_untold_click(pf: !Ingress | s: &App_record >> _, new_tab: Toggle): 
     val () = buf_free(untitled)
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     path_kept
         andalso target = ~1
@@ -69,7 +69,7 @@ fun selftest_untold_nested(pf: !Ingress | s: &App_record >> _): bool = let
     )
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = buf_free(anchor)
     val embedded = untold_notice_is(s, "Not açılmadı: kasa tam okunamadı: ic")
 in

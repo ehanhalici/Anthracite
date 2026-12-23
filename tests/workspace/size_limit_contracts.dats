@@ -101,7 +101,7 @@ fun table_case(): int = let
     var d: Doc = doc_open()
     var input = table_source()
     val n = buf_len(input)
-    val () = doc_insert_buf(d, input, n)
+    val () = doc_insert_buf(d, input)
     var notes1: WorkReports
     val rows = visual_projection_make(d, proj_key(), notes1)
     val () = work_reports_print(notes1)
@@ -112,7 +112,7 @@ fun table_case(): int = let
     val () = buf_free(expected)
     val () = visual_rows_dispose(rows)
     val () = buf_free(input)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if same then 0 else 1
 end
@@ -122,7 +122,7 @@ fun insert_past_limit(n: Nat): void = let
     val () = doc_insert(d, the_null_ptr, n)
     val () = println!("event=size_limit_contracts not_stopped length=", n)
 in
-    doc_free(d)
+    pending_work_publish(doc_free(d))
 end
 
 implement main0(argc, argv) =

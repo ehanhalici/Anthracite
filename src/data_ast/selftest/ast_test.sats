@@ -2,6 +2,7 @@
 
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "foundation/work_tally.sats"
 
 (* The state of the fuzz generator: a number below 2^31. *)
 typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
@@ -25,16 +26,23 @@ vtypedef AstFindings = [n:nat] AstFindingsOf(n)
 (* The findings in the order they were found, the earliest first. *)
 fun ast_findings_in_order{n:nat}(f: AstFindingsOf(n)):<> AstFindingsOf(n)
 
-fun ast_expect(src: string, want: string, findings: &AstFindings >> _):<1> bool
+(* What a run found, the latest first, and the work of the documents it made. *)
+vtypedef AstRun = @{
+    findings = AstFindings,
+    work = PendingWork
+}
+
+fun ast_expect(src: string, want: string, run: &AstRun >> _):<1> bool
 (* The seed is a number below 2^31 (0 runs as 12345); a negative step count is rejected visibly (an
    AstFuzzStepsRejected finding) and the run reports false. *)
-fun ast_fuzz{s:int}(seed: FuzzState, steps: int(s), findings: &AstFindings >> _):<1> bool
+fun ast_fuzz{s:int}(seed: FuzzState, steps: int(s), run: &AstRun >> _):<1> bool
 
 (* passed: 1 when every check passed, else 0; findings: the failed checks and the refused fuzz run,
-   the earliest first. *)
+   the earliest first; work: the work of the documents the checks made. *)
 vtypedef AstSelftest = @{
     passed = [r:int | 0 <= r; r <= 1] int(r),
-    findings = AstFindings
+    findings = AstFindings,
+    work = PendingWork
 }
 
 fun ast_selftest():<1> AstSelftest

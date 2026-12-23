@@ -160,7 +160,7 @@ fun motion_doc_scroll(s: &App_record >> _, y: DragPos): void = let
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 (* The tree's bar: the thumb is sized by the rows a page shows, not by the track. *)
@@ -249,7 +249,7 @@ fun motion_editor_pan(s: &App_record >> _, y: DragPos): void = let
     val ph = s.tabs;
     val () = s.tabs := ts2
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 (* A one-line label in a box that floats over the window: the tab tooltip and the file and tab

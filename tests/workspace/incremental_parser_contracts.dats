@@ -11,6 +11,7 @@ staload "ui_workspace/common/ui_common.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/syntax/ast_verify.sats"
@@ -128,10 +129,11 @@ end
 
 fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = let
     val length = doc_text_len(d)
-    val source = buf_make(airlock_int(length))
-    val copied = doc_slice_buf(d, 0, length, source, length)
+    var source = buf_make(airlock_int(length))
+    val copied = doc_slice_buf(d, 0, length, source)
+    val () = buf_extend(source, copied)
     var reference: Doc = doc_open()
-    val () = doc_insert_buf(reference, source, copied)
+    val () = doc_insert_buf(reference, source)
     val () = ast_parse_all(reference)
     val count = doc_nnodes(d)
     val ok =
@@ -145,7 +147,7 @@ fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = l
         else
             println!("event=incremental_mismatch position=", position, " mode=", mode)
     val () = buf_free(source)
-    val () = doc_free(reference)
+    val () = pending_work_publish(doc_free(reference))
 in
     if ok then 0 else 1
 end
@@ -177,7 +179,7 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
             else
                 println!("event=parser_case status=failed reason=range_outside_text start=", start)
         val copied = buf_len(slice)
-        val () = doc_insert_buf(d, slice, copied)
+        val () = doc_insert_buf(d, slice)
         val () = buf_free(slice)
         val () = buf_free(whole)
     in
@@ -193,7 +195,7 @@ fun split_case(text: string, split: int): int = let
         | ~StrlenTooLong() => ()
     )
     val errors = compare(d, split, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     errors
 end
@@ -221,7 +223,7 @@ fun edit_case(text: string, position: int, mode: EditCase, code: int): int = let
     )
     val () = apply_edit(d, position, mode)
     val errors = compare(d, position, code)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     errors
 end

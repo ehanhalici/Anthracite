@@ -375,7 +375,7 @@ implement doc_node_extent_at(d, i) =
     case+ d of
     | @DOC(s) => let
             prval () = nodes_bounds(s.nodes)
-            val h = layout_node_extent(s.lay, i, lines_held(s.lines))
+            val h = layout_node_extent(s.lay, i, lines_count(s.lines))
         in
             fold@(d);
             h
@@ -385,7 +385,7 @@ implement doc_node_top_at(d, i) =
     case+ d of
     | @DOC(s) => let
             prval () = nodes_bounds(s.nodes)
-            val y = layout_node_top(s.lay, i, lines_held(s.lines))
+            val y = layout_node_top(s.lay, i, lines_count(s.lines))
         in
             fold@(d);
             y

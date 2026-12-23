@@ -103,7 +103,7 @@ fun scheduler_anchor(
         case+ drawn of
         | TNil() => false
         | TCons(doc, p, t, sc, rest) => sc = test_scroll(test_line_y(doc, 3) + 1)
-    val () = tabs_free(drawn)
+    val () = pending_work_publish(tabs_free(drawn))
 in
     stable
 end
@@ -112,7 +112,7 @@ fun hidden_embed_schedule(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("# folded\n![[depth-A]]\n")
     var d: Doc = doc_open()
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val node = doc_line_node_foldable(d, 0)
     val () = doc_toggle(d, node)
@@ -131,9 +131,9 @@ fun hidden_embed_schedule(f: !Font, r: !Rend, root: !Buf): Nat = let
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
     val () = performance_enable(0)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     test_miss(stable)
 end
@@ -262,7 +262,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")
     var d: Doc = doc_open()
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val scope: EmbedWorkScope = @{
         active = false,
@@ -289,7 +289,8 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
         views = ViewNil(),
         work = WorkCons(state, EmbedPinsNil(), WorkNil()),
         memo = MemoNil(),
-        reports = ReportsNil()
+        reports = ReportsNil(),
+        doc_work = pending_work_none()
     }
     var scratch: Buf = buf_make(256)
     val () = overscan_closure_frame(f, r, d, root, cache, scratch)
@@ -309,9 +310,9 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val after = cache_embed_stats(cache)
     val stable = ieq(height, test_layout_height(d)) andalso ieq(first.documents, after.documents)
     val () = performance_enable(0)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val removed = scheduler_pages(5, root, 0, true, "", 0)
     val () = println!(
         "event=overscan_closure ready=",
@@ -341,7 +342,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     val source = bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")
     var d: Doc = doc_open()
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val scope: EmbedWorkScope = @{
         active = false,
@@ -368,7 +369,8 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
         views = ViewNil(),
         work = WorkCons(state, EmbedPinsNil(), WorkNil()),
         memo = MemoNil(),
-        reports = ReportsNil()
+        reports = ReportsNil(),
+        doc_work = pending_work_none()
     }
     var scratch: Buf = buf_make(256)
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
@@ -398,7 +400,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     val reached = igt(end_stats.documents, ready.documents)
     val pinned = scheduler_visible_pins(f, r, d, root, cache, scratch)
     val stable = scheduler_anchor(f, r, d, root, cache, scratch)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
     val removed = scheduler_pages(5, root, 0, true, "", 0)
     val () = println!(

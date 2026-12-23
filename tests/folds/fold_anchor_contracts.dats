@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 
 (* BUG-054: a fold belongs to the line it starts at. It stays when that start is edited, moves when
@@ -71,7 +72,7 @@ in
     | ~TCons(back, path, title, _, rest) => let
             val () = buf_free(path)
             val () = buf_free(title)
-            val () = tabs_free(rest)
+            val () = pending_work_publish(tabs_free(rest))
         in
             back
         end
@@ -98,7 +99,7 @@ fun level_change{p:nat | p <= LINE_PREFIX_MAX}(
     val e2 = target_wrong(d, undone)
     val () = (doc_redo(d); doc_redo(d))
     val e3 = folded_wrong(d, redone, mark, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -111,7 +112,7 @@ fun prefix_cleared(): natLte(2) = let
     val e1 = held_wrong(d1, "prefix_cleared", "Hedef\n")
     var d = with_prefix(d1, at, "## ")
     val e2 = target_wrong(d, "prefix_given_back")
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -125,7 +126,7 @@ fun typed_at_start(): natLte(3) = let
     val e2 = target_wrong(d, "typed_at_start_undo")
     val () = doc_redo(d)
     val e3 = folded_wrong(d, "typed_at_start_redo", "### Hedef\n", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -138,7 +139,7 @@ fun pasted_at_start(): natLte(2) = let
     val e1 = held_wrong(d, "pasted_at_start", "iki ## Hedef\n")
     val () = doc_undo(d)
     val e2 = target_wrong(d, "pasted_at_start_undo")
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -153,7 +154,7 @@ fun cut_at_start(): natLte(3) = let
     val e2 = target_wrong(d, "cut_at_start_undo")
     val () = doc_redo(d)
     val e3 = folded_wrong(d, "cut_at_start_redo", "# Hedef\n", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2 + e3
 end
@@ -173,7 +174,7 @@ fun cut_drops(
     val b = min(len, at_line(d, to) + past)
     val () = doc_delete_range(d, a, b)
     val e = folds_left_wrong(d, name, 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end
@@ -195,7 +196,7 @@ fun backspace_joins(): Bit = let
     val () = doc_set_caret_move(d, at)
     val () = doc_backspace(d)
     val e = folds_left_wrong(d, "backspace_joins", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e
 end
@@ -212,7 +213,7 @@ fun folds_meet(): natLte(2) = let
     val b = at_line(d, "# Son")
     val () = doc_delete_range(d, a, b)
     val e2 = folded_wrong(d, "folds_meet_again", "# Son", 0)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     e1 + e2
 end
@@ -243,7 +244,7 @@ fun wrap_over(
     val () = doc_redo(d)
     val e5 = text_wrong(d, name, want, want_caret)
     val e6 = held_wrong(d, name, held)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     (e1 + e2 + e3) + (e4 + e5 + e6)
 end

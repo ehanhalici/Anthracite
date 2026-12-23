@@ -8,7 +8,7 @@ typedef BlockRank = [r:nat | r <= 4] int(r)
 fun find_line_owner_node{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     line: Sz,
-    cursor: &natLte(n) >> _,
+    cursor: &natLte(n) >> [e:nat | i <= e; e <= n] int(e),
     lcur: &DocLine >> _,
     i: int(i),
     nn: int(n),
@@ -20,7 +20,6 @@ fun find_line_owner_node{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     in
         best
     end else let
-        val () = performance_note(PERF_FOLD_NODE_VISITS, 1)
         val l = doc_line_from(d, lcur, doc_node_start_at(d, i))
         val () = lcur := l
     in
@@ -52,31 +51,50 @@ fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: DocPos, node: NodeRefOf
     end else
         ()
 
-(* The regions [i, nr) stamp their nodes; regions of one line share its node. *)
-fun stamp_regions{n,t:nat | n <= DOC_NODE_MAX}{i,nr:nat | i <= nr; nr <= FR_RECORDS_MAX} .<nr-i>. (
+(* The nodes a search for a line's owner visited: those the cursor passed, and the one it stopped
+   at. *)
+fn owner_visits{n,a,b:nat | a <= b; b <= n; n <= DOC_NODE_MAX}(
+    from: int(a),
+    stop: int(b),
+    nn: int(n)
+):<> [v:nat | v <= b - a + 1] int(v) = if stop < nn then stop - from + 1 else stop - from
+
+(* The regions [i, nr) stamp their nodes; regions of one line share its node. The result is the
+   nodes visited for them. *)
+fun stamp_regions
+    {n,t:nat | n <= DOC_NODE_MAX}
+    {i,nr:nat | i <= nr; nr <= FR_RECORDS_MAX}
+    {c,v:nat | c <= n; v <= c + i}
+    .<nr-i>.
+(
     d: !DocOf(n, t),
     regions: !FoldTableOf(nr),
     nreg: int(nr),
     i: int(i),
     nn: int(n),
-    cursor: &natLte(n) >> _,
+    from: int(c),
     lcur: &DocLine >> _,
     last_line: [l:int | ~1 <= l; l <= SZ_MAX] int(l),
-    last_node: NodeRefOf(n)
-):<1> void =
+    last_node: NodeRefOf(n),
+    visits: int(v)
+):<1> [r:nat] int(r) =
     if i < nreg then let
         val row = fold_region_at(regions, i)
-        val node = (
-            if row.owner = last_line then
-                last_node
-            else
-                find_line_owner_node(d, row.owner, cursor, lcur, cursor, nn, ~1, 0)
-        ): NodeRefOf(n)
-        val () = stamp_one_region_node(d, row.offset, node)
     in
-        stamp_regions(d, regions, nreg, i + 1, nn, cursor, lcur, row.owner, node)
+        if row.owner = last_line then let
+            val () = stamp_one_region_node(d, row.offset, last_node)
+        in
+            stamp_regions(d, regions, nreg, i + 1, nn, from, lcur, last_line, last_node, visits)
+        end else let
+            var cursor: natLte(n) = from
+            val node = find_line_owner_node(d, row.owner, cursor, lcur, from, nn, ~1, 0)
+            val seen = owner_visits(from, cursor, nn)
+            val () = stamp_one_region_node(d, row.offset, node)
+        in
+            stamp_regions(d, regions, nreg, i + 1, nn, cursor, lcur, row.owner, node, visits + seen)
+        end
     end else
-        ()
+        visits
 
 (* The height of a block of lines is the layout's, on a folded line too (stamp_height): it is left as
    it is, since the layout after an edit does not come back to the nodes above it. *)
@@ -114,34 +132,32 @@ fun sync_nodes_hidden_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. 
         sync_nodes_hidden_left(d, i + 1, nn, here)
     end
 
-(* The sizes the fold build rejected, one line each, in the order it met them. *)
-fun fold_rejections_report{k:nat} .<k>. (r: FoldRejectionsOf(k)):<1> void =
+(* The sizes the fold build rejected, one report each, in the order it met them. *)
+fun fold_rejections_report{n,t,k:nat} .<k>. (d: !DocOf(n, t), r: FoldRejectionsOf(k)):<1> void =
     case+ r of
     | ~FoldReasonsEnd() => ()
     | ~FoldReasonsMore(reason, value, rest) => let
-            val () = table_rejected(
-                fold_reason_event(reason),
-                fold_reason_name(reason),
-                fold_reason_key(reason),
-                value
-            )
+            val event = fold_reason_event(reason)
+            val name = fold_reason_name(reason)
+            val key = fold_reason_key(reason)
+            val () = doc_report(d, ReportTableRejected(event, name, key, value))
         in
-            fold_rejections_report(rest)
+            fold_rejections_report(d, rest)
         end
 
 implement doc_compute_foldability{n,t}(d) = let
-    val () = performance_note(PERF_FOLD_PREPARES, 1)
+    val () = doc_count(d, CountFoldPrepares())
     var r = doc_take_regions(d)
     var h = doc_take_hidden(d)
-    val () = fold_rejections_report(fold_region_build(d, r))
+    val () = fold_rejections_report(d, fold_region_build(d, r))
     val () = fold_regions_compute_hidden(d, r, h)
     val () = doc_put_hidden(d, h)
     val nn = doc_node_count(d)
-    var cursor: natLte(n) = 0
     var lcur: DocLine = 0
     val () = clear_folds_left(d, nn, 0)
     val nreg = fold_region_count(r)
-    val () = stamp_regions(d, r, nreg, 0, nn, cursor, lcur, ~1, ~1)
+    val visits = stamp_regions(d, r, nreg, 0, nn, 0, lcur, ~1, ~1, 0)
+    val () = doc_count_amount(d, AmountFoldNodeVisits(), visits)
     val () = doc_put_regions(d, r)
     val () = sync_nodes_hidden_left(d, 0, nn, 0)
 in

@@ -1,4 +1,4 @@
-fun selftest_word_select_at():<1> CheckPassed = let
+fun selftest_word_select_at(work: &PendingWork >> _):<1> CheckPassed = let
     var dw: Doc = doc_open()
     val txt = "hello   world\n\nİLK iğne\n"
     val () = (
@@ -18,7 +18,7 @@ fun selftest_word_select_at():<1> CheckPassed = let
     val r4 = ok4 andalso doc_anchor(dw) = igne_st andalso doc_caret(dw) = arith_add(igne_st, 5)
     val ok_sp = doc_select_word_at(dw, 6)
     val ok_empty = doc_select_word_at(dw, 14)
-    val () = doc_free(dw)
+    val () = pending_work_join(work, doc_free(dw))
 in
     if r1 andalso r2 andalso r3 andalso r4 andalso not(ok_sp) andalso not(ok_empty) then
         1
@@ -26,15 +26,15 @@ in
         0
 end
 
-implement doc_selftest() = let
+implement doc_selftest(work) = let
     var d: Doc = doc_open()
-    val @(kinds_a, kinds_b, kinds_c) = selftest_markdown_part(d)
-    val layout = selftest_layout_part(d)
-    val history = selftest_history_part()
-    val delete = selftest_delete_part()
-    val folding = selftest_folding_model()
-    val w_ok = selftest_word_select_at()
-    val () = doc_free(d)
+    val @(kinds_a, kinds_b, kinds_c) = selftest_markdown_part(d, work)
+    val layout = selftest_layout_part(d, work)
+    val history = selftest_history_part(work)
+    val delete = selftest_delete_part(work)
+    val folding = selftest_folding_model(work)
+    val w_ok = selftest_word_select_at(work)
+    val () = pending_work_join(work, doc_free(d))
     val passed = (
         if kinds_a_passed(kinds_a)
             andalso kinds_b_passed(kinds_b)

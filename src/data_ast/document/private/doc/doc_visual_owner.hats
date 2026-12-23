@@ -130,11 +130,12 @@ implement doc_visual_width(d) =
             width
         end
 
+(* The rows between the two line words of the line; 0 when they are not known. *)
 fun visual_count{b:bool}(
     slot: !option_vt(VisualRows, b),
     version: DocCounter,
     line: DocLineCount
-):<1> [c:nat] int(c) =
+):<1> RowGap =
     case+ slot of
     | None_vt() => 0
     | Some_vt(rows) => let
@@ -143,12 +144,10 @@ fun visual_count{b:bool}(
             if k.version = version then (
                 case+ visual_rows_line_pending(rows, line) of
                 | LineSettled() => let
-                        val @{found = ok, at = count} = visual_rows_count(rows, line)
+                        (* not found reads as no rows *)
+                        val @{found = _, at = count} = visual_rows_count(rows, line)
                     in
-                        if ok then
-                            stored_nat("visual_row_count", count)
-                        else
-                            0
+                        count
                     end
                 | LinePending() => 0
                 | LineOutsideTable() =>
@@ -157,7 +156,7 @@ fun visual_count{b:bool}(
                 0
         end
 
-implement doc_visual_line_rows(d, line) =
+fun visual_line_gap{n,t:nat}(d: !DocOf(n, t), line: DocLineCount):<1> RowGap =
     case+ d of
     | @DOC(s) => let
             val count = visual_count(s.visual, s.ver, line)
@@ -166,13 +165,26 @@ implement doc_visual_line_rows(d, line) =
             count
         end
 
+(* The line words rise with the lines; a pair that falls is reported and counts no row. *)
+implement doc_visual_line_rows(d, line) = let
+    val count = visual_line_gap(d, line)
+in
+    if count >= 0 then
+        count
+    else let
+        val () = stored_rejected(d, "negative", "visual_row_count", count)
+    in
+        0
+    end
+end
+
 implement doc_visual_line_rows_upto(d, line, most) = let
     val count = doc_visual_line_rows(d, line)
 in
     if count <= most then
         count
     else let
-        val () = stored_rejected("beyond_line_bytes", "visual_row_count", count)
+        val () = stored_rejected(d, "beyond_line_bytes", "visual_row_count", count)
     in
         0
     end

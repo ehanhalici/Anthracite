@@ -13,7 +13,7 @@ fun close_note_opened(pf: !Ingress | s: &App_record >> _, name: string, pane: Pa
     val ph = s.tabs
     val () = s.tabs := ts
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 fun close_at(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
@@ -23,7 +23,7 @@ fun close_at(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let
     val ph = s.tabs
     val () = s.tabs := ts
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 (* A split with a.md and c.md on the left, b.md and d.md on the right, in that order of tabs:
@@ -128,7 +128,7 @@ fun delete_chosen(pf: !Ingress | s: &App_record >> _): void = let
     val ph = s.tabs
     val () = s.tabs := ts
 in
-    tabs_free(ph)
+    pending_work_publish(tabs_free(ph))
 end
 
 fun delete_named(pf: !Ingress | s: &App_record >> _, name: string): void = let
@@ -144,7 +144,7 @@ fun delete_way_back(s: &App_record >> _, idx: TabIx): void = let
     val () = app_sync_tab_hists(s, ts)
     val ph = s.tabs
     val () = s.tabs := ts
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val a = need_path_in(buf_cstr(s.vault), "a.md")
     val d = need_path_in(buf_cstr(s.vault), "d.md")
     val hl = app_take_tab_hists(s)

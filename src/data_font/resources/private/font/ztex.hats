@@ -213,6 +213,17 @@ implement font_reports_take(f) =
             work_reports_in_order(held)
         end
 
+implement font_work_add(f, work) =
+    case+ f of
+    | @FONT(s) => let
+            var held: PendingWork = @{tally = s.tally, reports = s.reports}
+            val () = pending_work_join(held, work)
+            val () = s.tally := held.tally
+            val () = s.reports := held.reports
+        in
+            fold@(f)
+        end
+
 implement font_release(slot) =
     case+ slot of
     | ~None_vt() => ()

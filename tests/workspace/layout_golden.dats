@@ -284,7 +284,7 @@ fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
     val () = stored_dump(d)
     val () = nodes_of(d)
 in
-    doc_free(d)
+    pending_work_publish(doc_free(d))
 end
 
 (* ---- width sweep: one summary line per wrap width ---- *)
@@ -338,7 +338,7 @@ fun swept(f: !Font, path: string, width: PxNat): void = let
         sums.1
     )
 in
-    doc_free(d)
+    pending_work_publish(doc_free(d))
 end
 
 fun sweep{r,w:nat | r + w <= PX_MAX} .<r>. (

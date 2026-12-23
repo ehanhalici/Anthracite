@@ -112,7 +112,7 @@ fun selftest_hold_copy{n:nat}(pf: !Ingress | root: string, lines: int(n), to: Wr
         "selftest",
         doc_saved(ingress_answer(pf | doc_save_need(doc, buffer_c_string(path), to)))
     )
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
     val () = buf_free(body)
     val () = buf_free(path)
 in
@@ -251,7 +251,7 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
         " unwatched=",
         unwatched
     )
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
     val () = font_free(f)
     val () = selftest_search_release(s)
 in

@@ -19,6 +19,7 @@ staload "flag.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/document/doc_work.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/layout.sats"
 staload "data_ast/layout/layout_engine.sats"
@@ -1275,6 +1276,7 @@ end
 implement doc_layout_mode(f, d, line_height, read, colw) = let
     val laid = layout_laid(d, line_height, read, colw)
     val () = layout_work_count(f, laid.work)
+    val () = font_work_add(f, doc_work_take(d))
 in
     layout_height(laid)
 end
@@ -1290,6 +1292,7 @@ implement doc_layout_clocked(f, d, line_height, read, colw) = let
     val () = performance_mark_end(PERF_PHASE_DOC_LAYOUT, t0)
 #endif
     val () = layout_work_count(f, laid.work)
+    val () = font_work_add(f, doc_work_take(d))
 in
     laid.height
 end

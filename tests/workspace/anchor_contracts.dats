@@ -8,6 +8,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/document/doc_anchor.sats"
 #include "support/test_line_ix.hats"
 
@@ -85,7 +86,7 @@ fun changes(d: &Doc >> Doc): int = let
     val inserted = bytes("intro\n\n")
     val length = buf_len(inserted)
     val () = doc_set_caret_move(d, 0)
-    val () = doc_insert_buf(d, inserted, length)
+    val () = doc_insert_buf(d, inserted)
     val () = buf_free(inserted)
 in
     expect(d, "^abc", 5, 7) + expect(d, "Same", 4, 18)
@@ -96,7 +97,7 @@ fun cases(d: &Doc >> Doc): int = let
         "literal Same\n\n# Same\nline one\nline two ^abc\n\nOther\ntext ^abcd\n\nmulti one\nmulti two\n\n^stand\n\n## Child\ninside\n# Next\nend\n```\ncode ^fake\n```\n"
     )
     val length = buf_len(source)
-    val () = doc_insert_buf(d, source, length)
+    val () = doc_insert_buf(d, source)
     val () = buf_free(source)
     val blocks = expect(d, "^abc", 3, 5) + expect(d, "^abcd", 6, 8) + expect(d, "^stand", 9, 11)
     val headings = expect(d, "Same", 2, 16) + expect(d, "Child", 14, 16)
@@ -109,7 +110,7 @@ implement main0() = let
     val before = mem_live()
     var document: Doc = doc_open()
     val errors = cases(document)
-    val () = doc_free(document)
+    val () = pending_work_publish(doc_free(document))
     val balanced = ieq(before, mem_live())
     val () = println!("event=anchor_contracts errors=", errors, " balanced=", balanced)
 in

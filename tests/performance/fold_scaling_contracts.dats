@@ -9,6 +9,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/common/ui_common.sats"
 
 fun fill{n:nat} .<n>. (remaining: int(n), text: &Buf >> Buf): void =
@@ -58,12 +59,13 @@ fun check_count(count: int): int = let
     var d: Doc = doc_open()
     val () = performance_reset()
     val length = buf_len(text)
-    val () = doc_insert_buf(d, text, length)
+    val () = doc_insert_buf(d, text)
+    val () = doc_work_publish(d)
     val visits = performance_value(PERF_FOLD_NODE_VISITS)
     val bound = g0int2uint_int_ullint(doc_nnodes(d) + doc_region_count(d))
     val linear = visits <= bound andalso performance_value(PERF_FOLD_PREPARES) = 1ULL
     val ok = linear andalso ieq(doc_region_count(d), count) andalso owners_checked(count, d)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(text)
     val () = println!(
         "event=fold_scaling count=",

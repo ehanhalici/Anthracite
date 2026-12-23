@@ -141,9 +141,6 @@ in
     buf_unindex_var(hidden)
 end
 
-(* buf_peek reports a line outside the table as ~1: such a line is not hidden. *)
-implement fold_region_line_hidden(hidden, line) = let
-    val v = buf_peek(hidden, line)
-in
-    if v < 0 then 0 else v
-end
+(* A byte of the table says one of two things: 0 is a line that shows, any other a hidden one. A line
+   outside the table (~1 from buf_peek) is not hidden. *)
+implement fold_region_line_hidden(hidden, line) = if buf_peek(hidden, line) > 0 then 1 else 0

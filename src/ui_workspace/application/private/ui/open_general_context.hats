@@ -103,7 +103,7 @@ fun on_down_tabs(
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts2
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     save_app_session(pf | s)
 end
@@ -118,7 +118,7 @@ fun press_sidebar(pf: !Ingress | s: &App_record >> _, f: !Font, hit: DownHit): P
     val rest = explorer_header_press(s, hit)
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     rest
 end
@@ -148,7 +148,7 @@ fun press_sidebar_measured(
     val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
 in
     save_app_session(pf | s)
 end
@@ -209,7 +209,7 @@ fun dispatch_menu_down(
     val ts1 = handle_menu_click_v2(pf | s, fx, f, r, ts0, idx, hit.x, hit.y, keep_open)
     val ph = s.tabs
     val () = s.tabs := ts1
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () =
         if not(keep_open) then (
             s.menu := MenuNone;
@@ -453,7 +453,7 @@ fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: TabIx, to_i: Nat
     val ts2 = tabs_move(ts, from_i, to_i)
     val ph = s.tabs
     val () = s.tabs := ts2
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = tab_pane_move(s.tab_pane, from_i, to_i)
     val () = app_move_tab_hist(s, from_i, to_i)
     val () = s.active := reorder_index(s.active, from_i, to_i)

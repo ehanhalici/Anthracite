@@ -13,13 +13,18 @@ fun app_tab_placed(r: TabsPut): TabPlaced =
     case+ r of
     | ~TabsPutDone(ts) => TabShown(ts)
     | ~TabsPutReplaced(ts, doc, path) => let
-            val () = doc_free(doc)
+            val () = pending_work_publish(doc_free(doc))
             val () = buf_free(path)
         in
             TabShown(ts)
         end
-    | ~TabsPutNone(ts) => TabKept(ts)
-    | ~TabsPutFull(ts) => let
+    | ~TabsPutNone(ts, left) => let
+            val () = pending_work_publish(left)
+        in
+            TabKept(ts)
+        end
+    | ~TabsPutFull(ts, left) => let
+            val () = pending_work_publish(left)
             val () = println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
         in
             TabKept(ts)
@@ -48,6 +53,7 @@ fun tabs_put_note(ts: Tabs, idx: TabIx, path: Buf, r: NoteRead): TabsPut = let
             | DocLoadMissing() => ()
             | DocLoadRejected(e) => note_fault_log(NoteNotLoaded(), buffer_c_string(path))
         )
+    val () = doc_work_publish(doc)
     val dd = doc
 in
     tabs_open_loaded(ts, idx, path, dd, load)
@@ -71,12 +77,16 @@ fun note_has_path(pf: !Ingress | path: !Buf): bool =
 fun app_replaced_keep(pf: !Ingress | doc: Doc, path: Buf, kept: &ClosedDocs >> _): void =
     if closed_docs_on(kept) andalso doc_unsaved_at(doc) = 0LL andalso note_has_path(pf | path)
     then let
-        val () =
-            closed_docs_keep(kept, doc, path, ingress_answer(pf | NeedStamp(need_path_of(path))))
+        val () = pending_work_publish(closed_docs_keep(
+            kept,
+            doc,
+            path,
+            ingress_answer(pf | NeedStamp(need_path_of(path)))
+        ))
     in
         buf_free(path)
     end else let
-        val () = doc_free(doc)
+        val () = pending_work_publish(doc_free(doc))
     in
         buf_free(path)
     end
@@ -90,8 +100,8 @@ fun app_tab_placed_kept(pf: !Ingress | r: TabsPut, kept: &ClosedDocs >> _): TabP
             TabShown(ts)
         end
     | ~TabsPutDone(ts) => TabShown(ts)
-    | ~TabsPutNone(ts) => TabKept(ts)
-    | ~TabsPutFull(ts) => app_tab_placed(TabsPutFull(ts))
+    | ~TabsPutNone(ts, left) => app_tab_placed(TabsPutNone(ts, left))
+    | ~TabsPutFull(ts, left) => app_tab_placed(TabsPutFull(ts, left))
 
 (* How far an open came without a note's text: to its end (an image, a kept document), or to the
    note as it was read, for the tab of path. *)
@@ -115,12 +125,16 @@ fun app_tab_open_run{s:nat} .<s>. (
             | ~TabOpenedAsk(ts2, path2, next) =>
                 app_tab_open_run(pf | ts2, idx, path2, next, reuse, kept)
         )
-    | ~TabOpenKept(n) => (
-            case+ tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n)) of
+    | ~TabOpenKept(n) => let
+            var left: PendingWork = pending_work_none()
+            val opened = tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n), left)
+            val () = pending_work_publish(left)
+        in
+            case+ opened of
             | ~TabOpenedDone(r) => TabReachedEnd(app_tab_placed_kept(pf | r, kept))
             | ~TabOpenedAsk(ts2, path2, next) =>
                 app_tab_open_run(pf | ts2, idx, path2, next, reuse, kept)
-        )
+        end
     | ~TabOpenNote(n) => TabReachedNote(ts, path, answer_note(ingress_answer(pf | n)))
 
 (* The open of path at idx (replacing tab idx, appended past the end) up to the note's text. A store
@@ -147,7 +161,7 @@ fun app_tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> 
 fun app_tabs_open(pf: !Ingress | ts: Tabs, path: Buf): Tabs = let
     var none = closed_docs_make(Off)
     val r = app_tabs_open_kept(pf | ts, path, none)
-    val () = closed_docs_free(none)
+    val () = pending_work_publish(closed_docs_free(none))
 in
     r
 end
@@ -916,11 +930,20 @@ in
     save_everything_from(pf | ts, tabs_len(ts), 0)
 end
 
+(* Tab i leaves the list when its text is saved (tabs_drop_saved), its document's work published. *)
+fun app_tab_let_go(ts: Tabs, i: Nat, saved: Toggle): Tabs = let
+    var left: PendingWork = pending_work_none()
+    val rest = tabs_drop_saved(ts, i, saved, left)
+    val () = pending_work_publish(left)
+in
+    rest
+end
+
 (* Closing tab i saves it first; a tab whose save failed stays open. *)
 fun app_tabs_drop(pf: !Ingress | ts: Tabs, i: Nat): Tabs = let
     val r = app_tab_save(pf | ts, i)
 in
-    tabs_drop_saved(ts, i, toggle_of(r.saved))
+    app_tab_let_go(ts, i, toggle_of(r.saved))
 end
 
 fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: TabIx, kept: &ClosedDocs >> _): Tabs = let
@@ -930,8 +953,11 @@ fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: TabIx, kept: &ClosedDocs >> _
         | ~None_vt() => None_vt()
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
+    var left: PendingWork = pending_work_none()
+    val rest = tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp, left)
+    val () = pending_work_publish(left)
 in
-    tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp)
+    rest
 end
 
 fun app_tabs_flush_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (

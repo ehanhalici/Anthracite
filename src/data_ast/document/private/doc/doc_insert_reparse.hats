@@ -16,10 +16,10 @@ in
     edit_note(d, lines0, nodes0, hidden0)
 end
 
-(* Insert the n bytes of src at the caret; the caret and the anchor go after them. *)
-fun doc_insert_here{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+(* Insert the first n bytes of src at the caret; the caret and the anchor go after them. *)
+fun doc_insert_here{nn,tt:nat}{k,c:nat | k <= SZ_MAX; k <= c}(
     d: &DocOf(nn, tt) >> Doc,
-    src: !Buf,
+    src: !BufN(c),
     n: int(k)
 ):<1> void = let
     prval () = doc_bounds(d)
@@ -38,7 +38,11 @@ in
 end
 
 (* The bytes replace the selection. *)
-fun doc_insert_at{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
+fun doc_insert_at{k,c:nat | k <= SZ_MAX; k <= c}(
+    d: &Doc >> Doc,
+    src: !BufN(c),
+    n: int(k)
+):<1> void = let
     val sel = doc_selection(d)
     val () =
         if sel.start < sel.finish then
@@ -49,11 +53,14 @@ in
     doc_insert_here(d, src, n)
 end
 
-(* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
-   past its length, so byte 0 exists). *)
-fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: Sz):<1> void =
+(* Record the edit kind from the first byte of a one-byte insertion. *)
+fun doc_insert_record{nD1,tD1:nat}{k,c:nat | k <= c}(
+    d: !DocOf(nD1, tD1),
+    src: !BufN(c),
+    n: int(k)
+):<1> void =
     if n = 1 then let
-        val b = cstr_byte(buf_cstr(src), 0)
+        val b = bufn_get(src, 0)
     in
         if b = 32 orelse b = 10 then
             doc_record(d, OpBreak)
@@ -62,10 +69,13 @@ fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: Sz):<1> vo
     end else
         doc_record(d, OpBreak)
 
-implement doc_insert_buf(d, src, n) = let
+implement doc_insert_buf(d, src) = let
+    val () = buf_index_borrow(src)
+    val n = bufn_len(src)
     val () = doc_insert_record(d, src, n)
+    val () = doc_insert_at(d, src, n)
 in
-    doc_insert_at(d, src, n)
+    buf_unindex_borrow(src)
 end
 
 (* Room for the k bytes and a terminator. k = I32_MAX is past SZ_MAX, so buf_make refuses that
@@ -81,8 +91,7 @@ fun doc_fill_ptr_buf(tmp: &Buf >> _, p: ptr, k: Nat):<1> void =
 implement doc_insert(d, p, n) = let
     var tmp = buf_make(ptr_buf_room(n))
     val () = doc_fill_ptr_buf(tmp, p, n)
-    val l = buf_len(tmp)
-    val () = doc_insert_buf(d, tmp, l)
+    val () = doc_insert_buf(d, tmp)
 in
     buf_free(tmp)
 end
@@ -91,9 +100,11 @@ end
 fun doc_insert_sized_str(d: &Doc >> Doc, s: string, n: Sz):<1> void = let
     var tmp = buf_make(arith_add(n, 1))
     val () = doc_fill_ptr_buf(tmp, c_str_ptr(s), n)
-    val () = doc_insert_at(d, tmp, n)
+    val () = buf_index_var(tmp)
+    val held = bufn_len(tmp)
+    val () = doc_insert_at(d, tmp, held)
 in
-    buf_free(tmp)
+    bufn_free(tmp)
 end
 
 (* Does the text hold the byte b at p? *)

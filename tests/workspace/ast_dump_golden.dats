@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/parser/block/blk_parse.sats"
@@ -24,7 +25,7 @@ fun dump(text: string): Buf = let
     val () = ast_parse_all(d)
     var out: Buf = buf_make(DUMP_BYTES)
     val () = ast_dump(d, out)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     out
 end

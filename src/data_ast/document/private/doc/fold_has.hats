@@ -19,7 +19,7 @@ fun fold_push{nD1,tD1:nat}{p:nat | p <= tD1}(d: !DocOf(nD1, tD1), place: int(p))
    is reported and nothing is folded. *)
 implement fold_add(d, off) =
     if off > doc_text_len(d) then
-        stored_rejected("past_text", "fold_offset", off)
+        stored_rejected(d, "past_text", "fold_offset", off)
     else if fold_has(d, off) then
         ()
     else
@@ -83,23 +83,10 @@ fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
             fold@(d)
         end
 
-(* The hidden flag of a line is 0 or 1; any other byte value is reported and read as 0
-   (not hidden). *)
-fun hidden_flag{v:nat | v < 256}(k: int(v)):<1> [h:nat | h <= 1] int(h) =
-    if k = 1 then
-        1
-    else if k = 0 then
-        0
-    else let
-        val () = println!("event=line_hidden status=rejected reason=not_a_flag value=", k)
-    in
-        0
-    end
-
 implement doc_is_line_hidden(d, line) =
     case+ d of
     | @DOC(s) => let
-            val h = hidden_flag(fold_region_line_hidden(s.hidden, line))
+            val h = fold_region_line_hidden(s.hidden, line)
         in
             fold@(d);
             h

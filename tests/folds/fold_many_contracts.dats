@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 
 (* BUG-044: fold k is stored at word k. Thousands of folds must neither abort
    the strict Buf accessors nor disturb has/del/shift/edit. *)
@@ -87,7 +88,7 @@ implement main0() = let
     val e7 = (if ieq(fold_count(d), NFOLDS / 2) then 0 else 1): Bit
     val () = del_step(NFOLDS / 2, d, 1, 5)
     val e8 = (if ieq(fold_count(d), 0) then 0 else 1): Bit
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val e9 = (if ieq(before, mem_live()) then 0 else 1): Bit
     val errors = ((e1 + e2) + (e3 + e4)) + ((e5 + e6) + ((e7 + e8) + e9))
     val () = println!("event=fold_many_contracts errors=", errors)

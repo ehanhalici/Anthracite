@@ -36,7 +36,7 @@ in
         else let
             val () = buf_free(path)
         in
-            TabOpenedDone(TabsPutNone(ts))
+            TabOpenedDone(TabsPutNone(ts, pending_work_none()))
         end
     ) else let
         val next = note_plan(path, use_kept)
@@ -50,10 +50,10 @@ implement tabs_open_loaded(ts, idx, path, doc, load) =
     | ~DocLoaded() => open_doc_at(ts, idx, doc, path)
     | ~DocLoadMissing() => open_doc_at(ts, idx, doc, path)
     | ~DocLoadRejected(e) => let
-            val () = doc_free(doc)
+            val left = doc_free(doc)
             val () = buf_free(path)
         in
-            TabsPutNone(ts)
+            TabsPutNone(ts, left)
         end
 
 (* In place: unlinks cell i (i < n) and returns it as a one-element list. *)
@@ -176,7 +176,7 @@ in
     in
         TabsPutDone(cells)
     end else
-        TabsPutFull(ts)
+        TabsPutFull(ts, pending_work_none())
 end
 
 implement tabs_toggle(ts, idx, ni) = let

@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/folding/fold_region.sats"
 
@@ -88,7 +89,7 @@ fun run(path: string): Nat = let
     (* A line that owns no record is ~1. *)
     val lookups = test_miss(fold_region_of_line(regions, doc_nlines(d)) = ~1)
     val () = fold_table_free(regions)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val health = test_miss(loaded andalso ieq(before, mem_live()))
 in
     errors + lookups + health

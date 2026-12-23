@@ -737,6 +737,7 @@ fun restore_existing(
                 var d: Doc = doc_open()
                 val () = doc_load_note(d, buffer_c_string(path), note)
                 val () = doc_loaded_log(buffer_c_string(path))
+                val () = doc_work_publish(d)
                 val () = buf_push(tab_pane, pane)
             in
                 open_tab_with(ts, d, path, sc)
@@ -893,7 +894,7 @@ fun trim_closed(s: &App_record >> _): void = let
         else
             2047 * 1048576
 in
-    closed_docs_trim(s.closed, count, bytes)
+    pending_work_publish(closed_docs_trim(s.closed, count, bytes))
 end
 
 fun topbar_tabs_x0(s: &App_record): [x:int | 124 <= x; x <= PX_MAX] int(x) =

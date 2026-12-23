@@ -181,7 +181,7 @@ fun split_pane_single(pf: !Ingress | s: &App_record >> _): void = let
     val ts2 = app_tabs_put(tabs_clone_tab(ts, 0))
     val ph = s.tabs
     val () = s.tabs := ts2
-    val () = tabs_free(ph)
+    val () = pending_work_publish(tabs_free(ph))
     val () = app_clone_tab_hist(s, 0)
     val () = buf_extend(s.tab_pane, 2)
     val () = mark_split_panes(s.tab_pane)

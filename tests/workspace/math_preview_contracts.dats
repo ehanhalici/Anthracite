@@ -41,11 +41,11 @@ fun check(source: string, expected: string): int = let
     var output = buf_make(0)
     val () = buffer_append_string(input, source)
     val n = buf_len(input)
-    val () = doc_insert_buf(d, input, n)
+    val () = doc_insert_buf(d, input)
     val () = buffer_append_string(output, "prefix:")
     val () = math_append_preview(d, 0, n, output)
     val ok = matches(output, expected)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(input)
     val () = buf_free(output)
 in
@@ -80,7 +80,7 @@ fun check_projection(source: string, raw_line: RawFirst, expected: string): int 
     var input = buf_make(0)
     val () = buffer_append_string(input, source)
     val n = buf_len(input)
-    val () = doc_insert_buf(d, input, n)
+    val () = doc_insert_buf(d, input)
     var notes1: WorkReports
     val rows = visual_projection_make(d, proj_key(raw_line), notes1)
     val () = work_reports_print(notes1)
@@ -88,7 +88,7 @@ fun check_projection(source: string, raw_line: RawFirst, expected: string): int 
     val ok = matches(text, expected)
     val () = visual_rows_dispose(rows)
     val () = buf_free(input)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     if ok then 0 else 1
 end

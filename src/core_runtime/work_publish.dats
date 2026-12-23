@@ -7,6 +7,8 @@
 staload "mem.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
+staload "data_ast/document/doc.sats"
+staload "data_ast/document/doc_work.sats"
 staload "core_runtime/performance.sats"
 staload "os/diag.sats"
 staload "core_runtime/work_publish.sats"
@@ -27,6 +29,10 @@ implement work_publish(t) = let
     val () = performance_note_total(PERF_LAYOUT_UPDATES, t.layout_updates)
     val () = performance_note_total(PERF_WIDTH_QUERIES, t.width_queries)
     val () = performance_note_total(PERF_FONT_ATLAS_UPLOADS, t.atlas_uploads)
+    val () = performance_note_total(PERF_AST_PARSES, t.ast_parses)
+    val () = performance_note_total(PERF_FOLD_PREPARES, t.fold_prepares)
+    val () = performance_note_total(PERF_FOLD_NODE_VISITS, t.fold_node_visits)
+    val () = performance_note_total(PERF_VISUAL_INDEX_BUILDS, t.visual_index_builds)
 in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end
@@ -167,6 +173,22 @@ fn report_print(x: WorkReport):<1> void =
     | ~ReportFont(what) => font_report_print(what)
     | ~ReportTableFault(fault) => table_fault_print(fault)
     | ~ReportInertLookups(count) => inert_print(count)
+    | ~ReportTableRejected(event, reason, key, value) =>
+        println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
+    | ~ReportParseNodeLimit() => println!("event=parse status=failed reason=node_limit")
+    | ~ReportParseTextRange() => println!("event=parse status=failed reason=text_range")
+    | ~ReportParseStartOutside(from, text) =>
+        println!("event=parse status=failed reason=text_range from=", from, " text=", text)
+    | ~ReportLinesOutsideCapacity() =>
+        println!("event=lines_length status=failed reason=outside_capacity")
+    | ~ReportStoredValue(reason, field, v) => println!(
+            "event=stored_value status=rejected reason=",
+            reason,
+            " field=",
+            field,
+            " value=",
+            v
+        )
 
 fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
     case+ xs of
@@ -178,6 +200,14 @@ fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)):<1> void =
         end
 
 implement work_reports_print(xs) = reports_print(xs)
+
+implement pending_work_publish(work) = let
+    val () = work_publish(work.tally)
+in
+    work_reports_print(work_reports_in_order(work.reports))
+end
+
+implement doc_work_publish(d) = pending_work_publish(doc_work_take(d))
 
 implement font_work_publish(f) = let
     val () = work_publish(font_tally_take(f))

@@ -75,10 +75,10 @@ fun selftest_live_preview_heading_on(f: Font, r: !Rend, native: bool): natLte(1)
     val l1_raw = not(doc_line_is_preview(d, Off, 1))
     val () = doc_set_cursor_active(d, Off)
     val blurred_all_prev = doc_line_is_preview(d, Off, 0) andalso doc_line_is_preview(d, Off, 1)
-    val () = cache_free(cache);
+    val () = pending_work_publish(cache_free(cache));
     val () = buf_free(vault);
     val () = buf_free(scratch)
-    val () = doc_free(d);
+    val () = pending_work_publish(doc_free(d));
     val () = font_free(f)
 in
     if native
@@ -170,7 +170,7 @@ fun selftest_session_roundtrip(pf: !Ingress | root: string): natLte(1) = let
         od,
         two
     )
-    val () = tabs_free(two)
+    val () = pending_work_publish(tabs_free(two))
     val s = config_load_session(pf | root)
     val ok = (if session_fields_ok(s) then 1 else 0): natLte(1)
     val () = session_free(s)
@@ -317,7 +317,7 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = le
             1
         else
             0
-    val () = tabs_free(d2)
+    val () = pending_work_publish(tabs_free(d2))
     val () = buf_free(tp)
 in
     ok
@@ -366,8 +366,8 @@ fun selftest_draw(
     val () = selftest_widgets_b(fnt, r)
     val nav_ok = selftest_nav_and_scroll(pf | fnt, r)
     val () = font_free(fnt)
-    val () = doc_free(doc)
-    val () = cache_free(cache)
+    val () = pending_work_publish(doc_free(doc))
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
     val () = buf_free(scratch)
 in

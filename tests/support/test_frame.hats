@@ -6,6 +6,7 @@
 staload "ingress/ingress.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/application/render_effects.sats"
+staload "core_runtime/work_publish.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
@@ -127,8 +128,9 @@ fun test_draw_doc{nD1,tD1:nat}(
         mode
     )
     prval () = ingress_close(pf)
+    val () = doc_work_publish(d)
 in
-    ()
+    pending_work_publish(cache_doc_work_take(cache))
 end
 
 fun test_focus_walk{n:nat} .<n>. (

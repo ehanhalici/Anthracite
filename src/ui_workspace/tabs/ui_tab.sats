@@ -4,6 +4,7 @@ staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "foundation/instant.sats"
+staload "foundation/work_tally.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
@@ -43,19 +44,25 @@ datavtype ClosedDocList(n:int) =
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 
 fun closed_docs_make(keep: Toggle):<> ClosedDocs
-fun closed_docs_free(kept: ClosedDocs):<1> void
+(* A document let go leaves its work (doc_free): these hand it to the caller, which publishes it. *)
+fun closed_docs_free(kept: ClosedDocs):<1> PendingWork
 (* Drops the oldest entries past count documents or bytes (estimated) of them; ~1 bytes keeps
    nothing. *)
-fun closed_docs_trim(kept: &ClosedDocs >> _, count: Nat, bytes: TabIx):<1> void
+fun closed_docs_trim(kept: &ClosedDocs >> _, count: Nat, bytes: TabIx):<1> PendingWork
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
 fun closed_docs_count(kept: !ClosedDocs):<> [c:nat] int(c)
 (* A document that left its tab without closing it (another note took the tab), nothing of it
    unwritten: kept under the stamp of the note at path, freed when there is none. *)
-fun closed_docs_keep(kept: &ClosedDocs >> _, doc: Doc, path: !Buf, a: Answer(nk_stamp)):<1> void
+fun closed_docs_keep(
+    kept: &ClosedDocs >> _,
+    doc: Doc,
+    path: !Buf,
+    a: Answer(nk_stamp)
+):<1> PendingWork
 (* The own-write stamp of the document kept for path (doc_own_write_take), none without one. *)
 fun closed_docs_own_write_take(kept: !ClosedDocs, path: !Buf):<1> Option_vt(FileStamp)
 (* The document kept for path is let go: another program changed its note. *)
-fun closed_docs_forget(kept: &ClosedDocs >> _, path: !Buf):<1> void
+fun closed_docs_forget(kept: &ClosedDocs >> _, path: !Buf):<1> PendingWork
 (* Whether the store keeps documents (a store made with closed_docs_make(false), the
    shell read ANTHRACITE_TAB_CACHE=0, keeps nothing). *)
 fun closed_docs_on(kept: !ClosedDocs):<> bool
@@ -79,13 +86,14 @@ datavtype TabOpen(int) =
 (* A tab put in the list (added, appended, copied); a tab whose place another took, with the document
    it held and that document's path; nothing to put, because the
    image is not there or the note could not be loaded; or a tab refused because the list already
-   holds TABS_MAX tabs. The last two keep the list as it was and free the tab's cells. The shell
-   logs a refusal (event=tab_open status=rejected reason=tab_limit). *)
+   holds TABS_MAX tabs. The last two keep the list as it was, free the tab's cells and carry the
+   work its document left. The shell logs a refusal (event=tab_open status=rejected
+   reason=tab_limit). *)
 datavtype TabsPut =
     | TabsPutDone of (Tabs)
     | TabsPutReplaced of (Tabs, Doc, Buf)
-    | TabsPutNone of (Tabs)
-    | TabsPutFull of (Tabs)
+    | TabsPutNone of (Tabs, PendingWork)
+    | TabsPutFull of (Tabs, PendingWork)
 
 datavtype TabOpened(int) =
     | {s:nat} TabOpenedDone(s) of (TabsPut)
@@ -103,13 +111,15 @@ fun tabs_open_checked(
     use_kept: Toggle,
     a: Answer(nk_state)
 ):<1> TabOpened(2)
-(* The kept document when its file is unchanged, else the note is asked for. *)
+(* The kept document when its file is unchanged, else the note is asked for. left: the work of a
+   document let go is added to it, here and where a tab closes. *)
 fun tabs_open_kept_stamped(
     ts: Tabs,
     idx: TabIx,
     path: Buf,
     kept: &ClosedDocs >> _,
-    a: Answer(nk_stamp)
+    a: Answer(nk_stamp),
+    left: &PendingWork >> _
 ):<1> TabOpened(1)
 (* A note loaded into doc (doc_load_read; the shell logs the load): a note that is there but was
    not loaded opens nothing (doc and path are freed); a missing note opens the empty document
@@ -134,7 +144,7 @@ fun tabs_flush_plan(ts: !Tabs, idx: TabIx, vault: !Buf, all: Toggle):<1> TabSave
 fun tabs_flush_checked(ts: !Tabs, idx: TabIx, all: Toggle, a: Answer(nk_state)):<1> TabSave
 
 (* Closing tab i after its save: a tab whose save failed stays open (no data is lost). *)
-fun tabs_drop_saved(ts: Tabs, i: Nat, saved: Toggle):<1> Tabs
+fun tabs_drop_saved(ts: Tabs, i: Nat, saved: Toggle, left: &PendingWork >> _):<1> Tabs
 (* Closing tab i into the store: the stamp of its saved file is asked first (none for an
    image, a failed save or a store that keeps nothing); the document is kept under it. *)
 fun tabs_keep_plan(
@@ -149,7 +159,8 @@ fun tabs_drop_kept_saved(
     i: TabIx,
     saved: Toggle,
     kept: &ClosedDocs >> _,
-    stamp: Option_vt(Answer(nk_stamp))
+    stamp: Option_vt(Answer(nk_stamp)),
+    left: &PendingWork >> _
 ):<1> Tabs
 
 (* The bytes of p after the prefix pfx (a whole path segment: the prefix is p itself or is followed
@@ -159,7 +170,8 @@ fun tab_path_tail(p: !Buf, pfx: !Buf):<> [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 (* The path p under the prefix old_p (tab_path_tail gave the tail) moved under new_p. *)
 fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf):<1> Buf
 
-fun tabs_free(ts: Tabs):<1> void
+(* The work the documents left. *)
+fun tabs_free(ts: Tabs):<1> PendingWork
 fun tabs_len{n:nat}(ts: !TabList(n)):<1> [n <= TABS_MAX] int(n)
 (* The bound of a list, read off its first cell (no walk). *)
 fun tabs_bounded{n:nat}(ts: !TabList(n)):<> [n <= TABS_MAX] void

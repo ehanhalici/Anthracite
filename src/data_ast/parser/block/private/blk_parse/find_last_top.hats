@@ -99,7 +99,7 @@ in
     in
         q - p0
     end else let
-        val () = println!("event=parse status=failed reason=text_range from=", p0, " text=", tl)
+        val () = doc_report(d, ReportParseStartOutside(p0, tl))
         val () = doc_parse_reject(d, ParseTextRange)
     in
         0

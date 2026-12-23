@@ -29,6 +29,8 @@ staload "ui_workspace/application/ui.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "core_runtime/platform_wait.sats"
 staload "core_runtime/clipboard.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "core_runtime/selftest.sats"
 
 macdef SELFTEST_MIN_POLL_MS = 80
@@ -59,7 +61,7 @@ fun selftest_big_load(pf: !Ingress | ):<1> void = let
             0
     ): DocPos
     val big_c_line = doc_line_of(d_big, big_tail)
-    val () = doc_free(d_big)
+    val () = pending_work_publish(doc_free(d_big))
     val big_digit = (if big_ok then 1 else 0): int
 in
     println!("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
@@ -108,7 +110,7 @@ fun selftest_note_saves(pf: !Ingress | root: string):<1> Passed = let
         | ~EffectDone() => ()
         | ~EffectFailed(_) => report_failure("selftest_unlink", p)
     )
-    val () = doc_free(dvfs)
+    val () = pending_work_publish(doc_free(dvfs))
     val () = buf_free(disk_path)
     val vfs_ok = (if vfs_ok1 = 1 andalso vfs_ok2 = 1 then 1 else 0): Passed
     val () = println!("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
@@ -142,7 +144,8 @@ fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)):<1> void =
 (* The AST self test, right after the document's: its failed checks are printed where the
    document self test printed them. 1 when every check passed. *)
 fun ast_selftest_run():<1> Passed = let
-    val @{passed = passed, findings = findings} = ast_selftest()
+    val @{passed = passed, findings = findings, work = work} = ast_selftest()
+    val () = pending_work_publish(work)
     val () = ast_findings_print(findings)
 in
     passed
@@ -237,7 +240,9 @@ end
 
 (* The document self test: its lines printed, 1 when every check passed. *)
 fun doc_selftest_run():<1> Passed = let
-    val t = doc_selftest()
+    var work: PendingWork = pending_work_none()
+    val t = doc_selftest(work)
+    val () = pending_work_publish(work)
     val () = doc_selftest_print(t)
 in
     t.passed

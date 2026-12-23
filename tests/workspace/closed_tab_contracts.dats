@@ -23,6 +23,8 @@ staload "os/cstr.sats"
 staload "os/diag.sats"
 staload "os/selftest_fixture.sats"
 staload "data_ast/document/doc.sats"
+staload "foundation/work_tally.sats"
+staload "core_runtime/work_publish.sats"
 staload "core_runtime/performance.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
@@ -38,27 +40,35 @@ fun tabs_of(r: TabsPut): Tabs =
     case+ r of
     | ~TabsPutDone(ts) => ts
     | ~TabsPutReplaced(ts, doc, path) => let
-            val () = doc_free(doc)
+            val () = pending_work_publish(doc_free(doc))
             val () = buf_free(path)
         in
             ts
         end
-    | ~TabsPutNone(ts) => ts
-    | ~TabsPutFull(ts) => ts
+    | ~TabsPutNone(ts, left) => let
+            val () = pending_work_publish(left)
+        in
+            ts
+        end
+    | ~TabsPutFull(ts, left) => let
+            val () = pending_work_publish(left)
+        in
+            ts
+        end
 
 (* The same for an open with a store: the document whose tab another note took is kept. *)
 fun tabs_of_kept(pf: !Ingress | r: TabsPut, kept: &ClosedDocs >> _): Tabs =
     case+ r of
     | ~TabsPutReplaced(ts, doc, path) => let
             val stamp = ingress_answer(pf | NeedStamp(need_path_of(path)))
-            val () = closed_docs_keep(kept, doc, path, stamp)
+            val () = pending_work_publish(closed_docs_keep(kept, doc, path, stamp))
             val () = buf_free(path)
         in
             ts
         end
     | ~TabsPutDone(ts) => ts
-    | ~TabsPutNone(ts) => ts
-    | ~TabsPutFull(ts) => ts
+    | ~TabsPutNone(ts, left) => tabs_of(TabsPutNone(ts, left))
+    | ~TabsPutFull(ts, left) => tabs_of(TabsPutFull(ts, left))
 
 (* A note for a tab: loaded, its load logged (a note there but not loaded reported), then put. *)
 fun tabs_open_note(ts: Tabs, idx: TabIx, path: Buf, a: Answer(nk_note)): TabsPut = let
@@ -97,11 +107,15 @@ fun open_run{s:nat} .<s>. (
             | ~TabOpenedDone(r) => tabs_of_kept(pf | r, kept)
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, idx, p2, next, kept)
         )
-    | ~TabOpenKept(n) => (
-            case+ tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n)) of
+    | ~TabOpenKept(n) => let
+            var left: PendingWork = pending_work_none()
+            val opened = tabs_open_kept_stamped(ts, idx, path, kept, ingress_answer(pf | n), left)
+            val () = pending_work_publish(left)
+        in
+            case+ opened of
             | ~TabOpenedDone(r) => tabs_of_kept(pf | r, kept)
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, idx, p2, next, kept)
-        )
+        end
     | ~TabOpenNote(n) =>
         tabs_of_kept(pf | tabs_open_note(ts, idx, path, ingress_answer(pf | n)), kept)
 
@@ -151,8 +165,11 @@ fun tabs_drop_kept(pf: !Ingress | ts: Tabs, i: TabIx, kept: &ClosedDocs >> _): T
         | ~None_vt() => None_vt()
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
+    var left: PendingWork = pending_work_none()
+    val rest = tabs_drop_kept_saved(ts, i, toggle_of(saved), kept, stamp, left)
+    val () = pending_work_publish(left)
 in
-    tabs_drop_kept_saved(ts, i, toggle_of(saved), kept, stamp)
+    rest
 end
 
 (* mtime has one-second resolution in the stamp used by some file systems. *)
@@ -204,7 +221,7 @@ end
 fun cycle(pf: !Ingress | path: !Buf, kept: &ClosedDocs >> _): @(int, ptr, int) = let
     val @(loads, identity, length, ts) = open_once(pf | path, kept)
     val ts = tabs_drop_kept(pf | ts, 0, kept)
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
 in
     @(loads, identity, length)
 end
@@ -240,7 +257,7 @@ fun taken_over(pf: !Ingress | first: !Buf, other: !Buf, kept: &ClosedDocs >> _):
     val () = performance_reset()
     val ts = tabs_open_at(pf | ts, 0, path_copy(first), kept)
     val seen = ieq(loads(), 1)
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
 in
     ieq(stored, 1) andalso ieq(left, 1) andalso back andalso placed andalso seen
 end
@@ -284,7 +301,7 @@ fun prefix_is{p:nat | p <= LINE_PREFIX_MAX}(
     val () = buf_free(got)
     val () = buf_free(want)
     val () = buf_free(no_path)
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
 in
     ok
 end
@@ -337,7 +354,7 @@ fun jump_is(line: Nat, col: Nat, mlen: Nat, caret: int, flash_st: int, flash_en:
             ()
         else
             println!("event=tab_jump_case status=failed caret=", got, " st=", st, " en=", en)
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
 in
     ok
 end
@@ -359,7 +376,7 @@ fun trim_left(
     bytes: TabIx
 ): int = let
     val _ = cycle(pf | path, kept)
-    val () = closed_docs_trim(kept, count, bytes)
+    val () = pending_work_publish(closed_docs_trim(kept, count, bytes))
 in
     closed_docs_count(kept)
 end
@@ -394,12 +411,12 @@ implement main0() = let
     val prefixes = line_prefixes_ok()
     val jumps = jumps_ok()
     (* ANTHRACITE_TAB_CACHE=0 reaches the store as closed_docs_make(false) (read once by the shell). *)
-    val () = closed_docs_free(kept)
+    val () = pending_work_publish(closed_docs_free(kept))
     val () = kept := closed_docs_make(Off)
     val @(a, ida, la) = cycle(pf | path, kept)
     val @(b, idb, lb) = cycle(pf | path, kept)
     val disabled = ieq(a, 1) andalso ieq(b, 1) andalso ieq(closed_docs_count(kept), 0)
-    val () = closed_docs_free(kept)
+    val () = pending_work_publish(closed_docs_free(kept))
     val balanced = ieq(mem_live(), before)
     val () = println!(
         "event=closed_tab_contracts reused=",

@@ -14,7 +14,12 @@ macdef AST_REPARSE_DO_RESYNC_INITIAL_BYTES = 64
 stadef BLOCK_DEPTH_MAX = 12
 
 staload "mem.sats"
+#ifdef ANTHRACITE_PHASE_PROBE
+#then
 staload "core_runtime/performance.sats"
+#endif
+staload "foundation/work_tally.sats"
+staload "data_ast/document/doc_work.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "flag.sats"

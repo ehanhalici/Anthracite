@@ -399,6 +399,13 @@ add_test(NAME parse_node_limit_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:parse_node_limit_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_node_limit.cmake")
 set_tests_properties(parse_node_limit_contracts PROPERTIES LABELS document TIMEOUT 150)
 
+anthracite_contract_test(doc_work_contracts tests/workspace/doc_work_contracts.dats)
+target_link_libraries(doc_work_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME doc_work_contracts COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:doc_work_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_doc_work.cmake")
+set_tests_properties(doc_work_contracts PROPERTIES LABELS document TIMEOUT 60)
+
 anthracite_contract_test(image_oracle_contracts tests/image/test_jpg_oracle.dats)
 target_include_directories(image_oracle_contracts PRIVATE "${CMAKE_SOURCE_DIR}/vendor" "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(image_oracle_contracts PRIVATE anthracite_host native_text_engine m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

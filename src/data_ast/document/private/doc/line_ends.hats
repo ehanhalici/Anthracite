@@ -7,7 +7,7 @@ in
     if s <= t then
         s
     else let
-        val () = stored_rejected("past_text", "line_start", s)
+        val () = stored_rejected(d, "past_text", "line_start", s)
     in
         t
     end

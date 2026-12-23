@@ -12,9 +12,9 @@ in
 end
 
 (* Insert the n bytes of src at the gap: the text grows by n and its folds are the given ones. *)
-fun gap_put{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+fun gap_put{nn,tt:nat}{k,c:nat | k <= SZ_MAX; k <= c}(
     d: &DocOf(nn, tt) >> DocOf(nn, tt + k),
-    src: !Buf,
+    src: !BufN(c),
     n: int(k),
     folds: FoldColumn(tt + k)
 ):<1> void =
@@ -82,83 +82,37 @@ fun doc_range_out{n,t:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
             fold@(d)
         end
 
-(* The n bytes at a of the text copied to the start of dst: they lie inside the capacity of dst,
-   or nothing is copied and it is reported. The length of dst is not changed. *)
-fun slice_copy_to{nD1,tD1,m,a,n:nat | a + n <= tD1}(
+(* The bytes [a, b) of the text copied to the start of dst, at most the m its capacity holds. The
+   length of dst is not changed. *)
+fun slice_span{nD1,tD1,m,a,b:nat | a <= b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     a: int(a),
-    n: int(n),
+    b: int(b),
     dst: !BufN(m)
-):<1> [r:nat | r <= n] int(r) = let
-    val room = bufn_capacity(dst)
-in
-    if n <= room then let
-        prval () = doc_bounds(d)
-        val () = doc_range_out(d, a, arith_add(a, n), dst)
-    in
-        n
-    end else let
-        val () = stored_rejected("past_capacity", "slice_dest", n)
-    in
-        0
-    end
-end
-
-fun slice_copy{nD1,tD1,a,n:nat | a + n <= tD1}(
-    d: !DocOf(nD1, tD1),
-    a: int(a),
-    n: int(n),
-    dst: !Buf
-):<1> [r:nat | r <= n] int(r) = let
-    val () = buf_index_borrow(dst)
-    val copied = slice_copy_to(d, a, n, dst)
-in
-    buf_unindex_borrow(dst);
-    copied
-end
-
-(* The bytes [a, b) of the text, at most cap of them. *)
-fun slice_span{nD1,tD1,a,b:nat | a <= b; b <= tD1}{c:nat | c <= SZ_MAX}(
-    d: !DocOf(nD1, tD1),
-    a: int(a),
-    b: int(b),
-    dst: !Buf,
-    cap: int(c)
-):<1> [k:nat | k <= c] int(k) = let
+):<1> Sz = let
     prval () = doc_bounds(d)
-    val avail = arith_sub(b, a)
-    val n = (if avail > cap then cap else avail): [n:nat | a + n <= b; n <= c] int(n)
+    val n = min(arith_sub(b, a), bufn_capacity(dst))
+    val () = doc_range_out(d, a, arith_add(a, n), dst)
 in
-    if n > 0 then slice_copy(d, a, n, dst) else 0
+    n
 end
 
-(* clamp: a capacity past the largest size cannot take more than the text holds, so the bytes
-   copied are the same for SZ_MAX as for it. A capacity below one copies nothing. *)
-fun slice_capped{nD1,tD1,a,b:nat | a <= b; b <= tD1}{c:int}(
-    d: !DocOf(nD1, tD1),
-    a: int(a),
-    b: int(b),
-    dst: !Buf,
-    cap: int(c)
-):<1> [k:nat | k <= max(c,0)] int(k) =
-    if cap > SZ_MAX_VALUE then
-        slice_span(d, a, b, dst, SZ_MAX_VALUE)
-    else if cap >= 0 then
-        slice_span(d, a, b, dst, cap)
-    else
-        0
-
-(* The bytes copied: none for an empty range (a start past the text leaves one) or a capacity below
-   one. An end past the text is the text end. *)
-implement doc_slice_buf(d, a0, b0, dst, cap) = let
+(* The bytes copied: none for an empty range (a start past the text leaves one) or a dst with no
+   room. An end past the text is the text end. *)
+implement doc_slice_buf(d, a0, b0, dst) = let
     val len = doc_text_len(d)
     (* clamp: the end of the range is cut at the end of the text *)
     val b = min(b0, len)
 in
     if a0 >= b then
         0
-    else
-        slice_capped(d, a0, b, dst, cap)
+    else let
+        val () = buf_index_borrow(dst)
+        val copied = slice_span(d, a0, b, dst)
+        val () = buf_unindex_borrow(dst)
+    in
+        copied
+    end
 end
 
 (* The bytes [a, e) as the whole of dst: its capacity only grows (bufn_reserve), its length is

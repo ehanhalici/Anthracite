@@ -143,7 +143,7 @@ fun link_peek_go(
             val ts1 = wiki_open_in_place(pf | s, ts0, tab, anchor, path, length, target)
             val ph = s.tabs
             val () = s.tabs := ts1
-            val () = tabs_free(ph)
+            val () = pending_work_publish(tabs_free(ph))
             val count = tabs_len(s.tabs)
             val () =
                 if target >= 0 then

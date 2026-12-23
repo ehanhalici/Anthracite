@@ -17,7 +17,7 @@ fun selftest_search_state(pf: !Ingress | root: string): App_record = let
     val () = buffer_append_string(body, "İĞNE Needle end\n")
     val length = buf_len(body)
     var doc: Doc = doc_open()
-    val () = doc_insert_buf(doc, body, length)
+    val () = doc_insert_buf(doc, body)
     val wrote = ingress_told("selftest", ingress_write_file(pf | buf_cstr(path), body))
     val () = buf_free(body)
     val tabs = TCons(doc, path, buf_make(0), 0LL, TNil())
@@ -36,7 +36,7 @@ fun selftest_search_release(s: App_record): void = let
     val () = ingress_watch_close(s.watch)
     val () = ingress_watch_close(s.copies)
     val () = merge_slot_free(s.merge)
-    val () = link_peek_note_free(s.peek_note)
+    val () = pending_work_publish(link_peek_note_free(s.peek_note))
     val () = buf_free(s.peek_rel)
     val () = buf_free(s.peek_anchor)
     val () = tab_hist_free(s.tab_hists)
@@ -92,12 +92,14 @@ end
 
 fun selftest_search_raw(pf: !Ingress | s: &App_record >> _): bool = let
     val () = performance_enable(1)
+    val () = tabs_work_publish(s.tabs)
     val () = performance_reset()
     val finished = selftest_search_query(pf | s, SEARCH_SCOPE_DOCUMENT, "nEeDlE")
     val rows = s.hn
     val generation = s.search_cursor
     val () = search_query_edit(pf | s, EditNone)
     val stable = generation = s.search_cursor andalso rows = s.hn
+    val () = tabs_work_publish(s.tabs)
     val raw =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL
             andalso performance_value(PERF_AST_PARSES) = 0ULL
@@ -130,7 +132,7 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
     val clicked = handle_search_click(pf | s, old, 40, selftest_px(arith_add(second, 1), 0))
     val empty = s.tabs
     val () = s.tabs := clicked
-    val () = tabs_free(empty)
+    val () = pending_work_publish(tabs_free(empty))
     val line = s.jump_line
     val col = s.jump_col
     val () = draw_editor_panes(f, r, s, 280, 520, 800, 600)
@@ -166,21 +168,21 @@ fun selftest_search_group_click(pf: !Ingress | s: &App_record >> _): bool = let
     val closed = handle_search_click(pf | s, old, 12, g.resultsTop)
     val empty = s.tabs
     val () = s.tabs := closed
-    val () = tabs_free(empty)
+    val () = pending_work_publish(tabs_free(empty))
     val hidden = search_visible_count(s.hmeta, s.ixq)
     val old = s.tabs
     val () = s.tabs := TNil()
     val opened = handle_search_click(pf | s, old, 12, g.resultsTop)
     val empty = s.tabs
     val () = s.tabs := opened
-    val () = tabs_free(empty)
+    val () = pending_work_publish(tabs_free(empty))
     val visible = search_visible_count(s.hmeta, s.ixq)
     val old = s.tabs
     val () = s.tabs := TNil()
     val nav = handle_search_click(pf | s, old, 80, g.resultsTop)
     val empty = s.tabs
     val () = s.tabs := nav
-    val () = tabs_free(empty)
+    val () = pending_work_publish(tabs_free(empty))
     val nav_ok =
         search_visible_count(s.hmeta, s.ixq) = 3
             andalso s.jump_line = 0

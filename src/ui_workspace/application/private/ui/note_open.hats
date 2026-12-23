@@ -74,7 +74,7 @@ fun app_open_note_alone(
 ): TabPlaced = let
     var none = closed_docs_make(Off)
     val r = app_open_note_at(pf | notice, ts, idx, path, none)
-    val () = closed_docs_free(none)
+    val () = pending_work_publish(closed_docs_free(none))
 in
     r
 end
@@ -227,7 +227,7 @@ fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) 
     val ts = app_open_note(pf | notice, TNil(), buffer_clone(path))
     val no_tab = tabs_len(ts) = 0
     val shown = buf_len(notice) > 0
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
     val () = buf_free(notice)
     val kept = (
         case+ ingress_read_file(pf | buf_cstr(path), 64) of

@@ -80,4 +80,4 @@ fun fold_regions_compute_hidden{nD1,tD1:nat}{n:nat}(
     hidden: &Buf >> _
 ):<1> void
 (* 0 or 1; a line outside the table is not hidden (0). *)
-fun fold_region_line_hidden{l:int}(hidden: !Buf, line: int(l)):<1> [h:nat | h < 256] int(h)
+fun fold_region_line_hidden{l:int}(hidden: !Buf, line: int(l)):<1> [h:nat | h <= 1] int(h)

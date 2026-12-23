@@ -9,6 +9,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 #include "support/test_nat.hats"
 
@@ -55,7 +56,7 @@ implement main0() = let
     var src = buf_make(airlock_int(total))
     val () = fill(lines, src)
     var d: Doc = doc_open()
-    val () = doc_insert_buf(d, src, total)
+    val () = doc_insert_buf(d, src)
     val () = buf_free(src)
     val () = ast_parse_all(d)
     val status_ok = is_node_limit(doc_parse_status(d))
@@ -63,7 +64,7 @@ implement main0() = let
     val nodes_ok = ieq(doc_nnodes(d), MAX_NODES)
     val dl = doc_text_len(d)
     val text_ok = text_intact(lines, d, 0, dl)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val ok =
         status_ok andalso len_ok andalso nodes_ok andalso text_ok andalso ieq(before, mem_live())
     val () = println!(

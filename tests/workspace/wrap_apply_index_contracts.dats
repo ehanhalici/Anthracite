@@ -362,7 +362,7 @@ fun in_mode(f: !Font, path: string, mode: ViewMode): Nat = let
         end
     ): Nat
 in
-    doc_free(d);
+    pending_work_publish(doc_free(d));
     errors
 end
 

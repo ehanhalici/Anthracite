@@ -1,15 +1,20 @@
-fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)):<1> void =
+fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n), left: &PendingWork >> _):<1> void =
     case+ ts of
     | ~TNil() => ()
     | ~TCons(doc, path, title, _, rest) => let
-            val () = doc_free(doc)
+            val () = pending_work_join(left, doc_free(doc))
             val () = buf_free(path)
             val () = buf_free(title)
         in
-            tabs_free_walk(rest)
+            tabs_free_walk(rest, left)
         end
 
-implement tabs_free(ts) = tabs_free_walk(ts)
+implement tabs_free(ts) = let
+    var left: PendingWork = pending_work_none()
+    val () = tabs_free_walk(ts, left)
+in
+    left
+end
 
 (* The save of one tab: nothing for an untitled tab or an image (an image tab holds no
    text: writing it would destroy the image), else the physical write of its text. *)
@@ -49,8 +54,14 @@ in
     tabs_get<TabSave>(ts, idx)
 end
 
-fn drop_head{n:nat}(doc: Doc, path: Buf, title: Buf, rest: TabList(n)):<1> TabList(n) = let
-    val () = doc_free(doc)
+fn drop_head{n:nat}(
+    doc: Doc,
+    path: Buf,
+    title: Buf,
+    rest: TabList(n),
+    left: &PendingWork >> _
+):<1> TabList(n) = let
+    val () = pending_work_join(left, doc_free(doc))
     val () = buf_free(path)
     val () = buf_free(title)
 in
@@ -60,7 +71,8 @@ end
 (* In place: the cell at i is replaced by the rest. *)
 fun tabs_drop_at{n,i:nat} .<n>. (
     ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
-    i: int(i)
+    i: int(i),
+    left: &PendingWork >> _
 ):<1> void =
     case+ ts of
     | TNil() => ()
@@ -69,22 +81,22 @@ fun tabs_drop_at{n,i:nat} .<n>. (
             prval () = fold@(ts)
         in
             case+ ts of
-            | ~TCons(doc, path, title, _, tail) => ts := drop_head(doc, path, title, tail)
+            | ~TCons(doc, path, title, _, tail) => ts := drop_head(doc, path, title, tail, left)
             | ~TNil() => ts := TNil()
         end else let
-            val () = tabs_drop_at(rest, i - 1)
+            val () = tabs_drop_at(rest, i - 1, left)
             prval () = fold@(ts)
         in
             ()
         end
 
 (* Kayit basarisiz olursa sekme korunur: veri kaybi olmaz. *)
-implement tabs_drop_saved(ts, i, saved) =
+implement tabs_drop_saved(ts, i, saved, left) =
     case+ saved of
     | Off() => ts
     | On() => let
             var cells = ts
-            val () = tabs_drop_at(cells, i)
+            val () = tabs_drop_at(cells, i, left)
         in
             cells
         end

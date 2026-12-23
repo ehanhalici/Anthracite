@@ -5,6 +5,7 @@
 #include "support/test_nat.hats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_ast/editing/doc_source_edit.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
 staload "data_font/text/font_text.sats"
@@ -180,7 +181,7 @@ fun sample(f: !Font, s: string, positions: List0_vt(int)): Nat = let
     val b = bytes(s)
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val errors: Nat = steps_checked(list_vt_length(positions) + 1, f, d, b, positions, scratch)
     val () = doc_set_caret_move(d, 0)
     val () = edit(f, d, SourceLeft(), scratch)
@@ -189,7 +190,7 @@ fun sample(f: !Font, s: string, positions: List0_vt(int)): Nat = let
     val () = edit(f, d, SourceRight(), scratch)
     val last = caret(d, buf_len(b), buf_len(b))
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
 in
     errors + first + last
@@ -207,7 +208,7 @@ fun erased(f: !Font, s: string, at: int, e: SourceEdit, start: int, stop: int): 
     val b = bytes(s)
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, test_nat(at))
     val () = edit(f, d, e, scratch)
     val deleted = caret(d, start, start) + score(ieq(doc_text_len(d), buf_len(b) - (stop - start)))
@@ -216,7 +217,7 @@ fun erased(f: !Font, s: string, at: int, e: SourceEdit, start: int, stop: int): 
     val () = doc_redo(d)
     val redone = caret(d, start, start)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
 in
     deleted + undone + redone
@@ -241,7 +242,7 @@ fun selection(f: !Font, a: int, c: int, e: SourceEdit): Nat = let
     val b = bytes("İŞZ")
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, 7)
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, test_nat(a))
     val () = doc_set_caret_extend(d, test_nat(c))
     val () = edit(f, d, e, scratch)
@@ -251,7 +252,7 @@ fun selection(f: !Font, a: int, c: int, e: SourceEdit): Nat = let
     val () = doc_redo(d)
     val redone = caret(d, 0, 0)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
 in
     deleted + undone + redone
@@ -261,7 +262,7 @@ fun collapse(f: !Font): Nat = let
     val b = bytes("İŞZ")
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, 7)
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, 1)
     val () = doc_set_caret_extend(d, 5)
     val () = edit(f, d, SourceLeft(), scratch)
@@ -276,7 +277,7 @@ fun collapse(f: !Font): Nat = let
     val () = edit(f, d, SourceSelectLeft(), scratch)
     val preserved = caret(d, 0, 1)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
 in
     left + right + anchor + preserved
@@ -292,7 +293,7 @@ fun malformed(f: !Font): Nat = let
     val () = buf_extend(b, 4)
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, 4)
+    val () = doc_insert_buf(d, b)
     val errors: Nat = steps(4, f, d, b, $list_vt{int}(2, 3, 4), 0, scratch, 0)
     val () = doc_set_caret_move(d, 1)
     val () = edit(f, d, SourceDelete(), scratch)
@@ -300,7 +301,7 @@ fun malformed(f: !Font): Nat = let
         andalso byte_at_is(d, 0, 65)
         andalso byte_at_is(d, 1, 128))
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
 in
     errors + intact
@@ -311,13 +312,13 @@ fun relocated(f: !Font): Nat = let
     val space = bytes(" ")
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, 10)
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, 2)
-    val () = doc_insert_buf(d, space, 1)
+    val () = doc_insert_buf(d, space)
     val () = doc_delete_range(d, 2, 3)
     val errors: Nat = steps(4, f, d, b, $list_vt{int}(3, 9, 10), 0, scratch, 0)
     val () = buf_free(scratch)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(space)
     val () = buf_free(b)
 in
@@ -355,11 +356,11 @@ fun inactive(): Nat = let
     var d: Doc = doc_open()
     var scratch = buf_make(1)
     val b = bytes("İ")
-    val () = doc_insert_buf(d, b, 3)
+    val () = doc_insert_buf(d, b)
     val active = doc_source_edit(f, d, SourceBackspace(), scratch)
     val errors: Nat = caret(d, 3, 3) + score(not(active) andalso ieq(doc_text_len(d), 3))
     val () = font_free(f)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = buf_free(b)
     val () = buf_free(scratch)
 in
@@ -375,7 +376,7 @@ fun dispatch(f: !Font): Nat = let
     val b = bytes("بَّZ")
     var d: Doc = doc_open()
     var scratch = buf_make(1)
-    val () = doc_insert_buf(d, b, 7)
+    val () = doc_insert_buf(d, b)
     val () = doc_set_caret_move(d, 0)
     val ts = TCons(d, bytes(""), bytes(""), 0LL, TNil())
     val (ts, cmd) = tabs_source_edit(f, ts, 0, CMD_CARET_RIGHT(), scratch)
@@ -386,7 +387,7 @@ fun dispatch(f: !Font): Nat = let
     val deleted = test_miss(is_cmd(cmd, CMD_NONE()) andalso ieq(first_length(ts), 1))
     val (ts, cmd) = tabs_source_edit(f, ts, 0, CMD_WORD_RIGHT(), scratch)
     val untouched = test_miss(is_cmd(cmd, CMD_WORD_RIGHT()))
-    val () = tabs_free(ts)
+    val () = pending_work_publish(tabs_free(ts))
     val () = buf_free(scratch)
     val () = buf_free(b)
 in

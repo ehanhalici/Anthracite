@@ -8,6 +8,7 @@
 #include "./../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "core_runtime/work_publish.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
@@ -128,7 +129,7 @@ fun frames_at(pf: !Ingress | vault: string, rel: string): void = let
     val () = print_slots(m)
     val () = memo_free(m)
 in
-    cache_free(cache)
+    pending_work_publish(cache_free(cache))
 end
 
 (* The search catalog of the vault: how many notes it holds, and whether a search over it is told to

@@ -50,7 +50,7 @@ fun math_geometry_case{nD1,tD1:nat}(
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
     val () = performance_enable(0)
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(scratch)
     val () = buf_free(root)
 in
@@ -74,10 +74,10 @@ fun math_past_width_bound(f: !Font, r: !Rend): bool = let
     val () = push_math_spaces(text, quotient(PX_MAX_VALUE, space) + 10)
     val () = buffer_append_string(text, "}$$\n")
     val length = buf_len(text)
-    val () = doc_insert_buf(d, text, length)
+    val () = doc_insert_buf(d, text)
     val () = buf_free(text)
     val drawn = math_geometry_case(f, r, d, ViewRead, 640)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
 in
     drawn
 end
@@ -86,7 +86,7 @@ fun math_geometry(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val text = bytes("$$ x^{∞}+y_1 $$\n\n$$\\sqrt{x^2}$$\n")
     val length = buf_len(text)
-    val () = doc_insert_buf(d, text, length)
+    val () = doc_insert_buf(d, text)
     val () = buf_free(text)
     val previous = font_get_px(f)
     val () = font_set_px(f, 18)
@@ -99,7 +99,7 @@ fun math_geometry(f: !Font, r: !Rend): Nat = let
     val () = font_set_px(f, 96)
     val wide = math_past_width_bound(f, r)
     val () = font_set_px(f, previous)
-    val () = doc_free(d)
+    val () = pending_work_publish(doc_free(d))
     val () = println!(
         "event=math_geometry read=",
         read,

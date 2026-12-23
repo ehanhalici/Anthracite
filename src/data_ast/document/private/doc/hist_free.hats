@@ -94,7 +94,7 @@ fun media_index_free{n:nat}(index: MediaIndex(n)):<1> void =
 datavtype Doc_(int,int) =
     {n,t:nat} DOC(n, t) of @{
         gap = GapAt(t),
-        lines = Buf,
+        lines = LineTable,
         nodes = NodesOf(n),
         lay = Buf,
         visual = Option_vt(VisualRows),
@@ -142,7 +142,10 @@ datavtype Doc_(int,int) =
         parse_generation = DocCounter,
         parse_status = ParseStatus,
         regions = FoldTable,
-        hidden = Buf
+        hidden = Buf,
+        (* the work done on the document and its reports, newest first, until they are taken *)
+        tally = WorkTally,
+        reports = WorkReports
         (* the note on disk (doc_disk.hats) *)
         ,
         adopted = bool,
@@ -156,26 +159,19 @@ datavtype Doc_(int,int) =
     }
 
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
-   addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). The line
-   table's logical length is four bytes per line start, so the count nlines is that length and no
-   second field can disagree with the table. *)
-fun lines_buf_make():<1> Buf = let
-    var b = buf_make(64 * 4)
-    val () = buf_extend(b, 4)
-in
-    b
-end
+   addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). *)
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
-assume DocOf(n:int,t:int) = Doc_(n, t)
+assume DocOf(n,t) = Doc_(n, t)
 
+#include "data_ast/document/private/doc/doc_work.hats"
 #include "data_ast/document/private/doc/doc_visual_owner.hats"
 #include "data_ast/document/private/doc/doc_visual_index_impl.hats"
 
 implement doc_open() =
     DOC(@{
         gap = gap_make(255),
-        lines = lines_buf_make(),
+        lines = lines_make(),
         nodes = nodes_make(NODES_ROOM_INITIAL),
         lay = layout_open(),
         visual = None_vt(),
@@ -213,6 +209,8 @@ implement doc_open() =
         parse_status = ParseOk,
         regions = fold_table_make(DOC_REGIONS_INITIAL),
         hidden = buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES),
+        tally = work_tally_zero(),
+        reports = WorkReportsNil(),
         adopted = false,
         unsaved_at = 0LL,
         conflict = DocInSync,
@@ -303,7 +301,7 @@ implement doc_free(d) = let
     val () = media_index_free(s.media)
     val () = anchor_index_free(s.anchors)
     val () = gap_free(s.gap)
-    val () = buf_free(s.lines)
+    val () = lines_free(s.lines)
     val () = layout_dispose(s.lay)
     val () = nodes_free(s.nodes)
     val () = fold_column_free(s.folds)
@@ -311,8 +309,9 @@ implement doc_free(d) = let
     val () = buf_free(s.hidden)
     val () = buf_free(s.base)
     val () = hist_free(s.uhist)
+    val () = hist_free(s.rhist)
 in
-    hist_free(s.rhist)
+    @{tally = s.tally, reports = s.reports}
 end
 
 fn d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> DocCounter =

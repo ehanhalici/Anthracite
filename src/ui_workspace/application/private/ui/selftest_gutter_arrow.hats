@@ -47,11 +47,11 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): natLte(1) = let
         TEXT_COLUMNS_DEFAULT
     )
     val ok = if native andalso h > 0LL then 1 else 0
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
     val () = buf_free(scratch)
     val () = font_free(f)
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     ok
 end
@@ -97,7 +97,7 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
         TEXT_COLUMNS_DEFAULT
     )
     val ok = if h1 > 0LL andalso h2 > 0LL then 1 else 0
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
     val () = buf_free(scratch)
 in
@@ -127,7 +127,7 @@ fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): natLte(1) = let
     val rend_ok = selftest_error_render(f, r, doc)
     val err_ok = selftest_error_has_err(doc)
     val () = font_free(f)
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     if native andalso rend_ok = 1 andalso err_ok = 1 then
         1
@@ -176,7 +176,7 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
         TEXT_COLUMNS_DEFAULT
     )
     val ok = if h1 > 0LL andalso h2 > 0LL then 1 else 0
-    val () = cache_free(cache)
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
     val () = buf_free(scratch)
 in
@@ -197,7 +197,7 @@ fun selftest_math_visualizer(pf: !Ingress | r: !Rend): natLte(1) = let
     val () = font_set_px(f, 16)
     val rend_ok = selftest_math_render(f, r, doc)
     val () = font_free(f)
-    val () = doc_free(doc)
+    val () = pending_work_publish(doc_free(doc))
 in
     if native then rend_ok else 0
 end
@@ -253,7 +253,7 @@ fun selftest_tab_drag_split_reorder(): natLte(1) = let
     val ts2 = selftest_named_tab(ts1, "note2.md", "note2")
     val l2 = tabs_len(ts2)
     val ts3 = tabs_move(ts2, 0, 2)
-    val () = tabs_free(ts3)
+    val () = pending_work_publish(tabs_free(ts3))
     var tp = buf_make(4)
     val () = tab_pane_init_split(tp, 3, 1)
     val g3 = first_three(tp)
@@ -289,7 +289,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): natLte(1) = let
     val ts0 = app_tabs_put(tabs_add(TNil(), doc, p, t))
     val ts1 = tabs_select_word_at(ts0, 0, 4)
     val dbl_ok = tabs_anchor(ts1, 0) = 2 andalso tabs_caret(ts1, 0) = 7
-    val () = tabs_free(ts1)
+    val () = pending_work_publish(tabs_free(ts1))
     val () = font_free(f)
 in
     if native andalso rend_ok = 1 andalso rend_raw_ok = 1 andalso dbl_ok then
@@ -391,10 +391,10 @@ fun selftest_tabs(pf: !Ingress | d1: !Buf): natLte(1) = let
     val tsD = wiki_open(pf | tsC, 0, d1, kept)
     val nw = tabs_len(tsD)
     val tsE = wiki_open(pf | tsD, 0, d1, kept)
-    val () = closed_docs_free(kept)
+    val () = pending_work_publish(closed_docs_free(kept))
     val nw2 = tabs_len(tsE)
     val dedup_ok = nw2 = 2
-    val () = tabs_free(tsE)
+    val () = pending_work_publish(tabs_free(tsE))
     val sp_ok = selftest_pane_search()
 in
     (

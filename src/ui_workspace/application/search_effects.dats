@@ -19,6 +19,7 @@ staload "search/results/search_results.sats"
 staload "search/parallel/search_parallel.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/workspace_log.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "ui_workspace/application/search_effects.sats"
@@ -430,7 +431,7 @@ fun refresh_pattern(
     val _ = app_ix_walk_vault(pf | vault, files, paths)
     val tabs = TNil()
     val () = refresh_all(pf | files, paths, query, tabs, pattern, hits, meta, jumps, rows)
-    val () = tabs_free(tabs)
+    val () = pending_work_publish(tabs_free(tabs))
     val () = literal_pattern_free(pattern)
     val () = ix_files_free(files)
     val () = buf_free(paths)

@@ -117,7 +117,7 @@ fun append_search_document{n,i:nat} .<n>. (
         else let
             var source: Buf = buf_make(doc_text_len(doc))
             val length = doc_text_len(doc)
-            val copied = doc_slice_buf(doc, 0, length, source, length)
+            val copied = doc_slice_buf(doc, 0, length, source)
             val () = buf_extend(source, copied)
             val result = search_append_matches(source, path, pattern, 0, hits, meta, jumps, rows)
             val () = search_cut_log(result.cut)

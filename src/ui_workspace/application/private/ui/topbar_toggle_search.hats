@@ -559,8 +559,7 @@ fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: TabIx, dst: &Buf
                     buf_ensure(dst, int_of_llint(need))
                 else
                     buf_ensure(dst, SZ_MAX_VALUE + 1)
-            val cap = buf_cap(dst)
-            val n = doc_slice_buf(doc, st, en, dst, cap)
+            val n = doc_slice_buf(doc, st, en, dst)
         in
             buf_extend(dst, n)
         end

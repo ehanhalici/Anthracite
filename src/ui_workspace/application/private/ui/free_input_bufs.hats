@@ -43,9 +43,9 @@ fun free_app_state(
     open_dirs: Buf
 ): void = let
     val () = buf_free(vault)
-    val () = closed_docs_free(closed)
-    val () = tabs_free(ts2)
-    val () = cache_free(cache)
+    val () = pending_work_publish(closed_docs_free(closed))
+    val () = pending_work_publish(tabs_free(ts2))
+    val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vpaths)
     val () = buf_free(vnames)
     val () = buf_free(tab_pane)
@@ -100,7 +100,7 @@ implement app_free(pf | a) = let
     val () = ingress_watch_close(s.watch)
     val () = ingress_watch_close(s.copies)
     val () = merge_slot_free(s.merge)
-    val () = link_peek_note_free(s.peek_note)
+    val () = pending_work_publish(link_peek_note_free(s.peek_note))
     val () = buf_free(s.peek_rel)
     val () = buf_free(s.peek_anchor)
 in
