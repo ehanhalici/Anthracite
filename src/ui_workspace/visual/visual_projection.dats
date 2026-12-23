@@ -8,8 +8,8 @@ staload "mem.sats"
 #include "foundation/quotient.hats"
 #include "foundation/ascii_scan.hats"
 
-(* Initial allocation policy; capacities are measured in bytes. *)
-macdef VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES = 256
+(* Initial allocation policy: the rows made room for before they are known. *)
+macdef PROJECTION_ROWS_INITIAL_MAX = 1048576
 
 staload "airlock.sats"
 staload "foundation/work_tally.sats"
@@ -1467,28 +1467,16 @@ implement visual_projection_make(d, key, notes) = let
     val () = project_buffers(d, mask, pad, text, map, n)
     val () = buf_free(mask)
     val () = buf_free(pad)
-    (* nlines+1 row offsets, nlines wrap targets, then the pending-line count (visual_rows.sats).
-       At DOC_LINE_MAX lines the byte count, 4 * (2 * DOC_LINE_MAX + 2) = 2^31, does not fit an
-       int; a count past SZ_MAX bytes ends the process in buf_make, so past it SZ_MAX + 1 is asked
-       for instead (the product itself was checked before and ended it too). *)
-    val words = doc_nlines(d) * 2 + 2
-    val bytes = (
-        if words <= SZ_MAX_VALUE / 4 then
-            words * WORD32_BYTES
-        else
-            SZ_MAX_VALUE + 1
-    ): [k:nat] int(k)
-    var lines = buf_make(bytes)
-    val () = buf_zero(lines)
-    val () = buf_extend(lines, bytes)
+    val lines = doc_nlines(d)
 in
     VisualRows(
         text,
         map,
-        lines,
-        buf_index_open(buf_make(VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES)),
+        row_lines_make(lines),
+        (* clamp: the first room only; a line has one row at least, and the column grows *)
+        row_column_make(min(lines + 1, PROJECTION_ROWS_INITIAL_MAX)),
         0,
         key,
-        visual_plans_make(VISUAL_ROW_PLAN_CACHE_ENTRIES, doc_nlines(d))
+        visual_plans_make(VISUAL_ROW_PLAN_CACHE_ENTRIES, lines)
     )
 end

@@ -11,6 +11,8 @@ set(expected
   "event=layout_line_y status=rejected reason=beyond_doc_px value=5\n"
   "event=doc_layout status=rejected reason=beyond_int source=build value=2147483648\n"
   "event=doc_layout_update status=rejected reason=dirty_range_past_end first=8 lines=3\n"
+  "event=visual_rows_at status=rejected reason=broken_record word=20\n"
+  "event=visual_rows_set_pending status=rejected reason=negative_count value=-2\n"
   "event=stored_value status=rejected reason=negative field=line_start value=-3\n")
 string(CONCAT expected ${expected})
 string(FIND "${output}" "${expected}" at)

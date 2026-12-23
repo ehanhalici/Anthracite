@@ -629,28 +629,39 @@ in
     test_miss(shared = 1ULL) + test_miss(cut = 3ULL)
 end
 
-fun refusal_is(report: WorkReport, reason: string, line: int): bool =
+(* A report as a number: 1 the refusal that names reason and line, 10 the negative position ~3 of a
+   row record, 100 the broken record at word 0, 1000 any other. *)
+fun report_code(report: WorkReport, reason: string, line: int): Nat =
     case+ report of
-    | ~ReportShapedRefused(why, at) => why = reason andalso ieq(at, line)
-    | ~ReportWrapKeptOneRow() => false
-    | ~ReportWrapStoredUnwrapped() => false
-    | ~ReportRowsFull() => false
-    | ~ReportBrokenRow(_) => false
-    | ~ReportLineOutsideTable(_) => false
-    | ~ReportNegativePosition(_, _) => false
-    | ~ReportSpanShaping(_, _, _, _, _) => false
-    | ~ReportSpanCoverage(_) => false
-    | ~ReportSpanCoverageNone() => false
-    | ~ReportTableRejected(_, _, _, _) => false
-    | ~ReportParseNodeLimit() => false
-    | ~ReportParseTextRange() => false
-    | ~ReportParseStartOutside(_, _) => false
-    | ~ReportLinesOutsideCapacity() => false
-    | ~ReportLayoutBeyond(_) => false
-    | ~ReportLayoutValue(_, _, _) => false
-    | ~ReportLayoutBeyondInt(_, _) => false
-    | ~ReportLayoutDirtyPastEnd(_, _) => false
-    | ~ReportStoredValue(_, _, _) => false
+    | ~ReportShapedRefused(why, at) =>
+        if why = reason andalso ieq(at, line) then
+            1
+        else
+            1000
+    | ~ReportWrapKeptOneRow() => 1000
+    | ~ReportWrapStoredUnwrapped() => 1000
+    | ~ReportRowsFull() => 1000
+    | ~ReportBrokenRow(v) => if ieq(v, ~3) then 10 else 1000
+    | ~ReportBrokenRecord(word) => if ieq(word, 0) then 100 else 1000
+    | ~ReportOverSettled(_) => 1000
+    | ~ReportLineOutsideTable(_) => 1000
+    | ~ReportNegativePosition(_, _) => 1000
+    | ~ReportSpanShaping(_, _, _, _, _) => 1000
+    | ~ReportSpanCoverage(_) => 1000
+    | ~ReportSpanCoverageNone() => 1000
+    | ~ReportTableRejected(_, _, _, _) => 1000
+    | ~ReportParseNodeLimit() => 1000
+    | ~ReportParseTextRange() => 1000
+    | ~ReportParseStartOutside(_, _) => 1000
+    | ~ReportLinesOutsideCapacity() => 1000
+    | ~ReportLayoutBeyond(_) => 1000
+    | ~ReportLayoutValue(_, _, _) => 1000
+    | ~ReportLayoutBeyondInt(_, _) => 1000
+    | ~ReportLayoutDirtyPastEnd(_, _) => 1000
+    | ~ReportStoredValue(_, _, _) => 1000
+
+fun refusal_is(report: WorkReport, reason: string, line: int): bool =
+    ieq(report_code(report, reason, line), 1)
 
 fun no_reports(reports: WorkReports): bool =
     case+ reports of
@@ -1921,6 +1932,101 @@ in
     test_miss(ok)
 end
 
+fun reports_code{n:nat} .<n>. (reports: WorkReportList(n), sum: Nat): Nat =
+    case+ reports of
+    | ~WorkReportsNil() => sum
+    | ~WorkReportsCons(report, rest) => reports_code(rest, sum + report_code(report, "", 0))
+
+(* A one-row worker result whose word k is v: the lines it was recorded for, and the reports it
+   gave (report_code, summed). *)
+fun shaped_record{k:nat | k < 10}(f: !Font, row: VisualRow, k: int(k), v: int): @(Nat, Nat) = let
+    var out = buf_make(40)
+    val () = row_words_append(out, row)
+    val () = buf_index_var(out)
+    val () = bufn_reserve(out, 40)
+    val () = bufn_set32(out, k, v)
+    val () = buf_unindex_var(out)
+    var shaped = visual_shaped_make(1)
+    val () = visual_shaped_add(f, shaped, 0, 0, out, 0, 1, None_vt())
+    val count = visual_shaped_count(shaped)
+    val () = visual_shaped_dispose(shaped)
+    val () = buf_free(out)
+in
+    @(count, reports_code(font_reports_take(f), 0))
+end
+
+(* A worker's row record with a word that is no value of its field records nothing for the line and
+   is reported (the font size 97 is one past ROW_PX_MAX); a negative position is named as well. *)
+fun broken_record_case(f: !Font): Nat = let
+    val () = font_work_publish(f)
+    val text = bytes("a")
+    val rows = visual_text_rows(f, text, 200)
+    val () = buf_free(text)
+    val @(found, row) = visual_rows_at(rows, 0)
+    val () = visual_rows_dispose(rows)
+    val () = font_work_publish(f)
+    val @(whole, quiet) = shaped_record(f, row, 0, row.start)
+    val @(sized, size_told) = shaped_record(f, row, 5, 97)
+    val @(moved, start_told) = shaped_record(f, row, 0, ~3)
+    val ok =
+        found
+            andalso ieq(whole, 1)
+            andalso ieq(quiet, 0)
+            andalso ieq(sized, 0)
+            andalso ieq(size_told, 100)
+            andalso ieq(moved, 0)
+            andalso ieq(start_told, 110)
+    val () = println!(
+        "event=broken_record_case whole=",
+        whole,
+        " size=",
+        size_told,
+        " start=",
+        start_told,
+        " ok=",
+        ok
+    )
+in
+    test_miss(ok)
+end
+
+(* More lines settled than were pending leave the count as it is; a line past the table makes the
+   table hold it. *)
+fun over_settled_case(f: !Font): Nat = let
+    val text = bytes("a")
+    val rows = visual_text_rows(f, text, 200)
+    val () = buf_free(text)
+    val () = visual_rows_set_pending(rows, 2)
+    val over = (
+        case+ visual_rows_settle(rows, 2, 3) of
+        | RowsSettled() => false
+        | RowsOverSettled() => true
+    ): bool
+    val kept = visual_rows_pending(rows)
+    val within = (
+        case+ visual_rows_settle(rows, 2, 1) of
+        | RowsSettled() => true
+        | RowsOverSettled() => false
+    ): bool
+    val left = visual_rows_pending(rows)
+    val () = visual_rows_close_line(rows, 5)
+    val lines = visual_rows_lines(rows)
+    val () = visual_rows_dispose(rows)
+    val ok = over andalso ieq(kept, 2) andalso within andalso ieq(left, 1) andalso ieq(lines, 5)
+    val () = println!(
+        "event=over_settled_case kept=",
+        kept,
+        " left=",
+        left,
+        " lines=",
+        lines,
+        " ok=",
+        ok
+    )
+in
+    test_miss(ok)
+end
+
 (* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
    that side (as with no height asked), a side within it is used as before. *)
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
@@ -2212,6 +2318,8 @@ in
                 + image_limit_case(f, r, root)
                 + huge_line_case(f)
                 + rows_beyond_bytes_case(f, r)
+                + broken_record_case(f)
+                + over_settled_case(f)
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
         val () = buf_free(path)

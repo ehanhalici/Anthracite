@@ -39,13 +39,17 @@ typedef VisualLineInput = [a,b:nat | a <= b; b <= SZ_MAX] @{
 }
 
 (* Rows shaped away from the document (worker threads), indexed by source
-   line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
+   line: the first u places of a row column (absolute projected offsets), per line
    first row and row count (count ~1 = no result), paragraph analyses, the n
    lines recorded and those lines in the order they were recorded (the first n of the order's m
    places). *)
 datavtype VisualShaped =
-    {l:addr}{n,m:nat | n <= m; 1 <= m; m <= SZ_MAX} VisualShaped of (
-        Buf,
+    {l:addr}{n,m:nat | n <= m; 1 <= m; m <= SZ_MAX}{c,u:nat |
+        u <= c;
+        c <= VISUAL_ROW_MAX_S
+    } VisualShaped of (
+        RowColumn(c),
+        int(u),
         Buf,
         VisualParagraphs,
         int(n),

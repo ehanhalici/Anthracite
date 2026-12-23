@@ -110,10 +110,7 @@ fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)):<1> MemByte
             mem_bytes_add(
                 mem_bytes_add(mem_bytes_of_size(buf_cap(t)), mem_bytes_of_size(buf_cap(m))),
                 mem_bytes_add(
-                    mem_bytes_add(
-                        mem_bytes_of_size(buf_cap(l)),
-                        mem_bytes_of_size(bufn_capacity(data))
-                    ),
+                    mem_bytes_add(row_lines_bytes(l), row_column_bytes(data)),
                     visual_plans_bytes(plans)
                 )
             )

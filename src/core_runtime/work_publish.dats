@@ -44,6 +44,10 @@ fn report_print(x: WorkReport):<1> void =
             "row table full or line outside the projection; the remaining lines have no rows",
             ""
         )
+    | ~ReportBrokenRecord(word) =>
+        println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
+    | ~ReportOverSettled(v) =>
+        println!("event=visual_rows_set_pending status=rejected reason=negative_count value=", v)
     | ~ReportBrokenRow(v) =>
         println!("event=visual_shaped status=rejected reason=broken_row value=", v)
     | ~ReportShapedRefused(reason, line) =>
