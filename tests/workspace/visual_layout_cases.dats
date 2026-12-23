@@ -1914,6 +1914,184 @@ in
     hex_file(digits, 62)
 end
 
+fun textures_count{n:nat} .<n>. (list: !TextList(n), acc: Nat): Nat =
+    case+ list of
+    | TextNil() => acc
+    | TextCons(_, _, rest) => textures_count(rest, acc + 1)
+
+fun texture_is_held{n:nat} .<n>. (list: !TextList(n), path: !Buf): bool =
+    case+ list of
+    | TextNil() => false
+    | TextCons(p, _, rest) => buffer_equal_from(p, path, 0) orelse texture_is_held(rest, path)
+
+(* A 24 bit BMP two pixels wide and one high. *)
+fun wide_bmp(): Buf = let
+    var digits = buf_make(0)
+    val () =
+        push_hex_row(digits, "424d3e0000000000000036000000280000000200000001000000010018000000")
+    val () = push_hex_row(digits, "000008000000130b0000130b00000000000000000000ffffff0000000000")
+in
+    hex_file(digits, 62)
+end
+
+fun image_write(path: !Buf, image: Buf): int = let
+    val length = buf_len(image)
+    val written = fs_write_buf(buf_cstr(path), image, length)
+    val () = buf_free(image)
+in
+    written
+end
+
+(* The height an image 100 wide gets in a frame of its own. *)
+fun image_frame_height{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    cache: &Cache >> _,
+    root: !Buf
+): int = let
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
+    (* why: the image's own height is read, not the document's *)
+    val _ = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+    var first: int = ~1
+    var second: int = ~1
+    var third: int = ~1
+    (* why: the note holds one image *)
+    val _ = image_heights_all(d, first, second, third)
+in
+    first
+end
+
+(* An image whose file changes is loaded again, one whose file comes or goes too. *)
+fun image_changed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
+    val path = need_path_in(buf_cstr(root), "shot.bmp")
+    val source = bytes("![a|100](shot.bmp)\n")
+    val length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    var cache: Cache = cache_empty()
+    val wrote_tall = image_write(path, tall_bmp())
+    val tall = image_frame_height(f, r, d, cache, root)
+    val same = image_frame_height(f, r, d, cache, root)
+    val wrote_wide = image_write(path, wide_bmp())
+    val wide = image_frame_height(f, r, d, cache, root)
+    val held = textures_count(cache.texts, 0)
+    val removed = fs_unlink(buf_cstr(path))
+    val () = cache_free(cache)
+    val () = doc_free(d)
+    val () = buf_free(path)
+    val () =
+        println!("event=image_changed tall=", tall, " same=", same, " wide=", wide, " held=", held)
+in
+    test_miss(ieq(wrote_tall, 1)
+        andalso ieq(wrote_wide, 1)
+        andalso ieq(removed, 0)
+        andalso ieq(tall, 200)
+        andalso ieq(same, 200)
+        andalso ieq(wide, 50)
+        andalso ieq(held, 1))
+end
+
+fun numbered_image(i: natLt(100)): Buf = let
+    var name = buf_make(16)
+    val () = buffer_append_string(name, "many-")
+    val () = buf_push(name, 48 + nmod(ndiv(i, 10), 10))
+    val () = buf_push(name, 48 + nmod(i, 10))
+    val () = buffer_append_string(name, ".bmp")
+in
+    name
+end
+
+fun numbered_images_write{n:nat | n <= 100} .<n>. (root: !Buf, n: int(n), good: Nat): Nat =
+    if n = 0 then
+        good
+    else let
+        val name = numbered_image(n - 1)
+        val path = need_path_in(buf_cstr(root), buf_cstr(name))
+        val written = image_write(path, tall_bmp())
+        val () = buf_free(path)
+        val () = buf_free(name)
+    in
+        numbered_images_write(root, n - 1, good + ((if ieq(written, 1) then 1 else 0): Nat))
+    end
+
+fun numbered_images_remove{n:nat | n <= 100} .<n>. (root: !Buf, n: int(n)): void =
+    if n = 0 then
+        ()
+    else let
+        val name = numbered_image(n - 1)
+        val path = need_path_in(buf_cstr(root), buf_cstr(name))
+        (* why: the fixture directory is removed after the test, with anything left in it *)
+        val _ = fs_unlink(buf_cstr(path))
+        val () = buf_free(path)
+        val () = buf_free(name)
+    in
+        numbered_images_remove(root, n - 1)
+    end
+
+(* A note of the images [i, i + n). *)
+fun numbered_note{n,i:nat | i + n <= 100} .<n>. (text: &Buf >> _, n: int(n), i: int(i)): void =
+    if n = 0 then
+        ()
+    else let
+        val name = numbered_image(i)
+        val () = buffer_append_string(text, "![a|10](")
+        val () = buffer_append_all(text, name)
+        val () = buffer_append_string(text, ")\n\n")
+        val () = buf_free(name)
+    in
+        numbered_note(text, n - 1, i + 1)
+    end
+
+fun numbered_frame(f: !Font, r: !Rend, cache: &Cache >> _, root: !Buf, text: !Buf): void = let
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, text, buf_len(text))
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
+    (* why: only the images the frame loaded are read *)
+    val _ = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+in
+    doc_free(d)
+end
+
+(* How many of the images [0, n) are held. *)
+fun numbered_held{n:nat | n <= 100} .<n>. (cache: !Cache, root: !Buf, n: int(n), acc: Nat): Nat =
+    if n = 0 then
+        acc
+    else let
+        val name = numbered_image(n - 1)
+        val path = need_path_in(buf_cstr(root), buf_cstr(name))
+        val held = texture_is_held(cache.texts, path)
+        val () = buf_free(path)
+        val () = buf_free(name)
+    in
+        numbered_held(cache, root, n - 1, acc + ((if held then 1 else 0): Nat))
+    end
+
+(* A frame keeps every image it shows, past the limit too; the next frame that loads one frees the
+   others down to 48, never its own, though they are the oldest. *)
+fun image_limit_case(f: !Font, r: !Rend, root: !Buf): Nat = let
+    val written = numbered_images_write(root, 61, 0)
+    var cache: Cache = cache_empty()
+    var many = buf_make(2048)
+    val () = numbered_note(many, 60, 0)
+    val () = numbered_frame(f, r, cache, root, many)
+    val shown = textures_count(cache.texts, 0)
+    var few = buf_make(512)
+    val () = numbered_note(few, 10, 0)
+    val () = numbered_note(few, 1, 60)
+    val () = numbered_frame(f, r, cache, root, few)
+    val left = textures_count(cache.texts, 0)
+    val own = numbered_held(cache, root, 10, 0)
+    val () = cache_free(cache)
+    val () = buf_free(many)
+    val () = buf_free(few)
+    val () = numbered_images_remove(root, 61)
+    val () = println!("event=image_limit shown=", shown, " left=", left, " own=", own)
+in
+    test_miss(ieq(written, 61) andalso ieq(shown, 60) andalso ieq(left, 48) andalso ieq(own, 10))
+end
+
 (* An image twice as high as it is wide in a column PX_MAX wide: as wide as the column its height
    would be 2 * PX_MAX and is cut at PX_MAX; 100 wide it is 200 high. *)
 fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
@@ -1969,6 +2147,8 @@ in
                 + task_embed_case(f, r, root)
                 + image_request_case(f, r, root)
                 + image_past_bound_case(f, r, root)
+                + image_changed_case(f, r, root)
+                + image_limit_case(f, r, root)
                 + huge_line_case(f)
                 + rows_beyond_bytes_case(f, r)
         val removed = fs_unlink(buf_cstr(path))

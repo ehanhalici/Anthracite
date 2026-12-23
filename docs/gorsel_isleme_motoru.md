@@ -46,6 +46,14 @@ sonucunun uzunluğu `width * height * 4` bayttır; başarısızlıkta boyutlar v
 tampon uzunluğu sıfırdır. Destek sınırı 8-bit örnekler ve boyut başına 8192
 pikseldir; bu sınır bütün JPEG çeşitlerinin desteklendiği anlamına gelmez.
 
+## Ekrandaki dokular
+
+Çizim önbelleği yüklenen her görseli yolu ve dosya damgasıyla tutar (`HeldTexture`,
+`TextList`). Damga gömülerle aynı yoldan gelir: vault değişince damga cevapları bayatlar, uymayan
+doku silinir ve görsel yeniden istenir; dosyası olmayan görsel de damgasıyla tutulur, dosya
+gelince yüklenir. En çok `MAX_HELD_TEXTURES` doku tutulur; bir karenin baktığı dokular bu sınırı
+aşsa bile o karede silinmez (`textures_trim`).
+
 ## Doğrulama
 
 `workspace_image_contracts` ekran açmadan PNG/BMP/JPEG piksel ve boyutlarını,

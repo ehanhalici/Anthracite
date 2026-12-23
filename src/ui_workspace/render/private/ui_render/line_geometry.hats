@@ -20,8 +20,8 @@ end
 fun texts_free{n:nat} .<n>. (list: TextList(n)):<1> void =
     case+ list of
     | ~TextNil() => ()
-    | ~TextCons(p, t, _, _, rest) => let
-            val () = free_cached_texture(p, t)
+    | ~TextCons(p, held, rest) => let
+            val () = free_cached_texture(p, held.tex)
         in
             texts_free(rest)
         end
@@ -156,34 +156,98 @@ in
     memo_free(memo)
 end
 
-(* Texture entry of path: a read-only walk (the cache is not rebuilt). *)
-fun texts_lookup{n:nat} .<n>. (
-    list: !TextList(n),
-    path: !Buf,
-    tex: &uint >> _,
-    w: &ImagePx >> _,
-    h: &ImagePx >> _,
-    hit: &Toggle >> _
+(* What stands for an image nothing is loaded of yet. *)
+fn texture_not_loaded():<> HeldTexture =
+    @{stamp = embedded_source_absent(), tex = 0u, w = ~1, h = ~1, seen = 0LL}
+
+(* The loaded image of path, marked as looked up in the frame of now; texture_not_loaded when there
+   is none. *)
+fun textures_find{n:nat} .<n>. (list: !TextList(n), path: !Buf, now: Instant):<1> HeldTexture =
+    case+ list of
+    | TextNil() => texture_not_loaded()
+    | @TextCons(p, held, rest) =>
+        if buffer_equal_from(p, path, 0) then let
+            val () = held.seen := now
+            val found = held
+            prval () = fold@(list)
+        in
+            found
+        end else let
+            val found = textures_find(rest, path, now)
+            prval () = fold@(list)
+        in
+            found
+        end
+
+(* Unlinks the image of path and frees its texture. *)
+fun textures_drop{n:nat} .<n>. (list: &TextList(n) >> [m:nat] TextList(m), path: !Buf):<1> void =
+    case+ list of
+    | TextNil() => ()
+    | @TextCons{k}(p, held, rest) =>
+        if buffer_equal_from(p, path, 0) then let
+            val tail = rest
+            val () = free_cached_texture(p, held.tex)
+            val () = free@{k}{0}(list)
+            val () = list := tail
+        in
+            ()
+        end else let
+            val () = textures_drop(rest, path)
+            prval () = fold@(list)
+        in
+            ()
+        end
+
+#define MAX_HELD_TEXTURES 48
+
+(* How many more images than those looked up in the frame of now may be held. *)
+fun textures_room{n,k:nat} .<n>. (list: !TextList(n), room: int(k), now: Instant):<> natLte(k) =
+    case+ list of
+    | TextNil() => room
+    | TextCons(_, held, rest) =>
+        if room = 0 then
+            room
+        else if held.seen = now then
+            textures_room(rest, room - 1, now)
+        else
+            textures_room(rest, room, now)
+
+(* Keeps every image looked up in the frame of now (the frame may have queued its texture, and would
+   load it again) and the newest left others; the rest are freed. *)
+fun textures_trim{n,k:nat} .<n>. (
+    list: &TextList(n) >> [m:nat] TextList(m),
+    left: int(k),
+    now: Instant
 ):<1> void =
     case+ list of
-    | TextNil() => hit := Off
-    | TextCons(p, t, iw, ih, rest) =>
-        if buffer_equal_from(p, path, 0) then
-            (tex := t; w := iw; h := ih; hit := On)
-        else
-            texts_lookup(rest, path, tex, w, h, hit)
+    | TextNil() => ()
+    | @TextCons{t}(p, held, rest) =>
+        if held.seen = now then let
+            val () = textures_trim(rest, left, now)
+            prval () = fold@(list)
+        in
+            ()
+        end else if left > 0 then let
+            val () = textures_trim(rest, left - 1, now)
+            prval () = fold@(list)
+        in
+            ()
+        end else let
+            val tail = rest
+            val () = free_cached_texture(p, held.tex)
+            val () = free@{t}{0}(list)
+            val () = list := tail
+        in
+            textures_trim(list, 0, now)
+        end
 
-fn cache_lookup(
-    c: !Cache,
-    path: !Buf,
-    tex: &uint >> _,
-    w: &ImagePx >> _,
-    h: &ImagePx >> _,
-    hit: &Toggle >> _
-):<1> void = texts_lookup(c.texts, path, tex, w, h, hit)
-
-fn cache_put(c: &Cache >> _, path: Buf, tex: uint, w: ImagePx, h: ImagePx):<!wrt> void =
-    c.texts := TextCons(path, tex, w, h, c.texts)
+(* At most MAX_HELD_TEXTURES images are held, or as many as one frame looks up. *)
+fn cache_put_texture(c: &Cache >> _, path: Buf, held: HeldTexture):<1> void = let
+    val room = textures_room(c.texts, MAX_HELD_TEXTURES - 1, held.seen)
+    val () = textures_trim(c.texts, room, held.seen)
+in
+    c.texts := TextCons(path, held, c.texts)
+end
 
 #define MAX_EMBED_CACHE_ENTRIES 48
 

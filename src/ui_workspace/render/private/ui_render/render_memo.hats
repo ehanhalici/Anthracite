@@ -432,6 +432,14 @@ in
     hit.present andalso not(hit.known)
 end
 
+(* The request for the file at path, made when there is none. *)
+fn memo_ask_file(c: &Cache >> _, path: !Buf):<1> void = let
+    var m: Memo = cache_memo_take(c)
+    val () = memo_ask_if_absent(m, MemoFile(), path)
+in
+    cache_memo_put(c, m)
+end
+
 (* The answered file at path (taken). *)
 fn memo_take_file(c: &Cache >> _, path: !Buf):<1> Option_vt(FileRead) = let
     var m: Memo = cache_memo_take(c)

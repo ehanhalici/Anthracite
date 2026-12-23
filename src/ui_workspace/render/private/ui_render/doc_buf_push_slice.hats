@@ -156,52 +156,73 @@ fn load_tex(
     file: FileRead,
     path: !Buf,
     r: !Rend,
-    w: &ImagePx >> _,
-    h: &ImagePx >> _
-):<1> uint = let
+    stamp: EmbedSourceStamp
+):<1> HeldTexture = let
     val im = img_open()
     val outcome = img_load(im, image_input(file))
     (* the load is reported (the shell logs it), then an upload that yields no texture *)
     val () = cache_report(c, ReportImageLoad(outcome, buffer_clone(path)))
     val ok = img_present(im)
     val uploaded = if ok = 1 then img_upload(im, r) else 0u
-    val tex =
-        if ok = 1 andalso not(texture_is_valid(uploaded)) then let
-            val () = cache_report(c, ReportImageNoTexture())
-        in
-            uploaded
-        end else
-            uploaded
-    val () = w := image_width(im)
-    val () = h := image_height(im)
+    val () =
+        if ok = 1 andalso not(texture_is_valid(uploaded)) then
+            cache_report(c, ReportImageNoTexture())
+        else
+            ()
+    val held: HeldTexture = @{
+        stamp = stamp,
+        tex = uploaded,
+        w = image_width(im),
+        h = image_height(im),
+        seen = cache_frame_now(c)
+    }
     val () = img_free(im)
 in
-    tex
+    held
 end
 
-(* The image is read by the shell (a request until then): a texture that is not loaded yet is
-   not cached, and reads as none with a negative size (the size of a failed load is 0). *)
-fn ensure_tex_miss(
-    c: &Cache >> _,
-    path: !Buf,
-    r: !Rend,
-    w: &ImagePx >> _,
-    h: &ImagePx >> _
-):<1> uint =
-    case+ memo_take_file(c, path) of
-    | ~None_vt() => let
-            val () = w := ~1
-            val () = h := ~1
+(* The image is read by the shell (a request until then): one that is not loaded yet is not held,
+   and reads as no texture with a negative size (the size of a failed load is 0). The file is asked
+   for before its stamp: the shell answers the newest request first, so a file that changes in
+   between is held under its older stamp and is loaded again. *)
+fn load_image(c: &Cache >> _, path: !Buf, r: !Rend):<1> HeldTexture = let
+    val () = memo_ask_file(c, path)
+    val @(known, stamp) = memo_stamp_state(c, path)
+in
+    if not(known) then
+        texture_not_loaded()
+    else
+        case+ memo_take_file(c, path) of
+        | ~None_vt() => texture_not_loaded()
+        | ~Some_vt(file) => let
+                val held = load_tex(c, file, path, r, stamp)
+                val () = cache_put_texture(c, buffer_clone(path), held)
+            in
+                held
+            end
+end
+
+(* The image at path as it is now: one loaded from an older state of its file is freed and loaded
+   again. While the stamp is a request the held image stands. Nothing of this frame draws a freed
+   one: the answers do not change during a pass, and the pass after them starts with no quads. *)
+fn current_image(c: &Cache >> _, path: !Buf, r: !Rend):<1> HeldTexture = let
+    val now = cache_frame_now(c)
+    val held = textures_find(c.texts, path, now)
+in
+    if held.w < 0 then
+        load_image(c, path, r)
+    else let
+        val @(known, stamp) = memo_stamp_state(c, path)
+    in
+        if not(known) orelse embedded_source_equal(held.stamp, stamp) then
+            held
+        else let
+            val () = textures_drop(c.texts, path)
         in
-            0u
+            load_image(c, path, r)
         end
-    | ~Some_vt(file) => let
-            val t = load_tex(c, file, path, r, w, h)
-            val owned = buffer_clone(path)
-            val () = cache_put(c, owned, t, w, h)
-        in
-            t
-        end
+    end
+end
 
 fn ensure_tex(
     c: &Cache >> _,
@@ -210,19 +231,11 @@ fn ensure_tex(
     w: &ImagePx >> _,
     h: &ImagePx >> _
 ):<1> uint = let
-    var tex: uint = 0u
-    var iw: ImagePx = 0
-    var ih: ImagePx = 0
-    var hit: Toggle = Off
-    val () = cache_lookup(c, path, tex, iw, ih, hit)
+    val image = current_image(c, path, r)
+    val () = w := image.w
+    val () = h := image.h
 in
-    if is_on(hit) then let
-        val () = w := iw
-        val () = h := ih
-    in
-        tex
-    end else
-        ensure_tex_miss(c, path, r, w, h)
+    image.tex
 end
 
 fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (

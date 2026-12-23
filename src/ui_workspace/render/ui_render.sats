@@ -187,9 +187,19 @@ typedef ImagePx = [v:int | ~1 <= v; v <= IMAGE_SIDE_MAX] int(v)
 (* The render cache: one list per kind of entry, each indexed by its length (every walker
    terminates on n) and walked by the operations of its own kind only. The order inside a list
    is its order of use (the newest entry first); the kinds have no order among them. *)
+(* An image as it was loaded: the stamp its file had then, its texture and sides (~1: nothing is
+   loaded yet), and the frame it was looked up in last (cache_frame_now). *)
+typedef HeldTexture = @{
+    stamp = EmbedSourceStamp,
+    tex = uint,
+    w = ImagePx,
+    h = ImagePx,
+    seen = Instant
+}
+
 datavtype TextList(n:int) =
     | TextNil(0) of ()
-    | {n:nat} TextCons(n + 1) of (Buf, uint, ImagePx, ImagePx, TextList(n))
+    | {n:nat} TextCons(n + 1) of (Buf, HeldTexture, TextList(n))
 
 datavtype EmbedList(n:int) =
     | EmbedNil(0) of ()
