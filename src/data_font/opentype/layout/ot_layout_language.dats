@@ -12,25 +12,18 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
 (* The required feature word 0xFFFF means none: the flag is tied to the index by the type. *)
-fn required_of(word: natLte(65535)):<> OtRecordIndexOf =
+fn required_of(word: natLte(65535)):<> OtRecordIndexOf(65535) =
     if word != 65535 then
         @{found = true, index = word}
     else
         OT_INDEX_MISS
 
-implement ot_language_info_in{nb,m}{o,l}(b, s) = let
+implement ot_language_info_n(b, s) = let
     val cap = bufn_capacity(b)
+    val count = ot_u16_at(b, s, 4)
+    val required = required_of(ot_u16_at(b, s, 2))
 in
-    if s.length < 6 then let
-        val () = println!("event=ot_language status=rejected reason=langsys_outside_image")
-    in
-        @{span = s, count = 0, required = OT_INDEX_MISS}
-    end else let
-        val count = ot_u16_at(b, s, 4)
-        val required = required_of(ot_u16_at(b, s, 2))
-    in
-        @{span = s, count = count, required = required}
-    end
+    @{count = count, required = required}
 end
 
 (* The feature indices lie inside the span (6 + 2*count <= length): each is a proven read. *)
@@ -45,13 +38,11 @@ fun indices_valid
     else
         indices_valid(b, s, count, i + 1, features)
 
-implement ot_language_work_n(b, s, features, remaining) = let
+implement ot_language_present_work_n(b, s, features, remaining) = let
     val cap = bufn_capacity(b)
     val cap = bufn_capacity(b)
 in
-    if s.length < 6 then
-        Some_vt(ot_error(OtBounds(), s))
-    else if ot_u16_at(b, s, 0) != 0 then
+    if ot_u16_at(b, s, 0) != 0 then
         Some_vt(ot_error(OtFormat(), s))
     else let
         val required = ot_u16_at(b, s, 2)
@@ -69,6 +60,12 @@ in
             None_vt()
     end
 end
+
+implement ot_language_work_n(b, s, features, remaining) =
+    if s.length < 6 then
+        Some_vt(ot_error(OtBounds(), s))
+    else
+        ot_language_present_work_n(b, s, features, remaining)
 
 fn work_bound{n:nat}(
     b: !BufN(n),

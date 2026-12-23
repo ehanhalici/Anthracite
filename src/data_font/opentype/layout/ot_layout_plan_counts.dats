@@ -104,18 +104,11 @@ fun feature_edges
     total: int(t)
 ):<1> EdgeTotal = let
     val cap = bufn_capacity(b)
-    val fs = f.span
 in
-    if fs.length < 4 then
-        ~1
-    else let
-        val cnt = ot_u16_at(b, fs, 2)
-    in
-        if 4 + 2 * cnt > fs.length then
-            ~1
-        else
-            edges(cnt, b, fs, cnt, lookups, counts, seen, feature, 0, total)
-    end
+    case+ f.kind of
+    | FeatureOutside() => ~1
+    | FeaturePresent() =>
+        edges(f.count, b, f.span, f.count, lookups, counts, seen, feature, 0, total)
 end
 
 (* Feature i < f holds from the invariant i + n = f. *)
@@ -134,7 +127,7 @@ fun features
 (
     n: int(n),
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     selected: !BufN(cs),
     all: int(f),
     lookups: int(lk),
@@ -164,7 +157,7 @@ fun features
             features{nb,m}(n - 1, b, fr, selected, all, lookups, counts, seen, i + 1, next)
     end
 
-implement ot_plan_count_edges{nb,m}{c1,c2,l}(b, fr, selected, lookups, counts, seen) = let
+implement ot_plan_count_edges{nb,m,f}{c1,c2,l}(b, fr, selected, lookups, counts, seen) = let
     val+ OtFeatureSelection(flags, f) = selected
 in
     features{nb,m}(f, b, fr, flags, f, lookups, counts, seen, 0, 0)

@@ -24,7 +24,7 @@ fun ot_lookup_header_parse_n{kind:int}{n,o,l:nat | o + l <= n}(
 ):<1> OtLookupHeaderRead(kind)
 (* The subtable i of a stored lookup header (its span and floor): the offset word is read once the
    span is bound to the image and the word is inside it; a word outside (never a validated
-   header) is logged and the subtable is invalid. *)
+   header) is an invalid subtable, which every caller answers with an OtBounds rejection. *)
 fun ot_lookup_subtable_child_in{n:nat}(
     b: !BufN(n),
     span: OtSpan,

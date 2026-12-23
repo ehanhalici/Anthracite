@@ -33,8 +33,8 @@ datatype LayoutTestFont =
 
 fun layout_test_font(path: string, font: LayoutTestFont): [ne:nat] int(ne)
 fun layout_font_script(font: LayoutTestFont): OtTag
-fun layout_font_plan_check{kind:int}{n,m:nat}(
-    plan: !OtStagePlan(kind, n, m),
+fun layout_font_plan_check{kind:int}{n,m,f:nat}(
+    plan: !OtStagePlanAt(kind, n, m, f),
     font: LayoutTestFont,
     domain: OtLayoutDomain(kind)
 ): [ne:nat] int(ne)

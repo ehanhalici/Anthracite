@@ -17,7 +17,7 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 
 (* The table is parsed over the image: the header binds every descriptor to the bytes and the
    validators read them by proven indices. The stored table keeps the unindexed descriptors; its lookup
-   list holds its offset words and its script list its rows by the validation's results. *)
+   list holds its offset words and its script and feature lists their rows by the validation's results. *)
 fn structure{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
@@ -30,11 +30,11 @@ in
     | ~LookupsWorkRejected(e) => LayoutBoundRejected(e)
     | ~LookupsWorkDone() => (
             case+ ot_features_work_n(b, info, remaining) of
-            | ~Some_vt(e) => LayoutBoundRejected(e)
-            | ~None_vt() => (
+            | ~RecordsWorkRejected(e) => LayoutBoundRejected(e)
+            | ~RecordsWorkDone() => (
                     case+ ot_scripts_work_n(b, info.scripts, info.features.count, remaining) of
-                    | ~ScriptsWorkRejected(e) => LayoutBoundRejected(e)
-                    | ~ScriptsWorkDone() => LayoutBoundAccepted(OtLayoutStructureOf(info))
+                    | ~RecordsWorkRejected(e) => LayoutBoundRejected(e)
+                    | ~RecordsWorkDone() => LayoutBoundAccepted(OtLayoutStructureOf(info))
                 )
         )
 end

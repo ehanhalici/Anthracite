@@ -40,9 +40,9 @@ fun expected{kind:int}(font: LayoutTestFont, domain: OtLayoutDomain(kind)): Buf 
     | LayoutLatin() => latin(domain)
     | LayoutArabic() => arabic(domain)
 
-fun owners{n:nat}{kind:int}{pn,pm:nat} .<n>. (
+fun owners{n:nat}{kind:int}{pn,pm,pf:nat} .<n>. (
     n: int(n),
-    p: !OtStagePlan(kind, pn, pm),
+    p: !OtStagePlanAt(kind, pn, pm, pf),
     b: !Buf,
     i: int,
     j: int,
@@ -57,9 +57,9 @@ fun owners{n:nat}{kind:int}{pn,pm:nat} .<n>. (
         owners(n - 1, p, b, i, (j + 1), (cursor + 2), (acc + test_miss(~(mismatch))))
     end
 
-fun rows{n:nat}{kind:int}{pn,pm:nat} .<n>. (
+fun rows{n:nat}{kind:int}{pn,pm,pf:nat} .<n>. (
     n: int(n),
-    p: !OtStagePlan(kind, pn, pm),
+    p: !OtStagePlanAt(kind, pn, pm, pf),
     b: !Buf,
     i: int,
     cursor: int,

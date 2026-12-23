@@ -15,6 +15,7 @@ staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_plan.sats"
 staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
+staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 #include "font/opentype/layout/ot_layout_plan_probe.hats"
@@ -194,6 +195,31 @@ fun boundaries(b: !Buf, t: !OtLayoutTable(1, 0)): Nat =
             errors
         end
 
+fun invalid_child(c: OtChild): Nat =
+    case+ c.kind of
+    | ChildInvalid() => 0
+    | ChildMissing() => 1
+    | ChildPresent() => 1
+
+fun subtable_child(b: !Buf, span: OtSpan): OtChild = let
+    val () = buf_index_borrow(b)
+    val c = ot_lookup_subtable_child_in(b, span, 8, 0)
+    val r: OtChild = @{kind = c.kind, span = c.span}
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+(* A script shorter than its head and a subtable word outside its lookup or the image are invalid children.
+   The refusal is the answer alone: the core prints no line (the test fails on one, LayoutTests.cmake). *)
+fun quiet_refusals(b: !Buf): Nat =
+    invalid_child(ot_language_default_t(
+        b,
+        @{kind = ChildPresent(), span = @{offset = 0, length = 3}}
+    ))
+        + invalid_child(subtable_child(b, @{offset = 0, length = 7}))
+        + invalid_child(subtable_child(b, @{offset = 0, length = SIGNED_INT_MAX_VALUE}))
+
 fun run(b: !Buf): Nat =
     case+ ot_layout_parse(
         b,
@@ -209,6 +235,7 @@ fun run(b: !Buf): Nat =
                     + other(b, t, "", RequiredPlan())
                     + other(b, t, "rligliga", FullPlan())
                     + boundaries(b, t)
+                    + quiet_refusals(b)
             val () = ot_layout_dispose(t)
         in
             errors

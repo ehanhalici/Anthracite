@@ -64,34 +64,46 @@ fn language{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     script: OtChildOf(m),
     request: OtShapeLanguage
-):<1> OtChildOf(m) =
+):<1> OtLanguageOf(m) =
     case+ request of
-    | ShapeDefaultLanguage() => ot_language_default_of{nb,m}(b, script)
+    | ShapeDefaultLanguage() => ot_language_of{m}(ot_language_default_of{nb,m}(b, script))
 
-fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)):<1> OtRecordIndexOf =
+(* The required feature as a row of the list of f features. A language system outside its script, and one
+   that names a feature past the list, have none here: every plan of the context rejects them with their
+   reason (ot_stage_plan_of). *)
+fn required{nb,m,f:nat | m <= nb}(
+    b: !BufN(nb),
+    l: OtLanguageOf(m),
+    features: int(f)
+):<1> OtRecordIndexOf(f) =
     case+ l.kind of
-    | ChildPresent() => let
-            val info = ot_language_info_in{nb,m}(b, l.span)
+    | LanguageMissing() => OT_INDEX_MISS
+    | LanguageOutside() => OT_INDEX_MISS
+    | LanguagePresent() => let
+            val named = (ot_language_info_n(b, l.span)).required
         in
-            info.required
+            if not(named.found) then
+                OT_INDEX_MISS
+            else if named.index < features then
+                @{found = true, index = named.index}
+            else
+                OT_INDEX_MISS
         end
-    | ChildMissing() => OT_INDEX_MISS
-    | ChildInvalid() => OT_INDEX_MISS
 
-implement ot_shape_context{kind}{nb,m}(b, t, domain, r, masks) = let
+implement ot_shape_context{kind}{nb,m,f}(b, t, domain, r, masks) = let
     val info = ot_layout_table_info(t)
     val scripts = info.scripts
     val features = info.features
     val script = ot_script_select_of{nb,m}(b, scripts, r.script)
     val language = language{nb,m}(b, script, r.language)
-    val required = required{nb,m}(b, language)
+    val required = required{nb,m,f}(b, language, features.count)
     val stage =
         if required.found then
             required_stage(
                 ot_shape_stage_count(domain, r.profile),
                 domain,
                 r,
-                ot_record_tag_at{nb,m}(b, features, required.index),
+                ot_record_tag_n(b, features, required.index),
                 0
             )
         else
@@ -107,19 +119,19 @@ in
     }
 end
 
-fn selected{kind:int}{nb,m:nat | m <= nb}(
+fn selected{kind:int}{nb,m,f:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTableOf(kind, m),
-    c: &OtShapeContext(kind, m),
+    t: !OtLayoutTableAt(kind, m, f),
+    c: &OtShapeContext(kind, m, f),
     stage: OtShapeStage,
     set: !OtFeatureSet
-):<1> OtPlanRead(kind) =
+):<1> OtPlanReadAt(kind, f) =
     if ot_shape_stage_equal(stage, c.requiredStage) then
-        ot_stage_plan_of{kind}{nb,m}(b, t, c.language, set)
+        ot_stage_plan_of{kind}{nb,m,f}(b, t, c.language, set)
     else
-        ot_stage_plan_requested_of{kind}{nb,m}(b, t, c.language, set)
+        ot_stage_plan_requested_of{kind}{nb,m,f}(b, t, c.language, set)
 
-implement ot_shape_plan{kind}{nb,m}(b, t, c, stage) =
+implement ot_shape_plan{kind}{nb,m,f}(b, t, c, stage) =
     case+ feature_set(ot_shape_stage_tags(c.request, stage)) of
     | ~FeatureSetRejected(e) => let
             val info = ot_layout_table_info(t)
@@ -127,7 +139,7 @@ implement ot_shape_plan{kind}{nb,m}(b, t, c, stage) =
             PlanRejected(ot_error(e, info.span))
         end
     | ~FeatureSetAccepted(set) => let
-            val result = selected{kind}{nb,m}(b, t, c, stage, set)
+            val result = selected{kind}{nb,m,f}(b, t, c, stage, set)
             val () = ot_feature_set_dispose(set)
         in
             result

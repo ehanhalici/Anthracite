@@ -109,16 +109,16 @@ implement ot_scripts_work_n(b, r, features, remaining) = let
     val cap = bufn_capacity(b)
 in
     if not(ot_layout_charge(remaining, r.count)) then
-        ScriptsWorkRejected(ot_error(OtCapacity(), r.span))
+        RecordsWorkRejected(ot_error(OtCapacity(), r.span))
     else if not(ot_records_fit(r)) then
-        ScriptsWorkRejected(ot_error(OtOrder(), r.span))
+        RecordsWorkRejected(ot_error(OtOrder(), r.span))
     else
         case+ ot_records_unique_n(b, r) of
-        | ~Some_vt(e) => ScriptsWorkRejected(e)
+        | ~Some_vt(e) => RecordsWorkRejected(e)
         | ~None_vt() => (
                 case+ scripts(b, r, 0, features, remaining) of
-                | ~Some_vt(e) => ScriptsWorkRejected(e)
-                | ~None_vt() => ScriptsWorkDone()
+                | ~Some_vt(e) => RecordsWorkRejected(e)
+                | ~None_vt() => RecordsWorkDone()
             )
 end
 
@@ -128,6 +128,6 @@ implement ot_scripts_work{n}(b, info, remaining) =
     | ~None_vt() => Some_vt(ot_error(OtBounds(), info.scripts.span))
     | ~Some_vt(bound) => (
             case+ ot_scripts_work_n(b, bound.scripts, bound.features.count, remaining) of
-            | ~ScriptsWorkRejected(e) => Some_vt(e)
-            | ~ScriptsWorkDone() => None_vt()
+            | ~RecordsWorkRejected(e) => Some_vt(e)
+            | ~RecordsWorkDone() => None_vt()
         )

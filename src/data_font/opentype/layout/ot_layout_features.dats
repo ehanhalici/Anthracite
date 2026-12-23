@@ -13,30 +13,27 @@ staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/features/ot_feature_params.sats"
 
-fn info_at{nb,m:nat}{o,l:nat | o + l <= m; o + l <= SZ_MAX; m <= nb}(
+(* The head is read once the span holds it, the count is kept once the span holds the indices. *)
+fn info_at{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l)
-):<1> OtFeatureInfoOf(m) =
-    if s.length < 4 then let
-        val () = println!("event=ot_feature status=rejected reason=feature_outside_image")
-    in
-        @{
-            span = s,
-            count = 0,
-            parameters = @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-        }
-    end else let
+):<1> OtFeatureInfoOf(o + l) =
+    if s.length < 4 then
+        @{kind = FeatureOutside(), span = s, count = 0}
+    else let
         val count = ot_u16_at(b, s, 2)
-        val parameters = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 0), 4 + 2 * count)
     in
-        @{span = s, count = count, parameters = parameters}
+        if 4 + 2 * count > s.length then
+            @{kind = FeatureOutside(), span = s, count = 0}
+        else
+            @{kind = FeaturePresent(), span = s, count = count}
     end
 
-implement ot_feature_at_in{nb,m}(b, features, index) = let
+implement ot_feature_at_in{nb,m}{f,i}(b, features, index) = let
     val cap = bufn_capacity(b)
-    val child = ot_record_child_at{nb,m}(b, features, index)
+    val child = ot_record_child_n(b, features, index)
 in
-    info_at{nb,m}(b, child.span)
+    info_at(b, child.span)
 end
 
 (* The lookup indices lie inside the span (4 + 2*count <= length): each is a proven read. *)
@@ -137,22 +134,31 @@ implement ot_features_work_n(b, info, remaining) = let
     val r = info.features
 in
     if not(ot_layout_charge(remaining, r.count)) then
-        Some_vt(ot_error(OtCapacity(), r.span))
+        RecordsWorkRejected(ot_error(OtCapacity(), r.span))
     else if not(ot_records_fit(r)) then
-        Some_vt(ot_error(OtOrder(), r.span))
+        RecordsWorkRejected(ot_error(OtOrder(), r.span))
     else
         case+ ot_records_repeated_n(b, r) of
-        | ~Some_vt(e) => Some_vt(e)
-        | ~None_vt() =>
-            case+ validate(b, r, 0, info.lookupCount, remaining) of
-            | ~Some_vt(e) => Some_vt(e)
-            | ~None_vt() => ot_feature_variations_validate_n(b, info, remaining)
+        | ~Some_vt(e) => RecordsWorkRejected(e)
+        | ~None_vt() => (
+                case+ validate(b, r, 0, info.lookupCount, remaining) of
+                | ~Some_vt(e) => RecordsWorkRejected(e)
+                | ~None_vt() => (
+                        case+ ot_feature_variations_validate_n(b, info, remaining) of
+                        | ~Some_vt(e) => RecordsWorkRejected(e)
+                        | ~None_vt() => RecordsWorkDone()
+                    )
+            )
 end
 
 implement ot_features_work{n}(b, info, remaining) =
     case+ ot_layout_info_bind{n}(b, info) of
     | ~None_vt() => Some_vt(ot_error(OtBounds(), info.features.span))
-    | ~Some_vt(bound) => ot_features_work_n(b, bound, remaining)
+    | ~Some_vt(bound) => (
+            case+ ot_features_work_n(b, bound, remaining) of
+            | ~RecordsWorkRejected(e) => Some_vt(e)
+            | ~RecordsWorkDone() => None_vt()
+        )
 
 implement ot_features_validate{n}(b, info) = let
     var remaining: WorkLeft = OT_WORK_BUDGET

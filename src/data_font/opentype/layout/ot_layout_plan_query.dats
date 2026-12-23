@@ -17,31 +17,31 @@ in
     n
 end
 
-implement ot_plan_row{kind}{n,m,i}(plan, index) = let
+implement ot_plan_row{kind}{n,m,f,i}(plan, index) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
     val e = arrayptr_get_at<OtPlanEntry(m)>(entries, index)
 in
     @(e.start, e.count)
 end
 
-implement ot_plan_lookup{kind}{n,m,i}(plan, index) = let
+implement ot_plan_lookup{kind}{n,m,f,i}(plan, index) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
     val e = arrayptr_get_at<OtPlanEntry(m)>(entries, index)
 in
     e.lookup
 end
 
-implement ot_plan_feature_count{kind}{n,m,i}(plan, index) = let
+implement ot_plan_feature_count{kind}{n,m,f,i}(plan, index) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
     val e = arrayptr_get_at<OtPlanEntry(m)>(entries, index)
 in
     e.count
 end
 
-implement ot_plan_owner(plan, start, at) = let
+implement ot_plan_owner{kind}{n,m,f,s,j}(plan, start, at) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
 in
-    arrayptr_get_at<OtPlanOwner>(owners, start + at)
+    arrayptr_get_at<OtPlanOwner(f)>(owners, start + at)
 end
 
 implement ot_plan_dispose(plan) = let

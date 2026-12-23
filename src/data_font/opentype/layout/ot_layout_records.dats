@@ -11,51 +11,6 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_records.sats"
 
-fn bad_tag():<1> OtTag = let
-    val () = println!("event=ot_records status=rejected reason=row_outside_image")
-in
-    @{code = 0}
-end
-
-(* The rows of the list lie inside its span once the row compared. *)
-fn record_tag_bound{nb,o,l,h,i:nat | o + l <= nb; o + l <= SZ_MAX; h <= 4; i <= 65535}(
-    b: !BufN(nb),
-    s: OtSpanAt(o, l),
-    h: int(h),
-    index: int(i)
-):<1> OtTag =
-    if h + 6 * index + 4 > s.length then
-        bad_tag()
-    else
-        ot_tag_at_n(b, s, h + 6 * index)
-
-implement ot_record_tag_at(b, r, index) = let
-    val cap = bufn_capacity(b)
-in
-    record_tag_bound(b, r.span, r.header, index)
-end
-
-fn child_unbound{m:nat}():<1> OtChildOf(m) = let
-    val () = println!("event=ot_records status=rejected reason=row_outside_image")
-in
-    @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-end
-
-fun record_child_bound
-    {nb,m:nat}
-    {o,l,h,c,i:nat | o + l <= m; o + l <= SZ_MAX; m <= nb; h <= 4; c <= 65535; i <= 65535}
-(b: !BufN(nb), s: OtSpanAt(o, l), h: int(h), c: int(c), index: int(i)):<1> OtChildOf(m) =
-    if h + 6 * index + 6 > s.length then
-        child_unbound{m}()
-    else
-        ot_child_at{m,o,l}(s, ot_u16_at(b, s, h + 6 * index + 4), h + 6 * c)
-
-implement ot_record_child_at{nb,m}(b, r, index) = let
-    val cap = bufn_capacity(b)
-in
-    record_child_bound{nb,m}(b, r.span, r.header, r.count, index)
-end
-
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
 fun find_n
     {n,o,l,h,c,lo,hi:nat |
@@ -74,7 +29,7 @@ fun find_n
     tag: OtTag,
     lo: int(lo),
     hi: int(hi)
-):<1> OtRecordIndexOf =
+):<1> OtRecordIndexOf(c) =
     if lo >= hi then
         OT_INDEX_MISS
     else let
@@ -114,7 +69,7 @@ implement ot_record_tag_n(b, r, index) = ot_tag_at_n(b, r.span, r.header + 6 * i
 implement ot_record_child_n{n,o,l,h,c,i}(b, r, index) = let
     val cap = bufn_capacity(b)
 in
-    ot_child_at{n,o,l}(
+    ot_child_at{o + l,o,l}(
         r.span,
         ot_u16_at(b, r.span, r.header + 6 * index + 4),
         r.header + 6 * r.count

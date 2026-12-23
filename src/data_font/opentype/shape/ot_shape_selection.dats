@@ -8,11 +8,11 @@ fn merge(a: GlyphSelection, b: GlyphSelection):<> GlyphSelection =
         | GlyphAll() => b
         | GlyphMasked() => @{kind = GlyphMasked(), mask = a.mask lor b.mask}
 
-fn owner{kind:int}{nb,m:nat | m <= nb}(
+fn owner{kind:int}{nb,m,f:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTableOf(kind, m),
-    c: &OtShapeContext(kind, m),
-    index: OtPlanOwner
+    t: !OtLayoutTableAt(kind, m, f),
+    c: &OtShapeContext(kind, m, f),
+    index: OtPlanOwner(f)
 ):<1> GlyphSelection =
     if c.required.found andalso index = c.required.index then
         @{kind = GlyphAll(), mask = 0u}
@@ -20,18 +20,18 @@ fn owner{kind:int}{nb,m:nat | m <= nb}(
         val info = ot_layout_table_info(t)
         val features = info.features
     in
-        ot_shape_feature_selection(ot_record_tag_at{nb,m}(b, features, index), c.masks)
+        ot_shape_feature_selection(ot_record_tag_n(b, features, index), c.masks)
     end
 
 (* The owner slots start .. start+left of the plan are proven by the entry row. They are read
    from the last down (the merge is commutative), so the slot index is a difference, which
    needs no bound on the size of the owner table. *)
-fun walk{kind:int}{nb,im:nat | im <= nb}{n,m,s,r:nat | s + r <= m} .<r>. (
+fun walk{kind:int}{nb,im,f:nat | im <= nb}{n,m,s,r:nat | s + r <= m} .<r>. (
     left: int(r),
     b: !BufN(nb),
-    t: !OtLayoutTableOf(kind, im),
-    p: !OtStagePlan(kind, n, m),
-    c: &OtShapeContext(kind, im),
+    t: !OtLayoutTableAt(kind, im, f),
+    p: !OtStagePlanAt(kind, n, m, f),
+    c: &OtShapeContext(kind, im, f),
     start: int(s),
     selection: GlyphSelection
 ):<1> GlyphSelection =
@@ -39,15 +39,15 @@ fun walk{kind:int}{nb,im:nat | im <= nb}{n,m,s,r:nat | s + r <= m} .<r>. (
         selection
     else let
         val at = left - 1
-        val selected = owner{kind}{nb,im}(b, t, c, ot_plan_owner(p, start, at))
+        val selected = owner{kind}{nb,im,f}(b, t, c, ot_plan_owner(p, start, at))
     in
-        walk{kind}{nb,im}(at, b, t, p, c, start, merge(selection, selected))
+        walk{kind}{nb,im,f}(at, b, t, p, c, start, merge(selection, selected))
     end
 
-implement ot_shape_plan_selection{kind}{n,m,i}{nb,im}(b, t, p, c, index) = let
+implement ot_shape_plan_selection{kind}{n,m,i}{nb,im,f}(b, t, p, c, index) = let
     val @(start, count) = ot_plan_row(p, index)
 in
-    walk{kind}{nb,im}(count, b, t, p, c, start, @{kind = GlyphMasked(), mask = 0u})
+    walk{kind}{nb,im,f}(count, b, t, p, c, start, @{kind = GlyphMasked(), mask = 0u})
 end
 
 implement ot_shape_plan_cost(p, remaining) = let

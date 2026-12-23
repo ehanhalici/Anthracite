@@ -12,11 +12,15 @@ staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
 (* The feature takes the next free owner slot of the lookup, if the capacity is not used up: the
-   slot is a proven index of the owner table and the feature a uint16 by its type. *)
-fn place{c1,lk,k,m,fe:nat | 4 * lk <= c1; k < lk; m <= OT_WORK_MAX; fe <= 65535}{lo:addr}(
+   slot is a proven index of the owner table and the feature a row of the list by its type. *)
+fn place
+    {f:nat | f <= 65535}
+    {c1,lk,k,m,fe:nat | 4 * lk <= c1; k < lk; m <= OT_WORK_MAX; fe < f}
+    {lo:addr}
+(
     lookups: int(lk),
     cursors: !BufN(c1),
-    owners: !arrayptr(OtPlanOwner, lo, m),
+    owners: !arrayptr(OtPlanOwner(f), lo, m),
     capacity: int(m),
     lookup: int(k),
     feature: int(fe)
@@ -28,7 +32,7 @@ in
     else if at >= capacity then
         false
     else let
-        val () = arrayptr_set_at<OtPlanOwner>(owners, at, feature)
+        val () = arrayptr_set_at<OtPlanOwner(f)>(owners, at, feature)
         val () = bufn_set32(cursors, lookup, at + 1)
     in
         true
@@ -39,6 +43,7 @@ end
    read and a uint16, so only the lookup count and the owner capacity bound it further. A
    violation answers false and the plan builder rejects the table. *)
 fun edges
+    {f:nat | f <= 65535}
     {n,o,l,c1,c2,lk,m,cnt,i,r,fe:nat |
         o + l <= n;
         o + l <= SZ_MAX;
@@ -48,7 +53,7 @@ fun edges
         4 * lk <= c1;
         4 * lk <= c2;
         m <= OT_WORK_MAX;
-        fe <= 65535
+        fe < f
     }
     {lo:addr}
     .<r>.
@@ -60,7 +65,7 @@ fun edges
     lookups: int(lk),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, m),
+    owners: !arrayptr(OtPlanOwner(f), lo, m),
     capacity: int(m),
     feature: int(fe),
     i: int(i)
@@ -77,45 +82,62 @@ fun edges
             val fresh = bufn_get32(seen, lookup) != stamp
             val placed =
                 if fresh then
-                    place(lookups, cursors, owners, capacity, lookup, feature)
+                    place{f}(lookups, cursors, owners, capacity, lookup, feature)
                 else
                     true
             val () = bufn_set32(seen, lookup, stamp)
         in
             if placed then
-                edges(r - 1, b, fs, cnt, lookups, cursors, seen, owners, capacity, feature, i + 1)
+                edges{f}(
+                    r - 1,
+                    b,
+                    fs,
+                    cnt,
+                    lookups,
+                    cursors,
+                    seen,
+                    owners,
+                    capacity,
+                    feature,
+                    i + 1
+                )
             else
                 false
         end
     end
 
 fun feature_edges
+    {f:nat | f <= 65535}
     {n,m:nat}
-    {c1,c2,lk,mm,fe:nat | m <= n; 4 * lk <= c1; 4 * lk <= c2; mm <= OT_WORK_MAX; fe <= 65535}
+    {c1,c2,lk,mm,fe:nat | m <= n; 4 * lk <= c1; 4 * lk <= c2; mm <= OT_WORK_MAX; fe < f}
     {lo:addr}
 (
     b: !BufN(n),
-    f: OtFeatureInfoOf(m),
+    info: OtFeatureInfoOf(m),
     lookups: int(lk),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, mm),
+    owners: !arrayptr(OtPlanOwner(f), lo, mm),
     capacity: int(mm),
     feature: int(fe)
 ):<1> bool = let
     val cap = bufn_capacity(b)
-    val fs = f.span
 in
-    if fs.length < 4 then
-        false
-    else let
-        val cnt = ot_u16_at(b, fs, 2)
-    in
-        if 4 + 2 * cnt > fs.length then
-            false
-        else
-            edges(cnt, b, fs, cnt, lookups, cursors, seen, owners, capacity, feature, 0)
-    end
+    case+ info.kind of
+    | FeatureOutside() => false
+    | FeaturePresent() => edges{f}(
+            info.count,
+            b,
+            info.span,
+            info.count,
+            lookups,
+            cursors,
+            seen,
+            owners,
+            capacity,
+            feature,
+            0
+        )
 end
 
 (* Feature i < f holds from the invariant i + n = f. *)
@@ -135,13 +157,13 @@ fun features
 (
     n: int(n),
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     selected: !BufN(cs),
     all: int(f),
     lookups: int(lk),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, mm),
+    owners: !arrayptr(OtPlanOwner(f), lo, mm),
     capacity: int(mm),
     i: int(i)
 ):<1> bool =
@@ -149,7 +171,7 @@ fun features
         true
     else if bufn_get(selected, i) = 0 then
         features{nb,m}(n - 1, b, fr, selected, all, lookups, cursors, seen, owners, capacity, i + 1)
-    else if feature_edges{nb,m}(
+    else if feature_edges{f}{nb,m}(
         b,
         ot_feature_at_in{nb,m}(b, fr, i),
         lookups,
@@ -164,7 +186,7 @@ fun features
     else
         false
 
-implement ot_plan_fill{nb,m}{c1,c2,l,mm}{lo}(
+implement ot_plan_fill{nb,m,f}{c1,c2,l,mm}{lo}(
     b,
     fr,
     selected,

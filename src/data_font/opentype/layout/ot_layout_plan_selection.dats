@@ -15,14 +15,15 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
 (* The feature indices of the language system lie inside its span (6 + 2*count <= length): each is a
-   proven read and a uint16. It is checked against the feature count (ot_language_work_n
-   did too); a violation answers false so the selection is rejected. *)
+   proven read and a uint16. An index past the feature list names no feature, so it flags none (the
+   language system was refused for it before the selection: ot_language_present_work_n). *)
 fun select
     {nb,m:nat}
-    {fo,fl,fh,fc,o,l,cnt,i,r,f,c:nat |
+    {fo,fl,fh,f,o,l,cnt,i,r,c:nat |
         fo + fl <= m;
         fh <= 4;
-        fc <= 65535;
+        f <= 65535;
+        fh + 6 * f <= fl;
         o + l <= m;
         o + l <= SZ_MAX;
         m <= nb;
@@ -35,59 +36,25 @@ fun select
 (
     r: int(r),
     b: !BufN(nb),
-    fs: OtSpanAt(fo, fl),
-    fh: int(fh),
-    fc: int(fc),
+    fr: OtRecordsAt(fo, fl, fh, f),
     ls: OtSpanAt(o, l),
     cnt: int(cnt),
     set: !OtFeatureSet,
     flags: !BufN(c),
-    features: int(f),
     i: int(i)
-):<1> bool =
+):<1> void =
     if r = 0 then
-        true
+        ()
     else let
         val raw = ot_u16_at(b, ls, 6 + 2 * i)
-        val tag = ot_record_tag_at{nb,m}(b, @{span = fs, header = fh, count = fc}, raw)
+        val () =
+            if raw < fr.count then
+                (
+                    if ot_feature_set_contains(set, ot_record_tag_n(b, fr, raw)) then
+                        bufn_set(flags, raw, 1)
+                )
     in
-        if ot_feature_set_contains(set, tag) then (
-            if raw < features then let
-                val () = bufn_set(flags, raw, 1)
-            in
-                select{nb,m}(r - 1, b, fs, fh, fc, ls, cnt, set, flags, features, i + 1)
-            end else
-                false
-        ) else
-            select{nb,m}(r - 1, b, fs, fh, fc, ls, cnt, set, flags, features, i + 1)
-    end
-
-(* One flag byte per feature; one spare byte keeps an empty table allocated. *)
-fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
-    if f = 0 then bufn_make(1) else bufn_make(f)
-
-fn language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; o + l <= SZ_MAX; m <= nb; f <= c}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
-    ls: OtSpanAt(o, l),
-    set: !OtFeatureSet,
-    flags: !BufN(c),
-    f: int(f)
-):<1> bool =
-    if ls.length < 6 then
-        false
-    else let
-        val cnt = ot_u16_at(b, ls, 4)
-    in
-        if 6 + 2 * cnt > ls.length then
-            false
-        else let
-            val fs = fr.span
-            val fh = fr.header
-            val fc = fr.count
-        in
-            select{nb,m}(cnt, b, fs, fh, fc, ls, cnt, set, flags, f, 0)
-        end
+        select{nb,m}(r - 1, b, fr, ls, cnt, set, flags, i + 1)
     end
 
 (* One flag byte per feature; one spare byte keeps an empty table allocated. *)
@@ -96,33 +63,33 @@ fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
 
 fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     language: OtPlanLanguageOf(m),
     set: !OtFeatureSet,
-    flags: !BufN(c),
-    f: int(f)
+    flags: !BufN(c)
 ):<1> bool = let
     val cap = bufn_capacity(b)
+    val ls = language.span
 in
     case+ language.kind of
     | PlanLanguageDefault() => true
     | PlanLanguagePresent() => let
-            val l = ot_language_info_in{nb,m}(b, language.span)
-            val ls = l.span
+            val cnt = (ot_language_info_n(b, ls)).count
         in
-            language_flags{nb,m}(b, fr, ls, set, flags, f)
+            if 6 + 2 * cnt > ls.length then
+                false
+            else let
+                val () = select{nb,m}(cnt, b, fr, ls, cnt, set, flags, 0)
+            in
+                true
+            end
         end
 end
 
-fn selected_flags{nb,m:nat}{f:nat | m <= nb; f <= 65535}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
-    language: OtPlanLanguageOf(m),
-    set: !OtFeatureSet,
-    f: int(f)
-):<1> OtFeatureSelectionRead = let
-    val [c:int] flags = flag_store(f)
-    val ok = language_selected{nb,m}(b, fr, language, set, flags, f)
+implement ot_plan_selection_requested{nb,m,f}(b, fr, language, set) = let
+    val f = fr.count
+    val flags = flag_store(f)
+    val ok = language_selected{nb,m}(b, fr, language, set, flags)
 in
     if ok then
         SelectionAccepted(OtFeatureSelection(flags, f))
@@ -133,20 +100,6 @@ in
     end
 end
 
-fn requested_bound{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
-    language: OtPlanLanguageOf(m),
-    set: !OtFeatureSet
-):<1> OtFeatureSelectionRead = let
-    val head = fr
-in
-    selected_flags{nb,m}(b, fr, language, set, head.count)
-end
-
-implement ot_plan_selection_requested{nb,m}(b, features, language, set) =
-    requested_bound{nb,m}(b, features, language, set)
-
 fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     b: !BufN(nb),
     language: OtPlanLanguageOf(m),
@@ -156,8 +109,7 @@ fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     case+ language.kind of
     | PlanLanguageDefault() => true
     | PlanLanguagePresent() => let
-            val l = ot_language_info_in{nb,m}(b, language.span)
-            val required = l.required
+            val required = (ot_language_info_n(b, language.span)).required
         in
             if required.found then (
                 if required.index < f then let
@@ -170,13 +122,8 @@ fn require{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
                 true
         end
 
-fn selection_bound{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
-    language: OtPlanLanguageOf(m),
-    set: !OtFeatureSet
-):<1> OtFeatureSelectionRead =
-    case+ requested_bound{nb,m}(b, fr, language, set) of
+implement ot_plan_selection{nb,m,f}(b, features, language, set) =
+    case+ ot_plan_selection_requested{nb,m,f}(b, features, language, set) of
     | ~SelectionRejected() => SelectionRejected()
     | ~SelectionAccepted(selected) => let
             val+ OtFeatureSelection(flags, f) = selected
@@ -191,31 +138,28 @@ fn selection_bound{nb,m:nat | m <= nb}(
             end
         end
 
-implement ot_plan_selection{nb,m}(b, features, language, set) =
-    selection_bound{nb,m}(b, features, language, set)
-
 implement ot_plan_selection_dispose(selected) = let
     val+ ~OtFeatureSelection(flags, f) = selected
 in
     bufn_free(flags)
 end
 
-(* The reference work of one feature: its lookup indices and its own record. *)
-fn feature_work{nb,m:nat}{i:nat | m <= nb; i <= 65535}(
+(* The reference work of one feature: its lookup indices and its own record. A feature outside its table
+   costs its record; the count of its edges then rejects the plan (ot_plan_count_edges). *)
+fn feature_work{nb,m:nat}{f,i:nat | m <= nb; i < f}(
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     i: int(i)
 ):<1> [e:nat | e <= 65536] int(e) = let
     val feature = ot_feature_at_in{nb,m}(b, fr, i)
-    val count = feature.count
 in
-    count + 1
+    feature.count + 1
 end
 
 (* Nothing for a feature that was not selected. *)
-fn selected_work{nb,m:nat}{c,i:nat | m <= nb; i < c; i <= 65535}(
+fn selected_work{nb,m:nat}{f,c,i:nat | m <= nb; i < f; f <= c}(
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     flags: !BufN(c),
     i: int(i)
 ):<1> [e:nat | e <= 65536] int(e) =
@@ -233,7 +177,7 @@ fun cost
 (
     n: int(n),
     b: !BufN(nb),
-    fr: OtRecordHeadOf(m),
+    fr: OtRecordFitAt(m, f),
     flags: !BufN(c),
     all: int(f),
     i: int(i),
@@ -252,7 +196,7 @@ fun cost
             cost{nb,m}(n - 1, b, fr, flags, all, i + 1, total + extra)
     end
 
-implement ot_plan_reference_cost{nb,m}(b, features, selected) = let
+implement ot_plan_reference_cost{nb,m,f}(b, features, selected) = let
     val+ OtFeatureSelection(flags, f) = selected
 in
     cost{nb,m}(f, b, features, flags, f, 0, 0)

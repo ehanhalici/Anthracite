@@ -17,22 +17,20 @@ implement ot_script_select_of{nb,m}(b, scripts, tag) = let
     val found = ot_record_find_n(b, scripts, tag)
 in
     if found.found then
-        ot_record_child_at{nb,m}(b, scripts, found.index)
+        ot_record_child_n(b, scripts, found.index)
     else let
         val fallback = ot_record_find_n(b, scripts, ot_tag_default())
     in
         if fallback.found then
-            ot_record_child_at{nb,m}(b, scripts, fallback.index)
+            ot_record_child_n(b, scripts, fallback.index)
         else
             @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
     end
 end
 
-fn default_unbound{m:nat}():<1> OtChildOf(m) = let
-    val () = println!("event=ot_language status=rejected reason=script_outside_image")
-in
+(* A script shorter than its head has no language system a plan takes: the plan rejects the child. *)
+fn default_unbound{m:nat}():<> OtChildOf(m) =
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-end
 
 (* The script table holds its default offset and language count. *)
 fn default_of{nb,m:nat}{o,l:nat | o + l <= m; o + l <= SZ_MAX; m <= nb}(
@@ -56,4 +54,18 @@ in
     | ChildMissing() => script
     | ChildInvalid() => script
     | ChildPresent() => default_of{nb,m}(b, script.span)
+end
+
+(* A child whose span is shorter than the head is no language system: the length is compared once here. *)
+implement ot_language_of{m}(child) = let
+    val s = child.span
+in
+    case+ child.kind of
+    | ChildMissing() => @{kind = LanguageMissing(), span = s}
+    | ChildInvalid() => @{kind = LanguageOutside(), span = s}
+    | ChildPresent() =>
+        if s.length < 6 then
+            @{kind = LanguageOutside(), span = s}
+        else
+            @{kind = LanguagePresent(), span = s}
 end

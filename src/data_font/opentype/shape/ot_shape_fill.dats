@@ -2,12 +2,12 @@
 
 (* The slots start .. start+n of the schedule are indexed: their sum is a size, so every index
    below adds without a check; a slot outside the schedule is not written. *)
-fun rows{kind:int}{nb,im:nat | im <= nb}{n,m,i,r,q,s:nat | i + r == n; s + n <= SZ_MAX} .<r>. (
+fun rows{kind:int}{nb,im,f:nat | im <= nb}{n,m,i,r,q,s:nat | i + r == n; s + n <= SZ_MAX} .<r>. (
     left: int(r),
     b: !BufN(nb),
-    t: !OtLayoutTableOf(kind, im),
-    p: !OtStagePlan(kind, n, m),
-    c: &OtShapeContext(kind, im),
+    t: !OtLayoutTableAt(kind, im, f),
+    p: !OtStagePlanAt(kind, n, m, f),
+    c: &OtShapeContext(kind, im, f),
     sc: !OtShapeSchedule(kind, q),
     stage: OtShapeStage,
     index: int(i),
@@ -19,16 +19,16 @@ fun rows{kind:int}{nb,im:nat | im <= nb}{n,m,i,r,q,s:nat | i + r == n; s + n <= 
         val row: OtShapeLookup = @{
             lookup = ot_plan_lookup(p, index),
             stage = stage,
-            selection = ot_shape_plan_selection{kind}{n,m,i}{nb,im}(b, t, p, c, index)
+            selection = ot_shape_plan_selection{kind}{n,m,i}{nb,im,f}(b, t, p, c, index)
         }
     in
         if ot_shape_schedule_set(sc, start + index, row) then
-            rows{kind}{nb,im}(left - 1, b, t, p, c, sc, stage, index + 1, start)
+            rows{kind}{nb,im,f}(left - 1, b, t, p, c, sc, stage, index + 1, start)
         else
             false
     end
 
-fn refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)):<> Option_vt(OtError) = let
+fn refused{kind:int}{m,f:nat}(t: !OtLayoutTableAt(kind, m, f)):<> Option_vt(OtError) = let
     val info = ot_layout_table_info(t)
 in
     Some_vt(ot_error(OtCapacity(), info.span))
@@ -36,11 +36,11 @@ end
 
 (* One stage's rows go to the schedule from the running start; a plan that is over budget, whose
    rows do not stay a size or do not fit the schedule is a capacity rejection. *)
-fun walk{kind:int}{nb,m:nat | m <= nb}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<n>. (
+fun walk{kind:int}{nb,m,f:nat | m <= nb}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    t: !OtLayoutTableOf(kind, m),
-    c: &OtShapeContext(kind, m),
+    t: !OtLayoutTableAt(kind, m, f),
+    c: &OtShapeContext(kind, m, f),
     sc: !OtShapeSchedule(kind, q),
     index: int(i),
     start: int(s),
@@ -51,7 +51,7 @@ fun walk{kind:int}{nb,m:nat | m <= nb}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<
     else let
         val stage = ot_shape_stage_of(c.domain, c.request.profile, index)
     in
-        case+ ot_shape_plan{kind}{nb,m}(b, t, c, stage) of
+        case+ ot_shape_plan{kind}{nb,m,f}(b, t, c, stage) of
         | ~PlanRejected(e) => Some_vt(e)
         | ~PlanAccepted(p) => let
                 val k = ot_plan_lookup_count(p)
@@ -66,16 +66,25 @@ fun walk{kind:int}{nb,m:nat | m <= nb}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<
                 in
                     refused(t)
                 end else let
-                    val placed = rows{kind}{nb,m}(k, b, t, p, c, sc, stage, 0, start)
+                    val placed = rows{kind}{nb,m,f}(k, b, t, p, c, sc, stage, 0, start)
                     val () = ot_plan_dispose(p)
                 in
                     if placed then
-                        walk{kind}{nb,m}(left - 1, b, t, c, sc, index + 1, start + k, remaining)
+                        walk{kind}{nb,m,f}(left - 1, b, t, c, sc, index + 1, start + k, remaining)
                     else
                         refused(t)
                 end
             end
     end
 
-implement ot_shape_fill{kind}{n}{nb,m}(b, t, c, s, remaining) =
-    walk{kind}{nb,m}(ot_shape_stage_count(c.domain, c.request.profile), b, t, c, s, 0, 0, remaining)
+implement ot_shape_fill{kind}{n}{nb,m,f}(b, t, c, s, remaining) =
+    walk{kind}{nb,m,f}(
+        ot_shape_stage_count(c.domain, c.request.profile),
+        b,
+        t,
+        c,
+        s,
+        0,
+        0,
+        remaining
+    )

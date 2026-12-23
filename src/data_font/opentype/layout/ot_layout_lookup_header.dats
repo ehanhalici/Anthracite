@@ -80,11 +80,8 @@ end
 
 implement ot_lookup_header_parse(b, s, domain) = parse_bound(b, s, domain)
 
-fn subtable_unbound{n:nat}():<1> OtChildOf(n) = let
-    val () = println!("event=ot_lookup_header status=rejected reason=subtable_offset_outside_image")
-in
+fn subtable_unbound{n:nat}():<> OtChildOf(n) =
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-end
 
 (* The offset word i of a span inside the image, once the word lies inside the span. *)
 fn subtable_child{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(

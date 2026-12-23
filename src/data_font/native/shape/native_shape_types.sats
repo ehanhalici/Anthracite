@@ -21,11 +21,15 @@ staload "data_text/normalization/normalization_types.sats"
    parsed from: one m for the cache (NativeShapeMetadata), no length of their own. *)
 datavtype NativeSubstitutionOf(m:int) =
       NativeSubMissing(m)
-    | NativeSubTables(m) of (OtLayoutTableOf(1, m), OtSubstitutionGraphOf(m), GlyphSubstitutionSlot)
+    | {fc:nat} NativeSubTables(m) of (
+          OtLayoutTableAt(1, m, fc),
+          OtSubstitutionGraphOf(m),
+          GlyphSubstitutionSlot
+      )
 
 datavtype NativePositioningOf(m:int) =
       NativePosMissing(m)
-    | NativePosTables(m) of (OtLayoutTableOf(2, m), OtPositionGraphOf(m))
+    | {fc:nat} NativePosTables(m) of (OtLayoutTableAt(2, m, fc), OtPositionGraphOf(m))
 
 (* The one image length m of a face cache (the image it was parsed from), beside the metadata, whose mark
    sets were read from the first k <= m bytes of that image. The shaping entry compares m with the image it

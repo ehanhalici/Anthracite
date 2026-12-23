@@ -91,15 +91,6 @@ fun ot_layout_invalid_child(): OtChild = @{kind = ChildInvalid(), span = @{offse
 fun ot_record_find_missed(): void =
     println!("event=ot_record_find status=rejected reason=list_outside_image")
 
-fun ot_record_find_in{nb:nat}(b: !BufN(nb), r: OtRecordListOf(nb), tag: OtTag): OtRecordIndexOf =
-    if ot_records_fit(r) then
-        ot_record_find_n(b, r, tag)
-    else let
-        val () = ot_record_find_missed()
-    in
-        OT_INDEX_MISS
-    end
-
 (* The stored script list is bound to the image once; a descriptor outside it finds nothing. A list
    whose rows do not fit finds neither the tag nor the default script, each search logged. *)
 fun ot_script_select{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, tag: OtTag): OtChild =
@@ -159,12 +150,19 @@ fun ot_language_named_of{nb:nat}(
     tag: OtTag
 ): OtChildOf(nb) = let
     val r = ot_language_list_held(b, script.span)
-    val found = ot_record_find_in{nb}(b, r, tag)
 in
-    if found.found then
-        ot_record_child_at{nb,nb}(b, r, found.index)
-    else
+    if ot_records_fit(r) then let
+        val found = ot_record_find_n(b, r, tag)
+    in
+        if found.found then
+            ot_record_child_n(b, r, found.index)
+        else
+            ot_language_default_of{nb,nb}(b, script)
+    end else let
+        val () = ot_record_find_missed()
+    in
         ot_language_default_of{nb,nb}(b, script)
+    end
 end
 
 fun ot_language_named_held{nb:nat}(b: !BufN(nb), script: OtChild, tag: OtTag): OtChild =
@@ -192,25 +190,26 @@ end
 fun ot_layout_refused(): OtError = ot_error(OtBounds(), @{offset = 0, length = 0})
 
 (* A language system outside the image is a rejection, as one outside the table. *)
-fun ot_stage_plan_held{kind:int}{nb,m:nat | m <= nb}(
+fun ot_stage_plan_held{kind:int}{nb,m,f:nat | m <= nb}(
     b: !BufN(nb),
-    inner: !OtLayoutTableOf(kind, m),
+    inner: !OtLayoutTableAt(kind, m, f),
     m: int(m),
     language: OtChild,
     set: !OtFeatureSet
-): OtPlanRead(kind) =
+): OtPlanReadAt(kind, f) =
     case+ language.kind of
-    | ChildMissing() => ot_stage_plan_of{kind}{nb,m}(
+    | ChildMissing() => ot_stage_plan_of{kind}{nb,m,f}(
             b,
             inner,
-            @{kind = ChildMissing(), span = @{offset = 0, length = 0}},
+            @{kind = LanguageMissing(), span = @{offset = 0, length = 0}},
             set
         )
     | ChildInvalid() => PlanRejected(ot_error(OtBounds(), language.span))
     | ChildPresent() => (
             case+ ot_layout_child_bound(m, language) of
             | ~None_vt() => PlanRejected(ot_error(OtBounds(), language.span))
-            | ~Some_vt(bound) => ot_stage_plan_of{kind}{nb,m}(b, inner, bound, set)
+            | ~Some_vt(bound) =>
+                ot_stage_plan_of{kind}{nb,m,f}(b, inner, ot_language_of{m}(bound), set)
         )
 
 fun ot_stage_plan{kind:int}{nb:nat}(
@@ -224,28 +223,29 @@ in
     if ot_layout_table_fits(b, m) then
         ot_stage_plan_held(b, inner, m, language, set)
     else
-        PlanRejected(ot_layout_refused())
+        PlanRejected{kind,0}(ot_layout_refused())
 end
 
-fun ot_stage_plan_requested_held{kind:int}{nb,m:nat | m <= nb}(
+fun ot_stage_plan_requested_held{kind:int}{nb,m,f:nat | m <= nb}(
     b: !BufN(nb),
-    inner: !OtLayoutTableOf(kind, m),
+    inner: !OtLayoutTableAt(kind, m, f),
     m: int(m),
     language: OtChild,
     set: !OtFeatureSet
-): OtPlanRead(kind) =
+): OtPlanReadAt(kind, f) =
     case+ language.kind of
-    | ChildMissing() => ot_stage_plan_requested_of{kind}{nb,m}(
+    | ChildMissing() => ot_stage_plan_requested_of{kind}{nb,m,f}(
             b,
             inner,
-            @{kind = ChildMissing(), span = @{offset = 0, length = 0}},
+            @{kind = LanguageMissing(), span = @{offset = 0, length = 0}},
             set
         )
     | ChildInvalid() => PlanRejected(ot_error(OtBounds(), language.span))
     | ChildPresent() => (
             case+ ot_layout_child_bound(m, language) of
             | ~None_vt() => PlanRejected(ot_error(OtBounds(), language.span))
-            | ~Some_vt(bound) => ot_stage_plan_requested_of{kind}{nb,m}(b, inner, bound, set)
+            | ~Some_vt(bound) =>
+                ot_stage_plan_requested_of{kind}{nb,m,f}(b, inner, ot_language_of{m}(bound), set)
         )
 
 fun ot_stage_plan_requested{kind:int}{nb:nat}(
@@ -259,7 +259,7 @@ in
     if ot_layout_table_fits(b, m) then
         ot_stage_plan_requested_held(b, inner, m, language, set)
     else
-        PlanRejected(ot_layout_refused())
+        PlanRejected{kind,0}(ot_layout_refused())
 end
 
 (* A lookup index outside 0 .. count - 1, or of a list that does not hold its count of offset words, is

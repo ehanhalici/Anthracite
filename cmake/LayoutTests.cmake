@@ -30,6 +30,9 @@ add_executable(ot_layout_conformance EXCLUDE_FROM_ALL ${OT_LAYOUT_C_SOURCES} ${O
 target_compile_definitions(ot_layout_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(ot_layout_conformance m)
 add_test(NAME ot_layout_conformance COMMAND ot_layout_conformance)
+# A refused table is answered with its error; the layout core prints no line of its own.
+set_tests_properties(ot_layout_conformance PROPERTIES FAIL_REGULAR_EXPRESSION
+  "event=ot_(records|feature|language|lookup_header) status=rejected")
 add_test(NAME ot_layout_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_ot_layout_type_error.cmake")

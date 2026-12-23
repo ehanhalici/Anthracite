@@ -23,11 +23,12 @@ fun ot_record_code_n{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c
     records: OtRecordsAt(o, l, h, c),
     index: int(i)
 ):<1> OtTagCode
+(* The child of a row lies inside the list's span. *)
 fun ot_record_child_n{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i < c}(
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c),
     index: int(i)
-):<1> OtChildOf(n)
+):<1> OtChildOf(o + l)
 (* Tags valid and ascending (repeated allowed), every child present / and pairwise distinct; a
    violation is an order error at the list's span. *)
 fun ot_records_repeated_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l}(
@@ -38,20 +39,9 @@ fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * 
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c)
 ):<1> Option_vt(OtError)
-(* The row of a uint16 index; a row outside the list answers the invalid tag 0 / child. *)
-fun ot_record_tag_at{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    records: OtRecordListOf(m),
-    index: natLte(65535)
-):<1> OtTag
-fun ot_record_child_at{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    records: OtRecordListOf(m),
-    index: natLte(65535)
-):<1> OtChildOf(m)
 (* The row of the tag in a list whose rows lie inside its span (a binary search), or none. *)
 fun ot_record_find_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l}(
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c),
     tag: OtTag
-):<1> OtRecordIndexOf
+):<1> OtRecordIndexOf(c)
