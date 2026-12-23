@@ -81,6 +81,16 @@ datavtype FontReport =
     | ReportOutlineCff of (CffRefusal)
     | ReportOutlineSimple of (SimpleRefusal)
     | ReportOutlineCompound of (CompoundRefusal)
+    (* a read of the face's bytes at a place proven in an image of another length *)
+    | ReportFaceImageLength of ()
+    (* a face metric below 0 where only naturals are drawn *)
+    | ReportFaceMetric of (NegativeWord)
+    (* the process-wide face source counter, or this thread's face id counter, read below 0 *)
+    | ReportSourceCounter of ()
+    | ReportRegistryCounter of ()
+    (* the embedded table: its count, or the size of one face, outside what it can be *)
+    | ReportEmbeddedCount of ()
+    | ReportEmbeddedSize of ()
 
 fun work_font_report_free(x: FontReport):<> void
 

@@ -77,6 +77,12 @@ implement work_font_report_free(x) =
     | ~ReportOutlineCff(why) => ()
     | ~ReportOutlineSimple(why) => ()
     | ~ReportOutlineCompound(why) => ()
+    | ~ReportFaceImageLength() => ()
+    | ~ReportFaceMetric(v) => ()
+    | ~ReportSourceCounter() => ()
+    | ~ReportRegistryCounter() => ()
+    | ~ReportEmbeddedCount() => ()
+    | ~ReportEmbeddedSize() => ()
 
 fn report_free(x: WorkReport):<> void =
     case+ x of

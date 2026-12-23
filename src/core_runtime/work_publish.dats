@@ -71,6 +71,20 @@ fn font_report_print(x: FontReport):<1> void =
             " fallback=empty_glyph"
         )
     | ~ReportOutlineCompound(why) => compound_print(why)
+    | ~ReportFaceImageLength() =>
+        println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
+    | ~ReportFaceMetric(v) => println!(
+            "event=font_document_metrics status=rejected reason=negative_face_metric value=",
+            v
+        )
+    | ~ReportSourceCounter() =>
+        println!("event=font_source_next status=rejected reason=counter_wrapped")
+    | ~ReportRegistryCounter() =>
+        println!("event=font_registry_next status=rejected reason=negative_counter")
+    | ~ReportEmbeddedCount() =>
+        println!("event=embedded_font_count status=rejected reason=negative_count")
+    | ~ReportEmbeddedSize() =>
+        println!("event=embedded_font_read status=rejected reason=negative_size")
 
 fn report_print(x: WorkReport):<1> void =
     case+ x of

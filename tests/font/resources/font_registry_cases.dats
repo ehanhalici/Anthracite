@@ -13,16 +13,16 @@ fun unique(first: int, second: int, third: int): bool =
     igt(first, 0) andalso igt(second, first) andalso igt(third, second)
 
 implement native_font_registry_cases() = let
-    val first = font_registry_next()
-    val second = font_registry_next()
-    val third = font_registry_next()
+    val first = (font_registry_next()).id
+    val second = (font_registry_next()).id
+    val third = (font_registry_next()).id
     val f = font_open()
     val g = font_open()
     val allocated = font_registry_id(f)
     and other = font_registry_id(g)
     val () = font_free(f)
     val () = font_free(g)
-    val fourth = font_registry_next()
+    val fourth = (font_registry_next()).id
     (* An embedded face reference that is not in the table reads as ~1. *)
     val absent = ieq(embedded_font_find("embedded:no-such-face"), ~1)
     val ok =

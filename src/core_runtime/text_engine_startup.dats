@@ -13,6 +13,7 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/font_files.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -182,6 +183,8 @@ in
     if engine_ready(start) then
         Some_vt(f)
     else let
+        (* what was found wrong in its faces, before it goes *)
+        val () = font_work_publish(f)
         val () = font_free(f)
     in
         None_vt()

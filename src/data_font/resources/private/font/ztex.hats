@@ -1,5 +1,18 @@
 fun ztex():<1> uint = u_zero()
 
+(* One more report of this Font among the reports it holds, newest first. *)
+fn report_put(reports: &WorkReports >> WorkReports, what: FontReport):<!wrt> void = let
+    val held = reports
+in
+    reports := WorkReportsCons(ReportFont(what), held)
+end
+
+(* The reports a Font opens with: the face id counter's, when it was found broken. *)
+fn reports_opened(counter: RegistryCounter):<> WorkReports =
+    case+ counter of
+    | RegistryCounts() => WorkReportsNil()
+    | RegistryRestarted() => WorkReportsCons(ReportFont(ReportRegistryCounter()), WorkReportsNil())
+
 (* The words are cleared one by one: 4*i+4 <= c holds from the invariant i + r = c/4. *)
 fun zero_words{c:nat | c <= SZ_MAX}{i,r:nat | 4 * (i + r) <= c} .<r>. (
     b: !BufN(c),
@@ -30,7 +43,9 @@ fn glyph_cache_row_free():<> GlyphCacheRow =
         y0 = 0
     }
 
-implement font_open() =
+implement font_open() = let
+    val taken = font_registry_next()
+in
     FONT(@{
         file = buf_make(FONT_OPEN_FILE_INITIAL_BYTES),
         dir = sfnt_charmap_make(),
@@ -91,13 +106,14 @@ implement font_open() =
         em_cff_ctx = sfnt_cff_context_empty(),
         cff_stk = mem_array_make_elt<Cff16>(i2sz(FONT_CFF_STACK_WORDS), @{fx = 0}),
         text_session = None_vt(),
-        registry = font_registry_next(),
+        registry = taken.id,
         source_id = 0,
         primary_path = buf_make(0),
         fallback_path = buf_make(0),
         tally = work_tally_zero(),
-        reports = WorkReportsNil()
+        reports = reports_opened(taken.counter)
     })
+end
 
 fun release_fallback(file: Option_vt(Buf)):<1> void =
     case+ file of

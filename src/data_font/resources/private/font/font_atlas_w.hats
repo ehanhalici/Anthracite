@@ -41,22 +41,25 @@ implement put_file(f, b) =
    image the offsets were proven in (a window or a CFF span of the installed face). The bytes
    are compared with n once per read; bytes of another length (a face swapped between the
    lookup and the read) are reported and read as 0, never read at a stray offset. *)
-fun file_image_mismatch_noted():<1> void =
-    println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
+fn file_image_mismatch_noted(reports: &WorkReports >> WorkReports):<!wrt> void =
+    report_put(reports, ReportFaceImageLength())
 
-fun file_image_mismatch():<1> [v:nat | v < 256] int(v) = let
-    val () = file_image_mismatch_noted()
+fn file_image_mismatch(reports: &WorkReports >> WorkReports):<!wrt> [v:nat | v < 256] int(v) = let
+    val () = file_image_mismatch_noted(reports)
 in
     0
 end
 
-fun file_image_mismatch16():<1> [v:nat | v <= 65535] int(v) = let
-    val () = file_image_mismatch_noted()
+fn file_image_mismatch16(
+    reports: &WorkReports >> WorkReports
+):<!wrt> [v:nat | v <= 65535] int(v) = let
+    val () = file_image_mismatch_noted(reports)
 in
     0
 end
 
 fun image_u8{c,n,p:nat | p < n}(
+    reports: &WorkReports >> WorkReports,
     b: !BufN(c),
     n: int(n),
     p: int(p)
@@ -66,10 +69,11 @@ in
     if n = len then
         bufn_get(b, p)
     else
-        file_image_mismatch()
+        file_image_mismatch(reports)
 end
 
 fun image_u16{c,n,p:nat | p + 2 <= n; c <= SZ_MAX}(
+    reports: &WorkReports >> WorkReports,
     b: !BufN(c),
     n: int(n),
     p: int(p)
@@ -79,7 +83,7 @@ in
     if n = len then
         sfnt_u16_at(b, p)
     else
-        file_image_mismatch16()
+        file_image_mismatch16(reports)
 end
 
 (* The signed 32-bit word of two big-endian halves; the high half is the two's complement
@@ -92,6 +96,7 @@ fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)
 
 (* A mismatch reads both halves as 0, each reported like a 16-bit read. *)
 fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(
+    reports: &WorkReports >> WorkReports,
     b: !BufN(c),
     n: int(n),
     p: int(p)
@@ -101,8 +106,8 @@ in
     if n = len then
         i32_of_halves(sfnt_u16_at(b, p), sfnt_u16_at(b, p + 2))
     else let
-        val hi = file_image_mismatch16()
-        val lo = file_image_mismatch16()
+        val hi = file_image_mismatch16(reports)
+        val lo = file_image_mismatch16(reports)
     in
         i32_of_halves(hi, lo)
     end
@@ -112,7 +117,7 @@ implement file_u8_at(f, n, p) =
     case+ f of
     | @FONT(s) => let
             val () = buf_index_var(s.file)
-            val v = image_u8(s.file, n, p)
+            val v = image_u8(s.reports, s.file, n, p)
             val () = buf_unindex_var(s.file)
         in
             fold@(f);
@@ -123,7 +128,7 @@ implement file_u16_at(f, n, p) =
     case+ f of
     | @FONT(s) => let
             val () = buf_index_var(s.file)
-            val v = image_u16(s.file, n, p)
+            val v = image_u16(s.reports, s.file, n, p)
             val () = buf_unindex_var(s.file)
         in
             fold@(f);
@@ -140,7 +145,7 @@ implement font_cff_i32_at(f, n, p) =
     case+ f of
     | @FONT(s) => let
             val () = buf_index_var(s.file)
-            val v = image_i32(s.file, n, p)
+            val v = image_i32(s.reports, s.file, n, p)
             val () = buf_unindex_var(s.file)
         in
             fold@(f);

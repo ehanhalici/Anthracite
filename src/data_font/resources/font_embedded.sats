@@ -1,4 +1,4 @@
-staload "data_text/source/text_source.sats"
+staload "mem.sats"
 staload "data_font/resources/font.sats"
 
 (* Faces linked into the executable. A face is addressed by its reference
@@ -8,8 +8,18 @@ staload "data_font/resources/font.sats"
 (* The same bound as a value, for the one run-time test that admits a count. *)
 macdef EMBEDDED_FONTS_MAX_VALUE = 67108863
 
-(* Number of faces in the table; fixed when the executable is built. *)
-fun embedded_font_count():<1> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
+(* Whether the table states a count it can have: from 0 to EMBEDDED_FONTS_MAX. *)
+datatype EmbeddedTable =
+    | EmbeddedTableRead
+    | EmbeddedTableRefused
+
+(* Number of faces in the table, fixed when the executable is built; a refused table has none. *)
+typedef EmbeddedCount = [n:nat | n <= EMBEDDED_FONTS_MAX] @{
+    faces = int(n),
+    table = EmbeddedTable
+}
+
+fun embedded_font_count():<> EmbeddedCount
 
 (* The place of a face in the table. *)
 typedef EmbeddedFace = natLt(EMBEDDED_FONTS_MAX)
@@ -21,5 +31,13 @@ fun embedded_font_default_ref():<> string
 fun embedded_font_is_ref(path: string):<> bool
 (* Table index of face_ref: >= 0 when found, ~1 when no embedded face has that reference. *)
 fun embedded_font_find(face_ref: string):<1> [r:int | r >= ~1] int(r)
-(* Copies the face image into an owned buffer. *)
-fun embedded_font_read(face_ref: string):<1> TextFileResult
+
+(* A face image copied into an owned buffer, or why there is none: no face has the reference, the
+   table is refused, or the table states a negative size for the face. *)
+datavtype EmbeddedRead =
+    | EmbeddedImage of (Buf)
+    | EmbeddedAbsent of ()
+    | EmbeddedNoTable of ()
+    | EmbeddedNegativeSize of ()
+
+fun embedded_font_read(face_ref: string):<1> EmbeddedRead

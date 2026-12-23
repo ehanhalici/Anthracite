@@ -46,8 +46,8 @@ in
         case+ native_text_assets_load(location, files) of
         | ~NativeAssetsRejected(error) => FontTextAssetsFailed(error)
         | ~NativeAssetsAccepted(assets) => let
-                val primary = font_registry_next()
-                val fallback = font_registry_next()
+                val primary = font_registry_take(f)
+                val fallback = font_registry_take(f)
                 val metrics = (
                     case+ size of
                     | FullMetrics() => font_text_metrics_make(trace)

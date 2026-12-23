@@ -59,6 +59,7 @@ implement set_fl(f, i, v) =
         end
 
 fun component_in{c,n,o,l,p,g:nat | o + l <= n; p <= l}(
+    reports: &WorkReports >> WorkReports,
     b: !BufN(c),
     n: int(n),
     o: int(o),
@@ -71,7 +72,7 @@ in
     if n = len then
         glyph_component_read(b, o, l, p, glyphs)
     else let
-        val () = file_image_mismatch_noted()
+        val () = file_image_mismatch_noted(reports)
     in
         InvalidComponent()
     end
@@ -81,7 +82,7 @@ implement component_at(f, n, o, l, p) =
     case+ f of
     | @FONT(s) => let
             val () = buf_index_var(s.file)
-            val result = component_in(s.file, n, o, l, p, s.info.info.glyphs)
+            val result = component_in(s.reports, s.file, n, o, l, p, s.info.info.glyphs)
             val () = buf_unindex_var(s.file)
         in
             fold@(f);
