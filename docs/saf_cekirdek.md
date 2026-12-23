@@ -1656,11 +1656,33 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     tamamı (`buffer_append_all`) ve bir yerden sonrası (`buffer_append_rest`) reddi olmayan kanıtlı kopyalardır. Reddi kabuk
     yazar (`event=stored_range`); `ui_workspace/common` günlüğü içeri almaz, M008 tablosu boştur. Aramada yolu bozuk kayıt
     aranmamış sayılır; bozuk kasa tablosu `vaults.json`'a yazılmaz.
-  - **Kalan dört kapasite dalı** bilinçlidir: `word_at` ve `font_text_cache` sonuç döner; `rec_get` henüz açılmamış kaydı 0 okur;
-    `byte_or_zero` kesik görselde 0 okur (görselin kendi denetimi reddeder) ve çözmenin sıcak yoludur.
   - `mem_set_i32`, `buf_fill` ve `bufn_zero` kalktı; testler `tests/support/test_fill.hats` kullanır.
   - Yapılmayanlar: OVERLAP bayrakları (hiçbir yüz kullanmıyor), kelime glif önbelleği, fark temelli geri alma, tembel sekme
     yükleme, kirli sekmede damgayla çakışma denetimi, tmpfs'te `fsync`'i kaldırma, tuşları toplu yazma.
+
+- **İlke başlığındaki eksikler (2026-12-23):** `ats_purity.toml` tablolarındaki kalan yerler tek tek kapatıldı.
+  - **İşçi havuzu değiş tokuşla çalışır:** `workers_submit` yer yoksa işi geri verir (`Option_vt`), `workers_take` ve arama
+    bölmeleri boşsa `None` döner. Boş göz `JobNone`, `ResultNone`, `SearchResultNone` kurucularıdır, bellek tutmaz. "Oldu mu"
+    `bool`'u yoktur, sonucu işlemeyen çağıran derlenmez.
+  - **Ingress sonucu** beklenmiyorsa bile okunur: `ingress_told` nedeni yazar ve sonucu tipte döner.
+  - **Ret durumu taşıyan sonuç** hazır değildir: `GlyphPositionStatusOf(b)`; `PositionReady` ile ret kurulamaz.
+  - **Sekiz arena durması kalır** (`arena_fault_die`): bozulmuş yığında sonuç dönmek, bozuk belleği nota yazmak olabilir. Süreç
+    nedenini yazıp durur.
+  - **Kapasite dalı yoktur:** `word_at`, `font_text_cache`, `byte_or_zero` ve `rec_get` uzunluğa bakar.
+  - **Sarma işi** ham sözcük tablosu değil, 32 satırlık tipli `WrapLine` dizisidir; işçi satırlarının yerini aynı diziye yazar.
+    Satır, konum ve ölçü tipte olduğu için eski ret kolları (`negative_line`, `beyond_lines`, `beyond_text`) yazılamaz.
+  - **Tablo satırları** ham dört sözcük olarak dolaşmaz: `meta_at` satırı kanıtlar, her okuyucu kendi sözcüğünü ayrıştırır.
+  - **Koşunun kalemi** `RunPen`'dir (±2^30, 26.6). Daha geniş koşu `FontRunOverflow` ile reddedilir; sınır eskiden int'in
+    ucuydu, ikisi de bir satırın en büyük genişliğinin üstündedir.
+  - **İmleç isabeti** doğal sayıdır: satır başının soluna taşan kenar imleci başa koyar; bunun `int_range` satırı kalktı.
+  - **BMP başlığı** alanları okunduğu yerde istenen aralığa göre sınanır (`hdr_field`), aralık dışı değer hiç dolaşmaz.
+  - **Düz `int` kalan yerler:** C'nin döndürdüğü int'in tek okuyucusu (`int_word`), bellekteki 32 bitlik sözcük
+    (`bufn_get32`) ve Type 2 charstring'in 16.16 sayısı (`Cff16`). Üçünde de 32 bitin her değeri geçerlidir.
+  - **Sonlanmayan üç döngü** programın kendisidir: `frame_loop` pencere kapanana, `worker_loop` süreç bitene kadar sürer;
+    `push_result` ana iş parçacığının halkayı boşaltmasını bekler. Sınırlı deneme sonucu düşürürdü.
+  - **Yığını büyüten dört özyineleme** kalır: her birinin derinliği tipte sabit bir sayının altındadır (12, 8, 6, 13).
+  - **Lint netleşmesi:** bir sorunun yanıtını yalnız tipteki indekse çeviren `case`, değeri boş kuruculara çeviren
+    `if` ve hiçbir çağrının sağlayamayacağı koşullu bildirim (`arith_unproven_*`) artık sayılmaz.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

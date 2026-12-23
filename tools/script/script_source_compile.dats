@@ -41,7 +41,7 @@ fun assign{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
     code: int
 ): void =
     if left > 0 then let
-        val () = bufn_set32(dense, cp, code)
+        val () = bufn_set32(dense, cp, airlock_int(code))
     in
         assign(left - 1, dense, cp + 1, code)
     end else

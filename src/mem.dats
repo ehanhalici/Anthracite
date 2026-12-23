@@ -36,11 +36,11 @@ assume BufN(n) = Buf_(n)
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
-fn word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
+fn word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}{v:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i),
-    v: int
+    v: int(v)
 ):<!wrt> void = let
     val u = g0int2uint_int_uint(v)
     val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i), byte_of_uint(u))

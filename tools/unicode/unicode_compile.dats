@@ -150,7 +150,7 @@ fun fill_range{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
 ): void =
     if n > 0 then let
         val old = bufn_get32(dense, cp)
-        val () = bufn_set32(dense, cp, old + value)
+        val () = bufn_set32(dense, cp, airlock_int(old + value))
     in
         fill_range(n - 1, dense, cp + 1, value)
     end else

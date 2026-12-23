@@ -325,14 +325,19 @@ end
 
 implement row_path(text, meta, row, dst) = let
     val () = buffer_clear(dst)
-    val q = meta_words(meta, row)
+    val () = buf_index_var(meta)
+    val held = meta_at(meta, row) >= 0
+    val () = buf_unindex_var(meta)
+    val part = tree_meta_path(meta, row)
 in
-    if q.found then (
-        case+ buffer_append_sized(dst, text, q.w2, q.w3) of
+    if not(held) then
+        RowPathNone()
+    else if not(part.found) then
+        RowPathBroken()
+    else
+        case+ buffer_append_sized(dst, text, part.off, part.len) of
         | RangeCopied() => RowPathRead()
         | RangeOutside() => RowPathBroken()
-    ) else
-        RowPathNone()
 end
 
 implement has_dot_char_at(b, i) = buf_find_byte(b, i, buf_len(b), CHAR_DOT) >= 0

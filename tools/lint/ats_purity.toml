@@ -285,14 +285,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # down when the value gets its index, its range or a datatype; I32 counts like int. C bindings are
 # not counted. --list-plain-int PATH prints the sites.
 [plain_int_decls]
-"src" = 4
-"src/core_runtime/kernel" = 1
+"src" = 1
 "src/data_ast/document" = 1
-"src/data_font" = 3
-"src/data_font/raster" = 1
-"src/data_font/resources" = 1
-"src/data_font/text/run" = 2
-"src/data_image" = 1
-"src/foundation" = 20
-"src/ui_workspace/common" = 4
-"src/ui_workspace/visual" = 1
+"src/data_font" = 1
+"src/foundation" = 2

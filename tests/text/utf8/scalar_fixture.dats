@@ -18,7 +18,7 @@ fun scalar_fixture_exhausted(): int = anth_die_int()
 fun scalar_fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let
     val code = anth_die_int()
 in
-    seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *);
+    seen_int(airlock_int(code)) (* anth_die_int aborts; the code is only here to type the branch *);
     count
 end
 
@@ -45,7 +45,7 @@ fun cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
                 ()
             end else
                 ()
-        val () = bufn_set32(values, count, cp)
+        val () = bufn_set32(values, count, airlock_int(cp))
     in
         cps(n - 1, source, position, finish, values, count + 1)
     end

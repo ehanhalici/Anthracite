@@ -31,7 +31,7 @@ fun corrupt_row{n:nat}(bytes: !BufN(n), base: int, value: int): void = let
 in
     if at >= 0 then (
         if 4 * at + 4 <= bufn_capacity(bytes) then
-            bufn_set32(bytes, at, value)
+            bufn_set32(bytes, at, airlock_int(value))
         else
             ()
     ) else

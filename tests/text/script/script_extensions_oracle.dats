@@ -8,7 +8,7 @@ staload "os/cstr.sats"
 
 fun store_tag{c,i:nat}(tags: !BufN(c), i: int(i), code: int): void =
     if 4 * i + 4 <= bufn_capacity(tags) then
-        bufn_set32(tags, i, code)
+        bufn_set32(tags, i, airlock_int(code))
     else
         ()
 

@@ -447,9 +447,15 @@ local
     extern fun k_clk_tck():<!ref> I64 = "mac#anth_k_clk_tck"
     extern fun k_l2_bytes():<!ref> I64 = "mac#anth_k_l2_bytes"
 in
-    (* The byte at i of the text buffer, as the C int it is (c_int_is_32_bits). *)
-    fn kernel_byte{i:nat | i < TEXT_BYTES}(pf: !KernelIo | i: int i):<!ref> I32 =
-        int_of_llint(llint_of_any_int(k_text(i)))
+    (* The byte at i of the text buffer (kernel.cats holds unsigned bytes). *)
+    fn kernel_byte{i:nat | i < TEXT_BYTES}(
+        pf: !KernelIo | i: int i
+    ):<!ref> [c:nat | c < 256] int(c) = let
+        val c = int_of_llint(llint_of_any_int(k_text(i)))
+    in
+        (* clamp: a C int that is no byte reads as the end of the text *)
+        if c < 0 then 0 else if c < 256 then c else 0
+    end
 
     (* What is left of an open file into the text buffer from n on: the bytes the buffer then holds.
        read(2) answers a count, 0 at the end, below 0 on an error. *)

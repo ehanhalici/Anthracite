@@ -7,8 +7,8 @@ staload "core_render/render.sats"
 staload "foundation/arith.sats"
 
 typedef FontRunPen = @{
-    x = I32,
-    y = I32
+    x = RunPen,
+    y = RunPen
 }
 
 typedef FontRunQuad = @{

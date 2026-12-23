@@ -56,9 +56,9 @@ fun parse_sequence
             count
         else let
             val cp = test_text_hex(source, next, en)
-            val () = bufn_set32(cps, count, cp)
-            val () = bufn_set32(starts, count, token_start)
-            val () = bufn_set32(ends, count, next)
+            val () = bufn_set32(cps, count, airlock_int(cp))
+            val () = bufn_set32(starts, count, airlock_int(token_start))
+            val () = bufn_set32(ends, count, airlock_int(next))
         in
             parse_sequence(fuel - 1, source, next, en, cps, starts, ends, expected, count + 1)
         end

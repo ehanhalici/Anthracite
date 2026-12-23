@@ -64,7 +64,7 @@ fun fill
     if fuel = 0 then
         ()
     else let
-        val () = bufn_set32(cps, i, cp_of(test, i, n))
+        val () = bufn_set32(cps, i, airlock_int(cp_of(test, i, n)))
         val () = bufn_set32(starts, i, i * 4)
         val () = bufn_set32(ends, i, (i + 1) * 4)
     in

@@ -69,7 +69,7 @@ fun dirname_of(path: !Buf, dst: &Buf >> Buf):<1> void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
 
 (* A row of a metadata table, or ~1 when a caller has none. The table's end is tested where the row
-   is read (meta_words): a row at or past it is not found. *)
+   is read (meta_at): a row at or past it is not found. *)
 typedef MetaRow = [r:int | ~1 <= r] int(r)
 
 (* The path of a row: read into dst, or dst left empty because the table holds no such row, or
@@ -105,21 +105,26 @@ typedef PathRow = @{
     name_len = Sz
 }
 
-(* A metadata row read without a box: found tells whether the table holds the row; the words are
-   0 when it does not. They are the 32-bit words as stored: the caller parses the ones it uses. *)
-typedef MetaWords = [b:bool] @{
-    found = bool(b),
-    w0 = I32,
-    w1 = I32,
-    w2 = I32,
-    w3 = I32
-}
+(* The row as a row of the table m, or ~1 when the table does not hold it: the words of a row found
+   are then proven reads, and its reader parses each as it reads it. *)
+fun meta_at{n:nat}(
+    m: !BufN(n),
+    row: MetaRow
+):<> [r:int | ~1 <= r; 16 * r + 16 <= n; 16 * r + 16 <= SZ_MAX] int(r)
 
-fun meta_words(meta: &Buf >> _, row: MetaRow):<> MetaWords
+(* Where a part of a text lies: two words that are both sizes, or no part (found is false). *)
+typedef PartRead = [b:bool] @{
+    found = bool(b),
+    off = Sz,
+    len = Sz
+}
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
 fun tree_meta_row(meta: &Buf >> _, row: MetaRow):<1> Option_vt(TreeRow)
 fun path_meta_row(meta: &Buf >> _, row: MetaRow):<> Option_vt(PathRow)
+(* Where the path of a tree row lies in the names: found is false for a row the table does not hold,
+   or whose words are no part of a text. *)
+fun tree_meta_path(meta: &Buf >> _, row: MetaRow):<> PartRead
 (* DirAsk (kind unknown) for a row the table does not hold. *)
 fun meta_dir(meta: &Buf >> _, row: MetaRow):<1> DirMark
 

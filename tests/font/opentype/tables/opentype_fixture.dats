@@ -51,7 +51,7 @@ fun words{fuel:nat} .<fuel>. (
             if ile(next, start) orelse ilt(value, 0) orelse igt(value, WORD16_MAX_VALUE) then let
                 val failed = fixture_exhausted()
             in
-                seen_int(failed) (* exhausted() aborts; the int exists only to type the branch *)
+                seen_int(airlock_int(failed)) (* exhausted() aborts; the int exists only to type the branch *)
             end else
                 ()
         val () = fixture_put16(b, 8 + (count * 2), value)

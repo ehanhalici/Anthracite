@@ -144,7 +144,7 @@ implement normalization_row_write(rows, w, row) = let
     val () = bufn_set32(rows, w + 6, row.canonical)
     val () = bufn_set32(rows, w + 7, row.compatibility)
 in
-    bufn_set32(rows, w + 8, if row.excluded then 1 else 0)
+    bufn_set32(rows, w + 8, (if row.excluded then 1 else 0): natLte(1))
 end
 
 (* The rows are sorted by scalar, word 0 of the nine words of a row. *)

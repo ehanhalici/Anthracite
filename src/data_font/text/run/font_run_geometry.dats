@@ -33,24 +33,31 @@ implement font_run_initial(d, e) =
     | PositionLTR() => @{x = 0, y = 0}
     | PositionRTL() => @{x = e.xAdvance, y = e.yAdvance}
 
+(* clamp: the walk of a measured run never leaves RunPen (font_run_measure refused one that does), so
+   the held end is never reached; the pen of the walk does not carry that in its type. *)
+fn pen_held{v:int}(v: llint(v)):<> RunPen =
+    if v < llint_sub(0LL, 1073741824LL) then
+        ~1073741824
+    else if v > 1073741824LL then
+        1073741824
+    else
+        int_of_llint(v)
+
+fn pen_sum(a: RunPen, b: GlyphCoord):<> RunPen =
+    pen_held(llint_add(g1int2int_int_llint(a), g1int2int_int_llint(b)))
+
+fn pen_diff(a: RunPen, b: GlyphCoord):<> RunPen =
+    pen_held(llint_sub(g1int2int_int_llint(a), g1int2int_int_llint(b)))
+
 implement font_run_origin(d, pen, p) =
     case+ d of
     | PositionLTR() => pen
-    | PositionRTL() => @{
-            x = saturating_diff(pen.x, p.xAdvance),
-            y = saturating_diff(pen.y, p.yAdvance)
-        }
+    | PositionRTL() => @{x = pen_diff(pen.x, p.xAdvance), y = pen_diff(pen.y, p.yAdvance)}
 
 implement font_run_next(d, pen, p) =
     case+ d of
-    | PositionLTR() => @{
-            x = saturating_sum(pen.x, p.xAdvance),
-            y = saturating_sum(pen.y, p.yAdvance)
-        }
-    | PositionRTL() => @{
-            x = saturating_diff(pen.x, p.xAdvance),
-            y = saturating_diff(pen.y, p.yAdvance)
-        }
+    | PositionLTR() => @{x = pen_sum(pen.x, p.xAdvance), y = pen_sum(pen.y, p.yAdvance)}
+    | PositionRTL() => @{x = pen_diff(pen.x, p.xAdvance), y = pen_diff(pen.y, p.yAdvance)}
 
 implement font_run_quad(origin, p, scale, g, x, baseline) = let
     val stretch = quad_ratio(scale.xPpem, scale.yPpem)

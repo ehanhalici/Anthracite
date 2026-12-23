@@ -105,7 +105,7 @@ in
     if k >= 0 then let
         val () = buf_index_var(b)
         val () = bufn_reserve(b, 4 * k + 4)
-        val () = bufn_set32(b, k, v)
+        val () = bufn_set32(b, k, airlock_int(v))
     in
         buf_unindex_var(b)
     end else let

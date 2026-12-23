@@ -114,10 +114,10 @@ fun words4(b: &Buf >> _, w0: int, w1: int, w2: int, w3: int): void = let
     val () = buf_extend(b, arith_add(n, 16))
     val () = buf_index_var(b)
     val () = bufn_reserve(b, 16)
-    val () = bufn_set32(b, 0, w0)
-    val () = bufn_set32(b, 1, w1)
-    val () = bufn_set32(b, 2, w2)
-    val () = bufn_set32(b, 3, w3)
+    val () = bufn_set32(b, 0, airlock_int(w0))
+    val () = bufn_set32(b, 1, airlock_int(w1))
+    val () = bufn_set32(b, 2, airlock_int(w2))
+    val () = bufn_set32(b, 3, airlock_int(w3))
 in
     buf_unindex_var(b)
 end

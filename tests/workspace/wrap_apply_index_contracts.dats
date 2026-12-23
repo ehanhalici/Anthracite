@@ -160,7 +160,11 @@ fun bottom_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
         ()
     else let
         val bottom = doc_visual_node_bottom(d, i)
-        val () = bufn_set32(g, i, if bottom.found then bottom.value else ~1)
+        val () =
+            if bottom.found then
+                bufn_set32(g, i, bottom.value)
+            else
+                bufn_set32(g, i, ~1)
     in
         bottom_words(d, n, i + 1, g)
     end

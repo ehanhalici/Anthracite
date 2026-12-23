@@ -486,6 +486,10 @@ class Rules(unittest.TestCase):
                    'fun c(x: int):<> int = "mac#c"\n', "fun f(x: Nat, printed: uint):<> void = ()\n"):
             self.assertEqual(count(ok), 0, ok)
         self.assertEqual(mods("fun f(x: int):<> void = ()\n", "ATS039", path="src/airlock.sats"), [])
+        # A declaration no call can satisfy refuses plain ints; one with a satisfiable guard takes them.
+        self.assertEqual(mods("fun f{z:int | z < 0; z > 0}(x: int):<> int = x\n", "ATS039"), [])
+        self.assertEqual(mods("fun f{z:int | z < 0; z > 0}(x: int):<> int\n", "ATS039"), [])
+        self.assertEqual(mods("fun f{z:int | z < 0; z > ~9}(x: int):<> int = x\n", "ATS039"), ["src/zz"])
 
     def test_dir_ratchet_lowering_is_required(self):
         # A frozen module whose count fell must lower its row (the table equals the tree).
@@ -659,7 +663,7 @@ class TableRefreeze(unittest.TestCase):
 
     TOML = "tools/lint/ats_purity.toml"
     TOOL = "tools/lint/ats_purity.py"
-    TABLE = "flag_params"
+    TABLE = "ignored_signals"
 
     def head(self, path: str) -> str:
         return subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)

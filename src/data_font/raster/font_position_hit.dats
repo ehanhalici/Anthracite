@@ -16,13 +16,16 @@ staload "data_font/private/font_run_work.sats"
 #include "data_font/raster/font_run_fold.hats"
 #include "foundation/saturating.hats"
 
+(* clamp: an edge that hangs over the start of the line puts the caret at the start. *)
+fn caret_at{x:int}(x: int(x)):<> Nat = if x > 0 then x else 0
+
 implement font_hit_edge(query, source, x, best) = let
     val gap = llint_sub(
         llint_of_any_int(query.value),
         llint_of_any_int(if query.caret then source else x)
     )
     val distance = if gap < 0LL then llint_sub(0LL, gap) else gap
-    val value = if query.caret then x else source
+    val value: Nat = if query.caret then caret_at(x) else source
 in
     if distance < best.distance then
         @{distance = distance, value = value}
@@ -43,14 +46,16 @@ fn edges(
     else let
         val left = saturating_sum(offset, origin.x)
         val right = saturating_sum(left, v.position.xAdvance)
-        val start =
+        val start = (
             case+ d of
             | PositionLTR() => left
             | PositionRTL() => right
-        val finish =
+        ): I32
+        val finish = (
             case+ d of
             | PositionLTR() => right
             | PositionRTL() => left
+        ): I32
         val first = font_hit_edge(query, v.core.sourceStart, start, best)
     in
         font_hit_edge(query, v.core.sourceEnd, finish, first)

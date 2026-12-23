@@ -5,22 +5,7 @@ staload "data_font/text/span/font_span_hit.sats"
 staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 #include "data_font/text/span/font_span_fold.hats"
-#include "foundation/checked_ix.hats"
 #include "foundation/saturating.hats"
-
-(* The value of a hit is a pixel or a source byte, any int: read once against 0 <= x; a negative one is
-   logged under the site name and read as 0. *)
-fn hit_value(hit: TextHit):<1> [r:nat | r <= I32_MAX] int(r) = let
-    val i = int_word(hit.value)
-in
-    if i >= 0 then
-        i
-    else let
-        val () = int_range_rejected{0,I32_MAX}("font_span_hit", i)
-    in
-        0
-    end
-end
 
 fn queried{b:bool}(
     slot: !option_vt(FontNativeRun, b),
@@ -94,5 +79,5 @@ implement font_span_hit(layout, query) = let
         @{distance = 2147483647LL, value = 0}
     )
 in
-    hit_value(result)
+    result.value
 end

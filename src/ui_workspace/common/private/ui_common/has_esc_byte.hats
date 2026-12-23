@@ -2,51 +2,22 @@ implement scan_skip(name) = buf_len(name) = 0 orelse buf_byte_is(name, 0, CHAR_D
 
 (* The number of whole rows the capacity holds bounds the row, so the words of a row below it are
    proven; a row the table does not hold is not found. *)
-fn quad_in{n:nat}(m: !BufN(n), r: MetaRow):<> MetaWords = let
+implement meta_at(m, row) = let
     val rows = arith_ndiv(bufn_capacity(m), 16)
 in
-    if r < 0 then
-        @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
-    else if r < rows then
-        @{
-            found = true,
-            w0 = bufn_get32(m, 4 * r),
-            w1 = bufn_get32(m, 4 * r + 1),
-            w2 = bufn_get32(m, 4 * r + 2),
-            w3 = bufn_get32(m, 4 * r + 3)
-        }
-    else
-        @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
-end
-
-implement meta_words(meta, row) = let
-    val () = buf_index_var(meta)
-    val q = quad_in(meta, row)
-    val () = buf_unindex_var(meta)
-in
-    q
+    if row < rows then row else ~1
 end
 
 (* The one gate of a stored depth: a row whose depth is outside 0..MAX_TREE_DEPTH is no tree row. *)
-fn depth_read(q: MetaWords):<> DepthRead = let
-    val depth = q.w0
-in
-    if not(q.found) then
-        @{found = false, depth = 0}
-    else if depth < 0 then
+fn depth_read{d:int}(depth: int(d)):<> DepthRead =
+    if depth < 0 then
         @{found = false, depth = 0}
     else if depth <= MAX_TREE_DEPTH then
         @{found = true, depth = depth}
     else
         @{found = false, depth = 0}
-end
 
-(* Where a part of a text lies: two words that are both sizes, or no part (found is false). *)
-typedef PartRead = [b:bool] @{
-    found = bool(b),
-    off = Sz,
-    len = Sz
-}
+fn no_part():<> PartRead = @{found = false, off = 0, len = 0}
 
 fn part_read{o,l:int}(off: int(o), len: int(l)):<> PartRead =
     if off < 0 then
@@ -60,47 +31,116 @@ fn part_read{o,l:int}(off: int(o), len: int(l)):<> PartRead =
     else
         @{found = true, off = off, len = len}
 
-implement tree_meta_row(meta, row) = let
-    val q = meta_words(meta, row)
-    val d = depth_read(q)
-    val text = part_read(q.w2, q.w3)
+fn tree_row_in{n:nat}(m: !BufN(n), row: MetaRow):<1> Option_vt(TreeRow) = let
+    val r = meta_at(m, row)
 in
-    if d.found andalso text.found then
-        Some_vt(@{
-            depth = d.depth,
-            dir = dir_mark_of(q.w1),
-            text_off = text.off,
-            text_len = text.len
-        })
-    else
+    if r < 0 then
         None_vt()
+    else let
+        val d = depth_read(bufn_get32(m, 4 * r))
+        val text = part_read(bufn_get32(m, 4 * r + 2), bufn_get32(m, 4 * r + 3))
+    in
+        if d.found andalso text.found then
+            Some_vt(@{
+                depth = d.depth,
+                dir = dir_mark_of(bufn_get32(m, 4 * r + 1)),
+                text_off = text.off,
+                text_len = text.len
+            })
+        else
+            None_vt()
+    end
+end
+
+implement tree_meta_row(meta, row) = let
+    val () = buf_index_var(meta)
+    val found = tree_row_in(meta, row)
+    val () = buf_unindex_var(meta)
+in
+    found
+end
+
+fn path_row_in{n:nat}(m: !BufN(n), row: MetaRow):<> Option_vt(PathRow) = let
+    val r = meta_at(m, row)
+in
+    if r < 0 then
+        None_vt()
+    else let
+        val path = part_read(bufn_get32(m, 4 * r), bufn_get32(m, 4 * r + 1))
+        val name = part_read(bufn_get32(m, 4 * r + 2), bufn_get32(m, 4 * r + 3))
+    in
+        if path.found andalso name.found then
+            Some_vt(@{
+                path_off = path.off,
+                path_len = path.len,
+                name_off = name.off,
+                name_len = name.len
+            })
+        else
+            None_vt()
+    end
 end
 
 implement path_meta_row(meta, row) = let
-    val q = meta_words(meta, row)
-    val path = part_read(q.w0, q.w1)
-    val name = part_read(q.w2, q.w3)
+    val () = buf_index_var(meta)
+    val found = path_row_in(meta, row)
+    val () = buf_unindex_var(meta)
 in
-    if q.found andalso path.found andalso name.found then
-        Some_vt(@{
-            path_off = path.off,
-            path_len = path.len,
-            name_off = name.off,
-            name_len = name.len
-        })
+    found
+end
+
+fn tree_path_in{n:nat}(m: !BufN(n), row: MetaRow):<> PartRead = let
+    val r = meta_at(m, row)
+in
+    if r < 0 then
+        no_part()
     else
-        None_vt()
+        part_read(bufn_get32(m, 4 * r + 2), bufn_get32(m, 4 * r + 3))
+end
+
+implement tree_meta_path(meta, row) = let
+    val () = buf_index_var(meta)
+    val part = tree_path_in(meta, row)
+    val () = buf_unindex_var(meta)
+in
+    part
 end
 
 (* A row the table does not hold is DirAsk: its kind is unknown, neither a
    directory nor a file. *)
-implement meta_dir(meta, row) = let
-    val q = meta_words(meta, row)
+fn dir_in{n:nat}(m: !BufN(n), row: MetaRow):<1> DirMark = let
+    val r = meta_at(m, row)
 in
-    if q.found then dir_mark_of(q.w1) else DirAsk
+    if r < 0 then
+        DirAsk
+    else
+        dir_mark_of(bufn_get32(m, 4 * r + 1))
 end
 
-implement meta_depth(meta, row) = depth_read(meta_words(meta, row))
+implement meta_dir(meta, row) = let
+    val () = buf_index_var(meta)
+    val mark = dir_in(meta, row)
+    val () = buf_unindex_var(meta)
+in
+    mark
+end
+
+fn depth_in{n:nat}(m: !BufN(n), row: MetaRow):<> DepthRead = let
+    val r = meta_at(m, row)
+in
+    if r < 0 then
+        @{found = false, depth = 0}
+    else
+        depth_read(bufn_get32(m, 4 * r))
+end
+
+implement meta_depth(meta, row) = let
+    val () = buf_index_var(meta)
+    val depth = depth_in(meta, row)
+    val () = buf_unindex_var(meta)
+in
+    depth
+end
 
 implement is_side_none(x) =
     case+ x of

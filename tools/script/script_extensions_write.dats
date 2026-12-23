@@ -10,7 +10,7 @@ fun offsets{n,c,i:nat | 16 * c <= n; i <= c} .<c-i>. (
 ): int =
     if index < count then let
         val size = bufn_get32(rows, 4 * index + 3)
-        val () = bufn_set32(rows, 4 * index + 2, total)
+        val () = bufn_set32(rows, 4 * index + 2, airlock_int(total))
     in
         offsets(rows, count, index + 1, total + size)
     end else

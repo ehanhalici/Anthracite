@@ -37,9 +37,10 @@ fun tree_row_of_path_m{left,n:nat | left <= n} .<left>. (
         ~1
     else let
         val i = arith_sub(n, left)
-        val q = meta_words(meta, i)
+        val path = tree_meta_path(meta, i)
     in
-        if q.w3 = len andalso buf_range_eq(tree, q.w2, text, at, len) then
+        if path.found andalso path.len = len andalso buf_range_eq(tree, path.off, text, at, len)
+        then
             i
         else
             tree_row_of_path_m(tree, meta, text, at, len, arith_sub(left, 1), n)
@@ -540,44 +541,60 @@ fun search_match_rejected{m,l,k:int}(
     )
 
 (* The report of a row whose words are no such values; no writer of the table makes one. *)
-fun search_row_broken(row: MetaRow, q: MetaWords): void =
-    if q.w0 = ~1 then (
-        if q.w3 < 0 then
+fun search_row_broken{m,l,k:int}(
+    row: MetaRow,
+    match_at: int(m),
+    length: int(l),
+    match_length: int(k)
+): void =
+    if match_at = ~1 then (
+        if match_length < 0 then
             println!(
                 "event=search_header status=rejected reason=negative_match_count row=",
                 row,
                 " value=",
-                q.w3
+                match_length
             )
         else
             println!("event=search_header status=rejected reason=range_outside_limit")
     ) else
-        search_match_rejected(row, q.w0, q.w2, q.w3)
+        search_match_rejected(row, match_at, length, match_length)
 
 (* The one gate of a stored search row: its four words (SEARCH_RESULT_MATCH, _TEXT, _LENGTH and
    _MATCH_LENGTH, in that order) parsed once. None when the table holds no such row, or holds a
    broken one, which is reported. *)
-fun search_result_row(hmeta: &Buf >> _, row: MetaRow): Option_vt(SearchRow) = let
-    val q = meta_words(hmeta, row)
-    val match_at = q.w0
-    val text_off = q.w1
-    val length = q.w2
-    val match_length = q.w3
+fun search_row_in{n:nat}(m: !BufN(n), row: MetaRow): Option_vt(SearchRow) = let
+    val r = meta_at(m, row)
 in
-    if not(q.found) then
+    if r < 0 then
         None_vt()
-    else if (match_at >= ~1) * (text_off >= 0) * (length >= 0) * (match_length >= 0) then
-        Some_vt(@{
-            match_at = match_at,
-            text_off = text_off,
-            length = length,
-            match_length = match_length
-        })
     else let
-        val () = search_row_broken(row, q)
+        val match_at = bufn_get32(m, arith_mul(4, r))
+        val text_off = bufn_get32(m, arith_add(arith_mul(4, r), 1))
+        val length = bufn_get32(m, arith_add(arith_mul(4, r), 2))
+        val match_length = bufn_get32(m, arith_add(arith_mul(4, r), 3))
     in
-        None_vt()
+        if (match_at >= ~1) * (text_off >= 0) * (length >= 0) * (match_length >= 0) then
+            Some_vt(@{
+                match_at = match_at,
+                text_off = text_off,
+                length = length,
+                match_length = match_length
+            })
+        else let
+            val () = search_row_broken(row, match_at, length, match_length)
+        in
+            None_vt()
+        end
     end
+end
+
+fun search_result_row(hmeta: &Buf >> _, row: MetaRow): Option_vt(SearchRow) = let
+    val () = buf_index_var(hmeta)
+    val found = search_row_in(hmeta, row)
+    val () = buf_unindex_var(hmeta)
+in
+    found
 end
 
 (* The name a file header shows: its path inside the vault. *)

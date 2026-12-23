@@ -259,13 +259,12 @@ fn line_edit_draw_box(
                     line_edit_selection(f, r, tx, y, h, pad_l, b, cursor, mark, n)
                 else
                     ()
-            (* The drawn width carries no meaning here: the caret is placed from the cursor, not from it. *)
-            val () = seen_int(
+            val () =
                 if n > 0 then
-                    font_draw_buf(f, r, tx + pad_l, ty, b, n, col_text())
+                    (* The drawn width carries no meaning here: the caret is placed from the cursor. *)
+                    seen_int(font_draw_buf(f, r, tx + pad_l, ty, b, n, col_text()))
                 else
-                    0
-            )
+                    ()
         in
             if is_on(is_focused) then
                 rect_at(

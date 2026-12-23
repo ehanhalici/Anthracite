@@ -29,7 +29,7 @@ fun reject(b: Buf): Nat =
 
 fun changed{w:nat | w < 10}(word: int(w), value: int): Nat = let
     val b = fixture()
-    val () = bufn_set32(b, word, value)
+    val () = bufn_set32(b, word, airlock_int(value))
 in
     reject(buf_index_close(b))
 end

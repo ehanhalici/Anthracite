@@ -37,10 +37,10 @@ typedef RunBounds(k:int) = [x,lx,hx,y,ly,hy:int |
     maxY = llint(hy)
 }
 
-(* Both ends inside the int range. *)
-fn within{l,h:int}(low: llint(l), high: llint(h)):<> bool(I32_MIN <= l && h <= I32_MAX) =
-    if low >= llint_sub(0LL, 2147483648LL) then
-        high <= 2147483647LL
+(* Both ends places of a pen. *)
+fn within{l,h:int}(low: llint(l), high: llint(h)):<> bool(~RUN_PEN_MAX <= l && h <= RUN_PEN_MAX) =
+    if low >= llint_sub(0LL, 1073741824LL) then
+        high <= 1073741824LL
     else
         false
 
@@ -64,9 +64,9 @@ end
 
 fn overflowed():<> FontRunExtent = @{status = FontRunOverflow(), xAdvance = 0, yAdvance = 0}
 
-(* Left to right the extremes lie inside the int range, right to left the extents behind the pen
+(* Left to right the extremes lie inside RunPen, right to left the extents behind the pen
    (pen minus greatest, pen minus least) do; either way the pen, between the extremes and taking in
-   0, is an int. *)
+   0, is one too. *)
 fn finish{k:nat | k <= SZ_MAX}(d: GlyphPositionDirection, b: RunBounds(k)):<1> FontRunExtent =
     case+ d of
     | PositionLTR() =>

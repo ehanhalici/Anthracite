@@ -23,7 +23,7 @@ fun fixture_exhausted(): int = anth_die_int()
 fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let
     val code = anth_die_int()
 in
-    seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *);
+    seen_int(airlock_int(code)) (* anth_die_int aborts; the code is only here to type the branch *);
     count
 end
 
@@ -46,7 +46,7 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
             count
         else let
             val cp = test_text_hex(input, next, en)
-            val () = bufn_set32(cps, count, cp)
+            val () = bufn_set32(cps, count, airlock_int(cp))
         in
             parse_cps(n - 1, input, test_text_skip_space(input, next, en), en, cps, count + 1)
         end

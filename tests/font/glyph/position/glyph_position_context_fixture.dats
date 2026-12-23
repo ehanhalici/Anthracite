@@ -32,7 +32,7 @@ end
 
 fun put_length{n:nat}(b: !BufN(n), value: int): void =
     if bufn_capacity(b) >= 4 then
-        bufn_set32(b, 0, value)
+        bufn_set32(b, 0, airlock_int(value))
     else
         ()
 

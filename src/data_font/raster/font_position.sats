@@ -9,7 +9,8 @@ staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/span/font_span_types.sats"
 
-fun font_hit_edge(query: TextQuery, source: Nat, x: I32, best: TextHit):<> TextHit
+(* The better of best and the edge at pixel x of the source byte source. *)
+fun font_hit_edge{x:int}(query: TextQuery, source: Nat, x: int(x), best: TextHit):<> TextHit
 fun font_position_hit(
     p: !GlyphPositioned(1),
     offset: FontSpanAdvance,

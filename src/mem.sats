@@ -33,7 +33,7 @@ fun buf_free(b: Buf):<!ntm,!ref,!wrt> void
 fun buf_cap(b: !Buf):<> Sz
 fun buf_len(b: !Buf):<> Sz
 fun seen_buf(b: !Buf):<> void
-fun seen_int(x: int):<> void
+fun seen_int{v:int}(x: int(v)):<> void
 fun seen_uint(x: uint):<> void
 (* Set the length when 0 <= n <= capacity (true); otherwise the length is
    unchanged and the result is false. *)
@@ -63,7 +63,7 @@ fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: ByteValue):<!wrt> 
    C int is a 32-bit int (tools/lint/tcb.toml, c_int_is_32_bits), so the word is an I32 by its type.
    A word with the top bit set reads negative; what it means belongs to the caller. *)
 fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)):<> I32
-fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int):<!wrt> void
+fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}{v:int}(b: !BufN(n), i: int(i), v: int(v)):<!wrt> void
 fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float):<!wrt> void
 (* C ABI exit for C functions that fill the buffer (capacity passed with it). *)
 fun bufn_ptr{n:nat}(b: !BufN(n)):<> ptr

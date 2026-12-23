@@ -61,7 +61,8 @@ implement font_span_text_hit(layout, query, length) = let
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
     if query.caret then
-        rounded(raw)
+        (* clamp: no int is past this end; the type of a natural number leaves it out *)
+        rounded(min(raw, 2147483647))
     else
         (* clamp: the hit offset is clipped to the text's length *)
         click_offset(layout, min(length, raw), length)

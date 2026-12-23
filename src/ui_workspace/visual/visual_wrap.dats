@@ -2022,7 +2022,13 @@ in
     ()
 end
 
-implement visual_shaped_reject(f, reason, line, paragraph) = let
+(* A result whose range names no rows is rejected visibly: the line keeps no result. *)
+fn shaped_reject(
+    f: !Font,
+    reason: string,
+    line: DocLine,
+    paragraph: Option_vt(VisualParagraph)
+):<1> void = let
     val () = font_report(f, ReportShapedRefused(reason, line))
 in
     visual_paragraph_drop(paragraph)
@@ -2035,11 +2041,11 @@ implement visual_shaped_add(f, shaped, line, a, source, first, count, paragraph)
         val span = row_range(first, count)
     in
         if span.count < 0 then
-            visual_shaped_reject(f, "no_row_range", line, paragraph)
+            shaped_reject(f, "no_row_range", line, paragraph)
         else if shaped_add_rows(f, shaped, line, a, source, span.first, span.count) then
             shaped_put_paragraph(shaped, line, a, paragraph)
         else
-            visual_shaped_reject(f, "rows_outside_result", line, paragraph)
+            shaped_reject(f, "rows_outside_result", line, paragraph)
     end
 
 (* A document line (a natural number) has a record when its two words lie inside the index. *)

@@ -13,7 +13,7 @@ in
     else let
         val () = println!("event=test_fixture status=rejected reason=negative_number value=", value)
         val code = anth_die_int()
-        val () = seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *)
+        val () = seen_int(airlock_int(code)) (* anth_die_int aborts; the code is only here to type the branch *)
     in
         0
     end
@@ -28,7 +28,7 @@ in
     else let
         val () = println!("event=test_fixture status=rejected reason=out_of_range value=", value)
         val code = anth_die_int()
-        val () = seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *)
+        val () = seen_int(airlock_int(code)) (* anth_die_int aborts; the code is only here to type the branch *)
     in
         0
     end

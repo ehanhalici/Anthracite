@@ -366,8 +366,8 @@ implement layout_mark_dirty(layout, first, last) = let
     val () = lay_open(layout)
     val @(old_first, old_last) = dirty_get(layout)
     val none = old_first < 0
-    val () = bufn_set32(layout, LH_DIRTY0, if none then first else min(old_first, first))
-    val () = bufn_set32(layout, LH_DIRTY1, if none then last else max(old_last, last))
+    val () = bufn_set32(layout, LH_DIRTY0, (if none then first else min(old_first, first)): Nat)
+    val () = bufn_set32(layout, LH_DIRTY1, (if none then last else max(old_last, last)): Nat)
 in
     buf_unindex_var(layout)
 end

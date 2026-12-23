@@ -47,7 +47,7 @@ end
 
 fun put_word0{n:nat}(b: !BufN(n), v: int): void =
     if bufn_capacity(b) >= 4 then
-        bufn_set32(b, 0, v)
+        bufn_set32(b, 0, airlock_int(v))
     else
         ()
 

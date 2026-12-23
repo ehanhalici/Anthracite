@@ -446,11 +446,12 @@ fun search_jump_match_len(s: &App_record): Nat = let
     val r = s.selected_search_row
 in
     if r >= 0 andalso r < s.hn andalso not(search_row_is_header(s.hmeta, r)) then let
-        (* a row the table does not hold has no match: its words read as 0 *)
-        val q = meta_words(s.hmeta, r)
-        val length = q.w3
+
     in
-        if length >= 0 then length else 0
+        case+ search_result_row(s.hmeta, r) of
+        | ~Some_vt(hit) => hit.match_length
+        (* a row the table does not hold has no match *)
+        | ~None_vt() => 0
     end else
         0
 end

@@ -31,7 +31,7 @@ fun words{d,n,i:nat} .<n>. (
     else if 4 * index + 4 <= bufn_capacity(output) then let
         var next: int = test_text_skip_space(b, p, en)
         val cp = test_text_hex(b, next, en)
-        val () = bufn_set32(output, index, cp)
+        val () = bufn_set32(output, index, airlock_int(cp))
     in
         words(left - 1, b, next, en, output, index + 1)
     end else

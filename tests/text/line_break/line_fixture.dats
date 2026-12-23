@@ -16,7 +16,7 @@ fun fixture_exhausted(): int = anth_die_int()
 fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let
     val code = anth_die_int()
 in
-    seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *);
+    seen_int(airlock_int(code)) (* anth_die_int aborts; the code is only here to type the branch *);
     count
 end
 
@@ -26,7 +26,7 @@ in
     if not(breaks orelse test_text_token_is(source, p, p + 2, "×")) then let
         val code = fixture_exhausted()
     in
-        seen_int(code) (* the call aborts; the code only types the branch *)
+        seen_int(airlock_int(code)) (* the call aborts; the code only types the branch *)
     end else
         bufn_set(expected, index, if breaks then 1 else 0)
 end
@@ -62,9 +62,9 @@ fun parse
             count
         else let
             val cp = test_text_hex(source, next, en)
-            val () = bufn_set32(cps, count, cp)
-            val () = bufn_set32(starts, count, token_start)
-            val () = bufn_set32(ends, count, next)
+            val () = bufn_set32(cps, count, airlock_int(cp))
+            val () = bufn_set32(starts, count, airlock_int(token_start))
+            val () = bufn_set32(ends, count, airlock_int(next))
         in
             parse(fuel - 1, source, next, en, cps, starts, ends, expected, count + 1)
         end

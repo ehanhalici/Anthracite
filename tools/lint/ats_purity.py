@@ -1321,7 +1321,10 @@ def _unannotated_effects(src: Source, ctx: dict) -> int:
 # every int is, so renaming one to the other proves nothing. Not counted: an indexed int
 # (int(n), int n), a range type ([v:int | ...] int(v)), static quantifiers and index sorts,
 # proof declarations, implement headers (their declaration is counted), local annotations, and C
-# bindings (= "mac#..."): what C hands over is an int, and the ATS function over it parses it.
+# bindings (= "mac#..."): what C hands over is an int, and the ATS function over it parses it. Nor a
+# declaration whose own quantifier no value satisfies ({z:int | z < 0; z > 0}): no call of it type-checks, it
+# is there to refuse the plain int (foundation/arith.sats, arith_unproven_*).
+UNCALLABLE = re.compile(r"\{\s*(\w+)\s*:\s*int\s*\|\s*\1\s*<\s*0\s*;\s*\1\s*>\s*0\s*\}")
 PLAIN_INT = re.compile(r"\b(?:int\b(?![ \t]*\(|[ \t]+[a-z])|I32\b)")
 INT_DECL = re.compile(r"(?m)^[ \t]*(?:extern[ \t]+)?(?:(fun|fn|fnx|and)\b\s*(?:<[^<>]*>|\{[^{}]*\}|\s)*[A-Za-z_][A-Za-z0-9_']*"
                       r"|(typedef|vtypedef|viewtypedef|datatype|datavtype|dataviewtype)\b\s*[A-Za-z_][A-Za-z0-9_']*)")
@@ -1339,7 +1342,8 @@ def plain_int_sites(src: Source) -> list:
         stop = EFFECT_STOP.search(code, code.find("\n", start) if "\n" in code[start:] else len(code))
         end = stop.start() if stop else len(code)
         if m.group(1):
-            if not PARAMS.match(code, start):
+            head = PARAMS.match(code, start)
+            if not head or UNCALLABLE.search(code, m.start(), head.end()):
                 continue
             close = _header_end(code, start, end)
             if close >= 0:

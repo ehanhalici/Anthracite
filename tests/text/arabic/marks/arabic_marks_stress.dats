@@ -14,7 +14,7 @@ fun fill{a,b,c,n,i:nat | 4 * n + 4 * i <= a; 4 * n + 4 * i <= b; 4 * n + 4 * i <
     if left = 0 then
         ()
     else let
-        val cp =
+        val cp = (
             if ieq(index, 0) then
                 1576
             else if ieq(index, 1) then
@@ -23,6 +23,7 @@ fun fill{a,b,c,n,i:nat | 4 * n + 4 * i <= a; 4 * n + 4 * i <= b; 4 * n + 4 * i <
                 1617
             else
                 1620
+        ): Nat
         val () = bufn_set32(values, index, cp)
         and () = bufn_set32(starts, index, index * 4)
         and () = bufn_set32(ends, index, (index + 1) * 4)

@@ -22,12 +22,34 @@ typedef WrapStamp = @{
     source = [s:nat] int(s)
 }
 
-(* Line records (WRAP_JOB_LINE_WORDS each), the concatenated line text, the
-   record count n, and the main Font's primary and fallback face paths. The
-   record table holds the n records in 36 * n <= c bytes (WRAP_JOB_LINE_WORDS = 9),
-   c <= SZ_MAX (an indexed Buf), so a worker reads every record word proven. *)
+(* A line of a job: which line, where it starts in the projected text, its length bytes at text of the
+   job's own text, and what it is shaped with. The worker adds the rows it made, count of them from
+   row first of the result's table on; count ~1 while there is no result for the line. *)
+typedef WrapLine = @{
+    line = DocLine,
+    start = Sz,
+    length = Sz,
+    text = Sz,
+    target = Nat,
+    style = VisualRowStyle,
+    first = Sz,
+    count = [c:int | ~1 <= c; c <= SZ_MAX] int(c)
+}
+
+(* The lines of a job at most (WRAP_JOB_MAX_LINES): its table has the room from the start. *)
+stadef WRAP_LINES = 32
+
+(* The table of the n lines, their concatenated text, and the main Font's primary and fallback face
+   paths. *)
 datavtype WrapJob =
-    {n,c:nat | 36 * n <= c; c <= SZ_MAX} WrapJob of (WrapStamp, BufN(c), Buf, int(n), Buf, Buf)
+    {l:addr}{n:nat | n <= WRAP_LINES} WrapJob of (
+        WrapStamp,
+        arrayptr(WrapLine, l, WRAP_LINES),
+        Buf,
+        int(n),
+        Buf,
+        Buf
+    )
 
 datavtype WrapParagraphList(n:int) =
       WrapParagraphsNil(0)
@@ -40,14 +62,13 @@ datatype WrapOutcome =
       WrapShapedJob
     | WrapNoFont
 
-(* Rows (relative offsets), per-line records (WRAP_RESULT_LINE_WORDS each),
-   paragraphs in reverse record order, record count n, outcome. The record
-   table holds the n records in 16 * n <= c <= SZ_MAX bytes (WRAP_RESULT_LINE_WORDS = 4). *)
+(* Rows (relative offsets), the job's own table with the rows of its n lines filled in, the
+   paragraphs in reverse line order, n, outcome. *)
 datavtype WrapResult =
-    {n,c:nat | 16 * n <= c; c <= SZ_MAX} WrapResult of (
+    {l:addr}{n:nat | n <= WRAP_LINES} WrapResult of (
         WrapStamp,
         Buf,
-        BufN(c),
+        arrayptr(WrapLine, l, WRAP_LINES),
         WrapParagraphList(n),
         int(n),
         WrapOutcome

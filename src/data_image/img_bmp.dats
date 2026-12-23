@@ -51,17 +51,29 @@ end
 fn hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)):<> [v:nat | v < 256] int(v) =
     bufn_get(src, o)
 
-(* Two's complement: the top byte carries the sign, so a negative field (a
-   top-down height) is representable; the sum of the four scaled bytes is
-   proven to stay in the int range. *)
-fn hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)):<> I32 = let
+(* The 32-bit field at o, or None when its value lies outside lo .. hi: a word of the file is an int
+   of no known range, so no one sees it before it is held to the range its reader states. The top
+   byte carries the sign (two's complement), so the negative height of a top-down image is read. *)
+fn hdr_field{n:nat | n >= 64}{o:nat | o + 4 <= 64}{lo,hi:int}(
+    src: !BufN(n),
+    o: int(o),
+    lo: int(lo),
+    hi: int(hi)
+):<1> Option_vt([v:int | lo <= v; v <= hi] int(v)) = let
     val top = bufn_get(src, o + 3)
     val signed_top = (if top >= 128 then top - 256 else top): [t:int | ~128 <= t; t < 128] int(t)
+    val v =
+        bufn_get(src, o)
+            + 256 * bufn_get(src, o + 1)
+            + 65536 * bufn_get(src, o + 2)
+            + 16777216 * signed_top
 in
-    bufn_get(src, o)
-        + 256 * bufn_get(src, o + 1)
-        + 65536 * bufn_get(src, o + 2)
-        + 16777216 * signed_top
+    if v < lo then
+        None_vt()
+    else if v <= hi then
+        Some_vt(v)
+    else
+        None_vt()
 end
 
 (* The row of w 24-bit pixels padded to a multiple of 4 bytes: 4 * ceil(3w / 4), so it holds the
@@ -238,55 +250,41 @@ fn bmp_gate_offset{m:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}(
     h: int(h),
     order: BmpRowOrder
 ):<1> Decoded = let
-    val off = hdr_le32(hdr, 10)
     val read_bits = hdr_byte(hdr, 28) + 256 * hdr_byte(hdr, 29)
 in
-    if off < 0 then
-        bmp_rejected()
-    else if off > bufn_len(src) then
-        bmp_rejected()
-    else if read_bits <> 24 then
-        bmp_rejected()
-    else if hdr_le32(hdr, 30) <> 0 then
+    if read_bits <> 24 then
         bmp_rejected()
     else
-        bmp_decode_fit(src, w, h, off, order)
+        case+ hdr_field(hdr, 30, 0, 0) of
+        | ~None_vt() => bmp_rejected()
+        | ~Some_vt(_) => (
+                case+ hdr_field(hdr, 10, 0, bufn_len(src)) of
+                | ~None_vt() => bmp_rejected()
+                | ~Some_vt(off) => bmp_decode_fit(src, w, h, off, order)
+            )
 end
 
-(* Gate, second step: the height is a nonzero size within the bound; its sign is the row order.
-   The magnitude of a negative height is taken after its bound is known (INT_MIN is rejected). *)
+(* Gate, second step: the height is a nonzero size within the bound; its sign is the row order. *)
 fn bmp_gate_height{m:nat}{w:pos | w <= BMP_SIDE_MAX}(
     hdr: !BufN(BMP_HEADER_PAD_BYTES),
     src: !BufN(m),
     w: int(w)
-):<1> Decoded = let
-    val h0 = hdr_le32(hdr, 22)
-in
-    if h0 > 0 then (
-        if h0 > BMP_SIDE_MAX_VALUE then
-            bmp_rejected()
+):<1> Decoded =
+    case+ hdr_field(hdr, 22, ~BMP_SIDE_MAX_VALUE, BMP_SIDE_MAX_VALUE) of
+    | ~None_vt() => bmp_rejected()
+    | ~Some_vt(h) =>
+        if h > 0 then
+            bmp_gate_offset(hdr, src, w, h, BottomUp())
+        else if h < 0 then
+            bmp_gate_offset(hdr, src, w, ~h, TopDown())
         else
-            bmp_gate_offset(hdr, src, w, h0, BottomUp())
-    ) else if h0 < 0 then (
-        if h0 < ~8192 then
             bmp_rejected()
-        else
-            bmp_gate_offset(hdr, src, w, ~h0, TopDown())
-    ) else
-        bmp_rejected()
-end
 
 (* Gate, first step: the width is a nonzero size within the bound. *)
-fn decode_bmp_bn{m:nat}(hdr: !BufN(BMP_HEADER_PAD_BYTES), src: !BufN(m)):<1> Decoded = let
-    val w = hdr_le32(hdr, 18)
-in
-    if w <= 0 then
-        bmp_rejected()
-    else if w > BMP_SIDE_MAX_VALUE then
-        bmp_rejected()
-    else
-        bmp_gate_height(hdr, src, w)
-end
+fn decode_bmp_bn{m:nat}(hdr: !BufN(BMP_HEADER_PAD_BYTES), src: !BufN(m)):<1> Decoded =
+    case+ hdr_field(hdr, 18, 1, BMP_SIDE_MAX_VALUE) of
+    | ~None_vt() => bmp_rejected()
+    | ~Some_vt(w) => bmp_gate_height(hdr, src, w)
 
 implement decode_bmp_sized(src) = let
     val () = buf_index_borrow(src)

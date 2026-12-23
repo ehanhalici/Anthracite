@@ -22,12 +22,16 @@ typedef FontRunChecked = [k:nat | k <= 2 || k == 5] FontRunStatusOf(k)
 (* A run measured: its advance fits, leaves the int range, or its links are broken. *)
 typedef FontRunMeasured = [k:nat | k == 0 || k == 3 || k == 5] FontRunStatusOf(k)
 
-(* The advance of a run is an int: the measure refuses a run whose pen leaves the int range
-   (FontRunOverflow). *)
+(* A place of the pen of a run, in 26.6: at most 2^30 either way of its start, 2^24 pixels. A part of
+   a line is never wider (FontSpanAdvance), and two such places still add inside an int. *)
+stadef RUN_PEN_MAX = 1073741824
+typedef RunPen = [v:int | ~RUN_PEN_MAX <= v; v <= RUN_PEN_MAX] int(v)
+
+(* The measure refuses a run whose pen leaves RunPen (FontRunOverflow). *)
 typedef FontRunExtent = @{
     status = FontRunMeasured,
-    xAdvance = I32,
-    yAdvance = I32
+    xAdvance = RunPen,
+    yAdvance = RunPen
 }
 
 typedef FontRunBinding = @{

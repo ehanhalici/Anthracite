@@ -57,7 +57,7 @@ fun edit(f: !Font, d: &Doc >> Doc, e: SourceEdit, scratch: &Buf >> _): void =
     else let
         val n = failed()
     in
-        seen_int(n) (* failed() aborts; the int only types the branch *)
+        seen_int(airlock_int(n)) (* failed() aborts; the int only types the branch *)
     end
 
 fun query(

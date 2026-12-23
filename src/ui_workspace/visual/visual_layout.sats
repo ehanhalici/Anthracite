@@ -241,14 +241,6 @@ fun visual_shaped_add(
     count: intGte(~1),
     paragraph: Option_vt(VisualParagraph)
 ):<1> void
-(* A result whose words name no line, no position or no rows is rejected visibly: the line keeps no
-   result. *)
-fun visual_shaped_reject(
-    f: !Font,
-    reason: string,
-    line: int,
-    paragraph: Option_vt(VisualParagraph)
-):<1> void
 (* Splice: pending lines that have shaped rows take them; the rest are copied. The table is
    rebuilt only when a line takes rows (count > 0; the caller marks first..last): when every
    result is for a settled line the rows, with the visual node index after them, stay. *)
