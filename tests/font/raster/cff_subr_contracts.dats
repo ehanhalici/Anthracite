@@ -22,6 +22,8 @@ staload "data_font/raster/font_decompose.sats"
 staload "data_font/private/font_metrics.sats"
 staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
+#include "font/raster/synthetic_sfnt.hats"
+#include "font/raster/outline_print.hats"
 
 (* Type 2 subroutine calls (callsubr / callgsubr) over synthetic CFF faces built byte by byte:
    the first and last subroutine of each bias (107 below 1240 subroutines, 1131 from 1240), a
@@ -46,12 +48,10 @@ staload "data_font/raster/private/font_outline_cff.sats"
 #define PRIVATE_DICT_BYTES 6
 (* Two font dictionaries of 11 bytes each behind a one-byte-offset INDEX header. *)
 #define FDARRAY_BYTES 28
-(* The SFNT wrapper: directory, then cmap, head, hhea, hmtx, maxp; the CFF table last. *)
-#define SFNT_CMAP_AT 108
-#define SFNT_HEAD_AT 156
-#define SFNT_HHEA_AT 212
-#define SFNT_HMTX_AT 248
-#define SFNT_MAXP_AT 264
+
+(* Where the fixed tables start: behind the directory of six tables; maxp 0.5 (6 bytes,
+   padded to 8) and the CFF table follow them. *)
+#define SFNT_TABLES_AT 108
 #define SFNT_CFF_AT 272
 
 (* The subroutine bias of the Type 2 specification, written here independently of the engine. *)
@@ -62,38 +62,6 @@ fun subr_bias(count: int): int =
         1131
     else
         32768
-
-fun put8(b: &Buf >> _, v: int): void = buf_push(b, test_byte(v))
-
-fun put16(b: &Buf >> _, v: int): void = let
-    val u: int = if v < 0 then v + 65536 else v
-    val () = buf_push(b, test_byte(g0int_div(u, 256)))
-in
-    buf_push(b, test_byte(g0int_mod(u, 256)))
-end
-
-fun put32(b: &Buf >> _, v: int): void = let
-    val () = put16(b, v / 65536)
-in
-    put16(b, v % 65536)
-end
-
-fun put_zeros{r:nat} .<r>. (left: int(r), b: &Buf >> _): void =
-    if left = 0 then
-        ()
-    else let
-        val () = put8(b, 0)
-    in
-        put_zeros(left - 1, b)
-    end
-
-fun append_owned(dst: &Buf >> _, src: Buf): void = let
-    val () = buf_index_borrow(src)
-    val () = buf_append_whole(dst, src)
-    val () = buf_unindex_borrow(src)
-in
-    buf_free(src)
-end
 
 (* ---- Type 2 charstring words ---- *)
 fun cs_num(b: &Buf >> _, v: int): void = let
@@ -515,58 +483,6 @@ in
     c
 end
 
-fun table_record(b: &Buf >> _, tag: int, at: int, bytes: int): void = let
-    val () = put32(b, tag)
-    val () = put32(b, 0)
-    val () = put32(b, at)
-in
-    put32(b, bytes)
-end
-
-(* cmap format 4 mapping 'A' to glyph 1 (48 bytes). *)
-fun sfnt_cmap(b: &Buf >> _): void = let
-    val () = put16(b, 0)
-    val () = put16(b, 1)
-    val () = put16(b, 3)
-    val () = put16(b, 1)
-    val () = put32(b, 12)
-    val () = put16(b, 4)
-    val () = put16(b, 32)
-    val () = put16(b, 0)
-    val () = put16(b, 4)
-    val () = put_zeros(6, b)
-    val () = put16(b, 65)
-    val () = put16(b, 65535)
-    val () = put16(b, 0)
-    val () = put16(b, 65)
-    val () = put16(b, 65535)
-    val () = put16(b, 65472)
-    val () = put16(b, 1)
-in
-    put_zeros(8, b)
-end
-
-(* head (54 bytes, padded to 56), hhea (36), hmtx (one long metric, 16), maxp 0.5 (6, padded to 8). *)
-fun sfnt_metrics_tables(b: &Buf >> _, glyphs: int): void = let
-    val () = put_zeros(12, b)
-    val () = put32(b, 1594834165)
-    val () = put16(b, 0)
-    val () = put16(b, 1000)
-    val () = put_zeros(36, b)
-    val () = put32(b, WORD16_MODULUS)
-    val () = put16(b, 800)
-    val () = put16(b, ~200)
-    val () = put_zeros(24, b)
-    val () = put16(b, 0)
-    val () = put16(b, 1)
-    val () = put16(b, 500)
-    val () = put_zeros(14, b)
-    val () = put32(b, 20480)
-    val () = put16(b, glyphs)
-in
-    put16(b, 0)
-end
-
 fun sfnt_wrap(glyphs: int, cff: Buf): Buf = let
     var b: Buf = buf_make(512)
     val () = put32(b, 1330926671) (* OTTO *)
@@ -575,37 +491,22 @@ fun sfnt_wrap(glyphs: int, cff: Buf): Buf = let
     val () = put16(b, 2)
     val () = put16(b, 32)
     val () = table_record(b, 1128678944, SFNT_CFF_AT, buf_len(cff)) (* CFF  *)
-    val () = table_record(b, 1668112752, SFNT_CMAP_AT, 48) (* cmap *)
-    val () = table_record(b, 1751474532, SFNT_HEAD_AT, 54) (* head *)
-    val () = table_record(b, 1751672161, SFNT_HHEA_AT, 36) (* hhea *)
-    val () = table_record(b, 1752003704, SFNT_HMTX_AT, 16) (* hmtx *)
-    val () = table_record(b, 1835104368, SFNT_MAXP_AT, 6) (* maxp *)
+    val () = table_record(b, 1668112752, SFNT_TABLES_AT + SFNT_CMAP_IN, 48) (* cmap *)
+    val () = table_record(b, 1751474532, SFNT_TABLES_AT + SFNT_HEAD_IN, 54) (* head *)
+    val () = table_record(b, 1751672161, SFNT_TABLES_AT + SFNT_HHEA_IN, 36) (* hhea *)
+    val () = table_record(b, 1752003704, SFNT_TABLES_AT + SFNT_HMTX_IN, 16) (* hmtx *)
+    val () = table_record(b, 1835104368, SFNT_TABLES_AT + SFNT_FIXED_BYTES, 6) (* maxp *)
     val () = sfnt_cmap(b)
-    val () = sfnt_metrics_tables(b, glyphs)
+    val () = sfnt_metrics_tables(b)
+    val () = put32(b, 20480)
+    val () = put16(b, glyphs)
+    val () = put16(b, 0)
     val () = append_owned(b, cff)
 in
     b
 end
 
 (* ---- outline printing ---- *)
-fun print_ends{i,r:nat | i + r <= CONTOUR_CAP} .<r>. (left: int(r), f: !Font, i: int(i)): void =
-    if left = 0 then
-        ()
-    else let
-        val () = print!(" ", end_get(f, i))
-    in
-        print_ends(left - 1, f, i + 1)
-    end
-
-fun print_points{i,r:nat | i + r <= POINT_LIMIT} .<r>. (left: int(r), f: !Font, i: int(i)): void =
-    if left = 0 then
-        ()
-    else let
-        val () = print!(" ", pt_x(f, i), ",", pt_y(f, i), ",", pt_on(f, i))
-    in
-        print_points(left - 1, f, i + 1)
-    end
-
 fun print_glyph{g:nat}(f: !Font, name: string, gid: int(g)): void = let
     val _ = load_cff_outline(f, gid, g1int2int_int_llint(65536))
     val np = font_get_point_count(f)

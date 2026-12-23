@@ -81,7 +81,8 @@ add_custom_command(OUTPUT "${CFF_SUBR_GENERATED}"
   COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
     -o "${CFF_SUBR_GENERATED}" -d "${ANTHRACITE_TEST_cff_subr_contracts}"
   DEPENDS "${ANTHRACITE_TEST_cff_subr_contracts}" tests/support/test_os_airlock.sats
-    tests/support/test_font_files.hats ${ATS_INTERFACES})
+    tests/support/test_font_files.hats tests/font/raster/outline_print.hats
+    tests/font/raster/synthetic_sfnt.hats ${ATS_INTERFACES})
 add_executable(cff_subr_contracts EXCLUDE_FROM_ALL "${CFF_SUBR_GENERATED}")
 target_compile_definitions(cff_subr_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(cff_subr_contracts PRIVATE anthracite_host native_text_engine m
@@ -147,7 +148,7 @@ set_tests_properties(sfnt_bind_log_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "image=same\nevent=sfnt_bind_log image=longer\nevent=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face\nevent=sfnt_bind_log_contracts errors=0")
 # FreeType's fixed-point arithmetic (font_fixed): FT_MulFix, FT_DivFix, FT_MulDiv and the 26.6 pixel
 # floor, ceiling and rounding against values from FreeType's formulas (half-way cases, negatives,
-# zero divisors, range ends).
+# zero divisors, range ends), and its CORDIC vector length (font_hypot) against FreeType's answers.
 set(FONT_FIXED_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/font_fixed_contracts_dats.c")
 add_custom_command(OUTPUT "${FONT_FIXED_GENERATED}"
   COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"

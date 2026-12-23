@@ -18,6 +18,7 @@ staload "data_text/source/text_source.sats"
    src/truetype/ttgload.c): a component's points are loaded, scaled, then transformed and moved
    (TT_Process_Composite_Component), and the glyph's phantom points decide its origin. *)
 staload "data_font/raster/font_fixed.sats"
+staload "data_font/raster/font_hypot.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
@@ -107,28 +108,17 @@ fun transform_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
         transform_points(n - 1, f, i + 1, m)
     end
 
-fn fixed_abs(a: Fixed1616):<> [m:nat | m <= 131072] int(m) = if a < 0 then ~a else a
-
-(* FT_Hypot(a, b) for the matrix entries of one axis, on an axis exactly (|a| or |b|, FreeType's
-   FT_Vector_Length shortcut); a skewed matrix keeps the offset unscaled (FreeType's CORDIC length
-   is not carried: no face we load has a component transform). *)
+(* One offset times the length of its matrix row (FT_MulFix by FT_Hypot, the mac_xscale and
+   mac_yscale of TT_Process_Composite_Component). *)
 fn mac_scaled{v:int | ~32768 <= v; v <= 65535}(
     v: int(v),
     a: Fixed1616,
     b: Fixed1616
 ):<> [r:int | ~262144 <= r; r <= 262144] int(r) =
-    if b = 0 then
-        int_of_llint(ft_mulfix{65535,131072,131070}(
-            g1int2int_int_llint(v),
-            g1int2int_int_llint(fixed_abs(a))
-        ))
-    else if a = 0 then
-        int_of_llint(ft_mulfix{65535,131072,131070}(
-            g1int2int_int_llint(v),
-            g1int2int_int_llint(fixed_abs(b))
-        ))
-    else
-        v
+    int_of_llint(ft_mulfix{65535,262144,262144}(
+        g1int2int_int_llint(v),
+        g1int2int_int_llint(ft_hypot(a, b))
+    ))
 
 (* An xy offset in pixels (26.6): scaled by the transform when the record asks for it, then by the
    size (TT_Process_Composite_Component). *)

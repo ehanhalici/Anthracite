@@ -1,7 +1,9 @@
 (* FreeType's fixed-point arithmetic (data_font/raster/font_fixed.sats) against values computed
    with FreeType's own formulas (freetype-2.14.3 ftcalc.h FT_MulFix_64, ftcalc.c FT_DivFix and
    FT_MulDiv, the ftobjs.h pixel macros) and the exact products the rasterizer's DDA takes:
-   half-way cases, negative operands, zero divisors and the ends of the operand ranges. *)
+   half-way cases, negative operands, zero divisors and the ends of the operand ranges. The vector
+   lengths (data_font/raster/font_hypot.sats) are what freetype-2.14.3's FT_Vector_Length answers:
+   on an axis, in every quadrant, the smallest and the largest matrix entries. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -10,6 +12,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 #include "foundation/arith64_strict.hats"
 staload "data_font/raster/font_fixed.sats"
+staload "data_font/raster/font_hypot.sats"
 
 fun expect(name: string, got: llint, want: llint): [x:nat | x <= 1] int(x) = let
     val miss = test_miss(got = want)
@@ -322,6 +325,24 @@ implement main0() = let
                 (0LL - 9007199254740992LL)
             )
             + expect("mul 65536 65536", fx_mul{65536,65536}(65536LL, 65536LL), 4294967296LL)
+            + expect_int("hypot 65536 0", ft_hypot(65536, 0), 65536)
+            + expect_int("hypot 0 -32768", ft_hypot(0, ~32768), 32768)
+            + expect_int("hypot 65536 65536", ft_hypot(65536, 65536), 92682)
+            + expect_int("hypot 46340 46340", ft_hypot(46340, 46340), 65535)
+            + expect_int("hypot 46340 -46340", ft_hypot(46340, ~46340), 65535)
+            + expect_int("hypot -46340 46340", ft_hypot(~46340, 46340), 65535)
+            + expect_int("hypot -46340 -46340", ft_hypot(~46340, ~46340), 65535)
+            + expect_int("hypot 56756 32768", ft_hypot(56756, 32768), 65536)
+            + expect_int("hypot 32768 -56756", ft_hypot(32768, ~56756), 65536)
+            + expect_int("hypot 4 4", ft_hypot(4, 4), 6)
+            + expect_int("hypot 4 -131072", ft_hypot(4, ~131072), 131072)
+            + expect_int("hypot -131072 131068", ft_hypot(~131072, 131068), 185361)
+            + expect_int("hypot -131072 -131072", ft_hypot(~131072, ~131072), 185364)
+            + expect_int("hypot -65536 4", ft_hypot(~65536, 4), 65536)
+            + expect_int("hypot 12 -8", ft_hypot(12, ~8), 14)
+            + expect_int("hypot 100000 17320", ft_hypot(100000, 17320), 101489)
+            + expect_int("hypot -17320 -100000", ft_hypot(~17320, ~100000), 101489)
+            + expect_int("hypot 60000 60004", ft_hypot(60000, 60004), 84856)
 in
     println!("event=font_fixed_contracts errors=", errors)
 end

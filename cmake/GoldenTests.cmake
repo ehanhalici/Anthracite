@@ -16,7 +16,8 @@ function(anthracite_golden_harness name)
     COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${generated}" -d "${ANTHRACITE_TEST_${name}}"
     DEPENDS "${ANTHRACITE_TEST_${name}}" tests/support/test_font_files.hats
-      tests/support/test_doc_load.hats ${ATS_INTERFACES})
+      tests/support/test_doc_load.hats tests/font/raster/outline_print.hats
+      tests/font/raster/synthetic_sfnt.hats ${ATS_INTERFACES})
   add_executable(${name} EXCLUDE_FROM_ALL "${generated}")
   add_dependencies(${name} unicode_data unicode_properties normalization_data script_data)
   target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
@@ -99,6 +100,15 @@ add_test(NAME ft_parity_golden COMMAND python3 -B "${GOLDEN_CHECK}"
   plex_light_italic "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-LightItalic.ttf" latin
   naskh "${GOLDEN_NASKH}" arabic)
 set_tests_properties(ft_parity_golden PROPERTIES LABELS golden TIMEOUT 600)
+
+# The same over faces the test builds byte by byte (what no vendored face has: component offsets under
+# a slanted or turned matrix); it writes them into the build directory, where the golden's writer
+# reads them.
+anthracite_golden_harness(ft_synthetic_golden)
+add_test(NAME ft_synthetic_golden COMMAND python3 -B "${GOLDEN_CHECK}"
+  --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_golden.golden" --
+  "$<TARGET_FILE:ft_synthetic_golden>" "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_compound.ttf")
+set_tests_properties(ft_synthetic_golden PROPERTIES LABELS golden)
 
 # The PNG and JPEG files built in the program, byte for byte.
 anthracite_golden_harness(image_fixture_golden)
