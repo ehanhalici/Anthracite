@@ -126,7 +126,9 @@ vtypedef ClipPushed =
     )
 
 (* Nested clips only restrict the current parent, which the push gives back to its caller: the
-   renderer holds the clip in force alone, and pop puts the parent back exactly. *)
+   renderer holds the clip in force alone, and pop puts the parent back exactly. Neither draws the
+   batch: a quad inside the clip joins it, one outside is dropped, and only one the clip's edge
+   cuts draws the batch and moves the scissor. *)
 fun render_clip_intersection(parent: RenderClipBox, child: RenderClip):<> RenderClipBox
 fun rend_clip_push(
     r: !Rend,

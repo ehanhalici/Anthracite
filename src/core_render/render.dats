@@ -23,6 +23,20 @@ staload "core_runtime/performance.sats"
    last slot is taken. *)
 typedef VertexCount = [n:nat | n < RENDER_BATCH_MAX_VERTICES] int(n)
 
+(* The edges a quad may reach without moving the scissor, in vertex coordinates. *)
+typedef QuadRoom = @{
+    left = float,
+    top = float,
+    right = float,
+    bottom = float
+}
+
+(* Whether the scissor cuts a quad of the batch: a cut batch is drawn under that scissor and no
+   other. *)
+datatype BatchHold =
+    | BatchLoose
+    | BatchCut
+
 datavtype Rend_ =
     REND of @{
         prog = uint,
@@ -45,6 +59,13 @@ datavtype Rend_ =
         batch = Buf,
         (* the clip in force; the whole viewport when none is pushed *)
         clip = RenderClipBox,
+        (* the clip the scissor is set to, the one the batch is drawn under; the whole viewport when
+           the scissor is off *)
+        scissor = RenderClipBox,
+        room = QuadRoom,
+        (* the clips the quads of a loose batch were queued under, besides the clip in force *)
+        reach = QuadRoom,
+        hold = BatchHold,
         nvert = VertexCount,
         mode = Shade,
         tex = uint,
@@ -60,5 +81,6 @@ assume Rend = Rend_
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "core_render/private/render/nested_clip.hats"
+#include "core_render/private/render/quad_room.hats"
 #include "core_render/private/render/u0.hats"
 #include "core_render/private/render/rend_quad_pixels.hats"

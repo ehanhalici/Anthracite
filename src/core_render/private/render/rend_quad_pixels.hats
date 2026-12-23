@@ -1,31 +1,38 @@
 implement rend_quad_pixels(r, tex, mode, x, y, w, h, u0d, v0d, u1d, v1d, c) = let
     val () = performance_note(PERF_GL_QUADS, 1)
-    val () = bind_mode(r, mode, tex)
     val x0 = anth_d2f(x)
     val y0 = anth_d2f(y)
     val x1 = anth_d2f(x + w)
     val y1 = anth_d2f(y + h)
-    val cr = gl_rf(c)
-    val cg = gl_gf(c)
-    val cb = gl_bf(c)
-    val ca = gl_af(c)
-    val solid = is_shade(mode, ShadeSolid)
-    val uu0 = (
-        if solid then
-            i2f(SOLID_VERTEX_U)
-        else
-            anth_d2f(u0d)
-    ): float
-    val vv0 = anth_d2f(v0d)
-    val uu1 = (
-        if solid then
-            i2f(SOLID_VERTEX_U)
-        else
-            anth_d2f(u1d)
-    ): float
-    val vv1 = anth_d2f(v1d)
-    val () = push_quad(r, x0, y0, x1, y1, cr, cg, cb, ca, cr, cg, cb, ca, uu0, vv0, uu1, vv1)
+    val show = quad_admit(r, x0, y0, x1, y1)
 in
+    if quad_hidden(show) then
+        ()
+    else let
+        val () = bind_mode(r, mode, tex)
+        val cr = gl_rf(c)
+        val cg = gl_gf(c)
+        val cb = gl_bf(c)
+        val ca = gl_af(c)
+        val solid = is_shade(mode, ShadeSolid)
+        val uu0 = (
+            if solid then
+                i2f(SOLID_VERTEX_U)
+            else
+                anth_d2f(u0d)
+        ): float
+        val vv0 = anth_d2f(v0d)
+        val uu1 = (
+            if solid then
+                i2f(SOLID_VERTEX_U)
+            else
+                anth_d2f(u1d)
+        ): float
+        val vv1 = anth_d2f(v1d)
+        val () = push_quad(r, x0, y0, x1, y1, cr, cg, cb, ca, cr, cg, cb, ca, uu0, vv0, uu1, vv1)
+    in
+        quad_queued(r, show)
+    end
 end
 
 implement rend_quad(r, tex, mode, x, y, w, h, u0d, v0d, u1d, v1d, c) =
@@ -127,6 +134,8 @@ fun blur_restore(r: !Rend): void =
     case+ r of
     | @REND(s) => let
             val () = s.nvert := 0
+            val () = s.reach := reach_none()
+            val () = s.hold := BatchLoose()
             val () = s.mode := ShadeNone
             val () = s.tex := u0()
             val () = glUseProgram(s.prog)
@@ -143,7 +152,8 @@ implement rend_blur_rect(r, x, y, w, h, radius) =
         ()
     else let
         val source = blur_source(r)
-        (* blur_draw draws the whole batch with the blur program: it holds the blur quad alone *)
+        (* blur_draw draws the whole batch with the blur program: it holds the blur quad alone, or
+           nothing when the quad is outside the clip *)
         val () = rend_flush(r)
         val vtop = ratio(n_i2d(source.h) - n_i2d(y), source.h)
         val vbottom = ratio(n_i2d(source.h) - (n_i2d(y) + n_i2d(h)), source.h)
@@ -166,36 +176,6 @@ implement rend_blur_rect(r, x, y, w, h, radius) =
     in
         blur_restore(r)
     end
-
-fun rect_push_quad(
-    r: !Rend,
-    x: DrawPlace,
-    y: DrawPlace,
-    w: WindowY,
-    h: WindowY,
-    pad: WindowH,
-    c_top: uint,
-    c_bot: uint
-): void =
-    push_quad(
-        r,
-        f_diff(x, pad),
-        f_diff(y, pad),
-        f_sum3(x, w, pad),
-        f_sum3(y, h, pad),
-        gl_rf(c_top),
-        gl_gf(c_top),
-        gl_bf(c_top),
-        gl_af(c_top),
-        gl_rf(c_bot),
-        gl_gf(c_bot),
-        gl_bf(c_bot),
-        gl_af(c_bot),
-        f_diff(0, pad),
-        f_diff(0, pad),
-        f_sum(w, pad),
-        f_sum(h, pad)
-    )
 
 fun rect_draw(
     r: !Rend,
@@ -223,18 +203,48 @@ fun rect_draw(
             fold@(r)
         end
 
+(* The rectangle is drawn by its own program, alone in the batch; the texture coordinates of its
+   corners are their distances from its own origin. *)
 implement rend_rrect_ex(r, x, y, w, h, rtl, rtr, rbr, rbl, c_top, c_bot, bth, bcol, softness) =
     if w <= 0 orelse h <= 0 then
         ()
     else let
         val () = performance_note(PERF_GL_QUADS, 1)
-        val () = rend_flush(r)
         val pad = if softness > 1 then softness else 0
-        val () = rect_push_quad(r, x, y, w, h, pad, c_top, c_bot)
-        val () = blur_upload(r)
-        val () = rect_draw(r, w, h, rtl, rtr, rbr, rbl, bth, bcol, softness)
+        val x0 = f_diff(x, pad)
+        val y0 = f_diff(y, pad)
+        val x1 = f_sum3(x, w, pad)
+        val y1 = f_sum3(y, h, pad)
     in
-        blur_restore(r)
+        if quad_hidden(quad_admit(r, x0, y0, x1, y1)) then
+            ()
+        else let
+            val () = rend_flush(r)
+            val near = f_diff(0, pad)
+            val () = push_quad(
+                r,
+                x0,
+                y0,
+                x1,
+                y1,
+                gl_rf(c_top),
+                gl_gf(c_top),
+                gl_bf(c_top),
+                gl_af(c_top),
+                gl_rf(c_bot),
+                gl_gf(c_bot),
+                gl_bf(c_bot),
+                gl_af(c_bot),
+                near,
+                near,
+                f_sum(w, pad),
+                f_sum(h, pad)
+            )
+            val () = blur_upload(r)
+            val () = rect_draw(r, w, h, rtl, rtr, rbr, rbl, bth, bcol, softness)
+        in
+            blur_restore(r)
+        end
     end
 
 implement rend_rrect(r, x, y, w, h, rad, c) =

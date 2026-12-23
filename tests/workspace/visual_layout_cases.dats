@@ -573,6 +573,61 @@ in
     (errors + test_miss(restored))
 end
 
+(* White under quads with fractional edges that cross a clip on every side; the red ones beside it
+   end or start less than half a pixel inside its edge, so they cover no pixel of it. *)
+fun clip_fraction_edges(r: !Rend): Nat = let
+    val () = rend_begin(r, 128, 128)
+    val (pf_clip | outer) = rend_clip_push(r, 16, 32, 64, 64)
+    val white = 0xFFFFFFFFu
+    val red = 0xFF0000FFu
+    val z = 0.0
+    val () = rend_quad_pixels(r, 0u, ShadeSolid, 10.25, 20.5, 80.5, 80.0, z, z, z, z, white)
+    val () = rend_quad_pixels(r, 0u, ShadeSolid, 79.6, 20.5, 30.0, 80.0, z, z, z, z, red)
+    val () = rend_quad_pixels(r, 0u, ShadeSolid, 2.0, 40.0, 14.4, 20.0, z, z, z, z, red)
+    val () = rend_quad_pixels(r, 0u, ShadeSolid, 20.0, 95.7, 20.0, 9.0, z, z, z, z, red)
+    val () = rend_clip_pop(pf_clip | r, outer)
+    val () = rend_rect(r, 0, 0, 8, 8, 0x00FF00FFu)
+    val () = rend_flush(r)
+    val pixels = bufn_make(65536)
+    val () = font_gl_read_raw(0, 0, 128, 128, GL_RGBA, GL_UNSIGNED_BYTE, bufn_ptr(pixels))
+    val errors = clip_pixels(16384, pixels, 0, 0)
+    val restored = ieq(bufn_get(pixels, 65024), 0) andalso ieq(bufn_get(pixels, 65025), 255)
+    val () = bufn_free(pixels)
+in
+    errors + test_miss(restored)
+end
+
+(* Quads inside their clips wait for one draw call, and one of a single colour on whole pixels does
+   too when a clip cuts it; a gradient a clip cuts is drawn under the scissor, so the quad after it
+   beside that clip takes a draw call of its own. *)
+fun clips_share_batch(r: !Rend): Nat = let
+    val white = 0xFFFFFFFFu
+    val () = performance_enable(1)
+    val () = rend_begin(r, 128, 128)
+    val () = performance_reset()
+    val (pf_first | outer) = rend_clip_push(r, 0, 0, 32, 32)
+    val () = rend_rect(r, 0, 0, 32, 32, white)
+    val () = rend_clip_pop(pf_first | r, outer)
+    val (pf_second | outer) = rend_clip_push(r, 40, 0, 32, 32)
+    val () = rend_rect(r, 44, 4, 8, 8, white)
+    val () = rend_rect(r, 0, 40, 8, 8, white)
+    val () = rend_rect(r, 44, 4, 80, 8, white)
+    val () = rend_clip_pop(pf_second | r, outer)
+    val () = rend_rect(r, 80, 80, 8, 8, white)
+    val () = rend_flush(r)
+    val shared = performance_value(PERF_GL_FLUSH_CALLS)
+    val (pf_cut | outer) = rend_clip_push(r, 40, 0, 32, 32)
+    val () = rend_rect_grad(r, 44, 4, 80, 8, white, 0x000000FFu)
+    val () = rend_clip_pop(pf_cut | r, outer)
+    val () = rend_rect(r, 80, 80, 8, 8, white)
+    val () = rend_flush(r)
+    val cut = performance_value(PERF_GL_FLUSH_CALLS)
+    val () = performance_enable(0)
+    val () = println!("event=clip_batches shared=", shared, " cut=", cut)
+in
+    test_miss(shared = 1ULL) + test_miss(cut = 3ULL)
+end
+
 fun refusal_is(report: WorkReport, reason: string, line: int): bool =
     case+ report of
     | ~ReportShapedRefused(why, at) => why = reason andalso ieq(at, line)
@@ -2337,6 +2392,8 @@ implement native_visual_layout_cases(f, r) = let
             + owned_row_plans(f, r)
             + strong_one_pass(f, r)
             + nested_clips(r)
+            + clip_fraction_edges(r)
+            + clips_share_batch(r)
             + painted_widths(f)
             + warm_layout(f, r)
             + hanging_indent(f, r)

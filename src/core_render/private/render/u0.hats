@@ -65,6 +65,10 @@ fun make_rend(
         rect_loc_params = gl_uloc(rect_prog, "u_params"),
         batch = buf_make(nbytes),
         clip = viewport_box(1, 1),
+        scissor = viewport_box(1, 1),
+        room = quad_room(viewport_box(1, 1)),
+        reach = reach_none(),
+        hold = BatchLoose(),
         nvert = 0,
         mode = ShadeNone,
         tex = u0(),
@@ -143,6 +147,8 @@ implement rend_flush(r) =
                     val () = glBindTexture(GL_TEXTURE_2D, s.tex)
                     val () = glDrawArrays(GL_TRIANGLES, 0, n)
                     val () = performance_mark_end(PERF_PHASE_REND_FLUSH, t0)
+                    val () = s.reach := reach_none()
+                    val () = s.hold := BatchLoose()
                 in
                     s.nvert := 0
                 end else
@@ -271,23 +277,18 @@ in
         end
 end
 
-(* The float of an integer sum or difference, taken in double: both operands are exact in a
-   double, so the result is the one of the int operation without its overflow. *)
-fun f_sum(a: RectTop, b: WindowY): float = anth_d2f(n_i2d(a) + n_i2d(b))
-
-fun f_sum3(a: DrawPlace, b: WindowY, c: WindowH): float = anth_d2f(n_i2d(a) + n_i2d(b) + n_i2d(c))
-
-fun f_diff(a: DrawPlace, b: WindowH): float = anth_d2f(n_i2d(a) - n_i2d(b))
-
-fun i2f(i: RectTop): float = anth_d2f(n_i2d(i))
-
 implement rend_begin(r, w, h) =
     case+ r of
     | @REND(s) => let
             val () = s.vw := w
             val () = s.vh := h
             val () = s.nvert := 0
-            val () = s.clip := viewport_box(w, h)
+            val whole = viewport_box(w, h)
+            val () = s.clip := whole
+            val () = s.scissor := whole
+            val () = s.room := quad_room(whole)
+            val () = s.reach := reach_none()
+            val () = s.hold := BatchLoose()
             val () = s.mode := ShadeNone
             val () = glViewport(0, 0, s.vw, s.vh)
             val () = glDisable(GL_SCISSOR_TEST)
@@ -331,18 +332,25 @@ fun push_quad(
 in
 end
 
-implement rend_rect_grad(r, x, y, w, h, c_top, c_bot) = let
-    val () = performance_note(PERF_GL_QUADS, 1)
+fun solid_quad(
+    r: !Rend,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    c_top: uint,
+    c_bot: uint
+): void = let
     val () = bind_mode(r, ShadeSolid, u0())
     val u = i2f(SOLID_VERTEX_U)
     val z = i2f(0)
 in
     push_quad(
         r,
-        i2f(x),
-        i2f(y),
-        f_sum(x, w),
-        f_sum(y, h),
+        x0,
+        y0,
+        x1,
+        y1,
         gl_rf(c_top),
         gl_gf(c_top),
         gl_bf(c_top),
@@ -356,6 +364,26 @@ in
         u,
         z
     )
+end
+
+implement rend_rect_grad(r, x, y, w, h, c_top, c_bot) = let
+    val () = performance_note(PERF_GL_QUADS, 1)
+    val whole = @{left = i2f(x), top = i2f(y), right = f_sum(x, w), bottom = f_sum(y, h)}: QuadRoom
+    val q = (
+        if c_top = c_bot then
+            quad_trim(r, whole)
+        else
+            whole
+    ): QuadRoom
+    val show = quad_admit(r, q.left, q.top, q.right, q.bottom)
+in
+    if quad_hidden(show) then
+        ()
+    else let
+        val () = solid_quad(r, q.left, q.top, q.right, q.bottom, c_top, c_bot)
+    in
+        quad_queued(r, show)
+    end
 end
 
 implement rend_rect(r, x, y, w, h, c) = rend_rect_grad(r, x, y, w, h, c, c)

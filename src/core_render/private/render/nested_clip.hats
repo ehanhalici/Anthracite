@@ -63,30 +63,8 @@ fn clip_is(a: RenderClipBox, b: RenderClipBox):<> bool =
     a.x = b.x andalso a.y = b.y andalso a.width = b.width andalso a.height = b.height
 
 (* The whole viewport needs no scissor. *)
-fn clip_in_force(width: PxPos, height: PxPos, clip: RenderClipBox):<1> void =
+fn scissor_set(width: PxPos, height: PxPos, clip: RenderClipBox):<1> void =
     if clip_is(clip, viewport_box(width, height)) then
         glDisable(GL_SCISSOR_TEST)
     else
         clip_apply(height, clip)
-
-implement rend_clip_push(r, x, y, width, height) = let
-    val () = rend_flush(r)
-    val+ @REND(s) = r
-    val parent = s.clip
-    val clip = render_clip_intersection(parent, @{x = x, y = y, width = width, height = height})
-    val () = s.clip := clip
-    val () = clip_in_force(s.vw, s.vh, clip)
-in
-    fold@(r);
-    (ClipOpened() | parent)
-end
-
-implement rend_clip_pop(pf | r, parent) = let
-    prval ClipOpened() = pf
-    val () = rend_flush(r)
-    val+ @REND(s) = r
-    val () = s.clip := parent
-    val () = clip_in_force(s.vw, s.vh, parent)
-in
-    fold@(r)
-end

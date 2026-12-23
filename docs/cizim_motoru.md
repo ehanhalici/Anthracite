@@ -24,8 +24,12 @@ flush gerektirebilir. Bir belgenin tek draw call ile çizildiği garanti edilmez
 `Rend` yalnız yürürlükteki clip'i tutar, yığın yoktur: `rend_clip_push` istenen dikdörtgeni
 ebeveynle kesiştirir (boş kesişim boş kalır), ebeveyni ve doğrusal `ClipOpen` iznini çağırana
 döndürür; `rend_clip_pop` ikisini geri ister. Kapatılmayan push ve başka push'un ebeveyniyle pop
-derlenmez (`clip_*_type_error`). Push/pop önce batch'i flush eder; köke dönünce scissor kapanır.
-`rend_begin` clip'i bütün pencereye alır.
+derlenmez (`clip_*_type_error`). `rend_begin` clip'i bütün pencereye alır.
+Push/pop batch'i çizmez ve scissor'a dokunmaz: clip'in içindeki quad batch'e girer, dışındaki
+atılır; yalnız clip kenarının kestiği quad scissor'ı taşır (`quad_room.hats`). Bekleyen quad'lardan
+biri yeni scissor'da kesilecekse batch önce çizilir. Bir clip değişikliği en çok bir çizim çağrısı
+eder, bekleyen quad yoksa hiç. Kenarları tam piksel olan tek renkli dikdörtgen clip'e burada
+kesilir (`quad_trim`): kapladığı piksel aynıdır, scissor istemez.
 Kırpmanın tek yolu bu arayüzdür. Düğüm/sekme
 kendi clip'ini büyüterek üst panel alanını boyayamaz (BUG-019 çözüldü).
 GL kaynakları sahibinin kapanışında bırakılır; `mem_live` GPU belleğini ölçmez.
