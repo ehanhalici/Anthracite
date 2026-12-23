@@ -249,6 +249,50 @@ in
         DirNotOpened(IngressIoFailed())
 end
 
+(* Linux ABI values, x86-64 (fcntl.h): O_DIRECTORY, O_NOFOLLOW and O_CLOEXEC. *)
+macdef OPEN_DIRECTORY = 65536
+macdef OPEN_NO_FOLLOW = 131072
+macdef OPEN_CLOSE_ON_EXEC = 524288
+macdef AT_REMOVEDIR = 512
+
+fn dir_descriptor(dir: ptr):<> [v:int] int(v) =
+    if dir > the_null_ptr then
+        int_word(os_dirfd(dir))
+    else
+        AT_FDCWD
+
+(* The listing of what openat answered; a descriptor without one is closed. *)
+fn dir_of_descriptor{v:int}(fd: int(v)):<!wrt> Ptr0 =
+    if fd < 0 then
+        the_null_ptr
+    else let
+        val d = os_fdopendir(fd)
+    in
+        if d > the_null_ptr then
+            d
+        else let
+            val () = fs_close(fd)
+        in
+            the_null_ptr
+        end
+    end
+
+implement open_dir_in(dir, name, d) = let
+    val () = note_metadata_call()
+    val flags = OPEN_DIRECTORY + OPEN_NO_FOLLOW + OPEN_CLOSE_ON_EXEC
+    val () = d := dir_of_descriptor(int_word(os_openat(dir_descriptor(dir), name, flags)))
+in
+    if d > the_null_ptr then
+        DirIsOpen()
+    else
+        DirNotOpened(IngressIoFailed())
+end
+
+implement unlink_in(dir, name) = zero_is_done(int_word(os_unlinkat(dir_descriptor(dir), name, 0)))
+
+implement remove_dir_in(dir, name) =
+    zero_is_done(int_word(os_unlinkat(dir_descriptor(dir), name, AT_REMOVEDIR)))
+
 implement dir_next_entry(d, name, n) = let
     (* written by the listing whenever it reports an entry, the only case it is read *)
     var isdir: int = 0

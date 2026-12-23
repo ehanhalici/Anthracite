@@ -17,6 +17,7 @@ TRACESYSGOOD, EXITKILL = 0x1, 0x100000
 Registers = ctypes.c_ulonglong * 27
 RAX, RSI, RDI, ORIG_RAX = 10, 13, 14, 15
 WORD = 1 << 64
+AT_FDCWD = -100
 # System call numbers (asm/unistd_64.h).
 NANOSLEEP, FLOCK, GETDENTS64, CLOCK_NANOSLEEP = 35, 73, 217, 230
 INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1, RENAMEAT2 = 254, 257, 294, 316
@@ -40,6 +41,15 @@ def path_argument(pid, address):
     with open(f"/proc/{pid}/mem", "rb", 0) as memory:
         memory.seek(address)
         return Path(os.fsdecode(memory.read(4096).split(b"\0")[0]))
+
+
+def path_at(pid, directory, address):
+    """The path openat is asked for: the name at address, in the open directory unless it is a path."""
+    name = path_argument(pid, address)
+    descriptor = ctypes.c_int(directory & 0xffffffff).value
+    if name.is_absolute() or descriptor == AT_FDCWD:
+        return name
+    return Path(os.readlink(f"/proc/{pid}/fd/{descriptor}")) / name
 
 
 def start(command, **options):

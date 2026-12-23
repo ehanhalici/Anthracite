@@ -48,7 +48,7 @@ def failing(pid, under, answered, refusal, listed, switch):
     def is_refused(regs, entering):
         nonlocal refused, failed
         if entering and regs[trace.ORIG_RAX] == trace.OPENAT:
-            path = trace.path_argument(pid, regs[trace.RSI])
+            path = trace.path_at(pid, regs[trace.RDI], regs[trace.RSI])
             refused = path.name == FAULTY and path.is_relative_to(under)
             if refused:
                 trace.skip_call(regs)

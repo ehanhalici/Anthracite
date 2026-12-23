@@ -10,6 +10,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+import trace  # tests/support/trace.py
+
 DONE = "event=remove_tree status=done"
 FAILED = "event=remove_tree status=failed reason=io_failed"
 
@@ -70,6 +73,44 @@ def linked_root_is_refused(exe, root):
     remove(exe, root, link, FAILED)
     assert link.is_symlink()
     assert (target / "alt" / "kalan.md").read_text() == "kalan"
+
+
+def swapped_for_a_link(exe, root):
+    """Another program puts a link in place of a directory right before the removal opens it, the root
+    too: what the link names stays."""
+    if not trace.is_supported():
+        print("event=remove_tree_contract case=swapped_for_a_link status=skipped reason=not_x86_64")
+        return
+    outside = root / "başkasının"
+    outside.mkdir()
+    (outside / "kalan.md").write_text("kalan")
+    for name in ("takaslı", "alt"):
+        tree, aside = root / "takaslı", root / "kenarda"
+        (tree / "alt").mkdir(parents=True)
+        (tree / "alt" / "a.md").write_text("a")
+        target = tree if name == tree.name else tree / name
+        swapped = False
+
+        def visit(regs, entering):
+            nonlocal swapped
+            if entering and not swapped and regs[trace.ORIG_RAX] == trace.OPENAT:
+                if trace.path_at(process.pid, regs[trace.RDI], regs[trace.RSI]) == target:
+                    target.rename(aside)
+                    target.symlink_to(outside, target_is_directory=True)
+                    swapped = True
+            return False
+
+        process = trace.start([exe, str(tree)], stdout=subprocess.PIPE, text=True)
+        assert trace.follow(process, visit) == 0
+        lines = process.stdout.read().splitlines()
+        process.stdout.close()
+        assert swapped, "the directory was not opened"
+        assert lines == [FAILED, "event=remove_tree buf_errors=0"], lines
+        assert (outside / "kalan.md").read_text() == "kalan"
+        assert target.is_symlink() and aside.is_dir()
+        target.unlink()
+        shutil.rmtree(aside)
+        shutil.rmtree(tree, ignore_errors=True)
 
 
 def what_stays_is_told(exe, root):
@@ -133,7 +174,7 @@ def main():
         return 77
     root = Path(tempfile.mkdtemp(prefix="anthracite-remove-tree-"))
     try:
-        for case in (nested_tree, links_are_not_followed, linked_root_is_refused,
+        for case in (nested_tree, links_are_not_followed, linked_root_is_refused, swapped_for_a_link,
                      what_stays_is_told, unreadable_directories, no_directory):
             case(sys.argv[1], root)
             print(f"event=remove_tree_contract case={case.__name__} status=ok")

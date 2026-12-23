@@ -125,6 +125,15 @@ fun fs_open_url(url: string):<!wrt> void = "mac#anth_open_url"
 fun fs_instance_lock(path: string, owner_pid: &int >> _):<!wrt> int = "mac#anth_instance_lock"
 fun fs_instance_unlock(fd: int):<!wrt> void = "mac#anth_instance_unlock"
 
+(* An entry of an open directory by its name: the directory's descriptor (AT_FDCWD: the path stands for
+   itself), the name and the flags. The system calls as they are. *)
+fun os_openat(dir: int, name: string, flags: int):<!wrt> int = "mac#openat"
+fun os_unlinkat(dir: int, name: string, flags: int):<!wrt> int = "mac#unlinkat"
+(* The listing of an open directory's descriptor, which it then owns; the_null_ptr when there is none,
+   and the descriptor is the caller's still. *)
+fun os_fdopendir(fd: int):<!wrt> Ptr0 = "mac#fdopendir"
+fun os_dirfd(d: ptr):<> int = "mac#dirfd"
+
 fun dir_open(path: string, absent: &int >> _):<!ntm,!ref,!wrt> Ptr0 = "ext#anth_counted_opendir"
 fun dir_open_uncounted(path: string, absent: &int >> _):<!wrt> Ptr0 = "mac#anth_opendir"
 fun dir_close(d: ptr):<!wrt> void = "mac#anth_dirclose"

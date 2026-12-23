@@ -83,6 +83,13 @@ datavtype DirOpening(addr) =
 
 fun open_dir(path: string, d: &ptr? >> ptr(l)):<1> #[l:agez] DirOpening(l)
 
+(* An entry of the open directory dir by its name; the_null_ptr for dir: name is a path of its own.
+   What dir was opened as stays the one meant, whatever its path names by now, and an entry that is a
+   symbolic link is itself meant, never what it names: it is not opened, and no directory. *)
+fun open_dir_in(dir: ptr, name: string, d: &ptr? >> ptr(l)):<1> #[l:agez] DirOpening(l)
+fun unlink_in(dir: ptr, name: string):<!wrt> Effected
+fun remove_dir_in(dir: ptr, name: string):<!wrt> Effected
+
 (* The next entry of an open directory: its kind, the end, or why the listing broke off (entries may
    then be missing: it is never read as the end). DirNextUnknown is an entry whose kind the file
    system does not report. Only a failure holds a cell, freed by the match, as EffectFailed's is; the

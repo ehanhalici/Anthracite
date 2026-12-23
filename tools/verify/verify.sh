@@ -23,8 +23,8 @@ tests() {
   local a b c d e
   python3 tools/lint/ats_purity.py --all; a=$?; python3 tools/lint/ats_modules.py; b=$?
   python3 tools/lint/c_arith.py --build-dir build; c=$?; cd build
-  DISPLAY=:5.0 ctest -LE perf --parallel 6 > "$R/ctest.log" 2>&1; d=$?; grep -E 'tests passed|\*\*\*' "$R/ctest.log"
-  DISPLAY=:5.0 ctest -L golden > "$R/golden.log" 2>&1; e=$?; grep -E 'tests passed|\*\*\*' "$R/golden.log"
+  DISPLAY=:5.0 ctest -LE perf --parallel 6 --output-on-failure > "$R/ctest.log" 2>&1; d=$?; grep -E 'tests passed|\*\*\*' "$R/ctest.log"
+  DISPLAY=:5.0 ctest -L golden --output-on-failure > "$R/golden.log" 2>&1; e=$?; grep -E 'tests passed|\*\*\*' "$R/golden.log"
   [ "$a$b$c$d$e" = 00000 ]
 }
 budgets() { local a; (cd build; DISPLAY=:5.0 ctest -R performance_budgets -V) > "$R/budgets.log" 2>&1; a=$?
