@@ -765,11 +765,12 @@ fun restep
         restep(d, lh, read, wc, line + 1, last, cur)
     end
 
-(* The y of the lines moved by an incremental relayout, or a stored value outside the bound of the
-   layout walk (one no layout stored): the layout is then built again. *)
-datavtype Reflowed =
-    | ReflowedTo of DocPx
-    | ReflowRejected of ()
+(* The y at which the lines moved by an incremental relayout end, or ~1 for a stored value outside
+   the bound of the layout walk (one no layout stored): the layout is then built again. A coordinate
+   only once its sign is tested, and no box, so a relayout costs no allocation. *)
+typedef Reflowed = [v:int | ~1 <= v; v <= DOC_PX_MAX] llint(v)
+
+fn reflow_rejected():<> llint(~1) = llint_of_int(~1)
 
 (* Lines [line, stop) remain, of the n lines of the document: each step stores one, the measure is
    the lines left. Every stored step is checked against the bound of its line before it moves the
@@ -791,7 +792,7 @@ fun reflow
     prval () = doc_bounds(d)
 in
     if line >= stop then
-        ReflowedTo(y)
+        y
     else let
         val step = doc_line_extent(d, line)
     in
@@ -806,7 +807,7 @@ in
                 end else let
                     val () = rejected_value("layout_line_step", "beyond_line_bound", step)
                 in
-                    ReflowRejected()
+                    reflow_rejected()
                 end
             else if step <= line_step_bound(1) then let
                 val () = doc_layout_store_line_px(d, line, y, step)
@@ -815,7 +816,7 @@ in
             end else let
                 val () = rejected_value("layout_line_step", "beyond_line_bound", step)
             in
-                ReflowRejected()
+                reflow_rejected()
             end
         end
     end
@@ -851,12 +852,12 @@ in
         else let
             val () = rejected_value("layout_line_y", "beyond_walk_bound", y)
         in
-            ReflowRejected()
+            reflow_rejected()
         end
     end else let
         val () = rejected_value("layout_line_start", "beyond_text", llint_of_int(b))
     in
-        ReflowRejected()
+        reflow_rejected()
     end
 end
 
@@ -904,6 +905,24 @@ fn restamp_all{n,t:nat}(
 ):<1> void =
     restamp(d, doc_node_count(d), lh, read, wc, 0, doc_line_start(d, line), doc_text_len(d), line)
 
+(* The lines were moved (to end at moved): the nodes reaching past the start of line `line` follow them. *)
+fn relayout_stamped{n,t:nat}(
+    d: !DocOf(n, t),
+    lh: PxSumNat,
+    read: Toggle,
+    wc: WrapCols,
+    line: DocLine,
+    moved: Reflowed
+):<1> Reflowed = let
+    val () =
+        if moved >= llint_of_int(0) then
+            restamp_all(d, lh, read, wc, line)
+        else
+            ()
+in
+    moved
+end
+
 (* Whether no line of [line, n) is folded away. *)
 fun lines_shown{nD1,tD1:nat}{n,l:nat | l <= n; n <= DOC_LINE_MAX} .<n-l>. (
     d: !DocOf(nD1, tD1),
@@ -946,7 +965,7 @@ fn relayout_settled{nD1,tD1:nat}{n,a,s:nat | a < s; s < n; n <= DOC_LINE_MAX}(
         else
             restamp_all(d, lh, read, wc, a)
 in
-    ReflowedTo(doc_layout_cache_extent(d))
+    doc_layout_cache_extent(d)
 end
 
 (* The last line of a dirty range cut to the lines of the document. *)
@@ -967,24 +986,16 @@ fn relayout_below{nD1,tD1:nat}{n,a:nat | a < n; n <= DOC_LINE_MAX}(
     last: DocLine
 ):<1> Reflowed = let
     val stop = arith_add(max(a, clamp_last(nlines, last)), 1)
+    val moved = reflow_at(d, nlines, a, stop)
 in
-    case+ reflow_at(d, nlines, a, stop) of
-    | ~ReflowRejected() => ReflowRejected()
-    | ~ReflowedTo(y) =>
-        if stop >= nlines then let
-            val () = restamp_all(d, lh, read, wc, a)
-        in
-            ReflowedTo(y)
-        end else if y = doc_line_top(d, stop) then
-            relayout_settled(d, lh, read, wc, nlines, a, stop)
-        else
-            case+ reflow_at(d, nlines, stop, nlines) of
-            | ~ReflowRejected() => ReflowRejected()
-            | ~ReflowedTo(height) => let
-                    val () = restamp_all(d, lh, read, wc, a)
-                in
-                    ReflowedTo(height)
-                end
+    if moved < llint_of_int(0) then
+        moved
+    else if stop >= nlines then
+        relayout_stamped(d, lh, read, wc, a, moved)
+    else if moved = doc_line_top(d, stop) then
+        relayout_settled(d, lh, read, wc, nlines, a, stop)
+    else
+        relayout_stamped(d, lh, read, wc, a, reflow_at(d, nlines, stop, nlines))
 end
 
 (* first is a line of the document (the caller rejects a dirty range outside it before
@@ -1088,6 +1099,27 @@ in
     laid_out("build", height, LayoutBuilt())
 end
 
+(* The end of a layout in place (source: what it was made by): the moved layout is kept, a rejected
+   one is built again. *)
+fn layout_moved{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
+    d: !DocOf(nD1, tD1),
+    lh: int(h),
+    read: Toggle,
+    colw: PxSumNat,
+    version: DocCounter,
+    key: LayoutKey,
+    wrap: WrapCols,
+    source: string,
+    moved: Reflowed
+):<1> LaidOut =
+    if moved >= llint_of_int(0) then let
+        val () = doc_visual_index(d)
+        val () = doc_layout_cache_keep(d, version, key, moved, read, wrap)
+    in
+        laid_out(source, moved, LayoutUpdated())
+    end else
+        update_fell_back(layout_rebuild(d, lh, read, colw, version, key, wrap))
+
 (* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
 fn layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
@@ -1108,15 +1140,17 @@ in
         val nlines = doc_nlines(d)
     in
         if first < nlines then
-            case+ doc_layout_update(d, lh, read, colw, nlines, first, last) of
-            | ~ReflowedTo(height) => let
-                    val () = doc_visual_index(d)
-                    val () = doc_layout_cache_keep(d, version, key, height, read, wrap)
-                in
-                    laid_out("update", height, LayoutUpdated())
-                end
-            | ~ReflowRejected() =>
-                update_fell_back(layout_rebuild(d, lh, read, colw, version, key, wrap))
+            layout_moved(
+                d,
+                lh,
+                read,
+                colw,
+                version,
+                key,
+                wrap,
+                "update",
+                doc_layout_update(d, lh, read, colw, nlines, first, last)
+            )
         else let
             (* A dirty range starting past the last line cannot be re-laid out in place. *)
             val () = println!(
@@ -1154,17 +1188,17 @@ end
    move, so it is the end of the line before it, and 0 when that one lies past the table too. *)
 fn height_before{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine):<1> Reflowed =
     if line = 0 then
-        ReflowedTo(llint_of_int(0))
+        llint_of_int(0)
     else let
         (* both read 0 for a line past the table *)
         val y = llint_add(doc_line_top(d, line - 1), doc_line_extent(d, line - 1))
     in
         if y <= docpx_max() then
-            ReflowedTo(y)
+            y
         else let
             val () = rejected_value("layout_line_y", "beyond_doc_px", y)
         in
-            ReflowRejected()
+            reflow_rejected()
         end
     end
 
@@ -1182,13 +1216,7 @@ in
     if from < nlines then
         relayout_below(d, lh, read, wc, nlines, from, last)
     else
-        case+ height_before(d, from) of
-        | ~ReflowRejected() => ReflowRejected()
-        | ~ReflowedTo(height) => let
-                val () = restamp_all(d, lh, read, wc, from)
-            in
-                ReflowedTo(height)
-            end
+        relayout_stamped(d, lh, read, wc, from, height_before(d, from))
 end
 
 (* Text edits since the cached layout changed lines [first, last] only (doc_layout_edited): those
@@ -1221,14 +1249,7 @@ fn layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
         end
     ): Reflowed
 in
-    case+ moved of
-    | ~ReflowedTo(height) => let
-            val () = doc_visual_index(d)
-            val () = doc_layout_cache_keep(d, version, key, height, read, wrap)
-        in
-            laid_out("edit", height, LayoutUpdated())
-        end
-    | ~ReflowRejected() => update_fell_back(layout_rebuild(d, lh, read, colw, version, key, wrap))
+    layout_moved(d, lh, read, colw, version, key, wrap, "edit", moved)
 end
 
 (* The edited path needs stamped node heights (visual rows) and a markdown node table; the
