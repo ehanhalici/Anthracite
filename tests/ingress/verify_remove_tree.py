@@ -60,6 +60,18 @@ def links_are_not_followed(exe, root):
     assert sorted(p.name for p in outside.iterdir()) == ["alt", "dosya.md"]
 
 
+def linked_root_is_refused(exe, root):
+    """A link given as the tree itself: neither the link nor what it names is touched."""
+    target = root / "bağın-hedefi"
+    (target / "alt").mkdir(parents=True)
+    (target / "alt" / "kalan.md").write_text("kalan")
+    link = root / "kök-bağı"
+    link.symlink_to(target, target_is_directory=True)
+    remove(exe, root, link, FAILED)
+    assert link.is_symlink()
+    assert (target / "alt" / "kalan.md").read_text() == "kalan"
+
+
 def what_stays_is_told(exe, root):
     """An entry that cannot be removed fails the removal, and the rest still goes."""
     outside = root / "hedef"
@@ -121,8 +133,8 @@ def main():
         return 77
     root = Path(tempfile.mkdtemp(prefix="anthracite-remove-tree-"))
     try:
-        for case in (nested_tree, links_are_not_followed, what_stays_is_told,
-                     unreadable_directories, no_directory):
+        for case in (nested_tree, links_are_not_followed, linked_root_is_refused,
+                     what_stays_is_told, unreadable_directories, no_directory):
             case(sys.argv[1], root)
             print(f"event=remove_tree_contract case={case.__name__} status=ok")
     finally:

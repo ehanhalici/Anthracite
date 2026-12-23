@@ -700,8 +700,7 @@ in
     end
 end
 
-fun remove_tree(root: !Buf): Effected = let
-    val path = need_path_of(root)
+fun remove_root(path: Buf): Effected = let
     var dp: ptr?
 in
     if handle_given(open_dir(buf_cstr(path), dp)) then
@@ -714,17 +713,26 @@ in
     end
 end
 
+(* A root that is a symbolic link is refused, untouched: opening it would list, and empty, the
+   directory it names. *)
+fun remove_tree(root: !Buf): Effected = let
+    val path = need_path_of(root)
+in
+    if path_is_link(buf_cstr(path)) then let
+        val () = buf_free(path)
+    in
+        EffectFailed(IngressIoFailed())
+    end else
+        remove_root(path)
+end
+
 (* ---- The copy of a directory, whole or not at all ---------------------------------- *)
 
 (* A copy that failed after it made its root at dst: the root is removed with everything below it,
    and the one line of the failure tells whether anything stays. A root that is a link by now is
-   another program's: it is not entered. *)
+   another program's: the removal refuses it. *)
 fun copy_undone(dst: !Buf, e: IngressError): Effected = let
-    val gone =
-        if path_is_link(buf_cstr(dst)) then
-            false
-        else
-            effect_took(remove_tree(dst))
+    val gone = effect_took(remove_tree(dst))
     val () = ingress_reject("copy_tree", e, if gone then "not_copied" else "partial_copy_left")
 in
     EffectFailed(e)
