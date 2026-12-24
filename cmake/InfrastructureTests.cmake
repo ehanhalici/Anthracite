@@ -594,4 +594,9 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME desktop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_desktop.py"
     "$<TARGET_FILE:desktop_contracts>")
   set_tests_properties(desktop_contracts PROPERTIES TIMEOUT 120)
+  anthracite_contract_test(stop_contracts tests/os/stop_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/stop_signal_posix_dats.c")
+  add_test(NAME stop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_stop.py"
+    "$<TARGET_FILE:stop_contracts>")
+  set_tests_properties(stop_contracts PROPERTIES TIMEOUT 120)
 endif()

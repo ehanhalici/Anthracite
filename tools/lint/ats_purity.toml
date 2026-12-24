@@ -77,7 +77,6 @@ files = [
   "src/os_posix/instance_lock.cats",
   "src/os_posix/base/process.cats",
   "src/os_linux/base/machine.cats",
-  "src/os_posix/stop_signal.cats",
   "src/win_x11/x11.cats",
   "src/surf_gl_x11/glx.cats",
   "src/gfx_gl/gl.cats",
@@ -96,7 +95,6 @@ files = [
 loop_free = [
   "src/airlock.cats",
   "src/mem.cats",
-  "src/os_posix/stop_signal.cats",
   "src/win_x11/x11.cats",
   "src/surf_gl_x11/glx.cats",
   "src/gfx_gl/gl.cats",
