@@ -22,6 +22,11 @@ value it must meet exactly that type in C: another type, another sign or a C typ
 not know is an error, never a note. Two declarations of one name with different C types are an
 error too.
 
+A C struct is declared by the fields ATS reads or writes: `typedef T = $extype_struct "struct stat" of
+{ st_size = Wide, ... }`. Each field must have the class and the sign C gives it and be no narrower
+(a wider one is C's own widening), a field that is a struct itself exactly that struct, and `&T` in a
+binding must meet a pointer to that very type (or a void pointer). An error, never a note.
+
 A project macro is turned into a `static inline` function with explicit C
 parameter and result types, which makes it checkable; only macros that cannot
 be a function (type-generic, lvalue use) belong in the allow-list.
@@ -72,6 +77,12 @@ COMMENT = re.compile(r"\(\*.*?\*\)", re.S)     # `(pf: Held | (*none*))`: no dyn
 EXTYPE_DECL = re.compile(r"\babst(?:@ype|0ype|type|flat)\s+([A-Za-z_]\w*)\s*=\s*\$extype\s*\"([^\"]*)\"")
 
 
+CLASHES: list = []   # structs declared twice, not alike
+STRUCTS: dict = {}   # `typedef T = $extype_struct "c type" of { field = type, ... }`: T -> (C type, fields, place)
+STRUCT_DECL = re.compile(r"\btypedef\s+([A-Za-z_]\w*)\s*=\s*\$extype_struct\s*\"([^\"]*)\"\s*of\s*\{([^{}]*)\}")
+FIELD = "anth_probe_field_"
+
+
 def unalias(text: str) -> str:
     t = text.strip()
     head = re.match(r"!?\s*([A-Za-z_]\w*)\s*$", t)
@@ -108,7 +119,7 @@ def ats_class(text: str) -> tuple:
     if t.startswith("&"):
         return ("pointer", 64, True)
     t = t.lstrip("!").strip()
-    t = re.sub(r"^\[[^\]]*\]\s*", "", t)          # existential [n:nat] int(n)
+    t = re.sub(r"^#?\[[^\]]*\]\s*", "", t)        # existential [n:nat] int(n), #[r:int] int(r)
     t = re.sub(r">>.*$", "", t).strip()
     head = re.match(r"[A-Za-z_][A-Za-z0-9_]*", t)
     if not head:
@@ -132,7 +143,7 @@ def c_class(qual: str) -> tuple:
         return ("float", 32, True)
     if t in ("double", "long double"):
         return ("float", 64, True)
-    t = t.replace("signed ", "").replace(" int", "") if t not in ("unsigned int",) else t
+    t = re.sub(r"\bsigned ", "", t).replace(" int", "") if t not in ("unsigned int",) else t
     t = {"unsigned": "unsigned int", "long int": "long", "unsigned long int": "unsigned long"}.get(t, t)
     width = INT_WIDTH.get(t)
     if width is None:
@@ -153,7 +164,7 @@ def without_proofs(text: str) -> str:
     return text
 
 
-def split_params(text: str) -> list[str]:
+def split_list(text: str) -> list[str]:
     out, depth, cur = [], 0, ""
     for ch in text:
         depth += ch in "([{"
@@ -165,7 +176,11 @@ def split_params(text: str) -> list[str]:
             cur += ch
     if cur.strip():
         out.append(cur)
-    return [p.split(":", 1)[1] if ":" in p else p for p in out]
+    return out
+
+
+def split_params(text: str) -> list[str]:
+    return [p.split(":", 1)[1] if ":" in p else p for p in split_list(text)]
 
 
 def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
@@ -179,6 +194,14 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
         for m in EXTYPE_DECL.finditer(src.raw):
             if src.code[m.start()] == "a":          # not inside a comment
                 EXTYPES.setdefault(m.group(1), set()).add(m.group(2))
+        for m in STRUCT_DECL.finditer(src.raw):
+            if src.code[m.start()] == "t":
+                fields = [f.split("=", 1) for f in split_list(COMMENT.sub("", m.group(3)))]
+                place = f"{src.path}:{src.position(m.start())[0]} {m.group(1)}"
+                new = (m.group(2), {n.strip(): t.strip() for n, t in fields}, place)
+                old = STRUCTS.setdefault(m.group(1), new)
+                if old[:2] != new[:2]:
+                    CLASHES.append(f"{place}: declared otherwise in {old[2].split(' ')[0]}")
     for src in sources:
         if not cfg.is_boundary(src.path):
             continue
@@ -208,6 +231,8 @@ def probe_source(files: dict, cfg: gate.Config) -> str:
         for block in re.findall(r"%\{[#^$]?\n?(.*?)%\}", text, re.S):
             lines.append(f"/* {path} */")
             lines.append(block)
+    for name, (own, fields, _) in sorted(STRUCTS.items()):
+        lines += [f"void {FIELD}{name}__{f}(__typeof__((({own} *)0)->{f}) v);" for f in fields]
     return "\n".join(lines) + "\n"
 
 
@@ -239,6 +264,38 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
     return funcs, names
 
 
+def plain(c: str) -> str:
+    """A C type without qualifiers and spare blanks."""
+    return re.sub(r"\s+", " ", re.sub(r"\b(?:const|volatile|restrict|__restrict)\b", "", c)).replace(" *", "*").strip()
+
+
+def compare_struct_reference(ats: str, c: str) -> str | None:
+    """Why `&T` of a declared struct does not meet the C pointer c, or None when it does."""
+    m = re.match(r"&\s*(\w+)", unalias(ats))
+    if not m or m.group(1) not in STRUCTS:
+        return None
+    own = plain(STRUCTS[m.group(1)][0]) + "*"
+    return None if plain(c) in (own, "void*") else f"'&{m.group(1)}' ($extype_struct \"{own[:-1]}\") vs C '{c}'"
+
+
+def compare_fields(funcs: dict) -> list:
+    """The fields of every declared struct against the types C gives them; one name is one struct."""
+    errors = list(CLASHES)
+    for name, (_, fields, place) in sorted(STRUCTS.items()):
+        for field, ats in fields.items():
+            ((c,), _, _) = funcs[f"{FIELD}{name}__{field}"]
+            if ats in STRUCTS:
+                fits = plain(c) == plain(STRUCTS[ats][0])
+            elif extype_of(ats) is not None:
+                fits = compare_extype(extype_of(ats), c) is None
+            else:
+                a, k = ats_class(ats), c_class(c)
+                fits = a[0] == k[0] and (a[0] == "pointer" or (a[2] == k[2] and a[1] >= k[1]))
+            if not fits:
+                errors.append(f"{place}: field {field} ATS '{ats}' vs C '{c}'")
+    return errors
+
+
 def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
     errors, notes = [], []
     where = f"{b['path']}:{b['line']} {b['ats']} -> {b['c']}"
@@ -256,6 +313,10 @@ def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
     pairs = list(zip(aparams, cparams)) + [(b["result"], cresult)]
     for index, (ats, c) in enumerate(pairs):
         role = "result" if index == len(pairs) - 1 else f"parameter {index + 1}"
+        reference = compare_struct_reference(ats, c)
+        if reference:
+            errors.append(f"{where}: {role} ATS {reference}")
+            continue
         ext = extype_of(ats)
         if ext is not None:
             reason = compare_extype(ext, c)
@@ -283,7 +344,7 @@ def main(argv: list[str]) -> int:
     funcs, macros = clang_view(probe_source(files, cfg), pathlib.Path(args.build_dir))
     allowed = {(e["file"], e["name"]): e["reason"] for e in
                tomllib.loads(gate.CONFIG.read_text()).get("c_macro_bindings", [])}
-    errors, notes, used = [], [], set()
+    errors, notes, used = compare_fields(funcs), [], set()
     for b in bindings:
         e, n = compare(b, funcs, macros)
         if any("macro binding" in line for line in n):
@@ -303,7 +364,7 @@ def main(argv: list[str]) -> int:
         for line in notes:
             print("note:", line)
     macro_count = sum(1 for n in notes if "macro binding" in n)
-    print(f"event=c_bindings status={'failed' if errors else 'ok'} bindings={len(bindings)} "
+    print(f"event=c_bindings status={'failed' if errors else 'ok'} bindings={len(bindings)} structs={len(STRUCTS)} "
           f"errors={len(errors)} macro_bindings={macro_count} allow_listed={len(used)} "
           f"notes={len(notes) - macro_count}", file=sys.stderr)
     return 1 if errors else 0

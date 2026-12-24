@@ -136,10 +136,14 @@ EFFECT_FACES = (
 # A drawing backend owns its graphics context, so it belongs to the effect region with the raw owners.
 EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/gfx_gpu", "src/gfx_gl")
 # Faces of the shell alone (M008): what they do shows outside the program (a log line on stderr,
-# a directory made for a self-test), or they ask the machine (its processors, for the worker pool).
+# a directory made for a self-test), or they are the runtime kernel's own: the machine's processors
+# and counters, memory straight from the system, threads.
 SHELL_FACES = (
     "src/os/diag.sats",
     "src/os/machine.sats",
+    "src/os/counters.sats",
+    "src/os/memory.sats",
+    "src/os/threads.sats",
     "src/os/selftest_fixture.sats",
 )
 # src/os/cstr.sats reads C strings already in memory, src/os/wake.sats and src/os/changes.sats are types,

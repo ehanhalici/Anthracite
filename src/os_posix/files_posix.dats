@@ -87,16 +87,47 @@ in
         EffectFailed(IngressIoFailed())
 end
 
+(* What is at a path, symbolic links followed. *)
+datatype FileFound(bool) =
+    | FileThere(true) of ()
+    | FileNone(false) of ()
+
+fn stat_of(path: string, st: &FileStat? >> opt(FileStat, b)):<!wrt> #[b:bool] FileFound(b) =
+    if os_stat(path, st) = 0 then
+        FileThere()
+    else
+        FileNone()
+
 implement path_exists(path) = let
     val () = note_metadata_call()
 in
-    fs_exists(path) = 1
+    int_word(os_access(path, F_OK)) = 0
+end
+
+fn names_directory(st: &FileStat):<> bool = g0uint_land(st.st_mode, S_IFMT) = S_IFDIR
+
+fn is_directory(path: string):<!wrt> bool = let
+    var st: FileStat?
+in
+    case+ stat_of(path, st) of
+    | FileThere() => let
+            prval () = opt_unsome(st)
+            val dir = names_directory(st)
+            prval () = topize(st)
+        in
+            dir
+        end
+    | FileNone() => let
+            prval () = opt_unnone(st)
+        in
+            false
+        end
 end
 
 implement path_is_dir(path) = let
     val () = note_metadata_call()
 in
-    fs_isdir(path) = 1
+    is_directory(path)
 end
 
 (* One byte of the target is enough: only whether there is a link to read is asked. *)
@@ -108,29 +139,82 @@ in
     got >= g0int2int_int_ssize(0)
 end
 
+(* The size as an int, or ~1 when it is none: a file above 2 GiB counts as not there. *)
+fn size_in(st: &FileStat):<> [r:int | r >= ~1] int(r) = let
+    val size = st.st_size
+in
+    if size < 0L then
+        ~1
+    else if size <= 2147483647L then
+        count_or_none(int_word(g0int2int_lint_int(size)))
+    else
+        ~1
+end
+
+fn size_at(path: string):<!wrt> [r:int | r >= ~1] int(r) = let
+    var st: FileStat?
+in
+    case+ stat_of(path, st) of
+    | FileThere() => let
+            prval () = opt_unsome(st)
+            val size = size_in(st)
+            prval () = topize(st)
+        in
+            size
+        end
+    | FileNone() => let
+            prval () = opt_unnone(st)
+        in
+            ~1
+        end
+end
+
 implement file_size(path) = let
     val () = note_metadata_call()
 in
-    count_or_none(int_word(fs_size(path)))
+    size_at(path)
 end
 
-implement path_stamp(path) = let
-    var seconds: lint = 0L
-    var nanos: int = 0
-    var length: lint = 0L
-    var device: ullint = 0ULL
-    var inode: ullint = 0ULL
-    val () = note_metadata_call()
-    val exists = fs_stat_stamp(path, seconds, nanos, length, device, inode)
-in
+(* The nanoseconds of a file time; what no int holds is outside a second as well (sub_second). *)
+fn nanoseconds_word(v: Wide):<> [r:int | r >= ~1] int(r) =
+    if v < 0LL then
+        ~1
+    else if v <= 2147483647LL then
+        int_of_llint(v)
+    else
+        2147483647
+
+(* Nothing at the path: every field is 0. *)
+fn no_stamp():<> PathStamp =
+    @{exists = false, seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
+
+fn stamp_in(st: &FileStat):<1> PathStamp =
     @{
-        exists = exists > 0,
-        seconds = seconds,
-        nanoseconds = sub_second(int_word(nanos)),
-        length = length,
-        device = device,
-        inode = inode
+        exists = true,
+        seconds = st.st_mtim.tv_sec,
+        nanoseconds = sub_second(nanoseconds_word(st.st_mtim.tv_nsec)),
+        length = st.st_size,
+        device = st.st_dev,
+        inode = st.st_ino
     }
+
+implement path_stamp(path) = let
+    var st: FileStat?
+    val () = note_metadata_call()
+in
+    case+ stat_of(path, st) of
+    | FileThere() => let
+            prval () = opt_unsome(st)
+            val stamp = stamp_in(st)
+            prval () = topize(st)
+        in
+            stamp
+        end
+    | FileNone() => let
+            prval () = opt_unnone(st)
+        in
+            no_stamp()
+        end
 end
 
 implement open_dir(path, d) = let

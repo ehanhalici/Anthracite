@@ -18,6 +18,8 @@ DECL = 'abst@ype Loc = $extype "int"\n'
 def bindings(ats: str) -> list:
     cb.ALIASES.clear()
     cb.EXTYPES.clear()
+    cb.STRUCTS.clear()
+    cb.CLASHES.clear()
     return cb.ats_bindings({PATH: ats}, cb.gate.Config.load(cb.gate.CONFIG))
 
 
@@ -99,6 +101,13 @@ class Extype(unittest.TestCase):
         self.rejected("parameter 1", text, ["int"], "void")
 
 
+class SortedResult(unittest.TestCase):
+    def test_a_result_that_names_a_static_of_a_parameter(self):
+        text = 'fun ask(p: string, s: &int? >> opt(int, r == 0)): #[r:int] int(r) = "mac#c_ask"\n'
+        self.assertEqual(verdict(text, ["const char *", "int *"], "int"), ([], []))
+        self.assertEqual(len(verdict(text, ["const char *", "int *"], "long")[0]), 1)
+
+
 @unittest.skipUnless(os.environ.get("PATSHOME"), "PATSHOME is not set")
 class ThroughClang(unittest.TestCase):
     """The same through the probe unit: the types come from clang, typedefs resolved."""
@@ -114,13 +123,43 @@ class ThroughClang(unittest.TestCase):
         with tempfile.TemporaryDirectory() as build:
             probe = cb.probe_source(files, cb.gate.Config.load(cb.gate.CONFIG))
             funcs, macros = cb.clang_view(probe, pathlib.Path(build))
-        return [e for b in found for e in cb.compare(b, funcs, macros)[0]]
+        return cb.compare_fields(funcs) + [e for b in found for e in cb.compare(b, funcs, macros)[0]]
 
     def test_accept_and_reject(self):
         self.assertEqual(self.errors('fun get(): Loc = "mac#c_get"\nfun put(l: Loc): void = "mac#c_put"\n'), [])
         errors = self.errors('fun put(l: Loc): void = "mac#c_put_u"\n')
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("parameter 1", errors[0])
+
+    STRUCT = ("%{#\ntypedef unsigned long id_t_; typedef struct { short a; short b; } pair_t;\n"
+              "struct sample { id_t_ id; int size; long at; pair_t pair; const char *name; };\n"
+              "static inline int c_ask(struct sample *restrict s) { return s->size; }\n"
+              "static inline void c_raw(void *s) { (void)s; }\n%}\n"
+              'typedef Pair = $extype_struct "pair_t" of { a = int, b = int }\n'
+              "typedef Long = [v:int | v >= 0] llint(v)\n")
+
+    def sample(self, fields: str, binding: str = 'fun ask(s: &Sample? >> _): int = "mac#c_ask"') -> list:
+        return self.errors(self.STRUCT + f'typedef Sample = $extype_struct "struct sample" of {{\n{fields}\n}}\n{binding}\n')
+
+    def test_struct_fields_meet_the_types_of_c(self):
+        self.assertEqual(self.sample("id = ulint, size = llint, at = Long, pair = Pair, name = ptr"), [])
+        self.assertEqual(self.sample("size = int", 'fun raw(s: &Sample): void = "mac#c_raw"'), [])
+
+    def test_a_field_of_another_type_is_an_error(self):
+        for field in ("id = lint", "at = int", "size = double", "pair = Sample", "pair = lint", "name = lint", "at = ptr"):
+            errors = self.sample(field)
+            self.assertEqual(len(errors), 1, (field, errors))
+            self.assertIn(field.split()[0], errors[0])
+
+    def test_one_name_is_one_struct(self):
+        again = 'typedef Sample = $extype_struct "struct sample" of { at = Long }\n'
+        self.assertEqual(len(self.sample("size = int", again)), 1)
+        self.assertEqual(self.sample("at = Long", again), [])
+
+    def test_a_reference_to_another_struct_is_an_error(self):
+        errors = self.sample("size = int", 'fun ask(s: &Pair): int = "mac#c_ask"')
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("&Pair", errors[0])
 
 
 if __name__ == "__main__":

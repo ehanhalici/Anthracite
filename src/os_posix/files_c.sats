@@ -8,17 +8,37 @@ fun fs_open_read(path: string):<!wrt> int = "mac#anth_open_read"
 fun fs_read(fd: int, buf: ptr, n: int):<!wrt> int = "mac#anth_read"
 fun fs_close(fd: int):<!wrt> void = "mac#anth_close"
 fun fs_atomic_write(path: string, buf: ptr, n: int):<!wrt> int = "mac#anth_atomic_write"
-fun fs_size(path: string):<!ref> int = "mac#anth_size"
-fun fs_stat_stamp(
+
+(* The fields of struct timespec and struct stat that are read (sys/stat.h): C widens each to the type
+   named here, whatever width the system gives it. Of a Wide nothing is claimed but that a long long
+   holds it. *)
+typedef Wide = [v:int | ~9223372036854775808 <= v; v <= 9223372036854775807] llint(v)
+
+typedef TimeSpec = $extype_struct "struct timespec" of {
+    tv_sec = lint,
+    tv_nsec = Wide
+}
+
+typedef FileStat = $extype_struct "struct stat" of {
+    st_mode = uint,
+    st_size = lint,
+    st_dev = ullint,
+    st_ino = ullint,
+    st_mtim = TimeSpec
+}
+
+(* The bits of st_mode that tell the kind of a file, and a directory's. *)
+macdef S_IFMT = $extval(uint, "S_IFMT")
+macdef S_IFDIR = $extval(uint, "S_IFDIR")
+(* access: whether there is anything at the path. *)
+macdef F_OK = $extval(int, "F_OK")
+
+(* What path names, with symbolic links followed: st is written when the answer is 0, and only then. *)
+fun os_stat(
     path: string,
-    seconds: &lint >> _,
-    nanoseconds: &int >> _,
-    length: &lint >> _,
-    device: &ullint >> _,
-    inode: &ullint >> _
-):<!wrt> int = "mac#anth_stat_stamp"
-fun fs_isdir(path: string):<!ref> int = "mac#anth_isdir"
-fun fs_exists(path: string):<!ref> int = "mac#anth_exists"
+    st: &FileStat? >> opt(FileStat, r == 0)
+):<!wrt> #[r:int] int(r) = "mac#stat"
+fun os_access(path: string, mode: int):<!ref> int = "mac#access"
 fun fs_mkdir(path: string):<!wrt> int = "mac#anth_mkdir"
 fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_temp_dir"
 fun fs_rename(a: string, b: string):<!wrt> int = "mac#rename"

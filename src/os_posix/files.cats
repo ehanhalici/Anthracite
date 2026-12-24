@@ -46,33 +46,6 @@ static inline int anth_atomic_write(const char *path, const void *buf, int len) 
   return 1;
 }
 
-static inline int anth_size(const char *p) {
-  struct stat st;
-  if (stat(p, &st) != 0) return -1;
-  if (st.st_size > 0x7fffffff) return -1;
-  return (int)st.st_size;
-}
-/* OS metadata only: the ATS caller owns comparison and cache policy. */
-static inline int anth_stat_stamp(const char *path, long *seconds, int *nanoseconds,
-                                 long *length, unsigned long long *device,
-                                 unsigned long long *inode) {
-  struct stat value;
-  if (stat(path, &value) != 0) return 0;
-  *seconds = (long)value.st_mtim.tv_sec;
-  *nanoseconds = (int)value.st_mtim.tv_nsec;
-  *length = (long)value.st_size;
-  *device = (unsigned long long)value.st_dev;
-  *inode = (unsigned long long)value.st_ino;
-  return 1;
-}
-static inline int anth_isdir(const char *p) {
-  struct stat st;
-  if (stat(p, &st) != 0) return 0;
-  return S_ISDIR(st.st_mode) ? 1 : 0;
-}
-static inline int anth_exists(const char *p) {
-  return access(p, F_OK) == 0 ? 1 : 0;
-}
 static inline int anth_mkdir(const char *p) { return mkdir(p, 0755); }
 
 /* Removes a directory tree created by anth_make_temp_dir; never follows symlinks. */
