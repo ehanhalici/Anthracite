@@ -202,6 +202,25 @@ def backend_of(rel):
     return next((b for b in BACKENDS if rel.startswith(b + "/")), None)
 
 
+# Written by cmake/Backend.cmake: the backend directories a build directory compiles, one a line.
+BUILT_LIST = "backend_dirs.txt"
+
+
+def built_backends(build):
+    """The backend directories (src/...) of a build, or None where a build does not say: then all count."""
+    listed = os.path.join(str(build), BUILT_LIST)
+    if not os.path.isfile(listed):
+        return None
+    with open(listed, encoding="utf-8") as f:
+        return {"src/" + line.strip() for line in f if line.strip()}
+
+
+def is_built(rel, built):
+    """A build with these backend directories compiles the file or directory."""
+    home = backend_of(rel.rstrip("/") + "/")
+    return built is None or home is None or home in built
+
+
 def door_open(importer, target):
     """importer may import target, a file of another directory's backend (BACKEND_DOORS)."""
     return any(importer == d or within(module_of(importer), d) for d in BACKEND_DOORS.get(target, ()))

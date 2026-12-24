@@ -39,6 +39,16 @@ class Calls(unittest.TestCase):
         self.assertEqual(rules(table={**TABLE, "posix": {"openat": "XSH", "poll": "XSH"}}), ["S002"])
         self.assertEqual(rules(table={**TABLE, "iso_c": {"fopen": "x", "puts": {"only": "debug builds"}}}), [])
 
+    def test_a_row_of_a_backend_that_is_not_built(self):
+        def stale(table, built):
+            return sorted(e.split()[2] for e in gate.check_calls(USED, table, built) if e.startswith("S002"))
+        gl, wayland = {"src/gfx_gl", "src/win_x11"}, {"src/gfx_gl", "src/win_wl"}
+        more = {**TABLE, "posix": {"openat": "XSH", "sendmsg": {"standard": "XSH", "only": ["src/win_wl"]}},
+                "library": {**TABLE["library"], "x11": {"names": r"X[A-Z]\w*", "where": ["src/win_x11", "src/surf_gl_x11"]}}}
+        self.assertEqual(stale(more, gl), ["x11"])
+        self.assertEqual(stale(more, wayland), ["sendmsg"])
+        self.assertEqual(stale(more, None), ["sendmsg", "x11"])     # a build that does not say judges all
+
     def test_posix_outside_the_backends(self):
         self.assertEqual(rules({"openat": {"src/data/d.dats"}}), ["S003"])
         self.assertEqual(rules({"openat": {"src/os/files.dats"}}), ["S003"])

@@ -9,7 +9,8 @@ seen alike and one nobody makes is not counted; what the compiler adds is read f
   S001  a name without a row: neither ISO C, POSIX.1-2008, a listed system call nor a library of
         the chosen backends
   S002  a row nobody uses any more (a table that says more than the program does); a name that only
-        another build uses carries that in its row (`only`)
+        another build uses carries that in its row (`only`: why, or the backend directories it is for),
+        and a row of a backend this build does not have (`where`) is that backend's build's to judge
   S003  a name ISO C does not have, used outside the directories that speak to the system
         (SYSTEM_DIRS): shared code compiles on every system
   S004  a name of one system or of one library, used outside the directories its row names
@@ -138,7 +139,15 @@ def allowed(src, where):
     return any(modules.within(modules.module_of(src), d) or src == d for d in where)
 
 
-def check_calls(used, table):
+def judged(row, built):
+    """Whether this build can tell that nobody uses the row."""
+    if not isinstance(row, dict):
+        return True
+    only = row.get("only", row.get("where"))
+    return only is None or isinstance(only, list) and any(modules.is_built(d, built) for d in only)
+
+
+def check_calls(used, table, built=None):
     errors, seen = [], set()
     for name, files in sorted(used.items()):
         kind, row = row_of(name, table)
@@ -153,8 +162,7 @@ def check_calls(used, table):
                 errors.append(f"S004 {src}: {name} belongs to {', '.join(row['where'])}")
     for kind in ("iso_c", "posix", "system", "library", "toolchain"):
         for name, row in table.get(kind, {}).items():
-            elsewhere = isinstance(row, dict) and "only" in row
-            if (kind, name) not in seen and not elsewhere:
+            if (kind, name) not in seen and judged(row, built):
                 errors.append(f"S002 {TABLE}: {name} is used by nobody")
     return errors
 
@@ -192,7 +200,7 @@ def main():
         for name, files in sorted(used.items()):
             print(f"{row_of(name, table)[0] or '-':9} {name}: {', '.join(sorted(files))}")
         return 0
-    errors = check_calls(used, table) + check_features(feature_texts(ROOT), table)
+    errors = check_calls(used, table, modules.built_backends(args.build_dir)) + check_features(feature_texts(ROOT), table)
     print(*errors, sep="\n", end="\n" if errors else "")
     print(f"os_calls names={len(used)} violations={len(errors)}")
     return 1 if errors else 0

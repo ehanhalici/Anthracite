@@ -119,6 +119,26 @@ def names_case():
     return 0
 
 
+def elsewhere_case():
+    """A unit of a backend the build does not have needs no C here, and its row stays; of one it has, it does."""
+    failed = 0
+    for built, want_rc, want_out in (("gfx_gl\n", 0, "elsewhere=1"), ("gfx_cpu\n", 1, "missing_generated_c")):
+        with tempfile.TemporaryDirectory() as root:
+            files = {"src/a/x.dats": "\n", "src/gfx_cpu/y.dats": "\n", "build/x_dats.c": generated(root),
+                     "build/backend_dirs.txt": built, "tools/lint/c_arith.toml": EXACT + '"src/gfx_cpu" = 1\n'}
+            for path, text in files.items():
+                full = os.path.join(root, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w") as f:
+                    f.write(text)
+            out = subprocess.run([sys.executable, TOOL, "--root", root, "--build-dir", os.path.join(root, "build")],
+                                 capture_output=True, text=True)
+        if out.returncode != want_rc or want_out not in out.stdout:
+            failed = 1
+            print(f"FAIL a build of {built.strip()}: rc={out.returncode} (want {want_rc}), output:\n{out.stdout}")
+    return failed
+
+
 def main():
     failed = 0
     for name, table, extra, want_rc, want_out in CASES:
@@ -137,9 +157,10 @@ def main():
     if missing_rc != 1 or "missing_generated_c" not in missing_out:
         failed += 1
         print(f"FAIL a unit without generated C fails: rc={missing_rc}\n{missing_out}")
+    failed += elsewhere_case()
     failed += compiled_case()
     failed += names_case()
-    print(f"event=c_arith_rules cases={len(CASES) + 3} failed={failed}")
+    print(f"event=c_arith_rules cases={len(CASES) + 4} failed={failed}")
     return 1 if failed else 0
 
 

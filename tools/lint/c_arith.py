@@ -18,6 +18,10 @@ always equals the tree and only shrinks (ATS035 guards it against HEAD). Code
 outside the repository (the prelude's template bodies) counts for the unit's
 own module.
 
+A build compiles the backends it was configured for (ats_modules.built_backends). A unit of another
+one is counted where its C is there, for a test; where it is not, that backend's own build counts it,
+and its module's row is not called too high here.
+
   c_arith.py --build-dir build          check (run after check-build)
   c_arith.py --build-dir build --freeze print the table of the current counts
   c_arith.py --build-dir build --unit src/a/b.dats   per-source counts of one unit
@@ -103,31 +107,38 @@ def module_key(origin: str, unit: str) -> str:
 
 
 def measure(root: pathlib.Path, build: pathlib.Path) -> tuple:
-    """({module: calls}, {unit: {origin: calls}}, [missing generated C])."""
+    """({module: calls}, {unit: {origin: calls}}, [missing generated C], {modules counted elsewhere})."""
     pattern = call_pattern(unproven_names())
+    built = modules.built_backends(build)
+    elsewhere: set = set()
     per_module: dict = {}
     per_unit: dict = {}
     missing = []
     for unit, cname in units(root):
         cpath = build / cname
         if not cpath.is_file():
-            missing.append(cname)
+            if modules.is_built(unit, built):
+                missing.append(cname)
+            else:
+                elsewhere.add(modules.module_of(unit))
             continue
         counts = unit_counts(cpath.read_text(errors="replace"), pattern, root, unit)
         per_unit[unit] = counts
         for origin, n in counts.items():
             key = module_key(origin, unit)
             per_module[key] = per_module.get(key, 0) + n
-    return per_module, per_unit, missing
+    return per_module, per_unit, missing, elsewhere
 
 
-def check(per_module: dict, frozen: dict) -> list:
+def check(per_module: dict, frozen: dict, elsewhere: set = frozenset()) -> list:
     errors = []
     for mod in sorted(set(per_module) | set(frozen)):
         n, limit = per_module.get(mod, 0), frozen.get(mod, 0)
         if n > limit:
             errors.append(f"{mod}: {n} unproven arithmetic calls > frozen {limit}: prove the new "
                           f"arithmetic (foundation/arith_strict.hats)")
+        elif n < limit and mod in elsewhere:
+            continue
         elif n < limit:
             errors.append(f"{mod}: {n} < frozen {limit}: {'delete' if n == 0 else 'lower'} [{TABLE}] \"{mod}\" in "
                           f"tools/lint/c_arith.toml")
@@ -150,15 +161,15 @@ def print_freeze(per_module: dict) -> int:
     return 0
 
 
-def run_check(root: pathlib.Path, per_module: dict, per_unit: dict) -> int:
+def run_check(root: pathlib.Path, per_module: dict, per_unit: dict, elsewhere: set) -> int:
     table = root / "tools" / "lint" / "c_arith.toml"
     frozen = tomllib.loads(table.read_text()).get(TABLE, {}) if table.is_file() else {}
-    errors = check(per_module, frozen)
+    errors = check(per_module, frozen, elsewhere)
     for e in errors:
         print(f"C-ARITH {e}")
     status = "failed" if errors else "ok"
     print(f"event=c_arith status={status} units={len(per_unit)} calls={sum(per_module.values())} "
-          f"modules={len(per_module)}")
+          f"modules={len(per_module)}{f' elsewhere={len(elsewhere)}' if elsewhere else ''}")
     return 1 if errors else 0
 
 
@@ -170,7 +181,7 @@ def main() -> int:
     ap.add_argument("--unit")
     args = ap.parse_args()
     root = pathlib.Path(args.root)
-    per_module, per_unit, missing = measure(root, pathlib.Path(args.build_dir))
+    per_module, per_unit, missing, elsewhere = measure(root, pathlib.Path(args.build_dir))
     if missing:
         print(f"event=c_arith status=failed reason=missing_generated_c count={len(missing)} "
               f"first={missing[0]} (build check-build first)")
@@ -179,7 +190,7 @@ def main() -> int:
         return print_unit(per_unit, args.unit)
     if args.freeze:
         return print_freeze(per_module)
-    return run_check(root, per_module, per_unit)
+    return run_check(root, per_module, per_unit, elsewhere)
 
 
 if __name__ == "__main__":

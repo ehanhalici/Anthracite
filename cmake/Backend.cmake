@@ -44,6 +44,10 @@ foreach(directory IN LISTS ANTHRACITE_BACKEND_DIRS)
   endif()
 endforeach()
 
+# For the gates that read a build directory (tools/lint/ats_modules.py built_backends).
+list(JOIN ANTHRACITE_BACKEND_DIRS "\n" listed)
+file(WRITE "${CMAKE_BINARY_DIR}/backend_dirs.txt" "${listed}\n")
+
 # Removes from the list named by VARIABLE the files of the backend directories that were not chosen.
 function(anthracite_chosen_sources VARIABLE)
   file(GLOB directories LIST_DIRECTORIES true RELATIVE "${CMAKE_SOURCE_DIR}/src"
