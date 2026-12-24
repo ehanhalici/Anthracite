@@ -608,3 +608,11 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "$<TARGET_FILE:stop_contracts>")
   set_tests_properties(stop_contracts PROPERTIES TIMEOUT 120)
 endif()
+# The drawing backend's shader programs: what the driver refuses is logged and not drawn with.
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(gl_program_contracts tests/gfx/gl_program_contracts.dats)
+  target_link_libraries(gl_program_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME gl_program_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_gl_program.py"
+    "$<TARGET_FILE:gl_program_contracts>")
+  set_tests_properties(gl_program_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()

@@ -18,66 +18,62 @@ staload "gfx/draw_types.sats"
 staload "gfx_gpu/gpu_dev.sats"
 staload "gfx_gl/gpu_state.sats"
 staload "gfx_gl/gl.sats"
+staload "gfx_gl/shader_sources.sats"
+staload "gfx_gl/gl_program.sats"
 staload "gfx_gl/gl_device.sats"
 
-(* The object name of none. *)
-fn no_object():<> uint = u_zero()
+implement gpu_tex_none() = NO_TEXTURE
 
-implement gpu_tex_none() = no_object()
-
-implement gpu_tex_same(a, b) = a = b
+implement gpu_tex_same(a, b) = gl_texture_same(a, b)
 
 fn f_of{n:int}(n: int(n)):<> float = anth_d2f(n_i2d(n))
 
-fn gl_batch_bind(vao: uint, vbo: uint, nbytes: Sz): void = let
+(* A vertex attribute of components floats, off bytes into a vertex. *)
+fn attribute{o:nat}(i: uint, components: Sz, off: int(o)):<!wrt> void =
+    glVertexAttribPointer(
+        i,
+        components,
+        GL_FLOAT,
+        GL_FALSE,
+        RENDER_VERTEX_BYTES,
+        gl_buffer_offset(off)
+    )
+
+fn gl_batch_bind(vao: GlVertexArray, vbo: GlBuffer, nbytes: Sz): void = let
     val () = glBindVertexArray(vao)
     val () = glBindBuffer(GL_ARRAY_BUFFER, vbo)
     val () = glBufferData(GL_ARRAY_BUFFER, anth_i2lint(nbytes), the_null_ptr, GL_DYNAMIC_DRAW)
     val () = glEnableVertexAttribArray(u_of(RENDER_POSITION_ATTRIBUTE))
     val () = glEnableVertexAttribArray(u_of(RENDER_COLOR_ATTRIBUTE))
     val () = glEnableVertexAttribArray(u_of(RENDER_TEXTURE_ATTRIBUTE))
-    val () = gl_attrib(
+    val () = attribute(
         u_of(RENDER_POSITION_ATTRIBUTE),
         RENDER_POSITION_COMPONENTS,
-        RENDER_VERTEX_BYTES,
         RENDER_POSITION_OFFSET_BYTES
     )
-    val () = gl_attrib(
-        u_of(RENDER_COLOR_ATTRIBUTE),
-        RENDER_COLOR_COMPONENTS,
-        RENDER_VERTEX_BYTES,
-        RENDER_COLOR_OFFSET_BYTES
-    )
-    val () = gl_attrib(
+    val () =
+        attribute(u_of(RENDER_COLOR_ATTRIBUTE), RENDER_COLOR_COMPONENTS, RENDER_COLOR_OFFSET_BYTES)
+    val () = attribute(
         u_of(RENDER_TEXTURE_ATTRIBUTE),
         RENDER_TEXTURE_COMPONENTS,
-        RENDER_VERTEX_BYTES,
         RENDER_TEXTURE_OFFSET_BYTES
     )
 in
 end
 
-fn gl_init_state(prog: uint): void = let
+fn gl_init_state(prog: GlProgram): void = let
     val () = glEnable(GL_BLEND)
     val () = glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     val () = glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
     val () = glUseProgram(prog)
-    val () = glUniform1i(gl_uloc(prog, "u_tex"), 0)
+    val () = glUniform1i(glGetUniformLocation(prog, "u_tex"), 0)
 in
 end
 
-(* Whether the program linked; what kept it from linking is logged (gl.cats). *)
-fn linked(prog: uint): bool = let
-    var status: int = 0
-    val () = glGetProgramiv(prog, GL_LINK_STATUS, status)
-in
-    status <> 0
-end
-
-(* The device over its three linked programs. *)
-fn device_over(prog: uint, blur_prog: uint, rect_prog: uint): GpuDev = let
-    var vao: uint = no_object()
-    var vbo: uint = no_object()
+(* The device over its three programs. *)
+fn device_over(prog: GlProgram, blur_prog: GlProgram, rect_prog: GlProgram): GpuDev = let
+    var vao: GlVertexArray = NO_VERTEX_ARRAY
+    var vbo: GlBuffer = NO_BUFFER
     val () = glGenVertexArrays(1, vao)
     val () = glGenBuffers(1, vbo)
     val () = gl_batch_bind(vao, vbo, BATCH_MAX_VERTICES * RENDER_VERTEX_BYTES)
@@ -87,39 +83,71 @@ in
         prog = prog,
         blur_prog = blur_prog,
         rect_prog = rect_prog,
-        blur_tex = no_object(),
+        blur_tex = NO_TEXTURE,
         vao = vao,
         vbo = vbo,
-        loc_view = gl_uloc(prog, "u_view"),
-        loc_mode = gl_uloc(prog, "u_mode"),
-        loc_tex = gl_uloc(prog, "u_tex"),
-        blur_loc_view = gl_uloc(blur_prog, "u_view"),
-        blur_loc_tex = gl_uloc(blur_prog, "u_tex"),
-        blur_loc_pixel = gl_uloc(blur_prog, "u_pixel"),
-        rect_loc_view = gl_uloc(rect_prog, "u_view"),
-        rect_loc_size = gl_uloc(rect_prog, "u_size"),
-        rect_loc_radii = gl_uloc(rect_prog, "u_radii"),
-        rect_loc_border = gl_uloc(rect_prog, "u_border_col"),
-        rect_loc_params = gl_uloc(rect_prog, "u_params"),
+        loc_view = glGetUniformLocation(prog, "u_view"),
+        loc_mode = glGetUniformLocation(prog, "u_mode"),
+        loc_tex = glGetUniformLocation(prog, "u_tex"),
+        blur_loc_view = glGetUniformLocation(blur_prog, "u_view"),
+        blur_loc_tex = glGetUniformLocation(blur_prog, "u_tex"),
+        blur_loc_pixel = glGetUniformLocation(blur_prog, "u_pixel"),
+        rect_loc_view = glGetUniformLocation(rect_prog, "u_view"),
+        rect_loc_size = glGetUniformLocation(rect_prog, "u_size"),
+        rect_loc_radii = glGetUniformLocation(rect_prog, "u_radii"),
+        rect_loc_border = glGetUniformLocation(rect_prog, "u_border_col"),
+        rect_loc_params = glGetUniformLocation(rect_prog, "u_params"),
         blur_w = 0,
         blur_h = 0
     })
 end
 
+(* All three programs, or none is kept. *)
+fn device_of(quad: ProgramBuilt, blur: ProgramBuilt, round: ProgramBuilt): GlOpening =
+    case+ quad of
+    | ~ProgramRefused() => let
+            val () = program_drop(blur)
+            val () = program_drop(round)
+        in
+            GlRefused()
+        end
+    | ~ProgramReady(quad) => (
+            case+ blur of
+            | ~ProgramRefused() => let
+                    val () = glDeleteProgram(quad)
+                    val () = program_drop(round)
+                in
+                    GlRefused()
+                end
+            | ~ProgramReady(blur) => (
+                    case+ round of
+                    | ~ProgramRefused() => let
+                            val () = glDeleteProgram(quad)
+                            val () = glDeleteProgram(blur)
+                        in
+                            GlRefused()
+                        end
+                    | ~ProgramReady(round) => GlReady(device_over(quad, blur, round))
+                )
+        )
+
+(* Each program is built whatever became of the others, so the log names every one that failed. *)
 implement gl_device_open() = let
-    val prog = gl_program()
-    val blur_prog = gl_blur_program()
-    val rect_prog = gl_rect_program()
+    val quad = program_build(VERTEX_SOURCE, QUAD_SOURCE)
+    val blur = program_build(VERTEX_SOURCE, BLUR_SOURCE)
+    val round = program_build(VERTEX_SOURCE, ROUND_SOURCE)
 in
-    if linked(prog) andalso linked(blur_prog) andalso linked(rect_prog) then
-        GlReady(device_over(prog, blur_prog, rect_prog))
-    else let
-        val () = glDeleteProgram(prog)
-        val () = glDeleteProgram(blur_prog)
-        val () = glDeleteProgram(rect_prog)
-    in
-        GlRefused()
-    end
+    device_of(quad, blur, round)
+end
+
+(* None is no texture to delete. *)
+fn texture_delete(tex: GpuTex):<!wrt> void = let
+    var t: GpuTex = tex
+in
+    if gl_texture_same(tex, NO_TEXTURE) then
+        ()
+    else
+        glDeleteTextures(1, t)
 end
 
 implement gpu_close(d) = let
@@ -127,14 +155,9 @@ implement gpu_close(d) = let
     val () = glDeleteProgram(s.prog)
     val () = glDeleteProgram(s.blur_prog)
     val () = glDeleteProgram(s.rect_prog)
-    var blur_tex: uint = s.blur_tex
-    val () =
-        if blur_tex <> no_object() then
-            glDeleteTextures(1, blur_tex)
-        else
-            ()
-    var vao: uint = s.vao
-    var vbo: uint = s.vbo
+    val () = texture_delete(s.blur_tex)
+    var vao: GlVertexArray = s.vao
+    var vbo: GlBuffer = s.vbo
     val () = glDeleteVertexArrays(1, vao)
 in
     glDeleteBuffers(1, vbo)
@@ -245,8 +268,8 @@ end
 (* The texture of the captured frame is there and as large as the frame. *)
 fn capture_prepare(d: !GpuDev, w: PxPos, h: PxPos): void = let
     val+ @GPU_GL(s) = d
-    var tex: uint = s.blur_tex
-    val fresh = tex = no_object()
+    var tex: GpuTex = s.blur_tex
+    val fresh = gl_texture_same(tex, NO_TEXTURE)
     val resized = s.blur_w <> w orelse s.blur_h <> h
     val () = if fresh then glGenTextures(1, tex) else ()
     val () = glBindTexture(GL_TEXTURE_2D, tex)
@@ -305,7 +328,7 @@ in
 end
 
 implement gpu_tex_r8(d, w, h) = let
-    var tex: uint = no_object()
+    var tex: GpuTex = NO_TEXTURE
     val () = glGenTextures(1, tex)
     val () = glBindTexture(GL_TEXTURE_2D, tex)
     val () = glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, the_null_ptr)
@@ -335,7 +358,7 @@ in
 end
 
 implement gpu_tex_rgba(pf | d, w, h, pixels) = let
-    var tex: uint = no_object()
+    var tex: GpuTex = NO_TEXTURE
     val () = glGenTextures(1, tex)
     val () = glBindTexture(GL_TEXTURE_2D, tex)
     val () = glTexImage2D(
@@ -354,11 +377,4 @@ in
     tex
 end
 
-implement gpu_tex_free(d, tex) = let
-    var t: uint = tex
-in
-    if tex <> no_object() then
-        glDeleteTextures(1, t)
-    else
-        ()
-end
+implement gpu_tex_free(d, tex) = texture_delete(tex)

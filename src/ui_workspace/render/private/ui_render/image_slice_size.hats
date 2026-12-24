@@ -222,8 +222,8 @@ fn bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
 ):<1> void = let
     var iw: ImagePx = 0
     var ih: ImagePx = 0
-    val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *)
-        seen_uint(ensure_tex(c, shown, r, iw, ih))
+    (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *)
+    val _ = ensure_tex(c, shown, r, iw, ih)
 in
     (* an image not read yet (a negative size) keeps the height it had *)
     if iw < 0 then
