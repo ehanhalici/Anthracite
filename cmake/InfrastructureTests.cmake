@@ -581,4 +581,8 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME linux_files_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_linux_files.py"
     "$<TARGET_FILE:linux_files_contracts>")
   set_tests_properties(linux_files_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+  anthracite_contract_test(log_contracts tests/os/log_contracts.dats)
+  add_test(NAME log_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_log.py"
+    "$<TARGET_FILE:log_contracts>")
+  set_tests_properties(log_contracts PROPERTIES TIMEOUT 120)
 endif()

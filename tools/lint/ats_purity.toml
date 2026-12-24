@@ -77,7 +77,6 @@ files = [
   "src/os_posix/desktop.cats",
   "src/os_posix/instance_lock.cats",
   "src/os_posix/base/process.cats",
-  "src/os_posix/base/log.cats",
   "src/os_linux/base/process.cats",
   "src/os_linux/base/machine.cats",
   "src/os_posix/stop_signal.cats",
