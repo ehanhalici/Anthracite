@@ -305,7 +305,6 @@ typedef ClientEvent = @{
 
 vtypedef Events = [l:addr] arrayptr(ClientEvent, l, EVENTS)
 
-(* Why the connection is of no use any more. *)
 (* What a frame that could not be shown waits for. *)
 datatype FrameWait =
     | WaitsNot
@@ -314,6 +313,7 @@ datatype FrameWait =
     (* the compositor gives something back: a buffer it has read, or the number of an object *)
     | WaitsForReturn
 
+(* Why the connection is of no use any more. *)
 datatype LostReason =
     | LostNot
     (* the compositor closed it *)
@@ -472,7 +472,7 @@ fun event_take(r: &Client >> _, text: !BufN(KEY_TEXT_BYTES)):<!wrt> ClientEvent
 fun client_repeat(r: &Client >> _, now: Instant):<!wrt> void
 (* The bytes of a paste are there, or it is known that there are none. *)
 fun client_paste_came(r: &Client >> _):<!wrt> void
-(* When a held key types next, below 0 when none does. *)
+(* When a held key types next, 0 when none does. *)
 fun repeat_due(r: &Client):<> Deadline
 (* The map that came, or none: the common one is used then. *)
 fun client_keymap(r: &Client >> _, map: Keymap):<1> void

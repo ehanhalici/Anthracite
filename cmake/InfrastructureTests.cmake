@@ -729,3 +729,48 @@ if("surf_cpu_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "$<TARGET_FILE:cpu_window_contracts>")
   set_tests_properties(cpu_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
+
+# The Wayland window in a program with another backend: its units are compiled for these tests, over a surface of
+# their own (tests/win_wl/surface stands before src, so that surf_gl_wl/surf_state.sats is the one there). The rest
+# of the program comes from a library: an object of it is linked only for a name that nothing here has, and the
+# plat_ names are here. Units that no program has lie where every unit's C is, as those of the processor's drawing.
+set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+if("win_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}/win_wl")
+endif()
+set(WAYLAND_C_SOURCES "")
+file(GLOB WAYLAND_UNITS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/win_wl/*.dats")
+foreach(unit IN LISTS WAYLAND_UNITS ITEMS "${CMAKE_SOURCE_DIR}/tests/win_wl/wl_test_surface.dats")
+  get_filename_component(base "${unit}" NAME_WE)
+  anthracite_ats_compile("${WAYLAND_UNITS_DIR}/${base}_dats.c" "${unit}"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    "${CMAKE_SOURCE_DIR}/tests/win_wl/surface"
+    DEFINES ANTHRACITE_WIN_WL ${ANTHRACITE_ATS_DEFINES} OPTIONS --debug --debug2)
+  list(APPEND WAYLAND_C_SOURCES "${WAYLAND_UNITS_DIR}/${base}_dats.c")
+endforeach()
+add_library(wayland_window OBJECT EXCLUDE_FROM_ALL ${WAYLAND_C_SOURCES})
+target_include_directories(wayland_window PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_compile_definitions(wayland_window PRIVATE ATS_MEMALLOC_LIBC)
+add_dependencies(wayland_window ats_generated)
+add_library(host_program STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:anthracite_host>
+  $<TARGET_OBJECTS:native_text_engine>)
+set_target_properties(host_program PROPERTIES LINKER_LANGUAGE C)
+foreach(name wl_client_contracts wl_window_contracts)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/win_wl/${name}.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    "${CMAKE_SOURCE_DIR}/tests/win_wl/surface" DEFINES ANTHRACITE_WIN_WL)
+  add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c")
+  target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+  target_link_libraries(${name} PRIVATE wayland_window host_program anthracite_platform m)
+  target_link_options(${name} PRIVATE -fuse-ld=lld)
+endforeach()
+add_test(NAME wayland_protocol COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/check_protocol.py")
+add_test(NAME wl_client_contracts COMMAND wl_client_contracts)
+add_test(NAME wayland_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_wayland_window.py"
+  "$<TARGET_FILE:wl_window_contracts>")
+set_tests_properties(wayland_protocol wl_client_contracts PROPERTIES TIMEOUT 60)
+set_tests_properties(wayland_window PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+find_program(ANTHRACITE_WESTON weston DOC "A Wayland compositor for the test of the window in a real one")
+add_test(NAME wayland_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_weston.py"
+  "$<TARGET_FILE:wl_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
+set_tests_properties(wayland_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)

@@ -187,7 +187,6 @@ typedef AnyInterface = [k:int] Interface(k)
 #define LEN_wl_registry_global_remove 3
 #define AT_wl_registry_global_remove_name 2
 #define EV_wl_callback_done 0
-#define LEN_wl_callback_done 3
 #define EV_wl_buffer_release 0
 #define EV_wl_surface_enter 0
 #define LEN_wl_surface_enter 3
@@ -207,7 +206,6 @@ typedef AnyInterface = [k:int] Interface(k)
 #define AT_wl_pointer_enter_surface_x 4
 #define AT_wl_pointer_enter_surface_y 5
 #define EV_wl_pointer_leave 1
-#define LEN_wl_pointer_leave 4
 #define EV_wl_pointer_motion 2
 #define LEN_wl_pointer_motion 5
 #define AT_wl_pointer_motion_surface_x 3
@@ -238,7 +236,6 @@ typedef AnyInterface = [k:int] Interface(k)
 #define LEN_wl_keyboard_enter 5
 #define AT_wl_keyboard_enter_serial 2
 #define EV_wl_keyboard_leave 2
-#define LEN_wl_keyboard_leave 4
 #define EV_wl_keyboard_key 3
 #define LEN_wl_keyboard_key 6
 #define AT_wl_keyboard_key_serial 2
