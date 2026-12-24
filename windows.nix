@@ -36,5 +36,9 @@ pkgs.mkShellNoCC {
     export PATSHOME=$(ls -d ${pkgs.ats2}/lib/ats2-postiats-* 2>/dev/null | head -n 1)
     export PATSHOMERELOC=$PATSHOME
     export ANTHRACITE_DXVK="$(sed -n 's/^ *dxvk64_dir=//p' ${pkgs.dxvk}/bin/setup_dxvk.sh)"
+    # Kullanıcının ~/.wine'ına hiçbir zaman dokunulmaz: her kabuk kendi Windows'unu açar ve onunla birlikte gider. Wine
+    # masaüstünün menüsüne ve dosya türlerine de bir şey yazmaz, iletileri programınkilere karışmaz.
+    export WINEPREFIX="$(mktemp -d)/wine" WINEDEBUG="''${WINEDEBUG:--all}"
+    export WINEDLLOVERRIDES="mscoree,mshtml=;winemenubuilder.exe=d"
   '';
 }

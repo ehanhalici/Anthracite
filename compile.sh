@@ -70,7 +70,9 @@ fi
 JOBS="${ANTHRACITE_JOBS:-$(( ($(nproc) + 1) / 2 ))}"
 in_environment nice -n 10 cmake --build "$BUILD" --target anthracite --parallel "$JOBS"
 if [ "$WINDOW" = win32 ]; then
-  in_environment wine "./$BUILD/anthracite.exe" "$@"
+  # A Windows of its own that stays between two runs, so that the settings do; the user's ~/.wine is left alone.
+  mkdir -p .cache
+  in_environment env WINEPREFIX="$PWD/.cache/wine" wine "./$BUILD/anthracite.exe" "$@"
   exit
 fi
 exec "./$BUILD/anthracite" "$@"

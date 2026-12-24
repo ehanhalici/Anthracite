@@ -186,9 +186,10 @@ class Run:
         return process
 
     def end(self, program):
-        """Asked to end in order: by the system, or, with Wine, by the button of its window. Its answer."""
+        """Asked to end in order: by the system, or, with Wine, by the keys that close a
+        window: the button takes a window manager, and the display has none. Its answer."""
         if self.wine:
-            self.xdo("search", "--onlyvisible", "--name", "^Anthracite$", "windowquit")
+            self.key("alt+F4")
         else:
             program.terminate()
         try:
