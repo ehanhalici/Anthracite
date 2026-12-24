@@ -1,12 +1,18 @@
 """Deterministic performance budgets (counters, not wall time).
 
 Usage: perf_budget.py DOCUMENT_PERFORMANCE SEARCH_PERFORMANCE
+       perf_budget.py --drawing CPU_SPEED TARGET GENERATED_TABLES SOURCE_TABLES
 
 Generates the synthetic fixture, runs the read-mode wheel scenario, the edit-view typing
 and caret scenarios and the literal search benchmark, then checks work counters (shaping calls, rebuilds,
 allocations, GL flushes, live memory). Counters do not depend on CPU speed or
 VSync, so this can gate regressions where frame times cannot. Exit 77 (CTest
 SKIP) when no X display or Xvfb is available.
+
+The second form is for a program that draws with the processor (src/gfx_cpu): instructions of a frame
+and bytes held, for every way a frame can follow another (tests/gfx_cpu/cpu_speed.dats). It opens no
+window. TARGET is the processor the compiler builds for; a loop takes other instructions on another
+one, so a target without a table is skipped, as is a system without an instruction counter.
 
 Budgets are ratchets: when an optimization lowers a counter, lower its budget
 here in the same change. Values were taken from Debug runs on
@@ -106,6 +112,58 @@ SEARCH_BUDGETS = [
     ("search", "counter.ast_parses", "max", 0),
 ]
 
+# What the processor's drawing may take: the way, millions of instructions a frame (writing it down and
+# painting it) for each target, and millions of bytes held at most, 10% above what was measured on
+# 2026-12-25. "first" is the first frame of a blurred one, which also makes the shapes of its letters:
+# the dearest there is. The count is the same from run to run to within some tens of instructions.
+# znver4 is -march=native on the machine this was measured on.
+DRAWING_TARGETS = ("znver4", "x86-64-v3", "x86-64")
+DRAWING_BUDGETS = {
+    (1100, 720): [
+        ("first", (50.5, 62.0, 113.7), 14.6),                 # 45.9 / 56.4 / 103.3; 13.2 today
+        ("same", (3.3, 3.3, 3.9), 13.4),                      # 2.9 / 2.9 / 3.5; 12.1 today
+        ("row", (3.5, 3.5, 4.1), 13.4),                       # 3.1 / 3.1 / 3.7; 12.1 today
+        ("scrolled", (8.7, 8.2, 10.9), 13.4),                 # 7.8 / 7.4 / 9.8; 12.1 today
+        ("blurred", (29.8, 40.5, 90.6), 14.6),                # 27.0 / 36.7 / 82.3; 13.2 today
+    ],
+    (3840, 2160): [
+        ("first", (170.1, 264.0, 640.2), 50.4),               # 154.6 / 239.9 / 581.9; 45.8 today
+        ("same", (9.9, 10.0, 11.9), 47.0),                    # 9.0 / 9.0 / 10.8; 42.7 today
+        ("row", (10.3, 10.4, 12.5), 47.0),                    # 9.4 / 9.4 / 11.3; 42.7 today
+        ("scrolled", (28.6, 27.7, 39.8), 47.0),               # 26.0 / 25.1 / 36.2; 42.7 today
+        ("blurred", (148.1, 240.2, 611.1), 50.4),             # 134.6 / 218.3 / 555.5; 45.8 today
+    ],
+}
+DRAWING_FRAMES = 20
+
+
+def drawing_budgets(speed, target, generated, source):
+    """0 when every way stays within its budget, 1 when one does not, SKIP when nothing can be told."""
+    if target not in DRAWING_TARGETS:
+        print(f"SKIP: no drawing budgets for the target {target or 'of this build'}")
+        return SKIP
+    column, over = DRAWING_TARGETS.index(target), 0
+    for (width, height), ways in DRAWING_BUDGETS.items():
+        for way, limits, held_limit in ways:
+            asked = "blurred" if way == "first" else way
+            run = subprocess.run([speed, str(width), str(height), asked, str(DRAWING_FRAMES), generated, source],
+                                 capture_output=True, text=True, timeout=120, check=False)
+            told = [line for line in run.stdout.splitlines() if line.startswith(f"way={way} ")]
+            if run.returncode != 0 or not told:
+                print(run.stdout[-2000:], run.stderr[-2000:], sep="\n")
+                print(f"cpu_speed {width}x{height} {way} failed with {run.returncode}")
+                return 1
+            values = dict(field.split("=") for field in told[0].split())
+            if int(values["instructions"]) < 0:
+                print("SKIP: this system gives no instruction counter")
+                return SKIP
+            for metric, value, limit in (("instructions", int(values["instructions"]), limits[column] * 1e6),
+                                         ("held_bytes", int(values["held_bytes"]), held_limit * 1e6)):
+                over += value > limit
+                print(f"budget {'OVER' if value > limit else 'ok'} drawing {width}x{height} {way} {metric}={value} "
+                      f"limit={limit:.0f}")
+    return 1 if over else 0
+
 
 def start_xvfb(env):
     xvfb = shutil.which("Xvfb")
@@ -146,6 +204,8 @@ def check(summary, budgets, failures):
 
 
 def main():
+    if len(sys.argv) == 6 and sys.argv[1] == "--drawing":
+        return drawing_budgets(*sys.argv[2:])
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2

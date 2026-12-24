@@ -8,6 +8,10 @@
    scrolled   the whole note moved: every row is another one
    blurred    a menu opens over a scrolled note, which is blurred behind it
 
+   Beside the time it tells the instructions of a frame (~1 where the system gives no counter) and the
+   most memory the program held after one: these do not depend on what else the machine does, and
+   perf_budget.py keeps them in bounds.
+
    usage: cpu_speed <width> <height> <way> <frames> <generated tables> <source tables> *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -20,6 +24,7 @@ staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "foundation/palette.sats"
+staload "os/counters.sats"
 staload "os/threads.sats"
 staload "gfx/draw_types.sats"
 staload "gfx/gfx.sats"
@@ -35,12 +40,27 @@ datatype Way =
     | WayScrolled
     | WayBlurred
 
-(* What the frames took: writing them down, painting them, and the rows a window would be sent. *)
+(* What the frames took: writing them down, painting them, and the rows a window would be sent; the
+   instructions of both, and the most bytes held after a frame. *)
 typedef Taken = @{
     draw = llint,
     paint = llint,
-    rows = llint
+    rows = llint,
+    work = llint,
+    held = Nat
 }
+
+macdef TAKEN_NONE = @{draw = 0LL, paint = 0LL, rows = 0LL, work = 0LL, held = 0}: Taken
+
+(* The instructions so far. *)
+fn worked(c: MaybeCounter): llint = if c >= 0 then counter_value(c) else 0LL
+
+fn counting_from_here(): MaybeCounter = let
+    val c = counter_open(CountInstructions())
+    val () = if c >= 0 then counter_start(c) else ()
+in
+    c
+end
 
 fn now(): llint = monotonic_time()
 
@@ -110,6 +130,7 @@ fun frames{n,k:nat | n + k <= 1000000} .<n>. (
     w: PxPos,
     h: PxPos,
     way: Way,
+    c: MaybeCounter,
     left: int(n),
     k: int(k),
     sum: Taken
@@ -117,11 +138,13 @@ fun frames{n,k:nat | n + k <= 1000000} .<n>. (
     if left = 0 then
         sum
     else let
+        val before = worked(c)
         val start = now()
         val () = frame_record(r, t, w, h, way, k)
         val drawn = now()
         val rows = frame_paint(r)
         val painted = now()
+        val after = worked(c)
     in
         frames(
             r,
@@ -129,19 +152,23 @@ fun frames{n,k:nat | n + k <= 1000000} .<n>. (
             w,
             h,
             way,
+            c,
             left - 1,
             k + 1,
             @{
                 draw = sum.draw + (drawn - start),
                 paint = sum.paint + (painted - drawn),
-                rows = sum.rows + g0int2int_int_llint(rows)
+                rows = sum.rows + g0int2int_int_llint(rows),
+                work = sum.work + (after - before),
+                held = max(sum.held, mem_live())
             }
         )
     end
 
-(* Nanoseconds and rows of one frame. *)
-fn told(name: string, n: intGte(1), sum: Taken): void = let
+(* Nanoseconds, rows and instructions of one frame. *)
+fn told(name: string, c: MaybeCounter, n: intGte(1), sum: Taken): void = let
     val n = g0int2int_int_llint(n)
+    val work = (if c >= 0 then sum.work / n else ~1LL): llint
 in
     println!(
         "way=",
@@ -153,7 +180,11 @@ in
         " paint_ns=",
         sum.paint / n,
         " rows=",
-        sum.rows / n
+        sum.rows / n,
+        " instructions=",
+        work,
+        " held_bytes=",
+        sum.held
     )
 end
 
@@ -189,7 +220,6 @@ implement main(argc, argv) =
         val w = side(argv[1])
         val h = side(argv[2])
         val n = positive(argv[4])
-        val none = @{draw = 0LL, paint = 0LL, rows = 0LL}: Taken
         val r = render_over()
         val t = tools_open(r, argv[5], argv[6])
         val () =
@@ -197,9 +227,10 @@ implement main(argc, argv) =
                 ()
             else let
                 val way = way_of(argv[3])
-                val () = told("first", 1, frames(r, t, w, h, way, 1, 0, none))
+                val c = counting_from_here()
+                val () = told("first", c, 1, frames(r, t, w, h, way, c, 1, 0, TAKEN_NONE))
             in
-                told(argv[3], n, frames(r, t, w, h, way, n, 1, none))
+                told(argv[3], c, n, frames(r, t, w, h, way, c, n, 1, TAKEN_NONE))
             end
         val () = tools_close(r, t)
         val () = rend_close(r)

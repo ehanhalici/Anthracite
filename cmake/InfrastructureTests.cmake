@@ -69,6 +69,22 @@ add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/per
   "$<TARGET_FILE_DIR:document_performance>/$<TARGET_FILE_BASE_NAME:document_performance>" "$<TARGET_FILE_DIR:search_performance>/$<TARGET_FILE_BASE_NAME:search_performance>")
 set_tests_properties(performance_budgets PROPERTIES SKIP_RETURN_CODE 77 LABELS perf TIMEOUT 900)
 endif()
+# Those of the processor's drawing need no display. They are instructions, so they hold for the processor
+# the compiler really builds for: asked of the compiler itself, as a nix shell drops -march=native from
+# its command line while NIX_ENFORCE_NO_NATIVE is set. Only a Release build is measured.
+if("gfx_cpu" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(CPU_DRAWING_TARGET "")
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    execute_process(COMMAND "${CMAKE_C_COMPILER}" "-march=${ANTHRACITE_MARCH_VALUE}" "-###" -x c -c /dev/null -o /dev/null
+      OUTPUT_QUIET ERROR_VARIABLE CPU_DRAWING_TOLD)
+    if(CPU_DRAWING_TOLD MATCHES "\"-target-cpu\" \"([^\"]+)\"")
+      set(CPU_DRAWING_TARGET "${CMAKE_MATCH_1}")
+    endif()
+  endif()
+  add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py" --drawing
+    "$<TARGET_FILE_DIR:cpu_speed>/$<TARGET_FILE_BASE_NAME:cpu_speed>" "${CPU_DRAWING_TARGET}" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
+  set_tests_properties(performance_budgets PROPERTIES SKIP_RETURN_CODE 77 LABELS perf TIMEOUT 300)
+endif()
 add_test(NAME font_temporary_ownership_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_font_temporary_error.cmake")
