@@ -93,11 +93,10 @@ def swapped_for_a_link(exe, root):
 
         def visit(regs, entering):
             nonlocal swapped
-            if entering and not swapped and regs[trace.ORIG_RAX] == trace.OPENAT:
-                if trace.path_at(process.pid, regs[trace.RDI], regs[trace.RSI]) == target:
-                    target.rename(aside)
-                    target.symlink_to(outside, target_is_directory=True)
-                    swapped = True
+            if entering and not swapped and trace.opened_path(process.pid, regs) == target:
+                target.rename(aside)
+                target.symlink_to(outside, target_is_directory=True)
+                swapped = True
             return False
 
         process = trace.start([exe, str(tree)], stdout=subprocess.PIPE, text=True)

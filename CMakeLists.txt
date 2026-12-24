@@ -20,7 +20,16 @@ if(ANTHRACITE_SANITIZERS)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# One static file over musl (cmake/Musl.cmake); the other axes of a build are in cmake/Backend.cmake.
+option(ANTHRACITE_MUSL "musl ile tek statik dosya (ANTHRACITE_BACKEND=cpu ister)" OFF)
+if(ANTHRACITE_MUSL)
+  include(cmake/Musl.cmake)
+endif()
+
 project(anthracite C)
+if(ANTHRACITE_MUSL)
+  set(CMAKE_C_LINK_EXECUTABLE "${ANTHRACITE_MUSL_LINK}")
+endif()
 
 include(cmake/CacheLine.cmake)
 include(cmake/ATSSourceIndex.cmake)
@@ -84,6 +93,7 @@ anthracite_chosen_sources(ATS_SOURCES)
 file(GLOB ATS_KERNEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/core_runtime/kernel/*.dats")
 list(APPEND ATS_KERNEL_SOURCES ${ANTHRACITE_BASE_SOURCES})
 list(REMOVE_ITEM ATS_SOURCES ${ATS_KERNEL_SOURCES})
+include(cmake/TextFiles.cmake)
 configure_file("src/core_runtime/text_engine_paths.dats.in"
   "${CMAKE_CURRENT_BINARY_DIR}/text_engine_paths.dats" @ONLY)
 list(APPEND ATS_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/text_engine_paths.dats")

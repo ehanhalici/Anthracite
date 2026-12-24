@@ -37,7 +37,7 @@ INTERRUPTIONS_MAX = 4096
 # empty (files_selftest.dats WALK_DEPTH).
 WALK_DEPTH = 64
 NAMES = {trace.READ: "read", trace.WRITE: "write", trace.FSYNC: "fsync", trace.CLOSE: "close",
-         trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink", trace.FCNTL: "fcntl"}
+         trace.OPEN: "open", trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink", trace.FCNTL: "fcntl"}
 
 
 def letters(n):
@@ -73,7 +73,7 @@ def traced(exe, root, args, plan):
 
     def path_of(name, regs):
         if name == "open":
-            return trace.path_at(pid, regs[trace.RDI], regs[trace.RSI])
+            return trace.opened_path(pid, regs)
         if name in ("rename", "unlink"):
             return trace.path_argument(pid, regs[trace.RDI])
         try:
@@ -90,6 +90,8 @@ def traced(exe, root, args, plan):
                 trace.answer_error(regs, number)
             return bool(number)
         name = NAMES.get(regs[trace.ORIG_RAX])
+        if name == "fcntl" and regs[trace.RSI] == fcntl.F_SETFD:
+            name = None     # musl's own, after an open with O_CLOEXEC
         path = path_of(name, regs) if name else Path()
         if name is None or not path.is_relative_to(root):
             return False

@@ -19,11 +19,12 @@ RAX, RDX, RSI, RDI, ORIG_RAX, RIP = 10, 12, 13, 14, 15, 16
 WORD = 1 << 64
 AT_FDCWD = -100
 # System call numbers (asm/unistd_64.h).
-READ, WRITE, CLOSE, POLL = 0, 1, 3, 7
+READ, WRITE, OPEN, CLOSE, POLL = 0, 1, 2, 3, 7
 PIPES = 22, 293         # a C library makes pipe(2) with either
 NANOSLEEP, FCNTL, FSYNC, RENAME, UNLINK = 35, 72, 74, 82, 87
 GETDENTS64, CLOCK_NANOSLEEP = 217, 230
 INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1, RENAMEAT2 = 254, 257, 294, 316
+PIDFD_OPEN, PIDFD_GETFD = 434, 438
 
 LIBC = ctypes.CDLL(None, use_errno=True)
 LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
@@ -53,6 +54,27 @@ def path_at(pid, directory, address):
     if name.is_absolute() or descriptor == AT_FDCWD:
         return name
     return Path(os.readlink(f"/proc/{pid}/fd/{descriptor}")) / name
+
+
+def opened_path(pid, regs):
+    """At its entry: the path a call opens, None for a call that opens none. A C library opens with openat
+    (glibc) or with open (musl)."""
+    if regs[ORIG_RAX] == OPENAT:
+        return path_at(pid, regs[RDI], regs[RSI])
+    if regs[ORIG_RAX] == OPEN:
+        return path_at(pid, AT_FDCWD, regs[RDI])
+    return None
+
+
+def rewind(pid, descriptor):
+    """The open file or directory of pid at descriptor is read from its start again."""
+    handle = LIBC.syscall(ctypes.c_long(PIDFD_OPEN), ctypes.c_int(pid), ctypes.c_uint(0))
+    ours = LIBC.syscall(ctypes.c_long(PIDFD_GETFD), ctypes.c_int(handle), ctypes.c_int(descriptor), ctypes.c_uint(0))
+    if handle < 0 or ours < 0:
+        raise OSError(ctypes.get_errno(), "pidfd_getfd")
+    os.lseek(ours, 0, os.SEEK_SET)
+    os.close(ours)
+    os.close(handle)
 
 
 def start(command, **options):

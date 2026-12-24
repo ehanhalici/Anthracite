@@ -9,6 +9,17 @@ function(anthracite_contract_test name source)
   target_link_libraries(${name} PRIVATE m)
 endfunction()
 
+# The program ends at the first undefined operation, with a word of what it was; over musl, which the library that
+# says it is not made for, without one.
+function(anthracite_ends_on_undefined name)
+  if(ANTHRACITE_MUSL)
+    target_compile_options(${name} PRIVATE -fno-wrapv -fsanitize=undefined -fsanitize-trap=undefined)
+  else()
+    target_compile_options(${name} PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
+    target_link_options(${name} PRIVATE -fsanitize=undefined)
+  endif()
+endfunction()
+
 anthracite_contract_test(document_performance tests/performance/document_performance.dats
   "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
 target_link_libraries(document_performance PRIVATE anthracite_host native_text_engine
@@ -39,6 +50,12 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT ANTHRACITE_SANITIZERS AND NOT ANT
   add_test(NAME os_calls COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/os_calls.py"
     --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 endif()
+# STATIC-FILE: a build over musl is one file by itself, and holds no path of this tree.
+if(ANTHRACITE_MUSL)
+  add_test(NAME static_file COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/static_file.py"
+    --source-dir "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE:anthracite>")
+endif()
+add_test(NAME static_file_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_static_file.py")
 add_test(NAME os_calls_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_os_calls.py")
 # Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
 add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
@@ -153,16 +170,14 @@ anthracite_contract_test(editor_fsm_contracts tests/workspace/editor_fsm_contrac
 add_test(NAME core_contracts COMMAND core_contracts)
 anthracite_contract_test(word_boundary_contracts tests/memory/word_boundary_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-target_compile_options(word_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
-target_link_options(word_boundary_contracts PRIVATE -fsanitize=undefined)
+anthracite_ends_on_undefined(word_boundary_contracts)
 add_test(NAME word_boundary_contracts COMMAND word_boundary_contracts)
 # Signed int overflow is a type error (foundation/arith_strict.hats), not a run-time stop: the
 # overflowing add, mul and INT_MIN / -1 are each rejected by patsopt (int_overflow_abort), and the
 # same operations at the edge where they fit compute exactly under UBSan (int_overflow_contracts).
 anthracite_contract_test(int_overflow_contracts tests/memory/int_overflow_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-target_compile_options(int_overflow_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
-target_link_options(int_overflow_contracts PRIVATE -fsanitize=undefined)
+anthracite_ends_on_undefined(int_overflow_contracts)
 add_test(NAME int_overflow_contracts COMMAND int_overflow_contracts)
 set_tests_properties(int_overflow_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=int_overflow_contracts ok=true")
 anthracite_contract_test(bufn_contracts tests/memory/bufn_contracts.dats
@@ -213,16 +228,14 @@ set_tests_properties(mem_array_leak_type_error PROPERTIES LABELS negative)
 # overflow (UBSan stops the test otherwise), and each unproven operation is a type error.
 anthracite_contract_test(arith_contracts tests/memory/arith_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-target_compile_options(arith_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
-target_link_options(arith_contracts PRIVATE -fsanitize=undefined)
+anthracite_ends_on_undefined(arith_contracts)
 add_test(NAME arith_contracts COMMAND arith_contracts)
 set_tests_properties(arith_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=arith_contracts errors=0")
 # Document coordinates (foundation/doc_pixel.sats): the 64-bit proven operations at the edges of
 # DocPx and of llint, with no C overflow (UBSan stops the test otherwise).
 anthracite_contract_test(doc_pixel_contracts tests/memory/doc_pixel_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-target_compile_options(doc_pixel_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
-target_link_options(doc_pixel_contracts PRIVATE -fsanitize=undefined)
+anthracite_ends_on_undefined(doc_pixel_contracts)
 add_test(NAME doc_pixel_contracts COMMAND doc_pixel_contracts)
 set_tests_properties(doc_pixel_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=doc_pixel_contracts errors=0")
 function(anthracite_arith_type_error name expect)
@@ -272,8 +285,7 @@ add_test(NAME bufn_set_f32_range_type_error COMMAND "${CMAKE_COMMAND}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
 set_tests_properties(bufn_set_f32_range_type_error PROPERTIES LABELS negative)
 add_executable(copy_boundary_contracts EXCLUDE_FROM_ALL tests/memory/copy_boundary_contracts.c)
-target_compile_options(copy_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
-target_link_options(copy_boundary_contracts PRIVATE -fsanitize=undefined)
+anthracite_ends_on_undefined(copy_boundary_contracts)
 add_test(NAME copy_boundary_contracts COMMAND copy_boundary_contracts)
 add_test(NAME editor_fsm_contracts COMMAND editor_fsm_contracts)
 
@@ -372,6 +384,17 @@ target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_
 add_test(NAME remove_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
 set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+
+# A file carried in the program (cmake/EmbeddedFonts.cmake) reads as the one it was made from.
+anthracite_contract_test(embedded_file_contracts tests/ingress/embedded_file_contracts.dats)
+target_link_libraries(embedded_file_contracts PRIVATE anthracite_host native_text_engine
+  anthracite_platform)
+set(embedded_face "${EMBEDDED_FONT_DIR}/${ANTHRACITE_DEFAULT_FONT_NAME}.ttf")
+file(SIZE "${embedded_face}" embedded_face_bytes)
+add_test(NAME embedded_file_contracts COMMAND embedded_file_contracts "${EMBEDDED_DEFAULT_FONT_REF}" "${embedded_face}")
+set(embedded_line "event=embedded_file")
+set_tests_properties(embedded_file_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "^${embedded_line} name=carried bytes=${embedded_face_bytes}\n${embedded_line} name=source bytes=${embedded_face_bytes}\n${embedded_line} same=true\n${embedded_line} name=limited reason=too_large\n${embedded_line} name=unknown status=missing\n${embedded_line} name=prefix status=missing\n${embedded_line} buf_errors=0\n$")
 
 # A note replaced while another program writes it: the script stops the runner at its system calls.
 anthracite_contract_test(note_replace_contracts tests/ingress/note_replace_contracts.dats)

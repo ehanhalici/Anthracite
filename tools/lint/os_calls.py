@@ -10,7 +10,8 @@ seen alike and one nobody makes is not counted; what the compiler adds is read f
         the chosen backends
   S002  a row nobody uses any more (a table that says more than the program does); a name that only
         another build uses carries that in its row (`only`: why, or the backend directories it is for),
-        and a row of a backend this build does not have (`where`) is that backend's build's to judge
+        and a row of a backend this build does not have (`where`) is that backend's build's to judge;
+        one static file (cmake/Musl.cmake) does not say what the compiler added, so it judges no row
   S003  a name ISO C does not have, used outside the directories that speak to the system
         (SYSTEM_DIRS): shared code compiles on every system
   S004  a name of one system or of one library, used outside the directories its row names
@@ -102,11 +103,19 @@ def linked_objects(build):
     words = line.read_text(encoding="utf-8").split()
     for word in [w for w in words if w.startswith("@")]:
         words += (build / word[1:]).read_text(encoding="utf-8").split()
-    return sorted({build / w.strip('"') for w in words if w.strip('"').endswith(".o")})
+    # an absolute one is the C library's own start, not of the build
+    return sorted({build / name for w in words if (name := w.strip('"')).endswith(".o") and not name.startswith("/")})
+
+
+def needed_by(program):
+    """The names a program asks of the libraries it is loaded with; None for one static file, which asks nobody."""
+    out = subprocess.run(["nm", "-D", "--undefined-only", str(program)], capture_output=True, text=True, check=True).stdout
+    names = {EDITION.sub("", line.split()[-1].split("@")[0]) for line in out.splitlines() if line.strip()}
+    return names or None
 
 
 def calls(build, root):
-    """name -> the source files that need it."""
+    """(name -> the source files that need it, whether what the compiler adds is told too)."""
     objects = linked_objects(build)
     if not objects:
         sys.exit(f"os_calls: no object files under {build}: build first")
@@ -116,12 +125,10 @@ def calls(build, root):
         src = source_of(obj, stems)
         for name in names - defined:
             used.setdefault(name, set()).add(src or pathlib.Path(obj).name)
-    program = subprocess.run(["nm", "-D", "--undefined-only", str(build / PROGRAM)], capture_output=True, text=True,
-                             check=True).stdout
-    needed = {EDITION.sub("", line.split()[-1].split("@")[0]) for line in program.splitlines() if line.strip()}
-    for name in needed - set(used):
+    needed = needed_by(build / PROGRAM)
+    for name in (needed or set()) - set(used):
         used[name] = {PROGRAM}
-    return used
+    return used, needed is not None
 
 
 def row_of(name, table):
@@ -147,7 +154,8 @@ def judged(row, built):
     return only is None or isinstance(only, list) and any(modules.is_built(d, built) for d in only)
 
 
-def check_calls(used, table, built=None):
+def check_calls(used, table, built=None, whole=True):
+    """whole: used has every name of the program; else (one static file) no row is judged stale."""
     errors, seen = [], set()
     for name, files in sorted(used.items()):
         kind, row = row_of(name, table)
@@ -162,7 +170,7 @@ def check_calls(used, table, built=None):
                 errors.append(f"S004 {src}: {name} belongs to {', '.join(row['where'])}")
     for kind in ("iso_c", "posix", "system", "library", "toolchain"):
         for name, row in table.get(kind, {}).items():
-            if (kind, name) not in seen and judged(row, built):
+            if whole and (kind, name) not in seen and judged(row, built):
                 errors.append(f"S002 {TABLE}: {name} is used by nobody")
     return errors
 
@@ -195,12 +203,12 @@ def main():
     parser.add_argument("--list", action="store_true", help="print the names in use with their files")
     args = parser.parse_args()
     table = tomllib.loads((ROOT / TABLE).read_text(encoding="utf-8"))
-    used = calls(args.build_dir, ROOT)
+    used, whole = calls(args.build_dir, ROOT)
     if args.list:
         for name, files in sorted(used.items()):
             print(f"{row_of(name, table)[0] or '-':9} {name}: {', '.join(sorted(files))}")
         return 0
-    errors = check_calls(used, table, modules.built_backends(args.build_dir)) + check_features(feature_texts(ROOT), table)
+    errors = check_calls(used, table, modules.built_backends(args.build_dir), whole) + check_features(feature_texts(ROOT), table)
     print(*errors, sep="\n", end="\n" if errors else "")
     print(f"os_calls names={len(used)} violations={len(errors)}")
     return 1 if errors else 0

@@ -39,6 +39,11 @@ class Calls(unittest.TestCase):
         self.assertEqual(rules(table={**TABLE, "posix": {"openat": "XSH", "poll": "XSH"}}), ["S002"])
         self.assertEqual(rules(table={**TABLE, "iso_c": {"fopen": "x", "puts": {"only": "debug builds"}}}), [])
 
+    def test_one_static_file_judges_no_row(self):
+        table = {**TABLE, "posix": {"openat": "XSH", "poll": "XSH"}}
+        self.assertEqual(gate.check_calls(USED, table, whole=False), [])
+        self.assertEqual([e.split()[0] for e in gate.check_calls({**USED, "strcasestr": {"src/d.dats"}}, table, whole=False)], ["S001"])
+
     def test_a_row_of_a_backend_that_is_not_built(self):
         def stale(table, built):
             return sorted(e.split()[2] for e in gate.check_calls(USED, table, built) if e.startswith("S002"))

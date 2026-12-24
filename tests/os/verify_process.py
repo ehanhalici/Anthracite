@@ -88,14 +88,14 @@ def memory(exe):
 
 
 def refused(path, call):
-    """The file at path cannot be opened (call OPENAT), or not be read (READ)."""
+    """The file at path cannot be opened (call OPEN), or not be read (READ)."""
     state = {"file": None, "refuse": False, "opening": False}
 
     def visit(pid, regs, entering):
         number = regs[trace.ORIG_RAX]
         if entering:
-            state["opening"] = number == trace.OPENAT and trace.path_at(pid, regs[trace.RDI], regs[trace.RSI]) == path
-            state["refuse"] = state["opening"] if call == trace.OPENAT else number == READ and regs[trace.RDI] == state["file"]
+            state["opening"] = trace.opened_path(pid, regs) == path
+            state["refuse"] = state["opening"] if call == trace.OPEN else number == READ and regs[trace.RDI] == state["file"]
             if state["refuse"]:
                 trace.skip_call(regs)
             return state["refuse"]
@@ -109,7 +109,7 @@ def refused(path, call):
 
 
 def files_not_there(exe):
-    for call in (trace.OPENAT, READ):
+    for call in (trace.OPEN, READ):
         assert traced("memory", exe, refused(STATUS, call)) == "kib=0\n"
         assert traced("words", exe, refused(COMMAND, call)).encode() == told([])
 

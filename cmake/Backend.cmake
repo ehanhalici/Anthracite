@@ -4,6 +4,7 @@
 #
 #   ANTHRACITE_BACKEND  gl | cpu | dx
 #   ANTHRACITE_WINDOW   x11 | wayland | win32
+#   ANTHRACITE_MUSL     one static file, for cpu alone (cmake/Musl.cmake)
 #
 # Which state a shared face is made of (the `staload STATE` of src/gfx/gfx.sats, src/win/win.sats and
 # the faces of src/os) follows the names ANTHRACITE_PATSOPT defines. OpenGL in an X11 window on Linux
@@ -36,6 +37,10 @@ elseif(ANTHRACITE_WINDOW STREQUAL "win32")
   list(APPEND ANTHRACITE_BACKEND_DEFINES ANTHRACITE_WIN_WIN32 ANTHRACITE_OS_WIN)
 else()
   message(FATAL_ERROR "ANTHRACITE_WINDOW x11, wayland ya da win32 olmalı: ${ANTHRACITE_WINDOW}")
+endif()
+
+if(ANTHRACITE_MUSL)
+  list(APPEND ANTHRACITE_BACKEND_DEFINES ANTHRACITE_MUSL)
 endif()
 
 foreach(directory IN LISTS ANTHRACITE_BACKEND_DIRS)
@@ -85,7 +90,9 @@ endforeach()
 
 # The system libraries of the choice. Every program that links src/ links this one target.
 set(ANTHRACITE_PLATFORM_LIBRARIES "")
-if(ANTHRACITE_WINDOW STREQUAL "x11")
+if(ANTHRACITE_MUSL)
+  list(APPEND ANTHRACITE_PLATFORM_LIBRARIES ${ANTHRACITE_MUSL_X11})
+elseif(ANTHRACITE_WINDOW STREQUAL "x11")
   find_package(X11 REQUIRED)
   include_directories(${X11_INCLUDE_DIR})
   list(APPEND ANTHRACITE_PLATFORM_LIBRARIES ${X11_LIBRARIES})

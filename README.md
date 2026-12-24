@@ -63,6 +63,11 @@ nix-shell
 ./compile.sh -d    # Debug derle ve çalıştır
 ```
 
+İkinci söz neyle çizileceğini, üçüncüsü pencere sistemini seçer: `./compile.sh -r [gl|cpu|musl] [x11|wayland]`.
+`musl`, işlemciyle çizen programı kitaplık, yazı tipi ya da veri dosyası istemeyen tek dosya olarak derler; ortamını
+[`musl.nix`](musl.nix) ile kendisi açar. Dosya başka bilgisayara gidecekse işlemcisi de söylenir:
+`ANTHRACITE_MARCH=x86-64-v3 ./compile.sh -r musl wayland`.
+
 `compile.sh` kalan argümanları doğrudan editöre geçirir. Testler için:
 
 ```sh

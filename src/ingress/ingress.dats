@@ -14,6 +14,7 @@ staload "os/instance_lock.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
+staload "data_font/resources/font_embedded.sats"
 staload "foundation/instant.sats"
 #include "foundation/doc_pixel_ops.hats"
 #include "foundation/quotient.hats"
@@ -63,7 +64,31 @@ fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
                 | IngressMalformed() => IngressIoFailed()
             )
 
-implement ingress_read_file(pf | path, limit) = read_checked(path, limit)
+(* A file the program carries in itself. *)
+fun read_embedded{l:int}(path: string, limit: int(l)): FileRead =
+    case+ embedded_font_read(path) of
+    | ~EmbeddedImage(b) =>
+        if buf_len(b) > limit then let
+            val () = buf_free(b)
+        in
+            FileRejected(IngressTooLarge())
+        end else
+            FileBytes(b)
+    | ~EmbeddedAbsent() => FileMissing()
+    | ~EmbeddedNoTable() => FileMissing()
+    | ~EmbeddedNegativeSize() => FileRejected(IngressOutOfRange())
+
+fun is_embedded(path: string): bool =
+    if embedded_font_is_ref(path) then
+        embedded_font_find(path) >= 0
+    else
+        false
+
+implement ingress_read_file(pf | path, limit) =
+    if is_embedded(path) then
+        read_embedded(path, limit)
+    else
+        read_checked(path, limit)
 
 (* The note's unsaved copy under /dev/shm/anthracite (vfs_name_of) is read in its
    place when it exists and is not empty, as doc_load does. *)

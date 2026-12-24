@@ -10,11 +10,11 @@ staload "core_runtime/text_engine_startup.sats"
    value is rejected, logged, and takes the default too). *)
 fn configured(value: string,fallback: string):<> string =
   if not(cstr_is_empty(value)) then value else fallback
-macdef TEXT_DATA = "@CMAKE_CURRENT_BINARY_DIR@"
-macdef UNICODE_SOURCE = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/unicode/18.0.0"
-macdef ARABIC_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf"
-macdef SYMBOL_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf"
-macdef EMOJI_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/noto-emoji/NotoEmoji.ttf"
+macdef TEXT_DATA = "@ANTHRACITE_TEXT_DATA_ROOT@"
+macdef UNICODE_SOURCE = "@ANTHRACITE_UNICODE_SOURCE_ROOT@"
+macdef ARABIC_FONT = "@ANTHRACITE_ARABIC_FONT@"
+macdef SYMBOL_FONT = "@ANTHRACITE_SYMBOL_FONT@"
+macdef EMOJI_FONT = "@ANTHRACITE_EMOJI_FONT@"
 implement workspace_text_location(pf | ) =
   @{generated=configured(ingress_env_path(pf | "ANTHRACITE_TEXT_DATA","text_data_build"),TEXT_DATA),
     source=configured(ingress_env_path(pf | "ANTHRACITE_UNICODE_SOURCE","unicode_source_build"),UNICODE_SOURCE)}

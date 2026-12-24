@@ -1808,6 +1808,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     OpenGL'inkiler sürücünündür. Sınır 12 MiB'den OpenGL'in 128 KiB'lık köşe tamponu düşülerek 12451840 oldu, yani OpenGL için
     eskisiyle aynı; çizimin payı `drawing=` diye ayrıca yazılır. Çizilmiş yazı tipi `font_close(f, r)` ile kapanır, dokuları da gider.
   - **Testler kareye `support/frame_pixels.sats` ile bakar**: gerçeklemesi çizime göre seçilir, piksel testleri iki çizimde de koşar.
+  - **Tek dosya** (`ANTHRACITE_MUSL`, `cmake/Musl.cmake`): işlemciyle çizen program musl'e statik bağlanır; ortamı `musl.nix`'tir ve
+    derleyen makinenin hiçbir başlığı ya da kitaplığı arama yolunda değildir. OpenGL olmaz, sürücüsü çalışırken yüklenir.
+    - **Veri dosyaları programın içindedir.** On dört Unicode tablosu, arama haritası ve üç yazı tipi, dört IBM Plex Mono yüzüyle aynı
+      tabloda durur (`cmake/TextFiles.cmake`). Onları `ingress_read_file` verir: yolu `embedded:` ile başlayan ve tabloda olan ad
+      diskten okunmaz. Okuyan modüller farkı görmez, yeni C yoktur.
+    - **Giriş yöntemi yoktur** (ibus, fcitx): statik libX11 dil tablolarını derlendiği makinenin klasöründe arar; başka makinede
+      Türkçe ve Arapça harflerin hiçbiri yazılamıyordu (denendi). Metni `win/typing` üretir, ölü tuşlar dahil. Öbür X11 programlarında da
+      giriş yöntemi açılamayınca bu yol kullanılır; eskiden metin yerelin baytlarıyla geliyordu, UTF-8 değildi.
+    - **İş parçacığının yığını 8 MiB diye söylenir** (`threads_posix`): sistemin kendiliğinden verdiği glibc'de `ulimit`'e göre değişir,
+      musl'de 128 KiB'dir. Ölçüldü: iç içe 1500 düzeyli notlarda ve 60.000 satırlık belgede ana iş parçacığı 56–68 KiB, işçiler
+      12 KiB yığın kullandı.
+    - **Kapı** `tools/lint/static_file.py`: yükleyici, dinamik bölüm, glibc etiketi ve kaynak ağacının yolu ikilide olamaz.
+      `end_to_end.py` statik programı boş bir kökte, kütüphanesi ve yazı tipi olmayan bir makinede gibi çalıştırır.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma

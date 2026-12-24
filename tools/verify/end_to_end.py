@@ -12,6 +12,9 @@ the note, and would come back.
 With Weston the program is a Wayland one: in a Weston on the display, or, for one that draws with the graphics card,
 in one without a screen, where nothing can be typed and those steps are left out (told as skipped).
 XDOTOOL and IMPORT name the programs, and XKB the directory of the keyboard layouts (share/X11/xkb).
+
+A program that is one static file runs as on a machine that has nothing for it: no library, no font, no program, no
+table of a window system, only the file itself, the directories of the run and those the kernel fills.
 """
 import contextlib
 import json
@@ -21,8 +24,10 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tests/win_wl"))
+for place in ("tests/win_wl", "tests/support"):
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / place))
 import in_weston  # noqa: E402
+import xlib  # noqa: E402
 
 W, H = 1100, 720
 TURKISH, ARABIC = "Şığ öçü ĞÜİ", "مرحبا"
@@ -41,12 +46,26 @@ xkb_symbols "basic" {
 KEYS = {TURKISH: "shift+47 31 34 65 59 60 35 65 shift+34 shift+35 shift+48",
         ARABIC: "shift+10 shift+11 shift+12 shift+13 shift+14"}
 FIRST = "ilk not\n"
+# The root of a machine with nothing on it: $1 is an empty directory, $2 the program, the rest its arguments. The
+# process stays the one that was started, so a signal and the end of it are the program's own.
+BARE = """root=$1 exe=$2; shift 2
+for place in dev proc sys tmp; do mkdir -p "$root/$place"; mount --rbind "/$place" "$root/$place"; done
+touch "$root/program"; mount --bind "$exe" "$root/program"
+mkdir -p "$root$PWD"; mountpoint -q "$root$PWD" || mount --bind "$PWD" "$root$PWD"
+exec chroot "$root" /program "$@"
+"""
 
 
 class Run:
     def __init__(self, build, directory, display, weston):
         self.exe, self.run, self.display = build / "anthracite", directory, display
         self.weston, self.typing = weston, True
+        self.command = [str(self.exe)]
+        if not xlib.libraries(self.exe):
+            (directory / "root").mkdir(parents=True)
+            self.command = ["unshare", "--user", "--map-root-user", "--mount", "sh", "-ec", BARE, "sh", str(directory / "root"),
+                            str(self.exe)]
+            print("step=bare_machine status=ok")
         self.vault, self.config = directory / "vault", directory / "config"
         for made in (self.vault, self.config / "v_0", directory / "home"):
             made.mkdir(parents=True)
@@ -125,7 +144,7 @@ class Run:
         self.starts += 1
         self.log = self.run / f"log_{self.starts}"
         with open(self.log, "wb") as log:
-            process = subprocess.Popen([str(self.exe), str(self.vault)], env=self.environment, cwd=self.run,
+            process = subprocess.Popen([*self.command, str(self.vault)], env=self.environment, cwd=self.run,
                                        stdout=log, stderr=log)
         if not self.weston:
             self.window("--name", "^Anthracite$")
@@ -215,7 +234,7 @@ class Run:
         self.picture("contested")
 
     def second_copy(self):
-        done = subprocess.run([str(self.exe), str(self.vault)], env=self.environment, cwd=self.run,
+        done = subprocess.run([*self.command, str(self.vault)], env=self.environment, cwd=self.run,
                               capture_output=True, text=True, timeout=15)
         assert "event=single_instance status=blocked" in done.stdout, (done.returncode, done.stdout[-400:])
         print("step=second_copy_is_refused status=ok")
@@ -238,8 +257,7 @@ def main():
     display, weston = sys.argv[3], (sys.argv[4:] or [None])[0]
     assert display in (":5.0", ":6.0", ":7.0"), display
     run = Run(build, directory, display, weston)
-    linked = subprocess.run(["ldd", str(run.exe)], capture_output=True, text=True, check=True).stdout
-    run.typing = not (weston and "libEGL" in linked)
+    run.typing = not (weston and "libEGL" in xlib.libraries(run.exe))
     if weston and run.typing:
         os.environ["XKB_CONFIG_ROOT"] = layouts(directory / "xkb")
     with run.place():

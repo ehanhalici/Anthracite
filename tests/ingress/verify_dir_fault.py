@@ -38,17 +38,16 @@ def failing(pid, under, answered, refusal, listed, switch):
     """A visitor (trace.follow) of the process pid that fails its calls, and the function that tells
     how many it failed. A FAULTY directory in or below under does not open (refusal: the errno), or,
     when refusal is None, answers its first listing calls (answered of them), or, when listed is given,
-    tells its entries that many times: they fit one call, and the call that would tell the end
-    answers the length of that one again, whose entries still stand in the reader's buffer. With a
+    tells its entries that many times: at each end but the last it is read from its start again. With a
     switch (a path) this is so only while the switch is there."""
     calls = {}
-    failed = length = 0
+    failed = 0
     refused = False
 
     def is_refused(regs, entering):
         nonlocal refused, failed
-        if entering and regs[trace.ORIG_RAX] == trace.OPENAT:
-            path = trace.path_at(pid, regs[trace.RDI], regs[trace.RSI])
+        path = trace.opened_path(pid, regs) if entering else None
+        if path is not None:
             refused = path.name == FAULTY and path.is_relative_to(under)
             if refused:
                 trace.skip_call(regs)
@@ -61,7 +60,7 @@ def failing(pid, under, answered, refusal, listed, switch):
         return True
 
     def visit(regs, entering):
-        nonlocal failed, length
+        nonlocal failed
         if switch is not None and not refused and not switch.exists():
             return False
         if refusal is not None:
@@ -71,15 +70,14 @@ def failing(pid, under, answered, refusal, listed, switch):
         path = Path(os.readlink(f"/proc/{pid}/fd/{regs[trace.RDI]}"))
         if path.name != FAULTY or not path.is_relative_to(under):
             return False
+        if listed is not None and regs[trace.RAX] != 0:
+            return False
         calls[path] = calls.get(path, 0) + 1
         if listed is not None:
-            if calls[path] == 1:
-                length = regs[trace.RAX]
+            if calls[path] >= listed:
                 return False
-            if calls[path] > listed:
-                return False
-            assert regs[trace.RAX] == 0, "the entries do not fit one call"
-            regs[trace.RAX] = length
+            trace.rewind(pid, regs[trace.RDI])
+            trace.make_again(regs, trace.GETDENTS64)
         elif calls[path] > answered:
             trace.answer_error(regs, errno.EIO)
         else:

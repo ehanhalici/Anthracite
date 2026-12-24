@@ -58,7 +58,8 @@ kapatır ve bütçeyi ondan sonra ölçer; `main` platformu kapatır, sonra baş
 Wayland için kurulmuş programın testleri bir Weston içinde koşar:
 `python3 tests/win_wl/in_weston.py [--on <X11 ekranı ya da card>] <weston> ctest …`; `card` ekransızdır ve kartla
 çizer, OpenGL programı onu ister. Bir programı dışarıdan, dosyalarına bakarak baştan sona
-[end_to_end.py](../tools/verify/end_to_end.py) dener.
+[end_to_end.py](../tools/verify/end_to_end.py) dener; tek statik dosya olan programı (`musl`) kütüphanesi, yazı tipi ve
+yardımcı programı olmayan boş bir kökte çalıştırır.
 
 X11 programının testi için geçerli X11/GLX ekranı gerekir. Grafik CTest sarmalayıcısı ekran
 yokluğunu başarılı test saymaz; sonuç bayraklarını kontrol eder ve zaman aşımı uygular.
