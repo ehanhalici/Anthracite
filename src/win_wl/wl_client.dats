@@ -76,6 +76,9 @@ fn window_none():<> WindowShape =
     @{
         asked_w = 0,
         asked_h = 0,
+        enlarged = false,
+        kept_w = 0,
+        kept_h = 0,
         pending = false,
         serial = word_of(0),
         next = geometry_at_first(),
@@ -146,6 +149,8 @@ fn card_none():<> CardState =
         told = false
     }
 
+fn retry_none():<> FrameRetry = @{pause = 0, due = 0LL}
+
 implement event_bare(kind) =
     @{
         kind = kind,
@@ -186,6 +191,7 @@ implement client_make() =
         selections = selections_none(),
         frames = mem_array_make_elt<FrameRow>(i2sz(FRAME_ROWS), frame_none()),
         frame_wait = WaitsNot(),
+        retry = retry_none(),
         expose_due = false,
         cursor_due = false,
         cursor_scale = 0,
@@ -816,4 +822,61 @@ implement client_keymap(r, map) = let
     val () = r.keyboard.typing := typing_none()
 in
     keymap_free(old)
+end
+
+(* ---- A frame there was no memory for ---- *)
+
+implement retry_due(r) =
+    if client_is_lost(r) then
+        0LL
+    else
+        case+ r.frame_wait of
+        | WaitsForMemory() => r.retry.due
+        | WaitsForRoom() => 0LL
+        | WaitsForReturn() => 0LL
+        | WaitsNot() => 0LL
+
+fn pause_after(pause: natLte(RETRY_MS_MAX)):<> [p:pos | p <= RETRY_MS_MAX] int(p) =
+    if pause = 0 then
+        RETRY_MS_FIRST
+    else if 2 * pause <= RETRY_MS_MAX then
+        2 * pause
+    else
+        RETRY_MS_MAX
+
+fn pause_begun(r: &Client >> _, now: Instant):<!wrt> RetryNews = let
+    val before = r.retry.pause
+    val pause = pause_after(before)
+    val () = r.retry := @{pause = pause, due = now + span_of(pause)}
+in
+    if before = RETRY_MS_MAX then
+        RetryNothing()
+    else if pause = RETRY_MS_MAX then
+        RetryLong()
+    else
+        RetryNothing()
+end
+
+implement client_retry(r, now) = let
+    val due = r.retry.due
+in
+    if client_is_lost(r) then
+        RetryNothing()
+    else
+        case+ r.frame_wait of
+        | WaitsForMemory() =>
+            if due <= 0LL then
+                pause_begun(r, now)
+            else if now < due then
+                RetryNothing()
+            else let
+                val () = r.retry.due := 0LL
+                val () = r.frame_wait := WaitsNot()
+                val () = r.expose_due := true
+            in
+                RetryNothing()
+            end
+        | WaitsForRoom() => RetryNothing()
+        | WaitsForReturn() => RetryNothing()
+        | WaitsNot() => RetryNothing()
 end

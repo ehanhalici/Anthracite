@@ -57,12 +57,27 @@ implement frame_returned(r) =
             r.expose_due := true
         end
     | WaitsForRoom() => ()
+    (* the number of an object is no memory *)
+    | WaitsForMemory() => ()
+    | WaitsNot() => ()
+
+(* A buffer has memory: a frame that waits for some can be drawn into it. *)
+fn buffer_returned(r: &Client >> _):<!wrt> void =
+    case+ r.frame_wait of
+    | WaitsForMemory() => let
+            val () = r.frame_wait := WaitsNot()
+            val () = r.retry.due := 0LL
+        in
+            r.expose_due := true
+        end
+    | WaitsForReturn() => frame_returned(r)
+    | WaitsForRoom() => ()
     | WaitsNot() => ()
 
 implement step_buffer(r, message, n, m) =
     if message.event = EV_wl_buffer_release then let
         val () = frame_released(r.frames, message.object, 0)
-        val () = frame_returned(r)
+        val () = buffer_returned(r)
     in
         stepped(n, m)
     end else
@@ -79,12 +94,35 @@ in
         PlaceFree()
 end
 
-(* Which places are open does not tell: a surface need not use all of them, and memory can be refused. *)
+(* How many buffers the compositor reads: the n before number i, and those from it on. *)
+fun frames_shown{i,n:nat | n <= i; i <= FRAME_PLACES} .<FRAME_PLACES-i>. (
+    frames: !Frames,
+    i: int(i),
+    n: int(n)
+):<> natLte(FRAME_PLACES) =
+    if i >= FRAME_PLACES then
+        n
+    else let
+        val row = frame_at(frames, i)
+    in
+        if row.shown then
+            frames_shown(frames, i + 1, n + 1)
+        else
+            frames_shown(frames, i + 1, n)
+    end
+
+(* Which places are open does not tell: a surface need not use all of them, and memory can be refused. Of two
+   buffers or more that are read one comes back by itself; the one on the screen may stay there until it has
+   another in its place, and that is the frame there is no memory for. *)
 implement row_later(r) =
     if r.written + FRAME_WORDS > OUTPUT_WORDS then
         r.frame_wait := WaitsForRoom()
-    else
+    else if frames_shown(r.frames, 0, 0) >= 2 then
         r.frame_wait := WaitsForReturn()
+    else
+        r.frame_wait := WaitsForMemory()
+
+implement row_is_retried(r) = r.retry.pause > 0
 
 (* ---- Buffers ---- *)
 
@@ -359,6 +397,17 @@ in
     frame_put(r.frames, place, @{buffer = row.buffer, size = row.size, shown = true})
 end
 
+(* A frame is shown: the next one that is refused is the first again. *)
+fn retry_over(r: &Client >> _):<!wrt> void = let
+    val () = r.retry := @{pause = 0, due = 0LL}
+in
+    case+ r.frame_wait of
+    | WaitsForMemory() => r.frame_wait := WaitsNot()
+    | WaitsForRoom() => ()
+    | WaitsForReturn() => ()
+    | WaitsNot() => ()
+end
+
 fn is_size(a: Size, b: Size):<> bool = a.w = b.w andalso a.h = b.h
 
 fn frame_not_now(r: &Client >> _):<!wrt> FrameFate = let
@@ -383,6 +432,7 @@ in
     else if is_size(row.size, r.window.next.pixels) then let
         val m2 = shape_taken(r, m, surface)
         val () = frame_sent(r, m2, place, surface, parts, n)
+        val () = retry_over(r)
     in
         FrameShown()
     end else if ~r.window.acked then let
@@ -391,6 +441,7 @@ in
         FrameOfThePast()
     end else if is_size(row.size, r.window.shown.pixels) then let
         val () = frame_sent(r, m, place, surface, parts, n)
+        val () = retry_over(r)
     in
         FrameShown()
     end else let
@@ -606,6 +657,7 @@ implement client_settle(r) =
                 r.expose_due := true
             end
         | WaitsForReturn() => ()
+        | WaitsForMemory() => ()
         | WaitsNot() => ()
     end
 

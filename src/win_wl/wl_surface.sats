@@ -153,5 +153,9 @@ fun frame_show{n:nat | n <= FRAME_PARTS}(
     n: int(n)
 ):<!wrt> FrameFate
 (* No frame can be shown now: the program is told to draw (KindExpose) when the socket has taken what was
-   written, or, where that was not in the way, when the compositor gives something back. *)
+   written, or, where that was not in the way, when the compositor gives something back. Where it has nothing
+   to give back but the frame on the screen, there was no memory to have: the program is told to draw after a
+   pause, a longer one each time. *)
 fun frame_later(link: !WinLink):<!wrt> void
+(* Such a pause was made, and no frame shown since: that there is no memory is in the log already. *)
+fun frame_is_retried(link: !WinLink):<> bool

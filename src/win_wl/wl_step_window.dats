@@ -17,6 +17,7 @@ staload "win_wl/wl_requests.sats"
 staload "win_wl/wl_scale.sats"
 staload "win_wl/wl_steps.sats"
 staload "win_wl/wl_wire.sats"
+#include "foundation/quotient.hats"
 
 (* What the window is called, what compositors match it by, and its smallest size in screen pixels: as the
    X11 window has them. *)
@@ -474,12 +475,36 @@ fn same_shape(a: Geometry, b: Geometry):<> bool =
 
 fn same_size(a: Size, b: Size):<> bool = a.w = b.w andalso a.h = b.h
 
+fn size_at_first(scale: Scale):<> @(Logical, Logical) =
+    @(unscaled(PLAT_DEFAULT_W, scale), unscaled(PLAT_DEFAULT_H, scale))
+
 (* The size the program chooses: the one the window has, once it has one. *)
-fn size_chosen(r: &Client, scale: Scale):<> @(Logical, Logical) =
+fn size_of_now(r: &Client, scale: Scale):<> @(Logical, Logical) =
     if r.window.acked then
         @(r.window.next.w, r.window.next.h)
     else
-        @(unscaled(PLAT_DEFAULT_W, scale), unscaled(PLAT_DEFAULT_H, scale))
+        size_at_first(scale)
+
+(* The same, but for a window that is enlarged no more: the one it had before. *)
+fn size_chosen(r: &Client, scale: Scale):<> @(Logical, Logical) = let
+    val w = r.window.kept_w
+    val h = r.window.kept_h
+in
+    if r.window.enlarged then
+        size_of_now(r, scale)
+    else if w = 0 then
+        size_of_now(r, scale)
+    else if h = 0 then
+        size_of_now(r, scale)
+    else
+        @(w, h)
+end
+
+fn size_kept(r: &Client >> _, w: LogicalOr0, h: LogicalOr0):<!wrt> void = let
+    val () = r.window.kept_w := w
+in
+    r.window.kept_h := h
+end
 
 (* The length along one side: what is asked for, or what the program chooses. *)
 fn length_next(asked: LogicalOr0, chosen: Logical):<> Logical = if asked > 0 then asked else chosen
@@ -493,6 +518,12 @@ implement window_follow{m}(r, m) = let
     val pixels = @{w = scaled(w, scale), h = scaled(h, scale)}: Size
     val next = @{w = w, h = h, scale = scale, pixels = pixels}
     val () = r.window.next := next
+    (* it has gone back: from here on it has a size of its own *)
+    val () =
+        if r.window.enlarged then
+            ()
+        else
+            size_kept(r, 0, 0)
     val () = r.resize_due := ~same_size(pixels, r.window.told)
     val m2 = (
         if scale = before.scale then
@@ -517,9 +548,76 @@ end
    end. *)
 fn length_asked(told: Word):<> LogicalOr0 = word_held(told, 0, LOGICAL_MAX)
 
+(* Whether one of the k states from word i on enlarges the window. *)
+fun is_enlarging{i,k:nat | 4 * i + 4 * k <= INPUT_BYTES} .<k>. (
+    input: !InputBytes,
+    i: int(i),
+    k: int(k)
+):<> bool =
+    if k = 0 then
+        false
+    else let
+        val state = word_at(input, i)
+    in
+        if word_is(state, EN_xdg_toplevel_state_maximized) then
+            true
+        else if word_is(state, EN_xdg_toplevel_state_fullscreen) then
+            true
+        else
+            is_enlarging(input, i + 1, k - 1)
+    end
+
+(* The window is enlarged from now on: the size it has is the one it goes back to. One that never had a size of
+   its own goes back to that of the start, which is known when it does. *)
+fn enlarged_now(r: &Client >> _):<!wrt> void = let
+    val () = r.window.enlarged := true
+in
+    if r.window.acked then
+        size_kept(r, r.window.next.w, r.window.next.h)
+    else
+        size_kept(r, 0, 0)
+end
+
+fn enlarged_no_more(r: &Client >> _):<!wrt> void = let
+    val () = r.window.enlarged := false
+in
+    if r.window.kept_w = 0 then let
+        val @(w, h) = size_at_first(scale_now(r))
+    in
+        size_kept(r, w, h)
+    end else
+        ()
+end
+
+(* The states of a configure, whose bytes begin at word i. *)
+fn states_told{i,n:nat | 4 * i + n <= INPUT_BYTES}(
+    r: &Client >> _,
+    i: int(i),
+    bytes: int(n)
+):<!wrt> void = let
+    prval () = quotient_le{n,4}()
+    prval () = quotient_mul_le{n}{4}()
+    val before = r.window.enlarged
+in
+    if is_enlarging(r.input, i, arith_ndiv(bytes, 4)) then
+        (if before then () else enlarged_now(r))
+    else if before then
+        enlarged_no_more(r)
+    else
+        ()
+end
+
 implement step_toplevel(r, message, n, m) =
     if message.event = EV_xdg_toplevel_configure then (
         if message.words >= LEN_xdg_toplevel_configure then let
+            val i = message.at + AT_xdg_toplevel_configure_states
+            val bytes = text_bytes(r.input, i, message.at + message.words)
+            (* a list that says it reaches past its message tells nothing: the states stay as they were *)
+            val () =
+                if bytes >= 0 then
+                    states_told(r, i + 1, bytes)
+                else
+                    ()
             val w = word_in(r, message, AT_xdg_toplevel_configure_width)
             val h = word_in(r, message, AT_xdg_toplevel_configure_height)
             val () = r.window.asked_w := length_asked(w)

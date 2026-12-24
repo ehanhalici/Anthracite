@@ -282,6 +282,7 @@ typedef AnyInterface = [k:int] Interface(k)
 #define LEN_xdg_toplevel_configure 5
 #define AT_xdg_toplevel_configure_width 2
 #define AT_xdg_toplevel_configure_height 3
+#define AT_xdg_toplevel_configure_states 4
 #define EV_xdg_toplevel_close 1
 #define EV_zxdg_toplevel_decoration_v1_configure 0
 #define LEN_zxdg_toplevel_decoration_v1_configure 3
@@ -329,6 +330,8 @@ typedef AnyInterface = [k:int] Interface(k)
 #define EN_wl_shm_format_argb8888 0
 #define EN_wl_shm_format_xrgb8888 1
 #define EN_zxdg_toplevel_decoration_v1_mode_server_side 2
+#define EN_xdg_toplevel_state_maximized 1
+#define EN_xdg_toplevel_state_fullscreen 2
 #define EN_wp_cursor_shape_device_v1_shape_default 1
 
 (* The buttons of a pointer, by the numbers of the Linux kernel (linux/input-event-codes.h), which the

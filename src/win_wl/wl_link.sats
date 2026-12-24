@@ -70,8 +70,8 @@ fun link_close(link: WinLink):<1> void
 fun link_go(r: &LinkState >> _):<1> void
 (* What is written goes out as far as the socket takes it. *)
 fun link_flush(r: &LinkState >> _):<!wrt> void
-(* Sleeps until the connection or a pipe has something to go on with, wake has news, a held key types, or ms
-   milliseconds are over: the answer is that of descriptors_listen (os_posix/wait.sats). *)
+(* Sleeps until the connection or a pipe has something to go on with, wake has news, a held key types, a frame
+   there was no memory for is to be tried again, or ms milliseconds are over: the answer is that of descriptors_listen (os_posix/wait.sats). *)
 fun link_listen{ms:int}(
     r: &LinkState >> _,
     wake: &Wake >> _,

@@ -97,6 +97,11 @@ typedef WindowShape = @{
     (* what the last configure of the toplevel asked for; 0 leaves the size to the program *)
     asked_w = LogicalOr0,
     asked_h = LogicalOr0,
+    (* it is maximized, or fullscreen *)
+    enlarged = bool,
+    (* the size to go back to when it is enlarged no more and the size is left to the program; 0 is none *)
+    kept_w = LogicalOr0,
+    kept_h = LogicalOr0,
     (* there was a configure nothing answered yet, and its serial *)
     pending = bool,
     serial = Word,
@@ -312,6 +317,23 @@ datatype FrameWait =
     | WaitsForRoom
     (* the compositor gives something back: a buffer it has read, or the number of an object *)
     | WaitsForReturn
+    (* there was no memory for it, or no descriptor, and the compositor has no buffer that it gives back
+       before it gets another: only trying again tells *)
+    | WaitsForMemory
+
+(* The pauses before a frame is tried again, in milliseconds: each is twice the one before, up to the longest. *)
+stadef RETRY_MS_FIRST = 250
+stadef RETRY_MS_MAX = 4000
+
+macdef RETRY_MS_FIRST = 250
+macdef RETRY_MS_MAX = 4000
+
+typedef FrameRetry = @{
+    (* the last pause since a frame was shown, 0 when there was none *)
+    pause = natLte(RETRY_MS_MAX),
+    (* when it is over, 0 while none was begun *)
+    due = Deadline
+}
 
 (* Why the connection is of no use any more. *)
 datatype LostReason =
@@ -367,6 +389,7 @@ vtypedef Client = @{
     frames = Frames,
     (* a frame could not be shown: another is to be drawn when this has come *)
     frame_wait = FrameWait,
+    retry = FrameRetry,
     (* one can be, or what was drawn is of the past *)
     expose_due = bool,
     (* the cursor is to be drawn, or set again *)
@@ -470,6 +493,18 @@ fun events_waiting(r: &Client):<> Nat
 fun event_take(r: &Client >> _, text: !BufN(KEY_TEXT_BYTES)):<!wrt> ClientEvent
 (* A held key types again, when it is due and nothing else waits. *)
 fun client_repeat(r: &Client >> _, now: Instant):<!wrt> void
+
+(* What the pauses of a frame without memory came to. *)
+datatype RetryNews =
+    | RetryNothing
+    (* the longest one begins for the first time *)
+    | RetryLong
+
+(* A frame that waits for memory is tried again when its pause is over; the pause begins here, for the refusal
+   has no clock. *)
+fun client_retry(r: &Client >> _, now: Instant):<!wrt> RetryNews
+(* When a pause is over, 0 when there is none: only then does a wait end by itself for a frame. *)
+fun retry_due(r: &Client):<> Deadline
 (* The bytes of a paste are there, or it is known that there are none. *)
 fun client_paste_came(r: &Client >> _):<!wrt> void
 (* When a held key types next, 0 when none does. *)

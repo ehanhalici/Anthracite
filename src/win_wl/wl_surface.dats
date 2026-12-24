@@ -192,3 +192,11 @@ implement frame_later(link) = let
 in
     fold@(link)
 end
+
+implement frame_is_retried(link) = let
+    val+ @WIN_LINK(r) = link
+    val retried = row_is_retried(r.client)
+    val () = fold@(link)
+in
+    retried
+end

@@ -49,3 +49,5 @@ fun row_show{n:nat | n <= FRAME_PARTS}(
 ):<!wrt> FrameFate
 (* No frame can be shown now: the program is told to draw when what it waits for has come. *)
 fun row_later(r: &Client >> _):<!wrt> void
+(* The last one waited for memory, and none was shown since. *)
+fun row_is_retried(r: &Client):<> bool

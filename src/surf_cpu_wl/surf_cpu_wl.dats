@@ -257,6 +257,7 @@ fn room_new{w,h,n:pos | w <= PX_MAX; h <= PX_MAX; n <= FRAME_WORDS_MAX}{c:nat}(
 ):<1> PlaceRoom(w, h) = let
     val words = words_given(n, had)
     val+ @WL_WIN(window) = p
+    val is_told = frame_is_retried(window.link)
     val opening = memory_open(window.link, words)
     prval () = fold@(p)
 in
@@ -264,7 +265,14 @@ in
     | ~MemoryReady(memory) => room_shared(size | p, place, memory, words, w, h)
     | ~MemoryRefused() => let
             val () =
-                println!("event=frame_memory status=refused words=", words, " fallback=later_frame")
+                if is_told then
+                    ()
+                else
+                    println!(
+                        "event=frame_memory status=refused words=",
+                        words,
+                        " fallback=later_frame"
+                    )
         in
             RoomNotNow(KeptNothing())
         end

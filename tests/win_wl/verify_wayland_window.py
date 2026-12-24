@@ -8,6 +8,7 @@ usage: verify_wayland_window.py <wl_window_contracts> [name of a scenario ...]
 import os
 import pathlib
 import re
+import resource
 import select
 import signal
 import struct
@@ -27,6 +28,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 SHIFT, CONTROL, ALT = 1, 4, 8
 LEFT, RIGHT, MIDDLE = 0x110, 0x111, 0x112
 XRGB = 0x34325258
+MAXIMIZED, FULLSCREEN, ACTIVATED = 1, 2, 4      # xdg_toplevel.state
 SCENARIOS = []
 
 
@@ -318,6 +320,54 @@ def a_frame_of_a_size_that_is_past(exe):
         w.expect("resize", x=900, y=500)
         assert w.shows(4)["size"] == (900, 500), c.frames
         assert not c.xdg.configures, c.xdg.configures
+        w.ends()
+
+
+def configured(w, size, shown, *states):
+    """The compositor asks for the size in those states, and the window gets the one that is to be shown."""
+    c = w.compositor
+    c.states = states
+    c.configure(*size)
+    w.expect("resize", x=shown[0], y=shown[1])
+    assert w.shows(5)["size"] == shown, c.frames[-1]
+    assert not c.xdg.configures, c.xdg.configures
+
+
+@scenario
+def the_size_before_it_was_enlarged(exe):
+    """A compositor that leaves the size to the window when it is enlarged no more gets the one it had before."""
+    with Window(exe, size=(800, 600)) as w:
+        w.begun()
+        configured(w, (1600, 1000), (1600, 1000), MAXIMIZED, ACTIVATED)
+        configured(w, (0, 0), (800, 600), ACTIVATED)
+        # from one kind to the other and back it is still the one before the first
+        configured(w, (900, 500), (900, 500))
+        configured(w, (1600, 1000), (1600, 1000), MAXIMIZED)
+        configured(w, (1920, 1080), (1920, 1080), MAXIMIZED, FULLSCREEN)
+        configured(w, (1600, 1000), (1600, 1000), MAXIMIZED)
+        configured(w, (0, 0), (900, 500))
+        # one length alone can be left to the window, and a size that is told counts before the one it had
+        configured(w, (1600, 1000), (1600, 1000), FULLSCREEN)
+        configured(w, (0, 700), (900, 700))
+        configured(w, (1600, 1000), (1600, 1000), FULLSCREEN)
+        configured(w, (1000, 600), (1000, 600))
+        # enlarged without a size, it keeps the one it has
+        w.compositor.states = [MAXIMIZED]
+        w.compositor.configure(0, 0)
+        w.quiet()
+        w.ends()
+
+
+@scenario
+def enlarged_from_the_start(exe):
+    """There is no size before: the window gets the one it opens with."""
+    with Window(exe, size=(1600, 1000), states=[MAXIMIZED]) as w:
+        assert w.begun() == (1600, 1000)
+        configured(w, (0, 0), (1100, 720))
+        w.ends()
+    with Window(exe, size=(1600, 1000), states=[MAXIMIZED], fraction=240) as w:
+        w.begun()
+        configured(w, (0, 0), (1100, 720))
         w.ends()
 
 
@@ -954,6 +1004,68 @@ def a_compositor_that_does_not_listen(exe):
         w.expect("expose")
         assert w.shows(7)["pixels"][0] == 7
         assert w.log == [], w.log
+        w.ends()
+
+
+def without_memory(w):
+    """The program gets no memory any more beyond what it has; what the limit was before is given back."""
+    pid = w.process.pid
+    before = resource.prlimit(pid, resource.RLIMIT_AS)
+    pages = int(pathlib.Path(f"/proc/{pid}/statm").read_text().split()[0])
+    resource.prlimit(pid, resource.RLIMIT_AS, (pages * resource.getpagesize(), before[1]))
+    return before
+
+
+def refused_until(w, pauses):
+    """Every frame is refused, and the window asks for the next one after those seconds, more or less."""
+    for pause in pauses:
+        assert w.told(FRAME, 3).startswith("frame=no_memory"), w.log
+        start = time.monotonic()
+        w.expect("expose")
+        took = time.monotonic() - start
+        assert pause - 0.02 <= took < pause + 0.2, (pause, took)
+
+
+@scenario
+def no_memory_for_the_first_frame(exe):
+    """The compositor has nothing to give back: the window tries again by itself, less and less often."""
+    with Window(exe) as w:
+        c = w.compositor
+        w.expect("resize")
+        w.quiet()
+        before = without_memory(w)
+        spent = cpu_seconds(w.process.pid)
+        refused_until(w, (0.25, 0.5, 1))
+        spent = cpu_seconds(w.process.pid) - spent
+        assert spent < 0.2, spent
+        assert w.log == [], w.log
+        resource.prlimit(w.process.pid, resource.RLIMIT_AS, before)
+        w.shows(3)
+        # it has its frame: nothing wakes it any more
+        assert w.told(WAIT, 700) == "ready=0"
+        w.quiet()
+        # another time is counted from the start
+        c.configure(900, 500)
+        w.expect("resize")
+        before = without_memory(w)
+        refused_until(w, (0.25,))
+        resource.prlimit(w.process.pid, resource.RLIMIT_AS, before)
+        w.shows(4)
+        assert w.log == [], w.log
+        w.ends()
+
+
+@scenario
+def no_memory_for_long(exe):
+    """It is told once, and tried on at the longest pause."""
+    with Window(exe) as w:
+        w.expect("resize")
+        w.quiet()
+        before = without_memory(w)
+        refused_until(w, (0.25, 0.5, 1, 2, 4, 4))
+        assert w.log == ["event=frame_wait status=long reason=no_buffer waited_ms=3750 fallback=try_every_4000_ms"], w.log
+        resource.prlimit(w.process.pid, resource.RLIMIT_AS, before)
+        w.shows(3)
         w.ends()
 
 

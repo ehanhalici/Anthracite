@@ -4,6 +4,7 @@
      definitions counted in 64 bits here;
    - the table of objects: a number is given once, is free again after delete_id alone, and a full table gives
      none;
+   - the pauses before a frame without memory is tried again;
    - the client (win_wl/wl_client.sats) over streams of messages, right ones and wrong ones: a stream is read to
      its end or the connection is given up, and what the program is told and what goes out are the same whether
      the bytes come in one piece, seven at a time or one by one. *)
@@ -19,6 +20,7 @@ staload "mem.sats"
 staload "win/event_words.sats"
 staload "win/input.sats"
 staload "win_wl/wl_client.sats"
+staload "win_wl/wl_frames.sats"
 staload "win_wl/wl_objects.sats"
 staload "win_wl/wl_proto.sats"
 staload "win_wl/wl_scale.sats"
@@ -445,6 +447,61 @@ fun put_right{a:nat | a <= STREAM_WORDS} .<STREAM_WORDS-a>. (
         put_right(stream, at + RIGHT_WORDS, targets, seed)
     end
 
+(* ---- Frames there is no memory for ---- *)
+
+fn is_long(news: RetryNews): bool =
+    case+ news of
+    | RetryNothing() => false
+    | RetryLong() => true
+
+(* A frame is refused at now, while the compositor has nothing to give back: nothing is told before the pause is
+   over, and one KindExpose then. Only where the longest pause begins for the first time that is said. *)
+fn pause_wrong{n:nat | n <= 1000000000}(
+    r: &Client >> _,
+    now: llint(n),
+    pause: llint,
+    long: bool
+): Nat = let
+    val text = bufn_make(KEY_TEXT_BYTES)
+    val () = row_later(r)
+    val begun = test_miss(is_long(client_retry(r, now)) = long)
+    val due = retry_due(r)
+    val length = test_miss(due = now + pause * 1000000LL)
+    (* a wait that ends before, for something else *)
+    val before = test_miss(~is_long(client_retry(r, now))) + test_miss(events_waiting(r) = 0)
+    val () = row_later(r)
+    val same = test_miss(retry_due(r) = due)
+    val after = test_miss(~is_long(client_retry(r, 1000000000000LL)))
+    val told = test_miss(events_waiting(r) = 1) + test_miss(retry_due(r) = 0LL)
+    (* the one KindExpose *)
+    val _ = event_take(r, text)
+    val left = test_miss(events_waiting(r) = 0)
+    val () = bufn_free(text)
+in
+    begun + length + before + same + after + told + left
+end
+
+fn retries_wrong(): Nat = let
+    var r: Client = client_make()
+    val idle = test_miss(retry_due(r) = 0LL) + test_miss(~is_long(client_retry(r, 5LL)))
+    val still = test_miss(retry_due(r) = 0LL) + test_miss(events_waiting(r) = 0)
+    val short =
+        pause_wrong(r, 0LL, 250LL, false)
+            + pause_wrong(r, 7LL, 500LL, false)
+            + pause_wrong(r, 1000000000LL, 1000LL, false)
+            + pause_wrong(r, 3LL, 2000LL, false)
+    val long =
+        pause_wrong(r, 0LL, 4000LL, true)
+            + pause_wrong(r, 0LL, 4000LL, false)
+            + pause_wrong(r, 0LL, 4000LL, false)
+    val () = row_later(r)
+    val () = client_lose(r, LostClosed())
+    val lost = test_miss(retry_due(r) = 0LL)
+    val () = client_free(r)
+in
+    idle + still + short + long + lost
+end
+
 (* ---- What a client makes of a stream ---- *)
 
 fn mixed(digest: uint, v: int): uint = (digest * 31u) lxor uint_of(v)
@@ -737,6 +794,8 @@ implement main() = let
     val () = println!("event=wayland_scales scales=", 901, " errors=", scales)
     val objects = objects_wrong()
     val () = println!("event=wayland_objects errors=", objects)
+    val retries = retries_wrong()
+    val () = println!("event=wayland_retries errors=", retries)
     var targets: Targets = targets_of()
     val there = targets_wrong(targets)
     val stream = bufn_make(STREAM_BYTES)
@@ -769,7 +828,7 @@ implement main() = let
     val left = test_miss(mem_live() = live)
     val () = println!("event=wayland_memory errors=", left)
 in
-    if words + scales + objects + there + right + read + broken + left = 0 then
+    if words + scales + objects + retries + there + right + read + broken + left = 0 then
         0
     else
         1

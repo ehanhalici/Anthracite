@@ -562,6 +562,20 @@ fn loss_noticed(r: &LinkState >> _):<1> void =
     else
         ()
 
+(* ---- A frame there is no memory for ---- *)
+
+(* Told once: from here on the pauses are all as long. *)
+fn frame_retried(r: &LinkState >> _, now: Instant):<1> void =
+    case+ client_retry(r.client, now) of
+    | RetryNothing() => ()
+    | RetryLong() => println!(
+            "event=frame_wait status=long reason=no_buffer waited_ms=",
+            RETRY_MS_MAX - RETRY_MS_FIRST,
+            " fallback=try_every_",
+            RETRY_MS_MAX,
+            "_ms"
+        )
+
 (* ---- One round ---- *)
 
 implement link_go(r) = let
@@ -573,6 +587,7 @@ implement link_go(r) = let
     val () = pipes_go(r, now)
     val () = paste_next(r, now)
     val () = client_settle(r.client)
+    val () = frame_retried(r, now)
     val () = cursor_go(r)
     val () = link_flush(r)
     val () = loss_noticed(r)
@@ -636,6 +651,7 @@ fn wait_until{ms:int}(ms: int(ms), due: Deadline, now: Instant):<> [r:int] int(r
 implement link_listen(r, wake, ms) = let
     val now = instant_now()
     val ms = wait_until(ms, repeat_due(r.client), now)
+    val ms = wait_until(ms, retry_due(r.client), now)
     val ms = wait_until(ms, taking_due(r.taking), now)
     val ms = wait_until(ms, giving_due(r.giving), now)
     var places = @[Listened][PLACES] (listened(~1, ListenRead()))
