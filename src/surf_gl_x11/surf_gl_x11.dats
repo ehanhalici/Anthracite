@@ -19,13 +19,6 @@ staload "gfx_gl/gl_device.sats"
 staload "surf_gl_x11/surf_state.sats"
 staload "surf_gl_x11/glx.sats"
 
-fn listed_free(list: ptr):<1> void =
-    if ptr_isnot_null(list) then
-        (* no action: XFree has no outcome to act on *)
-        seen_int(int_word(glx_list_free(list)))
-    else
-        ()
-
 (* The depth a visual answers; one no visual has is logged and answered with the nearest. *)
 fn visual_depth{v:int}(v: int(v)):<1> VisualDepth =
     if v < 0 then let
@@ -40,56 +33,148 @@ fn visual_depth{v:int}(v: int(v)):<1> VisualDepth =
         32
     end
 
-implement surface_choose(dpy, screen) = let
-    var fb: ptr = the_null_ptr
-    var visual: ptr = the_null_ptr
-    var vi: ptr = the_null_ptr
-    var list: ptr = the_null_ptr
-    var depth: int = 0
-    val chose = x_choose_fb(dpy, screen, fb, visual, vi, list, depth)
+(* The first of the server's configurations that can be drawn in through a window with two buffers and
+   eight bits of each colour; null when it has none. *)
+fn config_choose{s:int}(dpy: ptr, screen: int(s)):<1> ptr = let
+    var attributes = @[int] (
+        GLX_X_RENDERABLE,
+        True,
+        GLX_DRAWABLE_TYPE,
+        GLX_WINDOW_BIT,
+        GLX_RENDER_TYPE,
+        GLX_RGBA_BIT,
+        GLX_X_VISUAL_TYPE,
+        GLX_TRUE_COLOR,
+        GLX_RED_SIZE,
+        8,
+        GLX_GREEN_SIZE,
+        8,
+        GLX_BLUE_SIZE,
+        8,
+        GLX_ALPHA_SIZE,
+        8,
+        GLX_DEPTH_SIZE,
+        0,
+        GLX_DOUBLEBUFFER,
+        True,
+        None
+    )
+    var count: int
+    val (first | list) = glXChooseFBConfig{10}(dpy, screen, attributes, count)
 in
-    if chose = 0 then
-        SurfaceNoVisual()
-    else
-        SurfaceChosen(
-            GLX_CONFIG(@{fb = fb, vi = vi, list = list}),
-            visual,
-            visual_depth(int_word(depth))
-        )
+    if ptr_is_null(list) then let
+        prval None_v() = first
+    in
+        the_null_ptr
+    end else if count <= 0 then let
+        prval None_v() = first
+    in
+        the_null_ptr
+    end else let
+        prval Some_v(first) = first
+        val config = !list
+        (* no action: XFree has no outcome to act on *)
+        val () = seen_int(int_word(glx_list_free(first | list)))
+    in
+        config
+    end
 end
 
-fn no_window():<> ulint = g0int2uint_int_ulint(0)
+(* The window is made with the visual itself, the server's own: what described it is freed here. *)
+fn visual_chosen(config: ptr, info: &VisualInfo):<1> SurfaceChoice =
+    SurfaceChosen(GLX_CONFIG(config), info.visual, visual_depth(info.depth))
 
-implement surface_open(dpy, win, config) = let
-    val+ ~GLX_CONFIG(c) = config
-    val ctx = x_create_ctx(dpy, c.fb)
-    val made = x_make_current(dpy, win, ctx)
+implement surface_choose(dpy, screen) = let
+    val config = config_choose(dpy, screen)
 in
-    if ptr_is_null(ctx) then let
-        val () = println!("event=platform_open status=rejected reason=gl_context_create_failed")
-        val () = listed_free(c.vi)
-        val () = listed_free(c.list)
+    if ptr_is_null(config) then
+        SurfaceNoVisual()
+    else let
+        val (info | list) = glXGetVisualFromFBConfig(dpy, config)
     in
-        SurfaceRefused()
-    end else if made = 0 then let
+        if ptr_is_null(list) then let
+            prval None_v() = info
+        in
+            SurfaceNoVisual()
+        end else let
+            prval Some_v(info) = info
+            val chosen = visual_chosen(config, !list)
+            (* no action: XFree has no outcome to act on *)
+            val () = seen_int(int_word(glx_list_free(info | list)))
+        in
+            chosen
+        end
+    end
+end
+
+datavtype ContextOpening =
+    | {l:agz} ContextReady of (GlxContext(l) | ptr(l))
+    (* the library or the server makes no such context *)
+    | ContextRefused of ()
+
+(* A context of the OpenGL 3.3 core profile over config. *)
+fn context_open(dpy: ptr, config: ptr):<1> ContextOpening = let
+    val create = glXGetProcAddressARB("glXCreateContextAttribsARB")
+in
+    if ptr_is_null(create) then
+        ContextRefused()
+    else let
+        var attributes = @[int] (
+            GLX_CONTEXT_MAJOR_VERSION,
+            3,
+            GLX_CONTEXT_MINOR_VERSION,
+            3,
+            GLX_CONTEXT_PROFILE_MASK,
+            GLX_CONTEXT_CORE_PROFILE_BIT,
+            None
+        )
+        val (held | context) =
+            glx_context_create{..}{3}(create, dpy, config, the_null_ptr, True, attributes)
+    in
+        if ptr_is_null(context) then let
+            prval None_v() = held
+        in
+            ContextRefused()
+        end else let
+            prval Some_v(held) = held
+        in
+            ContextReady(held | context)
+        end
+    end
+end
+
+(* The context becomes the current one, for good. *)
+fn surface_over{l:agz}(
+    held: GlxContext(l) | dpy: ptr,
+    win: ulint,
+    context: ptr(l)
+):<1> SurfaceOpening =
+    if int_word(glXMakeCurrent(held | dpy, win, context)) = 0 then let
         val () = println!("event=platform_open status=rejected reason=gl_make_current_failed")
-        val () = x_destroy_ctx(dpy, ctx)
-        val () = listed_free(c.vi)
-        val () = listed_free(c.list)
+        val () = glXDestroyContext(held | dpy, context)
     in
         SurfaceRefused()
     end else
-        SurfaceReady(GLX_SURFACE(@{ctx = ctx, vi = c.vi, list = c.list}))
+        SurfaceReady(GLX_SURFACE(held | context))
+
+implement surface_open(dpy, win, config) = let
+    val+ ~GLX_CONFIG(config) = config
+in
+    case+ context_open(dpy, config) of
+    | ~ContextReady(held | context) => surface_over(held | dpy, win, context)
+    | ~ContextRefused() => let
+            val () = println!("event=platform_open status=rejected reason=gl_context_create_failed")
+        in
+            SurfaceRefused()
+        end
 end
 
 implement surface_close(dpy, surface) = let
-    val+ ~GLX_SURFACE(s) = surface
+    val+ ~GLX_SURFACE(held | context) = surface
     (* no action: the context is destroyed next whether or not it was let go *)
-    val () = seen_int(int_word(x_make_current(dpy, no_window(), the_null_ptr)))
-    val () = x_destroy_ctx(dpy, s.ctx)
-    val () = listed_free(s.vi)
+    val () = seen_int(int_word(glx_let_go(dpy, NO_WINDOW, the_null_ptr)))
 in
-    listed_free(s.list)
+    glXDestroyContext(held | dpy, context)
 end
 
 (* The context of the window is current since plat_open. *)
@@ -101,5 +186,5 @@ implement rend_open(p) =
 implement rend_present(r, p) = let
     val @(dpy, win) = x11_connection(p)
 in
-    x_swap(dpy, win)
+    glXSwapBuffers(dpy, win)
 end

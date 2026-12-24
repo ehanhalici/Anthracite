@@ -1,5 +1,6 @@
 """What becomes of shaders the driver refuses: the log lines, byte for byte around the driver's own words,
 one write each; the program that is not made, and the window that is not drawn in without all of them.
+And the window that is not there without a context of OpenGL 3.3.
 
 usage: verify_gl_program.py <gl_program_contracts>
 """
@@ -86,6 +87,16 @@ def check_window(exe):
             other.unlink()
 
 
+def check_context(exe):
+    """A server that makes no 3.3 core context: the refusal is told once, and there is no window. Mesa alone
+    can be asked for an older OpenGL."""
+    lines, _ = run(exe, MESA_GL_VERSION_OVERRIDE="2.1")
+    if lines == ["window=open"]:
+        print("context=not_checked reason=driver_keeps_its_version")
+        return
+    assert lines == ["event=platform_open status=rejected reason=gl_context_create_failed", "window=none"], lines
+
+
 def main():
     exe = sys.argv[1]
     if run(exe)[0] != ["window=open"]:
@@ -93,6 +104,7 @@ def main():
         return 77
     check_programs(exe)
     check_window(exe)
+    check_context(exe)
     print("event=gl_program_contracts status=ok")
     return 0
 
