@@ -187,6 +187,11 @@ değişen dosyayı izler. Yeni ad ancak şu üç koşulla girer: listeden bir do
 kalkmıştır; yeni ad HEAD'de olmayan bir dosyadır; sınırın bütünü büyümemiştir, yani C gövde satırı,
 C döngüsü ve C'ye bağlanan ad sayılarının hiçbiri artmamıştır (`#include`, koşul ve boş koruyucu
 satırları sayılmaz).
+**Yeni arka uç** (kullanıcı onayı 2026-12-24): C sınırı olmayan bir arka uç dizini (`ats_modules.py` `BACKENDS`) ilk sınır
+dosyalarını tek commit'te alır. Her biri şu üç koşulu sağlar: HEAD'de olmayan bir `.sats`'tır ve dizinin HEAD'de sınır dosyası
+yoktur; içinde C yoktur (C bloğu yalnız `#include`, `$extval` yalnız tek bir ad, `$extype` yalnız bir tür); bağladığı her
+işlevin `os_calls.toml`'da satırı vardır ve o dizinde kullanılabilir. Dizinin sınırı bir kez kurulur, sonraki bağlamalar var
+olan dosyalara girer.
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 

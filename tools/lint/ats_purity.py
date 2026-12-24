@@ -27,6 +27,7 @@ import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ats_modules as modules  # noqa: E402  (module_of, the shell / effect region)
+import os_calls  # noqa: E402  (the table of what the program asks of the system)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "tools" / "lint" / "ats_purity.toml"
@@ -72,7 +73,7 @@ RULES = {
     "ATS038": "fun/fn declaration in the pure core without an effect annotation (:<> when pure, else its effects named, :<!wrt> ...) above the frozen per-module count",
     "ATS039": "plain int (or I32) in a declared type (parameter, result, record field, constructor argument) above the frozen per-module count: index it, range it or give it a datatype",
     "ATS037": "prelude arrayptr_* storage call (make/free/encode/copy...) outside src/mem_array.hats and the Buf owner src/mem.dats (typed arrays go through mem_array_*)",
-    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source; a file of the C boundary that moves takes its row along when the boundary does not grow)",
+    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source; a file of the C boundary that moves takes its row along when the boundary does not grow; a backend directory without one gets its first, declarations alone)",
 }
 
 
@@ -1510,6 +1511,7 @@ def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
 # So a table can be born only at the real count and from then on only shrinks.
 #
 # Move: the lists of C files and bindings follow a file that is split or renamed (move_refusal).
+# Backend: a backend directory that has no C boundary yet gets one (backend_refusal).
 
 # c_arith.toml is C-ARITH's table (tools/lint/c_arith.py counts generated C, so its real
 # count needs a build; it was born with its rule and from then on only shrinks here).
@@ -1606,6 +1608,8 @@ def rule_table_growth(report: Report) -> None:
                 refusal = refreeze_refusal(path, table, value, head[table]) if grown else None
                 if refusal and path == str(CONFIG.relative_to(ROOT)) and table in MOVE_TABLES:
                     refusal = move_refusal(table, head, new)
+                    if refusal and table == "boundary":
+                        refusal = backend_refusal(head[table], value, refusal)
                 if grown and refusal is None:
                     continue
                 for g in grown:
@@ -1695,6 +1699,69 @@ def move_refusal(table: str, head: dict, new: dict) -> str | None:
     sizes = [c_boundary_size(toml, lambda f, tree=tree: git_show(f"{tree}:{f}")) for toml, tree in ((head, "HEAD"), (new, ""))]
     grown = [f"{what} {n} -> {sizes[1][what]}" for what, n in sizes[0].items() if sizes[1][what] > n]
     return f"the C boundary grew ({', '.join(grown)}): a move takes nothing new along" if grown else None
+
+
+# A new backend (the user's approval of 2026-12-24): the directory of one speaks to a library or a system
+# nothing spoke to before, so its first files of the C boundary are new rows. They are accepted, all in one
+# commit, when each
+#   1. is a new .sats in a backend directory (ats_modules.BACKENDS) no listed file of HEAD lies in,
+#   2. holds no C: its C blocks only include headers, and what it takes from C are functions, the values of
+#      single names and types,
+#   3. binds only functions tools/lint/os_calls.toml has a row for that this directory may use.
+C_INCLUDE = re.compile(r'\s*(?:#\s*include\s+(?:<[^<>"]+>|"[^<>"]+")\s*)?')
+C_VALUE = re.compile(r"\$ext(val|ype|ype_struct|kind)\b")
+
+
+def backend_refusal(head: dict, new: dict, not_moved: str) -> str | None:
+    """Why the new rows of [boundary] are not the first ones of a backend (None: they are)."""
+    if table_growth({k: v for k, v in head.items() if k != "files"}, {k: v for k, v in new.items() if k != "files"}, ""):
+        return "only the list of files takes the rows of a new backend"
+    names = [f for f in new["files"] if f not in head["files"]]
+    homes = {name: modules.backend_of(name) for name in names}
+    if not any(homes.values()):
+        return not_moved
+    calls = tomllib.loads(git_show(":tools/lint/os_calls.toml") or "")
+    for name in names:
+        home, text = homes[name], git_show(f":{name}")
+        if home is None or not name.endswith(".sats"):
+            return f"{name} is no .sats of a backend directory (tools/lint/ats_modules.py BACKENDS)"
+        if text is None or git_show(f"HEAD:{name}") is not None:
+            return f"{name} is not a new file of this commit"
+        old = next((f for f in head["files"] if f.startswith(home + "/")), None)
+        if old:
+            return f"{home} has its C boundary already ({old}): what it binds more goes there"
+        fault = declarations_fault(lex(name, text), calls)
+        if fault:
+            return f"{name}: {fault}"
+    return None
+
+
+def declarations_fault(src: Source, calls: dict) -> str | None:
+    """What in the file is more than declarations of functions the table knows."""
+    for start, end in src.c_blocks:
+        body = re.sub(r"^%\{[#^$]?|%\}$", "", src.raw[start:end])
+        for line in C_COMMENT.sub(" ", body).split("\n"):
+            if not C_INCLUDE.fullmatch(line):
+                return f"C in a file of declarations: {line.strip()[:60]}"
+    for m in C_VALUE.finditer(src.code):
+        text = next((t for offset, t in src.strings if offset > m.start()), "")
+        if m.group(1) == "val" and not re.fullmatch(r"\w+", text):
+            return f"$extval of an expression: {text[:60]}"
+        if m.group(1) != "val" and re.search(r"[()]", text):
+            return f"$ext{m.group(1)} of more than a type: {text[:60]}"
+    for offset, text in src.strings:
+        if not re.match(r"(?:mac|ext|sta)#", text):
+            continue
+        bound = BINDING.match(text)
+        if not bound or bound.group(1) != "mac":
+            return f"{text}: only a function of C is bound here (mac#name)"
+        called = bound.group(2) or _bound_name(src, offset)
+        kind, row = os_calls.row_of(called, calls)
+        if kind in (None, "toolchain"):
+            return f"{called} has no row in tools/lint/os_calls.toml"
+        if kind in ("system", "library") and not os_calls.allowed(src.path, row["where"]):
+            return f"{called} belongs to {', '.join(row['where'])} (tools/lint/os_calls.toml)"
+    return None
 
 
 def staged_ats_changes() -> list:

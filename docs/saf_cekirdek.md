@@ -1740,6 +1740,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `event=display_error … error=cannot_open_renderer`).
   - **C sınırı taşındı, büyümedi:** ATS035'e dar bir taşınma izni eklendi (kullanıcı onayı 2026-12-24; koşulları `docs/skill.md`).
     Dalga 0'da C gövdesi 2827 satırdan 2777'ye, bağlanan ad 520'den 505'e indi; döngü sayısı 83'te kaldı (testlerle birlikte).
+    Yeni bir arka uç dizini ilk sınır dosyalarını yalnız C'siz bildirimlerle açabilir (kullanıcı onayı 2026-12-24).
   - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır; bir sisteme özgü adın hangi dizinde
     kullanılabileceği ve öbür sistemdeki karşılığı satırında yazar.
   - **C başlıkları yalnız POSIX.1-2008'i açar:** derleme `-D_XOPEN_SOURCE=700` kullanır; `_DEFAULT_SOURCE`, `_GNU_SOURCE` ve

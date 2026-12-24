@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ats_purity as gate  # noqa: E402
@@ -780,6 +781,76 @@ class BoundaryMove(unittest.TestCase):
     def test_other_lists_do_not_move(self):
         spin = '\n[[nonterminating]]\nfile = "src/zz/a.dats"\nname = "spin"\nreason = "r"\n'
         self.assertIn("not a ratchet table", self.staged({self.TOML: self.moved + spin}))
+
+
+class BackendBoundary(unittest.TestCase):
+    """ATS035: a backend directory without a C boundary gets its first files, declarations alone."""
+
+    TOML = "tools/lint/ats_purity.toml"
+    CALLS = "tools/lint/os_calls.toml"
+    HOME = "src/surf_zz"         # a backend no build has
+    NEW = HOME + "/zz_socket.sats"
+    TEXT = ('%{#\n#include <sys/socket.h>\n#include "zz.h"\n/* a word\n   more */\n%}\n(* Sockets. "mac#nobody" *)\n'
+            'macdef AF_UNIX = $extval(int, "AF_UNIX")\n'
+            'stacst none: addr\nmacdef NONE = $extval(ptr(none), "MAP_FAILED")\n'
+            'typedef Room = $extype_struct "struct { struct cmsghdr h; int fd[28]; }" of { h = int }\n'
+            'fun os_zz_socket(domain: int):<!wrt> int = "mac#zz_socket"\nfun close(fd: int):<!wrt> int = "mac#"\n')
+
+    def setUp(self):
+        def head(path):
+            return subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)
+        self.head, self.calls = head(self.TOML), head(self.CALLS)
+        self.row = self.calls.replace("[posix]\n", '[posix]\nzz_socket = "XSH"\n')
+        known = mock.patch.dict(gate.modules.BACKENDS, {self.HOME: ("src/gfx",)})
+        known.start()
+        self.addCleanup(known.stop)
+
+    def listing(self, *names, toml=None):
+        rows = "".join(f'  "{name}",\n' for name in names)
+        return (toml or self.head).replace('  "src/airlock.sats",\n', '  "src/airlock.sats",\n' + rows, 1)
+
+    def staged(self, text=TEXT, blobs=()) -> str:
+        return staged_ats035({self.TOML: self.listing(self.NEW), self.CALLS: self.row, self.NEW: text, **dict(blobs)},
+                             from_head=True)
+
+    def test_the_first_files_of_a_backend_are_accepted(self):
+        self.assertEqual(self.staged(), "")
+        other = self.HOME + "/zz_memory.sats"
+        self.assertEqual(self.staged(blobs={self.TOML: self.listing(self.NEW, other), other: self.TEXT}), "")
+
+    def test_they_hold_no_c(self):
+        for line in ("static int zz;", "#define ZZ 1", "#include <a.h> int zz;", "extern int zz(void);"):
+            self.assertIn("C in a file of declarations", self.staged(self.TEXT.replace('#include "zz.h"', line)), line)
+        for value in ("zz()", "A | B", "(A)", ""):
+            self.assertIn("$extval of an expression", self.staged(self.TEXT.replace("MAP_FAILED", value)), value)
+        self.assertIn("more than a type", self.staged(self.TEXT.replace("int fd[28]", "int fd[sizeof(int)]")))
+
+    def test_they_bind_functions_the_table_knows(self):
+        self.assertIn("zz_socket has no row", self.staged(blobs={self.CALLS: self.calls}))
+        self.assertIn("zz_close has no row", self.staged(self.TEXT.replace("fun close", "fun zz_close")))
+        self.assertIn("syscall belongs to src/os_linux", self.staged(self.TEXT.replace("mac#zz_socket", "mac#syscall")))
+        self.assertIn("XOpenDisplay belongs to", self.staged(self.TEXT.replace("mac#zz_socket", "mac#XOpenDisplay")))
+        self.assertIn("__tls_get_addr has no row", self.staged(self.TEXT.replace("mac#zz_socket", "mac#__tls_get_addr")))
+        for text in ("ext#zz_socket", "sta#zz_socket", "mac#zz_socket + 1"):
+            self.assertIn("only a function of C", self.staged(self.TEXT.replace("mac#zz_socket", text)), text)
+
+    def test_only_a_backend_directory_without_a_boundary_has_first_files(self):
+        def alone(name):
+            return self.staged(blobs={self.TOML: self.listing(name), name: self.TEXT, self.NEW: None})
+        self.assertIn("nothing moved", alone("src/zz/socket.sats"))
+        self.assertIn("nothing moved", alone("src/gfx/zz_socket.sats"))
+        self.assertIn("src/win_x11 has its C boundary already", alone("src/win_x11/zz_socket.sats"))
+        self.assertIn("is no .sats", alone(self.HOME + "/zz_socket.dats"))
+        self.assertIn("is no .sats", self.staged(blobs={self.TOML: self.listing(self.NEW, "src/zz/socket.sats"),
+                                                        "src/zz/socket.sats": self.TEXT}))
+        self.assertIn("not a new file", self.staged(blobs={self.NEW: None}))
+
+    def test_nothing_else_of_the_table_grows_with_them(self):
+        root = self.listing(self.NEW).replace("root_inline_c = [\n", f'root_inline_c = [\n  "{self.NEW}",\n')
+        self.assertIn("only the list of files", self.staged(blobs={self.TOML: root}))
+        source = self.HOME + "/zz.c"
+        listed = self.listing(self.NEW).replace('  "src/airlock.cats",\n', f'  "src/airlock.cats",\n  "{source}",\n', 1)
+        self.assertIn("[c_sources] refused", self.staged(blobs={self.TOML: listed, source: "int zz;\n"}))
 
 
 def gate_check(files: dict) -> list:
