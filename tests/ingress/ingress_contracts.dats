@@ -47,7 +47,13 @@ staload "core_runtime/config_io.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "foundation/instant.sats"
-staload "support/test_os_airlock.sats"
+#if defined(ANTHRACITE_OS_WIN)
+#then
+staload "os_win/set_environment_airlock.sats"
+#else
+staload "os_posix/set_environment_airlock.sats"
+
+#endif
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 staload "airlock.sats"

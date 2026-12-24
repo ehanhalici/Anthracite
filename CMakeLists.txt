@@ -36,6 +36,7 @@ endif()
 set(ANTHRACITE_TOOL_DIR "")
 if(ANTHRACITE_WINDOW STREQUAL "win32")
   set(CMAKE_C_LINK_EXECUTABLE "${ANTHRACITE_WINDOWS_LINK}")
+  set(CMAKE_EXECUTABLE_SUFFIX ".exe")
   anthracite_data_tools()
 endif()
 

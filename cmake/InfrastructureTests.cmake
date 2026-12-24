@@ -628,11 +628,13 @@ add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/
   "$<TARGET_FILE:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)
 # The text of Windows' calls (src/os_win/wide.dats): pure, so it is held against Python's on every system.
+set(WIDE_C_SOURCES "")
 if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
-  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c" "${CMAKE_SOURCE_DIR}/src/os_win/wide.dats"
+  set(WIDE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+  anthracite_ats_compile("${WIDE_C_SOURCES}" "${CMAKE_SOURCE_DIR}/src/os_win/wide.dats"
     TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
 endif()
-anthracite_contract_test(wide_contracts tests/os_win/wide_contracts.dats "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+anthracite_contract_test(wide_contracts tests/os_win/wide_contracts.dats ${WIDE_C_SOURCES})
 target_link_libraries(wide_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
 add_test(NAME wide_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_wide.py"
   "$<TARGET_FILE:wide_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
@@ -960,10 +962,4 @@ foreach(name w32_pure_contracts frame_rows_contracts)
   target_link_options(${name} PRIVATE -fuse-ld=lld)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
-endforeach()
-# The linker names a program of Windows so by itself; the tests have to find it.
-foreach(name w32_window_contracts w32_numbers_contracts w32_pure_contracts frame_rows_contracts)
-  if(ANTHRACITE_WINDOW STREQUAL "win32" AND TARGET ${name})
-    set_target_properties(${name} PROPERTIES SUFFIX .exe)
-  endif()
 endforeach()

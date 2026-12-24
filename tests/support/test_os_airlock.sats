@@ -5,4 +5,3 @@
 %}
 
 fun c_atoi(s: string): int = "mac#atoi"
-fun set_env(name: string, value: string, overwrite: int): int = "mac#setenv"

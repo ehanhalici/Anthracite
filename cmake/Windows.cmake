@@ -44,7 +44,6 @@ if(NOT status EQUAL 0)
   message(FATAL_ERROR "llvm-dlltool ${stack_check} üretemedi")
 endif()
 
-set(CMAKE_EXECUTABLE_SUFFIX ".exe")
 # A test that is a program itself is started with Wine; a test that starts one is told of it.
 set(CMAKE_CROSSCOMPILING_EMULATOR "$ENV{ANTHRACITE_WINE}")
 # No console opens beside the window; a program started from one, or by a test, still writes to it.

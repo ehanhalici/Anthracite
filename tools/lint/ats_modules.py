@@ -242,8 +242,9 @@ def built_backends(build):
 
 def has_headers(rel, built):
     """Whether the C headers a file asks for are there in a build of these backends: a file outside the backends, and
-    one of a backend that calls no library, needs none of one system."""
-    backend = backend_of(rel)
+    one of a backend that calls no library, needs none of one system. The tests of a backend lie in tests/ under its
+    name."""
+    backend = backend_of(re.sub(r"^tests/", "src/", rel))
     if backend is None or backend in ("src/gfx_cpu", "src/gfx_gpu"):
         return True
     return (backend in WINDOWS_BACKENDS) == ("src/os_win" in (built or ()))

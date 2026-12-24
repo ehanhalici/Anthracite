@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "gfx/gfx.sats"
 staload "gfx_gl/gl.sats"
 staload "support/frame_pixels.sats"
-staload "font/resources/font_gl_airlock.sats"
+staload "gfx_gl/frame_read_airlock.sats"
 #include "support/frame_pixels_sample.hats"
 
 implement frame_pixels_read(r, x, y, w, h, b) =
