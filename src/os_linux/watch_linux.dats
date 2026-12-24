@@ -26,15 +26,11 @@ staload "effect/need.sats"
 #include "foundation/child_path.hats"
 #include "mem_array.hats"
 
-(* Linux ABI values (sys/inotify.h). *)
-(* close_write, moved_from, moved_to, create, delete; only directories are watched. *)
-macdef WATCH_MASK = 16778184
-macdef IN_MOVED_TO_BIT = 128
-macdef IN_CREATE_BIT = 256
-macdef IN_Q_OVERFLOW_BIT = 16384
-macdef IN_IGNORED_BIT = 32768
-macdef IN_ISDIR_BIT = 1073741824
+(* The changes of a directory that are asked for: a file written, moved or removed, and a new name. *)
+macdef WATCH_MASK =
+    IN_CLOSE_WRITE lor IN_MOVED_FROM lor IN_MOVED_TO lor IN_CREATE lor IN_DELETE lor IN_ONLYDIR
 
+(* The four words of a record before its name (struct inotify_event, a layout the kernel keeps). *)
 macdef EVENT_HEADER_BYTES = 16
 macdef READ_BYTES = 16384
 
@@ -57,11 +53,9 @@ macdef TREE_WALK_BUDGET = 1000000
 
 (* ---- inotify ----------------------------------------------------------------------- *)
 
-(* IN_NONBLOCK and IN_CLOEXEC (sys/inotify.h). *)
-macdef INOTIFY_NONBLOCK_CLOEXEC = 526336
-
 (* A descriptor whose reads do not wait. *)
-fn inotify_open():<!wrt> FdRead = count_or_none(int_word(os_inotify_init(INOTIFY_NONBLOCK_CLOEXEC)))
+fn inotify_open():<!wrt> FdRead =
+    count_or_none(int_word(os_inotify_init(g0uint2int_uint_int(IN_NONBLOCK lor IN_CLOEXEC))))
 
 (* The watch of the directory at path, or ~1. *)
 fn inotify_watch(fd: Fd, path: string, mask: uint):<!wrt> [r:int | r >= ~1] int(r) =
@@ -272,7 +266,7 @@ fun add_watch{c:nat | c < WATCH_LIMIT}(
     paths: &Buf >> _,
     dir: !Buf
 ): [d:nat | d <= WATCH_LIMIT] @(WatchTable(d), WatchAdded) = let
-    val wd = inotify_watch(fd, buf_cstr(dir), i2u(WATCH_MASK))
+    val wd = inotify_watch(fd, buf_cstr(dir), WATCH_MASK)
 in
     if wd >= 0 then let
         val noted = note_entry(table, paths, wd, dir)
@@ -690,7 +684,7 @@ end
 (* What happened, as the bits of a record's mask (word_at). *)
 typedef EventMask = [m:nat | m < 2147483648] int(m)
 
-fun has_bit(mask: EventMask, bit: EventMask): bool = anth_bit(mask, bit) <> 0
+fun has_bit(mask: EventMask, bit: uint): bool = (u_of(mask) land bit) <> u_zero()
 
 (* The length of the zero padded name in the used bytes at s: up to the first zero. *)
 fun name_length{m:nat | m <= SZ_MAX}{s,u,i:nat | s + u <= m; i <= u} .<u-i>. (
@@ -733,9 +727,9 @@ fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
 ): Option_vt(Buf) = let
     val path = child_of(dir, b, s, n)
     val hidden = (if n > 0 then bufn_get(b, s) = 46 else false): bool
-    val appeared = has_bit(mask, IN_CREATE_BIT) orelse has_bit(mask, IN_MOVED_TO_BIT)
+    val appeared = has_bit(mask, IN_CREATE) orelse has_bit(mask, IN_MOVED_TO)
     val () =
-        if not(hidden) andalso appeared andalso has_bit(mask, IN_ISDIR_BIT) then
+        if not(hidden) andalso appeared andalso has_bit(mask, IN_ISDIR) then
             watch_below(w, fd, path)
         else
             ()
@@ -758,7 +752,7 @@ fun record_path{m:nat | m <= SZ_MAX}{s,u:nat | s + u <= m}(
     s: int(s),
     u: int(u)
 ): Option_vt(Buf) =
-    if has_bit(mask, IN_IGNORED_BIT) then let
+    if has_bit(mask, IN_IGNORED) then let
         val () = forget_watch(w, wd)
     in
         None_vt()
@@ -803,7 +797,7 @@ fun records{m,e,k,n,o:nat | e <= m; m <= SZ_MAX; o <= e; n + k <= CHANGES_MAX} .
         val mask = word_at(b, off + 4)
         val len = word_at(b, off + 12)
         val () =
-            if has_bit(mask, IN_Q_OVERFLOW_BIT) then let
+            if has_bit(mask, IN_Q_OVERFLOW) then let
                 (* a dropped change may be a new directory: it would stay unwatched *)
                 val () = watch_missed(w)
             in
