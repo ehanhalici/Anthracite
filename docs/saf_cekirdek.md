@@ -1766,7 +1766,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     atomları her yanıtta değil, açılışta tek soruda istenir.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
-  - **Günlük satırı** 8192 bayta kadar tek `write` ile yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
+  - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: sinyal
+    tutamacı ve bayrağı, günlük kilidinin hücresi, komut satırının ömür boyu odası, bit alanlı `perf_event_attr` başlatıcısı. Hücreler
+    `static` değildir: ikinci bir kopya bağlama hatası verir. Günlük satırı 8192 bayta kadar tek `write` ile çıkar, uzunu kesilmeden
+    kilit altında parça parça yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
