@@ -69,14 +69,12 @@ typedef TickSum = [v:int | ~TICK_SUM_CAP <= v; v <= TICK_SUM_CAP] llint(v)
 (* ---- what the kernel reports ---- *)
 (* The capability to read what the kernel reports about the machine: the sysfs and procfs files
    (topology, cache sizes, the cgroup quota, /proc/stat), sysconf, the affinity mask and the CPU
-   the thread runs on. A linear proof, erased at compile time: only the two entries that probe the
-   machine open it (the functions of the face) and close it when they are done, and every read of
-   those values asks for it, so no other code here reaches them. Each value is turned into a
-   typed one where it is read (kernel_byte, read_path, kernel_cpu, kernel_ticks_per_second,
-   kernel_l2_bytes; the cgroup quota once, cgroup_cpus); nothing inside checks it again. *)
-dataview KernelIo =
-    | KernelIoOpen of ()
-
+   the thread runs on. A linear proof (KernelIo, machine_c.sats), erased at compile time: only the
+   entries that probe the machine open it (the functions of the face) and close it when they are
+   done, and every read of those values asks for it, so no other code here reaches them. Each value
+   is turned into a typed one where it is read (kernel_byte, read_path, kernel_cpu,
+   kernel_ticks_per_second, kernel_l2_bytes; the cgroup quota once, cgroup_cpus); nothing inside
+   checks it again. *)
 prfn kernel_io_close(pf: KernelIo): void = let
     prval KernelIoOpen() = pf
 in
@@ -89,7 +87,7 @@ in
     fn kernel_byte{i:nat | i < TEXT_BYTES}(
         pf: !KernelIo | i: int i
     ):<!ref> [c:nat | c < 256] int(c) = let
-        val c = int_word(k_text(i))
+        val c = int_word(k_text(pf | i))
     in
         (* clamp: a C int that is no byte reads as the end of the text *)
         if c < 0 then 0 else if c < 256 then c else 0

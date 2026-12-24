@@ -125,11 +125,20 @@ in
     word
 end
 
+(* The same for a thread that runs for as long as the program does (thread_start). *)
+fn lasting_body(word: ptr):<1> ptr = let
+    val word = busy_body(word)
+    (* cut short or not, the program has ended by then *)
+    val _ = thread_pause(2147483647)
+in
+    word
+end
+
 (* How long a thread that does nothing but work ran in the 100 ms it was given. *)
 fn thread(): void = let
     var timer: ThreadTimer?
 in
-    case+ thread_start(busy_body, the_null_ptr, timer) of
+    case+ thread_start(lasting_body, the_null_ptr, timer) of
     | ThreadStarted() => let
             prval () = opt_unsome(timer)
             val _ = thread_pause(100000)

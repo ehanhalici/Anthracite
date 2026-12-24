@@ -690,7 +690,7 @@ fn start_worker(arg: ptr):<> maybe_wid = let
 in
     if w < 0LL then
         ~1
-    else if w < 32LL then
+    else if w < llint_of(POOL_MAX) then
         int_of_llint(w)
     else
         ~1

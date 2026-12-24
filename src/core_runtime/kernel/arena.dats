@@ -59,6 +59,7 @@ ANTH_KERNEL_ARENA_ROOTS()
 #define SPAN_PAGES_SMALL 1
 macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
 
+(* The same as an index: no reservation is smaller. *)
 stadef ARENA_FIRST = 104857600
 
 #define COMMIT_STEP 67108864LL
@@ -938,7 +939,7 @@ implement arena_heap_abandon(value) = let
     val h = (
         if link < 1LL then
             ~1
-        else if link <= 128LL then
+        else if link <= llint_of(HEAPS) then
             int_of_llint(link) - 1
         else
             ~1

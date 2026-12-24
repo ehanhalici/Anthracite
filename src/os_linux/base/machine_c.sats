@@ -49,8 +49,13 @@ fun k_set_cpu_total{t,c:nat | t < 2; c < MACHINE_CPUS}(
     v: TickCount
 ):<!wrt> void = "mac#anth_m_set_cpu_total"
 fun k_set_path_byte{i:nat | i < 1024}(i: int i, c: int):<!wrt> void = "mac#anth_m_set_path_byte"
+
+(* The capability to read what the kernel reports about the machine (machine_linux.dats). *)
+dataview KernelIo =
+    | KernelIoOpen of ()
+
 (* The byte at i of what the last file read holds. *)
-fun k_text{i:nat | i < 262144}(i: int i):<!ref> int = "mac#anth_m_text"
+fun k_text{i:nat | i < 262144}(pf: !KernelIo | i: int i):<!ref> int = "mac#anth_m_text"
 
 (* Where a call reads a name or writes its answer. *)
 macdef PATH_ROOM = $extval(PathRoom, "anth_path")
