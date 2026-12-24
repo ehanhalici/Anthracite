@@ -68,6 +68,10 @@ nix-shell
 [`musl.nix`](musl.nix) ile kendisi açar. Dosya başka bilgisayara gidecekse işlemcisi de söylenir:
 `ANTHRACITE_MARCH=x86-64-v3 ./compile.sh -r musl wayland`.
 
+`./compile.sh -r dx win` ekran kartıyla (Direct3D 11), `./compile.sh -r cpu win` işlemciyle çizen Windows programını tek `.exe`
+olarak derler (`build-dx-win32/`, `build-cpu-win32/`) ve burada Wine ile açar; ortamını [`windows.nix`](windows.nix) ile kendisi
+kurar, `~/.wine`'a dokunmaz. Windows 10 ve sonrası içindir; şimdilik yalnız Wine'da sınandı.
+
 `compile.sh` kalan argümanları doğrudan editöre geçirir. Testler için:
 
 ```sh
