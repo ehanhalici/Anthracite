@@ -1,14 +1,25 @@
 %{#
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <linux/mman.h>
+#include <linux/perf_event.h>
 
 /* The C library's headers tell of these only past POSIX; the declarations alone, checked by c_bindings.py. */
 extern int madvise(void *, size_t, int);
 extern int sched_getcpu(void);
 extern long syscall(long, ...);
+
+/* A counter as counters_linux.dats asks for it. In C because three of the fields are bits of a word, which
+ * ATS has no name for. (machine_linux.dats takes this face in twice: by its own name and by machine_c.sats.) */
+#ifndef ANTH_LINUX_COUNTER_ASKED
+#define ANTH_LINUX_COUNTER_ASKED
+static inline void anth_counter_asked(struct perf_event_attr *asked, unsigned long long event) {
+  *asked = (struct perf_event_attr){.size = sizeof *asked, .type = PERF_TYPE_HARDWARE, .config = event, .disabled = 1, .exclude_kernel = 1, .exclude_hv = 1};
+}
+#endif
 %}
 
 (* What the runtime kernel's part of the backend asks of Linux, as it answers: the *_linux.dats of this
@@ -108,3 +119,38 @@ macdef MADV_POPULATE_WRITE = $extval(MemoryAdvice, "MADV_POPULATE_WRITE")
 fun os_madvise(start: ptr, bytes: llint, advice: MemoryAdvice):<!wrt> int = "mac#madvise"
 (* The address offset bytes after start: the prelude's own addition, whose size_t C makes of the long. *)
 fun address_after{o:nat}(start: ptr, offset: llint(o)):<> ptr = "mac#atspre_add_ptr_bsz"
+
+(* ---- Counters (linux/perf_event.h) ---- *)
+
+(* What a counter counts, and what is asked of one. *)
+abst@ype HardwareEvent = $extype "unsigned long long"
+abst@ype CounterRequest = $extype "unsigned long"
+
+macdef PERF_COUNT_HW_CPU_CYCLES = $extval(HardwareEvent, "PERF_COUNT_HW_CPU_CYCLES")
+macdef PERF_COUNT_HW_INSTRUCTIONS = $extval(HardwareEvent, "PERF_COUNT_HW_INSTRUCTIONS")
+macdef PERF_COUNT_HW_CACHE_MISSES = $extval(HardwareEvent, "PERF_COUNT_HW_CACHE_MISSES")
+macdef PERF_EVENT_IOC_ENABLE = $extval(CounterRequest, "PERF_EVENT_IOC_ENABLE")
+macdef PERF_EVENT_IOC_DISABLE = $extval(CounterRequest, "PERF_EVENT_IOC_DISABLE")
+
+abst@ype CounterAsked = $extype "struct perf_event_attr"
+abst@ype PerfEventNumber = $extype "long"
+
+macdef SYS_perf_event_open = $extval(PerfEventNumber, "SYS_perf_event_open")
+
+(* All of it: a counter of that event for a thread's own code, that stands still when it is opened. *)
+fun os_counter_asked(
+    asked: &CounterAsked? >> CounterAsked,
+    event: HardwareEvent
+):<!wrt> void = "mac#anth_counter_asked"
+(* A descriptor, or below 0. No C library wraps the call. *)
+fun os_perf_event_open(
+    number: PerfEventNumber,
+    asked: &CounterAsked,
+    thread: int,
+    processor: int,
+    group: int,
+    flags: ulint
+):<!wrt> lint = "mac#syscall"
+fun os_counter_request(fd: int, request: CounterRequest, argument: int):<!wrt> int = "mac#ioctl"
+(* The bytes of the count, 8 of them when it could be read. *)
+fun os_read_count(fd: int, count: &Long >> _, bytes: size_t):<!ref> ssize_t = "mac#read"

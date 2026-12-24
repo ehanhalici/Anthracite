@@ -97,9 +97,6 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <sys/syscall.h>
-#include <sys/ioctl.h>
-#include <linux/perf_event.h>
 #define ANTH_POOL_MAX 32
 #define ANTH_RING_SLOTS 256
 #define ANTH_RINGS 3            /* 0 = jobs (main -> workers); 1 + kind = results of kind */
@@ -208,10 +205,6 @@ static inline void * anth_k_parked(int i) { return (anth_root_parked[(i)]); }
 static inline void anth_k_set_parked(int i, void *p) { ((void)(anth_root_parked[(i)] = (void *)(p))); }
 
 /* syscalls */
-static inline int anth_k_hw_open(int cfg) { return __extension__({ struct perf_event_attr anth_k_a = {0}; anth_k_a.size = sizeof(anth_k_a); anth_k_a.type = PERF_TYPE_HARDWARE; anth_k_a.config = (uint64_t)(cfg); anth_k_a.disabled = 1; anth_k_a.exclude_kernel = 1; anth_k_a.exclude_hv = 1; (int)syscall(SYS_perf_event_open, &anth_k_a, 0, -1, -1, 0); }); }
-static inline void anth_k_hw_enable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_ENABLE, 0)); }
-static inline void anth_k_hw_disable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_DISABLE, 0)); }
-static inline long anth_k_hw_read(int fd) { return __extension__({ uint64_t anth_k_v = 0; (void)!read((fd), &anth_k_v, sizeof(anth_k_v)); (long)anth_k_v; }); }
 static inline void * anth_k_run_job(void *c, void *j) { return anth_worker_run((c), (j)); }
 static inline void * anth_k_context_open(void) { return anth_worker_context_open(); }
 #endif /* ANTH_KERNEL_POOL_IMPL */

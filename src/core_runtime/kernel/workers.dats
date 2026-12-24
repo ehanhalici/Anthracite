@@ -1,7 +1,8 @@
 (* Worker pool (see core_runtime/workers.sats), pure ATS2 over the root cells,
-   locks and atomics of kernel.cats and the threads the system gives
-   (os/threads.sats). Every worker, ring, slot, CPU, register and buffer index
-   reaching a macro is a static natural number below its table size; syscall results are checked before use (open/read failures read
+   locks and atomics of kernel.cats and the threads and counters the system
+   gives (os/threads.sats, os/counters.sats). Every worker, ring, slot, CPU,
+   register and buffer index reaching a macro is a static natural number below
+   its table size; syscall results are checked before use (open/read failures read
    as "no data", never as data). Each ring has its own mutex, on one cache line
    with the indices it protects. Shared-state budget per job: the lock of the
    job ring once by the main thread and once by the worker that claims it, the
@@ -25,6 +26,7 @@ staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "flag.sats"
 staload "core_runtime/workers.sats"
+staload "os/counters.sats"
 staload "os/machine.sats"
 staload "os/threads.sats"
 staload "core_runtime/kernel/thread_stats.sats"
@@ -81,12 +83,6 @@ ANTH_KERNEL_POOL_ROOTS()
 #define REG_SEARCH_DISPATCHED 52
 #define REG_SEARCH_MERGED 53
 #define REG_SEARCH_INFLIGHT 54
-(* perf_event hardware configs: cycles, instructions, cache misses *)
-#define HW_CYCLES 0
-#define HW_INSTRUCTIONS 1
-#define HW_CACHE_MISSES 3
-
-typedef HwConfig = natLte(HW_CACHE_MISSES)
 
 (* A worker's share of its L2 stays below 1 GiB (a chunk is half of it). *)
 #define CHUNK_SHARE_MAX 1073741824
@@ -228,14 +224,15 @@ extern fun k_set_chunk{w:nat | w < POOL_MAX}(
     w: int w,
     v: natLte(CHUNK_SHARE_MAX)
 ):<!wrt> void = "mac#anth_k_set_chunk"
+(* The counters of a worker, opened by itself before anything else asks for them (hw_open). *)
 extern fun k_hw_fd{w,i:nat | w < POOL_MAX; i < 3}(
     w: int w,
     i: int i
-):<!ref> int = "mac#anth_k_hw_fd"
+):<!ref> MaybeCounter = "mac#anth_k_hw_fd"
 extern fun k_set_hw_fd{w,i:nat | w < POOL_MAX; i < 3}(
     w: int w,
     i: int i,
-    v: int
+    v: MaybeCounter
 ):<!wrt> void = "mac#anth_k_set_hw_fd"
 extern fun k_context{w:nat | w < POOL_MAX}(w: int w):<!ref> ptr = "mac#anth_k_context"
 extern fun k_set_context{w:nat | w < POOL_MAX}(
@@ -320,10 +317,6 @@ extern fun k_set_timer{w:nat | w < POOL_MAX}(
    as it went in. *)
 extern fun k_word_ptr(v: llint):<> ptr = "mac#anth_k_word_ptr"
 extern fun k_ptr_word(p: ptr):<> I64 = "mac#anth_k_ptr_word"
-extern fun k_hw_open(config: HwConfig):<!wrt> int = "mac#anth_k_hw_open"
-extern fun k_hw_enable(fd: int):<!wrt> void = "mac#anth_k_hw_enable"
-extern fun k_hw_disable(fd: int):<!wrt> void = "mac#anth_k_hw_disable"
-extern fun k_hw_read(fd: int):<!ref> I64 = "mac#anth_k_hw_read"
 (* The box's own WorkerJob(k) tag selects the work (worker_jobs.dats). *)
 extern fun k_run_job(context: ptr, job: ptr):<1> ptr = "mac#anth_k_run_job"
 extern fun k_context_open():<1> ptr = "mac#anth_k_context_open"
@@ -548,8 +541,8 @@ fun hw_each{i:nat | i <= 3} .<3-i>. (w: wid, i: int i, sw: CounterSwitch):<!ref,
         val () =
             if fd >= 0 then (
                 case+ sw of
-                | CountersOn() => k_hw_enable(fd)
-                | CountersOff() => k_hw_disable(fd)
+                | CountersOn() => counter_start(fd)
+                | CountersOff() => counter_stop(fd)
             ) else
                 ()
     in
@@ -562,7 +555,7 @@ fun hw_publish{i:nat | i <= 3} .<3-i>. (w: wid, i: int i):<!ref,!wrt> void =
         val fd = k_hw_fd(w, i)
         val () =
             if fd >= 0 then
-                k_wstat_store(w, STAT_HW + i, count64_of(k_hw_read(fd)))
+                k_wstat_store(w, STAT_HW + i, count64_of(counter_value(fd)))
             else
                 ()
     in
@@ -570,13 +563,14 @@ fun hw_publish{i:nat | i <= 3} .<3-i>. (w: wid, i: int i):<!ref,!wrt> void =
     end else
         ()
 
-fn hw_config(i: natLt(3)):<> HwConfig =
+(* What the counter i of a worker counts: its word of the statistics is STAT_HW + i. *)
+fn hw_event(i: natLt(3)):<> CounterEvent =
     if i = 0 then
-        HW_CYCLES
+        CountCycles()
     else if i = 1 then
-        HW_INSTRUCTIONS
+        CountInstructions()
     else
-        HW_CACHE_MISSES
+        CountCacheMisses()
 
 fun hw_open{i:nat | i <= 3} .<3-i>. (w: wid, i: int i, sw: CounterSwitch):<!wrt> void =
     if i < 3 then let
@@ -584,7 +578,7 @@ fun hw_open{i:nat | i <= 3} .<3-i>. (w: wid, i: int i, sw: CounterSwitch):<!wrt>
             w,
             i,
             case+ sw of
-            | CountersOn() => k_hw_open(hw_config(i))
+            | CountersOn() => counter_open(hw_event(i))
             | CountersOff() => ~1
         )
     in

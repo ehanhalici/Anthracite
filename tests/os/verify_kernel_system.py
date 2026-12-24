@@ -1,5 +1,5 @@
-"""What the runtime kernel asks of the system (os/memory.sats, os/threads.sats): the calls as they are made, and what the
-program does without what was refused.
+"""What the runtime kernel asks of the system (os/memory.sats, os/threads.sats, os/machine.sats, os/counters.sats): the
+calls as they are made, and what the program does without what was refused.
 
 usage: verify_kernel_system.py <kernel_system_contracts>
 """
@@ -20,6 +20,7 @@ import trace  # tests/support/trace.py
 # System call numbers and the registers of the last three arguments (x86-64).
 MMAP, MPROTECT, MUNMAP, MADVISE = 9, 10, 11, 28
 CLONE, CLONE3 = 56, 435
+IOCTL, SETAFFINITY, GETAFFINITY, PERF_EVENT_OPEN = 16, 203, 204, 298
 MEMORY = (MMAP, MPROTECT, MUNMAP, MADVISE)
 R10, R8, R9 = 7, 9, 8
 PROT_NONE, READ_WRITE = 0, 3
@@ -211,6 +212,102 @@ def pool(exe):
         assert (said, len(asked)) == (f"workers={given} active=true\n", given + 1), (said, calls)
 
 
+def bytes_at(pid, address, count):
+    with open(f"/proc/{pid}/mem", "rb", 0) as memory:
+        memory.seek(address)
+        return memory.read(count)
+
+
+def cores_of(allowed):
+    """The physical cores of these CPUs, each as those of its CPUs that are allowed."""
+    def siblings(cpu):
+        listed = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text()
+        spans = [[int(end) for end in span.split("-")] for span in listed.strip().split(",")]
+        return {c for span in spans for c in range(span[0], span[-1] + 1)}
+    return {frozenset(siblings(cpu) & allowed) for cpu in allowed}
+
+
+def machine(exe):
+    """Every core the thread may run on but its own; a worker is then held to the CPUs of its core."""
+    everything = os.sched_getaffinity(0)
+    for allowed in (everything, {min(everything)}, set(sorted(everything)[:2])):
+        cores, asked, state = cores_of(allowed), [], {"refuse": False}
+
+        def visit(regs, entering):
+            number = regs[trace.ORIG_RAX]
+            if entering and number in (GETAFFINITY, SETAFFINITY):
+                assert (regs[trace.RDI], regs[trace.RSI]) == (0, 128), list(regs)
+                mask = int.from_bytes(bytes_at(process.pid, regs[trace.RDX], 128), "little")
+                asked.append((number, frozenset(c for c in range(1024) if mask >> c & 1)))
+                state["refuse"] = number == GETAFFINITY and refused
+                if state["refuse"]:
+                    trace.skip_call(regs)
+                    return True
+            elif state["refuse"]:
+                trace.answer_error(regs, errno.EPERM)
+                state["refuse"] = False
+                return True
+            return False
+
+        for refused in (False, True):
+            asked.clear()
+            os.sched_setaffinity(0, allowed)        # of this script, which the runner starts with
+            try:
+                process = trace.start([exe], stdout=subprocess.PIPE, env=environment("machine"))
+                assert trace.follow(process, visit) == 0
+            finally:
+                os.sched_setaffinity(0, everything)
+            found = 0 if refused else min(len(cores) - 1, 32)
+            assert process.stdout.read().decode() == f"cores={found} share=true\n", (allowed, found)
+            assert asked[0] == (GETAFFINITY, frozenset()), asked
+            pinned = [mask for number, mask in asked if number == SETAFFINITY]
+            assert len(pinned) == (found > 0) and all(mask in cores for mask in pinned), (asked, cores)
+
+
+def counters(exe):
+    """The three events, each opened still and for the thread's own code, started, stopped and read."""
+    fd, calls, state = 700, [], {"answer": None}
+
+    def visit(regs, entering):
+        number = regs[trace.ORIG_RAX]
+        if not entering:
+            answer, state["answer"] = state["answer"], None
+            if answer is not None:
+                regs[trace.RAX] = answer % trace.WORD
+            return answer is not None
+        if number == PERF_EVENT_OPEN:
+            kind, size, event = struct.unpack("IIQ", bytes_at(process.pid, regs[trace.RDI], 16))
+            asked = bytes_at(process.pid, regs[trace.RDI], size)
+            bits = struct.unpack_from("Q", asked, 40)[0]
+            rest = asked[16:40] + asked[48:]
+            calls.append(("open", kind, event, bits, any(rest), signed(regs[trace.RSI]), signed(regs[trace.RDX]), signed(regs[R10]),
+                          regs[R8]))
+            state["answer"] = fd if given else -errno.EACCES
+        elif regs[trace.RDI] == fd and number == IOCTL:
+            calls.append(("ioctl", regs[trace.RSI], regs[trace.RDX]))
+            state["answer"] = 0
+        elif regs[trace.RDI] == fd and number == trace.READ:
+            calls.append(("read", regs[trace.RDX]))
+            state["answer"] = 8 if readable else -errno.EIO
+            if readable:
+                with open(f"/proc/{process.pid}/mem", "r+b", 0) as memory:
+                    memory.seek(regs[trace.RSI])
+                    memory.write(struct.pack("Q", 123456789012))
+        else:
+            return False
+        trace.skip_call(regs)
+        return True
+
+    for given, readable, said in ((True, True, "counted=123456789012\n"), (True, False, "counted=0\n"), (False, False, "counter=none\n")):
+        calls.clear()
+        process = trace.start([exe], stdout=subprocess.PIPE, env=environment("counters"))
+        assert trace.follow(process, visit) == 0
+        assert process.stdout.read().decode() == said * 3
+        # cycles, instructions, cache misses; disabled, exclude_kernel and exclude_hv are bits 0, 5 and 6
+        used = [("ioctl", 0x2400, 0), ("ioctl", 0x2401, 0), ("read", 8)] if given else []
+        assert calls == [c for event in (0, 1, 3) for c in [("open", 0, event, 0x61, False, 0, -1, -1, 0), *used]], calls
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: verify_kernel_system.py <executable>", file=sys.stderr)
@@ -219,7 +316,8 @@ def main():
     if not trace.is_supported():
         print("SKIP: traces x86-64 Linux alone")
         return 77
-    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, pool):
+    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, pool,
+                 machine, counters):
         case(exe)
         print(f"event=kernel_system case={case.__name__} status=ok")
     return 0

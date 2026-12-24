@@ -7,6 +7,8 @@
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "os/cstr.sats"
+staload "os/counters.sats"
+staload "os/machine.sats"
 staload "os/memory.sats"
 staload "os/process.sats"
 staload "os/threads.sats"
@@ -159,6 +161,34 @@ fn pool(): void =
     end else
         println!("event=kernel_system status=failed reason=pool_size")
 
+(* ---- The machine and the counters of a processor ---- *)
+
+fn machine(): void = let
+    val survey = machine_survey()
+    val () = println!("cores=", survey.cores, " share=", machine_cache_share(0) > 0)
+in
+    machine_pin_self(0)
+end
+
+fn counted(event: CounterEvent): void = let
+    val counter = counter_open(event)
+in
+    if counter >= 0 then let
+        val () = counter_start(counter)
+        val () = counter_stop(counter)
+    in
+        println!("counted=", counter_value(counter))
+    end else
+        println!("counter=none")
+end
+
+fn counters(): void = let
+    val () = counted(CountCycles())
+    val () = counted(CountInstructions())
+in
+    counted(CountCacheMisses())
+end
+
 fn asked(what: string): void =
     if cstr_same(what, "memory") then
         memory()
@@ -176,6 +206,10 @@ fn asked(what: string): void =
         detached()
     else if cstr_same(what, "pool") then
         pool()
+    else if cstr_same(what, "machine") then
+        machine()
+    else if cstr_same(what, "counters") then
+        counters()
     else
         println!("event=kernel_system status=failed reason=usage")
 
