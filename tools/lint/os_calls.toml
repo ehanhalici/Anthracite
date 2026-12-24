@@ -99,8 +99,6 @@ syscall = { where = ["src/os_linux"], elsewhere = "GetFileInformationByHandle; R
 madvise = { where = ["src/os_linux"], elsewhere = "VirtualAlloc, without the hints" }
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
 ioctl = { where = ["src/os_linux"], elsewhere = "no counters" }
-epoll_create1 = { where = ["src/win_x11"], leaves = "poll" }
-epoll_ctl = { where = ["src/win_x11"], leaves = "poll" }
 
 # Libraries, by the shape of their names.
 [library.x11]
@@ -124,7 +122,6 @@ __stack_chk_fail = "the compiler's stack check"
 __tls_get_addr = "thread-local storage"
 _ITM_deregisterTMCloneTable = "the C library's start"
 _ITM_registerTMCloneTable = "the C library's start"
-bcmp = "memcmp, where only equality is asked"
 
 # Feature macros and the only files that may define them. The build asks the C headers for POSIX.1-2008 and
 # nothing more (-D_XOPEN_SOURCE=700); what opens more is a tool of the developers.

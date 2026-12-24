@@ -8,6 +8,7 @@ staload "win/input.sats"
 staload "win/event_words.sats"
 staload "os/wake.sats"
 staload SURFACE = "surf_gl_x11/surf_state.sats"
+staload "win_x11/x11_selection.sats"
 
 (* What a program asked of this window's selection: who, which selection, in which form, the property
    the answer goes to, and when. *)
@@ -22,25 +23,31 @@ typedef SelectionAsk = @{
 datavtype WinRequest =
     X11_REQUEST of SelectionAsk
 
+(* The input method at m and its context at c are there: XCloseIM and XDestroyIC end them, once. *)
+absview XimOpen(m:addr)
+absview XicOpen(c:addr)
+
+datavtype WinInput =
+    (* not asked for yet, or the window system has none: a key is read by the keyboard map alone *)
+    | InputNone of ()
+    | {m,c:agz} InputOpen of (XimOpen(m), XicOpen(c) | ptr(m), ptr(c))
+
 datavtype WinState =
     X11_WIN of @{
         dpy = ptr,
         win = ulint,
         surface = $SURFACE.SurfState,
-        im = ptr,
-        ic = ptr,
+        input = WinInput,
         w = PxPos,
         h = PxPos,
-        (* what a wait polls *)
+        (* what else ends a wait, besides the connection; ~1 is nothing *)
         wake = Wake,
         running = Toggle,
         wm = ulint,
         clip = ulint,
         prim = ulint,
-        utf8 = ulint,
-        targets = ulint,
         prop = ulint,
-        png = ulint,
+        forms = FormAtoms,
         (* of the event taken last: the bytes its key typed, how many they are, and its
            selection *)
         text = BufN(KEY_TEXT_BYTES),

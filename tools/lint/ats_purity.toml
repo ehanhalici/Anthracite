@@ -74,7 +74,6 @@ files = [
   "src/mem.cats",
   "src/os/cstr.cats",
   "src/os_linux/base/machine.cats",
-  "src/win_x11/x11.cats",
   "src/core_runtime/kernel/kernel.cats",
   "src/core_runtime/performance_ids.h",
   "src/core_runtime/perf_sampler.c",
@@ -90,7 +89,6 @@ files = [
 loop_free = [
   "src/airlock.cats",
   "src/mem.cats",
-  "src/win_x11/x11.cats",
   "src/core_runtime/kernel/kernel.cats",
   "src/os_linux/base/machine.cats",
   "src/core_runtime/performance_ids.h",
