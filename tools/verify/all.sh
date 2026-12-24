@@ -66,6 +66,12 @@ end_to_end() {
   if [ -n "$DRY" ]; then do_it "${command[@]}"; return; fi
   "${command[@]}" > "$R/$n/end_to_end.log" 2>&1; r=$?; tail -1 "$R/$n/end_to_end.log" | cut -c1-600 | sed "s/^/$n /"; return $r
 }
+# What a frame of the processor's drawing may take (perf_budget.py --drawing). Alone, after everything else.
+budgets() {
+  local n=$1 r command=(env -C "$(where "$1")" ctest -R '^performance_budgets$' --verbose)
+  if [ -n "$DRY" ]; then do_it "${command[@]}"; return; fi
+  "${command[@]}" > "$R/$n/budgets.log" 2>&1; r=$?; grep -E 'budget OVER|SKIP|tests passed' "$R/$n/budgets.log" | sed "s/^/$n /"; return $r
+}
 # timed NAME PART COMMAND... : what came of it is a line of the results
 timed() {
   local n=$1 part=$2 s=$SECONDS r; shift 2; "$@"; r=$?
@@ -107,6 +113,7 @@ each=$((count / lanes))
 if [ -n "$DRY" ]; then
   for i in $(seq 0 $((lanes - 1))); do echo "# ekran :$((5 + i)).0 cekirdek $(cores $((i * each)) $each)"; done
   for n in "${built[@]}"; do one_name "$n" ":5.0 (ya da bos olan)" "$each"; done
+  for n in "${built[@]}"; do case "$n" in cpu-*|musl-*) timed "$n" butce budgets "$n" ;; esac; done
   exit
 fi
 printf '%s\n' "${built[@]}" > "$R/row"
@@ -114,4 +121,5 @@ for i in $(seq 0 $((lanes - 1))); do
   ( taskset -cp "$(cores $((i * each)) $each)" $BASHPID > /dev/null; export PYTHON_CPU_COUNT=$each; on_display ":$((5 + i)).0" "$each" ) &
 done
 wait; for n in "${built[@]}"; do cat "$R/$n.txt"; done
+for n in "${built[@]}"; do case "$n" in cpu-*|musl-*) timed "$n" butce budgets "$n" ;; esac; done
 [ ! -s "$R/failed" ]
