@@ -68,6 +68,16 @@ anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_con
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME math_preview_contracts COMMAND math_preview_contracts)
+# Keyboard maps and what their keys type, against the answers of libxkbcommon in tests/win/data, and maps that are
+# broken.
+anthracite_contract_test(keymap_contracts tests/win/keymap_contracts.dats)
+target_link_libraries(keymap_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+add_test(NAME keymap_contracts COMMAND keymap_contracts)
+anthracite_contract_test(typing_contracts tests/win/typing_contracts.dats)
+target_link_libraries(typing_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+add_test(NAME typing_contracts COMMAND typing_contracts)
+set_tests_properties(keymap_contracts typing_contracts PROPERTIES
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/tests/win/data" TIMEOUT 300)
 # The text of every fault a face's tables are refused for, as the shell prints the reports.
 anthracite_contract_test(work_report_contracts tests/workspace/work_report_contracts.dats)
 target_link_libraries(work_report_contracts PRIVATE anthracite_host native_text_engine

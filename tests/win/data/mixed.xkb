@@ -1,0 +1,1019 @@
+xkb_keymap {
+xkb_keycodes "a" { minimum = 8; maximum = 1000;
+<K000> = 146;
+<K001> = 591;
+<K002> = 876;
+<K003> = 830;
+<K004> = 791;
+<K005> = 73;
+<K006> = 270;
+<K007> = 129;
+<K008> = 516;
+<K009> = 788;
+<K010> = 469;
+<K011> = 492;
+<K012> = 676;
+<K013> = 397;
+<K014> = 816;
+<K015> = 223;
+<K016> = 105;
+<K017> = 508;
+<K018> = 38;
+<K019> = 923;
+<K020> = 864;
+<K021> = 408;
+<K022> = 452;
+<K023> = 631;
+<K024> = 789;
+<K025> = 794;
+<K026> = 11;
+<K027> = 721;
+<K028> = 465;
+<K029> = 281;
+<K030> = 747;
+<K031> = 996;
+<K032> = 243;
+<K033> = 614;
+<K034> = 113;
+<K035> = 932;
+<K036> = 334;
+<K037> = 40;
+<K038> = 31;
+<K039> = 35;
+<K040> = 674;
+<K041> = 563;
+<K042> = 18;
+<K043> = 911;
+<K044> = 399;
+<K045> = 711;
+<K046> = 230;
+<K047> = 441;
+<K048> = 752;
+<K049> = 981;
+<K050> = 549;
+<K051> = 236;
+<K052> = 995;
+<K053> = 457;
+<K054> = 991;
+<K055> = 575;
+<K056> = 247;
+<K057> = 362;
+<K058> = 245;
+<K059> = 702;
+<K060> = 233;
+<K061> = 990;
+<K062> = 479;
+<K063> = 305;
+<K064> = 961;
+<K065> = 435;
+<K066> = 866;
+<K067> = 578;
+<K068> = 666;
+<K069> = 111;
+<K070> = 199;
+<K071> = 653;
+<K072> = 750;
+<K073> = 889;
+<K074> = 312;
+<K075> = 132;
+<K076> = 769;
+<K077> = 349;
+<K078> = 969;
+<K079> = 737;
+<K080> = 521;
+<K081> = 952;
+<K082> = 528;
+<K083> = 858;
+<K084> = 695;
+<K085> = 203;
+<K086> = 319;
+<K087> = 299;
+<K088> = 610;
+<K089> = 520;
+<K090> = 875;
+<K091> = 526;
+<K092> = 411;
+<K093> = 612;
+<K094> = 882;
+<K095> = 44;
+<K096> = 500;
+<K097> = 257;
+<K098> = 770;
+<K099> = 825;
+<K100> = 422;
+<K101> = 433;
+<K102> = 689;
+<K103> = 186;
+<K104> = 384;
+<K105> = 570;
+<K106> = 728;
+<K107> = 803;
+<K108> = 699;
+<K109> = 764;
+<K110> = 392;
+<K111> = 97;
+<K112> = 458;
+<K113> = 688;
+<K114> = 529;
+<K115> = 119;
+<K116> = 806;
+<K117> = 176;
+<K118> = 542;
+<K119> = 869;
+<K120> = 907;
+<K121> = 388;
+<K122> = 510;
+<K123> = 759;
+<K124> = 39;
+<K125> = 489;
+<K126> = 53;
+<K127> = 324;
+<K128> = 729;
+<K129> = 638;
+<K130> = 616;
+<K131> = 601;
+<K132> = 412;
+<K133> = 671;
+<K134> = 183;
+<K135> = 181;
+<K136> = 523;
+<K137> = 241;
+<K138> = 21;
+<K139> = 798;
+<K140> = 213;
+<K141> = 561;
+<K142> = 894;
+<K143> = 246;
+<K144> = 423;
+<K145> = 535;
+<K146> = 361;
+<K147> = 600;
+<K148> = 370;
+<K149> = 937;
+<K150> = 284;
+<K151> = 684;
+<K152> = 857;
+<K153> = 632;
+<K154> = 755;
+<K155> = 14;
+<K156> = 401;
+<K157> = 811;
+<K158> = 767;
+<K159> = 533;
+<K160> = 837;
+<K161> = 141;
+<K162> = 540;
+<K163> = 805;
+<K164> = 583;
+<K165> = 219;
+<K166> = 445;
+<K167> = 66;
+<K168> = 501;
+<K169> = 382;
+<K170> = 592;
+<K171> = 576;
+<K172> = 859;
+<K173> = 525;
+<K174> = 432;
+<K175> = 505;
+<K176> = 374;
+<K177> = 898;
+<K178> = 363;
+<K179> = 10;
+<K180> = 560;
+<K181> = 562;
+<K182> = 647;
+<K183> = 814;
+<K184> = 636;
+<K185> = 348;
+<K186> = 478;
+<K187> = 623;
+<K188> = 37;
+<K189> = 244;
+<K190> = 659;
+<K191> = 190;
+<K192> = 572;
+<K193> = 607;
+<K194> = 194;
+<K195> = 102;
+<K196> = 573;
+<K197> = 993;
+<K198> = 42;
+<K199> = 698;
+<K200> = 81;
+<K201> = 94;
+<K202> = 26;
+<K203> = 472;
+<K204> = 23;
+<K205> = 781;
+<K206> = 782;
+<K207> = 296;
+<K208> = 264;
+<K209> = 849;
+<K210> = 121;
+<K211> = 648;
+<K212> = 198;
+<K213> = 853;
+<K214> = 306;
+<K215> = 80;
+<K216> = 180;
+<K217> = 172;
+<K218> = 802;
+<K219> = 949;
+<K220> = 979;
+<K221> = 681;
+<K222> = 288;
+<K223> = 672;
+<K224> = 920;
+<K225> = 310;
+<K226> = 474;
+<K227> = 893;
+<K228> = 338;
+<K229> = 517;
+<K230> = 494;
+<K231> = 125;
+<K232> = 33;
+<K233> = 328;
+<K234> = 404;
+<K235> = 360;
+<K236> = 440;
+<K237> = 201;
+<K238> = 273;
+<K239> = 120;
+<K240> = 268;
+<K241> = 756;
+<K242> = 531;
+<K243> = 984;
+<K244> = 629;
+<K245> = 451;
+<K246> = 30;
+<K247> = 239;
+<K248> = 27;
+<K249> = 415;
+alias <LAST> = <K249>; indicator 1 = "Caps Lock"; };
+xkb_types "b" {virtual_modifiers NumLock=0x8, Alt=0x80, LevelThree, LevelFive=0x10, ScrollLock=0x80, Unused;
+type "LOCKED" { modifiers= Lock;
+  map[Lock] = 8;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "FOUR_LEVEL_ALPHABETIC" { modifiers= Unused+Shift;
+  map[Unused+Shift] = 8;
+  map[Shift] = Level7;
+  map[Unused] = 3;
+  preserve[Unused] = Unused;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "FOUR_LEVEL_SEMIALPHABETIC" { modifiers= LevelThree+LevelFive;
+  map[LevelThree+LevelFive] = 8;
+  map[LevelFive] = 3;
+  map[LevelThree] = 5;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "ONE_LEVEL" { modifiers= none;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "EIGHT" { modifiers= LevelThree+Unused+Control;
+  map[LevelThree+Unused+Control] = 8;
+  map[Control] = 3;
+  map[LevelThree+Unused] = Level2;
+  map[Unused] = 2;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "ALPHABETIC" { modifiers= Alt+Lock+NumLock;
+  map[Alt+Lock+NumLock] = 8;
+  map[Alt] = Level3;
+  preserve[Alt] = Alt;
+  map[Alt+NumLock] = 3;
+  map[Lock] = 7;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "TWO_LEVEL" { modifiers= Unused+Alt+ScrollLock+Control;
+  map[Unused+Alt+ScrollLock+Control] = 8;
+  map[Alt+Control+ScrollLock] = 5;
+  preserve[Alt+Control+ScrollLock] = ScrollLock;
+  map[ScrollLock] = Level6;
+  preserve[ScrollLock] = ScrollLock;
+  map[Unused] = Level4;
+  preserve[Unused] = Unused;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "FOUR_LEVEL_KEYPAD" { modifiers= Lock+ScrollLock+Shift;
+  map[Lock+ScrollLock+Shift] = 8;
+  map[Lock+ScrollLock] = 4;
+  preserve[Lock+ScrollLock] = Lock;
+  map[Shift] = Level2;
+  preserve[Shift] = Shift;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "FOUR_LEVEL" { modifiers= Shift;
+  map[Shift] = 8;
+  level_name[1] = "Base; }"; // ] }
+ };
+type "KEYPAD" { modifiers= Control+Unused;
+  map[Control+Unused] = 8;
+  map[Control] = 4;
+  preserve[Control] = Control;
+  level_name[1] = "Base; }"; // ] }
+ };
+};
+xkb_compatibility "c" {virtual_modifiers NumLock=0x8, Alt=0x80, LevelThree, LevelFive=0x10, ScrollLock=0x80, Unused;
+interpret.useModMapMods= AnyLevel; interpret.repeat= False;
+interpret Any+NoneOf(Mod1+Mod2) { useModMapMods= level1; action= LockGroup(group=+1); };
+interpret Greek_OMEGA+Any { virtualModifier= Alt; action= NoAction(); };
+interpret Alt_L+Lock { virtualModifier= Unused;repeat= True; action= LockGroup(group=+1); };
+interpret Any+AnyOf(Control+Mod4) { virtualModifier= Alt;repeat= False; action= LockGroup(group=+1); };
+interpret Any+AnyOf(Lock) { virtualModifier= LevelThree;repeat= True; action= LockGroup(group=+1); };
+interpret 0xff90+Any { useModMapMods= level1; action= SetMods(modifiers=Shift); };
+interpret Any+Exactly(Shift) { repeat= True; action= SetMods(modifiers=Shift); };
+interpret Any { virtualModifier= ScrollLock;repeat= True; action= NoAction(); };
+interpret F1+AllOf(Mod3) { virtualModifier= LevelThree;repeat= False; action= LockGroup(group=+1); };
+indicator "Caps Lock" { whichModState= locked; modifiers= Lock; };
+};
+xkb_symbols "d" {virtual_modifiers NumLock=0x8, Alt=0x80, LevelThree, LevelFive=0x10, ScrollLock=0x80, Unused;
+name[Group1]="x { ["; name[2]="y";
+key <K000> { type[Group2]= "FOUR_LEVEL", [NoSymbol, soliddiamond, 0x2b1, ht], [0xe7 ,
+ 0xc7 ,
+ NoSymbol ,
+ NoSymbol ,
+ d ,
+ NoSymbol ,
+ tslash ,
+ 0x1f5], [NoSymbol ,
+ 0xbcf], repeating= OFF };
+key <K001> { [Iabovedot, NoSymbol, 0xff95, 0xffb7, 0xd8, ccedilla], actions[Group1]= [ NoAction(), NoAction(), NoAction(), SetMods(modifiers=Shift), SetMods(modifiers=Shift), SetMods(modifiers=Shift) ], vmods= Alt };
+key <K002> { [0x100011f, 0x100011e], [0x61,0x41], clampGroups };
+key <K003> { symbols[Group1]= [0xff95,0xffb7,dead_macron], symbols[2]= [0xaf9], symbols[Group3]= [0x5e2, Hstroke, NoSymbol, KP_6, KP_4], symbols[4]= [sterling ,
+ dead_breve], actions[Group2]= [ SetMods(modifiers=Shift) ] };
+key <K004> { [KP_F1,KP_Left], type= "FOUR_LEVEL_SEMIALPHABETIC", type[1]= "TWO_LEVEL" };
+key <K005> { symbols[Group1]= [currency, 0x4c, 0x5d2], symbols[2]= [0xe7 ,
+ 0xc7 ,
+ 0xff95 ,
+ 0xffb7], symbols[3]= [NoSymbol ,
+ NoSymbol ,
+ 0xb5 ,
+ 0x7cc], symbols[Group4]= [], actions[Group1]= [ NoAction(), NoAction(), LockGroup(group=+1) ] };
+key <K006> { [0xe7, 0xc7, 0x0000ff90, NoSymbol], [0xffaa,0x25] };
+key <K007> { [0x61, 0x41, NoSymbol, NoSymbol], [0x61,0x41,cedilla], Repeats= false };
+key <K008> { type= "FOUR_LEVEL_SEMIALPHABETIC", symbols[2]= [0xb5, 0x7cc, NoSymbol, NoSymbol, NoSymbol], symbols[3]= [0x2bb, 0x2ab, 0xff95, 0xffb7], symbols[Group1]= [0x0000ffa3 ,
+ NoSymbol ,
+ colon ,
+ brokenbar ,
+ dead_cedilla ,
+ Escape] };
+key <K009> { symbols[1]= [0x2bb, 0x2ab, 0x100011f, 0x100011e], vmods= Unused, groupsRedirect= 1 };
+key <K010> { [0x1db ,
+ upstile ,
+ 0xdf ,
+ 0x1001e9e], [], actions[Group2]= [ SetMods(modifiers=Shift) ] };
+key <K011> { type= "FOUR_LEVEL_SEMIALPHABETIC", symbols[1]= [0xffe1 ,
+ NoSymbol ,
+ 0x100011f ,
+ 0x100011e ,
+ 0x1ca ,
+ 0x2bb ,
+ 0x8fd ,
+ KP_0] };
+key <K012> { type[Group1]= "FOUR_LEVEL_KEYPAD", symbols[1]= [0x5d9 ,
+ 0x5da ,
+ 0x5d9 ,
+ 0x5da] };
+key <K013> { type= "FOUR_LEVEL_SEMIALPHABETIC", [NoSymbol,Arabic_fatha,0x2b9,0x49,Num_Lock,zabovedot,0x1e5,NoSymbol], [0xdf ,
+ 0x1001e9e] };
+key <K014> { [0xffc5, NoSymbol, 0x61, 0x41] };
+key <K015> { symbols[Group1]= [0xe7,0xc7,rightdoublequotemark], symbols[Group2]= [], symbols[3]= [NoSymbol ,
+ eng], symbols[4]= [0xff95, 0xffb7] };
+key <K016> { type[1]= "FOUR_LEVEL", symbols[Group1]= [0xff95,0xffb7,0x5d9,0x5da,Aring,{ NoSymbol, ordfeminine },logicaland,0xd4], Repeats= No };
+key <K017> { type= "FOUR_LEVEL_KEYPAD", symbols[1]= [logicaland ,
+ 0x0000ffa1] };
+key <K018> { [NoSymbol,NoSymbol,0x61,0x41,0x8db], [0x61 ,
+ 0x41], actions[Group2]= [ SetMods(modifiers=Shift), NoAction() ], virtualMods= NumLock };
+key <K019> { symbols[Group1]= [NoSymbol ,
+ 0x5c3], symbols[2]= [0xdf,0x1001e9e], symbols[3]= [NoSymbol, NoSymbol, KP_0, KP_Insert, NoSymbol, 0xff9b, grave, NoSymbol], symbols[4]= [0xdf, 0x1001e9e, 0x100011f, 0x100011e, Arabic_dammatan, leftradical], [ LockGroup(group=+1), SetMods(modifiers=Shift) ] };
+key <K020> { [0x2bb ,
+ 0x2ab ,
+ 0x100011f ,
+ 0x100011e], [] };
+key <K021> { [0x0000ffba,NoSymbol,NoSymbol], Repeats= OFF };
+key <K022> { symbols[1]= [0x61,0x41,0xe7,0xc7], symbols[Group2]= [Arabic_fathatan ,
+ s ,
+ NoSymbol] };
+key <K023> { type= "FOUR_LEVEL", symbols[1]= [], symbols[2]= [NoSymbol, 0xdc], symbols[3]= [0x2b9 ,
+ 0x49 ,
+ NoSymbol ,
+ 0xb3 ,
+ F7 ,
+ NoSymbol], symbols[4]= [0x61,0x41], [ LockGroup(group=+1) ] };
+key <K024> { type[Group1]= "FOUR_LEVEL", [0x2bb, 0x2ab, 0x2b9, 0x49, NoSymbol, 0x4c], actions[Group1]= [ NoAction(), LockGroup(group=+1), NoAction(), SetMods(modifiers=Shift), LockGroup(group=+1), SetMods(modifiers=Shift) ] };
+key <K025> { [0xdf ,
+ 0x1001e9e ,
+ 0xb5 ,
+ 0x7cc ,
+ 0xff9a], actions[Group1]= [ SetMods(modifiers=Shift), LockGroup(group=+1), NoAction(), LockGroup(group=+1), LockGroup(group=+1) ], groupsRedirect= 1, repeating= OFF };
+key <K026> { type= "EIGHT", symbols[Group1]= [leftanglebracket ,
+ NoSymbol ,
+ O ,
+ 0x8a3], Repeats= Yes };
+key <K027> { type= "FOUR_LEVEL", symbols[Group1]= [Greek_sigma ,
+ F12 ,
+ 0xe7 ,
+ 0xc7], symbols[2]= [0xdf,0x1001e9e], symbols[3]= [Abreve], symbols[Group4]= [0xb5 ,
+ 0x7cc ,
+ 0xcb ,
+ Arabic_theh] };
+key <K028> { [], [0x5d9,0x5da,exclamdown] };
+key <K029> { symbols[Group1]= [0xdf ,
+ 0x1001e9e] };
+key <K030> { symbols[Group1]= [NoSymbol] };
+key <K031> { [NoSymbol] };
+key <K032> { symbols[Group2]= [ucircumflex], groupsRedirect= 1, symbols[Group1]= [0x2b9,0x49,0x2bb,0x2ab] };
+key <K033> { [0x0000ffa8 ,
+ NoSymbol ,
+ 0xdf ,
+ 0x1001e9e], [0xdf,0x1001e9e], [0x100011f ,
+ 0x100011e ,
+ NoSymbol], [NoSymbol] };
+key <K034> { [0x61,0x41], [0xff95, 0xffb7, 0x61, 0x41] };
+key <K035> { type[Group1]= "LOCKED", [ENG, NoSymbol, 0xe7, 0xc7, 5, musicalflat] };
+key <K036> { [0x25, downshoe, NoSymbol, NoSymbol, 0xd3, 0xffa1], [0xe7,{ NoSymbol, em4space }], actions[Group2]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift) ], virtualMods= Alt };
+key <K037> { symbols[Group1]= [0x2bb,0x2ab,0xdf,0x1001e9e,0xbfc], type= "ALPHABETIC", symbols[Group2]= [{ NoSymbol, punctspace }] };
+key <K038> { symbols[Group1]= [0x100011f ,
+ 0x100011e] };
+key <K039> { symbols[Group1]= [0xb7], symbols[2]= [0x61, 0x41, Aacute, Gcedilla, 0xff94, NoSymbol, NoSymbol, femalesymbol], actions[Group1]= [ NoAction() ] };
+key <K040> { [0x61,0x41] };
+key <K041> { [0x61,0x41] };
+key <K042> { [0x2bb,0x2ab,Arabic_noon], [NoSymbol,dead_tilde,{ NoSymbol, currency },NoSymbol,kra,0xdd], [KP_F4,notequal], groupsClamp };
+key <K043> { type= "TWO_LEVEL", symbols[1]= [0x2b9 ,
+ 0x49 ,
+ Arabic_ghain ,
+ KP_Begin] };
+key <K044> { [0x2b9,0x49] };
+key <K045> { symbols[Group1]= [0x2b9 ,
+ 0x49], type= "EIGHT", symbols[Group2]= [0x2b9 ,
+ 0x49 ,
+ twothirds ,
+ Arabic_hamzaonalef], repeat= True, actions[Group2]= [ NoAction(), LockGroup(group=+1), NoAction(), LockGroup(group=+1) ], symbols[3]= [0xe7 ,
+ 0xc7 ,
+ 0xb5 ,
+ 0x7cc ,
+ 0x28] };
+key <K046> { symbols[Group2]= [0xe7, 0xc7], symbols[Group1]= [], symbols[3]= [NoSymbol, { NoSymbol, em4space }], type[Group4]= "LOCKED", symbols[Group4]= [NoSymbol ,
+ 0x1db] };
+key <K047> { type= "EIGHT", symbols[1]= [0xe7 ,
+ 0xc7 ,
+ 0xff95 ,
+ 0xffb7], type[Group1]= "FOUR_LEVEL" };
+key <K048> { symbols[Group1]= [0xb5,0x7cc,0xff95,0xffb7,racute,downstile,KP_Enter,dollar], symbols[2]= [0x61 ,
+ 0x41], repeating= on };
+key <K049> { symbols[1]= [0x2bb,0x2ab] };
+key <K050> { type= "KEYPAD", type[1]= "ALPHABETIC", symbols[Group1]= [0x5d9,0x5da,0xaae,F6], symbols[Group2]= [0xffeb,0x56,0x100011f,0x100011e,enopensquarebullet,Ydiaeresis], repeat= Yes, groupsRedirect= Group2 };
+key <K051> { type= "FOUR_LEVEL_SEMIALPHABETIC", [NoSymbol], [], actions[Group2]= [ SetMods(modifiers=Shift) ] };
+key <K052> { [], type= "FOUR_LEVEL_KEYPAD", Repeats= on, [currency,NoSymbol,KP_End,NoSymbol,NoSymbol], [Arabic_jeem ,
+ 0x8b0 ,
+ NoSymbol ,
+ 0x2a] };
+key <K053> { type[group2]= "FOUR_LEVEL_ALPHABETIC", symbols[Group1]= [0x100011f,0x100011e,F8,Ucircumflex,q,0x0000ffba], symbols[2]= [NoSymbol,NoSymbol,U2019,h,NoSymbol,0x50,Gabovedot,F5], groupsWrap };
+key <K054> { [0xff95 ,
+ 0xffb7 ,
+ 0x56 ,
+ zcaron], [ NoAction(), LockGroup(group=+1), SetMods(modifiers=Shift), NoAction() ] };
+key <K055> { symbols[Group2]= [1,ccircumflex,0xdf,0x1001e9e], symbols[1]= [0xff99 ,
+ 0xd9], symbols[Group3]= [NoSymbol,KP_F3] };
+key <K056> { symbols[Group1]= [e, NoSymbol, lf], symbols[Group2]= [0x45 ,
+ 0xff90 ,
+ 0x100011f ,
+ 0x100011e ,
+ 0x3a2], symbols[3]= [NoSymbol ,
+ NoSymbol ,
+ 0x61 ,
+ 0x41], symbols[4]= [tcedilla, 0xab4], actions[Group1]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), SetMods(modifiers=Shift) ], repeat= True };
+key <K057> { [0xff95 ,
+ 0xffb7 ,
+ 0x2b9 ,
+ 0x49], type[group2]= "KEYPAD", [0xff95, 0xffb7] };
+key <K058> { type= "FOUR_LEVEL_KEYPAD", [0xdf,0x1001e9e,0x61,0x41,Scircumflex,0xff92,Nacute,0x36], [0xdf,0x1001e9e], [0xdf ,
+ 0x1001e9e ,
+ asciicircum ,
+ 0xff8a] };
+key <K059> { [identical,0xe5,NoSymbol,lcaron,KP_Subtract,0xa3], clampGroups };
+key <K060> { type= "FOUR_LEVEL_ALPHABETIC", [], [0xff8b, Oslash], [NoSymbol], [NoSymbol, j, F1, NoSymbol] };
+key <K061> { symbols[1]= [0xaa9,radical,0x5d9,0x5da], symbols[2]= [zcaron, NoSymbol, 0x5d9, 0x5da] };
+key <K062> { symbols[1]= [endash,parenleft,0xffc3,Ediaeresis,NoSymbol], symbols[2]= [F ,
+ KP_Tab ,
+ 0x5eb ,
+ Mode_switch], repeating= OFF };
+key <K063> { [0x61 ,
+ 0x41 ,
+ 0x61 ,
+ 0x41 ,
+ ISO_Level3_Shift ,
+ 0x1d1], virtualMods= NumLock, type[group1]= "FOUR_LEVEL_SEMIALPHABETIC" };
+key <K064> { [NoSymbol, NoSymbol, asterisk, KP_Separator], [0x100011f ,
+ 0x100011e ,
+ Iacute ,
+ { NoSymbol, trademark }], actions[Group3]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), LockGroup(group=+1) ], [0xc9, NoSymbol, Gcedilla], [rightsinglequotemark, NoSymbol, ENG, NoSymbol, NoSymbol, 0xff08, 0x0000ff85, NoSymbol] };
+key <K065> { symbols[Group1]= [0x2bb ,
+ 0x2ab], groupsRedirect= Group2 };
+key <K066> { [{ NoSymbol, downtack } ,
+ Greek_chi ,
+ 0x2b9 ,
+ 0x49], [ NoAction(), LockGroup(group=+1), SetMods(modifiers=Shift), NoAction() ] };
+key <K067> { [NoSymbol, infinity], type[1]= "TWO_LEVEL" };
+key <K068> { symbols[Group1]= [NoSymbol ,
+ 0x3f ,
+ 0xffbf ,
+ NoSymbol], virtualMods= LevelFive };
+key <K069> { [0x5d9,0x5da,0x0000ffa1,KP_1,NoSymbol,Arabic_tehmarbuta,0xabe,0x8a1] };
+key <K070> { [0xff8d,aacute,0x2b9,0x49] };
+key <K071> { symbols[1]= [currency,thinspace,0x100011f,0x100011e,0x3ba,KP_Next], symbols[Group2]= [0x3f1,NoSymbol,0x2bb,0x2ab,Ccaron,0xffac,NoSymbol,NoSymbol], symbols[3]= [KP_End] };
+key <K072> { type= "FOUR_LEVEL_ALPHABETIC", [0x100011f, 0x100011e, F9, Arabic_alef], [ SetMods(modifiers=Shift), LockGroup(group=+1), LockGroup(group=+1), LockGroup(group=+1) ] };
+key <K073> { type= "FOUR_LEVEL", [0x2b9,0x49], [NoSymbol,0x0000ff83,0xff95,0xffb7] };
+key <K074> { symbols[1]= [0x100011f ,
+ 0x100011e] };
+key <K075> { type= "FOUR_LEVEL_ALPHABETIC", [NoSymbol ,
+ o], [emopencircle], type[2]= "TWO_LEVEL" };
+key <K076> { type= "FOUR_LEVEL_ALPHABETIC", type[group1]= "FOUR_LEVEL_ALPHABETIC", [0x0000ffa8 ,
+ intersection ,
+ 0x5d9 ,
+ 0x5da ,
+ lstroke ,
+ NoSymbol ,
+ 0x2ab ,
+ 0x4b], [0x61 ,
+ 0x41 ,
+ 0xffa5 ,
+ percent ,
+ 0x8c1 ,
+ NoSymbol], repeating= OFF, redirectGroups= 4 };
+key <K077> { symbols[Group1]= [0x5d9 ,
+ 0x5da ,
+ 0xb5 ,
+ 0x7cc ,
+ 0xffb9 ,
+ NoSymbol ,
+ plus ,
+ NoSymbol], symbols[2]= [0x0000ff8c,Scaron,0x100011f,0x100011e], symbols[3]= [] };
+key <K078> { type= "ALPHABETIC", [0x2bb ,
+ 0x2ab ,
+ rightcaret], [NoSymbol,0xffb2,NoSymbol], [0xff95,0xffb7,Oslash,KP_Space] };
+key <K079> { type[2]= "FOUR_LEVEL_ALPHABETIC", [0xadb,checkmark,0x2bb,0x2ab,NoSymbol,Arabic_hamzaonalef], [0x2b9,0x49,0xdf,0x1001e9e,NoSymbol,cabovedot] };
+key <K080> { type[Group1]= "FOUR_LEVEL_ALPHABETIC", symbols[Group1]= [0x2b9,0x49,NoSymbol,NoSymbol,Igrave,0xf0], symbols[Group2]= [0xad1, NoSymbol, NoSymbol, NoSymbol, 0x1b7, NoSymbol, doubledagger, KP_Space], symbols[Group3]= [0xb5 ,
+ 0x7cc ,
+ 0x5e3], groupsRedirect= 1 };
+key <K081> { type= "FOUR_LEVEL_ALPHABETIC", symbols[1]= [ediaeresis, Arabic_ghain, 0x100011f, 0x100011e, NoSymbol], symbols[2]= [Odiaeresis,NoSymbol,KP_Separator,0xff8e], symbols[3]= [U1E9E], symbols[Group4]= [0xe7,0xc7,0x61,0x41], actions[Group4]= [ NoAction(), NoAction(), NoAction(), SetMods(modifiers=Shift) ], groupsWrap };
+key <K082> { type[2]= "EIGHT", [NoSymbol,Zabovedot,0xed,NoSymbol], [0x61 ,
+ 0x41 ,
+ KP_Next ,
+ 0x0000ff88], [dead_voiced_sound, NoSymbol, NoSymbol, 0xafc, KP_Divide, oneeighth, threesuperior, horizlinescan5], repeat= True };
+key <K083> { symbols[Group1]= [Greek_PI], symbols[2]= [0xff95, 0xffb7], symbols[3]= [0x7f6] };
+key <K084> { type= "KEYPAD", [opentribulletup, NoSymbol], [Zcaron, 0x0000ffa3, NoSymbol, NoSymbol, femalesymbol] };
+key <K085> { symbols[Group1]= [similarequal, uptack, 0xe7, 0xc7], symbols[Group2]= [0x2bb ,
+ 0x2ab ,
+ 0xdf ,
+ 0x1001e9e], symbols[Group3]= [0x5f0,lf,0xe7,0xc7,Mode_switch], symbols[4]= [0xdf ,
+ 0x1001e9e] };
+key <K086> { [KP_Begin], [0x2b9, 0x49, Gcedilla], virtualMods= Alt, [0xe7 ,
+ 0xc7 ,
+ dead_cedilla], [0xdf ,
+ 0x1001e9e] };
+key <K087> { symbols[Group1]= [0xaf4, gbreve, 0x7d, KP_Add], symbols[2]= [therefore], symbols[Group3]= [NoSymbol, Cabovedot], actions[Group3]= [ LockGroup(group=+1), NoAction() ], virtualMods= ScrollLock };
+key <K088> { type= "EIGHT", symbols[Group1]= [NoSymbol], actions[Group1]= [ SetMods(modifiers=Shift) ] };
+key <K089> { [0xffb5], [dead_caron,KP_Prior,0x2b9,0x49,KP_End,telephone,0xfb,Mode_switch], [ LockGroup(group=+1) ], repeat= on };
+key <K090> { type[group2]= "EIGHT", [0xff87], [L ,
+ NoSymbol], [0x2b9,0x49], [NoSymbol], repeat= on };
+key <K091> { [0xac ,
+ botintegral ,
+ 0x0000ffa5 ,
+ dead_doubleacute ,
+ NoSymbol ,
+ 0x42 ,
+ leftdoublequotemark ,
+ 0x1ec], [{ NoSymbol, Racute } ,
+ 0x1001e9e] };
+key <K092> { symbols[Group1]= [zacute], symbols[Group2]= [NoSymbol ,
+ NoSymbol ,
+ 0x0000ffbb ,
+ enfilledsqbullet], symbols[3]= [0x2bb ,
+ 0x2ab ,
+ 0x61 ,
+ 0x41], symbols[4]= [idiaeresis] };
+key <K093> { type= "FOUR_LEVEL_KEYPAD", type[Group2]= "FOUR_LEVEL_SEMIALPHABETIC", [0xae6], [0x5d9,{ NoSymbol, approximate },0xffb4,NoSymbol], [NoSymbol, NoSymbol, 0x61, 0x41], [0xff95,0xffb7,0x0000ff8f,Arabic_hamzaonalef], actions[Group3]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), LockGroup(group=+1), LockGroup(group=+1) ], vmods= LevelThree };
+key <K094> { symbols[1]= [vertbar, 0xafe, 0xb5, 0x7cc], symbols[2]= [0x100011f, 0x100011e], symbols[3]= [opentribulletup ,
+ NoSymbol ,
+ 0x2b9 ,
+ 0x49], symbols[Group4]= [0x5d9, 0x5da] };
+key <K095> { type[Group3]= "KEYPAD", [0xb5,0x7cc,0x61,0x41,0xffb2,NoSymbol,NoSymbol,NoSymbol], [F11, uprightcorner, NoSymbol, U011F], [Arabic_meem ,
+ NoSymbol ,
+ 0x2bb ,
+ 0x2ab ,
+ division ,
+ 0xd1] };
+key <K096> { symbols[2]= [0xff95,0xffb7,NoSymbol,0x5c,0xad7], symbols[1]= [Arabic_semicolon,NoSymbol], repeating= OFF };
+key <K097> { type= "LOCKED", groupsRedirect= 1, symbols[1]= [F5 ,
+ NoSymbol ,
+ a ,
+ Tcaron ,
+ NoSymbol] };
+key <K098> { symbols[Group1]= [Clear,Tslash,NoSymbol,0xffae], symbols[2]= [NoSymbol,0x2c6], actions[Group1]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), SetMods(modifiers=Shift), NoAction() ], vmods= LevelFive };
+key <K099> { symbols[1]= [NoSymbol, NoSymbol, ydiaeresis] };
+key <K100> { [opentribulletdown] };
+key <K101> { [0xff95, 0xffb7, 0xb5, 0x7cc, Ubreve, 0xffa1, 0x40, latincross], [NoSymbol ,
+ NoSymbol ,
+ 0x100011f ,
+ 0x100011e ,
+ NoSymbol ,
+ NoSymbol], [0x40 ,
+ club] };
+key <K102> { type= "TWO_LEVEL", symbols[1]= [0xe7 ,
+ 0xc7], symbols[Group2]= [NoSymbol ,
+ 0x28 ,
+ 0xdf ,
+ 0x1001e9e], virtualMods= Alt };
+key <K103> { type= "KEYPAD", symbols[1]= [0x100011f,0x100011e,0xe7,0xc7] };
+key <K104> { groupsRedirect= Group2, [0x5ca,KP_2,0x5d9,0x5da,ellipsis], type= "ALPHABETIC" };
+key <K105> { symbols[1]= [0xe7, 0xc7, 0x2b9, 0x49], symbols[Group2]= [ETH], symbols[3]= [3 ,
+ brokenbar], symbols[4]= [toprightsqbracket ,
+ 0xffaa] };
+key <K106> { type= "TWO_LEVEL", [], [{ NoSymbol, nabla }, 0x0000ffa3, 0x0000ffa9, 0xffc3] };
+key <K107> { type= "LOCKED", symbols[1]= [], symbols[2]= [NoSymbol,0xffb3] };
+key <K108> { repeat= No, [NoSymbol ,
+ permille ,
+ 0xe7 ,
+ 0xc7], [ LockGroup(group=+1), SetMods(modifiers=Shift), NoAction(), NoAction() ] };
+key <K109> { symbols[Group1]= [Eacute, checkmark], repeating= false };
+key <K110> { type= "LOCKED", [0x5e9,adiaeresis,nobreakspace] };
+key <K111> { type= "FOUR_LEVEL", [ubreve,e,0x0000ffa9,dead_diaeresis,Greek_CHI,ugrave,NoSymbol,bracketright], [0xe7 ,
+ 0xc7 ,
+ Greek_OMEGA], [] };
+key <K112> { type= "TWO_LEVEL", [0x2bb,0x2ab,NoSymbol], actions[Group1]= [ SetMods(modifiers=Shift), LockGroup(group=+1), NoAction() ] };
+key <K113> { [NoSymbol], Repeats= No };
+key <K114> { type[group3]= "FOUR_LEVEL_KEYPAD", symbols[Group1]= [KP_Home,NoSymbol,0xe7,0xc7,0xffaa,mu,NoSymbol,w], symbols[Group2]= [KP_Add, NoSymbol], symbols[3]= [0x100011f,0x100011e] };
+key <K115> { symbols[1]= [threesuperior,dollar,NoSymbol,0x0000ffa6,NoSymbol] };
+key <K116> { type= "FOUR_LEVEL_SEMIALPHABETIC", [], type[group1]= "FOUR_LEVEL_ALPHABETIC" };
+key <K117> { symbols[1]= [0x0000ffa4], symbols[2]= [downcaret ,
+ Eacute ,
+ Greek_PI ,
+ 0x1fe ,
+ 0x2d8], symbols[Group3]= [0x61 ,
+ 0x41 ,
+ 0x2b9 ,
+ 0x49 ,
+ 0x0000ff88 ,
+ 0xff8d], symbols[Group4]= [0xa7 ,
+ NoSymbol ,
+ 0x100011f ,
+ 0x100011e ,
+ 0x3d2 ,
+ NoSymbol ,
+ KP_3 ,
+ NoSymbol] };
+key <K118> { symbols[Group1]= [nl, phonographcopyright, 0x2b9, 0x49], symbols[2]= [fiveeighths], symbols[3]= [{ NoSymbol, Korean_Won }, F1, 0x61, 0x41, musicalflat, NoSymbol], symbols[4]= [0x3cf, 0xae] };
+key <K119> { type[Group1]= "TWO_LEVEL", [0x2b9 ,
+ 0x49 ,
+ 0xafe ,
+ NoSymbol ,
+ 0x0000ffa4] };
+key <K120> { [0x100011f ,
+ 0x100011e ,
+ NoSymbol], [0x0000ff88 ,
+ F8 ,
+ Alt_L ,
+ oneeighth], [0x100011f,0x100011e], [NoSymbol], Repeats= True, clampGroups };
+key <K121> { symbols[1]= [Shift_L ,
+ 0x0000ff8a ,
+ 0x2b9 ,
+ 0x49 ,
+ u ,
+ egrave] };
+key <K122> { [KP_Multiply, NoSymbol], [bracketright] };
+key <K123> { type= "FOUR_LEVEL_KEYPAD", symbols[1]= [0x2b9, 0x49, 0x100011f, 0x100011e, y, NoSymbol, V, KP_Home], symbols[Group2]= [] };
+key <K124> { symbols[1]= [NoSymbol, NoSymbol, NoSymbol, rightopentriangle, 0x3f2, 0x8fc, NoSymbol, { NoSymbol, iacute }], repeat= No, vmods= ScrollLock };
+key <K125> { [botrightsqbracket,dead_caron,Arabic_question_mark,0x6d,0x0000ff8f,toprightsqbracket], [], [0xb5 ,
+ 0x7cc ,
+ 0xffb0 ,
+ 0x3d3 ,
+ NoSymbol ,
+ b], actions[Group3]= [ LockGroup(group=+1), LockGroup(group=+1), SetMods(modifiers=Shift), LockGroup(group=+1), SetMods(modifiers=Shift), NoAction() ] };
+key <K126> { type= "ALPHABETIC", symbols[Group1]= [0xfe03], repeating= on };
+key <K127> { type[1]= "LOCKED", symbols[Group1]= [Arabic_yeh, 0xaa2], actions[Group1]= [ NoAction(), LockGroup(group=+1) ], symbols[2]= [0xff95, 0xffb7] };
+key <K128> { type[Group1]= "KEYPAD", symbols[1]= [0x61,0x41,0xf3], groupsRedirect= Group2 };
+key <K129> { type[1]= "TWO_LEVEL", symbols[Group1]= [0x2b9, 0x49], symbols[2]= [0x100011f,0x100011e,0xff95,0xffb7,Arabic_ain,NoSymbol] };
+key <K130> { [0xb5,0x7cc], [0xdf, 0x1001e9e, NoSymbol, NoSymbol], [0xb5,0x7cc,0x2bb,0x2ab,0x1d5,brokenbar], groupsWrap };
+key <K131> { symbols[1]= [], symbols[Group3]= [0xe7,0xc7], symbols[Group2]= [0xb5,0x7cc,0xff08,dead_doubleacute,NoSymbol,question], type= "KEYPAD" };
+key <K132> { type= "TWO_LEVEL", symbols[Group1]= [0x100011f, 0x100011e, ecircumflex, Num_Lock, Jcircumflex, NoSymbol, F6, NoSymbol], actions[Group1]= [ LockGroup(group=+1), NoAction(), NoAction(), LockGroup(group=+1), NoAction(), LockGroup(group=+1), SetMods(modifiers=Shift), SetMods(modifiers=Shift) ] };
+key <K133> { [0x2bb, 0x2ab, 0x3ab], virtualMods= ScrollLock };
+key <K134> { symbols[1]= [0xe7, 0xc7, NoSymbol, F4] };
+key <K135> { symbols[Group1]= [0x5d9 ,
+ 0x5da ,
+ 0x5d9 ,
+ 0x5da], [ LockGroup(group=+1), SetMods(modifiers=Shift), LockGroup(group=+1), NoAction() ] };
+key <K136> { type= "EIGHT", type[group1]= "LOCKED", symbols[1]= [0xe7 ,
+ 0xc7 ,
+ 0x2b9 ,
+ 0x49 ,
+ NoSymbol ,
+ approximate ,
+ KP_Tab ,
+ 0x0000ff88], groupsClamp };
+key <K137> { symbols[1]= [{ NoSymbol, Arabic_noon }], symbols[2]= [KP_Subtract], symbols[3]= [], symbols[4]= [0xe7,0xc7] };
+key <K138> { symbols[Group1]= [], repeating= No, vmods= Alt, groupsRedirect= 1 };
+key <K139> { type= "KEYPAD", [{ NoSymbol, hairspace }], [ LockGroup(group=+1) ], redirectGroups= 4 };
+key <K140> { [0x100011f,0x100011e,0xb5,0x7cc,NoSymbol,Zacute,agrave,Gcedilla], [club ,
+ guillemotleft ,
+ 0x2b9 ,
+ 0x49 ,
+ oe ,
+ crossinglines ,
+ 0xffad ,
+ Ocircumflex] };
+key <K141> { symbols[Group1]= [0xc4 ,
+ NoSymbol ,
+ 0x100011f ,
+ 0x100011e ,
+ 0xff9d ,
+ 0xf3], redirectGroups= 4 };
+key <K142> { symbols[1]= [0x2bb,0x2ab,{ NoSymbol, Arabic_comma }], groupsClamp, type= "FOUR_LEVEL", symbols[2]= [0x8a8,Num_Lock,u,NoSymbol,0x3cc,0x0000ff84], symbols[Group3]= [0xec,0x1cf,dead_doubleacute] };
+key <K143> { type= "FOUR_LEVEL", symbols[Group1]= [0xace ,
+ underbar ,
+ KP_Space ,
+ upstile ,
+ KP_End ,
+ KP_Down ,
+ NoSymbol ,
+ hstroke], symbols[2]= [0x0000ff87,0xaf8] };
+key <K144> { symbols[Group1]= [signaturemark], symbols[2]= [doubledagger,o], symbols[3]= [0x100011f,0x100011e,signaturemark,enopencircbullet,zabovedot,0x0000ffbc,0x5e4,NoSymbol] };
+key <K145> { [0xb5, 0x7cc], actions[Group1]= [ LockGroup(group=+1), SetMods(modifiers=Shift) ] };
+key <K146> { symbols[1]= [0xffb9, NoSymbol], symbols[Group2]= [0xb5 ,
+ 0x7cc] };
+key <K147> { [NoSymbol ,
+ NoSymbol], repeating= false };
+key <K148> { type= "KEYPAD", [bott], [0x2bb,0x2ab,0x2bb,0x2ab] };
+key <K149> { type= "EIGHT", [0xfe53], [0xe7,0xc7], [NoSymbol,0x8de], [rightpointer,{ NoSymbol, yacute }] };
+key <K150> { symbols[Group1]= [NoSymbol,NoSymbol,0xb5,0x7cc,0x43,NoSymbol], symbols[Group2]= [0x2b9, 0x49], symbols[Group3]= [NoSymbol,NoSymbol], symbols[4]= [], groupsRedirect= 1 };
+key <K151> { [enspace,NoSymbol,NoSymbol,NoSymbol], [0x61 ,
+ 0x41 ,
+ bar ,
+ NoSymbol ,
+ 0x2e ,
+ 0xaeb] };
+key <K152> { type= "FOUR_LEVEL", type[group1]= "FOUR_LEVEL_KEYPAD", [NoSymbol] };
+key <K153> { symbols[Group1]= [dead_acute ,
+ NoSymbol ,
+ Lstroke ,
+ KP_7 ,
+ 5 ,
+ 0x0000ffbc ,
+ dead_circumflex ,
+ onequarter], symbols[Group2]= [S], symbols[Group3]= [{ NoSymbol, Oslash }] };
+key <K154> { symbols[Group1]= [0xb5, 0x7cc], symbols[Group2]= [0xffb1,0xffe9,0xdf,0x1001e9e], symbols[Group3]= [u,Mode_switch], actions[Group1]= [ NoAction(), LockGroup(group=+1) ] };
+key <K155> { type[1]= "FOUR_LEVEL", [0x5d9, 0x5da, 0x2bb, 0x2ab] };
+key <K156> { [NoSymbol], [0x8be], actions[Group1]= [ NoAction(), NoAction(), SetMods(modifiers=Shift), NoAction() ], [0x2f8 ,
+ 0x8c9 ,
+ 0xff95 ,
+ 0xffb7] };
+key <K157> { redirectGroups= 4, [Idiaeresis] };
+key <K158> { type[group1]= "FOUR_LEVEL", [NoSymbol ,
+ f ,
+ dead_grave ,
+ KP_Tab] };
+key <K159> { type= "KEYPAD", [0x61, 0x41, 0x2b9, 0x49, KP_Divide, NoSymbol], [NoSymbol, NoSymbol], Repeats= OFF, vmods= Unused };
+key <K160> { type= "KEYPAD", symbols[Group1]= [0x2bb,0x2ab], symbols[Group2]= [Rcaron], repeating= No };
+key <K161> { type[group2]= "FOUR_LEVEL", symbols[1]= [NoSymbol], symbols[Group2]= [0x61 ,
+ 0x41 ,
+ 0x5d9 ,
+ 0x5da ,
+ 0x41 ,
+ omacron], symbols[Group3]= [], repeat= OFF };
+key <K162> { symbols[2]= [F6,KP_3,0xd5,0x43,NoSymbol], symbols[3]= [NoSymbol, 0x0000ffa2, 0xe8, Omacron, dead_abovedot], symbols[1]= [Super_L, Rcedilla, KP_4, dead_abovering, Tab] };
+key <K163> { type= "FOUR_LEVEL", type[1]= "KEYPAD", [], [ NoAction() ] };
+key <K164> { [0x61 ,
+ 0x41 ,
+ 0x61 ,
+ 0x41], [0xb5 ,
+ 0x7cc], actions[Group2]= [ SetMods(modifiers=Shift), NoAction() ] };
+key <K165> { symbols[Group3]= [0xff95,0xffb7,z,0x58,NoSymbol,0xfe51,NoSymbol,0xad], repeat= on, symbols[1]= [KP_3], symbols[2]= [0x61,0x41], groupsClamp };
+key <K166> { [0x2a6], [], [], [0x5d2, amacron, 0xff95, 0xffb7, KP_Equal, NoSymbol], actions[Group4]= [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), NoAction(), LockGroup(group=+1), LockGroup(group=+1), SetMods(modifiers=Shift) ], repeat= No };
+key <K167> { symbols[1]= [0x77, leftpointer, Tab, U1E9E] };
+key <K168> { type= "FOUR_LEVEL_SEMIALPHABETIC", symbols[Group1]= [0xffad, 0x2f8, NoSymbol, NoSymbol, 2], symbols[2]= [0x100011f ,
+ 0x100011e] };
+key <K169> { symbols[1]= [NoSymbol, 0x47e, 0xb5, 0x7cc, integral] };
+key <K170> { [NoSymbol ,
+ 0x8cd], [0xe7 ,
+ 0xc7] };
+key <K171> { type= "FOUR_LEVEL_KEYPAD", symbols[Group1]= [NoSymbol], symbols[2]= [NoSymbol, 0xffae, 0xb5, 0x7cc] };
+key <K172> { symbols[Group1]= [0x2b9 ,
+ 0x49 ,
+ NoSymbol ,
+ oe], symbols[2]= [NoSymbol ,
+ { NoSymbol, cr } ,
+ f], symbols[Group3]= [0xb5,0x7cc,0x2b9,0x49,NoSymbol], symbols[4]= [F11, odoubleacute, 0x2fe] };
+key <K173> { symbols[1]= [0x6c,horizconnector], type= "KEYPAD", symbols[2]= [NoSymbol] };
+key <K174> { [0xff95,0xffb7,emfilledcircle,overline], [0xb5 ,
+ 0x7cc ,
+ 0x5d2 ,
+ KP_6 ,
+ 0x9ea ,
+ U ,
+ NoSymbol ,
+ leftshoe], Repeats= false, groupsWrap };
+key <K175> { [NoSymbol,ecircumflex,0x5d9,0x5da,NoSymbol,0xff9f], [dead_semivoiced_sound ,
+ exclamdown], [0x61, 0x41, NoSymbol], [0xff95,0xffb7,NoSymbol,Atilde,0x0000ff8e], groupsWrap };
+key <K176> { [Iogonek,dead_acute], [0x100011f,0x100011e], [0xac6 ,
+ 0x1e0 ,
+ 0x5d9 ,
+ 0x5da], [] };
+key <K177> { symbols[1]= [NoSymbol, 0x79, { NoSymbol, Lacute }, 0xc7, onefifth, ntilde], symbols[2]= [NoSymbol ,
+ 0xd8 ,
+ 0xdf ,
+ 0x1001e9e], symbols[3]= [0xe7, 0xc7, { NoSymbol, Greek_phi }, 0x1001e9e] };
+key <K178> { type[1]= "FOUR_LEVEL_KEYPAD", actions[Group1]= [ LockGroup(group=+1), NoAction() ], symbols[Group1]= [0x2bb, 0x2ab], repeating= No };
+key <K179> { type= "ALPHABETIC", [NoSymbol,0x0000ffa5,0x8dc], [0x61, 0x41] };
+key <K180> { symbols[Group1]= [0xb5, 0x7cc], symbols[2]= [0xb5 ,
+ 0x7cc ,
+ 0xdf ,
+ 0x1001e9e ,
+ BackSpace], actions[Group2]= [ NoAction(), LockGroup(group=+1), LockGroup(group=+1), LockGroup(group=+1), SetMods(modifiers=Shift) ], clampGroups };
+key <K181> { symbols[Group1]= [KP_3,ampersand,0x100011f,0x100011e], repeat= Yes };
+key <K182> { type= "KEYPAD", symbols[Group1]= [0x61,NoSymbol,0x100011f,0x100011e], symbols[Group2]= [NoSymbol], symbols[3]= [NoSymbol,0xff97,0x61,0x41], symbols[4]= [0xffa7, NoSymbol, 0xb5, 0x7cc], repeat= on, groupsWrap };
+key <K183> { [parenright], [], [NoSymbol, checkerboard], actions[Group1]= [ NoAction() ] };
+key <K184> { [leftopentriangle ,
+ Arabic_waw], [botintegral, Jcircumflex, ogonek, NoSymbol], [0xdf, 0x1001e9e, 0x7c8, aacute] };
+key <K185> { symbols[1]= [NoSymbol,Greek_PI,F3,{ NoSymbol, includes }], symbols[Group2]= [NoSymbol,Oslash], symbols[3]= [NoSymbol], symbols[Group4]= [NoSymbol ,
+ 0x5e5], vmods= LevelThree };
+key <K186> { symbols[Group1]= [0x100011f ,
+ 0x100011e ,
+ 0x61 ,
+ 0x41 ,
+ KP_Left], clampGroups };
+key <K187> { [0xdf,0x1001e9e,0x2b9,0x49] };
+key <K188> { type[1]= "FOUR_LEVEL_SEMIALPHABETIC", symbols[1]= [0xff95 ,
+ 0xffb7 ,
+ AE ,
+ adiaeresis ,
+ s ,
+ ccircumflex ,
+ NoSymbol ,
+ s] };
+key <K189> { [F8,0x0000ffa9], [0x100011f,0x100011e,0x61,0x41], [0xffae], [0xff95, 0xffb7], actions[Group4]= [ SetMods(modifiers=Shift), LockGroup(group=+1) ], groupsRedirect= 1 };
+key <K190> { [0x2bb, 0x2ab], [0x2b9,0x49,NoSymbol,ssharp], [Alt_L, NoSymbol] };
+key <K191> { symbols[Group1]= [0x2e,eng,{ NoSymbol, ccircumflex },telephone], symbols[2]= [0xff83,KP_Prior,0x61,0x41], symbols[3]= [0xff95 ,
+ 0xffb7], symbols[Group4]= [NoSymbol ,
+ 0x0000ff8a ,
+ 0x2b9 ,
+ 0x49], actions[Group4]= [ LockGroup(group=+1), NoAction(), LockGroup(group=+1), LockGroup(group=+1) ] };
+key <K192> { symbols[1]= [0xfe50,NoSymbol,zacute], symbols[2]= [Arabic_dad,Eacute,W,Greek_pi], actions[Group2]= [ NoAction(), SetMods(modifiers=Shift), LockGroup(group=+1), LockGroup(group=+1) ], groupsWrap };
+key <K193> { symbols[3]= [0xb5, 0x7cc, 0x61, 0x41], symbols[Group2]= [0xb5, 0x7cc], symbols[1]= [NoSymbol,KP_Up,paragraph,KP_Right,0xf1,Ecaron], symbols[Group4]= [em4space] };
+key <K194> { type= "FOUR_LEVEL_KEYPAD", symbols[Group1]= [0xffb3,NoSymbol], symbols[2]= [0xe7 ,
+ 0xc7 ,
+ Arabic_ra] };
+key <K195> { [0x61,0x41], [0xdf, 0x1001e9e], [Return, KP_Tab, 0xe7, 0xc7, oneeighth, NoSymbol], [0xffb3], Repeats= Yes };
+key <K196> { symbols[1]= [], symbols[2]= [] };
+key <K197> { type= "ALPHABETIC", [0xabd,rightt,0xdf,0x1001e9e], vmods= NumLock, clampGroups };
+key <K198> { symbols[1]= [Aring, KP_Tab] };
+key <K199> { symbols[2]= [NoSymbol ,
+ q ,
+ 0xbc3], symbols[Group1]= [0xb5, 0x7cc, 0x8da, rcedilla, NoSymbol, NoSymbol, NoSymbol, 0x6c] };
+key <K200> { symbols[1]= [0xff95, 0xffb7], symbols[Group2]= [0xe7 ,
+ 0xc7 ,
+ 0x100011f ,
+ 0x100011e], symbols[Group3]= [threefifths,dead_tilde,0x2b9,0x49,igrave], symbols[Group4]= [NoSymbol,0xffa3], actions[Group2]= [ LockGroup(group=+1), SetMods(modifiers=Shift), NoAction(), NoAction() ] };
+key <K201> { type[Group2]= "FOUR_LEVEL_SEMIALPHABETIC", [NoSymbol ,
+ hyphen ,
+ NoSymbol ,
+ NoSymbol], [NoSymbol ,
+ F6], [dead_semivoiced_sound], [0x100011f ,
+ 0x100011e ,
+ rightopentriangle ,
+ 0x2a6 ,
+ NoSymbol ,
+ 0xae1 ,
+ 0x1ca ,
+ dead_abovedot], actions[Group3]= [ SetMods(modifiers=Shift) ], vmods= ScrollLock };
+key <K202> { [], [], [Utilde, exclam, 0xb5, 0x7cc] };
+key <K203> { [0x100011f, 0x100011e, 0x2b9, 0x49], [0xff95,0xffb7,KP_2,NoSymbol,fivesixths,NoSymbol,eth,Ncedilla], groupsRedirect= Group2 };
+key <K204> { [Iogonek, 0x0000ffa1, NoSymbol, ifonlyif, 6, NoSymbol, Arabic_ra, 0x38] };
+key <K205> { [KP_Decimal, 0xbce], Repeats= Yes, type[Group1]= "FOUR_LEVEL_KEYPAD" };
+key <K206> { type= "KEYPAD", [0xff95,0xffb7], [0x0000ffa6 ,
+ 0xa6], [0x2bb ,
+ 0x2ab ,
+ 0xffb6 ,
+ NoSymbol ,
+ 0xae0 ,
+ NoSymbol], [NoSymbol, infinity, 0x63, 0xff7e] };
+key <K207> { symbols[1]= [0x100011f,0x100011e,KP_F1], [ LockGroup(group=+1), LockGroup(group=+1), NoAction() ] };
+key <K208> { type= "KEYPAD", symbols[1]= [Lcaron,overbar], vmods= ScrollLock, groupsRedirect= Group2 };
+key <K209> { [Acircumflex ,
+ utilde ,
+ 0xb5 ,
+ 0x7cc], [0x2bb, 0x2ab, NoSymbol, 0x0000ff84], [], groupsRedirect= Group2 };
+key <K210> { symbols[Group1]= [NoSymbol ,
+ NoSymbol ,
+ 0x2b9 ,
+ 0x49 ,
+ NoSymbol ,
+ 0xffc1 ,
+ 0x8aa ,
+ NoSymbol], symbols[Group2]= [0xb5 ,
+ 0x7cc ,
+ 9], virtualMods= Unused, groupsWrap };
+key <K211> { [], [{ NoSymbol, lacute } ,
+ 0x41 ,
+ 0x2b9 ,
+ 0x49 ,
+ NoSymbol ,
+ NoSymbol ,
+ NoSymbol ,
+ kcedilla] };
+key <K212> { [F7, rcaron], [0xe7 ,
+ 0xc7 ,
+ 0x5c5 ,
+ KP_0 ,
+ backslash ,
+ 0x8a3], [NoSymbol ,
+ 0x1ea ,
+ 0x2b9 ,
+ 0x49], clampGroups };
+key <K213> { [0x2bb ,
+ 0x2ab ,
+ 0xffb1 ,
+ botleftsqbracket ,
+ NoSymbol], [ NoAction(), LockGroup(group=+1), NoAction(), NoAction(), SetMods(modifiers=Shift) ] };
+key <K214> { [0x1d1], [NoSymbol], [0x5e8,crossinglines,0x7f0,downtack,0xaf0,NoSymbol], [0x8a1,0x0000ffa9,0xe7,0xc7] };
+key <K215> { type= "TWO_LEVEL", symbols[Group1]= [NoSymbol, NoSymbol] };
+key <K216> { type= "KEYPAD", type[Group1]= "FOUR_LEVEL_SEMIALPHABETIC", symbols[1]= [KP_9,0xffba] };
+key <K217> { symbols[1]= [malesymbol], symbols[2]= [0x0000ffa4, aring], symbols[Group3]= [0x100011f ,
+ 0x100011e], groupsRedirect= Group2 };
+key <K218> { symbols[Group1]= [0xff95,0xffb7,0xfe53,0x5c2,Ncaron,Arabic_ghain] };
+key <K219> { type[group2]= "FOUR_LEVEL_SEMIALPHABETIC", symbols[1]= [Shift_L], symbols[2]= [0xe7 ,
+ 0xc7 ,
+ KP_7 ,
+ Arabic_question_mark], Repeats= on };
+key <K220> { [0x100011f, 0x100011e, 0x2bb, 0x2ab, Tslash, 0x8ad, NoSymbol, F8], [0x5d9, 0x5da, 0x2bb, 0x2ab], vmods= ScrollLock, groupsWrap };
+key <K221> { symbols[Group1]= [], [ SetMods(modifiers=Shift) ] };
+key <K222> { [includedin ,
+ NoSymbol ,
+ 0xdf ,
+ 0x1001e9e ,
+ NoSymbol], [NoSymbol], repeat= True };
+key <K223> { [0x100011f ,
+ 0x100011e], [] };
+key <K224> { [0xff89 ,
+ 0xbc2 ,
+ F9 ,
+ Arabic_kasratan], [horizlinescan3], [0xdf, 0x1001e9e, 0x61, 0x41, KP_6, 0x20, 0, NoSymbol], Repeats= True };
+key <K225> { type= "FOUR_LEVEL_KEYPAD", [NoSymbol], [caret], [ LockGroup(group=+1) ], repeating= No };
+key <K226> { symbols[Group1]= [0xb5, 0x7cc, 0xff98, KP_0] };
+key <K227> { type= "ALPHABETIC", [0x5d9 ,
+ 0x5da], [Arabic_dal ,
+ 0x5d1 ,
+ 0xff95 ,
+ 0xffb7 ,
+ { NoSymbol, Ucircumflex } ,
+ threequarters ,
+ ogonek ,
+ a], actions[Group2]= [ NoAction(), NoAction(), LockGroup(group=+1), SetMods(modifiers=Shift), LockGroup(group=+1), NoAction(), SetMods(modifiers=Shift), NoAction() ] };
+key <K228> { type= "TWO_LEVEL", type[Group1]= "FOUR_LEVEL_ALPHABETIC", [0xe7, 0xc7, 0xe7, 0xc7], [ucircumflex,parenright,0x61,0x41,threefifths,NoSymbol,semicolon,0xffae], [NoSymbol, NoSymbol, 0xfe5b, 0x5e9], [0xb5,0x7cc,0x25,lacute,NoSymbol] };
+key <K229> { [oacute, quad, intersection, 0xac5, NoSymbol, 0x5f], [ SetMods(modifiers=Shift), SetMods(modifiers=Shift), NoAction(), NoAction(), LockGroup(group=+1), LockGroup(group=+1) ], [0x100011f,0x100011e,0xff95,0xffb7,0x0000ff82,NoSymbol,Ncaron,NoSymbol], virtualMods= ScrollLock };
+key <K230> { type[group2]= "TWO_LEVEL", symbols[Group1]= [0x2b9,0x49,NoSymbol], symbols[Group2]= [0x100011f, 0x100011e, 0x5bb, ecircumflex, 1, 0x5c5] };
+key <K231> { type= "FOUR_LEVEL_SEMIALPHABETIC", [0xb5,0x7cc], actions[Group1]= [ LockGroup(group=+1), LockGroup(group=+1) ], virtualMods= Unused };
+key <K232> { symbols[Group1]= [0xb5 ,
+ 0x7cc] };
+key <K233> { [dead_semivoiced_sound, leftsinglequotemark, NoSymbol, NoSymbol, 0xe0, NoSymbol, 0xbd3, 0x1e3], type= "FOUR_LEVEL_ALPHABETIC", [0x0000ff81, emfilledcircle, NoSymbol, telephonerecorder] };
+key <K234> { [0x5d9 ,
+ 0x5da ,
+ quad ,
+ phonographcopyright], [0xffc9,I,0x0000ff90,backslash], repeat= OFF };
+key <K235> { [Tab], [KP_Space], [NoSymbol, NoSymbol], [onehalf ,
+ KP_2 ,
+ exclamdown] };
+key <K236> { symbols[1]= [THORN ,
+ KP_Down ,
+ downarrow], symbols[2]= [{ NoSymbol, lcedilla }] };
+key <K237> { type= "FOUR_LEVEL_ALPHABETIC", symbols[1]= [Scircumflex,NoSymbol,0x5d9,{ NoSymbol, oneeighth }], repeating= True };
+key <K238> { type= "FOUR_LEVEL", [NoSymbol], vmods= NumLock };
+key <K239> { [0x100011f ,
+ 0x100011e ,
+ KP_8 ,
+ 0xffc6], groupsWrap };
+key <K240> { [Arabic_theh], [Ograve,Ncedilla] };
+key <K241> { [0xa5, 0x31, 0xff95, 0xffb7, Greek_SIGMA, 0xae2, KP_Equal, 0xffb5] };
+key <K242> { type= "FOUR_LEVEL_SEMIALPHABETIC", symbols[Group1]= [0xfe52, 0x8fe, NoSymbol, 0xab8], symbols[2]= [{ NoSymbol, h } ,
+ 0xffb7], symbols[3]= [0xffba], Repeats= Yes };
+key <K243> { [0x61, 0x41, 0x2b9, 0x49], [F10] };
+key <K244> { type= "FOUR_LEVEL", [0xb5 ,
+ 0x7cc ,
+ KP_Space ,
+ S ,
+ 0x8c1 ,
+ 0x8a1 ,
+ 0xffb4 ,
+ s], [ LockGroup(group=+1), LockGroup(group=+1), NoAction(), NoAction(), NoAction(), LockGroup(group=+1), LockGroup(group=+1), SetMods(modifiers=Shift) ], vmods= NumLock };
+modifier_map Shift { <K061>, <K133>, <K102>, <K155>, <K228>, <K247>, <K235>, <K166>, <K081>, <K095>, <K091>, <K123>, <K178>, <K033> };
+modifier_map Lock { <K238>, <K249>, <K021>, <K167>, <K210>, <K009>, <K114>, <K065>, <K030>, <K237>, <K156>, <K207>, <K164>, <K007>, <K041>, <K023>, <K212>, <K020> };
+modifier_map Control { <K116>, <K175>, <K179>, <K169>, <K229>, <K070>, <K189>, <K054>, <K018>, <K129>, <K035> };
+modifier_map Mod1 { <K088>, <K090>, <K205>, <K134>, <K173>, <K117> };
+modifier_map Mod2 { <K084> };
+modifier_map Mod3 { <K026>, <K145>, <K199>, <K213>, <K232>, <K109>, <K071>, <K016>, <K194>, <K127>, <K226>, <K062>, <K076>, <K058>, <K135>, <K185>, <K196> };
+modifier_map Mod4 { <K059>, <K115>, <K028>, <K031>, <K159>, <K244>, <K055>, <K143>, <K029>, <K147>, <K121>, <K245>, <K195>, <K239>, <K198>, <K077>, <K180>, <K201>, <K218> };
+modifier_map Mod5 { <K075>, <K242>, <K225>, <K162>, <K040>, <K022>, <K118>, <K209>, <K208>, <K001>, <K038>, <K165>, <K008>, <K078>, <K025>, <K051>, <K168> };
+};
+};
