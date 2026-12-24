@@ -894,3 +894,76 @@ if("surf_gl_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "$<TARGET_FILE:card_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
   set_tests_properties(card_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180)
 endif()
+
+# Until src/os_win has what every program needs of the system, the tests of the window bring as much as they need.
+set(W32_STAND_IN "")
+if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS AND NOT EXISTS "${CMAKE_SOURCE_DIR}/src/os_win/base")
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/stand_in_os_dats.c"
+    "${CMAKE_SOURCE_DIR}/tests/win_win32/stand_in_os.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+  # An object alone, for the programs of several targets are made at the same time.
+  add_library(w32_stand_in OBJECT EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_win32/stand_in_os_dats.c")
+  target_compile_definitions(w32_stand_in PRIVATE ATS_MEMALLOC_LIBC)
+  set(W32_STAND_IN $<TARGET_OBJECTS:w32_stand_in>)
+endif()
+# The window of Windows drawn in by the processor (src/win_win32, src/surf_cpu_win32), looked at from outside.
+if("win_win32" IN_LIST ANTHRACITE_BACKEND_DIRS AND "surf_cpu_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_window_contracts_dats.c"
+    "${CMAKE_SOURCE_DIR}/tests/win_win32/w32_window_contracts.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    DEFINES ${ANTHRACITE_ATS_DEFINES})
+  add_executable(w32_window_contracts EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_window_contracts_dats.c" ${W32_STAND_IN})
+  target_compile_definitions(w32_window_contracts PRIVATE ATS_MEMALLOC_LIBC)
+  target_link_libraries(w32_window_contracts PRIVATE host_program anthracite_platform m)
+  add_test(NAME w32_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_win32/verify_w32_window.py"
+    "$<TARGET_FILE:w32_window_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+  set_tests_properties(w32_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 400)
+  # The numbers the messages and keys are told apart by, against the headers.
+  anthracite_contract_test(w32_numbers_contracts tests/win_win32/w32_numbers_contracts.dats ${W32_STAND_IN})
+  add_test(NAME w32_numbers_contracts COMMAND w32_numbers_contracts)
+  set_tests_properties(w32_numbers_contracts PROPERTIES TIMEOUT 120)
+endif()
+
+# What that window decides without Windows, and the rows of a frame it copies: pure, so held on every system. The units
+# are compiled for it where the program has another window.
+set(W32_PURE_C_SOURCES "")
+if(NOT "win_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  foreach(unit clip_text event_ring w32_keys w32_message)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c" "${CMAKE_SOURCE_DIR}/src/win_win32/${unit}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+    list(APPEND W32_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c")
+  endforeach()
+endif()
+set(FRAME_ROWS_C_SOURCES "")
+if(NOT "surf_cpu_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/frame_rows_dats.c"
+    "${CMAKE_SOURCE_DIR}/src/surf_cpu_win32/frame_rows.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share" DEFINES ANTHRACITE_GFX_CPU)
+  set(FRAME_ROWS_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/frame_rows_dats.c")
+endif()
+anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_pure_contracts_dats.c"
+  "${CMAKE_SOURCE_DIR}/tests/win_win32/w32_pure_contracts.dats"
+  TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/frame_rows_contracts_dats.c"
+  "${CMAKE_SOURCE_DIR}/tests/surf_cpu_win32/frame_rows_contracts.dats"
+  TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+  DEFINES ANTHRACITE_GFX_CPU)
+add_executable(w32_pure_contracts EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_pure_contracts_dats.c" ${W32_PURE_C_SOURCES} ${W32_STAND_IN})
+add_executable(frame_rows_contracts EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/frame_rows_contracts_dats.c" ${FRAME_ROWS_C_SOURCES} ${W32_STAND_IN})
+target_link_libraries(w32_pure_contracts PRIVATE host_program anthracite_platform m)
+target_link_libraries(frame_rows_contracts PRIVATE cpu_program anthracite_platform m)
+foreach(name w32_pure_contracts frame_rows_contracts)
+  target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+  target_link_options(${name} PRIVATE -fuse-ld=lld)
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES TIMEOUT 120)
+endforeach()
+# The linker names a program of Windows so by itself; the tests have to find it.
+foreach(name w32_window_contracts w32_numbers_contracts w32_pure_contracts frame_rows_contracts)
+  if(ANTHRACITE_WINDOW STREQUAL "win32" AND TARGET ${name})
+    set_target_properties(${name} PROPERTIES SUFFIX .exe)
+  endif()
+endforeach()
