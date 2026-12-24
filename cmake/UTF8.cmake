@@ -9,9 +9,9 @@ set(UTF8_TEST_C_SOURCES "")
 foreach(MODULE utf8_encoding_fixture utf8_scalar_contracts utf8_storage_contracts utf8_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/text/utf8/utf8_contracts.sats ${ATS_INTERFACES})
   list(APPEND UTF8_TEST_C_SOURCES "${OUTPUT}")

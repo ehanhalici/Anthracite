@@ -54,7 +54,7 @@ fn tab(r: !Rend, part: FontSpanPart, paint: TextPaint, x: double, y: double, c: 
     then
         rend_quad_pixels(
             r,
-            u_zero(),
+            tex_none(),
             ShadeSolid(),
             x + n_i2d(part.x) / 64.0,
             y,

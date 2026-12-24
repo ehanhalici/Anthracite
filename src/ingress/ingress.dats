@@ -7,9 +7,11 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
+staload "os/desktop.sats"
+staload "os/instance_lock.sats"
 staload "os/cstr.sats"
-staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
@@ -42,7 +44,7 @@ end
 
 (* ---- Files ---------------------------------------------------------------- *)
 
-(* The one reader (os/fs_buf.dats text_file_read_max) under the capability: absent is not a
+(* The one reader (os/files.sats text_file_read_max) under the capability: absent is not a
    failure; a file above limit is TooLarge; anything else that fails is IoFailed. *)
 fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
     case+ text_file_read_max(path, limit) of
@@ -229,10 +231,10 @@ implement ingress_args_of(count, first, second) =
     else
         RunNormal(None_vt())
 
-implement ingress_args(pf | ) = ingress_args_of(argument_count(), c_argv(1), c_argv(2))
+implement ingress_args(pf | ) = ingress_args_of(argument_count(), argument_at(1), argument_at(2))
 
 implement ingress_env(pf | name) = let
-    val v = c_getenv_opt(name)
+    val v = environment_value(name)
 in
     if stropt_is_none(v) then
         EnvUnset()
@@ -252,7 +254,7 @@ fun env_reject(name: string, e: IngressError, fallback: string): void =
 
 (* The variable's value without a box: the switch and byte count readers allocate nothing,
    because the arena's settings are read with them before the first allocation. *)
-fun env_value(name: string): Stropt0 = c_getenv_opt(name)
+fun env_value(name: string): Stropt0 = environment_value(name)
 
 (* "1" on, "0" off, anything else (the empty value included) no switch. *)
 fun switch_value(
@@ -377,7 +379,7 @@ implement ingress_env_path(pf | name, fallback) =
             ""
         end
 
-(* A reading of the monotonic clock: a natural 64-bit count of nanoseconds (os/fs.sats, mono_ns).
+(* A reading of the monotonic clock: a natural 64-bit count of nanoseconds (os/process.sats, mono_ns).
    Its whole seconds and the nanoseconds past them are proven quotient and remainder; the
    seconds must stay at most 2^31 - 1 (about 68 years of uptime), so the Instant rebuilt from
    them is proven to lie in 0..INSTANT_MAX. A reading past that cannot be a time: it is rejected
@@ -425,11 +427,11 @@ in
         ()
 end
 
-implement ingress_open_url(pf | url) = fs_open_url(url)
+implement ingress_open_url(pf | url) = open_link(url)
 
 implement ingress_cwd(pf | ) = let
     val dst = bufn_make(4096)
-    val ok = c_cwd_buf(dst, 4095)
+    val ok = working_directory(dst, 4095)
     val b = buf_index_close(dst)
 in
     if ok then let
@@ -447,33 +449,27 @@ end
 (* The holder of the instance lock has written its pid by then. *)
 macdef LOCK_NAMED_MICROSECONDS = 50000
 
-implement ingress_instance_lock(pf | path) = let
-    var pid: Nat = 0
-    val asked = instance_lock(path, pid)
-    (* the file names its holder just after the lock is taken: a pid read at once may be that of the
-       holder before, or none *)
-    val fd = (
-        if asked = ~1 then let
+fun lock_answer(asked: LockTry): InstanceLock =
+    case+ asked of
+    | ~LockTaken(hold) => LockHeld(hold)
+    | ~LockTakenBy(pid) => LockBusy((if pid > 0 then Some_vt(pid) else None_vt()): Option_vt(Nat))
+    | ~LockNoFile() => LockUnavailable(IngressIoFailed())
+
+implement ingress_instance_lock(pf | path) =
+    case+ instance_lock(path) of
+    | ~LockTakenBy(_) => let
+            (* the file names its holder just after the lock is taken: a pid read at once may be that of
+               the holder before, or none *)
             val () = ingress_pause(pf | LOCK_NAMED_MICROSECONDS)
         in
-            instance_lock(path, pid)
-        end else
-            asked
-    ): [r:int | r >= ~2] int(r)
-in
-    if fd >= 0 then
-        LockHeld(fd)
-    else if fd = ~1 then let
-        val owner = (if pid > 0 then Some_vt(pid) else None_vt()): Option_vt(Nat)
-    in
-        LockBusy(owner)
-    end else
-        LockUnavailable(IngressIoFailed())
-end
+            lock_answer(instance_lock(path))
+        end
+    | ~LockTaken(hold) => LockHeld(hold)
+    | ~LockNoFile() => LockUnavailable(IngressIoFailed())
 
 implement ingress_instance_release(pf | lock) =
     case+ lock of
-    | ~LockHeld(fd) => fs_instance_unlock(fd)
+    | ~LockHeld(hold) => instance_unlock(hold)
     | ~LockBusy(pid) => (
             case+ pid of
               ~Some_vt(_) => ()
@@ -485,8 +481,8 @@ implement ingress_font_path(pf | q) = let
     val dst = bufn_make(512)
     val ok = (
         case+ q of
-        | FontQueryMono() => c_fc_font_buf(dst, 511)
-        | FontQueryArabic() => c_fc_arabic_font_buf(dst, 512)
+        | FontQueryMono() => mono_font_file(dst, 511)
+        | FontQueryArabic() => arabic_font_file(dst, 512)
     ): bool
     val b = buf_index_close(dst)
 in

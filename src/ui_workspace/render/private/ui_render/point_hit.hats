@@ -33,7 +33,7 @@ fn image_drawn_width{n,t:nat}{k:nat | k < n}(
             var ih: ImagePx = 0
             val tex = ensure_tex(cache, shown, r, iw, ih)
         in
-            if texture_is_valid(tex) then let
+            if not(tex_is_none(tex)) then let
                 val req = image_requested_size(d, k)
                 val fit = image_fit_for(cache, d)
                 val size = image_fitted_size(iw, ih, req.w, req.h, colw, fit)

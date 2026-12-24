@@ -12,7 +12,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/application/search_effects.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
@@ -117,14 +117,20 @@ end
 fun queries{n:nat} .<n>. (
     pf: !Ingress | left: int(n),
     vault: !Buf,
-    i: int,
+    i: Int,
     repeat: int,
     acc: int
 ): int =
     if left = 0 then
         acc
     else
-        queries(pf | left - 1, vault, i + 1, repeat, acc + one_query(pf | vault, c_argv(i), repeat))
+        queries(
+            pf | left - 1,
+            vault,
+            i + 1,
+            repeat,
+            acc + one_query(pf | vault, argument_at(i), repeat)
+        )
 
 fun queries_checked(pf: !Ingress | count: int, vault: !Buf, repeat: int): int = let
     val n = airlock_int(count)
@@ -136,15 +142,15 @@ in
 end
 
 fun main_with(pf: !Ingress | ): void =
-    if c_argc() < 4 then
+    if argument_count() < 4 then
         exit(2)
     else let
         val () = workers_configure(worker_config_read(pf | ))
         val _ = workers_ensure()
         var vault = buf_make(0)
-        val () = buffer_append_string(vault, c_argv(1))
+        val () = buffer_append_string(vault, argument_at(1))
         val before = mem_live()
-        val errors = queries_checked(pf | (c_argc() - 3), vault, c_atoi(c_argv(2)))
+        val errors = queries_checked(pf | (argument_count() - 3), vault, c_atoi(argument_at(2)))
         val leaked = mem_live() - before
         val () = println!("event=parallel_search_contracts errors=", errors, " live_delta=", leaked)
         val () = buf_free(vault)

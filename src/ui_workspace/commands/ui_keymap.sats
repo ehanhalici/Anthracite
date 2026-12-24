@@ -1,7 +1,7 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "foundation/arith.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
 macdef KEYMOD_CTRL = 1

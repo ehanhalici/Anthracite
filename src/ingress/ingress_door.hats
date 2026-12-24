@@ -6,39 +6,6 @@
    or a character the system or a library answered is read with int_word, once, where it enters typed
    code, and the caller tests the range it needs; nothing below tests it again. *)
 #include "foundation/checked_ix.hats"
-
-(* Appends every byte of src. *)
-fun append_whole(dst: &Buf >> _, src: !Buf): void = let
-    val () = buf_index_borrow(src)
-    val () = buf_append_whole(dst, src)
-in
-    buf_unindex_borrow(src)
-end
-
-(* dir + "/" + the len bytes of src at off, terminated. Room for both lengths and the slash is
-   made (the terminator has the spare byte). *)
-fun child_of{m:nat | m <= SZ_MAX}{o,k:nat | o + k <= m}(
-    dir: !Buf,
-    src: !BufN(m),
-    off: int(o),
-    len: int(k)
-): Buf = let
-    var p: Buf = buf_make(buf_len(dir) + len + 1)
-    val () = append_whole(p, dir)
-    val () = buf_push(p, 47)
-    val () = buf_append_range(p, src, off, len)
-    val () = buf_terminate(p)
-in
-    p
-end
-
-(* dir + "/" + name, terminated. *)
-fun child_of_name(dir: !Buf, name: !Buf): Buf = let
-    val () = buf_index_borrow(name)
-    val p = child_of(dir, name, 0, bufn_len(name))
-    val () = buf_unindex_borrow(name)
-in
-    p
-end
+#include "foundation/child_path.hats"
 
 #endif

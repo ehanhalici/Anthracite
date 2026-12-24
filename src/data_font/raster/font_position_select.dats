@@ -14,7 +14,8 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/private/font_run_work.sats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 #include "data_font/raster/font_run_fold.hats"
 
 fn box(
@@ -33,7 +34,7 @@ fn box(
     then
         rend_quad_pixels(
             r,
-            u_zero(),
+            tex_none(),
             ShadeSolid(),
             x + n_i2d(origin.x) / 64.0,
             y,

@@ -10,7 +10,7 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 
 fun one(f: !Font, separate: !Font, r: !Rend, glyph: natLte(65535)): Nat = let

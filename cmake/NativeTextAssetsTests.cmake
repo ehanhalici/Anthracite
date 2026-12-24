@@ -8,9 +8,9 @@ endforeach()
 list(APPEND NATIVE_TEXT_ASSETS_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
 set(NATIVE_ASSETS_TEST_C "${CMAKE_CURRENT_BINARY_DIR}/native_text_assets_conformance_dats.c")
 add_custom_command(OUTPUT "${NATIVE_ASSETS_TEST_C}"
-  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+  COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
     -d "${CMAKE_SOURCE_DIR}/tests/font/native/text/native_text_assets_conformance.dats"
-  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+  COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
     -o "${NATIVE_ASSETS_TEST_C}" -d "${CMAKE_SOURCE_DIR}/tests/font/native/text/native_text_assets_conformance.dats"
   DEPENDS tests/font/native/text/native_text_assets_conformance.dats ${ATS_INTERFACES})
 add_executable(native_text_assets_conformance EXCLUDE_FROM_ALL ${NATIVE_TEXT_ASSETS_C_SOURCES}
@@ -20,7 +20,7 @@ add_executable(native_text_assets_conformance EXCLUDE_FROM_ALL ${NATIVE_TEXT_ASS
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_lookup_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_mirror_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_mirror_lookup_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
+  ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c")
 target_compile_definitions(native_text_assets_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(native_text_assets_conformance m)

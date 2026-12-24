@@ -6,7 +6,8 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
@@ -126,7 +127,7 @@ in
 end
 
 fun test_file(data: !NormalizationData): int =
-    case+ text_file_read(c_argv(2)) of
+    case+ text_file_read(argument_at(2)) of
     | ~TextFileError(code) => 1
     | ~TextFile(source) => let
             val errors = test_source(data, source)
@@ -136,7 +137,7 @@ fun test_file(data: !NormalizationData): int =
         end
 
 fun run(): int =
-    case+ normalization_load(text_file_read(c_argv(1))) of
+    case+ normalization_load(text_file_read(argument_at(1))) of
     | ~NormalizationRejected(error) => let
             val () = println!("event=normalization_load_failed")
         in
@@ -150,7 +151,7 @@ fun run(): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

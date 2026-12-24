@@ -6,7 +6,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/work_publish.sats"

@@ -11,9 +11,9 @@ set(GOLDEN_UPDATE_COMMANDS "")
 function(anthracite_golden_harness name)
   set(generated "${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c")
   add_custom_command(OUTPUT "${generated}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${name}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${generated}" -d "${ANTHRACITE_TEST_${name}}"
     DEPENDS "${ANTHRACITE_TEST_${name}}" tests/support/test_font_files.hats
       tests/support/test_doc_load.hats tests/font/raster/outline_print.hats
@@ -24,7 +24,7 @@ function(anthracite_golden_harness name)
   add_dependencies(${name} unicode_data unicode_properties normalization_data script_data)
   target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
   target_link_libraries(${name} PRIVATE anthracite_host native_text_engine m
-    ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+    anthracite_platform)
 endfunction()
 
 # name, golden file, digest stride (0: whole output), harness arguments.

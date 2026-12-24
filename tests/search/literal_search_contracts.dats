@@ -8,7 +8,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/application/search_effects.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "search/literal/literal_search.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -68,7 +68,7 @@ fun check(
     val q = bytes(query)
     val text = bytes(source)
     val errors =
-        case+ app_literal_pattern(pf | q, c_argv(1)) of
+        case+ app_literal_pattern(pf | q, argument_at(1)) of
         | ~None_vt() => 1
         | ~Some_vt(pattern) => checked(pattern, text, count, first, finish)
     val () = buf_free(q)

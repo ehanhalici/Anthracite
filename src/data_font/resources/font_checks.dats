@@ -8,7 +8,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph.sats"
 staload "data_font/resources/font_embedded.sats"
@@ -211,7 +211,7 @@ implement font_selftest(r) = let
     val bwA = g.bw
     (* Another face drops the atlas texture of the first one. *)
     val second_ok = second_face_loads(f)
-    val tex_dropped = font_tex(f) = u_zero()
+    val tex_dropped = tex_is_none(font_tex(f))
     val inkSecond = glyph_ink65(f, r, g)
     val () = font_glyph(f, r, 1576, g)
     val ar_ok = g.bw > 0

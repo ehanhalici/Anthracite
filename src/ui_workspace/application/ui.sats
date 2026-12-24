@@ -1,12 +1,13 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/platform.sats"
+staload "win/win.sats"
+staload "os/wake.sats"
 staload "foundation/pixel.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "flag.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tree/ui_tree.sats"
@@ -147,8 +148,8 @@ fun app_motion_changes(a: !App, ev: !DeliveredEvent): bool
    listed again, clean tabs are read again and conflicting ones ask for the merge. true
    when there were any. *)
 fun app_external_poll(pf: !Ingress | a: !App): bool
-(* The descriptor that becomes readable when there are changes (~1 none). *)
-fun app_watch_fd(a: !App): [r:int | r >= ~1] int(r)
+(* Has news when there are such changes. *)
+fun app_watch_wake(a: !App): Wake
 (* The settings' frame trace switch (ANTHRACITE_TRACE_FRAMES overrides it). *)
 fun app_trace_frames(a: !App): bool
 fun app_selftest(pf: !Ingress | r: !Rend, fixture_root: string): [r:nat | r <= 1] int(r)

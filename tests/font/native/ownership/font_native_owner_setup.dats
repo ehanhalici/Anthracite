@@ -76,10 +76,10 @@ in
 end
 
 implement native_font_suite(r) =
-    if ine(c_argc(), 7) then
+    if ine(argument_count(), 7) then
         0
     else
-        case+ native_text_assets_open(@{generated = c_argv(5), source = c_argv(6)}) of
+        case+ native_text_assets_open(@{generated = argument_at(5), source = argument_at(6)}) of
         | ~NativeAssetsRejected(e) => 1
         | ~NativeAssetsAccepted(assets) => let
                 val errors: Nat =

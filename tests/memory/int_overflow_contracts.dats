@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "foundation/arith_strict.hats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 
 (* The in-range side of int_overflow_abort: the operations whose overflowing forms are type
    errors there (int_overflow_reject_add / _mul / _div) are accepted at the edge where they still
@@ -19,7 +19,7 @@ in
 end
 
 implement main0() = let
-    val k = airlock_int(c_argc())
+    val k = airlock_int(argument_count())
 in
     if k = 1 then let
         val ok = edges(k)

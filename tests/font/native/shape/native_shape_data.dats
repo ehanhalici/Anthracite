@@ -1,5 +1,6 @@
 #include "font/native/shape/native_shape_test.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 (* Test fixtures keep a distinct generated module from production data ownership. *)
@@ -8,7 +9,7 @@ fun joining(
     category: PropertyMap(6),
     ignored: PropertyMap(8)
 ): Option_vt(NativeShapeData) =
-    case+ property_load(text_file_read(c_argv(4)), JoiningProperty()) of
+    case+ property_load(text_file_read(argument_at(4)), JoiningProperty()) of
     | ~PropertyLoaded(j) => Some_vt(NativeShapeData(db, category, ignored, j))
     | ~PropertyRejected(e) => let
             val () = unicode_dispose(db)
@@ -19,7 +20,7 @@ fun joining(
         end
 
 fun ignored(db: UnicodeDb, category: PropertyMap(6)): Option_vt(NativeShapeData) =
-    case+ property_load(text_file_read(c_argv(7)), IgnorableProperty()) of
+    case+ property_load(text_file_read(argument_at(7)), IgnorableProperty()) of
     | ~PropertyLoaded(i) => joining(db, category, i)
     | ~PropertyRejected(e) => let
             val () = unicode_dispose(db)
@@ -29,7 +30,7 @@ fun ignored(db: UnicodeDb, category: PropertyMap(6)): Option_vt(NativeShapeData)
         end
 
 fun category(db: UnicodeDb): Option_vt(NativeShapeData) =
-    case+ property_load(text_file_read(c_argv(6)), CategoryProperty()) of
+    case+ property_load(text_file_read(argument_at(6)), CategoryProperty()) of
     | ~PropertyLoaded(c) => ignored(db, c)
     | ~PropertyRejected(e) => let
             val () = unicode_dispose(db)
@@ -38,7 +39,7 @@ fun category(db: UnicodeDb): Option_vt(NativeShapeData) =
         end
 
 implement native_test_data() =
-    case+ unicode_load(text_file_read(c_argv(3))) of
+    case+ unicode_load(text_file_read(argument_at(3))) of
     | ~UnicodeDataError() => None_vt()
     | ~UnicodeLoaded(db) => category(db)
 

@@ -9,7 +9,7 @@ staload "data_font/resources/font_hit.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/text/span/font_span_types.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 
 (* Where a row or a rule of it is painted: the row's place in the window and an offset inside it. *)
 stadef PAINT_Y_MAX = WINDOW_Y_MAX + 3 * PX_SUM_MAX

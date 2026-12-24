@@ -31,7 +31,7 @@
 #include "./../support/test_bytes.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
@@ -39,7 +39,7 @@ staload "core_runtime/work_publish.sats"
 #include "support/test_doc_load.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "config/conf.sats"
@@ -1552,10 +1552,10 @@ implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
     val errors = (
-        if ine(c_argc(), 2) then
+        if ine(argument_count(), 2) then
             1
         else let
-            val dir = c_argv(1)
+            val dir = argument_at(1)
         in
             missing_cases(pf | dir)
                 + valid_cases(pf | dir)

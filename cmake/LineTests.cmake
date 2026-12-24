@@ -6,15 +6,15 @@ foreach(SOURCE ${LINE_ENGINE_SOURCES})
 endforeach()
 foreach(MODULE line_fixture line_conformance_cases line_conformance line_contracts line_contract_units line_contract_stress)
   add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/text/line_break/line_fixture.sats tests/text/line_break/line_conformance.sats tests/text/line_break/line_contracts.sats ${ATS_INTERFACES})
 endforeach()
 add_executable(line_conformance EXCLUDE_FROM_ALL ${LINE_ENGINE_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/category_property_symbols_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   ${UTF8_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_db_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/line_fixture_dats.c"
@@ -29,7 +29,7 @@ add_test(NAME line_conformance COMMAND line_conformance
   "${UCD_SOURCE}/auxiliary/LineBreakTest.txt")
 add_executable(line_contracts EXCLUDE_FROM_ALL ${LINE_ENGINE_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/category_property_symbols_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   ${UTF8_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_db_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/line_contracts_dats.c"

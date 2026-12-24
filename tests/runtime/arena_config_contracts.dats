@@ -19,7 +19,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_runtime/kernel/arena.sats"
@@ -117,7 +117,7 @@ fun run_mode(pf: !Ingress | mode: string): Nat =
 
 implement main0() = let
     val (pf | ()) = ingress_open()
-    val mode = c_argv(1)
+    val mode = argument_at(1)
     val errors = run_mode(pf | mode)
     prval () = ingress_close(pf)
     val () = println!("event=arena_config_contracts mode=", mode, " errors=", errors)

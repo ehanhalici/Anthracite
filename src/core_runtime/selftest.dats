@@ -15,8 +15,9 @@ staload "core_runtime/text_engine_startup.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 staload "os/diag.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "win/win.sats"
+staload "gfx/gfx.sats"
+staload "gfx/present.sats"
 staload "foundation/palette.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_draw.sats"
@@ -384,7 +385,7 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font):<1> void = let
         | ~StrlenTooLong() => ()
     )
     val () = rend_flush(r)
-    val () = plat_swap(p)
+    val () = rend_present(r, p)
 in
 end
 

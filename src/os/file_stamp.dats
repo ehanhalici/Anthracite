@@ -2,11 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/file_stamp.sats"
 
 implement file_stamp(path) = let
-    val s = fs_file_stamp(path)
+    val s = path_stamp(path)
 in
     if s.exists then
         Some_vt(@{

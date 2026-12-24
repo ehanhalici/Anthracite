@@ -7,8 +7,8 @@ arithmetic (foundation/arith_strict.hats) lowers through src/airlock.sats to the
 fixed-width instructions instead (atspre_g0int_*_int32, atspre_g0int_*_int64), which are not
 counted here, so a file whose arithmetic is proven counts 0.
 
-Each src/ unit's generated C (<build>/<base>_dats.c, kernel units
-kernel_<base>_dats.c) is scanned for calls of those names. patsopt's
+Each src/ unit's generated C (<build>/<name>_dats.c; for the units linked with
+the kernel kernel_<name>_dats.c) is scanned for calls of those names. patsopt's
 --debug2 location comments name the ATS source of every instruction, so a call
 is counted for the file that wrote it (a header's function is counted in every
 unit that includes it). The counts are summed per module of that file
@@ -57,6 +57,9 @@ def call_pattern(names: list) -> re.Pattern:
 
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
+# The units linked with the kernel: the kernel and the base directory of an operating system backend
+# (ATS_KERNEL_SOURCES of CMakeLists.txt).
+KERNEL_UNIT = re.compile(r"src/(?:core_runtime/kernel|os_\w+/base)/[^/]+$")
 
 
 def units(root: pathlib.Path) -> list:
@@ -64,7 +67,7 @@ def units(root: pathlib.Path) -> list:
     out = []
     for path in sorted((root / "src").rglob("*.dats")):
         rel = path.relative_to(root).as_posix()
-        kernel = rel.startswith("src/core_runtime/kernel/") and rel.count("/") == 3
+        kernel = KERNEL_UNIT.match(rel)
         out.append((rel, ("kernel_" if kernel else "") + path.stem + "_dats.c"))
     return out
 

@@ -4,8 +4,8 @@
 #include "foundation/arith_strict.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/platform.sats"
-staload "core_platform/input.sats"
+staload "win/win.sats"
+staload "win/input.sats"
 staload "core_runtime/platform_wait.sats"
 
 implement platform_wait_logged(pf | p, ms) = let

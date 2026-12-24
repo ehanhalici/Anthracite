@@ -7,12 +7,13 @@
 #include "support/test_decoded.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
+#include "support/test_files.hats"
 staload "airlock.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "config/conf.sats"
@@ -37,7 +38,7 @@ staload "ui_workspace/commands/ui_menu.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
 staload "ui_workspace/merge/merge3.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 #include "support/test_events.hats"
 
 macdef TEST_BUFFER_BYTES = 1024
@@ -1800,17 +1801,17 @@ fun run(pf: !Ingress | mode: string, root: string): Nat =
         1
 
 implement main0() =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         exit(2)
     else let
         val before = mem_live()
         (* The harness opens its own capability (tests may; src/main.dats is the program's only opener). *)
         val (pf | ()) = ingress_open()
-        val errors: Nat = run(pf | c_argv(1), c_argv(2))
+        val errors: Nat = run(pf | argument_at(1), argument_at(2))
         prval () = ingress_close(pf)
         val ownership = check(ieq(before, mem_live()))
         val total: Nat = (errors + (ownership))
-        val () = println!("event=workspace_contracts mode=", c_argv(1), " errors=", total)
+        val () = println!("event=workspace_contracts mode=", argument_at(1), " errors=", total)
     in
         if igt(total, 0) then exit(1) else ()
     end

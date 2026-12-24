@@ -7,10 +7,9 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "support/test_os_airlock.sats"
@@ -508,18 +507,23 @@ in
     errors
 end
 
-fun mode_is(i: int, name: string): bool = ieq(c_strcmp(c_argv(i), name), 0)
+fun mode_is(i: Int, name: string): bool = ieq(c_strcmp(argument_at(i), name), 0)
 
 fun run_mode(): int =
-    if ieq(c_argc(), 2) then let
-        val errors = fixture_cases(c_argv(1))
+    if ieq(argument_count(), 2) then let
+        val errors = fixture_cases(argument_at(1))
         val () = println!("event=cff_subr_contracts errors=", errors)
     in
         errors
-    end else if ieq(c_argc(), 3) andalso mode_is(1, "dump") then
-        print_face(c_argv(2), "face")
-    else if ieq(c_argc(), 6) andalso mode_is(1, "bench") then
-        bench_face(c_argv(2), mode_is(3, "raster"), c_atoi(c_argv(4)), c_atoi(c_argv(5)))
+    end else if ieq(argument_count(), 3) andalso mode_is(1, "dump") then
+        print_face(argument_at(2), "face")
+    else if ieq(argument_count(), 6) andalso mode_is(1, "bench") then
+        bench_face(
+            argument_at(2),
+            mode_is(3, "raster"),
+            c_atoi(argument_at(4)),
+            c_atoi(argument_at(5))
+        )
     else
         2
 

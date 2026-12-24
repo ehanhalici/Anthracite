@@ -1,5 +1,5 @@
 staload "data_font/resources/font.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 
 datatype FontGlyphFace =
       GlyphPrimaryFace

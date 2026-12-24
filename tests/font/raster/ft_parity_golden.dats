@@ -16,7 +16,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/raster/font_gray.sats"
@@ -187,10 +187,11 @@ in
     errors
 end
 
-fun face_at(k: int): int = print_face(c_argv(3 * k + 1), c_argv(3 * k + 2), c_argv(3 * k + 3))
+fun face_at(k: Int): int =
+    print_face(argument_at(3 * k + 1), argument_at(3 * k + 2), argument_at(3 * k + 3))
 
 implement main0() =
-    if ine(c_argc(), 16) then
+    if ine(argument_count(), 16) then
         exit(2)
     else let
         val errors = face_at(0) + face_at(1) + face_at(2) + face_at(3) + face_at(4)

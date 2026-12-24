@@ -3,7 +3,6 @@ staload "data_font/text/run/font_run.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
-staload "core_render/render.sats"
 
 (* The source offsets a paint covers. *)
 typedef TextRange = @{

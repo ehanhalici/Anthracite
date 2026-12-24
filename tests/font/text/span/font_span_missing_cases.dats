@@ -11,6 +11,7 @@ staload "data_font/text/span/private/font_span_work.sats"
 staload "data_font/private/font_native_owner.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/resources/font_registry.sats"
+staload "os/process.sats"
 
 fun bytes(s: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
@@ -184,9 +185,9 @@ fun symbol_spanned(g: !Font, r: !Rend, assets: !NativeTextAssets): Nat =
 
 fun symbol(r: !Rend, assets: !NativeTextAssets): Nat = let
     val g = font_open()
-    val fallback = font_use_fallback_file(g, c_argv(4))
-    val primary = font_use_file(g, c_argv(4))
-    and covered = font_use_symbol_file(g, c_argv(3))
+    val fallback = font_use_fallback_file(g, argument_at(4))
+    val primary = font_use_file(g, argument_at(4))
+    and covered = font_use_symbol_file(g, argument_at(3))
     val () = font_set_px(g, 16)
     val errors: Nat =
         if fallback andalso primary andalso covered then
@@ -220,8 +221,8 @@ fun emoji_spanned(g: !Font, r: !Rend, assets: !NativeTextAssets): Nat =
 
 fun emoji(r: !Rend, assets: !NativeTextAssets): Nat = let
     val g = font_open()
-    val fallback = font_use_fallback_file(g, c_argv(4))
-    val primary = font_use_file(g, c_argv(4))
+    val fallback = font_use_fallback_file(g, argument_at(4))
+    val primary = font_use_file(g, argument_at(4))
     and covered = font_use_emoji_file(g, "vendor/fonts/noto-emoji/NotoEmoji.ttf")
     val () = font_set_px(g, 16)
     val errors: Nat =
@@ -236,8 +237,8 @@ end
 
 implement native_span_missing_cases(r, assets) = let
     val f = font_open()
-    val primary = font_use_file(f, c_argv(3))
-    and fallback = font_use_fallback_file(f, c_argv(4))
+    val primary = font_use_file(f, argument_at(3))
+    and fallback = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, 16)
     val errors = (
         if primary andalso fallback then

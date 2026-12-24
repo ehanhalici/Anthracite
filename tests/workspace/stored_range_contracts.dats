@@ -13,7 +13,7 @@ staload "foundation/arith.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/results/search_file_cache.sats"
@@ -252,7 +252,7 @@ end
 
 fun jobs(pf: !Ingress | ): Nat = let
     val q = bytes("q")
-    val made = app_literal_pattern(pf | q, c_argv(1))
+    val made = app_literal_pattern(pf | q, argument_at(1))
     val () = buf_free(q)
 in
     case+ made of

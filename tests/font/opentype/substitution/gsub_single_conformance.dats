@@ -10,7 +10,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
@@ -25,7 +25,8 @@ fun fonts(mode: TestMode): int =
     case+ mode of
     | SyntheticSingles() => 0
     | FontSingles() =>
-        single_test_font(c_argv(1), SingleLatin()) + single_test_font(c_argv(2), SingleArabic())
+        single_test_font(argument_at(1), SingleLatin())
+            + single_test_font(argument_at(2), SingleArabic())
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -52,9 +53,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(SyntheticSingles())
-        else if ieq(c_argc(), 3) then
+        else if ieq(argument_count(), 3) then
             run(FontSingles())
         else
             2

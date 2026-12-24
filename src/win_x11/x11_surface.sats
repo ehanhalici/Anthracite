@@ -1,0 +1,31 @@
+(* What the X11 window asks of the directory that draws in it (src/surf_gl_x11 and its like): the visual the window is
+   made with, and the surface over the window once it is there. *)
+staload "win/win.sats"
+staload STATE = "surf_gl_x11/surf_state.sats"
+
+vtypedef Surface = $STATE.SurfState
+(* What the choice of the visual leaves for the surface. *)
+vtypedef SurfaceConfig = $STATE.SurfConfig
+
+(* The bits of a pixel of the chosen visual: X visuals have at most 32. *)
+stadef VISUAL_DEPTH_MAX = 32
+typedef VisualDepth = natLte(VISUAL_DEPTH_MAX)
+
+datavtype SurfaceChoice =
+    | SurfaceChosen of (SurfaceConfig, ptr, VisualDepth)
+    (* the server has no visual the drawing can show in *)
+    | SurfaceNoVisual
+
+fun surface_choose{s:int}(dpy: ptr, screen: int(s)):<1> SurfaceChoice
+
+datavtype SurfaceOpening =
+    | SurfaceReady of Surface
+    (* logged; what the choice left is freed *)
+    | SurfaceRefused
+
+fun surface_open(dpy: ptr, win: ulint, config: SurfaceConfig):<1> SurfaceOpening
+(* Before the window is destroyed. *)
+fun surface_close(dpy: ptr, surface: Surface):<1> void
+
+(* The connection and the window of an open Plat, for the surface to show a frame in. *)
+fun x11_connection(p: !Plat):<> @(ptr, ulint)

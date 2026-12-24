@@ -1714,6 +1714,30 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     işaretçinin altından kaydırırdı. Yerleşim önbelleğinin anahtarı bu satırı da taşır (`RawLines.edited`).
   - **Yukarı ve aşağı** sabit bir satır boyu değil, komşu görsel satır kadar gider (`visual_row_beside`, BUG-069): eskiden satırdan
     yüksek bir satırda aşağı tuşu aynı satıra düşüyordu. Bir görselin ya da gömünün üstüne sürüklenen seçim çapasını korur.
+- **Adaptörler** (plan 2026-12-24'te onaylandı): ekran kartına, pencereye ve işletim sistemine dokunan kod ortak yüzlerin
+  arkasındadır; arka uç derlemede seçilir (`cmake/Backend.cmake`: `ANTHRACITE_BACKEND`, `ANTHRACITE_WINDOW`).
+  - **Ortak yüzler:** `src/gfx` (çizim), `src/win` (pencere, girdi, pano), `src/os` (dosya, süreç, izleyici, kilit, günlük).
+    Hiçbiri kütüphane ya da sistem çağrısı adı anmaz. Durum türü (`Rend`, `Plat`, `Watcher`, `LockHold`) arka ucun `*_state.sats`
+    dosyasındadır; onu yalnız ortak yüz içe alır (M009, `BACKEND_DOORS`).
+  - **Yetki türü artmadı:** çizim ve pencere yetkisi doğrusal `Rend` ve `Plat` değerinin kendisidir. İkisi saydam tür olunca onaylı
+    `assume` listesi 10'dan 8'e indi. İşletim sistemi yetkisi `Ingress`'tir; izleyicinin arka ucu onu görmez, `ingress/watch.sats`
+    ister.
+  - **Açılış tipli yanıt verir:** `plat_open` ve `rend_open` "hazır" ya da "reddedildi (neden)" döner; `plat_ok` ve
+    `texture_is_valid` soruları kalktı.
+  - **Doku** çıplak sayı değil `Tex`'tir ve çiziciyle bırakılır: yüzün eski dokusu bir sonraki kullanımda, çizici elindeyken silinir.
+  - **`swap_paths(a, b)`** sonrasında `b`, `a`'nın o andaki içeriğini tutar. Sözleşme böyle yazılınca başka bir programın yazdığı notu
+    ezmeme güvencesi `renameat2` olmayan sistemde de kurulabilir.
+  - **Kapanma sinyali** olaya dönüşür: C'deki bayrak her çeviri biriminde ayrı kopyaydı, ingress'in okuduğu kopya hiç yazılmıyordu.
+    Artık tek gerçeklemesi vardır (`os/stop_signal.sats`).
+  - **İşlemcileri soran kod** işçi havuzundan ayrıldı: `os/machine.sats` "kaç çekirdek boş, bu çekirdeğe ne kadar önbellek düşer,
+    çekirdek ne kadar meşgul" sorularını yanıtlar; `/sys`, `/proc/stat`, `cpu.max` ve ilgi kümesi `os_linux/base/machine_linux.dats`'tadır.
+    Havuz CPU numarası görmez; w işçisi w çekirdeğindedir.
+  - **Bağlanamayan gölgelendirici** boş pencere değil ret verir (`GlRefused` → `RendNoDevice`, günlükte
+    `event=display_error … error=cannot_open_renderer`).
+  - **C sınırı taşındı, büyümedi:** ATS035'e dar bir taşınma izni eklendi (kullanıcı onayı 2026-12-24; koşulları `docs/skill.md`).
+    Dalga 0'da C gövdesi 2827 satırdan 2777'ye, bağlanan ad 520'den 505'e indi; döngü sayısı 83'te kaldı (testlerle birlikte).
+  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`usleep`, `flock`, `epoll_*`) ve
+    `[features]` listesi geçişin sonunda kalkar.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

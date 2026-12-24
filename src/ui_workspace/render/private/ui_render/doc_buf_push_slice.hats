@@ -139,9 +139,9 @@ fn load_tex(
     (* the load is reported (the shell logs it), then an upload that yields no texture *)
     val () = cache_report(c, ReportImageLoad(outcome, buffer_clone(path)))
     val ok = img_present(im)
-    val uploaded = if ok = 1 then img_upload(im, r) else 0u
+    val uploaded = if ok = 1 then img_upload(im, r) else tex_none()
     val () =
-        if ok = 1 andalso not(texture_is_valid(uploaded)) then
+        if ok = 1 andalso tex_is_none(uploaded) then
             cache_report(c, ReportImageNoTexture())
         else
             ()
@@ -172,7 +172,7 @@ in
         | ~None_vt() => texture_not_loaded()
         | ~Some_vt(file) => let
                 val held = load_tex(c, file, path, r, stamp)
-                val () = cache_put_texture(c, buffer_clone(path), held)
+                val () = cache_put_texture(c, r, buffer_clone(path), held)
             in
                 held
             end
@@ -193,7 +193,7 @@ in
         if not(known) orelse embedded_source_equal(held.stamp, stamp) then
             held
         else let
-            val () = textures_drop(c.texts, path)
+            val () = textures_drop(c.texts, r, path)
         in
             load_image(c, path, r)
         end
@@ -206,7 +206,7 @@ fn ensure_tex(
     r: !Rend,
     w: &ImagePx >> _,
     h: &ImagePx >> _
-):<1> uint = let
+):<1> Tex = let
     val image = current_image(c, path, r)
     val () = w := image.w
     val () = h := image.h

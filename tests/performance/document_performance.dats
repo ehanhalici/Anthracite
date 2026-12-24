@@ -9,16 +9,16 @@ staload "core_runtime/work_publish.sats"
 #include "./../support/test_compare.hats"
 staload "airlock.sats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "foundation/instant.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/workers.sats"
 staload "support/test_os_airlock.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
-staload "core_render/gl.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
+staload "gfx_gl/gl.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "flag.sats"
@@ -54,7 +54,7 @@ in
     println!(" total_ns=", total, " max_ns=", mx)
 end
 
-(* The os/fs_buf.dats system call counters. *)
+(* The file system call counters. *)
 fun report_file_io(): void = let
     val () = counter("read_bytes", PERF_READ_BYTES)
     val () = counter("file_reads", PERF_FILE_READS)
@@ -223,7 +223,7 @@ fun paint{nD1,tD1:nat}(
     val () = performance_set_sample_tag(0)
     val () = glFinish()
     val t2 = mono_ns()
-    val () = plat_swap(p)
+    val () = rend_present(r, p)
     val t3 = mono_ns()
 in
     @(t1 - t0, t2 - t1, t3 - t2)
@@ -664,70 +664,71 @@ end
 
 fun run(): void = let
     val () = performance_runtime_init()
-    val p = plat_open()
 in
-    if not(plat_ok(p)) then let
-        val () = plat_close(p)
-    in
-        exit(1)
-    end else let
-        val r = rend_open()
-        (* Optional arguments 5 and 6 (the parallelism audit, kural 10): worker count (< 0 automatic) and
+    case+ test_window_open() of
+    | ~TestWindowNone() => exit(1)
+    | ~TestWindowOpen(p, r) => let
+            (* Optional arguments 5 and 6 (the parallelism audit, kural 10): worker count (< 0 automatic) and
      parallel wrap 0/1. Without them the pool is configured as before (automatic, parallel). *)
-        val sized =
-            c_argc() <= 6
-                orelse workers_configure_flat(c_atoi(c_argv(5)), 0, 0, c_atoi(c_argv(6)), 1)
-        val () =
-            if sized then
-                ()
-            else
-                println!("event=document_performance status=rejected reason=worker_count")
-        val f = font_open()
-        val () = font_set_px(f, FONT_SIZE_PIXELS)
-        val native = test_font_start(f)
-        val () = performance_enable(1)
-        val edit = c_argc() > 3 andalso c_strcmp(c_argv(3), "edit") = 0
-        val mode = if edit then ViewEdit else ViewRead
-        val mode_name: string = if edit then "edit" else "read"
-        val scenario =
-            if c_argc() <= 4 then
-                SCENARIO_JUMP
-            else if c_strcmp(c_argv(4), "wheel") = 0 then
-                SCENARIO_WHEEL
-            else if c_strcmp(c_argv(4), "page") = 0 then
-                SCENARIO_PAGE
-            else if c_strcmp(c_argv(4), "type") = 0 then
-                SCENARIO_TYPE
-            else if c_strcmp(c_argv(4), "caret") = 0 then
-                SCENARIO_CARET
-            else
-                SCENARIO_JUMP
-        val () = print!(
-            "event=benchmark_context width=",
-            VIEW_WIDTH_PIXELS,
-            " height=",
-            VIEW_HEIGHT_PIXELS,
-            " font_px=",
-            font_get_px(f),
-            " native=",
-            native
-        )
-        val () = print_string(" mode=")
-        val () = print_string(mode_name)
-        val () = print_string(" scenario=")
-        val () = print_string(scenario_name(scenario))
-        val () = print_newline()
-        val loaded =
-            if native then
-                benchmark(f, r, p, c_argv(2), c_argv(1), mode, scenario)
-            else
-                false
-        val () = font_free(f)
-        val () = rend_close(r)
-        val () = plat_close(p)
-    in
-        if native andalso loaded then () else exit(1)
-    end
+            val sized =
+                argument_count() <= 6
+                    orelse workers_configure_flat(
+                        c_atoi(argument_at(5)),
+                        0,
+                        0,
+                        c_atoi(argument_at(6)),
+                        1
+                    )
+            val () =
+                if sized then
+                    ()
+                else
+                    println!("event=document_performance status=rejected reason=worker_count")
+            val f = font_open()
+            val () = font_set_px(f, FONT_SIZE_PIXELS)
+            val native = test_font_start(f)
+            val () = performance_enable(1)
+            val edit = argument_count() > 3 andalso c_strcmp(argument_at(3), "edit") = 0
+            val mode = if edit then ViewEdit else ViewRead
+            val mode_name: string = if edit then "edit" else "read"
+            val scenario =
+                if argument_count() <= 4 then
+                    SCENARIO_JUMP
+                else if c_strcmp(argument_at(4), "wheel") = 0 then
+                    SCENARIO_WHEEL
+                else if c_strcmp(argument_at(4), "page") = 0 then
+                    SCENARIO_PAGE
+                else if c_strcmp(argument_at(4), "type") = 0 then
+                    SCENARIO_TYPE
+                else if c_strcmp(argument_at(4), "caret") = 0 then
+                    SCENARIO_CARET
+                else
+                    SCENARIO_JUMP
+            val () = print!(
+                "event=benchmark_context width=",
+                VIEW_WIDTH_PIXELS,
+                " height=",
+                VIEW_HEIGHT_PIXELS,
+                " font_px=",
+                font_get_px(f),
+                " native=",
+                native
+            )
+            val () = print_string(" mode=")
+            val () = print_string(mode_name)
+            val () = print_string(" scenario=")
+            val () = print_string(scenario_name(scenario))
+            val () = print_newline()
+            val loaded =
+                if native then
+                    benchmark(f, r, p, argument_at(2), argument_at(1), mode, scenario)
+                else
+                    false
+            val () = font_free(f)
+            val () = test_window_close(p, r)
+        in
+            if native andalso loaded then () else exit(1)
+        end
 end
 
-implement main0() = if c_argc() < 3 then exit(2) else run()
+implement main0() = if argument_count() < 3 then exit(2) else run()

@@ -12,7 +12,7 @@ staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
@@ -138,7 +138,7 @@ in
 end
 
 fun enabled(f: !Font): bool = let
-    val location: NativeAssetLocation = @{generated = c_argv(1), source = c_argv(2)}
+    val location: NativeAssetLocation = @{generated = argument_at(1), source = argument_at(2)}
 in
     case+ font_text_enable(f, location) of
     | ~FontTextEnabled() => true
@@ -147,14 +147,14 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 7) then
+    if ine(argument_count(), 7) then
         exit(2)
     else let
         val f = font_open()
-        val primary = font_use_file(f, c_argv(3))
-        val fallback = font_use_fallback_file(f, c_argv(4))
-        val symbol = font_use_symbol_file(f, c_argv(5))
-        val emoji = font_use_emoji_file(f, c_argv(6))
+        val primary = font_use_file(f, argument_at(3))
+        val fallback = font_use_fallback_file(f, argument_at(4))
+        val symbol = font_use_symbol_file(f, argument_at(5))
+        val emoji = font_use_emoji_file(f, argument_at(6))
         val () = font_set_px(f, FONT_PIXELS)
         val ok = primary andalso fallback andalso symbol andalso emoji andalso enabled(f)
         val errors = (

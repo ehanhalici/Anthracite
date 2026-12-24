@@ -1,6 +1,6 @@
 (* Ingress: the only door between the outside world and the proven core.
 
-   Every read from outside the process (files, X11 events, clipboard, environment,
+   Every read from outside the process (files, window events, clipboard, environment,
    arguments, clock, fontconfig) and every write to it goes through a function of
    this module, and each of them asks for the linear capability `Ingress`. The
    capability is a view: it is erased at compile time, so holding it costs nothing,
@@ -14,9 +14,11 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
-staload "core_platform/input.sats"
-staload "core_platform/x11.sats"
-staload "core_platform/platform.sats"
+staload "win/input.sats"
+staload "win/win.sats"
+staload "win/event_words.sats"
+staload "win/win_events.sats"
+staload "os/instance_lock.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
 staload "foundation/arith.sats"
@@ -108,7 +110,7 @@ fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): Effected
 (* A directory at path, made when it does not exist: EffectFailed when it cannot be made. *)
 fun ingress_ensure_dir(pf: !Ingress | path: string): Effected
 
-(* ---- X11 events (phase 2) -------------------------------------------------
+(* ---- Window events (phase 2) ----------------------------------------------
 
    ingress_next_event reads one event from the display and decodes it once, here:
    the key id, its letter, the modifiers, the button, the point, the new window
@@ -117,9 +119,9 @@ fun ingress_ensure_dir(pf: !Ingress | path: string): Effected
    range (a zero size, an unknown button or key code) is EvRejected: ingress has
    logged it once (ingress_reject, fallback=drop) and the loop drops it. *)
 
-(* A selection request from another client: answered once, with the clipboard bytes. *)
-datavtype SelRequest =
-    SelRequestOf of (event)
+(* A selection request from another program: answered once, with the clipboard bytes, or freed with
+   its event. *)
+vtypedef SelRequest = RawRequest
 
 datavtype EventOf(bool) =
     | EvNone(true) of ()
@@ -147,6 +149,9 @@ vtypedef Event = [d:bool] EventOf(d)
 vtypedef DeliveredEvent = EventOf(true)
 
 fun ingress_next_event(pf: !Ingress | p: !Plat): Event
+(* From now on the system's ask to end the program (a termination signal) comes as EvSignalExit
+   instead of ending it at once. *)
+fun ingress_stop_watch(pf: !Ingress | ): void
 (* The events queued on the display and ready to read; 0 when a termination signal came. *)
 fun ingress_pending(pf: !Ingress | p: !Plat):<1> [n:nat] int(n)
 (* Waits for an event (or another descriptor of plat_also_wake) for at most ms: how many are ready,
@@ -160,58 +165,6 @@ fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf)
 (* The selection read of a paste holds at most this many bytes: the whole property
    the X server hands over in one read (2^20 32-bit units), so a paste is never cut. *)
 #define INGRESS_PASTE_MAX_BYTES 4194305
-
-(* The raw fields of one event, each read once by its gate: the word as it is when it is a value of
-   the field, else the reject value of the field's type, which no decoder below takes for a value. *)
-
-(* A screen coordinate (a window size, a pointer point): within PX_MAX either side of the origin, or
-   PX_REJECTED, below every Px. *)
-stadef PX_REJECTED = ~16777217
-typedef PxRead = [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v)
-
-fun ingress_px_read{v:int}(v: int(v)): [r:int |
-    (~PX_MAX <= v && v <= PX_MAX && r == v) || ((v < ~PX_MAX || v > PX_MAX) && r == PX_REJECTED)
-] int(r)
-
-(* The buttons the C side reports: 1-3 press and release, 4 and 5 turn the wheel. *)
-datatype ButtonRead =
-    | ReadLeft
-    | ReadMiddle
-    | ReadRight
-    | ReadWheelUp
-    | ReadWheelDown
-    | ReadNoButton
-
-fun ingress_button_read{b:int}(button: int(b)): ButtonRead
-
-(* The key id made of the keysym (anth_ev_keysym), or KEY_CODE_REJECTED. *)
-stadef KEY_CODE_REJECTED = ~1
-typedef KeyCodeRead = [k:int | KEY_CODE_REJECTED <= k; k <= 283] int(k)
-
-fun ingress_key_code_read{k:int}(k: int(k)): [r:int |
-    (0 <= k && k <= 283 && r == k) || ((k < 0 || k > 283) && r == KEY_CODE_REJECTED)
-] int(r)
-
-(* The letter of a key (anth_ev_key_char): 0 when it has none, KEY_CHAR_REJECTED outside KeyChar. *)
-stadef KEY_CHAR_REJECTED = ~1
-typedef KeyCharRead = [c:int | KEY_CHAR_REJECTED <= c; c <= 122] int(c)
-
-fun ingress_key_char_read{c:int}(c: int(c)): [r:int |
-    (0 <= c && c <= 122 && r == c) || ((c < 0 || c > 122) && r == KEY_CHAR_REJECTED)
-] int(r)
-
-(* How many of a buffer's m bytes the C side says it wrote: a count in the buffer, TEXT_NEGATIVE, or
-   TEXT_TOO_LARGE for one beyond it. *)
-stadef TEXT_NEGATIVE = ~1
-stadef TEXT_TOO_LARGE = ~2
-typedef TextCount(m:int) = [n:int | TEXT_TOO_LARGE <= n; n <= m] int(n)
-
-fun ingress_text_count{m:nat}{n:int}(cap: int(m), n: int(n)): [r:int |
-    (0 <= n && n <= m && r == n) || (n < 0 && r == TEXT_NEGATIVE) || (n > m && r == TEXT_TOO_LARGE)
-] int(r)
-
-(* The modifiers of the unsigned word X reports the held keys in. *)
-fun ingress_mods_of(state: uint): Mods
 
 (* The decoders behind ingress_next_event, on the fields as their gates read them (contract tests). *)
 fun ingress_resize_of(w: PxRead, h: PxRead): Event
@@ -305,7 +258,7 @@ fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
    more, 50 ms later, when its holder has written it), or not available and why (there is
    no configuration directory, or the lock file cannot be opened: the session runs without it). *)
 datavtype InstanceLock =
-    | LockHeld of ([d:nat] int(d))
+    | LockHeld of (LockHold)
     | LockBusy of (Option_vt(Nat))
     | LockUnavailable of (IngressError)
 

@@ -1,4 +1,4 @@
-staload "core_platform/input.sats"
+staload "win/input.sats"
 
 macdef EVENT_DRAIN_BATCH_LIMIT = 64
 

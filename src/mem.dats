@@ -436,8 +436,6 @@ in
     end
 end
 
-implement u_is_positive_int(v) = v > 0u andalso v <= 2147483647u
-
 implement u_zero() = g0int2uint_int_uint(0)
 
 implement u_of(n) = g1int2uint_int_uint(n)

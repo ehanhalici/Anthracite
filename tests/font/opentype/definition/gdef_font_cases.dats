@@ -6,7 +6,7 @@
 #include "support/test_errors.hats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"

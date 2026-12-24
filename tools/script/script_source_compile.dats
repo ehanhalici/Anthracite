@@ -1,5 +1,5 @@
 #include "script_compile_internal.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 
 macdef SCRIPT_DENSE_BYTES = 4456448

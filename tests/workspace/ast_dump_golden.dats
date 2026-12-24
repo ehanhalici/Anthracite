@@ -10,7 +10,6 @@ staload "core_runtime/work_publish.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/parser/block/blk_parse.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 

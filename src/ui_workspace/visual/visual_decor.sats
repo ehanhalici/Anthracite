@@ -2,7 +2,7 @@ staload "mem.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_ast/document/doc.sats"
 staload "data_font/resources/font.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 
 fun visual_leaf_background{nD1,tD1:nat}(

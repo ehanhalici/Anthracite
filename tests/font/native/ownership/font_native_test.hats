@@ -1,5 +1,6 @@
 #include "font/native/text/native_pipeline_test.hats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/text/run/font_run.sats"

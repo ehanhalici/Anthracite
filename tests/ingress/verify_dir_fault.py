@@ -25,7 +25,7 @@ MANY = 300
 REJECTED = "event=ingress kind={} status=rejected reason=io_failed fallback={}"
 TOO_LARGE = "event=ingress kind={} status=rejected reason=too_large fallback={}"
 # watch.dats watches this many directories, and reads ENTRIES_MAX entries of one ("." and ".." among
-# them, os/fs_buf.sats DIR_ENTRIES_MAX).
+# them, os/files.sats DIR_ENTRIES_MAX).
 WATCH_LIMIT = 20000
 ENTRIES_MAX = 1000000
 READER, COPIER, REMOVER = range(3)

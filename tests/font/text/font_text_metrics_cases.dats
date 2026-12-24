@@ -4,6 +4,7 @@
 #include "support/test_font_files.hats"
 staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
+staload "os/process.sats"
 #include "./../../support/test_fill.hats"
 
 extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
@@ -155,7 +156,7 @@ fun arena(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     val () = fill(2050, m, f, b)
     val bounded =
         ieq(mem_live(), before) andalso hit(font_text_metrics_lookup(m, f, b, 1024, 16), 789)
-    val reload = font_use_file(f, c_argv(3))
+    val reload = font_use_file(f, argument_at(3))
     val stale = absent(font_text_metrics_lookup(m, f, b, 1024, 16))
     val () = buf_free(b)
 in

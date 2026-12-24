@@ -6,7 +6,8 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 staload "flag.sats"
 
 (* Initialization shell only. On success the session allocates its own unique

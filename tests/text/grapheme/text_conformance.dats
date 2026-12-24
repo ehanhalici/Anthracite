@@ -7,7 +7,8 @@
 #include "./../../support/test_bytes.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
@@ -251,10 +252,10 @@ fun check_file(db: !UnicodeDb, path: string): conformance_summary =
         end
 
 fun run(): Nat =
-    case+ unicode_load(text_file_read(c_argv(1))) of
+    case+ unicode_load(text_file_read(argument_at(1))) of
     | ~UnicodeDataError() => 1
     | ~UnicodeLoaded(db) => let
-            val summary = check_file(db, c_argv(2))
+            val summary = check_file(db, argument_at(2))
             val () = unicode_dispose(db)
             val malformed = utf8_cases()
             val spans = source_cases()
@@ -274,7 +275,7 @@ fun run(): Nat =
         end
 
 implement main0() =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

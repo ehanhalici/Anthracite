@@ -1,5 +1,3 @@
-fun ztex():<1> uint = u_zero()
-
 (* One more report of this Font among the reports it holds, newest first. *)
 fn report_put(reports: &WorkReports >> WorkReports, what: FontReport):<!wrt> void = let
     val held = reports
@@ -85,7 +83,8 @@ in
         row_h = 0,
         aw = FONT_ATLAS_WIDTH_PIXELS,
         ah = FONT_ATLAS_HEIGHT_PIXELS,
-        tex = ztex(),
+        tex = tex_none(),
+        old_tex = tex_none(),
         has_ttf = Off,
         line_h = 18,
         asc_px = 14,
@@ -137,7 +136,6 @@ implement font_free(f) = let
     val () = font_native_cache_release(s.native_fallback)
     val () = font_native_cache_release(s.native_symbol)
     val () = font_native_cache_release(s.native_emoji)
-    val () = rend_tex_free(s.tex)
     val () = buf_free(s.file)
     val () = sfnt_charmap_free(s.dir)
     val () = sfnt_charmap_free(s.fb_dir)

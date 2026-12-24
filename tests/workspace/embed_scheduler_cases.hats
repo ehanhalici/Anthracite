@@ -1,5 +1,6 @@
 #include "./../support/test_compare.hats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+#include "support/test_files.hats"
 
 fun scheduler_pages{n:nat} .<n>. (
     left: int(n),

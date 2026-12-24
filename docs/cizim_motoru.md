@@ -1,8 +1,18 @@
-# OpenGL çizim motoru
+# Çizim motoru
 
-[render.sats](../src/core_render/render.sats) `Rend` sahibini ve çizim API'sini,
-[gl.sats](../src/core_render/gl.sats) / [gl.cats](../src/core_render/gl.cats)
-OpenGL sınırını taşır. Bağlam platform katmanında oluşturulur; EGL yolu yoktur.
+Programın gördüğü tek çizim yüzü [gfx.sats](../src/gfx/gfx.sats)'tır; çizimin sözcükleri (gölge, yer,
+clip, renk kanalı) [draw_types.sats](../src/gfx/draw_types.sats)'tadır. Hangi arka ucun çizdiği derlemede
+seçilir, çalışırken dal yoktur; arka uçların dosyalarını yalnız kendileri içe alır (M009).
+
+| Dizin | İş |
+|---|---|
+| `src/gfx` | Ortak yüz ve saf sözcükler |
+| `src/gfx_gpu` | Ekran kartıyla çizenlerin ortak yarısı: batch, clip, scissor kararı. Kartı [gpu_dev.sats](../src/gfx_gpu/gpu_dev.sats) yüzünden kullanır |
+| `src/gfx_gl` | O yüzün OpenGL 3.3 karşılığı: [gl_device.dats](../src/gfx_gl/gl_device.dats), [gl.sats](../src/gfx_gl/gl.sats) / [gl.cats](../src/gfx_gl/gl.cats) |
+
+Doku, tipli bir addır (`Tex`): `rend_tex_free` çizicinin kendisini ister, piksel yükleyen çağrılar
+tamponun yettiğini kanıt olarak alır. Bırakılmayan doku çiziciyle birlikte gider. OpenGL bağlamı platform
+katmanında oluşturulur.
 
 ## Gerçek arayüz ve kayıt düzeni
 
@@ -11,7 +21,7 @@ OpenGL sınırını taşır. Bağlam platform katmanında oluşturulur; EGL yolu
 `rend_blur_rect` mevcut işlemlerdir. Doku yükleme/güncelleme/bırakma aynı
 arayüzdeki `rend_tex_*` fonksiyonlarıyla yapılır.
 
-[render_layout.hats](../src/core_render/render_layout.hats) vertex düzeninin
+[vertex_layout.hats](../src/gfx_gpu/vertex_layout.hats) vertex düzeninin
 tek referansıdır: pozisyon için iki, renk için dört, doku koordinatı için iki
 float. Böylece vertex sekiz float / 32 bayttır; attribute ofsetleri pozisyon,
 renk ve doku alan sayılarından hesaplanır. Eski belgelerdeki X/Y/U/V/R/G/B/A

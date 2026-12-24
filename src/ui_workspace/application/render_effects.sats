@@ -6,13 +6,14 @@
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "mem.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ingress/watch.sats"
+staload "os/changes.sats"
 staload "data_image/image.sats"
 
 (* Before a frame: an entry used since the last refresh is asked again (as fresh as a read at

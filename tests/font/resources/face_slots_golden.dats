@@ -12,7 +12,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/private/font_storage.sats"
@@ -154,15 +154,15 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if ine(argument_count(), 6) then
         exit(2)
     else let
         val f = font_open()
-        val loaded = font_use_file(f, c_argv(1))
-        val other = c_argv(5)
-        val fallback = print_slot(f, SlotFallback(), c_argv(2), other)
-        val symbol = print_slot(f, SlotSymbol(), c_argv(3), other)
-        val emoji = print_slot(f, SlotEmoji(), c_argv(4), other)
+        val loaded = font_use_file(f, argument_at(1))
+        val other = argument_at(5)
+        val fallback = print_slot(f, SlotFallback(), argument_at(2), other)
+        val symbol = print_slot(f, SlotSymbol(), argument_at(3), other)
+        val emoji = print_slot(f, SlotEmoji(), argument_at(4), other)
         val () = font_free(f)
         val () = println!("live=", mem_live())
     in

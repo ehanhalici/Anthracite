@@ -42,26 +42,13 @@ endif()
 
 include_directories("${PATSHOME}" "${PATSHOME}/ccomp/runtime")
 
-add_definitions(-DGL_GLEXT_PROTOTYPES)
 # Every generated C file includes this after the prelude: the compile-time checks of the
 # platform assumptions (tools/lint/tcb.toml) and the airlock C (src/airlock.cats) are in every
 # unit. Must be set before any target.
 add_compile_definitions(_ATS_CCOMP_PRELUDE_USER_="airlock.cats")
 
-find_package(X11 REQUIRED)
-include_directories(${X11_INCLUDE_DIR})
-
-set(OpenGL_GL_PREFERENCE LEGACY)
-find_package(OpenGL REQUIRED)
-if(OPENGL_gl_LIBRARY MATCHES "libOpenGL")
-  get_filename_component(_gl_dir "${OPENGL_gl_LIBRARY}" DIRECTORY)
-  if(EXISTS "${_gl_dir}/libGL.so")
-    set(OPENGL_gl_LIBRARY "${_gl_dir}/libGL.so")
-    set(OPENGL_LIBRARIES "${_gl_dir}/libGL.so")
-  endif()
-endif()
-
-include_directories(${X11_INCLUDE_DIR} ${OPENGL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+include(cmake/Backend.cmake)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}/vendor")
 file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf" ARABIC_FONT_SHA256)
 if(NOT ARABIC_FONT_SHA256 STREQUAL "2d5d78e9cc27d7193926c7e460314c9da7dbec1268494dbf117adc53c171ac06")
@@ -91,9 +78,11 @@ foreach(PLEX_PIN
 endforeach()
 
 file(GLOB_RECURSE ATS_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.dats")
+anthracite_chosen_sources(ATS_SOURCES)
 # The runtime kernel (allocator, worker pool, per-thread statistics) is linked
 # into every executable through cmake/ATSGenerated.cmake, not only the app.
 file(GLOB ATS_KERNEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/core_runtime/kernel/*.dats")
+list(APPEND ATS_KERNEL_SOURCES ${ANTHRACITE_BASE_SOURCES})
 list(REMOVE_ITEM ATS_SOURCES ${ATS_KERNEL_SOURCES})
 configure_file("src/core_runtime/text_engine_paths.dats.in"
   "${CMAKE_CURRENT_BINARY_DIR}/text_engine_paths.dats" @ONLY)
@@ -193,7 +182,7 @@ add_dependencies(anthracite unicode_data unicode_properties normalization_data s
 target_compile_definitions(anthracite PRIVATE ATS_MEMALLOC_LIBC)
 
 set(ANTHRACITE_RPATH_DIRS "")
-foreach(lib IN LISTS X11_LIBRARIES OPENGL_LIBRARIES)
+foreach(lib IN LISTS ANTHRACITE_PLATFORM_LIBRARIES)
   if(IS_ABSOLUTE "${lib}")
     get_filename_component(libdir "${lib}" DIRECTORY)
     list(APPEND ANTHRACITE_RPATH_DIRS "${libdir}")
@@ -204,7 +193,7 @@ foreach(dir IN LISTS ANTHRACITE_RPATH_DIRS)
   target_link_options(anthracite PRIVATE "-Wl,-rpath,${dir}" "-Wl,--disable-new-dtags")
 endforeach()
 
-target_link_libraries(anthracite m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(anthracite m anthracite_platform)
 
 include(cmake/BidiTests.cmake)
 include(cmake/NativeTextAnalysisTests.cmake)

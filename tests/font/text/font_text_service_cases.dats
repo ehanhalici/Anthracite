@@ -12,6 +12,7 @@ staload "font/text/font_text_abi_airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
 #include "support/test_font_start.hats"
 staload "data_font/text/font_text_draw.sats"
+staload "os/process.sats"
 
 extern fun native_source_edit_cases(f: !Font): Nat = "ext#native_source_edit_cases"
 extern fun native_event_repaint_cases(): Nat = "ext#native_event_repaint_cases"
@@ -181,16 +182,16 @@ in
 end
 
 fun failed(f: !Font): Nat = let
-    val error = font_text_enable(f, @{generated = "/missing-native-data", source = c_argv(6)})
+    val error = font_text_enable(f, @{generated = "/missing-native-data", source = argument_at(6)})
 in
     missing(error) + test_miss(not(font_text_active(f)))
 end
 
 fun loaded(f: !Font, r: !Rend): Nat = let
-    val primary = font_use_file(f, c_argv(3))
-    and fallback = font_use_fallback_file(f, c_argv(4))
+    val primary = font_use_file(f, argument_at(3))
+    and fallback = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, 16)
-    val location: NativeAssetLocation = @{generated = c_argv(5), source = c_argv(6)}
+    val location: NativeAssetLocation = @{generated = argument_at(5), source = argument_at(6)}
     val errors: Nat = failed(f)
     val ready = enabled(font_text_enable(f, location))
 in

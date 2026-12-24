@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "support/test_errors.hats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "core_runtime/event_repaint.sats"
 
 extern fun native_event_repaint_cases(): Nat = "ext#native_event_repaint_cases"

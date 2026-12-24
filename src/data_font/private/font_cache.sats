@@ -1,7 +1,6 @@
 (* Private capability contract: Glyph cache probing and entry management. *)
 staload "mem.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"

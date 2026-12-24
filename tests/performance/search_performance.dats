@@ -10,7 +10,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/application/search_effects.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
@@ -22,7 +22,7 @@ staload "support/test_os_airlock.sats"
 macdef DEFAULT_REPEAT = 20
 macdef MAX_REPEAT = 10000
 
-(* The os/fs_buf.dats system call counters of one run, on its result line. *)
+(* The file system call counters of one run, on its result line. *)
 fun print_file_io(): void =
     print!(
         " file_reads=",
@@ -96,21 +96,21 @@ in
 end
 
 fun main_with(pf: !Ingress | ): void =
-    if c_argc() < 3 orelse c_argc() > 4 then
+    if argument_count() < 3 orelse argument_count() > 4 then
         exit(2)
     else let
         val () = performance_runtime_init()
         val requested = (
-            if c_argc() = 4 then
-                c_atoi(c_argv(3))
+            if argument_count() = 4 then
+                c_atoi(argument_at(3))
             else
                 DEFAULT_REPEAT
         ): int
         val count = min(MAX_REPEAT, requested)
         var vault = buf_make(0)
         var query = buf_make(0)
-        val () = buffer_append_string(vault, c_argv(1))
-        val () = buffer_append_string(query, c_argv(2))
+        val () = buffer_append_string(vault, argument_at(1))
+        val () = buffer_append_string(query, argument_at(2))
         val () = workers_configure(worker_config_read(pf | ))
         val () = performance_enable(1)
         val before = mem_live()

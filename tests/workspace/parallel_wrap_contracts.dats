@@ -14,15 +14,15 @@
 staload "foundation/pixel.sats"
 staload "airlock.sats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "flag.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_ast/document/doc.sats"
@@ -268,10 +268,10 @@ end
 fun checked(f: !Font, r: !Rend): Nat = let
     val lh = font_document_line_px(f, font_line_h(f))
     val started = mono_ns()
-    val reference = shaped(f, r, c_argv(1), lh, "0")
+    val reference = shaped(f, r, argument_at(1), lh, "0")
     val sequential = mono_ns() - started
     val before = mem_live()
-    val errors: Nat = runs_checked(c_atoi(c_argv(2)), f, r, c_argv(1), lh, reference)
+    val errors: Nat = runs_checked(c_atoi(argument_at(2)), f, r, argument_at(1), lh, reference)
     val leaked = mem_live() - before
     val () = println!(
         "event=parallel_wrap_contracts workers=",
@@ -313,26 +313,19 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         exit(2)
-    else let
-        val p = plat_open()
-    in
-        if not(plat_ok(p)) then let
-            val () = plat_close(p)
-        in
-            exit(77)
-        end else let
-            val r = rend_open()
-            val f = font_open()
-            val () = font_set_px(f, 18)
-            val () = configured_workers()
-            val native = test_font_start(f)
-            val errors = (if native then checked(f, r) else 1): Nat
-            val () = font_free(f)
-            val () = rend_close(r)
-            val () = plat_close(p)
-        in
-            if igt(errors, 0) then exit(1) else ()
-        end
-    end
+    else
+        case+ test_window_open() of
+        | ~TestWindowNone() => exit(77)
+        | ~TestWindowOpen(p, r) => let
+                val f = font_open()
+                val () = font_set_px(f, 18)
+                val () = configured_workers()
+                val native = test_font_start(f)
+                val errors = (if native then checked(f, r) else 1): Nat
+                val () = font_free(f)
+                val () = test_window_close(p, r)
+            in
+                if igt(errors, 0) then exit(1) else ()
+            end

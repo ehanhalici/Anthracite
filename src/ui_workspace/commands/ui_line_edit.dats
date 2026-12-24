@@ -8,7 +8,7 @@
 #include "foundation/utf8_encoding.hats"
 
 staload "mem.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/caret/caret_step.sats"
 staload "ui_workspace/common/ui_common.sats"

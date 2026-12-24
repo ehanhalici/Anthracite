@@ -1,19 +1,16 @@
-%{#
-#include "os/diag.cats"
-%}
-
 (* Source position of the C translation unit that expands the macro. *)
 macdef SOURCE_FILE = $extval(string, "__FILE__")
-macdef SOURCE_LINE = $extval(int, "__LINE__")
+macdef SOURCE_LINE = $extval(Int, "__LINE__")
 
-fun diag_log_raw(
+(* One line to the log (the error stream), and to the ring of the last ones. *)
+fun diag_log_raw{l:int}(
     lvl: string,
     file: string,
-    line: int,
+    line: int(l),
     tag: string,
     msg: string,
     det: string
-):<!wrt> void = "mac#anth_diag_log"
+):<!wrt> void
 fun report_failure(event: string, path: string):<!wrt> void
 
 (* A line told from the source position the caller names (its own, with the two macros above): the

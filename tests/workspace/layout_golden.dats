@@ -19,7 +19,7 @@ staload "mem.sats"
 staload "flag.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_font/text/font_text.sats"
@@ -399,17 +399,17 @@ in
     end
 end
 
-fun fixtures{r:nat} .<r>. (left: int(r), f: !Font, i: int): void =
+fun fixtures{r:nat} .<r>. (left: int(r), f: !Font, i: Int): void =
     if left = 0 then
         ()
     else let
-        val () = fixture(f, c_argv(i), c_argv(i + 1), c_argv(i + 2))
+        val () = fixture(f, argument_at(i), argument_at(i + 1), argument_at(i + 2))
     in
         fixtures(left - 1, f, i + 3)
     end
 
 fun enabled(f: !Font): bool = let
-    val location: NativeAssetLocation = @{generated = c_argv(1), source = c_argv(2)}
+    val location: NativeAssetLocation = @{generated = argument_at(1), source = argument_at(2)}
 in
     case+ font_text_enable(f, location) of
     | ~FontTextEnabled() => true
@@ -418,18 +418,18 @@ in
 end
 
 implement main0() = let
-    val triples = airlock_int((c_argc() - FIRST_FIXTURE) / 3)
+    val triples = airlock_int((argument_count() - FIRST_FIXTURE) / 3)
 in
     if triples < 1 then
         exit(2)
-    else if ine(c_argc(), FIRST_FIXTURE + 3 * triples) then
+    else if ine(argument_count(), FIRST_FIXTURE + 3 * triples) then
         exit(2)
     else let
         val f = font_open()
-        val primary = font_use_file(f, c_argv(3))
-        val fallback = font_use_fallback_file(f, c_argv(4))
-        val symbol = font_use_symbol_file(f, c_argv(5))
-        val emoji = font_use_emoji_file(f, c_argv(6))
+        val primary = font_use_file(f, argument_at(3))
+        val fallback = font_use_fallback_file(f, argument_at(4))
+        val symbol = font_use_symbol_file(f, argument_at(5))
+        val emoji = font_use_emoji_file(f, argument_at(6))
         val () = font_set_px(f, FONT_PIXELS)
         val ok = primary andalso fallback andalso symbol andalso emoji andalso enabled(f)
         val () =

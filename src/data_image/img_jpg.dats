@@ -11,7 +11,6 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_jpg.sats"
 

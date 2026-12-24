@@ -4,8 +4,9 @@
 
 staload "os/cstr.sats"
 staload "mem.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "win/win.sats"
+staload "gfx/gfx.sats"
+staload "gfx/present.sats"
 staload "core_runtime/selftest.sats"
 staload "core_runtime/document_log.sats"
 staload "core_runtime/fold_dump.sats"
@@ -51,10 +52,14 @@ fun outcome_of(ok: natLte(1), memory_ok: natLte(1)): RunOutcome =
     else
         RunSucceeded()
 
-fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session): RunOutcome = let
-    val before = mem_live()
-    val r = rend_open()
-in
+(* The session in an open window with its renderer; both are closed here. *)
+fun run_session(
+    pf: !Ingress | p: Plat,
+    r: Rend,
+    started_at: Instant,
+    mode: Session,
+    before: Nat
+): RunOutcome =
     case+ mode of
     | ~SessionSelfTest() => let
             val ok = runtime_selftest(pf | p, r, started_at)
@@ -71,20 +76,33 @@ in
         in
             outcome_of(ok, 1)
         end
+
+fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session): RunOutcome = let
+    val before = mem_live()
+in
+    case+ rend_open(p) of
+    | ~RendReady(r) => run_session(pf | p, r, started_at, mode, before)
+    | ~RendRefused(_) => let
+            val () = println!("event=display_error status=failed error=cannot_open_renderer")
+            val () = plat_close(p)
+            val () = session_free(mode)
+        in
+            RunFailed()
+        end
 end
 
 fun start_application(pf: !Ingress | mode: Session): RunOutcome = let
     val t0 = ingress_now(pf | )
-    val p = plat_open()
+    val () = ingress_stop_watch(pf | )
 in
-    if not(plat_ok(p)) then let
-        val () = println!("event=display_error status=failed error=cannot_open_display")
-        val () = plat_close(p)
-        val () = session_free(mode)
-    in
-        RunFailed()
-    end else
-        run_display(pf | p, t0, mode)
+    case+ plat_open() of
+    | ~PlatReady(p) => run_display(pf | p, t0, mode)
+    | ~PlatRefused(_) => let
+            val () = println!("event=display_error status=failed error=cannot_open_display")
+            val () = session_free(mode)
+        in
+            RunFailed()
+        end
 end
 
 fun lock_reported(lock: !InstanceLock, path: string): void =

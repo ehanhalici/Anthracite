@@ -9,7 +9,6 @@ staload "flag.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "airlock.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
 

@@ -5,7 +5,6 @@
 #include "./../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"

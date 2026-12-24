@@ -1,6 +1,8 @@
-staload "os/fs.sats"
 #include "data_font/private/native_text_assets_internal.hats"
 #include "./../../../support/test_compare.hats"
+staload "os/files.sats"
+staload "os/process.sats"
+#include "support/test_files.hats"
 #include "support/test_asset_files.hats"
 
 fun good(location: NativeAssetLocation): int =
@@ -61,12 +63,15 @@ fun empty(location: NativeAssetLocation): int =
         end
 
 fun cases(): int =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         1
     else
-        good(@{generated = c_argv(1), source = c_argv(2)})
-            + rejected(@{generated = c_argv(1), source = "/__anthracite_missing_native_source__"})
-            + empty(@{generated = "/__anthracite_missing_native_assets__", source = c_argv(2)})
+        good(@{generated = argument_at(1), source = argument_at(2)})
+            + rejected(@{
+                generated = argument_at(1),
+                source = "/__anthracite_missing_native_source__"
+            })
+            + empty(@{generated = "/__anthracite_missing_native_assets__", source = argument_at(2)})
 
 fun ownership(before: int): int = if ieq(before, mem_live()) then 0 else 1
 

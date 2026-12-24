@@ -4,7 +4,7 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "foundation/pixel.sats"
 
 (* The proven 64-bit operations of foundation/doc_pixel_ops.hats at the edges of the document
@@ -132,7 +132,7 @@ in
 end
 
 implement main0() = let
-    val k = airlock_int(c_argc())
+    val k = airlock_int(argument_count())
 in
     if k = 1 then let
         val sizes = heights(k) + words(k) + splits(k) + scalings(k)

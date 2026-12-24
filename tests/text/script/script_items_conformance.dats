@@ -1,6 +1,7 @@
 #include "text/script/script_items_test.hats"
 #include "./../../support/test_compare.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 fun tested(
@@ -25,7 +26,7 @@ in
 end
 
 fun with_brackets(data: !ScriptData, db: !UnicodeDb, bidi: !PropertyMap(2)): int =
-    case+ bidi_brackets_load(text_file_read(c_argv(5))) of
+    case+ bidi_brackets_load(text_file_read(argument_at(5))) of
     | ~BracketsRejected(e) => 1
     | ~BracketsLoaded(brackets) => let
             val errors = tested(data, db, bidi, brackets)
@@ -35,7 +36,7 @@ fun with_brackets(data: !ScriptData, db: !UnicodeDb, bidi: !PropertyMap(2)): int
         end
 
 fun with_bidi(data: !ScriptData, db: !UnicodeDb): int =
-    case+ property_load(text_file_read(c_argv(4)), BidiProperty()) of
+    case+ property_load(text_file_read(argument_at(4)), BidiProperty()) of
     | ~PropertyRejected(e) => 1
     | ~PropertyLoaded(bidi) => let
             val errors = with_brackets(data, db, bidi)
@@ -45,7 +46,7 @@ fun with_bidi(data: !ScriptData, db: !UnicodeDb): int =
         end
 
 fun with_db(data: !ScriptData): int =
-    case+ unicode_load(text_file_read(c_argv(3))) of
+    case+ unicode_load(text_file_read(argument_at(3))) of
     | ~UnicodeDataError() => 1
     | ~UnicodeLoaded(db) => let
             val errors = with_bidi(data, db)
@@ -55,7 +56,7 @@ fun with_db(data: !ScriptData): int =
         end
 
 fun run(): int =
-    case+ script_data_load(text_file_read(c_argv(1)), text_file_read(c_argv(2))) of
+    case+ script_data_load(text_file_read(argument_at(1)), text_file_read(argument_at(2))) of
     | ~ScriptDataRejected(e) => 1
     | ~ScriptDataAccepted(data) => let
             val errors = with_db(data)
@@ -65,7 +66,7 @@ fun run(): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if ine(argument_count(), 6) then
         exit(2)
     else let
         val before = mem_live()

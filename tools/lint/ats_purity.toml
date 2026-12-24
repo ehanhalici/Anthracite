@@ -9,8 +9,6 @@ BufN = "src/mem.dats"
 DocOf = "src/data_ast/document/private/doc/hist_free.hats"
 Font = "src/data_font/resources/font.dats"
 Image = "src/data_image/image.dats"
-Rend = "src/core_render/render.dats"
-Plat = "src/core_platform/platform.dats"
 App = "src/ui_workspace/application/private/ui/iand.hats"
 Ingress = "src/ingress/ingress.dats"
 WorkerIngress = "src/ingress/ingress.dats"
@@ -35,11 +33,23 @@ files = [
   "src/airlock.sats",
   "src/mem.sats",
   "src/mem_c.sats",
-  "src/os/fs.sats",
+  "src/os_posix/files_c.sats",
+  "src/os_posix/desktop_c.sats",
+  "src/os_posix/instance_lock_c.sats",
+  "src/os_posix/base/process_c.sats",
+  "src/os_posix/base/log_c.sats",
+  "src/os_linux/files_c.sats",
+  "src/os_linux/inotify_c.sats",
+  "src/os_linux/base/process_c.sats",
+  "src/os_linux/base/machine_c.sats",
+  "src/os_linux/base/machine_io_c.sats",
   "src/os/cstr.sats",
   "src/os/diag.sats",
-  "src/core_platform/x11.sats",
-  "src/core_render/gl.sats",
+  "src/os_posix/stop_signal.sats",
+  "src/win_x11/x11.sats",
+  "src/surf_gl_x11/glx.sats",
+  "src/gfx_gl/gl.sats",
+  "src/gfx_gl/gpu_state.sats",
   "src/core_runtime/performance.sats",
   "src/core_runtime/workers.sats",
   "src/core_runtime/kernel/arena.sats",
@@ -62,10 +72,19 @@ files = [
 files = [
   "src/airlock.cats",
   "src/mem.cats",
-  "src/os/fs.cats",
-  "src/os/diag.cats",
-  "src/core_platform/x11.cats",
-  "src/core_render/gl.cats",
+  "src/os/cstr.cats",
+  "src/os_posix/files.cats",
+  "src/os_posix/desktop.cats",
+  "src/os_posix/instance_lock.cats",
+  "src/os_posix/base/process.cats",
+  "src/os_posix/base/log.cats",
+  "src/os_linux/files.cats",
+  "src/os_linux/base/process.cats",
+  "src/os_linux/base/machine.cats",
+  "src/os_posix/stop_signal.cats",
+  "src/win_x11/x11.cats",
+  "src/surf_gl_x11/glx.cats",
+  "src/gfx_gl/gl.cats",
   "src/core_runtime/kernel/kernel.cats",
   "src/core_runtime/performance_ids.h",
   "src/core_runtime/perf_sampler.c",
@@ -81,9 +100,12 @@ files = [
 loop_free = [
   "src/airlock.cats",
   "src/mem.cats",
-  "src/core_platform/x11.cats",
-  "src/core_render/gl.cats",
+  "src/os_posix/stop_signal.cats",
+  "src/win_x11/x11.cats",
+  "src/surf_gl_x11/glx.cats",
+  "src/gfx_gl/gl.cats",
   "src/core_runtime/kernel/kernel.cats",
+  "src/os_linux/base/machine.cats",
   "src/core_runtime/performance_ids.h",
   "src/data_font/resources/font_registry.cats",
   "src/data_font/resources/font_embedded.cats",
@@ -94,7 +116,11 @@ loop_free = [
 # Frozen legacy C (docs/skill.md §5 "Kaldırılan eski C"): loop keyword counts
 # may only shrink. Lower the number when a loop moves to ATS2.
 [legacy_c_loops]
-"src/os/fs.cats" = 9
+"src/os/cstr.cats" = 1
+"src/os_posix/files.cats" = 4
+"src/os_posix/desktop.cats" = 1
+"src/os_linux/files.cats" = 1
+"src/os_linux/base/process.cats" = 2
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32

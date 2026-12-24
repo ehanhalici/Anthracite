@@ -4,7 +4,6 @@
 #include "common.hats"
 #include "./../support/test_compare.hats"
 staload "mem.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/work_publish.sats"

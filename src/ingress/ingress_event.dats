@@ -1,4 +1,4 @@
-(* Ingress, phase 2: X11 events. The raw event (core_platform/x11.sats) is read and
+(* Ingress, phase 2: window events. The raw event (win/win_events.sats) is read and
    decoded here, once; the shell receives a typed Event. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -7,10 +7,11 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "core_platform/input.sats"
-staload "core_platform/x11.sats"
-staload "core_platform/platform.sats"
-staload "core_platform/x11_events.sats"
+staload "win/input.sats"
+staload "win/win.sats"
+staload "win/event_words.sats"
+staload "win/win_events.sats"
+staload "os/stop_signal.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 #include "ingress/ingress_door.hats"
@@ -18,7 +19,7 @@ staload "foundation/pixel.sats"
 
 (* ---- Text filter ----------------------------------------------------------- *)
 
-(* The buffer holds n raw bytes the C side wrote (its logical length is not set),
+(* The buffer holds n raw bytes the window backend wrote (its logical length is not set),
    so the escape scan runs on the capacity-indexed view. *)
 fun has_esc_run{m:nat | m <= SZ_MAX}{n,i:nat | n <= m; i <= n} .<n-i>. (
     b: !BufN(m),
@@ -56,8 +57,6 @@ fun compact_loop{m:nat | m <= SZ_MAX}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>
     end else
         w
 
-implement ingress_text_count(cap, n) = if n < 0 then ~1 else if n <= cap then n else ~2
-
 implement ingress_filter_text(b, n) =
     if n >= 0 then (
         if has_esc_run(b, n, 0) then let
@@ -80,29 +79,11 @@ implement ingress_filter_text(b, n) =
 
 (* ---- Decoders --------------------------------------------------------------- *)
 
-(* The modifier masks of X are bits of the unsigned word it reports the held keys in. *)
-fn mask_held(state: uint, mask: uint):<> bool = g0uint_land(state, mask) <> 0u
-
-implement ingress_mods_of(held) =
-    @{
-        ctrl = mask_held(held, g0int2uint_int_uint(mod_ctrl())),
-        shift = mask_held(held, g0int2uint_int_uint(mod_shift())),
-        alt = mask_held(held, g0int2uint_int_uint(mod_alt()))
-    }
-
 fun dropped(kind: string, e: IngressError): Event = let
     val () = ingress_reject(kind, e, "drop")
 in
     EvRejected(e)
 end
-
-implement ingress_px_read(v) =
-    if v < ~PX_MAX_VALUE then
-        ~16777217
-    else if v <= PX_MAX_VALUE then
-        v
-    else
-        ~16777217
 
 implement ingress_resize_of(w, h) =
     if w <= 0 then
@@ -111,20 +92,6 @@ implement ingress_resize_of(w, h) =
         EvResize(w, h)
     else
         dropped("x11.resize", IngressOutOfRange())
-
-implement ingress_button_read(button) =
-    if button = 1 then
-        ReadLeft()
-    else if button = 2 then
-        ReadMiddle()
-    else if button = 3 then
-        ReadRight()
-    else if button = 4 then
-        ReadWheelUp()
-    else if button = 5 then
-        ReadWheelDown()
-    else
-        ReadNoButton()
 
 fun press_button(press: Press, button: ButtonRead, x: Px, y: Px, mods: Mods): Event =
     case+ button of
@@ -151,7 +118,7 @@ datatype PointerKind =
     | PointerWheel
     | PointerMotion
 
-(* A point outside PX_MAX either side of the window is not one the X server reports. *)
+(* A point outside PX_MAX either side of the window is not one the window system reports. *)
 fun placed(kind: PointerKind, button: ButtonRead, x: PxRead, y: PxRead, mods: Mods): Event =
     if x < ~PX_MAX_VALUE then
         dropped("x11.pointer", IngressOutOfRange())
@@ -179,12 +146,12 @@ implement ingress_pointer_of(kind, button, x, y, mods) =
     | KindSelNotify() => dropped("x11.pointer", IngressMalformed())
     | KindSelClear() => dropped("x11.pointer", IngressMalformed())
 
-(* The key's own control code (Escape types ESC) is not text: no rejection. The C
-   side wrote the bytes without setting the length, so the capacity view reads them. *)
+(* The key's own control code (Escape types ESC) is not text: no rejection. The
+   window backend wrote the bytes without setting the length, so the capacity view reads them. *)
 fun lone_escape_in{m:nat | m <= SZ_MAX}(b: !BufN(m), n: TextCount(m)): bool =
     if n = 1 then bufn_get(b, 0) = CHAR_ESC else false
 
-(* The text the key typed, n raw bytes the C side wrote: none for the key's own control code,
+(* The text the key typed, n raw bytes the window backend wrote: none for the key's own control code,
    else what the text filter keeps. Its length is set while the buffer is indexed, so it is
    at most the capacity. *)
 fun typed_text_in{m:nat | m <= SZ_MAX}(b: !BufN(m), n: TextCount(m)): [w:nat | w <= m] int(w) =
@@ -208,10 +175,6 @@ fun key_event{m:nat | m <= SZ_MAX}(k: KeyPress, b: BufN(m), n: Nat): Event =
     in
         EvKey(k)
     end
-
-implement ingress_key_char_read(c) = if c < 0 then ~1 else if c <= 122 then c else ~1
-
-implement ingress_key_code_read(k) = if k < 0 then ~1 else if k <= 283 then k else ~1
 
 fun key_with{m:nat | m <= SZ_MAX}(
     key: KeyId,
@@ -242,71 +205,47 @@ implement ingress_key_of(code, letter, mods, text, n) =
 
 (* ---- The event -------------------------------------------------------------- *)
 
-#define KEY_TEXT_BYTES 64
-
-(* The modifiers of an event: the int the C side hands over holds the unsigned word's bits. *)
-fun mods_from(ev: &event): Mods = ingress_mods_of(g0int2uint_int_uint(ev_mods(ev)))
-
-fun key_from(ev: &event): Event = let
-    val b = bufn_make(KEY_TEXT_BYTES)
-    val n = ingress_text_count(KEY_TEXT_BYTES, int_word(ev_text(ev, bufn_ptr(b), KEY_TEXT_BYTES)))
+fun key_from(p: !Plat, ev: RawEvent): Event = let
+    val @(text, n) = plat_key_text(p)
 in
-    ingress_key_of(
-        ingress_key_code_read(int_word(ev_keysym(ev))),
-        ingress_key_char_read(int_word(ev_key_char(ev))),
-        mods_from(ev),
-        b,
-        n
-    )
+    ingress_key_of(ev.key, ev.letter, ev.mods, text, n)
 end
 
-(* The selection property, whole: plat_read copies at most the capacity, which is
-   above what one read of the X server can hold. *)
-fun paste_from(p: !Plat, ev: &event): Event = let
+(* The selection, whole: plat_read copies at most the capacity, which is above what one read of the
+   window system can hold. *)
+fun paste_from(p: !Plat): Event = let
     val b = bufn_make(INGRESS_PASTE_MAX_BYTES)
-    val n = plat_read(p, ev, bufn_ptr(b), INGRESS_PASTE_MAX_BYTES)
+    val n = plat_read(p, b, INGRESS_PASTE_MAX_BYTES)
     val () = bufn_set_len(b, n)
 in
     EvPaste(b)
 end
 
-fun pointer_from(ev: &event, kind: EvKind, button: ButtonRead): Event =
-    ingress_pointer_of(
-        kind,
-        button,
-        ingress_px_read(int_word(ev_x(ev))),
-        ingress_px_read(int_word(ev_y(ev))),
-        mods_from(ev)
-    )
+fun pointer_from(ev: RawEvent, button: ButtonRead): Event =
+    ingress_pointer_of(ev.kind, button, ev.x, ev.y, ev.mods)
 
-(* The button an event of a press, a release or a wheel turn names. *)
-fun button_from(ev: &event): ButtonRead = ingress_button_read(int_word(ev_button(ev)))
-
-fun decode(p: !Plat, ev: &event): Event =
-    case+ event_of(ev) of
+fun decode(p: !Plat, ev: RawEvent): Event =
+    case+ ev.kind of
     | KindNone() => EvNone()
     | KindClose() => EvClose()
     | KindExpose() => EvExpose()
-    | KindResize() =>
-        ingress_resize_of(ingress_px_read(int_word(ev_w(ev))), ingress_px_read(int_word(ev_h(ev))))
-    | KindKey() => key_from(ev)
-    | KindDown() => pointer_from(ev, KindDown(), button_from(ev))
-    | KindUp() => pointer_from(ev, KindUp(), button_from(ev))
-    | KindWheel() => pointer_from(ev, KindWheel(), button_from(ev))
-    | KindMotion() => pointer_from(ev, KindMotion(), ReadNoButton())
-    | KindSelReq() => EvSelRequest(SelRequestOf(ev))
-    | KindSelNotify() => paste_from(p, ev)
+    | KindResize() => ingress_resize_of(ev.x, ev.y)
+    | KindKey() => key_from(p, ev)
+    | KindDown() => pointer_from(ev, ev.button)
+    | KindUp() => pointer_from(ev, ev.button)
+    | KindWheel() => pointer_from(ev, ev.button)
+    | KindMotion() => pointer_from(ev, ReadNoButton())
+    | KindSelReq() => EvSelRequest(plat_request(p))
+    | KindSelNotify() => paste_from(p)
     | KindSelClear() => EvSelLost()
 
+implement ingress_stop_watch(pf | ) = stop_signal_watch()
+
 implement ingress_next_event(pf | p) =
-    if x_sig_exit() = 1 then
+    if stop_signal_came() then
         EvSignalExit()
-    else let
-        var ev: event
-        val () = plat_next(p, ev)
-    in
-        decode(p, ev)
-    end
+    else
+        decode(p, plat_next(p))
 
 implement ingress_pending(pf | p) = plat_pending(p)
 
@@ -348,19 +287,10 @@ implement ingress_event_free(ev) =
     | ~EvButton(_, _) => ()
     | ~EvMotion(_) => ()
     | ~EvWheel(_) => ()
-    | ~EvSelRequest(req) => let
-            val+ ~SelRequestOf(_) = req
-        in
-            ()
-        end
+    | ~EvSelRequest(req) => plat_request_drop(req)
     | ~EvPaste(b) => bufn_free(b)
     | ~EvSelLost() => ()
     | ~EvSignalExit() => ()
     | ~EvRejected(_) => ()
 
-implement ingress_answer_request(pf | p, req, data) = let
-    val+ ~SelRequestOf(raw) = req
-    var ev: event = raw
-in
-    plat_reply(p, ev, data)
-end
+implement ingress_answer_request(pf | p, req, data) = plat_reply(p, req, data)

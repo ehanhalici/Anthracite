@@ -6,7 +6,8 @@
 #include "./../../../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -51,7 +52,12 @@ fun load(path: string): Nat =
 
 implement main0() = let
     val before = mem_live()
-    val errors = (if ieq(c_argc(), 2) then load(c_argv(1)) else 1): Nat
+    val errors = (
+        if ieq(argument_count(), 2) then
+            load(argument_at(1))
+        else
+            1
+    ): Nat
     val balanced = ieq(before, mem_live())
     val () = println!("event=arabic_join_ownership buf_balanced=", balanced)
     val result: Nat = (errors + test_miss(balanced))

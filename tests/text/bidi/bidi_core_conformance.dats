@@ -6,7 +6,8 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
@@ -146,7 +147,7 @@ fun check_all(map: !PropertyMap(2)): Nat =
         + check_direction(map, "2066 0061 2069 05D0", 1)
 
 fun run(): Nat =
-    case+ property_load(text_file_read(c_argv(1)), BidiProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), BidiProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(map) => let
             val before = mem_live()
@@ -159,7 +160,7 @@ fun run(): Nat =
         end
 
 implement main0() =
-    if ine(c_argc(), 2) then
+    if ine(argument_count(), 2) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

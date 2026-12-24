@@ -3,7 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/sfnt/sfnt.sats"
 
@@ -67,9 +68,9 @@ fun run(path: string): int =
         end
 
 implement main0() =
-    if c_argc() <> 2 then
+    if argument_count() <> 2 then
         exit(2)
-    else if run(c_argv(1)) > 0 then
+    else if run(argument_at(1)) > 0 then
         exit(1)
     else
         ()

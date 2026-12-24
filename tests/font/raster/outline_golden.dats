@@ -14,7 +14,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/private/font_storage.sats"
@@ -88,18 +88,18 @@ in
     errors
 end
 
-fun faces{r:nat} .<r>. (left: int(r), i: int, errors: int): int =
+fun faces{r:nat} .<r>. (left: int(r), i: Int, errors: int): int =
     if left = 0 then
         errors
     else
-        faces(left - 1, i + 2, errors + print_face(c_argv(i), c_argv(i + 1)))
+        faces(left - 1, i + 2, errors + print_face(argument_at(i), argument_at(i + 1)))
 
 implement main0() = let
-    val pairs = airlock_int(c_argc() / 2)
+    val pairs = airlock_int(argument_count() / 2)
 in
     if pairs < 1 then
         exit(2)
-    else if ine(c_argc(), 1 + 2 * pairs) then
+    else if ine(argument_count(), 1 + 2 * pairs) then
         exit(2)
     else if igt(faces(pairs, 1, 0), 0) then
         exit(1)

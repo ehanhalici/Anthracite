@@ -8,9 +8,9 @@ set(SCRIPT_ITEMS_TEST_C_SOURCES "")
 foreach(MODULE script_items_cases script_items_stress script_items_rejections script_items_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tools/script"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tools/script"
       -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tools/script"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tools/script"
       -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/text/script/script_items_contracts.sats tests/text/script/script_items_test.hats tests/text/script/script_test.hats
       tests/text/script/script_contracts.sats tools/script/script_compile.sats tools/script/script_compile_internal.hats ${ATS_INTERFACES})
@@ -18,7 +18,7 @@ foreach(MODULE script_items_cases script_items_stress script_items_rejections sc
 endforeach()
 add_executable(script_items_conformance EXCLUDE_FROM_ALL ${SCRIPT_ITEMS_TEST_C_SOURCES} ${SCRIPT_ITEMS_C_SOURCES}
   ${SCRIPT_C_SOURCES} ${UTF8_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
+  ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_db_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/grapheme_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/script_source_range_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_lookup_dats.c"

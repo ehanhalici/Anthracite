@@ -1,8 +1,8 @@
 function(anthracite_contract_test name source)
   set(generated "${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c")
   add_custom_command(OUTPUT "${generated}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${CMAKE_SOURCE_DIR}/${source}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${generated}" -d "${CMAKE_SOURCE_DIR}/${source}"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${CMAKE_SOURCE_DIR}/${source}"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${generated}" -d "${CMAKE_SOURCE_DIR}/${source}"
     DEPENDS "${source}" ${ATS_INTERFACES} "${CMAKE_SOURCE_DIR}/tests/support/test_os_airlock.sats")
   add_executable(${name} EXCLUDE_FROM_ALL "${generated}" ${ARGN})
   target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
@@ -11,7 +11,7 @@ endfunction()
 
 anthracite_contract_test(document_performance tests/performance/document_performance.dats)
 target_link_libraries(document_performance PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_executable(performance_counter_contracts EXCLUDE_FROM_ALL tests/performance/performance_counter_contracts.c)
 add_test(NAME performance_counter_contracts COMMAND performance_counter_contracts)
 add_test(NAME performance_summary_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/test_summarize.py")
@@ -32,6 +32,13 @@ add_test(NAME c_arith COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_arith.py
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 add_test(NAME c_arith_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_c_arith.py")
 set_tests_properties(c_arith_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
+# OS-CALLS: every name the program asks of the system, against tools/lint/os_calls.toml. The table is that
+# of the Release program (a debug build adds the profiler, a sanitizer build its runtime).
+if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT ANTHRACITE_SANITIZERS AND NOT ANTHRACITE_TSAN)
+  add_test(NAME os_calls COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/os_calls.py"
+    --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+add_test(NAME os_calls_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_os_calls.py")
 # Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
 add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
@@ -47,24 +54,24 @@ add_test(NAME font_temporary_ownership_type_error COMMAND "${CMAKE_COMMAND}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_font_temporary_error.cmake")
 anthracite_contract_test(fold_scaling_contracts tests/performance/fold_scaling_contracts.dats)
 target_link_libraries(fold_scaling_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME fold_scaling_contracts COMMAND fold_scaling_contracts)
 anthracite_contract_test(anchor_contracts tests/workspace/anchor_contracts.dats)
 target_link_libraries(anchor_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME anchor_contracts COMMAND anchor_contracts)
 anthracite_contract_test(take_path_contracts tests/workspace/take_path_contracts.dats)
 target_link_libraries(take_path_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME take_path_contracts COMMAND take_path_contracts)
 anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_contracts.dats)
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME math_preview_contracts COMMAND math_preview_contracts)
 # The text of every fault a face's tables are refused for, as the shell prints the reports.
 anthracite_contract_test(work_report_contracts tests/workspace/work_report_contracts.dats)
 target_link_libraries(work_report_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME work_report_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:work_report_contracts>"
   "-DLINES=${CMAKE_SOURCE_DIR}/tests/contracts/work_report_lines.txt"
@@ -73,7 +80,7 @@ add_test(NAME work_report_contracts COMMAND "${CMAKE_COMMAND}"
 # rest), an insertion past the text limit SZ_MAX (the process ends before a byte is copied).
 anthracite_contract_test(size_limit_contracts tests/workspace/size_limit_contracts.dats)
 target_link_libraries(size_limit_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME size_limit_contracts COMMAND size_limit_contracts)
 set_tests_properties(size_limit_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "event=size_limit_contracts errors=0")
@@ -85,14 +92,14 @@ set_tests_properties(size_limit_abort PROPERTIES LABELS negative)
 # selection replaced by typing, Backspace and Delete, one-line paste. Pure: no display.
 anthracite_contract_test(line_edit_contracts tests/workspace/line_edit_contracts.dats)
 target_link_libraries(line_edit_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME line_edit_contracts COMMAND line_edit_contracts)
 # The application's key path (ui.sats app_key / app_paste) with no display: the rename field, the
 # search query and a note take the keys, Ctrl+C / Ctrl+V return their selection effects and the
 # paste text reaches the field that asked. No X: DISPLAY is unset; the fixture is the config dir.
 anthracite_contract_test(key_event_contracts tests/workspace/key_event_contracts.dats)
 target_link_libraries(key_event_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME key_event_contracts COMMAND key_event_contracts)
 set_tests_properties(key_event_contracts PROPERTIES
   ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
@@ -101,7 +108,7 @@ set_tests_properties(key_event_contracts PROPERTIES
 # divider drags; presses whose hit tests measure text are left to the renderer. No X.
 anthracite_contract_test(mouse_event_contracts tests/workspace/mouse_event_contracts.dats)
 target_link_libraries(mouse_event_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME mouse_event_contracts COMMAND mouse_event_contracts)
 set_tests_properties(mouse_event_contracts PROPERTIES
   ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
@@ -109,16 +116,16 @@ set_tests_properties(mouse_event_contracts PROPERTIES
 # the wheel and the arrows, the shown tab brought into view, the hit test of a scrolled strip. Pure.
 anthracite_contract_test(tab_strip_contracts tests/workspace/tab_strip_contracts.dats)
 target_link_libraries(tab_strip_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME tab_strip_contracts COMMAND tab_strip_contracts)
 
 anthracite_contract_test(selftest_memory_contracts tests/runtime/selftest_memory_contracts.dats)
 target_link_libraries(selftest_memory_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME selftest_memory_contracts COMMAND selftest_memory_contracts)
 
 anthracite_contract_test(selftest_fixture_contracts tests/runtime/selftest_fixture_contracts.dats
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/selftest_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
 add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 
@@ -259,7 +266,7 @@ add_test(NAME editor_fsm_contracts COMMAND editor_fsm_contracts)
 
 anthracite_contract_test(event_repaint_contracts tests/runtime/event_repaint_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/event_repaint_dats.c")
-target_link_libraries(event_repaint_contracts PRIVATE ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(event_repaint_contracts PRIVATE anthracite_platform)
 add_test(NAME event_repaint_contracts COMMAND event_repaint_contracts)
 
 add_test(NAME graphics_selftest COMMAND "${CMAKE_COMMAND}"
@@ -290,29 +297,29 @@ add_test(NAME source_integrity COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${CMAKE_
 anthracite_contract_test(fold_contracts tests/folds/fold_contracts.dats)
 anthracite_contract_test(fold_many_contracts tests/folds/fold_many_contracts.dats)
 target_link_libraries(fold_many_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME fold_many_contracts COMMAND fold_many_contracts)
 anthracite_contract_test(fold_edit_contracts tests/folds/fold_edit_contracts.dats)
 target_link_libraries(fold_edit_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME fold_edit_contracts COMMAND fold_edit_contracts)
 anthracite_contract_test(fold_anchor_contracts tests/folds/fold_anchor_contracts.dats)
 target_link_libraries(fold_anchor_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME fold_anchor_contracts COMMAND fold_anchor_contracts)
 anthracite_contract_test(fold_restore_contracts tests/folds/fold_restore_contracts.dats)
 target_link_libraries(fold_restore_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME fold_restore_contracts COMMAND fold_restore_contracts)
 anthracite_contract_test(callout_contracts tests/folds/callout_contracts.dats)
 target_link_libraries(callout_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME callout_contracts COMMAND callout_contracts)
 anthracite_contract_test(region_sort_contracts tests/folds/region_sort_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME region_sort_contracts COMMAND region_sort_contracts)
 target_link_libraries(fold_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 foreach(case paragraf_liste girintili_devam ic_ice_liste durum_koruma baslik_hiyerarsi
     kod_blok_icinde_diyez callout_alinti liste_ici_bos_satir tab_girinti
     alt_tik_derin_katlama ofset_kaymasi yaprak_madde)
@@ -326,13 +333,19 @@ set_tests_properties(fold_callout_alinti PROPERTIES LABELS fold)
 
 anthracite_contract_test(ingress_contracts tests/ingress/ingress_contracts.dats)
 target_link_libraries(ingress_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME ingress_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:ingress_contracts>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/ingress/run_ingress_contracts.cmake")
+if(ANTHRACITE_WINDOW STREQUAL "x11")
+  anthracite_contract_test(x11_decode_contracts tests/win/x11_decode_contracts.dats)
+  target_link_libraries(x11_decode_contracts PRIVATE anthracite_host native_text_engine
+    anthracite_platform)
+  add_test(NAME x11_decode_contracts COMMAND x11_decode_contracts)
+endif()
 anthracite_contract_test(remove_tree_contracts tests/ingress/remove_tree_contracts.dats)
 target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME remove_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
 set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
@@ -340,14 +353,14 @@ set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOU
 # A note replaced while another program writes it: the script stops the runner at its system calls.
 anthracite_contract_test(note_replace_contracts tests/ingress/note_replace_contracts.dats)
 target_link_libraries(note_replace_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME note_replace_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_replace.py" "$<TARGET_FILE:note_replace_contracts>")
 set_tests_properties(note_replace_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
 anthracite_contract_test(copy_tree_contracts tests/ingress/copy_tree_contracts.dats)
 target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME copy_tree_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
 set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
@@ -355,7 +368,7 @@ set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 # answer to getdents64 an EIO.
 anthracite_contract_test(dir_fault_contracts tests/ingress/dir_fault_contracts.dats)
 target_link_libraries(dir_fault_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME dir_fault_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_dir_fault.py" "$<TARGET_FILE:dir_fault_contracts>"
   "$<TARGET_FILE:copy_tree_contracts>" "$<TARGET_FILE:remove_tree_contracts>")
@@ -364,21 +377,21 @@ set_tests_properties(dir_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 # The file tree over such a directory, and over more entries than it has rows.
 anthracite_contract_test(tree_fault_contracts tests/ingress/tree_fault_contracts.dats)
 target_link_libraries(tree_fault_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME tree_fault_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_tree_fault.py" "$<TARGET_FILE:tree_fault_contracts>")
 set_tests_properties(tree_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
 target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME config_dir_contracts COMMAND python3
   "${CMAKE_SOURCE_DIR}/tests/ingress/verify_config_dir.py" "$<TARGET_FILE:config_dir_contracts>")
 set_tests_properties(config_dir_contracts PROPERTIES TIMEOUT 60)
 
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 foreach(mode image config document keymap history merge)
   add_test(NAME workspace_${mode}_contracts COMMAND "${CMAKE_COMMAND}"
     "-DEXECUTABLE=$<TARGET_FILE:workspace_contracts>" "-DMODE=${mode}"
@@ -388,32 +401,32 @@ set_tests_properties(workspace_document_contracts PROPERTIES LABELS document)
 
 anthracite_contract_test(incremental_parser_contracts tests/workspace/incremental_parser_contracts.dats)
 target_link_libraries(incremental_parser_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME incremental_parser_contracts COMMAND incremental_parser_contracts)
 set_tests_properties(incremental_parser_contracts PROPERTIES LABELS document)
 
 anthracite_contract_test(parse_node_limit_contracts tests/workspace/parse_node_limit_contracts.dats)
 target_link_libraries(parse_node_limit_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME parse_node_limit_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:parse_node_limit_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_node_limit.cmake")
 set_tests_properties(parse_node_limit_contracts PROPERTIES LABELS document TIMEOUT 150)
 
 anthracite_contract_test(doc_work_contracts tests/workspace/doc_work_contracts.dats)
 target_link_libraries(doc_work_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME doc_work_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:doc_work_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_doc_work.cmake")
 set_tests_properties(doc_work_contracts PROPERTIES LABELS document TIMEOUT 60)
 
 anthracite_contract_test(image_oracle_contracts tests/image/test_jpg_oracle.dats)
 target_include_directories(image_oracle_contracts PRIVATE "${CMAKE_SOURCE_DIR}/vendor" "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/tests")
-target_link_libraries(image_oracle_contracts PRIVATE anthracite_host native_text_engine m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(image_oracle_contracts PRIVATE anthracite_host native_text_engine m anthracite_platform)
 add_test(NAME image_oracle_contracts COMMAND image_oracle_contracts)
 set_tests_properties(image_oracle_contracts PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 set_tests_properties(image_oracle_contracts PROPERTIES LABELS "image;jpeg;oracle" TIMEOUT 30)
 anthracite_contract_test(image_reject_contracts tests/image/test_image_reject.dats)
-target_link_libraries(image_reject_contracts PRIVATE anthracite_host native_text_engine m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(image_reject_contracts PRIVATE anthracite_host native_text_engine m anthracite_platform)
 add_test(NAME image_reject_contracts COMMAND image_reject_contracts)
 set_tests_properties(image_reject_contracts PROPERTIES LABELS "image;negative" TIMEOUT 30
   FAIL_REGULAR_EXPRESSION "negative_bound")
@@ -444,7 +457,7 @@ set_tests_properties(arena_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_
 # enabled = false on libc. One process per mode and environment.
 anthracite_contract_test(arena_config_contracts tests/runtime/arena_config_contracts.dats)
 target_link_libraries(arena_config_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME arena_config_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE:arena_config_contracts>"
   -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
@@ -476,7 +489,7 @@ anthracite_lock_type_error(ring_unlocked "proof arity mismatch: the function req
 anthracite_lock_type_error(ring_other "unsolved constraint: [^\n]*S2Eeqeq\\(S2Eintinf\\(0\\), S2Eintinf\\(1\\)\\)")
 anthracite_lock_type_error(ring_leak "the linear dynamic variable \\[pf[^]]*\\] needs to be consumed")
 anthracite_lock_type_error(ring_forged "the dynamic identifier \\[RingLockedIntro\\] is unrecognized")
-# A pushed clip (core_render/render.sats) that is not popped, and one popped with another push's parent.
+# A pushed clip (gfx/gfx.sats) that is not popped, and one popped with another push's parent.
 function(anthracite_clip_type_error name expect)
   add_test(NAME clip_${name}_type_error COMMAND "${CMAKE_COMMAND}"
     "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
@@ -488,19 +501,19 @@ anthracite_clip_type_error(leak "the linear dynamic variable \\[pf_clip[^]]*\\] 
 anthracite_clip_type_error(parent "unsolved constraint: [^\n]*S2Eeqeq\\(S2Evar\\(x[^\n]*S2Evar\\(x")
 anthracite_contract_test(closed_tab_contracts tests/workspace/closed_tab_contracts.dats)
 target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME closed_tab_contracts COMMAND closed_tab_contracts)
 set_tests_properties(closed_tab_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 120)
 # Every settings choice's record against the per-field tables it replaced.
 anthracite_contract_test(opt_spec_table tests/workspace/opt_spec_table.dats)
 target_link_libraries(opt_spec_table PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME opt_spec_table COMMAND opt_spec_table)
 set_tests_properties(opt_spec_table PROPERTIES LABELS "document;tsan" TIMEOUT 60)
 # Parallel line shaping must equal sequential shaping for every worker count.
 anthracite_contract_test(parallel_wrap_contracts tests/workspace/parallel_wrap_contracts.dats)
 target_link_libraries(parallel_wrap_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME parallel_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/parallel_wrap_driver.py"
   "$<TARGET_FILE:parallel_wrap_contracts>")
 set_tests_properties(parallel_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 2400)
@@ -509,13 +522,13 @@ add_test(NAME pool_scaling_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/
 set_tests_properties(pool_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
 anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
 target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME ast_dump_golden COMMAND ast_dump_golden)
 # Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap.
 anthracite_contract_test(edit_wrap_contracts tests/workspace/edit_wrap_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/font_gl_airlock_dats.c")
 target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
   "$<TARGET_FILE:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
@@ -525,7 +538,7 @@ anthracite_contract_test(wrap_apply_index_contracts tests/workspace/wrap_apply_i
 add_dependencies(wrap_apply_index_contracts unicode_data unicode_properties normalization_data
   script_data)
 target_link_libraries(wrap_apply_index_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 set(WRAP_APPLY_INDEX_FONTS "${CMAKE_SOURCE_DIR}/vendor/fonts")
 add_test(NAME wrap_apply_index_contracts COMMAND wrap_apply_index_contracts
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
@@ -544,7 +557,7 @@ anthracite_contract_test(query_box_contracts tests/search/query_box_contracts.da
 add_dependencies(query_box_contracts unicode_data unicode_properties normalization_data
   script_data)
 target_link_libraries(query_box_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME query_box_contracts COMMAND query_box_contracts
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
   "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
@@ -556,7 +569,7 @@ set_tests_properties(query_box_contracts PROPERTIES LABELS search TIMEOUT 120
 # Keyboard caret motions and edits scroll the least amount that shows the caret row.
 anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_contracts.dats)
 target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+  anthracite_platform)
 add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
   "$<TARGET_FILE:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)

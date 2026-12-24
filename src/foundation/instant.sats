@@ -30,3 +30,6 @@ typedef Tick = @{
     seconds = [s:nat | s <= TICK_SECONDS_MAX] int(s),
     nanos = [n:nat | n < TICK_NANOS] int(n)
 }
+
+(* How long a wait may last: milliseconds, 0 not at all, ~1 until something happens. *)
+typedef WaitMs = [m:int | m >= ~1] int(m)

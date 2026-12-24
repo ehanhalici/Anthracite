@@ -1,7 +1,8 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "data_font/resources/face_id.sats"
 staload "os/cstr.sats"
 
@@ -230,5 +231,5 @@ fun loaded(
         end
 
 implement native_test_faces(data, n, mcm) =
-    loaded(c_argv(1), data, n, mcm, ShapeCommonHorizontal())
-        + loaded(c_argv(2), data, n, mcm, ShapeArabicHorizontal())
+    loaded(argument_at(1), data, n, mcm, ShapeCommonHorizontal())
+        + loaded(argument_at(2), data, n, mcm, ShapeArabicHorizontal())

@@ -1,7 +1,7 @@
 (* Private capability contract: Atlas packing and texture upload orchestration. *)
 staload "mem.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"

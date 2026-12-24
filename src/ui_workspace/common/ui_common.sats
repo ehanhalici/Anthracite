@@ -3,7 +3,8 @@ staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 
 fun buffer_preserve(b: &Buf >> Buf):<> void
@@ -81,7 +82,6 @@ datatype RowPath =
 
 fun row_path(text: !Buf, meta: &Buf >> _, row: MetaRow, dst: &Buf >> Buf):<1> RowPath
 fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<> bool
-fun texture_is_valid(t: uint):<> bool
 fun scan_skip(name: !Buf):<1> bool
 
 (* How deep a row sits in the tree: the scan lists at most this many directory levels. *)

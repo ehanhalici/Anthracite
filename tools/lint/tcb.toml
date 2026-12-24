@@ -47,7 +47,7 @@ checked_by = "tools/lint/c_bindings.py, ATS011, copy_boundary_contracts, airlock
 [[assumption]]
 name = "platform_libraries"
 what = "libc, X11, GL and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
-where = ["src/os", "src/core_platform", "src/core_render"]
+where = ["src/os", "src/os_posix", "src/win_x11", "src/surf_gl_x11", "src/gfx_gl"]
 checked_by = "tests on Xephyr :5.0, conformance and golden tests"
 
 [[assumption]]
@@ -64,6 +64,6 @@ checked_by = "arena_contracts, kernel_stress_arena"
 
 [[assumption]]
 name = "c_cells_hold_their_writes"
-what = "A C storage cell of the runtime kernel (a static root cell, a thread-local cell or a word of a static table of kernel.cats) that ATS writes only through bindings of one indexed type gives back, when read through a binding of that same type, a value one of those writes stored, or its zero start (C zero-initialises static and thread-local storage, and each such type admits 0). The read binding declares that type, so a reader needs no range test: the typed write is the proof of every later read. Memory the arena hands out or reads back from a segment (segment headers, free-list and remote links) is not such a cell; it is validated where it is read."
-where = ["src/core_runtime/kernel/thread_stats.dats (k_tls_stats_slot, k_tls_is_main, k_phase_load: every word of the phase table)", "src/core_runtime/kernel/arena.dats (k_heap_owner_slot, k_tls_freed_slot, k_heap_bump, k_heap_bump_end, k_heap_segment, k_heap_next_page, k_heap_segments, k_heap_remote_frees, k_class_of, k_abandoned, k_abandoned_count, k_tls_heap, k_reserve, k_committed)", "src/core_runtime/kernel/workers.dats (k_reg_* register classes, k_wstat, k_cpu_ns_seen, k_cpu_busy, k_cpu_total, k_chunk)"]
-checked_by = "tools/lint/c_bindings.py (each binding's C width and class), the cells have no other writer in C (kernel.cats holds only their storage and one-line accessors), arena_contracts, kernel_stress_*, -DANTHRACITE_TSAN=ON suite"
+what = "A C storage cell of the runtime kernel (a static root cell, a thread-local cell or a word of a static table of kernel.cats or of os_linux/base/machine.cats) that ATS writes only through bindings of one indexed type gives back, when read through a binding of that same type, a value one of those writes stored, or its zero start (C zero-initialises static and thread-local storage, and each such type admits 0). The read binding declares that type, so a reader needs no range test: the typed write is the proof of every later read. Memory the arena hands out or reads back from a segment (segment headers, free-list and remote links) is not such a cell; it is validated where it is read."
+where = ["src/core_runtime/kernel/thread_stats.dats (k_tls_stats_slot, k_tls_is_main, k_phase_load: every word of the phase table)", "src/core_runtime/kernel/arena.dats (k_heap_owner_slot, k_tls_freed_slot, k_heap_bump, k_heap_bump_end, k_heap_segment, k_heap_next_page, k_heap_segments, k_heap_remote_frees, k_class_of, k_abandoned, k_abandoned_count, k_tls_heap, k_reserve, k_committed)", "src/core_runtime/kernel/workers.dats (k_reg_* register classes, k_wstat, k_cpu_ns_seen, k_chunk)", "src/os_linux/base/machine_c.sats (k_cpu_busy, k_cpu_total, k_tick_ns)"]
+checked_by = "tools/lint/c_bindings.py (each binding's C width and class), the cells have no other writer in C (the two files hold only their storage and one-line accessors), arena_contracts, kernel_stress_*, -DANTHRACITE_TSAN=ON suite"

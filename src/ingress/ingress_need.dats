@@ -14,9 +14,8 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
-staload "os/fs_buf.sats"
 staload "os/diag.sats"
 staload FS = "os/file_stamp.sats"
 staload "os/vault_path.sats"
@@ -27,7 +26,7 @@ staload "ingress/ingress.sats"
 #include "ingress/ingress_door.hats"
 
 (* Room of the path of a note's base, beside its virtual file. That file is named without a system
-   call (os/fs_buf.sats, vfs_name_of); only a write asks for its folder (vfs_path_of). *)
+   call (os/files.sats, vfs_name_of); only a write asks for its folder (vfs_path_of). *)
 macdef BASE_PATH_BYTES = 512
 (* A directory listing stops after this many entries; the cut is logged (dir_listing_cut).
    It is far above every reader's own limit, so no reader sees a cut listing. *)
@@ -42,21 +41,11 @@ fun head_of{k:int}(path: string, count: int(k)): FileRead =
         else
             FileRejected(IngressIoFailed())
 
-(* The stamp record of os/fs.sats (fs_file_stamp), which also says whether the file exists. *)
-typedef DiskStamp = @{
-    exists = bool,
-    seconds = lint,
-    nanoseconds = SubSecond,
-    length = lint,
-    device = ullint,
-    inode = ullint
-}
-
 fun source_stamp_of(path: string): SourceStamp = let
     val vfs = vfs_name_of(path)
-    val shadow = fs_file_stamp(buf_cstr(vfs))
+    val shadow = path_stamp(buf_cstr(vfs))
     val active = shadow.exists andalso shadow.length > 0L
-    val s = (if active then shadow else fs_file_stamp(path)): DiskStamp
+    val s = (if active then shadow else path_stamp(path)): PathStamp
     val () = buf_free(vfs)
 in
     @{
@@ -1063,7 +1052,7 @@ fun dir_of(pf: !Ingress | path: string): DirRead =
 (* The time of path as an ordering listing reports it; born is cleared when a creation time was
    asked and the file system has none (the modification time stands in for it). *)
 fun modified_of(path: string): @(lint, SubSecond) = let
-    val s = fs_file_stamp(path)
+    val s = path_stamp(path)
 in
     @(s.seconds, s.nanoseconds)
 end

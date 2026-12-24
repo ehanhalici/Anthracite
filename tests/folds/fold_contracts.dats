@@ -6,7 +6,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/work_publish.sats"
@@ -96,10 +96,10 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 2) then
+    if ine(argument_count(), 2) then
         exit(2)
     else let
-        val errors: Nat = run(c_argv(1))
+        val errors: Nat = run(argument_at(1))
         val () = println!("event=fold_contracts errors=", errors)
     in
         if igt(errors, 0) then exit(1) else ()

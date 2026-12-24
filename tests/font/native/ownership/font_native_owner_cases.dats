@@ -4,6 +4,7 @@
 staload "data_font/private/font_native_owner.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/raster/font_position.sats"
+staload "os/process.sats"
 
 fun ready(status: FontRunStatus): bool =
     case+ status of
@@ -133,9 +134,9 @@ in
 end
 
 fun reloaded(f: !Font, r: !Rend, primary: !FontNativeRun, fallback: !FontNativeRun): Nat = let
-    val invalid = font_use_file(f, c_argv(2))
+    val invalid = font_use_file(f, argument_at(2))
     val preserved = not(invalid) andalso ready(font_native_run_check(f, primary))
-    val changed = font_use_file(f, c_argv(3))
+    val changed = font_use_file(f, argument_at(3))
     val ok = preserved andalso changed andalso blocked(f, primary) andalso drawn(f, r, fallback)
 in
     test_miss(ok)
@@ -170,7 +171,7 @@ fun pair{kA:nat}(
     fallback: !FontNativeRun
 ): Nat = let
     val original = drawn(f, r, primary) andalso drawn(f, r, fallback)
-    val changed = font_use_fallback_file(f, c_argv(4))
+    val changed = font_use_fallback_file(f, argument_at(4))
     val ok =
         original
             andalso changed
@@ -255,8 +256,8 @@ fun cases_in{kA:nat}{n:nat}{c:pos}(
     items: !NativeTextItemsOf(n)
 ): Nat = let
     val f = font_open()
-    val loaded = font_use_file(f, c_argv(3))
-    and fb = font_use_fallback_file(f, c_argv(4))
+    val loaded = font_use_file(f, argument_at(3))
+    and fb = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, 16)
     val errors: Nat =
         if loaded andalso fb then

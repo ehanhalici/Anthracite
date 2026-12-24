@@ -7,7 +7,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "text/utf8/utf8_contracts.sats"
 #include "./../../support/test_scalar_text.hats"

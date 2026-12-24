@@ -6,7 +6,8 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/utf8/utf8.sats"
@@ -132,7 +133,7 @@ fun lines{n:nat} .<n>. (
     end
 
 fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int =
-    case+ text_file_read(c_argv(3)) of
+    case+ text_file_read(argument_at(3)) of
     | ~TextFileError(code) => 1
     | ~TextFile(source) => let
             val scores =
@@ -156,7 +157,7 @@ fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int =
         end
 
 fun test_brackets(map: !PropertyMap(2)): int =
-    case+ bidi_brackets_load(text_file_read(c_argv(2))) of
+    case+ bidi_brackets_load(text_file_read(argument_at(2))) of
     | ~BracketsRejected(error) => 1
     | ~BracketsLoaded(brackets) => let
             val errors = test_file(map, brackets)
@@ -166,7 +167,7 @@ fun test_brackets(map: !PropertyMap(2)): int =
         end
 
 fun run(): int =
-    case+ property_load(text_file_read(c_argv(1)), BidiProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), BidiProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(map) => let
             val errors = test_brackets(map)
@@ -176,7 +177,7 @@ fun run(): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 4) then
+    if ine(argument_count(), 4) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

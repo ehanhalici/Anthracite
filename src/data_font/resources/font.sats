@@ -1,7 +1,7 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/pixel.sats"
 staload "foundation/arith.sats"
@@ -148,7 +148,7 @@ fun font_set_px_of(f: !Font, v: FontPx):<!wrt> void
    face's metrics: screen coordinates. *)
 fun font_line_h(f: !Font):<> PxNat
 fun font_asc(f: !Font):<> PxNat
-fun font_tex(f: !Font):<> uint
+fun font_tex(f: !Font):<> Tex
 
 fun font_atlas_w(f: !Font):<> int(FONT_ATLAS_SIDE)
 fun font_atlas_h(f: !Font):<> int(FONT_ATLAS_SIDE)

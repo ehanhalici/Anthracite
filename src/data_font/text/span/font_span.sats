@@ -7,7 +7,6 @@ staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
-staload "core_render/render.sats"
 
 typedef FontSpanOptions = @{
     primary = FaceId,

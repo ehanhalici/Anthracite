@@ -1,6 +1,7 @@
 staload "foundation/pixel.sats"
 staload "mem.sats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 
 (* Every call returns the pixel width of the text, a screen coordinate (PxNat: a line wider than that is refused

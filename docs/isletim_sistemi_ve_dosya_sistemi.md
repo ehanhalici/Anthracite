@@ -1,17 +1,29 @@
-# Dosya sistemi, yapılandırma ve tanılama
+# İşletim sistemi, dosyalar, yapılandırma ve tanılama
 
-[fs.sats](../src/os/fs.sats) / [fs.cats](../src/os/fs.cats) POSIX köprüsüdür.
-[fs_buf.dats](../src/os/fs_buf.dats) `Buf` kullanan yardımcıları uygular.
-Ayrı `vfs.sats`/`vfs.dats` modülleri yoktur.
+`src/os` işletim sisteminin ortak yüzüdür: hiçbir sistem çağrısının adını anmaz, her cevap tiplidir.
 
-## Gerçek arayüz
+| Yüz | İş |
+|---|---|
+| [files.sats](../src/os/files.sats) | dosya ve dizin işlemleri, dosya zamanları, kaydedilmemiş kopyanın yolu |
+| [process.sats](../src/os/process.sats) | argümanlar, ortam, saat, bekleme, bellek ölçümü |
+| [change_watch.sats](../src/os/change_watch.sats) | bir klasör ağacındaki değişiklikler (veri: [changes.sats](../src/os/changes.sats)) |
+| [instance_lock.sats](../src/os/instance_lock.sats) | tek kopya kilidi |
+| [desktop.sats](../src/os/desktop.sats) | bağlantı açma, kurulu yazı tipini bulma |
+| [wake.sats](../src/os/wake.sats), [stop_signal.sats](../src/os/stop_signal.sats) | olay beklemesini uyandıran kaynak, kapatma isteği |
+| [machine.sats](../src/os/machine.sats) | işlemci çekirdekleri: boş olanlar, önbellek payı, yük (yalnız işçi havuzu için) |
+| [diag.sats](../src/os/diag.sats) | günlük satırı |
 
-`fs_open_read`, `fs_read`, `fs_close`, `fs_size`, `fs_exists`,
-`fs_isdir`, `fs_mkdir`, `fs_rename`, `fs_unlink`, `fs_rmdir` temel işlemlerdir.
-`fs_write_buf(path, buffer, bytes)` yol alır ve `fs_atomic_write` üzerinden yazar;
-ilk parametresi dosya tanıtıcısı değildir.
+Gerçekleme iki dizindedir: [os_posix](../src/os_posix) yalnız POSIX'te bulunan çağrıları,
+[os_linux](../src/os_linux) yalnız Linux'ta bulunanları (inotify, `renameat2`, `statx`, `/proc`) kullanır.
+Ham bağlar `*_c.sats` dosyalarındadır ve onları yalnız kendi dizinleri içe alır. Bir sistem çağrısının
+`int` cevabı bir kez, [answers.sats](../src/os/answers.sats) kapılarından geçerek tipe çevrilir.
+`base/` altındaki birimler programın geri kalanına dayanmaz ve her çalıştırılabilir dosyaya bağlanır.
 
-VFS yolu `fs_vfs_path` / `fs_vfs_buf` üzerinden üretilir. Belge tarafındaki
+`fs_write_buf(path, buffer, bytes)` yol alır ve dosyayı tek adımda değiştirir;
+ilk parametresi dosya tanıtıcısı değildir. `swap_paths(a, b)` iki dosyanın yerini değiştirir: sonrasında
+`b`, `a`'nın o andaki içeriğini tutar, yani başka bir programın yazdığı kaybolmaz.
+
+Kaydedilmemiş kopyanın yolu `vfs_path_of` / `vfs_name_of` ile üretilir. Belge tarafındaki
 `doc_save_vfs` ve `doc_save_physical` yollarıyla birlikte değerlendirilir.
 Geçici dosya, yazma/senkronizasyon ve yeniden adlandırma işlemlerinin hata
 durumları kaynakta denetlenmelidir; yalnız `rename` kullanılması her donanım ve
@@ -27,7 +39,7 @@ yapılandırma yolu geçersiz kılma anahtarıdır.
 
 ## Tanılama ve doğrulama
 
-[diag.sats](../src/os/diag.sats), `.dats` ve `.cats` günlük seviyelerini ve
+[diag.sats](../src/os/diag.sats) günlük seviyelerini, `os_posix/base` günlük satırını ve
 tanılama tamponunu taşır. Fonksiyon imzaları doğrudan bu sözleşmeden okunur;
 eski belgelerdeki iki parametreli örnekler bütün log API'sini temsil etmez.
 

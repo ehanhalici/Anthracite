@@ -72,7 +72,7 @@ RULES = {
     "ATS038": "fun/fn declaration in the pure core without an effect annotation (:<> when pure, else its effects named, :<!wrt> ...) above the frozen per-module count",
     "ATS039": "plain int (or I32) in a declared type (parameter, result, record field, constructor argument) above the frozen per-module count: index it, range it or give it a datatype",
     "ATS037": "prelude arrayptr_* storage call (make/free/encode/copy...) outside src/mem_array.hats and the Buf owner src/mem.dats (typed arrays go through mem_array_*)",
-    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source)",
+    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source; a file of the C boundary that moves takes its row along when the boundary does not grow)",
 }
 
 
@@ -1508,6 +1508,8 @@ def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
 #   3. the table equals the real count of the staged tree, entry by entry (zero rows left
 #      out): a larger number, an extra row or a missing row is refused.
 # So a table can be born only at the real count and from then on only shrinks.
+#
+# Move: the lists of C files and bindings follow a file that is split or renamed (move_refusal).
 
 # c_arith.toml is C-ARITH's table (tools/lint/c_arith.py counts generated C, so its real
 # count needs a build; it was born with its rule and from then on only shrinks here).
@@ -1602,12 +1604,14 @@ def rule_table_growth(report: Report) -> None:
             if table in head:
                 grown = table_growth(head[table], value, f"[{table}] ")
                 refusal = refreeze_refusal(path, table, value, head[table]) if grown else None
+                if refusal and path == str(CONFIG.relative_to(ROOT)) and table in MOVE_TABLES:
+                    refusal = move_refusal(table, head, new)
                 if grown and refusal is None:
                     continue
                 for g in grown:
                     report.add_at(path, 1, "ATS035", f"{g}: exception/ratchet tables only shrink")
                 if refusal:
-                    report.add_at(path, 1, "ATS035", f"[{table}] no re-freeze: {refusal}")
+                    report.add_at(path, 1, "ATS035", f"[{table}] refused: {refusal}")
                 continue
             reason = bootstrap_refusal(path, table, value, head_text)
             if reason:
@@ -1648,6 +1652,49 @@ def refreeze_refusal(path: str, table: str, value, head_value=None) -> str | Non
     if value != real:
         return f"must equal the real staged count; print it with --freeze {table}"
     return None
+
+
+# A moved C boundary: a file of these lists that is split or renamed takes its row along. The new
+# names are accepted when the only growth is names, a listed file left the tree in this commit, every
+# new name is a file HEAD does not have, and the boundary as a whole did not grow: neither its lines
+# of C, nor its loops, nor the names bound to C.
+MOVE_TABLES = ("boundary", "c_sources", "legacy_c_loops")
+C_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+# Lines that only hold a C file together: includes, conditions and an include guard's empty define.
+C_FRAME = re.compile(r"\s*#\s*(?:include|if|ifdef|ifndef|else|elif|endif|undef|error|define\s+\w+\s*$)")
+C_BINDING = re.compile(r'"(?:mac|ext)#|\$extval\s*\(')
+
+
+def c_boundary_size(toml: dict, show) -> dict:
+    """What the listed files hold (show: path -> text)."""
+    def texts(table):
+        return [show(f) or "" for f in toml[table]["files"] if "*" not in f]
+    lines = [line for text in texts("c_sources") for line in C_COMMENT.sub(" ", text).split("\n")]
+    return {"lines of C": sum(1 for line in lines if line.split("//")[0].strip() and not C_FRAME.match(line)),
+            "C loops": sum(toml["legacy_c_loops"].values()),
+            "names bound to C": sum(len(C_BINDING.findall(text)) for text in texts("boundary"))}
+
+
+def move_refusal(table: str, head: dict, new: dict) -> str | None:
+    """Why the growth of a table is not a move of listed files (None: it is one)."""
+    old, now = ({"files": t[table]} if table == "legacy_c_loops" else t[table] for t in (head, new))
+    names, gone = [], []
+    for key, rows in now.items():
+        before = old.get(key)
+        if before is None:
+            return f"{key} is a new list: a move only renames rows"
+        if isinstance(rows, dict) and table_growth(before, {f: n for f, n in rows.items() if f in before}, ""):
+            return "a frozen row grows: a move only renames rows"
+        names += [f for f in rows if f not in before]
+        gone += [f for f in before if f not in rows]
+    if not any(git_show(f":{f}") is None for f in gone):
+        return "no listed file left the tree in this commit, so nothing moved (exception lists do not grow)"
+    for name in names:
+        if git_show(f"HEAD:{name}") is not None or git_show(f":{name}") is None:
+            return f"{name} is not a new file of this commit"
+    sizes = [c_boundary_size(toml, lambda f, tree=tree: git_show(f"{tree}:{f}")) for toml, tree in ((head, "HEAD"), (new, ""))]
+    grown = [f"{what} {n} -> {sizes[1][what]}" for what, n in sizes[0].items() if sizes[1][what] > n]
+    return f"the C boundary grew ({', '.join(grown)}): a move takes nothing new along" if grown else None
 
 
 def staged_ats_changes() -> list:

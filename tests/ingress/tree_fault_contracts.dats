@@ -12,12 +12,13 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
+#include "support/test_files.hats"
 staload "os/selftest_fixture.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "foundation/pixel.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -246,11 +247,11 @@ implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
     val () =
-        if ieq(c_argc(), 4) then let
+        if ieq(argument_count(), 4) then let
             var root: Buf = buf_make(1)
             val () =
                 if selftest_fixture_open(root) then
-                    walk(pf | c_argv(1), c_argv(2), c_argv(3))
+                    walk(pf | argument_at(1), argument_at(2), argument_at(3))
                 else
                     step_failed("fixture")
         in

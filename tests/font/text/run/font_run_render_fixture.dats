@@ -13,7 +13,6 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/sfnt/sfnt.sats"
-staload "core_render/render.sats"
 staload "font/text/run/font_run_render_contracts.sats"
 
 fun render_fixture_run_failed(): GlyphRun(0) = anth_die_box()

@@ -8,7 +8,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
@@ -18,9 +18,9 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
 
 fun fonts(): int =
-    if ieq(c_argc(), 3) then
-        ligature_test_font(c_argv(1), LigatureLatin())
-            + ligature_test_font(c_argv(2), LigatureArabic())
+    if ieq(argument_count(), 3) then
+        ligature_test_font(argument_at(1), LigatureLatin())
+            + ligature_test_font(argument_at(2), LigatureArabic())
     else
         0
 

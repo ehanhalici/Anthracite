@@ -1,10 +1,11 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "./../../../support/test_compare.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 fun modifier(data: !NormalizationData): int =
-    case+ property_load(text_file_read(c_argv(2)), ModifierMarkProperty()) of
+    case+ property_load(text_file_read(argument_at(2)), ModifierMarkProperty()) of
     | ~PropertyRejected(e) => 1
     | ~PropertyLoaded(mcm) => let
             val cases = marks_test_cases(data, mcm)
@@ -18,7 +19,7 @@ fun modifier(data: !NormalizationData): int =
         end
 
 fun data(): int =
-    case+ normalization_load(text_file_read(c_argv(1))) of
+    case+ normalization_load(text_file_read(argument_at(1))) of
     | ~NormalizationRejected(e) => 1
     | ~NormalizationLoaded(n) => let
             val errors = modifier(n)
@@ -29,7 +30,7 @@ fun data(): int =
 
 fun owned(before: int): int = if ieq(before, mem_live()) then 0 else 1
 
-fun cases(): int = if ieq(c_argc(), 3) then data() else 1
+fun cases(): int = if ieq(argument_count(), 3) then data() else 1
 
 implement main0() = let
     val before = mem_live()

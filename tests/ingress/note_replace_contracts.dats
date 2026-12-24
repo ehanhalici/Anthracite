@@ -9,7 +9,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "support/test_os_airlock.sats"
@@ -34,12 +34,12 @@ implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
     val () =
-        if not(ieq(c_argc(), 4)) then
+        if not(ieq(argument_count(), 4)) then
             println!("event=note_replace status=failed reason=usage")
-        else if cstr_same(c_argv(2), "-new") then
-            replace_at(pf | c_argv(1), NoteWasAbsent(), c_argv(3))
+        else if cstr_same(argument_at(2), "-new") then
+            replace_at(pf | argument_at(1), NoteWasAbsent(), argument_at(3))
         else
-            replace_at(pf | c_argv(1), NoteWasBytes(bytes_of(c_argv(2))), c_argv(3))
+            replace_at(pf | argument_at(1), NoteWasBytes(bytes_of(argument_at(2))), argument_at(3))
     prval () = ingress_close(pf)
 in
     println!("event=note_replace buf_errors=", test_miss(ieq(before, mem_live())))

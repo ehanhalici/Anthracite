@@ -153,38 +153,38 @@ implement cache_set_row(f, slot, row) =
 
 implement cache_free_row(f, slot) = cache_set_row(f, slot, glyph_cache_row_free())
 
-implement ensure_tex(f, r) =
-    case+ f of
-    | @FONT(s) => let
-            val t0 = s.tex
-            val fresh = (t0 = ztex())
-            val t =
-                if fresh then
-                    rend_tex_r8(r, t0, s.aw, s.ah)
-                else
-                    t0
-            val () =
-                if fresh then let
-                    val () = s.tally := work_tally_count(s.tally, CountAtlasUploads())
-                in
-                    rend_tex_sub_bufn(r, t, 0, 0, s.aw, s.ah, s.atlas, s.aw, 0)
-                end else
-                    ()
-            val () = s.tex := t
-        in
-            fold@(f)
-        end
-
 (* The uploaded rectangle lies inside the 1024 x 1024 atlas: the types of its origin and size say so. *)
 fun upload_rect{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     a: !BufN(FONT_ATLAS_BYTES),
     r: !Rend,
-    tex: uint,
+    tex: Tex,
     x: int(x),
     y: int(y),
     w: int(w),
     h: int(h)
-):<1> void = rend_tex_sub_bufn(r, tex, x, y, w, h, a, 1024, y * 1024 + x)
+):<1> void = let
+    prval pf = mul_make{h - 1,1024}()
+in
+    rend_tex_sub_r8(pf | r, tex, x, y, w, h, a, 1024, y * 1024 + x)
+end
+
+(* The one out of date is freed after the new one is made: making it draws the quads that still wait. *)
+implement ensure_tex(f, r) =
+    case+ f of
+    | @FONT(s) => let
+            val () =
+                if tex_is_none(s.tex) then let
+                    val () = s.tex := rend_tex_r8(r, s.aw, s.ah)
+                    val () = rend_tex_free(r, s.old_tex)
+                    val () = s.old_tex := tex_none()
+                    val () = s.tally := work_tally_count(s.tally, CountAtlasUploads())
+                in
+                    upload_rect(s.atlas, r, s.tex, 0, 0, s.aw, s.ah)
+                end else
+                    ()
+        in
+            fold@(f)
+        end
 
 implement upload_atlas(f, r, tex, x, y, w, h) =
     case+ f of

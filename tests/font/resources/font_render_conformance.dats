@@ -4,17 +4,17 @@
 #include "common.hats"
 #include "./../../support/test_compare.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/atlas/font_glyph.sats"
 staload "foundation/pixel.sats"
 staload "data_text/unicode/unicode_scalar.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "font/resources/font_fixture.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "data_font/atlas/font_glyph_id.sats"
@@ -142,11 +142,11 @@ fun report_result(a: int, b: int, c: int, d: int): void =
 
 fun test_faces(r: !Rend): int = let
     val before = mem_live()
-    val outlines: int = test_outline(r, c_argv(1), c_argv(2))
-    val marks: int = test_marks(r, c_argv(4))
-    val isolated: int = test_isolation(r, c_argv(3), c_argv(4))
-    val native: int = id_test_faces(r, c_argv(3), c_argv(4))
-    val positioned: int = run_render_test_faces(r, c_argv(3), c_argv(4))
+    val outlines: int = test_outline(r, argument_at(1), argument_at(2))
+    val marks: int = test_marks(r, argument_at(4))
+    val isolated: int = test_isolation(r, argument_at(3), argument_at(4))
+    val native: int = id_test_faces(r, argument_at(3), argument_at(4))
+    val positioned: int = run_render_test_faces(r, argument_at(3), argument_at(4))
     val owned: int = native_font_suite(r)
     val numeric: int = numeric_guard_cases()
     val leak_errors: int = if ieq(before, mem_live()) then 0 else 1
@@ -164,23 +164,16 @@ in
     )
 end
 
-fun with_display(): int = let
-    val p = plat_open()
-in
-    if not(plat_ok(p)) then let
-        val () = plat_close(p)
-    in
-        1
-    end else let
-        val r = rend_open()
-        val () = rend_begin(r, 640, 480)
-        val errors = test_faces(r)
-        val () = rend_close(r)
-        val () = plat_close(p)
-    in
-        errors
-    end
-end
+fun with_display(): int =
+    case+ test_window_open() of
+    | ~TestWindowNone() => 1
+    | ~TestWindowOpen(p, r) => let
+            val () = rend_begin(r, 640, 480)
+            val errors = test_faces(r)
+            val () = test_window_close(p, r)
+        in
+            errors
+        end
 
 extern fun native_source_edit_cpu(
     generated: string,
@@ -188,14 +181,14 @@ extern fun native_source_edit_cpu(
 ): int = "ext#native_source_edit_cpu"
 
 implement main0() =
-    if ieq(c_argc(), 3) then (
-        if igt(native_source_edit_cpu(c_argv(1), c_argv(2)), 0) then
+    if ieq(argument_count(), 3) then (
+        if igt(native_source_edit_cpu(argument_at(1), argument_at(2)), 0) then
             exit(1)
         else
             ()
-    ) else if ine(c_argc(), 5) andalso ine(c_argc(), 7) then
+    ) else if ine(argument_count(), 5) andalso ine(argument_count(), 7) then
         exit(2)
-    else if igt(fixture_write(c_argv(1), c_argv(2)), 0) then
+    else if igt(fixture_write(argument_at(1), argument_at(2)), 0) then
         exit(1)
     else if igt(with_display(), 0) then
         exit(1)

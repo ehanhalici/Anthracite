@@ -9,12 +9,12 @@ Uygulanmış davranış, tasarım hedefi ve ölçüm sonucu birbirinin yerine ku
 | Belge / ayrıştırma | [AST](ast_sozdizim_agaci.md) | [data_ast](../src/data_ast) |
 | Katlama | [Katlama modeli](katlama_ozelligi.md) | [folding](../src/data_ast/folding) |
 | Çalışma alanı | [UI](ui_kullanici_arayuzu.md) | [ui_workspace](../src/ui_workspace) |
-| GPU çizimi | [Render](cizim_motoru.md) | [core_render](../src/core_render) |
+| Çizim | [Çizim motoru](cizim_motoru.md) | [gfx](../src/gfx), [gfx_gpu](../src/gfx_gpu), [gfx_gl](../src/gfx_gl) |
 | Unicode | [Metin](metin_ve_unicode_motoru.md) | [data_text](../src/data_text) |
 | Font / shaping | [Glif motoru](yazi_tipi_glif_motoru.md) | [data_font](../src/data_font) |
 | Native entegrasyon | [Metin hattı](native-text-engine.md) | [native](../src/data_font/native) |
 | Görseller | [Görsel motoru](gorsel_isleme_motoru.md) | [data_image](../src/data_image) |
-| Platform / olaylar | [Platform](platform_ve_olay_dongusu.md) | [core_runtime](../src/core_runtime) |
+| Pencere / olaylar | [Pencere](platform_ve_olay_dongusu.md) | [win](../src/win), [win_x11](../src/win_x11), [core_runtime](../src/core_runtime) |
 | Bellek / FFI | [Güvenlik sınırları](bellek_ve_guvenlik_mimarisi.md) | [mem.sats](../src/mem.sats) |
 | Dosya / ayarlar | [OS ve dosya sistemi](isletim_sistemi_ve_dosya_sistemi.md) | [os](../src/os) |
 | Arama | [İndeksleme](arama_ve_indeksleme.md) | [search](../src/search) |

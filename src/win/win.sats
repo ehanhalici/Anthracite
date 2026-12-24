@@ -1,0 +1,59 @@
+(* The window: the one face of the program toward the window system. A Plat is the open window with its
+   connection; its state is that of the window backend the program is built with (cmake/Backend.cmake),
+   so no call asks which window system there is, and none shows here. Only the backend's own directory
+   looks inside a Plat (tools/lint/ats_modules.py).
+
+   win_x11  Xlib *)
+staload "flag.sats"
+staload "foundation/instant.sats"
+staload "foundation/pixel.sats"
+staload "os/wake.sats"
+staload STATE = "win_x11/win_state.sats"
+
+vtypedef Plat = $STATE.WinState
+
+(* Why there is no window; the backend has logged the particulars. *)
+datatype PlatFault =
+    (* no connection to the window system *)
+    | PlatNoDisplay
+    (* the window system offers nothing the drawing backend can show in *)
+    | PlatNoSurface
+
+datavtype PlatOpening =
+    | PlatReady of Plat
+    | PlatRefused of PlatFault
+
+(* The window, open and ready to be drawn in (gfx/present.sats). *)
+fun plat_open():<1> PlatOpening
+fun plat_close(p: Plat):<1> void
+(* The window size: positive and at most PX_MAX (a resize enters only through
+   ingress_next_event, whose resize gate rejects a size outside 1..PX_MAX). The window opens at
+   the default size. *)
+#define PLAT_DEFAULT_W 1100
+#define PLAT_DEFAULT_H 720
+fun platform_dimensions(p: !Plat):<> @(PxPos, PxPos)
+fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<!wrt> void
+fun plat_running(p: !Plat):<!ref> Toggle
+fun plat_stop(p: !Plat):<!wrt> void
+
+(* From now on a wait (ingress_wait, src/ingress/ingress.sats) also ends when wake has something to
+   tell (the file change notifications); wake_none changes nothing. *)
+fun plat_also_wake(p: !Plat, wake: Wake):<1> void
+(* The raw event reads and the wait for events are in win/win_events.sats, a raw face: only
+   src/ingress decodes events and waits for them, under the Ingress capability
+   (tools/lint/ats_modules.py M005). *)
+(* The input method, when the window system has one, is there from now on. *)
+fun plat_ensure_im(p: !Plat):<!wrt> void
+
+(* Which selection: the clipboard (copy and paste) or the last selected text, where the window system
+   keeps one. *)
+datatype Selection =
+    | SelClipboard of ()
+    | SelPrimary of ()
+
+(* This window offers sel from now on: whoever pastes it asks here (EvSelRequest). *)
+fun plat_own(p: !Plat, sel: Selection):<!wrt> void
+(* Asks for sel: its bytes come as an event (EvPaste). *)
+fun plat_paste(p: !Plat, sel: Selection):<!wrt> void
+(* The window system reports this window as the owner of sel (after plat_own). *)
+fun plat_owns(p: !Plat, sel: Selection):<!ref> bool

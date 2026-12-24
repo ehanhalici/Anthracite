@@ -3,7 +3,7 @@
 staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_text/source/text_source.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 
 #include "font/native/shape/native_shape_sound.hats"

@@ -1,18 +1,27 @@
-# X11 platformu ve olay döngüsü
+# Pencere ve olay döngüsü
 
-[platform.sats](../src/core_platform/platform.sats) `Plat` sahibini sunar;
-[x11.sats](../src/core_platform/x11.sats) / [x11.cats](../src/core_platform/x11.cats)
-Xlib/GLX köprüsüdür. Gerçek olay temsili C `anth_event` kaydı ve ATS `Ev`
-varyantlarıdır; bütün yükleri taşıyan ayrı bir `Event` sum-type uygulaması yoktur.
+[win.sats](../src/win/win.sats) pencerenin ortak yüzüdür: `Plat` sahibini, açmayı, boyutu, panoyu ve
+kapatmayı bildirir, hiçbir kütüphanenin adını anmaz. Girdinin tipleri (tuş, işaretçi, düzenleyici
+tuşlar) [input.sats](../src/win/input.sats) içindedir. Arka uç derlemede seçilir
+(`ANTHRACITE_WINDOW`, [Backend.cmake](../cmake/Backend.cmake)):
+
+| Dizin | İş |
+|---|---|
+| [win_x11](../src/win_x11) | X11 bağlantısı, pencere, olaylar, giriş yöntemi, pano |
+| [surf_gl_x11](../src/surf_gl_x11) | GLX: görselin seçimi, bağlam, karenin pencereye verilmesi ([present.sats](../src/gfx/present.sats)) |
+
+`Plat`'ın tanımı arka ucun `win_state.sats` dosyasındadır. Program onu yalnız ortak yüzden görür;
+M009 arka uç dosyalarının dışarıdan içe alınmasını reddeder.
 
 ## Yaşam döngüsü
 
-`plat_open`, `plat_ok`, `platform_dimensions`, `plat_swap`, `plat_stop`, `plat_close` temel
-arayüzlerdir. Ham olay okuması ve bekleme (`plat_next`, `plat_reply`, `plat_read`, `plat_pending`,
-`plat_wait`) `core_platform/x11_events.sats` ham yüzündedir; kabuk `ingress_pending` ve `ingress_wait` ile bekler,
+`plat_open` ya `PlatReady` ya da nedeniyle `PlatRefused` döner; `rend_open` da öyledir
+(`RendReady`, `RendRefused`). Kare `rend_present` ile verilir. Ham olay okuması ve bekleme
+(`plat_next`, `plat_reply`, `plat_read`, `plat_pending`, `plat_wait`) ham yüzdedir
+([win_events.sats](../src/win/win_events.sats)); kabuk `ingress_pending` ve `ingress_wait` ile bekler,
 olayları yalnız `ingress_next_event` okur ve tipli `Event`'e çevirir.
-GLX bağlamı açıldıktan sonra `Rend` hazırlanır. Kapanışta render ve platform
-kaynakları sırayla bırakılır. Ekran açılamaması yapılandırılmış hata üretir ve
+Çizici pencere açıldıktan sonra hazırlanır. Kapanışta çizici ve pencere
+sırayla bırakılır. Ekran açılamaması yapılandırılmış hata üretir ve
 platform kaynağı bırakıldıktan sonra `exit(1)` ile sonuçlanır (BUG-001 çözüldü).
 
 [event_loop](../src/core_runtime/event_loop.dats) olayları bekler/yönlendirir;

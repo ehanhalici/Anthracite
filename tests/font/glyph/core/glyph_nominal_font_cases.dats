@@ -6,7 +6,8 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -20,8 +21,8 @@ staload "data_text/unicode/unicode_property.sats"
 staload "font/opentype/shape/ot_shape_contracts.sats"
 
 fun note(face: !SfntFace, db: !UnicodeDb): Nat =
-    if ieq(c_argc(), 6) then
-        nominal_test_file(face, db, c_argv(5))
+    if ieq(argument_count(), 6) then
+        nominal_test_file(face, db, argument_at(5))
     else
         0
 

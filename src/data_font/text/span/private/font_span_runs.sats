@@ -4,7 +4,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/text/span/font_span_types.sats"
-staload "core_render/render.sats"
 
 fun font_span_runs_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> FontSpanRunsOf(n)
 fun font_span_runs_put{n,i:nat | i < n}(

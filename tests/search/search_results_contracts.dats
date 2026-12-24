@@ -8,7 +8,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/application/search_effects.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
@@ -105,7 +105,7 @@ fun main_with(pf: !Ingress | ): void = let
     val before = mem_live()
     val query = bytes("iğne")
     val errors =
-        case+ app_literal_pattern(pf | query, c_argv(1)) of
+        case+ app_literal_pattern(pf | query, argument_at(1)) of
         | ~None_vt() => 1
         | ~Some_vt(pattern) => result_case(pf | pattern)
     val () = buf_free(query)

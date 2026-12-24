@@ -1,17 +1,19 @@
 #include "font/native/text/native_pipeline_test.hats"
 #include "./../../../support/test_compare.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
+#include "support/test_files.hats"
 staload "os/cstr.sats"
 #include "support/test_asset_files.hats"
 
 fun note(assets: !NativeTextAssets, latin: !SfntFace, arabic: !SfntFace): int =
-    if ieq(c_argc(), 6) then
-        pipeline_note_cases(assets, latin, arabic, c_argv(5))
+    if ieq(argument_count(), 6) then
+        pipeline_note_cases(assets, latin, arabic, argument_at(5))
     else
         0
 
 fun faces(assets: !NativeTextAssets, latin: !SfntFace): int =
-    case+ sfnt_open_read(text_file_read(c_argv(4))) of
+    case+ sfnt_open_read(text_file_read(argument_at(4))) of
     | ~RejectedSfnt(e) => 1
     | ~LoadedSfnt(arabic) => let
             val errors = pipeline_shape_cases(assets, latin, arabic)
@@ -22,7 +24,7 @@ fun faces(assets: !NativeTextAssets, latin: !SfntFace): int =
         end
 
 fun loaded(assets: !NativeTextAssets): int =
-    case+ sfnt_open_read(text_file_read(c_argv(3))) of
+    case+ sfnt_open_read(text_file_read(argument_at(3))) of
     | ~RejectedSfnt(e) => 1
     | ~LoadedSfnt(latin) => let
             val errors = faces(assets, latin)
@@ -32,10 +34,10 @@ fun loaded(assets: !NativeTextAssets): int =
         end
 
 fun cases(): int =
-    if ine(c_argc(), 5) andalso ine(c_argc(), 6) then
+    if ine(argument_count(), 5) andalso ine(argument_count(), 6) then
         1
     else
-        case+ native_text_assets_open(@{generated = c_argv(1), source = c_argv(2)}) of
+        case+ native_text_assets_open(@{generated = argument_at(1), source = argument_at(2)}) of
         | ~NativeAssetsRejected(e) => 1
         | ~NativeAssetsAccepted(assets) => let
                 val ranges = pipeline_range_cases(assets)

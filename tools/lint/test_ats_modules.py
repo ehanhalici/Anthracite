@@ -21,28 +21,28 @@ def run(tree):
 
 CASES = [
     ("raw face outside ingress is closed", {
-        "src/os/fs.sats": "fun fs_size(p: string): int\n",
-        "src/data/d.dats": 'staload "os/fs.sats"\n'}, 1, "M005"),
+        "src/os/files.sats": "fun file_size(p: string): int\n",
+        "src/data/d.dats": 'staload "os/files.sats"\n'}, 1, "M005"),
     ("raw face inside ingress is open", {
-        "src/os/fs.sats": "fun fs_size(p: string): int\n",
-        "src/ingress/i.dats": 'staload "os/fs.sats"\n'}, 0, ""),
+        "src/os/files.sats": "fun file_size(p: string): int\n",
+        "src/ingress/i.dats": 'staload "os/files.sats"\n'}, 0, ""),
     ("raw face importer listed in ingress.toml is tolerated", {
-        "src/os/fs.sats": "fun fs_size(p: string): int\n",
-        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/fs.sats"]\n',
-        "src/data/d.dats": 'staload "os/fs.sats"\n'}, 0, ""),
+        "src/os/files.sats": "fun file_size(p: string): int\n",
+        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/files.sats"]\n',
+        "src/data/d.dats": 'staload "os/files.sats"\n'}, 0, ""),
     ("stale ingress.toml row must be lowered", {
-        "src/os/fs.sats": "fun fs_size(p: string): int\n",
-        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/fs.sats"]\n',
+        "src/os/files.sats": "fun file_size(p: string): int\n",
+        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/files.sats"]\n',
         "src/data/d.dats": "\n"}, 1, "M005"),
-    ("raw X11 event reads outside ingress are closed", {
-        "src/core_platform/x11_events.sats": "fun plat_next(p: !Plat, ev: &event? >> event): void\n",
-        "src/core_runtime/loop.dats": 'staload "core_platform/x11_events.sats"\n'}, 1, "M005"),
-    ("raw X11 event reads inside ingress are open", {
-        "src/core_platform/x11_events.sats": "fun plat_next(p: !Plat, ev: &event? >> event): void\n",
-        "src/ingress/ingress_event.dats": 'staload "core_platform/x11_events.sats"\n'}, 0, ""),
+    ("raw event reads outside ingress are closed", {
+        "src/win/win_events.sats": "fun plat_next(p: !Plat): RawEvent\n",
+        "src/core_runtime/loop.dats": 'staload "win/win_events.sats"\n'}, 1, "M005"),
+    ("raw event reads inside ingress are open", {
+        "src/win/win_events.sats": "fun plat_next(p: !Plat): RawEvent\n",
+        "src/ingress/ingress_event.dats": 'staload "win/win_events.sats"\n'}, 0, ""),
     ("the platform face without the raw event reads is open", {
-        "src/core_platform/platform.sats": "fun plat_swap(p: !Plat): void\n",
-        "src/core_runtime/loop.dats": 'staload "core_platform/platform.sats"\n'}, 0, ""),
+        "src/win/win.sats": "fun plat_stop(p: !Plat): void\n",
+        "src/core_runtime/loop.dats": 'staload "win/win.sats"\n'}, 0, ""),
     ("ingress capability outside the shell is closed", {
         "src/ingress/ingress.sats": "absview Ingress\n",
         "src/data/d.dats": 'staload "ingress/ingress.sats"\n'}, 1, "M006"),
@@ -94,10 +94,28 @@ CASES = [
         "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "M007"),
     ("effect face in the shell and the owners is open", {
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
-        "src/core_render/gl.sats": "fun glFlush(): void\n",
+        "src/gfx_gl/gl.sats": "fun glFlush(): void\n",
         "src/core_runtime/kernel/k.dats": 'staload "os/diag.sats"\n',
-        "src/core_render/r.dats": 'staload "core_render/gl.sats"\n',
+        "src/gfx_gl/r.dats": 'staload "gfx_gl/gl.sats"\n',
         "src/ingress/i.dats": 'staload "os/diag.sats"\n'}, 0, ""),
+    ("a backend implements the face it answers", {
+        "src/gfx/gfx.sats": 'fun rend_open(): int\n',
+        "src/gfx_gpu/render.dats": "implement rend_open() = 1\n"}, 0, ""),
+    ("a backend does not implement another module's face", {
+        "src/data/d.sats": "fun f(): int\n",
+        "src/gfx_gpu/render.dats": "implement f() = 1\n"}, 1, "M002"),
+    ("a backend of the operating system has no ingress capability", {
+        "src/ingress/ingress.sats": "absview Ingress\n",
+        "src/os_linux/f.dats": 'staload "ingress/ingress.sats"\n'}, 1, "M006"),
+    ("a backend's files are closed to the program", {
+        "src/gfx_gpu/gfx_state.sats": "\n",
+        "src/ui/u.dats": 'staload "gfx_gpu/gfx_state.sats"\n'}, 1, "M009"),
+    ("a backend's files are closed to another backend", {
+        "src/gfx_gl/gl.sats": "\n",
+        "src/gfx_gpu/render.dats": 'staload "gfx_gl/gl.sats"\n'}, 1, "M009"),
+    ("the shared face takes a backend's state through its door", {
+        "src/gfx_gpu/gfx_state.sats": "\n",
+        "src/gfx/gfx.sats": 'staload "gfx_gpu/gfx_state.sats"\n'}, 0, ""),
     ("frozen effect importers pass at the frozen count", {
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
         "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n'

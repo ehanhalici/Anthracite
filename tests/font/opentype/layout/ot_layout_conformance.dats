@@ -6,7 +6,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -26,7 +26,8 @@ fun fonts(mode: TestMode): int =
     case+ mode of
     | SyntheticContracts() => 0
     | FontContracts() =>
-        layout_test_font(c_argv(1), LayoutLatin()) + layout_test_font(c_argv(2), LayoutArabic())
+        layout_test_font(argument_at(1), LayoutLatin())
+            + layout_test_font(argument_at(2), LayoutArabic())
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -69,9 +70,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(SyntheticContracts())
-        else if ieq(c_argc(), 3) then
+        else if ieq(argument_count(), 3) then
             run(FontContracts())
         else
             2

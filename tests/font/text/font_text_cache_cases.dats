@@ -6,7 +6,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 #include "./../../support/test_fill.hats"
 
 fun exhausted(): int = anth_die_int()

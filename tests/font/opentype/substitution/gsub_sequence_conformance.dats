@@ -8,7 +8,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
@@ -22,8 +22,8 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 
 fun font_errors(): int =
-    if ieq(c_argc(), 2) then
-        sequence_test_fonts(c_argv(1))
+    if ieq(argument_count(), 2) then
+        sequence_test_fonts(argument_at(1))
     else
         0
 

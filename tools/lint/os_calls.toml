@@ -1,0 +1,148 @@
+# What the program asks of the system (tools/lint/os_calls.py). A new row is a new dependency: say which
+# standard has the name. Prefer ISO C, then POSIX.1-2008; a name of one system goes to [system] with the
+# only directories that may use it and what stands in for it elsewhere.
+
+# ISO C99 / C11: every system has these.
+[iso_c]
+abort = "7.20.4.1"
+atexit = "7.20.4.2"
+exit = "7.20.4.3"
+fclose = "7.19.5.1"
+fflush = "7.19.5.2"
+fgets = "7.19.7.2"
+floor = "7.12.9.2"
+fopen = "7.19.5.3"
+fprintf = "7.19.6.1"
+fputc = "7.19.7.3"
+fputs = "7.19.7.4"
+free = "7.20.3.2"
+fwrite = "7.19.8.2"
+getenv = "7.20.4.5"
+longjmp = "7.13.2.1"
+malloc = "7.20.3.3"
+memcpy = "7.21.2.1"
+memmove = "7.21.2.2"
+memset = "7.21.6.1"
+realloc = "7.20.3.4"
+rename = "7.19.4.2 (replacing an existing file in one step is POSIX's promise)"
+snprintf = "7.19.6.5"
+sscanf = "7.19.6.7"
+stderr = "7.19.1"
+stdout = "7.19.1"
+strchr = "7.21.5.2"
+strcmp = "7.21.4.2"
+strlen = "7.21.6.3"
+strncmp = "7.21.4.4"
+strncpy = "7.21.2.4"
+strrchr = "7.21.5.5"
+strtol = "7.20.1.4"
+
+# POSIX.1-2008 (XSH), the XSI option included.
+[posix]
+_exit = "XSH"
+access = "XSH"
+clock_gettime = "XSH, Monotonic Clock"
+close = "XSH"
+closedir = "XSH"
+dirfd = "XSH"
+dup2 = "XSH"
+execlp = "XSH"
+fdopendir = "XSH"
+fileno = "XSH"
+fork = "XSH"
+fsync = "XSH, File Synchronization"
+ftruncate = "XSH"
+getcwd = "XSH"
+getpid = "XSH"
+isatty = "XSH"
+lstat = "XSH"
+mkdir = "XSH"
+mkdtemp = "XSH"
+mmap = "XSH"
+mprotect = "XSH"
+munmap = "XSH"
+open = "XSH"
+openat = "XSH"
+opendir = "XSH"
+pclose = "XSH"
+poll = "XSH"
+popen = "XSH"
+pread = "XSH"
+pthread_attr_destroy = "XSH, Threads"
+pthread_attr_init = "XSH, Threads"
+pthread_attr_setdetachstate = "XSH, Threads"
+pthread_cond_signal = "XSH, Threads"
+pthread_cond_wait = "XSH, Threads"
+pthread_create = "XSH, Threads"
+pthread_getcpuclockid = "XSH, Thread CPU-Time Clocks"
+pthread_key_create = "XSH, Threads"
+pthread_mutex_lock = "XSH, Threads"
+pthread_mutex_unlock = "XSH, Threads"
+pthread_self = "XSH, Threads"
+pthread_setspecific = "XSH, Threads"
+pwrite = "XSH"
+read = "XSH"
+readdir = "XSH"
+readlink = "XSH"
+rmdir = "XSH"
+sched_yield = "XSH, Process Scheduling"
+setenv = "XSH"
+sigaction = "XSH"
+sigemptyset = "XSH"
+stat = "XSH"
+sysconf = "XSH"
+unlink = "XSH"
+unlinkat = "XSH"
+waitpid = "XSH"
+write = "XSH"
+
+# What one system has. `where`: the only directories (or files) that may use it. `leaves`: the standard
+# call that takes its place, for a name that is to go.
+[system]
+inotify_init1 = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
+inotify_add_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
+inotify_rm_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
+renameat2 = { where = ["src/os_linux"], elsewhere = "ReplaceFileW, MoveFileExW" }
+getxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
+setxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
+# statx (os_linux) and perf_event_open (the kernel's counters): no wrapper in every libc
+syscall = { where = ["src/os_linux", "src/core_runtime/kernel"], elsewhere = "GetFileInformationByHandle; no counters" }
+madvise = { where = ["src/core_runtime/kernel"], elsewhere = "VirtualAlloc, without the hints" }
+sched_getaffinity = { where = ["src/os_linux"], elsewhere = "GetProcessAffinityMask" }
+sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
+pthread_setaffinity_np = { where = ["src/os_linux"], elsewhere = "SetThreadAffinityMask" }
+ioctl = { where = ["src/core_runtime/kernel"], elsewhere = "no counters" }
+usleep = { where = ["src/os_posix", "src/core_runtime/kernel"], leaves = "nanosleep" }
+flock = { where = ["src/os_posix"], leaves = "fcntl(F_SETLK)" }
+epoll_create1 = { where = ["src/win_x11"], leaves = "poll" }
+epoll_ctl = { where = ["src/win_x11"], leaves = "poll" }
+
+# Libraries, by the shape of their names.
+[library.x11]
+names = "X[A-Z]\\w*|Xutf8\\w+"
+where = ["src/win_x11", "src/surf_gl_x11"]
+[library.glx]
+names = "glX[A-Z]\\w*"
+where = ["src/surf_gl_x11"]
+[library.gl]
+names = "gl(?!X[A-Z])[A-Z]\\w*"
+where = ["src/gfx_gl"]
+
+# What the compiler and the C library's start add; no source calls them.
+[toolchain]
+__cxa_atexit = "the C library's start"
+__cxa_finalize = "the C library's start"
+__errno_location = "errno"
+__gmon_start__ = "the C library's start"
+__libc_start_main = "the C library's start"
+__stack_chk_fail = "the compiler's stack check"
+__tls_get_addr = "thread-local storage"
+_ITM_deregisterTMCloneTable = "the C library's start"
+_ITM_registerTMCloneTable = "the C library's start"
+bcmp = "memcmp, where only equality is asked"
+
+# Feature macros and the files that define them. The aim is one -D_XOPEN_SOURCE=700.
+[features]
+_GNU_SOURCE = ["src/core_runtime/perf_sampler.c", "cmake/ATSGenerated.cmake"]
+_DEFAULT_SOURCE = ["CMakeLists.txt"]
+_POSIX_C_SOURCE = ["CMakeLists.txt"]

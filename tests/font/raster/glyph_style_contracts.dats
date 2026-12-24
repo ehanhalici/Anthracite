@@ -18,8 +18,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/private/font_storage.sats"
@@ -244,21 +244,14 @@ in
     errors
 end
 
-implement main0() = let
-    val p = plat_open()
-in
-    if not(plat_ok(p)) then let
-        val () = plat_close(p)
-    in
-        exit(1)
-    end else let
-        val r = rend_open()
-        val () = rend_begin(r, 640, 480)
-        val errors = styles(r)
-        val () = println!("event=glyph_style_contracts errors=", errors)
-        val () = rend_close(r)
-        val () = plat_close(p)
-    in
-        if errors > 0 then exit(1) else ()
-    end
-end
+implement main0() =
+    case+ test_window_open() of
+    | ~TestWindowNone() => exit(1)
+    | ~TestWindowOpen(p, r) => let
+            val () = rend_begin(r, 640, 480)
+            val errors = styles(r)
+            val () = println!("event=glyph_style_contracts errors=", errors)
+            val () = test_window_close(p, r)
+        in
+            if errors > 0 then exit(1) else ()
+        end

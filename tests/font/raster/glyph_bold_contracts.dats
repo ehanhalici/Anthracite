@@ -22,10 +22,10 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/atlas/font_glyph_id.sats"
@@ -353,41 +353,34 @@ fun faces{n,i:nat | i <= n} .<n-i>. (
     if i >= n then
         acc
     else
-        faces(r, n, i + 1, pictures, acc + face(r, c_argv(i), pictures))
+        faces(r, n, i + 1, pictures, acc + face(r, argument_at(i), pictures))
 
-fun with_display(first: int, pictures: bool): int = let
-    val p = plat_open()
-in
-    if not(plat_ok(p)) then let
-        val () = plat_close(p)
-    in
-        1
-    end else let
-        val r = rend_open()
-        val () = rend_begin(r, 640, 480)
-        val n = airlock_int(c_argc())
-        val i = airlock_int(first)
-        val errors: int =
-            if i < 0 then
-                1
-            else if i >= n then
-                1
-            else
-                faces(r, n, i, pictures, strength())
-        val () = print_string("event=glyph_bold_contracts errors=")
-        val () = print_int(errors)
-        val () = print_newline()
-        val () = rend_close(r)
-        val () = plat_close(p)
-    in
-        errors
-    end
-end
+fun with_display(first: int, pictures: bool): int =
+    case+ test_window_open() of
+    | ~TestWindowNone() => 1
+    | ~TestWindowOpen(p, r) => let
+            val () = rend_begin(r, 640, 480)
+            val n = airlock_int(argument_count())
+            val i = airlock_int(first)
+            val errors: int =
+                if i < 0 then
+                    1
+                else if i >= n then
+                    1
+                else
+                    faces(r, n, i, pictures, strength())
+            val () = print_string("event=glyph_bold_contracts errors=")
+            val () = print_int(errors)
+            val () = print_newline()
+            val () = test_window_close(p, r)
+        in
+            errors
+        end
 
 implement main0() =
-    if ilt(c_argc(), 2) then
+    if ilt(argument_count(), 2) then
         exit(2)
-    else if ieq(c_strcmp(c_argv(1), "show"), 0) then (
+    else if ieq(c_strcmp(argument_at(1), "show"), 0) then (
         if igt(with_display(2, true), 0) then
             exit(1)
         else

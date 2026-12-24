@@ -8,7 +8,6 @@ staload "mem.sats"
 #include "./../../support/test_bytes.hats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "text/utf8/utf8_contracts.sats"
 

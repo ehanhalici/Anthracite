@@ -535,11 +535,14 @@ implement font_has_style_face(f, face) =
 implement drop_tex(f) =
     case+ f of
     | @FONT(s) => let
-            val t = s.tex
-            val () = s.tex := ztex()
-            val () = fold@(f)
+            val () =
+                if tex_is_none(s.tex) then
+                    ()
+                else
+                    s.old_tex := s.tex
+            val () = s.tex := tex_none()
         in
-            rend_tex_free(t)
+            fold@(f)
         end
 
 (* The glyph of a scalar is read from the installed face's character map, filled from its cmap

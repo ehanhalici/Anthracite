@@ -9,7 +9,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "core_runtime/work_publish.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
@@ -176,8 +176,8 @@ implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
     val () =
-        if ieq(c_argc(), 4) then
-            read_as(pf | c_argv(1), c_argv(2), c_argv(3))
+        if ieq(argument_count(), 4) then
+            read_as(pf | argument_at(1), argument_at(2), argument_at(3))
         else
             println!("event=dir_fault status=failed reason=usage")
     prval () = ingress_close(pf)

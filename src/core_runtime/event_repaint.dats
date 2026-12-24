@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "core_runtime/event_repaint.sats"
 
 implement event_repaint(k) =

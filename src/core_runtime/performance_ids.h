@@ -28,7 +28,7 @@
 /* The heap allocations made by the shaping calls (font_span_make / font_span_from_analysis);
    counted only in a build with ANTHRACITE_PHASE_PROBE, 0 elsewhere. */
 #define PERF_SHAPE_HEAP_ALLOCS 24
-/* File system calls, counted in os/fs_buf.dats: read() calls on files (read_bytes is their sum),
+/* File system calls, counted by the os backends: read() calls on files (read_bytes is their sum),
    atomic writes and file copies (each ends with one fsync), the bytes of the atomic writes, and
    metadata calls (stat, access, getxattr, opendir; not each readdir). */
 #define PERF_FILE_READS 25

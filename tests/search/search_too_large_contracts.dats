@@ -6,7 +6,7 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/application/search_effects.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -173,7 +173,7 @@ fn by_workers(
 ): int = let
     var files = ix_files_make()
     val paths = bytes(name)
-    val map = bytes(c_argv(1))
+    val map = bytes(argument_at(1))
     val length = buf_len(paths)
     (* why: the id of the only record *)
     val _ = ix_file_add(files, 0, length, SizeKnown(1))
@@ -212,7 +212,7 @@ end
 fun main_with(pf: !Ingress | ): void = let
     val query = bytes("aa")
     val errors = (
-        case+ app_literal_pattern(pf | query, c_argv(1)) of
+        case+ app_literal_pattern(pf | query, argument_at(1)) of
         | ~None_vt() => 1
         | ~Some_vt(pattern) => cases(pf | pattern, query)
     ): int

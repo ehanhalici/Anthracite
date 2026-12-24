@@ -8,7 +8,7 @@
 #include "./../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "support/test_os_airlock.sats"
@@ -25,8 +25,8 @@ implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
     val () =
-        if ieq(c_argc(), 3) then
-            copy_at(pf | c_argv(1), c_argv(2))
+        if ieq(argument_count(), 3) then
+            copy_at(pf | argument_at(1), argument_at(2))
         else
             println!("event=copy_tree status=failed reason=usage")
     prval () = ingress_close(pf)

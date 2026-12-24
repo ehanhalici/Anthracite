@@ -13,7 +13,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "foundation/pixel.sats"
@@ -99,7 +99,10 @@ datavtype Font_ =
         row_h = [n:nat | n <= 254] int(n),
         aw = int(FONT_ATLAS_SIDE),
         ah = int(FONT_ATLAS_SIDE),
-        tex = uint,
+        (* the atlas as a texture, none until a glyph is drawn; and one out of date, which the next
+           ensure_tex frees *)
+        tex = Tex,
+        old_tex = Tex,
         has_ttf = Toggle,
         line_h = PxNat,
         asc_px = PxNat,

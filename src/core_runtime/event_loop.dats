@@ -9,9 +9,11 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "flag.sats"
-staload "core_platform/platform.sats"
-staload "core_platform/input.sats"
-staload "core_render/render.sats"
+staload "win/win.sats"
+staload "win/input.sats"
+staload "foundation/instant.sats"
+staload "gfx/gfx.sats"
+staload "gfx/present.sats"
 staload "data_font/resources/font.sats"
 staload "core_runtime/work_publish.sats"
 staload "ui_workspace/application/ui.sats"
@@ -147,7 +149,7 @@ fn frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: To
     val () = app_draw(pf | a, f, r, w, h)
     val () = rend_flush(r)
     val ps0 = performance_mark()
-    val () = plat_swap(p)
+    val () = rend_present(r, p)
     val () = performance_mark_end(PERF_PHASE_PLAT_SWAP, ps0)
     val () = performance_mark_end(PERF_PHASE_FRAME_TOTAL, pf0)
     val () = font_work_publish(f)
@@ -246,7 +248,7 @@ in
     if is_off(plat_running(p)) then
         ()
     else let
-        val () = plat_also_wake(p, app_watch_fd(a))
+        val () = plat_also_wake(p, app_watch_wake(a))
         val () = first_frame(pf | p, a, f, r, trace)
     in
         frame_loop(pf | p, a, f, r, trace)

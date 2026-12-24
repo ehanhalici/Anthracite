@@ -1,10 +1,11 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "support/test_errors.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 fun modifier(data: !NativeShapeData, n: !NormalizationData): Nat =
-    case+ property_load(text_file_read(c_argv(8)), ModifierMarkProperty()) of
+    case+ property_load(text_file_read(argument_at(8)), ModifierMarkProperty()) of
     | ~PropertyRejected(e) => 1
     | ~PropertyLoaded(mcm) => let
             val errors: Nat = native_test_faces(data, n, mcm)
@@ -14,7 +15,7 @@ fun modifier(data: !NativeShapeData, n: !NormalizationData): Nat =
         end
 
 fun normalized(data: !NativeShapeData): Nat =
-    case+ normalization_load(text_file_read(c_argv(5))) of
+    case+ normalization_load(text_file_read(argument_at(5))) of
     | ~NormalizationRejected(e) => 1
     | ~NormalizationLoaded(n) => let
             val errors: Nat = modifier(data, n)

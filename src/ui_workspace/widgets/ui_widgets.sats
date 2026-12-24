@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
+staload "gfx/draw_types.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"

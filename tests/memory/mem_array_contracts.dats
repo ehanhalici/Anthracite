@@ -4,7 +4,7 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 #include "mem_array.hats"
 
 (* Typed arrays are charged to mem_live (mem.sats, mem_array.hats): a make raises the calling
@@ -110,7 +110,7 @@ fun refused{k:int | k >= 2; k <= 3}(k: int(k)): void =
     end
 
 implement main0() = let
-    val k = airlock_int(c_argc())
+    val k = airlock_int(argument_count())
 in
     if k = 1 then let
         val errors = element_arrays() + other_arrays() + buffers()

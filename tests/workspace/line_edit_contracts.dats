@@ -11,7 +11,7 @@
 #include "./../support/test_compare.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "data_text/source/text_source.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_cmd.sats"

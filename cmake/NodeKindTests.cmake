@@ -5,8 +5,8 @@ foreach(MODULE ${NODE_KIND_MODULES})
   list(APPEND NODE_KIND_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/node_kind_predicate_table_dats.c"
-  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -d "${ANTHRACITE_TEST_node_kind_predicate_table}"
-  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src"
+  COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -d "${ANTHRACITE_TEST_node_kind_predicate_table}"
+  COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src"
     -o "${CMAKE_CURRENT_BINARY_DIR}/node_kind_predicate_table_dats.c" -d "${ANTHRACITE_TEST_node_kind_predicate_table}"
   DEPENDS "${ANTHRACITE_TEST_node_kind_predicate_table}" ${ATS_INTERFACES})
 add_executable(node_kind_predicate_table EXCLUDE_FROM_ALL ${NODE_KIND_C_SOURCES}

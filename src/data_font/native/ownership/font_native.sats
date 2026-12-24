@@ -8,7 +8,6 @@ staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
-staload "core_render/render.sats"
 
 (* Registry IDs must be nonnegative and unique across live faces. They cannot
    change while this face generation is cached. Font owns the exact bytes and

@@ -1,8 +1,8 @@
 staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "win/win.sats"
+staload "gfx/gfx.sats"
 
 (* 1 when every self-test check passed, else 0. *)
 fun runtime_selftest(

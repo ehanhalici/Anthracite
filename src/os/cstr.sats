@@ -1,12 +1,12 @@
 %{#
-#include "os/fs.cats"
+#include "os/cstr.cats"
 %}
 
 staload "foundation/arith.sats"
 staload "mem.sats"
 
 (* Pure C helpers on strings and numbers: no file system, no process state, no
-   outside input. Split from os/fs.sats so the M005 wall (tools/lint/ats_modules.py)
+   outside input. Apart from the os faces so the M005 wall (tools/lint/ats_modules.py)
    counts only real outside-world faces. *)
 (* strlen as the size_t C gives (unsigned, so never below 0); no bound on it is trusted. *)
 fun c_strlen_size(s: string):<> [n:nat] size_t(n) = "mac#strlen"

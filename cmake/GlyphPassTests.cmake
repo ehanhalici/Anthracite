@@ -30,9 +30,9 @@ foreach(MODULE glyph_pass_fixture glyph_pass_basic_cases glyph_pass_sparse_cases
     ot_shape_font_cases glyph_pass_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/glyph/pass/glyph_pass_contracts.sats tests/font/glyph/run/glyph_run_contracts.sats
       tests/font/glyph/core/glyph_lookup_contracts.sats tests/font/glyph/core/glyph_sequence_contracts.sats tests/font/glyph/core/glyph_nominal_contracts.sats
@@ -51,8 +51,8 @@ foreach(MODULE glyph_nominal_fixture glyph_nominal_mixed glyph_nominal_malformed
     glyph_nominal_arabic_fixture glyph_nominal_arabic glyph_nominal_font_cases glyph_nominal_note)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/glyph/core/glyph_nominal_contracts.sats tests/font/glyph/pass/glyph_pass_contracts.sats
       tests/font/opentype/tables/opentype_fixture.sats ${ATS_INTERFACES})
   list(APPEND GLYPH_PASS_TEST_C_SOURCES "${OUTPUT}")
@@ -66,7 +66,7 @@ add_executable(glyph_pass_conformance EXCLUDE_FROM_ALL ${GLYPH_PASS_C_SOURCES} $
   ${GLYPH_METADATA_C_SOURCES} ${OT_C_SOURCES} ${OT_CONTEXT_C_SOURCES} ${OT_COV_CACHE_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/glyph_run_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/gsub_single_font_oracle_dats.c" ${OT_LAYOUT_C_SOURCES}
-  "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/opentype_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/ot_context_fixture_dats.c"

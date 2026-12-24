@@ -17,7 +17,8 @@ Rules:
         contains it (its own module or an enclosing package).
   M002  a file may `implement` only functions declared in the .sats of a
         module that contains it (a module does not implement a sibling's or
-        an outside module's interface).
+        an outside module's interface). A backend directory also implements the
+        faces it answers (BACKENDS).
   M003  a file may not `extern fun` a function implemented by a module that
         does not contain it (that bypasses the public face). Exempt: a template
         hook (`name$hook`) declared in src/foundation/, which every user implements
@@ -25,10 +26,10 @@ Rules:
         closure-free shared template takes its parameter, not a bypassed face.
   M004  a test under tests/<area>/ may import private files only of the module
         that area tests (TEST_OWNERS); other test areas see public faces only.
-  M005  raw outside-world faces (RAW_FACES: file system, X11 events, environment,
+  M005  raw outside-world faces (RAW_FACES: file system, window events, environment,
         arguments, clock, working directory, instance lock, fontconfig) are imported
-        only by src/ingress/ and by their owners (src/os/,
-        src/core_platform/). Every other importer must be listed, with the faces
+        only by src/ingress/ and by their owners (RAW_FACE_OWNERS: src/os/, src/win/ and
+        the backends of both). Every other importer must be listed, with the faces
         it imports, in tools/lint/ingress.toml [raw_face_importers]; the table
         only shrinks (`--freeze-ingress` prints the current one).
   M006  the ingress face (src/ingress/*.sats, the Ingress capability) is imported
@@ -46,6 +47,10 @@ Rules:
         its faces, in tools/lint/ingress.toml [shell_face_importers]; the table only shrinks
         (`--freeze-shell-faces` prints the current one). Every .sats of src/os must also be
         classified (RAW_FACES, SHELL_FACES or PLAIN_OS_FACES), so a new one cannot stay unseen.
+  M009  a file of a backend directory (BACKENDS: one of several implementations of the same
+        face, chosen when the program is built) is imported only inside that directory and
+        through its named doors (BACKEND_DOORS). The rest of the program therefore compiles
+        against the shared face alone and cannot come to depend on one backend.
 
 Shared headers are open to everyone: every file under src/foundation/ and the
 .hats files directly in src/ (common.hats).
@@ -76,40 +81,71 @@ TEST_OWNERS = {
     "text": "src/data_text",
 }
 # Faces through which data from outside the process enters (or leaves) the program.
-# os/fs.sats also holds the process reads (mono_ns, rss_kb, c_getenv, c_getenv_opt, c_argc,
-# c_argv, c_cwd, fs_instance_lock/unlock, c_fc_font, c_fc_arabic_font); os/fs_buf.sats their
-# Buf forms (c_cwd_buf, c_fc_font_buf, c_fc_arabic_font_buf). core_platform/x11_events.sats
-# holds the raw event reads of a Plat (plat_next, plat_reply, plat_read) and the wait for its
-# events (plat_wait, plat_pending): the shell waits through ingress_wait / ingress_pending.
+# win/win_events.sats holds
+# the raw event reads of a Plat (plat_next, plat_reply, plat_read) and the wait for its events
+# (plat_wait, plat_pending): the shell waits through ingress_wait / ingress_pending.
 RAW_FACES = (
-    "src/os/fs.sats",
-    "src/os/fs_buf.sats",
+    "src/os/files.sats",
+    "src/os/process.sats",
+    "src/os/desktop.sats",
+    "src/os/instance_lock.sats",
+    "src/os/change_watch.sats",
     "src/os/file_stamp.sats",
     "src/os/vault_path.sats",
-    "src/core_platform/x11.sats",
-    "src/core_platform/x11_events.sats",
+    "src/os/stop_signal.sats",
+    "src/win/win_events.sats",
 )
-# Owners of the raw faces and the ingress layer itself.
-RAW_FACE_OWNERS = ("src/os", "src/core_platform", "src/ingress")
+# Backend directories and the modules whose faces each one implements. Only the chosen ones are
+# compiled (cmake/Backend.cmake).
+BACKENDS = {
+    "src/os_posix": ("src/os",),
+    "src/os_linux": ("src/os",),
+    "src/win_x11": ("src/win",),
+    "src/gfx_gpu": ("src/gfx",),
+    "src/gfx_gl": ("src/gfx_gpu",),
+    "src/surf_gl_x11": ("src/gfx", "src/win_x11"),
+}
+# Files of a backend directory that others may import, and which files or modules may: the state
+# type a shared face is made of, and what two layers of one backend tell each other.
+BACKEND_DOORS = {
+    "src/os_posix/wake_state.sats": ("src/os/wake.sats",),
+    "src/os_posix/lock_state.sats": ("src/os/instance_lock.sats",),
+    "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11"),
+    "src/os_linux/watch_state.sats": ("src/os/change_watch.sats",),
+    "src/win_x11/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
+    "src/win_x11/x11_surface.sats": ("src/surf_gl_x11",),
+    "src/surf_gl_x11/surf_state.sats": ("src/win_x11",),
+    "src/gfx_gpu/gfx_state.sats": ("src/gfx/gfx.sats",),
+    "src/gfx_gpu/gpu_dev.sats": ("src/gfx_gl",),
+    "src/gfx_gpu/vertex_layout.hats": ("src/gfx_gl",),
+    "src/gfx_gpu/render_open.sats": ("src/surf_gl_x11",),
+    "src/gfx_gl/gpu_state.sats": ("src/gfx_gpu/gpu_dev.sats",),
+    "src/gfx_gl/gl_device.sats": ("src/surf_gl_x11",),
+}
+# Owners of the raw faces: the operating system, the window, their backends, and the ingress
+# layer itself.
+RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/win", "src/win_x11", "src/surf_gl_x11", "src/ingress")
 # The imperative shell: the only modules that hold the Ingress capability.
 SHELL_MODULES = ("src", "src/core_runtime", "src/ui_workspace/application", "src/ui_workspace/workers")
 # Faces whose calls are effects (a log line, a counter, a GL call): M007 / ATS024.
 EFFECT_FACES = (
     "src/os/diag.sats",
     "src/core_runtime/performance.sats",
-    "src/core_render/gl.sats",
+    "src/gfx_gl/gl.sats",
 )
-# The renderer owns the GL context, so it belongs to the effect region with the raw owners.
-EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/core_render",)
+# A drawing backend owns its graphics context, so it belongs to the effect region with the raw owners.
+EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/gfx_gpu", "src/gfx_gl")
 # Faces of the shell alone (M008): what they do shows outside the program (a log line on stderr,
-# a directory made for a self-test).
+# a directory made for a self-test), or they ask the machine (its processors, for the worker pool).
 SHELL_FACES = (
     "src/os/diag.sats",
+    "src/os/machine.sats",
     "src/os/selftest_fixture.sats",
 )
-# src/os/cstr.sats reads C strings already in memory: no input, no output.
-PLAIN_OS_FACES = ("src/os/cstr.sats",)
-SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/ingress")
+# src/os/cstr.sats reads C strings already in memory, src/os/wake.sats and src/os/changes.sats are types,
+# src/os/answers.sats tests numbers: no input, no output.
+PLAIN_OS_FACES = ("src/os/cstr.sats", "src/os/wake.sats", "src/os/changes.sats", "src/os/answers.sats")
+SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/os_posix", "src/os_linux", "src/ingress")
 # The files of src/ui_workspace/application that carry out the effects the pure modules ask for.
 EFFECT_FILES = (
     "src/ui_workspace/application/render_effects.dats",
@@ -141,6 +177,16 @@ def within(mod, owner):
     if owner == "src":
         return mod == owner
     return mod == owner or mod.startswith(owner + "/")
+
+
+def backend_of(rel):
+    """The backend directory a file lies in, or None."""
+    return next((b for b in BACKENDS if rel.startswith(b + "/")), None)
+
+
+def door_open(importer, target):
+    """importer may import target, a file of another directory's backend (BACKEND_DOORS)."""
+    return any(importer == d or within(module_of(importer), d) for d in BACKEND_DOORS.get(target, ()))
 
 
 def in_effect_region(mod):
@@ -354,6 +400,12 @@ def check(tree, graph=False):
             tmod = module_of(p)
             if tmod != mod:
                 deps[mod].add(tmod)
+            back = backend_of(p)
+            if back is not None and backend_of(r) != back:
+                if door_open(r, p):
+                    continue
+                errors.append(f"{r}: M009 imports {p} of the backend {back}: use the shared face of "
+                              f"{', '.join(BACKENDS[back])}")
             if is_private(p) and not within(mod, tmod):
                 errors.append(f"{r}: M001 imports private {p} of module {tmod}")
         if r.endswith(".sats"):
@@ -384,7 +436,7 @@ def check(tree, graph=False):
     for r, name in impls:
         owners = decls.get(name)
         mod = module_of(r)
-        if owners and not any(within(mod, o) for o in owners):
+        if owners and not any(within(mod, o) or o in BACKENDS.get(backend_of(r), ()) for o in owners):
             errors.append(f"{r}: M002 implements {name} declared by {', '.join(sorted(owners))}")
     notes = []
     current = ingress_rules(tree, texts, errors, notes)

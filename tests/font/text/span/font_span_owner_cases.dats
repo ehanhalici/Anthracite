@@ -8,6 +8,7 @@ staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
+staload "os/process.sats"
 
 fun bytes(text: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
@@ -131,8 +132,8 @@ in
 end
 
 fun initialized(f: !Font, r: !Rend, assets: !NativeTextAssets): Nat = let
-    val loaded = font_use_file(f, c_argv(3))
-    and fb = font_use_fallback_file(f, c_argv(4))
+    val loaded = font_use_file(f, argument_at(3))
+    and fb = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, 16)
 in
     if loaded andalso fb then

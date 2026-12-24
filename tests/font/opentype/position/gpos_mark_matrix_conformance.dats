@@ -16,7 +16,7 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 datatype TestMode =
@@ -26,7 +26,7 @@ datatype TestMode =
 fun fonts(mode: TestMode): int =
     case+ mode of
     | SyntheticMarks() => 0
-    | FontMarks() => mark_matrix_test_fonts(c_argv(1), c_argv(2))
+    | FontMarks() => mark_matrix_test_fonts(argument_at(1), argument_at(2))
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -53,9 +53,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(SyntheticMarks())
-        else if ieq(c_argc(), 3) then
+        else if ieq(argument_count(), 3) then
             run(FontMarks())
         else
             2

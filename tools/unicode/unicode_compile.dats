@@ -3,9 +3,9 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 #include "text_scan.hats"
@@ -321,11 +321,11 @@ in
 end
 
 fun compile_indexed{c:nat | 4456448 <= c}(dense: !BufN(c)): bool = let
-    val a = load_property(GraphemeSource(), c_argv(1), dense)
-    val b = load_property(ConjunctSource(), c_argv(2), dense)
-    val c = load_property(PictographicSource(), c_argv(3), dense)
+    val a = load_property(GraphemeSource(), argument_at(1), dense)
+    val b = load_property(ConjunctSource(), argument_at(2), dense)
+    val c = load_property(PictographicSource(), argument_at(3), dense)
 in
-    a andalso b andalso c andalso save_database(dense, c_argv(4))
+    a andalso b andalso c andalso save_database(dense, argument_at(4))
 end
 
 fun compile_database(): bool = let
@@ -340,7 +340,7 @@ in
 end
 
 implement main0() =
-    if c_argc() <> 5 then
+    if argument_count() <> 5 then
         exit(2)
     else if compile_database() then
         ()

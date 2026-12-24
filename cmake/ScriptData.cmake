@@ -12,7 +12,7 @@ foreach(MODULE script_code script_extensions_load script_extensions_validate scr
   list(APPEND SCRIPT_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()
 add_executable(script_compile EXCLUDE_FROM_ALL ${SCRIPT_TOOL_C_SOURCES} ${SCRIPT_C_SOURCES}
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/property_writer_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c")
 target_compile_definitions(script_compile PRIVATE ATS_MEMALLOC_LIBC)

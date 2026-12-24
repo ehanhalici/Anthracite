@@ -4,7 +4,7 @@
 #include "common.hats"
 #include "./../support/test_compare.hats"
 staload "airlock.sats"
-staload "core_platform/input.sats"
+staload "win/input.sats"
 staload "core_runtime/event_repaint.sats"
 
 macdef EVENT_VARIANTS = 11

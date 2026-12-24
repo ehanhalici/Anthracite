@@ -15,9 +15,9 @@ foreach(MODULE gsub_reverse_context_cases gsub_reverse_error_cases gsub_reverse_
     gsub_reverse_stress_cases gsub_reverse_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/opentype/substitution/gsub_reverse_contracts.sats tests/font/opentype/tables/opentype_fixture.sats ${ATS_INTERFACES})
   list(APPEND GSUB_REVERSE_TEST_C_SOURCES "${OUTPUT}")
@@ -27,7 +27,7 @@ add_executable(gsub_reverse_conformance EXCLUDE_FROM_ALL ${GSUB_REVERSE_C_SOURCE
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/opentype_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
+  ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gsub_reverse_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(gsub_reverse_conformance m)
 add_test(NAME gsub_reverse_conformance COMMAND gsub_reverse_conformance)

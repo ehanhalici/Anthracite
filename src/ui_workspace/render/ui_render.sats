@@ -7,7 +7,7 @@ staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/common/ui_common.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_image/img_common.sats"
 staload "data_image/image.sats"
 staload "data_font/resources/font.sats"
@@ -192,7 +192,7 @@ typedef ImagePx = [v:int | ~1 <= v; v <= IMAGE_SIDE_MAX] int(v)
    loaded yet), and the frame it was looked up in last (cache_frame_now). *)
 typedef HeldTexture = @{
     stamp = EmbedSourceStamp,
-    tex = uint,
+    tex = Tex,
     w = ImagePx,
     h = ImagePx,
     seen = Instant

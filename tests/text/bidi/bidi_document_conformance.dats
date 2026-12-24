@@ -8,7 +8,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
@@ -217,7 +218,7 @@ in
 end
 
 fun with_brackets(map: !PropertyMap(2)): Nat =
-    case+ bidi_brackets_load(text_file_read(c_argv(2))) of
+    case+ bidi_brackets_load(text_file_read(argument_at(2))) of
     | ~BracketsRejected(error) => 1
     | ~BracketsLoaded(brackets) => let
             val errors: Nat = check_all(map, brackets)
@@ -227,7 +228,7 @@ fun with_brackets(map: !PropertyMap(2)): Nat =
         end
 
 fun run(): Nat =
-    case+ property_load(text_file_read(c_argv(1)), BidiProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), BidiProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(map) => let
             val errors: Nat = with_brackets(map)
@@ -237,7 +238,7 @@ fun run(): Nat =
         end
 
 implement main0() =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

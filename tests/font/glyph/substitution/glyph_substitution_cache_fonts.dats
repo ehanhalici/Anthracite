@@ -1,6 +1,6 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
 #include "support/test_errors.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
 

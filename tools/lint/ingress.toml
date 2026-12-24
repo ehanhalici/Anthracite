@@ -1,14 +1,14 @@
-# M005 (tools/lint/ats_modules.py): src/ files outside src/ingress, src/os and src/core_platform
+# M005 (tools/lint/ats_modules.py): src/ files outside src/ingress, src/os, src/win and their backends
 # that still import a raw outside-world face. This table only shrinks: each ingress phase
 # moves its readers behind src/ingress and deletes its rows. Regenerate with
 #   python3 tools/lint/ats_modules.py --freeze-ingress
 
 [raw_face_importers]
-# Empty: no file outside src/ingress, src/os and src/core_platform imports a raw outside-world
-# face. The renderer asks (effect/need.sats, the render cache memo) and the shell answers.
+# Empty: no file outside src/ingress, src/os, src/win and their backends imports a raw
+# outside-world face. The renderer asks (effect/need.sats, the render cache memo) and the shell answers.
 
 # M007 (tools/lint/ats_modules.py): imports of an effect face (os/diag.sats, core_runtime/performance.sats,
-# core_render/gl.sats) per pure module (outside the shell and the capability owners). Equal to the
+# gfx_gl/gl.sats) per pure module (outside the shell and the capability owners). Equal to the
 # tree: above fails, below fails until the row is lowered. Regenerate with
 #   python3 tools/lint/ats_modules.py --freeze-effects
 [effect_face_importers]

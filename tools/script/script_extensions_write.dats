@@ -1,5 +1,5 @@
 #include "script_compile_internal.hats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
 
 (* Row i of the c-row table is words 4i..4i+3; the table was grown to 16c bytes first. *)
 fun offsets{n,c,i:nat | 16 * c <= n; i <= c} .<c-i>. (

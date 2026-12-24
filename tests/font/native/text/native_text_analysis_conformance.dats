@@ -137,10 +137,10 @@ end
 #include "font/native/text/native_analysis_window_cases.hats"
 
 fun cases(): int =
-    if ine(c_argc(), 3) then
+    if ine(argument_count(), 3) then
         1
     else
-        case+ native_text_assets_open(@{generated = c_argv(1), source = c_argv(2)}) of
+        case+ native_text_assets_open(@{generated = argument_at(1), source = argument_at(2)}) of
         | ~NativeAssetsRejected(e) => 1
         | ~NativeAssetsAccepted(assets) => let
                 val errors =

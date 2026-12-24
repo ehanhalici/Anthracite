@@ -7,27 +7,41 @@ if [ "${1:-}" = "-r" ] || [ "${1:-}" = "Release" ]; then
 elif [ "${1:-}" = "-d" ] || [ "${1:-}" = "Debug" ]; then
   BUILD_TYPE="Debug"
 else
-  echo "Usage: compile.sh [-r|-d|Release|Debug] [anthracite args...]"
+  echo "Usage: compile.sh -r|-d [gl|cpu|dx] [x11|wayland|win] [anthracite args...]"
   echo "  -r, Release: Release build"
   echo "  -d, Debug:   Debug build"
+  echo "  gl|cpu|dx:       what draws: OpenGL (default), the processor, DirectX 11"
+  echo "  x11|wayland|win: the window system (default x11)"
   echo "  ANTHRACITE_CACHE_LINE=64|128|256: cache line of the target (default: this machine's)"
   echo "  ANTHRACITE_MARCH=<name>: clang -march of the Release build, e.g. x86-64-v3 (default: native)"
   exit 1
 fi
 shift
 
+BACKEND=gl
+WINDOW=x11
+case "${1:-}" in gl|cpu|dx) BACKEND="$1"; shift ;; esac
+case "${1:-}" in x11|wayland) WINDOW="$1"; shift ;; win) WINDOW=win32; shift ;; esac
+# Each choice keeps its own build directory; the usual one stays `build`.
+BUILD=build
+[ "$BACKEND+$WINDOW" = "gl+x11" ] || BUILD="build-$BACKEND-$WINDOW"
+
 if [ ! -d "${TMPDIR:-}" ]; then
   export TMPDIR=/tmp
 fi
 
-mkdir -p build
-CACHE_FILE="build/CMakeCache.txt"
+mkdir -p "$BUILD"
+CACHE_FILE="$BUILD/CMakeCache.txt"
 CACHE_LINE="${ANTHRACITE_CACHE_LINE:-}"
 MARCH="${ANTHRACITE_MARCH:-}"
 if [ ! -f "$CACHE_FILE" ] || ! grep -q "^CMAKE_BUILD_TYPE:STRING=${BUILD_TYPE}$" "$CACHE_FILE" \
+  || ! grep -qx "ANTHRACITE_BACKEND:STRING=${BACKEND}" "$CACHE_FILE" \
+  || ! grep -qx "ANTHRACITE_WINDOW:STRING=${WINDOW}" "$CACHE_FILE" \
   || ! grep -qx "ANTHRACITE_CACHE_LINE:STRING=${CACHE_LINE}" "$CACHE_FILE" \
   || ! grep -qxF "ANTHRACITE_MARCH:STRING=${MARCH}" "$CACHE_FILE"; then
-  cmake -S . -B build \
+  cmake -S . -B "$BUILD" \
+    -DANTHRACITE_BACKEND="${BACKEND}" \
+    -DANTHRACITE_WINDOW="${WINDOW}" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DANTHRACITE_CACHE_LINE="${CACHE_LINE}" \
     -DANTHRACITE_MARCH="${MARCH}" \
@@ -36,5 +50,5 @@ fi
 # Çekirdeklerin yarısı derlemeye ayrılır, makine boşta kalan yarıyla kullanılabilir.
 # Bayraksız `--parallel` Make'e sınırsız iş verdiği için sayı açıkça verilir.
 JOBS="${ANTHRACITE_JOBS:-$(( ($(nproc) + 1) / 2 ))}"
-nice -n 10 cmake --build build --target anthracite --parallel "$JOBS"
-exec ./build/anthracite "$@"
+nice -n 10 cmake --build "$BUILD" --target anthracite --parallel "$JOBS"
+exec "./$BUILD/anthracite" "$@"

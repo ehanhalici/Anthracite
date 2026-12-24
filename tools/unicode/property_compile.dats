@@ -3,9 +3,9 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
-staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/property_source.sats"
@@ -89,10 +89,10 @@ fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
 
 fun compile{kind:int}(domain: PropertyDomain(kind)): bool = let
     var dense: Buf = buf_make(UNICODE_SCALAR_LIMIT * 4)
-    val read = loaded(domain, text_file_read(c_argv(2)), dense)
+    val read = loaded(domain, text_file_read(argument_at(2)), dense)
     val ok =
         if read then
-            write_encoded(encoded(domain, dense), c_argv(3))
+            write_encoded(encoded(domain, dense), argument_at(3))
         else
             false
     val () = buf_free(dense)
@@ -101,9 +101,9 @@ in
 end
 
 implement main0() =
-    if c_argc() <> 4 then
+    if argument_count() <> 4 then
         exit(2)
     else
-        case+ domain_of(c_argv(1)) of
+        case+ domain_of(argument_at(1)) of
         | ~None_vt() => exit(2)
         | ~Some_vt(domain) => if compile(domain) then () else exit(1)

@@ -10,7 +10,7 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "data_font/private/font_storage.sats"
 

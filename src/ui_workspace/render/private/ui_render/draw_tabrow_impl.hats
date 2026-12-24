@@ -269,7 +269,7 @@ fn draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}
     oy: WindowY,
     pw: PxNat,
     ph: PxPos,
-    tex: uint,
+    tex: Tex,
     iw: int(iw),
     ih: int(ih),
     scratch: &Buf >> _
@@ -319,7 +319,7 @@ in
     if wide < 0 then
         ()
     else if min(wide, high) > 0 then (
-        if texture_is_valid(tex) then
+        if not(tex_is_none(tex)) then
             draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, wide, high, scratch)
         else
             draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, c, scratch)

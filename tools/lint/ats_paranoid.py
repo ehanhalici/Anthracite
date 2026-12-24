@@ -41,6 +41,7 @@ import sys
 import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ats_modules as modules  # noqa: E402  (the owners of the raw faces)
 import ats_purity as gate  # noqa: E402
 
 ROOT = gate.ROOT
@@ -301,8 +302,8 @@ LARGE_RECORDS = ("GlyphRunMeta", "GlyphCore", "GlyphView", "GlyphPosition", "Vis
 HOT_PREFIXES = ("src/data_font/glyph/", "src/data_font/opentype/", "src/ui_workspace/visual/")
 PX45 = re.compile(r"\b(\w+)\s*:\s*(" + "|".join(LARGE_RECORDS) + r")\b")
 
-RAW_FACES = ("os/fs.sats", "os/fs_buf.sats", "os/file_stamp.sats", "os/vault_path.sats",
-             "core_platform/x11.sats", "core_platform/x11_events.sats")
+RAW_FACES = tuple(face.removeprefix("src/") for face in modules.RAW_FACES)
+RAW_OWNERS = tuple(f"{owner}/" for owner in modules.RAW_FACE_OWNERS)
 try:
     INGRESS_TABLE = tomllib.loads((ROOT / "tools/lint/ingress.toml").read_text()).get("raw_face_importers", {})
 except FileNotFoundError:
@@ -409,7 +410,7 @@ def scan_rules(src: gate.Source, cfg: gate.Config, add, proof_impls: frozenset =
         for m in PX45.finditer(code):
             add(src, m.start(), "PX45", f"{m.group(1)}: {m.group(2)} değerle geçiyor", base)
     # Ingress duvarı: ham dış dünya yüzleri yalnızca ingress ve sahiplerinden içe alınır
-    if path.startswith("src/") and not path.startswith(("src/ingress/", "src/os/", "src/core_platform/")):
+    if path.startswith("src/") and not path.startswith(RAW_OWNERS):
         for offset, text in src.strings:
             face = next((f for f in RAW_FACES if text.endswith(f)), None)
             if face:

@@ -1,7 +1,7 @@
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "win/win.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/application/ui.sats"
 

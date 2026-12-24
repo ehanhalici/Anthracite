@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
-staload "os/fs.sats"
+staload "os/process.sats"
 
 (* The proven operations of foundation/arith_strict.hats at the edges of their
    range: the size class bound SZ_MAX = 2^30 - 1 and both int32 ends. Every
@@ -62,7 +62,7 @@ end
 fun run{k:int | k == 1}(k: int(k)): Errors(14) = sums(k) + products(k) + quotients(k)
 
 implement main0() = let
-    val k = airlock_int(c_argc())
+    val k = airlock_int(argument_count())
 in
     if k = 1 then let
         val errors = run(k)

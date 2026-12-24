@@ -3,7 +3,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
-staload "core_render/render.sats"
 
 (* The index names the status, so a step says which of them it can answer and a caller matches only those. *)
 datatype FontRunStatusOf(k:int) =

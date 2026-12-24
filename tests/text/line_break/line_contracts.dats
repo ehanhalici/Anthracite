@@ -5,14 +5,15 @@
 #include "./../../support/test_compare.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "text/line_break/line_contracts.sats"
 
 fun with_emoji(map: !PropertyMap(4), width: !PropertyMap(5), category: !PropertyMap(6)): int =
-    case+ unicode_load(text_file_read(c_argv(4))) of
+    case+ unicode_load(text_file_read(argument_at(4))) of
     | ~UnicodeDataError() => 1
     | ~UnicodeLoaded(db) => let
             val units = line_contract_units(map, width, category, db)
@@ -38,7 +39,7 @@ fun with_emoji(map: !PropertyMap(4), width: !PropertyMap(5), category: !Property
         end
 
 fun with_category(map: !PropertyMap(4), width: !PropertyMap(5)): int =
-    case+ property_load(text_file_read(c_argv(3)), CategoryProperty()) of
+    case+ property_load(text_file_read(argument_at(3)), CategoryProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(category) => let
             val errors = with_emoji(map, width, category)
@@ -48,7 +49,7 @@ fun with_category(map: !PropertyMap(4), width: !PropertyMap(5)): int =
         end
 
 fun with_width(map: !PropertyMap(4)): int =
-    case+ property_load(text_file_read(c_argv(2)), EastAsianProperty()) of
+    case+ property_load(text_file_read(argument_at(2)), EastAsianProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(width) => let
             val errors = with_category(map, width)
@@ -58,7 +59,7 @@ fun with_width(map: !PropertyMap(4)): int =
         end
 
 fun run(): int =
-    case+ property_load(text_file_read(c_argv(1)), LineProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), LineProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(map) => let
             val errors = with_width(map)
@@ -68,7 +69,7 @@ fun run(): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 5) then
+    if ine(argument_count(), 5) then
         exit(2)
     else let
         val baseline = mem_live()

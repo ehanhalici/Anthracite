@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/private/font_run_work.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 #include "data_font/raster/font_run_fold.hats"
 
 typedef Paint = @{

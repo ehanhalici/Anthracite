@@ -1,5 +1,5 @@
 staload "mem.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_text/source/text_source.sats"
 staload "data_image/img_common.sats"
 
@@ -28,7 +28,7 @@ fun img_load(im: !Image, input: TextFileResult):<1> ImageOutcome
 fun img_present(im: !Image):<> [r:nat | r <= 1] int(r)
 fun image_width(im: !Image):<> [w:nat | w <= IMAGE_SIDE_MAX] int(w)
 fun image_height(im: !Image):<> [h:nat | h <= IMAGE_SIDE_MAX] int(h)
-fun img_upload(im: !Image, r: !Rend):<1> uint
+fun img_upload(im: !Image, r: !Rend):<1> Tex
 (* 1 when the pixels were resampled to target_w x target_h, 0 for an empty image or a size below 1 (logged when negative). *)
 fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)):<1> [r:nat | r <= 1] int(r)
 

@@ -465,7 +465,7 @@ Makine: Ryzen 9 7900X3D (iki CCD; CPU 0–5/12–17 96 MB L3, 6–11/18–23 32 
 - Tek başına etkisi: tüm kareler ~%10 hızlı (ilk kare 11,4 → 10,5 ms, sıçrama
   kaydırma 1,67 → 1,48 ms).
 
-### Kalıcı işçi havuzu (`src/core_runtime/kernel/workers.dats`)
+### Kalıcı işçi havuzu (`src/core_runtime/kernel/workers.dats`, işlemci soruları `src/os/machine.sats`)
 - Metin motoru başlarken bir kez kuruluyor, program kapanana kadar yaşıyor.
 - Fiziksel çekirdek başına bir işçi; işçi çekirdeğinin iki mantıksal CPU'suna
   atanıyor. Ana iş parçacığının L3 alanı önce, sonra diğer çekirdekler.

@@ -6,7 +6,6 @@
 
 staload "mem.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_draw.sats"
 staload "ui_workspace/common/ui_common.sats"

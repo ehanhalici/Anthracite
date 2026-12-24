@@ -146,7 +146,7 @@ altındaysa da tablo indirilene kadar reddeder, yani tablo hep ağaca eşittir v
 Sıfıra inen modül tablodan çıkar; desen o modüle bir daha giremez. Tablo dökümü:
 `ats_purity.py --freeze TABLO`. Çekirdek "saf" demek etki bölgesi dışı demektir (kabuk:
 `src` kökü, `core_runtime`, `ui_workspace/application`, `ui_workspace/workers`; yetki
-sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
+sahipleri: `ingress`, `os`, `win`, bunların arka uçları, `gfx_gpu`, `gfx_gl`).
 
 | Kimlik | Tablo | Sayılan |
 | --- | --- | --- |
@@ -182,6 +182,11 @@ hiçbir ATS kaynağı (`.sats`/`.dats`/`.hats`) değişmiyor ve tablo staged ağ
 satır satır eşit. Ağaç HEAD'inkiyle aynı olduğundan fazlalık yalnız yeni kuralın gördüğü eski
 yerlerdir; kodu değişmeyen kuralın tablosu kıpırdayamaz. İstisna listeleri, `ingress.toml` ve
 `c_arith.toml` bu yolla büyümez.
+**Taşınma:** C sınırı listeleri (`[boundary]`, `[c_sources]`, `[legacy_c_loops]`) bölünen ya da adı
+değişen dosyayı izler. Yeni ad ancak şu üç koşulla girer: listeden bir dosya aynı commit'te ağaçtan
+kalkmıştır; yeni ad HEAD'de olmayan bir dosyadır; sınırın bütünü büyümemiştir, yani C gövde satırı,
+C döngüsü ve C'ye bağlanan ad sayılarının hiçbiri artmamıştır (`#include`, koşul ve boş koruyucu
+satırları sayılmaz).
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 
@@ -195,9 +200,9 @@ derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
 `event=ingress ... status=rejected fallback=<ad>` logu yazar; yedek davranışın adı vardır.
 X11 olayı `ingress_next_event` içinde bir kez çözülür (`Event`: EvKey/EvText/EvButton/
 EvMotion/EvWheel/EvResize/EvPaste/...; aralık dışı alan `EvRejected`, döngü atar); UI
-ham olayı görmez, yalnız `core_platform/input.sats` tiplerini (KeyPress, Pointer, Spot,
+ham olayı görmez, yalnız `win/input.sats` tiplerini (KeyPress, Pointer, Spot,
 Mods, Btn) okur. Ham olay okumaları (`plat_next`, `plat_reply`, `plat_read`) ham yüz
-`core_platform/x11_events.sats`'tadır; yalnız ingress içe alır.
+`win/win_events.sats`'tadır; yalnız ingress içe alır.
 Süreç girdileri de kapıdan girer: argv bir kez `ingress_args` ile `RunMode`'a
 (RunNormal/RunSelfTest/RunFoldDump) ayrışır; ortam `ingress_env` ile `EnvRead`
 (EnvSet/EnvEmpty/EnvUnset) olarak okunur, anahtar ve yol değişkenleri
@@ -234,9 +239,9 @@ perf katmanının içinde okur (profil kapalıyken ya da ana iş parçacığı d
 çekirdekteki evre noktaları (render, font, layout, `AST_REPARSE`) saat taşımaz. Tek
 örnek kilidi `InstanceLock` (sahip pid'i `Option_vt(Nat)`), fontconfig `FontPathRead`
 döner.
-Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,
-`core_platform/x11.sats`, `core_platform/x11_events.sats`; ortam, argüman, saat, cwd,
-kilit ve fontconfig çağrıları `os/fs.sats`/`os/fs_buf.sats`'tadır) içe alan ve henüz
+Ham yüzleri (`os/files.sats`, `os/process.sats`, `os/desktop.sats`, `os/instance_lock.sats`,
+`os/change_watch.sats`, `os/file_stamp.sats`, `os/vault_path.sats`, `os/stop_signal.sats`,
+`win/win_events.sats`) içe alan ve henüz
 taşınmamış dosyalar
 `tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur).
 Kabuk yüzleri `os/diag.sats` (günlük yazma) ve `os/selftest_fixture.sats` (selftest
@@ -338,6 +343,12 @@ başlığın fonksiyonu onu içe alan her birimde sayılır); sayı modül baş�
 `tools/lint/c_arith.toml [checked_calls]`'ta dondurulur: üstü de altı da reddedilir (tablo
 indirilene kadar), ATS035 tabloyu HEAD'e karşı korur. `check-build`'den sonra koşar;
 `--freeze` döker, `--unit src/...dats` bir birimin kaynak dökümünü verir.
+`tools/lint/os_calls.py` (OS-CALLS; CTest `os_calls`, birim testleri `os_calls_rules`) programın sistemden
+istediği her adı nesne dosyalarından okur ve `tools/lint/os_calls.toml` ile karşılaştırır. Tablo her adın standardını
+yazar (ISO C, POSIX.1-2008); yalnız tek bir sistemde ya da kütüphanede bulunan adın kullanılabileceği dizinleri ve öbür
+sistemdeki karşılığını da yazar. Tabloda olmayan ad (S001), kimsenin kullanmadığı satır (S002), arka uç dizinleri dışında
+POSIX (S003), adı yazılı dizin dışında sisteme özgü ad (S004) ve C başlıklarını POSIX'ten fazla açan makro (S005)
+reddedilir. Release derlemesinde, `check-build`'den sonra koşar; `--list` adları dosyalarıyla döker.
 `tools/lint/ats_ast_check.py` (CTest `ats_ast_check`, birim testleri
 `ats_ast_check_rules`) kapıya derleyiciden ikinci bir görüş verir: her
 `src/`, `tests/` ve `tools/script/` `.dats`/`.sats` birimi için
@@ -432,10 +443,11 @@ kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
 | M002 | Kendisini içermeyen bir modülün `.sats`'ında bildirilen fonksiyonu `implement` etmek (bildirim, uygulayan modülün açık yüzüne taşınır) |
 | M003 | Başka bir modülde uygulanan fonksiyonu `extern fun` ile yerel bildirip açık yüzü atlamak |
 | M004 | `tests/<alan>/` altındaki bir testin, alanın sınadığı modül dışında bir modülün özel dosyasını içe alması (`folds`→`data_ast/folding`, `font`→`data_font`, `text`→`data_text`; diğer test alanları yalnız açık yüzü görür) |
-| M005 | Ham dış dünya yüzlerini (`RAW_FACES`) `src/ingress/`, `src/os/`, `src/core_platform/` dışında içe almak (tablo `ingress.toml [raw_face_importers]`, boş) |
+| M005 | Ham dış dünya yüzlerini (`RAW_FACES`) `src/ingress/`, `src/os/`, `src/win/` ve bunların arka uçları (`RAW_FACE_OWNERS`) dışında içe almak (tablo `ingress.toml [raw_face_importers]`, boş) |
 | M006 | Ingress yüzünü (`src/ingress/*.sats`) kabuk dışında içe almak; testler muaf |
-| M007 | Etki yüzlerini (`os/diag.sats`, `core_runtime/performance.sats`, `core_render/gl.sats`) etki bölgesi dışında içe almak: modül başına sayılır, `ingress.toml [effect_face_importers]`'ta dondurulur; üstü de altı da reddedilir (tablo indirilene kadar), `--freeze-effects` döker |
+| M007 | Etki yüzlerini (`os/diag.sats`, `core_runtime/performance.sats`, `gfx_gl/gl.sats`) etki bölgesi dışında içe almak: modül başına sayılır, `ingress.toml [effect_face_importers]`'ta dondurulur; üstü de altı da reddedilir (tablo indirilene kadar), `--freeze-effects` döker |
 | M008 | Kabuk yüzlerini (`os/diag.sats`, `os/selftest_fixture.sats`) sahipleri, `src` kökü, `core_runtime` ve adı yazılı etki dosyaları (`EFFECT_FILES`: `application/render_effects.dats`, `application/tree_effects.dats`) dışında içe almak. M007'den farkı `ui_workspace/application`'ın içini de görmesi ve dosya başına bakmasıdır; tablo `ingress.toml [shell_face_importers]` yalnız iner, `--freeze-shell-faces` döker. Sınıflandırılmamış yeni bir `src/os/*.sats` yüzü de reddedilir |
+| M009 | Bir arka uç dizininin (`BACKENDS`: `gfx_gpu`, `gfx_gl`…) dosyasını dizinin dışından içe almak; yalnız adı yazılı kapılar (`BACKEND_DOORS`) açıktır. Program ortak yüze göre derlenir, tek bir arka uca bağlanamaz |
 
 Kapı pre-commit kancasında (`--staged`: index anlık görüntüsü) ve `ats_modules` /
 `ats_modules_rules` ctest'lerinde koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt
@@ -615,8 +627,9 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
     hücreler, `alignas(ANTH_CACHE_LINE)` yerleşimi ve `_Static_assert` boyut denetimleri);
   - tek satırlık, döngüsüz ve dalsız erişimciler: düz hücre okuma / yazma, mutex al / bırak,
     koşul bekle / uyandır, yalnız sayan ya da numara dağıtan `relaxed` atomikler ve sistem çağrıları
-    (`mmap`, `mprotect`, `madvise`, `open`/`read`, `sched_*`, `pthread_*`,
-    `perf_event_open`, `clock_gettime`);
+    (`mmap`, `mprotect`, `madvise`, `pthread_*`, `perf_event_open`, `clock_gettime`). İşlemci
+    sorularının hücreleri ve çağrıları (`open`/`read`, `sched_*`) aynı kurallarla
+    `src/os_linux/base/machine.cats`'tadır;
   - kutu aktarımı: bir ATS kutusu (iş, sonuç) halkaya işaretçi olarak girer ve
     aynı tipte çıkar; yalnız dört bildirim, gövdeleri ATS2'dedir (`anth_workers_submit`, `anth_workers_take`,
     `anth_search_park`, `anth_search_unpark`);
@@ -644,7 +657,7 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   bitmap yedeği silindi. Metin yalnız native motorla çizilir; native oturumu
   olmayan bir Font ile metin çizmek sözleşme ihlalidir
   (`event=font_text status=failed`). Vault yolu çözümü ATS2'dedir
-  (`os/vault_path`). Kalan eski C döngüleri `fs.cats`'tedir. Geliştirici aracı
+  (`os/vault_path`). Kalan eski C döngüleri `os_posix` ve `os_linux` dizinlerindedir. Geliştirici aracı
   `perf_sampler.c` yalnızca `-DANTHRACITE_PROFILER=ON` ile derlenir (Release'te
   kapalı). Bu dosyalar saflık kapısında dondurulmuştur: döngü sayıları yalnız
   azalabilir (`[legacy_c_loops]`).

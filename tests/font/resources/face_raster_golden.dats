@@ -14,9 +14,9 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "os/process.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "data_font/resources/font.sats"
 #include "support/test_font_files.hats"
 staload "data_font/atlas/font_glyph.sats"
@@ -98,7 +98,7 @@ in
     if n = 0 then
         print!(" none")
     else (
-        case+ strlen_of(c_argv(1)) of
+        case+ strlen_of(argument_at(1)) of
         | ~StrlenFits(k) => print!(" ", n - k)
         | ~StrlenTooLong() => print!(" none")
     )
@@ -121,8 +121,11 @@ fun print_state(f: !Font, step: string, used: bool): void = let
     val () = println!("section ", step)
     val () = print!("loaded=", used, " has=", font_has_fb(f), ",", font_has_sy(f), ",")
     val () = print!(font_has_em(f), " pen=", font_get_pen_x(f), ",", font_get_pen_y(f), ",")
-    val () =
-        print!(font_get_row_h(f), " tex=", (if font_tex(f) = 0u then "none" else "set"): string)
+    val () = print!(
+        font_get_row_h(f),
+        " tex=",
+        (if tex_is_none(font_tex(f)) then "none" else "set"): string
+    )
 in
     print_paths(f)
 end
@@ -148,49 +151,42 @@ end
 
 fun dump(f: !Font, r: !Rend): void = let
     val () = print_step(f, r, "no_face", false)
-    val primary = font_use_file(f, c_argv(1))
+    val primary = font_use_file(f, argument_at(1))
     val () = font_set_px(f, 14)
     val () = print_step(f, r, "primary", primary)
-    val emoji = font_use_emoji_file(f, c_argv(4))
+    val emoji = font_use_emoji_file(f, argument_at(4))
     val () = print_step(f, r, "emoji", emoji)
     val missing = font_use_emoji_file(f, "/nonexistent/face.ttf")
-    val other = font_use_emoji_file(f, c_argv(5))
+    val other = font_use_emoji_file(f, argument_at(5))
     val () = print_refused(f, "emoji_refused", missing, other)
-    val symbol = font_use_symbol_file(f, c_argv(3))
+    val symbol = font_use_symbol_file(f, argument_at(3))
     val () = print_step(f, r, "symbol", symbol)
     val missing = font_use_symbol_file(f, "/nonexistent/face.ttf")
-    val other = font_use_symbol_file(f, c_argv(5))
+    val other = font_use_symbol_file(f, argument_at(5))
     val () = print_refused(f, "symbol_refused", missing, other)
-    val fallback = font_use_fallback_file(f, c_argv(2))
+    val fallback = font_use_fallback_file(f, argument_at(2))
     val () = print_step(f, r, "fallback", fallback)
     val missing = font_use_fallback_file(f, "/nonexistent/face.ttf")
-    val other = font_use_fallback_file(f, c_argv(5))
+    val other = font_use_fallback_file(f, argument_at(5))
     val () = print_refused(f, "fallback_refused", missing, other)
     (* The symbol face also holds Arabic letters and emoticons: in the fallback slot it goes first. *)
-    val replaced = font_use_fallback_file(f, c_argv(3))
+    val replaced = font_use_fallback_file(f, argument_at(3))
 in
     print_step(f, r, "fallback_replaced", replaced)
 end
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if ine(argument_count(), 6) then
         exit(2)
-    else let
-        val p = plat_open()
-    in
-        if not(plat_ok(p)) then let
-            val () = plat_close(p)
-        in
-            exit(1)
-        end else let
-            val r = rend_open()
-            val () = rend_begin(r, 640, 480)
-            val f = font_open()
-            val () = dump(f, r)
-            val () = rend_flush(r)
-            val () = font_free(f)
-            val () = rend_close(r)
-        in
-            plat_close(p)
-        end
-    end
+    else
+        case+ test_window_open() of
+        | ~TestWindowNone() => exit(1)
+        | ~TestWindowOpen(p, r) => let
+                val () = rend_begin(r, 640, 480)
+                val f = font_open()
+                val () = dump(f, r)
+                val () = rend_flush(r)
+                val () = font_free(f)
+            in
+                test_window_close(p, r)
+            end

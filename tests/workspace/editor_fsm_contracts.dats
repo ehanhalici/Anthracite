@@ -6,7 +6,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/state/editor_fsm.sats"

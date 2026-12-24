@@ -6,7 +6,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"

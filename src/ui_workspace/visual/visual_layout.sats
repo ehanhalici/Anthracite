@@ -6,7 +6,7 @@ staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "ui_workspace/common/ui_common.sats"
 
 (* Inclusive source-line range. The first line is a line index or the line count (a range that

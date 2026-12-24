@@ -4,7 +4,7 @@
 #include "common.hats"
 #include "./../../../support/test_compare.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -68,21 +68,21 @@ in
 end
 
 fun fonts(): int =
-    if ieq(c_argc(), 5) orelse ieq(c_argc(), 6) orelse ieq(c_argc(), 9) then
-        position_test_fonts(c_argv(1), c_argv(2), c_argv(3), c_argv(4))
-    else if ieq(c_argc(), 1) then
+    if ieq(argument_count(), 5) orelse ieq(argument_count(), 6) orelse ieq(argument_count(), 9) then
+        position_test_fonts(argument_at(1), argument_at(2), argument_at(3), argument_at(4))
+    else if ieq(argument_count(), 1) then
         0
     else
         2
 
 fun normalized(): int =
-    if ieq(c_argc(), 6) orelse ieq(c_argc(), 9) then
-        position_test_normalized(c_argv(1), c_argv(2), c_argv(3), c_argv(5))
+    if ieq(argument_count(), 6) orelse ieq(argument_count(), 9) then
+        position_test_normalized(argument_at(1), argument_at(2), argument_at(3), argument_at(5))
     else
         0
 
 fun native_tests(): int =
-    if ieq(c_argc(), 9) then
+    if ieq(argument_count(), 9) then
         native_test_suite()
     else
         0

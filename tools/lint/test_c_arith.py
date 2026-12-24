@@ -2,10 +2,14 @@
 """Rule tests for c_arith.py on small fixture trees (a src/ unit and its generated C), and on a
 unit patsopt really compiles: a plain int a + b must be counted."""
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import c_arith  # noqa: E402
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "c_arith.py")
 
@@ -98,6 +102,23 @@ def compiled_case():
     return 0
 
 
+def names_case():
+    """The kernel and the base directories of the operating system are compiled as kernel_<name>."""
+    sources = {"src/core_runtime/kernel/arena.dats": "kernel_arena_dats.c",
+               "src/os_linux/base/machine_linux.dats": "kernel_machine_linux_dats.c",
+               "src/os_linux/watch_linux.dats": "watch_linux_dats.c",
+               "src/a/base/x.dats": "x_dats.c"}
+    with tempfile.TemporaryDirectory() as root:
+        for path in sources:
+            os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+            open(os.path.join(root, path), "w").close()
+        found = dict(c_arith.units(pathlib.Path(root)))
+    if found != sources:
+        print(f"FAIL generated names: {found}")
+        return 1
+    return 0
+
+
 def main():
     failed = 0
     for name, table, extra, want_rc, want_out in CASES:
@@ -117,7 +138,8 @@ def main():
         failed += 1
         print(f"FAIL a unit without generated C fails: rc={missing_rc}\n{missing_out}")
     failed += compiled_case()
-    print(f"event=c_arith_rules cases={len(CASES) + 2} failed={failed}")
+    failed += names_case()
+    print(f"event=c_arith_rules cases={len(CASES) + 3} failed={failed}")
     return 1 if failed else 0
 
 

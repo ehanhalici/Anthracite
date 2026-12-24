@@ -2,7 +2,7 @@ staload "foundation/pixel.sats"
 (* Private capability contract: Font resource ownership and private storage access. *)
 staload "mem.sats"
 staload "flag.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
@@ -113,6 +113,7 @@ fun font_has_em(f: !Font):<1> bool
 fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntLoca):<1> bool
 fun swap_style(f: !Font, face: StyleFace):<!ntm,!wrt> void
 fun drop_style_faces(f: !Font):<1> void
+(* The atlas texture is out of date: the next ensure_tex makes a new one and frees it. *)
 fun drop_tex(f: !Font):<1> void
 fun cmap_gid(f: !Font, cp: Nat):<1> SfntU16
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
@@ -182,7 +183,7 @@ fun ensure_tex(f: !Font, r: !Rend):<1> void
 fun upload_atlas{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     f: !Font,
     r: !Rend,
-    tex: uint,
+    tex: Tex,
     x: int(x),
     y: int(y),
     w: int(w),

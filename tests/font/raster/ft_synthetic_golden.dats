@@ -16,10 +16,9 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "core_runtime/work_publish.sats"
 #include "support/test_font_files.hats"
@@ -360,26 +359,30 @@ end
 
 (* The faces of the golden, in the order of SYNTHETIC_FACES in tools/font/ft_parity_golden.py. *)
 fun golden_faces(): int =
-    print_fixture(c_argv(1), "compound", compound_face(TtfPlaced()))
-        + print_fixture(c_argv(2), "cff", parity_named(MatrixNone(), ParityGlyphs(), PARITY_GLYPHS))
+    print_fixture(argument_at(1), "compound", compound_face(TtfPlaced()))
         + print_fixture(
-            c_argv(3),
+            argument_at(2),
+            "cff",
+            parity_named(MatrixNone(), ParityGlyphs(), PARITY_GLYPHS)
+        )
+        + print_fixture(
+            argument_at(3),
             "cff_slanted",
             parity_named(MatrixSlanted(), ParityGlyphs(), PARITY_GLYPHS)
         )
         + print_fixture(
-            c_argv(4),
+            argument_at(4),
             "cff_turned",
             parity_named(MatrixTurned(), ParityGlyphs(), PARITY_GLYPHS)
         )
         + print_fixture(
-            c_argv(5),
+            argument_at(5),
             "cff_coarse",
             parity_named(MatrixCoarse(), ParityGlyphs(), PARITY_GLYPHS)
         )
-        + print_fixture(c_argv(6), "cid_joined", parity_keyed(MatrixUsual(), FontDicts()))
-        + print_fixture(c_argv(7), "cid_slanted", parity_keyed(MatrixSlanted(), FontDicts()))
-        + print_fixture(c_argv(8), "cid_alone", parity_keyed(MatrixNone(), FontDictsAlone()))
+        + print_fixture(argument_at(6), "cid_joined", parity_keyed(MatrixUsual(), FontDicts()))
+        + print_fixture(argument_at(7), "cid_slanted", parity_keyed(MatrixSlanted(), FontDicts()))
+        + print_fixture(argument_at(8), "cid_alone", parity_keyed(MatrixNone(), FontDictsAlone()))
 
 fun refused_faces(path: string): int =
     print_fixture(path, "refused", parity_named(MatrixNone(), RefusedGlyphs(), REFUSED_GLYPHS))
@@ -455,10 +458,10 @@ fun one_face(mode: string, path: string): int =
         refused_faces(path)
 
 implement main0() =
-    if ieq(c_argc(), 9) then
+    if ieq(argument_count(), 9) then
         (if igt(golden_faces(), 0) then exit(1) else ())
-    else if ieq(c_argc(), 3) then (
-        if igt(one_face(c_argv(1), c_argv(2)), 0) then
+    else if ieq(argument_count(), 3) then (
+        if igt(one_face(argument_at(1), argument_at(2)), 0) then
             exit(1)
         else
             ()

@@ -2,7 +2,8 @@
    them through the door: core_runtime/font_files.sats font_text_start), then the assets are
    built from them as the program builds them. Only the reader and the request face link. *)
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+#include "support/test_files.hats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
 staload "data_font/native/text/native_text_assets_types.sats"

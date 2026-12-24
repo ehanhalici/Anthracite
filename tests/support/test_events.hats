@@ -1,13 +1,24 @@
-(* The event decoders on raw words, as the C side hands them over: each word through its gate of
-   ingress.sats. The includer has staloaded ingress/ingress.sats, core_platform/input.sats,
+(* The event decoders on raw words, as a window backend hands them over: each word through its gate of
+   win/event_words.sats. The includer has staloaded ingress/ingress.sats, win/input.sats,
    mem.sats and airlock.sats. *)
 #ifndef ANTHRACITE_TEST_EVENTS_HATS
 #define ANTHRACITE_TEST_EVENTS_HATS
 
-fun mods_of_word(state: int): Mods = ingress_mods_of(g0int2uint_int_uint(state))
+staload "win/event_words.sats"
+
+(* A word of this harness: the sum of 1 for shift, 4 for ctrl and 8 for alt. *)
+fun mods_of_word(state: int): Mods = let
+    val word = g0int2uint_int_uint(state)
+in
+    @{
+        ctrl = g0uint_land(word, 4u) <> 0u,
+        shift = g0uint_land(word, 1u) <> 0u,
+        alt = g0uint_land(word, 8u) <> 0u
+    }
+end
 
 fun resize_of_words{w,h:int}(w: int(w), h: int(h)): Event =
-    ingress_resize_of(ingress_px_read(w), ingress_px_read(h))
+    ingress_resize_of(event_px_read(w), event_px_read(h))
 
 fun pointer_of_words{b,x,y:int}(
     kind: EvKind,
@@ -18,9 +29,9 @@ fun pointer_of_words{b,x,y:int}(
 ): Event =
     ingress_pointer_of(
         kind,
-        ingress_button_read(button),
-        ingress_px_read(x),
-        ingress_px_read(y),
+        event_button_read(button),
+        event_px_read(x),
+        event_px_read(y),
         mods_of_word(state)
     )
 
@@ -32,20 +43,14 @@ fun key_of_words{k,c,n:int}(
     n: int(n)
 ): Event = let
     val b = buf_index_open(text)
-    val count = ingress_text_count(bufn_capacity(b), n)
+    val count = event_text_count(bufn_capacity(b), n)
 in
-    ingress_key_of(
-        ingress_key_code_read(code),
-        ingress_key_char_read(letter),
-        mods_of_word(state),
-        b,
-        count
-    )
+    ingress_key_of(event_key_read(code), event_letter_read(letter), mods_of_word(state), b, count)
 end
 
 fun filter_text_of(b: &Buf >> _, n: int): Nat = let
     val () = buf_index_var(b)
-    val count = ingress_text_count(bufn_capacity(b), airlock_int(n))
+    val count = event_text_count(bufn_capacity(b), airlock_int(n))
     val w = ingress_filter_text(b, count)
     val () = buf_unindex_var(b)
 in

@@ -11,7 +11,7 @@ anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/normalization_compile_dats.c
   TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
 add_executable(normalization_compile EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_compile_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c" ${UTF8_C_SOURCES})
 target_compile_definitions(normalization_compile PRIVATE ATS_MEMALLOC_LIBC)

@@ -6,7 +6,8 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -29,21 +30,24 @@ staload "font/glyph/core/glyph_unicode_contracts.sats"
 staload "font/opentype/shape/ot_shape_contracts.sats"
 
 fun nominal_fonts(): int =
-    if ieq(c_argc(), 5) orelse ieq(c_argc(), 6) orelse ieq(c_argc(), 7) then
-        nominal_test_fonts(c_argv(1), c_argv(2), c_argv(3), c_argv(4))
+    if ieq(argument_count(), 5) orelse ieq(argument_count(), 6) orelse ieq(argument_count(), 7) then
+        nominal_test_fonts(argument_at(1), argument_at(2), argument_at(3), argument_at(4))
     else
         0
 
 fun fonts(): int =
-    if ieq(c_argc(), 1) then
+    if ieq(argument_count(), 1) then
         0
-    else if ieq(c_argc(), 3) orelse ieq(c_argc(), 5) orelse ieq(c_argc(), 6) orelse ieq(c_argc(), 7)
+    else if ieq(argument_count(), 3)
+        orelse ieq(argument_count(), 5)
+        orelse ieq(argument_count(), 6)
+        orelse ieq(argument_count(), 7)
     then
-        pass_test_font(c_argv(1), SingleLatin())
-            + pass_test_font(c_argv(2), SingleArabic())
-            + seq_test_fonts(c_argv(2))
-            + ligation_test_fonts(c_argv(1), c_argv(2))
-            + substitution_cache_fonts(c_argv(1), c_argv(2))
+        pass_test_font(argument_at(1), SingleLatin())
+            + pass_test_font(argument_at(2), SingleArabic())
+            + seq_test_fonts(argument_at(2))
+            + ligation_test_fonts(argument_at(1), argument_at(2))
+            + substitution_cache_fonts(argument_at(1), argument_at(2))
             + nominal_fonts()
     else
         1
@@ -117,7 +121,7 @@ in
 end
 
 fun unicode_test_ignored(category: !PropertyMap(6)): int =
-    case+ property_load(text_file_read(c_argv(6)), IgnorableProperty()) of
+    case+ property_load(text_file_read(argument_at(6)), IgnorableProperty()) of
     | ~PropertyRejected(e) => 1
     | ~PropertyLoaded(ignored) => let
             val properties = unicode_glyph_test_properties(category, ignored)
@@ -134,10 +138,10 @@ fun unicode_test_ignored(category: !PropertyMap(6)): int =
         end
 
 fun unicode_tests(): int =
-    if not(ieq(c_argc(), 7)) then
+    if not(ieq(argument_count(), 7)) then
         0
     else
-        case+ property_load(text_file_read(c_argv(5)), CategoryProperty()) of
+        case+ property_load(text_file_read(argument_at(5)), CategoryProperty()) of
         | ~PropertyRejected(e) => 1
         | ~PropertyLoaded(category) => let
                 val errors = unicode_test_ignored(category)

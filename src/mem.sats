@@ -195,8 +195,6 @@ fun u_of{n:nat}(n: int(n)):<> uint
 fun anth_bit{a,m:nat}(a: int(a), m: int(m)):<> [r:nat | r <= 1] int(r)
 fun anth_i2lint{n:nat}(n: int(n)):<> lint
 fun anth_d2f(d: double):<> float
-(* A uint that is nonzero and fits an int: a valid GL object name (texture_is_valid). *)
-fun u_is_positive_int(v: uint):<> bool
 
 (* ---- total range scans over the logical bytes [0, len) ----
    The bounds are clamped, never trusted: a range that is empty, negative or

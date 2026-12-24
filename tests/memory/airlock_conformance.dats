@@ -4,7 +4,7 @@
 #include "common.hats"
 #include "./../support/test_compare.hats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 
 staload "os/cstr.sats"
 
@@ -15,11 +15,13 @@ datatype BoundaryTest =
     | InvalidArguments
 
 fun mode_of(): BoundaryTest =
-    if ieq(c_argc(), 1) then
+    if ieq(argument_count(), 1) then
         ValidI32()
-    else if ieq(c_argc(), 2) andalso ieq(c_strcmp(c_argv(1), "--narrow-overflow"), 0) then
+    else if ieq(argument_count(), 2) andalso ieq(c_strcmp(argument_at(1), "--narrow-overflow"), 0)
+    then
         OverflowNarrow()
-    else if ieq(c_argc(), 2) andalso ieq(c_strcmp(c_argv(1), "--narrow-underflow"), 0) then
+    else if ieq(argument_count(), 2) andalso ieq(c_strcmp(argument_at(1), "--narrow-underflow"), 0)
+    then
         UnderflowNarrow()
     else
         InvalidArguments()

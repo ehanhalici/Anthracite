@@ -20,8 +20,8 @@ foreach(MODULE glyph_position_fixture glyph_position_apply_fixture glyph_positio
     native_shape_data native_shape_examples native_shape_faces native_shape_suite native_shape_script_cases glyph_position_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/glyph/position/glyph_position_contracts.sats tests/font/glyph/position/glyph_position_context_contracts.sats
       tests/font/glyph/position/glyph_position_font_contracts.sats
       tests/font/native/shape/native_shape_contracts.sats tests/font/native/shape/native_shape_test.hats
@@ -41,7 +41,7 @@ add_executable(glyph_position_conformance EXCLUDE_FROM_ALL ${GLYPH_POSITION_C_SO
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/opentype_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_sources(glyph_position_conformance PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/font_run_measure_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/font_run_geometry_dats.c" ${NORMALIZATION_C_SOURCES}

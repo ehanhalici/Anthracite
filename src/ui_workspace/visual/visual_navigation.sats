@@ -1,6 +1,6 @@
 staload "mem.sats"
 staload "data_font/resources/font.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"

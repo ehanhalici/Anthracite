@@ -1,5 +1,6 @@
 staload "ingress/ingress.sats"
-staload "core_platform/platform.sats"
+staload "win/win.sats"
+staload "foundation/instant.sats"
 
 (* ingress_wait for at most ms: a failed poll is logged, and the caller's deadline or step budget
    bounds the retries. *)

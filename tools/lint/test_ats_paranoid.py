@@ -61,7 +61,7 @@ SAMPLES = {
     "PX40": (DATS, "#define ATS_DYNLOADFLAG 0\n"),
     "PX41": ("cmake/Sample.cmake", "set_tests_properties(a PROPERTIES DISABLED TRUE)\n"),
     "PX43": (DATS, "(* TODO: prove this *)\nval x = 1\n"),
-    "PX44": (DATS, 'staload "os/fs.sats"\n'),
+    "PX44": (DATS, 'staload "os/files.sats"\n'),
     "PX45": ("src/data_font/glyph/x/sample.dats", "fun f(meta: GlyphRunMeta): int = 0\n"),
 }
 # Bu kurallar yalnızca özel yollarda üretilir; aşağıda ayrı testleri var.
@@ -113,9 +113,9 @@ class EveryRuleFires(unittest.TestCase):
 
     def test_raw_x11_event_reads_are_a_raw_face(self):
         # ingress Faz 4: plat_next/plat_reply/plat_read yalnız ingress'ten görülür
-        self.assertIn("PX44", codes(DATS, 'staload "core_platform/x11_events.sats"\n'))
-        self.assertNotIn("PX44", codes("src/ingress/ingress_event.dats", 'staload "core_platform/x11_events.sats"\n'))
-        self.assertNotIn("PX44", codes(DATS, 'staload "core_platform/platform.sats"\n'))
+        self.assertIn("PX44", codes(DATS, 'staload "win/win_events.sats"\n'))
+        self.assertNotIn("PX44", codes("src/ingress/ingress_event.dats", 'staload "win/win_events.sats"\n'))
+        self.assertNotIn("PX44", codes(DATS, 'staload "win/win.sats"\n'))
 
 
 class GateIsASubset(unittest.TestCase):

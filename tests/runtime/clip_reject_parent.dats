@@ -5,7 +5,7 @@
 #include "share/atspre_staload.hats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 
 fn rejected_parent(r: !Rend): void = let
     val (pf_outer | outer) = rend_clip_push(r, 0, 0, 64, 64)

@@ -1,5 +1,4 @@
 staload "mem.sats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"
 staload "ui_workspace/common/ui_common.sats"

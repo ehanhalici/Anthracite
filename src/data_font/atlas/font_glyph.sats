@@ -1,4 +1,4 @@
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_text/unicode/unicode_scalar.sats"
 

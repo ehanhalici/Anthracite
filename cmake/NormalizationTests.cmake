@@ -1,13 +1,13 @@
 foreach(MODULE scalar_fixture normalization_fixture normalization_stable normalization_conformance normalization_contracts normalization_provenance normalization_source_contracts normalization_blob_contracts)
   add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/text/utf8/scalar_fixture.sats tests/text/normalization/normalization_fixture.sats tests/text/normalization/normalization_contracts.sats ${ATS_INTERFACES})
 endforeach()
 add_executable(normalization_conformance EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   ${UTF8_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/scalar_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/normalization_fixture_dats.c"
@@ -17,7 +17,7 @@ target_compile_definitions(normalization_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(normalization_conformance m)
 
 add_executable(normalization_contracts EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   ${UTF8_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_contracts_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/normalization_provenance_dats.c"

@@ -49,7 +49,7 @@ sırasında çalıştırılabilir dosyanın içine gömülür, çalışırken ay
 gerekmez.
 
 Kaynak ağacı konuya göre bölünmüştür (`src/data_text`, `data_font`, `data_ast`,
-`data_image`, `core_render`, `core_runtime`, `ui_workspace`, `search`, `os`,
+`data_image`, `gfx`, `win`, `os`, `core_runtime`, `ui_workspace`, `search`, her birinin arka uçları,
 `config`). Ayrıntılar için [docs/README.md](docs/README.md) dizinine bakın.
 
 ## Derleme

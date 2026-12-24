@@ -20,7 +20,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/run/font_run.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 staload "foundation/work_tally.sats"
 

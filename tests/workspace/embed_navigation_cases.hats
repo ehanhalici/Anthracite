@@ -164,8 +164,8 @@ end
 
 fun unshaped_width_fixture(r: !Rend): Nat = let
     val f = font_open()
-    val primary = font_use_file(f, c_argv(3))
-    and fallback = font_use_fallback_file(f, c_argv(4))
+    val primary = font_use_file(f, argument_at(3))
+    and fallback = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, 16)
     val errors =
         if primary andalso fallback andalso not(font_text_active(f)) then

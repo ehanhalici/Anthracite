@@ -5,7 +5,7 @@
 #include "./../../../support/test_compare.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"

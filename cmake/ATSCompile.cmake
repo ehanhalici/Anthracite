@@ -22,7 +22,7 @@ function(anthracite_ats_compile OUTPUT SOURCE)
   endforeach()
   set(typecheck "")
   if(ARG_TYPECHECK)
-    set(typecheck COMMAND patsopt -tc ${define_flags} ${include_flags} -d "${SOURCE}")
+    set(typecheck COMMAND ${ANTHRACITE_PATSOPT} -tc ${define_flags} ${include_flags} -d "${SOURCE}")
   endif()
   set(depfile_includes "")
   foreach(directory IN LISTS ARG_INCLUDES)
@@ -35,7 +35,7 @@ function(anthracite_ats_compile OUTPUT SOURCE)
   add_custom_command(
     OUTPUT "${OUTPUT}"
     ${typecheck}
-    COMMAND patsopt ${ARG_OPTIONS} ${define_flags} ${include_flags} -o "${OUTPUT}" -d "${SOURCE}"
+    COMMAND ${ANTHRACITE_PATSOPT} ${ARG_OPTIONS} ${define_flags} ${include_flags} -o "${OUTPUT}" -d "${SOURCE}"
     COMMAND sh -c "python3 '${CMAKE_SOURCE_DIR}/tools/depgen/ats_depfile.py' '${OUTPUT}' '${SOURCE}'${depfile_includes} > '${depfile}'"
     DEPENDS "${SOURCE}" ${ARG_DEPENDS}
     DEPFILE "${depfile}"

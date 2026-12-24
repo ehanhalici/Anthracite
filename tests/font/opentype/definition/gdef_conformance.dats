@@ -6,7 +6,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
@@ -19,8 +19,8 @@ fun fonts(mode: TestMode): int =
     case+ mode of
     | CoreContracts() => 0
     | FontContracts() =>
-        gdef_test_font(c_argv(1), 97, 769, GlyphBase())
-            + gdef_test_font(c_argv(2), 1576, 1614, GlyphUnclassified())
+        gdef_test_font(argument_at(1), 97, 769, GlyphBase())
+            + gdef_test_font(argument_at(2), 1576, 1614, GlyphUnclassified())
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -50,9 +50,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(CoreContracts())
-        else if ieq(c_argc(), 3) then
+        else if ieq(argument_count(), 3) then
             run(FontContracts())
         else
             2

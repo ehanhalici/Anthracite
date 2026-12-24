@@ -1,6 +1,6 @@
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 
 fun id_test_read(
     f: !Font,

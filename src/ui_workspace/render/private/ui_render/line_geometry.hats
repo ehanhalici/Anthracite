@@ -5,10 +5,10 @@ fn cache_view_release(state: EmbedViewState):<1> void =
     | ~EmbedViewPending() => ()
     | ~EmbedViewReady(key, geometry) => doc_geometry_dispose(geometry)
 
-fn free_cached_texture(path: Buf, texture: uint):<1> void = let
+fn free_cached_texture(path: Buf, r: !Rend, texture: Tex):<1> void = let
     val () = buf_free(path)
 in
-    rend_tex_free(texture)
+    rend_tex_free(r, texture)
 end
 
 fn free_cached_document(path: Buf, doc: Doc, left: &PendingWork >> _):<1> void = let
@@ -17,11 +17,12 @@ in
     pending_work_join(left, doc_free(doc))
 end
 
+(* The images' textures go with the renderer, which the cache does not outlive by a frame. *)
 fun texts_free{n:nat} .<n>. (list: TextList(n)):<1> void =
     case+ list of
     | ~TextNil() => ()
-    | ~TextCons(p, held, rest) => let
-            val () = free_cached_texture(p, held.tex)
+    | ~TextCons(p, _, rest) => let
+            val () = buf_free(p)
         in
             texts_free(rest)
         end
@@ -167,7 +168,7 @@ end
 
 (* What stands for an image nothing is loaded of yet. *)
 fn texture_not_loaded():<> HeldTexture =
-    @{stamp = embedded_source_absent(), tex = 0u, w = ~1, h = ~1, seen = 0LL}
+    @{stamp = embedded_source_absent(), tex = tex_none(), w = ~1, h = ~1, seen = 0LL}
 
 (* The loaded image of path, marked as looked up in the frame of now; texture_not_loaded when there
    is none. *)
@@ -189,19 +190,23 @@ fun textures_find{n:nat} .<n>. (list: !TextList(n), path: !Buf, now: Instant):<1
         end
 
 (* Unlinks the image of path and frees its texture. *)
-fun textures_drop{n:nat} .<n>. (list: &TextList(n) >> [m:nat] TextList(m), path: !Buf):<1> void =
+fun textures_drop{n:nat} .<n>. (
+    list: &TextList(n) >> [m:nat] TextList(m),
+    r: !Rend,
+    path: !Buf
+):<1> void =
     case+ list of
     | TextNil() => ()
     | @TextCons{k}(p, held, rest) =>
         if buffer_equal_from(p, path, 0) then let
             val tail = rest
-            val () = free_cached_texture(p, held.tex)
+            val () = free_cached_texture(p, r, held.tex)
             val () = free@{k}{0}(list)
             val () = list := tail
         in
             ()
         end else let
-            val () = textures_drop(rest, path)
+            val () = textures_drop(rest, r, path)
             prval () = fold@(list)
         in
             ()
@@ -225,6 +230,7 @@ fun textures_room{n,k:nat} .<n>. (list: !TextList(n), room: int(k), now: Instant
    load it again) and the newest left others; the rest are freed. *)
 fun textures_trim{n,k:nat} .<n>. (
     list: &TextList(n) >> [m:nat] TextList(m),
+    r: !Rend,
     left: int(k),
     now: Instant
 ):<1> void =
@@ -232,28 +238,28 @@ fun textures_trim{n,k:nat} .<n>. (
     | TextNil() => ()
     | @TextCons{t}(p, held, rest) =>
         if held.seen = now then let
-            val () = textures_trim(rest, left, now)
+            val () = textures_trim(rest, r, left, now)
             prval () = fold@(list)
         in
             ()
         end else if left > 0 then let
-            val () = textures_trim(rest, left - 1, now)
+            val () = textures_trim(rest, r, left - 1, now)
             prval () = fold@(list)
         in
             ()
         end else let
             val tail = rest
-            val () = free_cached_texture(p, held.tex)
+            val () = free_cached_texture(p, r, held.tex)
             val () = free@{t}{0}(list)
             val () = list := tail
         in
-            textures_trim(list, 0, now)
+            textures_trim(list, r, 0, now)
         end
 
 (* At most MAX_HELD_TEXTURES images are held, or as many as one frame looks up. *)
-fn cache_put_texture(c: &Cache >> _, path: Buf, held: HeldTexture):<1> void = let
+fn cache_put_texture(c: &Cache >> _, r: !Rend, path: Buf, held: HeldTexture):<1> void = let
     val room = textures_room(c.texts, MAX_HELD_TEXTURES - 1, held.seen)
-    val () = textures_trim(c.texts, room, held.seen)
+    val () = textures_trim(c.texts, r, room, held.seen)
 in
     c.texts := TextCons(path, held, c.texts)
 end

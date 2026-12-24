@@ -6,14 +6,15 @@
 #include "support/test_errors.hats"
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
+#include "support/test_files.hats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 
 macdef JPEG_TEST_RGBA_CHANNELS = 4
 
 staload "./jpg_oracle_airlock.sats"
+staload "data_text/source/text_source.sats"
 
 fun compare_pixels{c,t,i:nat | i <= t} .<t-i>. (
     ats_px: !BufN(c),
@@ -105,33 +106,10 @@ in
     err
 end
 
-fun read_fixture_file(path: string): Buf = let
-    val sz = file_size(path)
-in
-    if sz <= 0 then
-        buf_make(4)
-    else let
-        val fd = fs_open_file(path)
-    in
-        if fd < 0 then
-            buf_make(4)
-        else let
-            val room = bufn_make(sz)
-            val n = fs_read_buf(fd, room, sz)
-            val b = buf_index_close(room)
-            val () = fs_close(fd)
-            val ok = buf_set_len_checked(b, n)
-        in
-            if ok then
-                b
-            else let
-                val () = buf_free(b)
-            in
-                buf_make(4)
-            end
-        end
-    end
-end
+fun read_fixture_file(path: string): Buf =
+    case+ text_file_read(path) of
+    | ~TextFile(b) => b
+    | ~TextFileError(_) => buf_make(4)
 
 fun load_progressive_buf(): Buf = let
     val sz1 = fs_size("tests/fixtures/progressive.jpg")

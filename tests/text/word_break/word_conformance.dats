@@ -6,7 +6,8 @@
 #include "./../../support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
@@ -198,10 +199,10 @@ fun check_file(map: !PropertyMap(1), db: !UnicodeDb, path: string): test_summary
         end
 
 fun with_graphemes(map: !PropertyMap(1)): Nat =
-    case+ unicode_load(text_file_read(c_argv(2))) of
+    case+ unicode_load(text_file_read(argument_at(2))) of
     | ~UnicodeDataError() => 1
     | ~UnicodeLoaded(db) => let
-            val summary = check_file(map, db, c_argv(3))
+            val summary = check_file(map, db, argument_at(3))
             val () = unicode_dispose(db)
             val () =
                 println!("event=word_conformance cases=", summary.cases, " errors=", summary.errors)
@@ -210,7 +211,7 @@ fun with_graphemes(map: !PropertyMap(1)): Nat =
         end
 
 fun run(): Nat =
-    case+ property_load(text_file_read(c_argv(1)), WordProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), WordProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(map) => let
             val errors = with_graphemes(map)
@@ -220,7 +221,7 @@ fun run(): Nat =
         end
 
 implement main0() =
-    if ine(c_argc(), 4) then
+    if ine(argument_count(), 4) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

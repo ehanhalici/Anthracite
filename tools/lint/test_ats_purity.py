@@ -5,6 +5,7 @@ import contextlib
 import io
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -101,11 +102,11 @@ class Rules(unittest.TestCase):
     def test_inline_c_and_bindings(self):
         self.assertIn("ATS007", one("%{^\nint f(void) { return 1; }\n%}\n"))
         self.assertIn("ATS008", one('extern fun f(): int = "mac#f"\n'))
-        self.assertIn("ATS008", one('fun f(): int = "mac#anth_die_int"\n', path="src/os/fs.sats"))
+        self.assertIn("ATS008", one('fun f(): int = "mac#anth_die_int"\n', path="src/os_posix/files_c.sats"))
         exported = {"src/x/e.sats": 'fun f(): int = "mac#anth_f"\n',
                     "src/x/e.dats": "implement f() = 1\n"}
         self.assertNotIn("ATS008", [r for _, r in rules(exported, "ATS008")])
-        self.assertEqual(one('fun f(): int = "mac#f"\n', "ATS008", path="src/os/fs.sats"), [])
+        self.assertEqual(one('fun f(): int = "mac#f"\n', "ATS008", path="src/os_posix/files_c.sats"), [])
         roots = "%{^\n#define ANTH_KERNEL_ARENA_IMPL 1\n#include \"core_runtime/kernel/kernel.cats\"\nANTH_KERNEL_ARENA_ROOTS()\n%}\n"
         self.assertEqual(one(roots, "ATS007", path="src/core_runtime/kernel/arena.dats"), [])
         self.assertIn("ATS007", one("%{^\nstatic int x;\n%}\n", path="src/core_runtime/kernel/arena.dats"))
@@ -116,7 +117,7 @@ class Rules(unittest.TestCase):
                      "val v = ptr0_get<int>(p)\n", "extern val errno: int\n",
                      "val k = $extval(int, \"K\")\n"):
             self.assertIn("ATS009", one(text), text)
-        self.assertEqual(one('macdef K = $extval(int, "K")\n', "ATS009", path="src/core_render/gl.sats"), [])
+        self.assertEqual(one('macdef K = $extval(int, "K")\n', "ATS009", path="src/gfx_gl/gl.sats"), [])
 
     def test_metrics(self):
         self.assertIn("ATS010", one("fun loop(n: int): int = if n > 0 then loop(n - 1) else 0\n"))
@@ -256,7 +257,7 @@ class Rules(unittest.TestCase):
                      "val () = glFlush()\n", 'val () = prerrln!("x")\n', "val r = ingress_reject(i)\n"):
             self.assertEqual(mods(call, "ATS024"), ["src/zz"], call)
         self.assertEqual(mods('val () = println!("x")\n', "ATS024", path="src/core_runtime/kernel/k.dats"), [])
-        self.assertEqual(mods("val () = glFlush()\n", "ATS024", path="src/core_render/r.dats"), [])
+        self.assertEqual(mods("val () = glFlush()\n", "ATS024", path="src/gfx_gl/r.dats"), [])
         self.assertEqual(mods('(* println!("x") *)\nval s = "log_warn(x)"\n', "ATS024"), [])
         self.assertEqual(mods("fun log_warn(s: string): void\nval n = print_count(1)\n", "ATS024"), [])
         # The debug probe: only performance_mark / _end / _here, only inside #ifdef ANTHRACITE_PHASE_PROBE
@@ -533,14 +534,15 @@ class Rules(unittest.TestCase):
         self.assertIn("ATS011", [r for _, r in rules({"src/x/new.cats": "int f(void){return 1;}\n"}, "ATS011")])
         loop = {"src/airlock.cats": "void f(void){ for(;;){} }\n"}
         self.assertIn("ATS011", [r for _, r in rules(loop, "ATS011")])
-        grown = {"src/os/fs.cats": "while(1){}\n" * (CFG.legacy_c_loops["src/os/fs.cats"] + 1)}
+        grown = {"src/os_posix/files.cats": "while(1){}\n" * (CFG.legacy_c_loops["src/os_posix/files.cats"] + 1)}
         self.assertIn("ATS011", [r for _, r in rules(grown, "ATS011")])
 
 
 @contextlib.contextmanager
 def temp_index(blobs: dict, from_head: bool = False):
     """A throw-away copy of the index with blobs staged (the real index is untouched); from_head
-    starts it from HEAD's tree instead of the real index (staged work does not leak in)."""
+    starts it from HEAD's tree instead of the real index (staged work does not leak in). A blob of
+    None takes the file out."""
     with tempfile.TemporaryDirectory() as tmp:
         index = os.path.join(tmp, "index")
         real = subprocess.check_output(["git", "rev-parse", "--git-path", "index"], cwd=gate.ROOT, text=True).strip()
@@ -552,6 +554,9 @@ def temp_index(blobs: dict, from_head: bool = False):
             if from_head:
                 subprocess.run(["git", "read-tree", "HEAD"], cwd=gate.ROOT, check=True)
             for path, text in blobs.items():
+                if text is None:
+                    subprocess.run(["git", "update-index", "--force-remove", path], cwd=gate.ROOT, check=True)
+                    continue
                 sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=gate.ROOT, input=text.encode(),
                                      capture_output=True, check=True).stdout.decode().strip()
                 subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{sha},{path}"],
@@ -603,17 +608,18 @@ class TableGrowth(unittest.TestCase):
     def test_staged_table_growth_blocks_and_shrink_passes(self):
         path = "tools/lint/ats_purity.toml"
         head = subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)
-        grown = head.replace('"src/os/fs.cats" = 9', '"src/os/fs.cats" = 10')
+        frozen, count = re.search(r'\[legacy_c_loops\]\n("[^"]+") = (\d+)', head).groups()
+        grown = head.replace(f"{frozen} = {count}", f"{frozen} = {int(count) + 1}")
         self.assertIn("ATS035", staged_ats035({path: grown}))
         listed = head + '\n[[nonterminating]]\nfile = "src/x.dats"\nname = "spin"\nreason = "r"\n'
         self.assertIn("ATS035", staged_ats035({path: listed}))
         self.assertIn("not a ratchet table", staged_ats035({path: head + '\n[made_up]\n"src" = 1\n'}))
-        shrunk = head.replace('"src/os/fs.cats" = 9', '"src/os/fs.cats" = 8').replace("Spin-waits", "Spins")
+        shrunk = head.replace(f"{frozen} = {count}", f"{frozen} = {int(count) - 1}").replace("Spin-waits", "Spins")
         self.assertEqual(staged_ats035({path: shrunk}), "")
         self.assertIn("does not parse", staged_ats035({path: head + "[assume]\n"}))
         ingress = "tools/lint/ingress.toml"
         itext = subprocess.check_output(["git", "show", f"HEAD:{ingress}"], cwd=gate.ROOT, text=True)
-        row = itext + '"src/data/d.dats" = ["src/os/fs.sats"]\n'
+        row = itext + '"src/data/d.dats" = ["src/os/files.sats"]\n'
         self.assertIn("ATS035", staged_ats035({ingress: row}))
 
 
@@ -715,9 +721,64 @@ class TableRefreeze(unittest.TestCase):
 
     def test_other_gate_tables_never_refreeze(self):
         ingress = "tools/lint/ingress.toml"
-        row = self.head(ingress) + '"src/data/d.dats" = ["src/os/fs.sats"]\n'
+        row = self.head(ingress) + '"src/data/d.dats" = ["src/os/files.sats"]\n'
         out = staged_ats035({ingress: row, self.TOOL: self.head(self.TOOL) + "# x\n"}, from_head=True)
         self.assertIn("ATS035", out)
+
+
+class BoundaryMove(unittest.TestCase):
+    """ATS035: a listed C file that is split or renamed takes its row along; the boundary does not grow."""
+
+    TOML = "tools/lint/ats_purity.toml"
+    NEW = "src/zz/moved.cats"
+
+    def setUp(self):
+        self.head = subprocess.check_output(["git", "show", f"HEAD:{self.TOML}"], cwd=gate.ROOT, text=True)
+        self.table = tomllib.loads(self.head)
+        self.old = next(f for f in self.table["legacy_c_loops"] if f.endswith(".cats"))
+        self.text = gate.git_show(f"HEAD:{self.old}")
+        self.moved = self.head.replace(f'"{self.old}"', f'"{self.NEW}"')
+
+    def staged(self, blobs: dict) -> str:
+        return staged_ats035({self.TOML: self.moved, self.old: None, self.NEW: self.text, **blobs}, from_head=True)
+
+    def test_a_renamed_file_is_accepted(self):
+        self.assertEqual(self.staged({}), "")
+
+    def test_a_split_file_is_accepted(self):
+        toml = self.moved.replace(f'  "{self.NEW}",\n', f'  "{self.NEW}",\n  "src/zz/rest.cats",\n')
+        self.assertIn("rest.cats", toml)
+        lines = self.text.split("\n")
+        # The cut is not inside a comment.
+        heads = ("\n".join(lines[:i]) for i in range(len(lines) // 2, len(lines) + 1))
+        first = next(h for h in heads if h.count("/*") == h.count("*/"))
+        rest = "#ifndef REST\n#define REST\n#include <stdio.h>\n" + self.text[len(first):] + "\n#endif\n"
+        self.assertEqual(self.staged({self.TOML: toml, self.NEW: first, "src/zz/rest.cats": rest}), "")
+
+    def test_a_move_takes_nothing_new_along(self):
+        self.assertIn("lines of C", self.staged({self.NEW: self.text + "\nstatic int zz_more;\n"}))
+        self.assertIn("lines of C", self.staged({self.NEW: self.text + "\n#define ZZ(x) ((x) + 1)\n"}))
+        face = next(f for f in self.table["boundary"]["files"] if f.endswith("_c.sats") or f.endswith("mem.sats"))
+        more = gate.git_show(f"HEAD:{face}") + 'fun zz_probe(): void = "mac#zz_probe"\n'
+        self.assertIn("names bound to C", self.staged({face: more}))
+        count = self.table["legacy_c_loops"][self.old]
+        self.assertIn("C loops", self.staged({self.TOML: self.moved.replace(
+            f'"{self.NEW}" = {count}', f'"{self.NEW}" = {count + 1}')}))
+
+    def test_without_a_file_that_left_nothing_moved(self):
+        self.assertIn("nothing moved", self.staged({self.old: self.text}))
+
+    def test_a_new_row_names_a_new_file(self):
+        self.assertIn("not a new file", self.staged({self.NEW: None}))
+        listed = {f for t in ("boundary", "c_sources") for f in self.table[t]["files"]}
+        known = next(f for f in subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD", "src"],
+                                                        cwd=gate.ROOT, text=True).split() if f not in listed)
+        toml = self.moved.replace(f'  "{self.NEW}",\n', f'  "{self.NEW}",\n  "{known}",\n', 1)
+        self.assertIn("not a new file", self.staged({self.TOML: toml}))
+
+    def test_other_lists_do_not_move(self):
+        spin = '\n[[nonterminating]]\nfile = "src/zz/a.dats"\nname = "spin"\nreason = "r"\n'
+        self.assertIn("not a ratchet table", self.staged({self.TOML: self.moved + spin}))
 
 
 def gate_check(files: dict) -> list:

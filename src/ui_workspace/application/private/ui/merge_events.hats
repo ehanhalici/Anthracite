@@ -737,13 +737,13 @@ implement app_external_poll(pf | a) =
             changed
         end
 
-implement app_watch_fd(a) =
+implement app_watch_wake(a) =
     case+ a of
     | @APP(s) => let
-            val fd = ingress_watch_fd(s.watch)
+            val wake = ingress_watch_wake(s.watch)
             val () = fold@(a)
         in
-            fd
+            wake
         end
 
 (* The watched tree follows the vault. *)

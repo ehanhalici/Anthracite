@@ -1,7 +1,7 @@
 #include "text/script/script_test.hats"
 #include "./../../support/test_compare.hats"
 #include "support/test_errors.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 #include "support/test_text_scan.hats"
 

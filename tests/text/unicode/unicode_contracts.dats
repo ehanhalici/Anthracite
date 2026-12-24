@@ -7,7 +7,8 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -153,7 +154,7 @@ fun mirror_unchanged{n:nat}(data: !BidiMirrorsOf(n)): bool =
         andalso ieq(bidi_mirror_codepoint(data, 64831, 1), 64831)
 
 fun check_mirror(): Nat =
-    case+ bidi_mirrors_load(text_file_read(c_argv(1))) of
+    case+ bidi_mirrors_load(text_file_read(argument_at(1))) of
     | ~MirrorsRejected(error) => let
             val () = println!("event=mirror_load_failed")
         in
@@ -206,7 +207,7 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 2) then
+    if ine(argument_count(), 2) then
         exit(2)
     else if igt(run(), 0) then
         exit(1)

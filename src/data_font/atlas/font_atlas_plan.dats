@@ -5,7 +5,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
-staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_atlas.sats"

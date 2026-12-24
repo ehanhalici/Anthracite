@@ -50,8 +50,10 @@ foreach(source IN LISTS sources)
   endif()
 endforeach()
 list(SORT owners)
-# Ingress / WorkerIngress: the outside-world capability (src/ingress), the deliberate ninth and tenth owners.
-set(expected_owners App Buf BufN DocOf Font Image Ingress Plat Rend WorkerIngress)
+# Ingress / WorkerIngress: the outside-world capability (src/ingress), two deliberate owners.
+# Rend and Plat have no assume: each is the state of its chosen backend (src/gfx/gfx.sats,
+# src/win/win.sats), which M009 (tools/lint/ats_modules.py) closes to everyone else.
+set(expected_owners App Buf BufN DocOf Font Image Ingress WorkerIngress)
 if(NOT owners STREQUAL expected_owners)
   message(FATAL_ERROR "Opaque ownership boundary changed: ${owners}")
 endif()

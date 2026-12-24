@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import c_bindings as cb  # noqa: E402
 
-PATH = "src/core_render/gl.sats"        # a file of the [boundary] list
+PATH = "src/gfx_gl/gl.sats"        # a file of the [boundary] list
 DECL = 'abst@ype Loc = $extype "int"\n'
 
 

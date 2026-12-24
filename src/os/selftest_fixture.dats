@@ -4,7 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "effect/need.sats"
-staload "os/fs_buf.sats"
+staload "os/files.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 

@@ -19,10 +19,10 @@
 #include "./../../support/test_compare.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
-staload "os/fs_buf.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "os/files.sats"
+staload "os/process.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/work_publish.sats"
 staload "data_font/resources/font.sats"
@@ -135,8 +135,8 @@ fun slot_name(slot: FaceSlot): string =
 
 fun slot_path(slot: FaceSlot): string =
     case+ slot of
-    | SlotPrimary() => c_argv(3)
-    | SlotFallback() => c_argv(4)
+    | SlotPrimary() => argument_at(3)
+    | SlotFallback() => argument_at(4)
 
 fun slot_text(slot: FaceSlot): string =
     case+ slot of
@@ -169,9 +169,9 @@ end
 
 (* The damaged bytes written, loaded and drawn; then the sound face again. *)
 fun file_drawn(f: !Font, r: !Rend, slot: FaceSlot, sound: Drawn, b: Buf): void = let
-    val wrote = fs_write_buf(c_argv(5), b, buf_len(b))
+    val wrote = fs_write_buf(argument_at(5), b, buf_len(b))
     val () = buf_free(b)
-    val loaded = slot_load(f, slot, c_argv(5))
+    val loaded = slot_load(f, slot, argument_at(5))
     val d = text_drawn(f, r, slot_text(slot))
     val () = print!("  written=", wrote = 1, " loaded=", loaded, " width=", d.width)
 in
@@ -342,9 +342,9 @@ fun mixed_line(f: !Font, r: !Rend): void = let
     val sound = text_drawn(f, r, "abc سلام")
     val face = face_bytes(slot_path(slot))
     val () = damage(face, table_at(face, "GSUB"), DAMAGED_BYTES)
-    val wrote = fs_write_buf(c_argv(5), face, buf_len(face))
+    val wrote = fs_write_buf(argument_at(5), face, buf_len(face))
     val () = buf_free(face)
-    val loaded = slot_load(f, slot, c_argv(5))
+    val loaded = slot_load(f, slot, argument_at(5))
     val d = text_drawn(f, r, "abc سلام")
     val () = println!("sound width=", sound.width, " quads=", sound.quads)
 in
@@ -352,10 +352,10 @@ in
 end
 
 fun started(f: !Font): bool = let
-    val primary = font_use_file(f, c_argv(3))
-    val fallback = font_use_fallback_file(f, c_argv(4))
+    val primary = font_use_file(f, argument_at(3))
+    val fallback = font_use_fallback_file(f, argument_at(4))
     val () = font_set_px(f, FONT_PIXELS)
-    val location: NativeAssetLocation = @{generated = c_argv(1), source = c_argv(2)}
+    val location: NativeAssetLocation = @{generated = argument_at(1), source = argument_at(2)}
     val enabled =
         case+ font_text_enable(f, location) of
         | ~FontTextEnabled() => true
@@ -375,30 +375,23 @@ in
     mixed_line(f, r)
 end
 
-fun with_display(): bool = let
-    val p = plat_open()
-in
-    if not(plat_ok(p)) then let
-        val () = plat_close(p)
-    in
-        false
-    end else let
-        val r = rend_open()
-        val () = rend_begin(r, 640, 480)
-        val f = font_open()
-        val () = performance_enable(1)
-        val ready = started(f)
-        val () = if ready then cases(f, r) else ()
-        val () = font_free(f)
-        val () = rend_close(r)
-        val () = plat_close(p)
-    in
-        ready
-    end
-end
+fun with_display(): bool =
+    case+ test_window_open() of
+    | ~TestWindowNone() => false
+    | ~TestWindowOpen(p, r) => let
+            val () = rend_begin(r, 640, 480)
+            val f = font_open()
+            val () = performance_enable(1)
+            val ready = started(f)
+            val () = if ready then cases(f, r) else ()
+            val () = font_free(f)
+            val () = test_window_close(p, r)
+        in
+            ready
+        end
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if ine(argument_count(), 6) then
         exit(2)
     else if with_display() then
         ()

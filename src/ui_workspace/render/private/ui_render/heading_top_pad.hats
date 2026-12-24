@@ -59,7 +59,7 @@ fn draw_image_quad(
     val dw = boxed.w
     val dh = (if h > 0 then h else boxed.h): WindowH
 in
-    if texture_is_valid(tex) then
+    if not(tex_is_none(tex)) then
         rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
     (* the image bytes are a request not answered yet: the frame is drawn again with them *)
     else if iw < 0 then

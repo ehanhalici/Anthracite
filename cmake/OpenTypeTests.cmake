@@ -11,9 +11,9 @@ set(OT_TEST_C_SOURCES "")
 foreach(MODULE ${OT_TEST_MODULES})
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/opentype/tables/opentype_fixture.sats tests/font/opentype/tables/opentype_contracts.sats ${ATS_INTERFACES})
   list(APPEND OT_TEST_C_SOURCES "${OUTPUT}")
@@ -21,7 +21,7 @@ endforeach()
 add_executable(opentype_conformance EXCLUDE_FROM_ALL ${OT_C_SOURCES} ${OT_TEST_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
+  ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(opentype_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(opentype_conformance m)
 add_test(NAME opentype_conformance COMMAND opentype_conformance)
@@ -31,9 +31,9 @@ add_test(NAME opentype_descriptor_type_error COMMAND "${CMAKE_COMMAND}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_opentype_descriptor_error.cmake")
 foreach(MODULE gdef_metadata_cases gdef_flag_cases gdef_mark_cases gdef_font_cases gdef_attach_cases gdef_conformance)
   add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/opentype/definition/gdef_contracts.sats tests/font/opentype/tables/opentype_fixture.sats ${ATS_INTERFACES})
 endforeach()
@@ -44,7 +44,7 @@ add_executable(gdef_conformance EXCLUDE_FROM_ALL ${OT_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/gdef_attach_cases_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/gdef_font_cases_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/gdef_conformance_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
+  ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gdef_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(gdef_conformance m)
 add_test(NAME gdef_conformance COMMAND gdef_conformance)

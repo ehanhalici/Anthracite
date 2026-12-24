@@ -14,7 +14,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
 staload "foundation/arith.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
@@ -156,7 +156,7 @@ fun clusters(f: !Font): Nat =
         + folded(f, "family_zwj", "👨", "👨‍👩‍👧")
 
 fun enabled(f: !Font): Nat = let
-    val location: NativeAssetLocation = @{generated = c_argv(1), source = c_argv(2)}
+    val location: NativeAssetLocation = @{generated = argument_at(1), source = argument_at(2)}
 in
     case+ font_text_enable(f, location) of
     | ~FontTextEnabled() => clusters(f)
@@ -170,8 +170,8 @@ end
 
 implement main0() = let
     val f = font_open()
-    val primary = font_use_file(f, c_argv(3))
-    val emoji = font_use_emoji_file(f, c_argv(4))
+    val primary = font_use_file(f, argument_at(3))
+    val emoji = font_use_emoji_file(f, argument_at(4))
     val () = font_set_px(f, FONT_PIXELS)
     val errors: Nat =
         if primary andalso emoji then

@@ -19,7 +19,7 @@ staload "mem.sats"
 staload "foundation/instant.sats"
 
 (* The nanoseconds of a file time past its whole seconds: below one second, as the kernel states
-   them. The gate is where the system's record is read (os/fs_buf.dats, sub_second). *)
+   them. The gate is where the system's record is read (os/answers.sats, sub_second). *)
 typedef SubSecond = [n:nat | n < TICK_NANOS] int(n)
 
 (* The length of a wait: at least one microsecond (a request to wait none is no request). *)

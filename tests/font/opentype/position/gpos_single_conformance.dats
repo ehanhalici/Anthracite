@@ -15,7 +15,7 @@ staload "font/opentype/position/gpos_value_contracts.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
 staload "font/opentype/position/gpos_single_contracts.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 datatype TestMode =
@@ -25,7 +25,7 @@ datatype TestMode =
 fun fonts(mode: TestMode): int =
     case+ mode of
     | SyntheticPositions() => 0
-    | FontPositions() => gpos_single_test_font(c_argv(1))
+    | FontPositions() => gpos_single_test_font(argument_at(1))
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -52,9 +52,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(SyntheticPositions())
-        else if ieq(c_argc(), 2) then
+        else if ieq(argument_count(), 2) then
             run(FontPositions())
         else
             2

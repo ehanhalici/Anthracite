@@ -95,7 +95,6 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #define ANTH_KERNEL_POOL_CATS
 #include <pthread.h>
 #include <sched.h>
-#include <fcntl.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -106,15 +105,9 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #define ANTH_RING_SLOTS 256
 #define ANTH_RINGS 3            /* 0 = jobs (main -> workers); 1 + kind = results of kind */
 #define ANTH_WSTATS 8           /* jobs, steals, busy ns, sleeps, cycles, instructions, cache misses */
-#define ANTH_CPU_WORDS 16       /* 1024 CPUs, the layout of glibc's cpu_set_t */
-#define ANTH_CPU_SETS 8         /* topology scratch sets */
 #define ANTH_REGS 64            /* main-thread registers */
 #define ANTH_MAIN_REGS 32       /* where the registers the running main thread writes start */
 #define ANTH_SEARCH_CHUNKS 4096
-#define ANTH_MAX_CPUS 1024
-#define ANTH_TEXT_BYTES 262144  /* sysfs / procfs read buffer (main thread) */
-#define ANTH_PATH_BYTES 1024
-_Static_assert(sizeof(cpu_set_t) == ANTH_CPU_WORDS * sizeof(unsigned long long), "cpu set layout");
 /* A ring's lock and the indices it protects: one line, so whoever holds the lock owns them. Every
  * cell of a ring is plain and reached only under the lock (RingHeld, workers.dats). */
 typedef struct { alignas(ANTH_CACHE_LINE) pthread_mutex_t lock; uint32_t head; uint32_t tail; } AnthRingLine;
@@ -128,8 +121,7 @@ typedef struct {
   AnthRing ring[ANTH_RINGS];
   AnthWakeLine wake;
   alignas(ANTH_CACHE_LINE) _Atomic uint64_t stat[ANTH_WSTATS];            /* worker writes */
-  alignas(ANTH_CACHE_LINE) unsigned long long cpus[ANTH_CPU_WORDS];       /* set before start, read-only after */
-  int core; int chunk;
+  alignas(ANTH_CACHE_LINE) int chunk;                                     /* set before start, read-only after */
   alignas(ANTH_CACHE_LINE) int hw_fd[3]; void *context;                   /* worker-private */
   alignas(ANTH_CACHE_LINE) pthread_t thread; clockid_t clock; int64_t cpu_ns_seen; int active; /* main-private */
 } AnthWorkerRoot;
@@ -143,13 +135,8 @@ extern alignas(ANTH_CACHE_LINE) _Atomic int anth_root_visual_build;
 _Static_assert(ANTH_MAIN_REGS * sizeof(int64_t) % ANTH_CACHE_LINE == 0, "the registers the workers read share no line with the main thread's");
 extern alignas(ANTH_CACHE_LINE) int64_t anth_root_reg[ANTH_REGS];
 extern void *anth_root_wrap_document;
-extern unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS];
-/* /proc/stat ticks per CPU: [0] previous sample, [1] current. */
-extern int64_t anth_root_cpu_busy[2][ANTH_MAX_CPUS], anth_root_cpu_total[2][ANTH_MAX_CPUS];
 extern int anth_root_search_first[ANTH_SEARCH_CHUNKS + 1];
 extern void *anth_root_parked[ANTH_SEARCH_CHUNKS];
-extern unsigned char anth_root_text[ANTH_TEXT_BYTES];
-extern char anth_root_path[ANTH_PATH_BYTES];
 /* Implemented in ATS (ext#); weak identity defaults keep executables without
    job runners linkable (the pool is then never used). */
 void *anth_worker_main(void *index);
@@ -173,10 +160,8 @@ static inline _Noreturn void anth_k_runtime_missing(void) {
   _Pragma("clang diagnostic pop") \
   AnthPoolStartLine anth_root_pool_start = {.lock = PTHREAD_MUTEX_INITIALIZER}; \
   alignas(ANTH_CACHE_LINE) _Atomic int anth_root_visual_build; alignas(ANTH_CACHE_LINE) int64_t anth_root_reg[ANTH_REGS]; \
-  void *anth_root_wrap_document; unsigned long long anth_root_cpuset[ANTH_CPU_SETS][ANTH_CPU_WORDS]; \
-  int64_t anth_root_cpu_busy[2][ANTH_MAX_CPUS], anth_root_cpu_total[2][ANTH_MAX_CPUS]; \
+  void *anth_root_wrap_document; \
   int anth_root_search_first[ANTH_SEARCH_CHUNKS + 1]; void *anth_root_parked[ANTH_SEARCH_CHUNKS]; \
-  unsigned char anth_root_text[ANTH_TEXT_BYTES]; char anth_root_path[ANTH_PATH_BYTES]; \
   __attribute__((weak)) void *anth_worker_context_open(void) { return NULL; } \
   __attribute__((weak)) void anth_worker_context_free(void *context) { (void)context; } \
   __attribute__((weak)) void *anth_worker_run(void *context, void *job) { \
@@ -197,10 +182,6 @@ static inline void * anth_k_ring_payload(int w, int r, int s) { return (ANTH_R(w
 static inline void anth_k_ring_set_payload(int w, int r, int s, void *p) { ((void)(ANTH_R(w, r).payload[(s)] = (p))); }
 static inline long anth_k_wstat(int w, int f) { return ((long)atomic_load_explicit(&anth_root_pool[(w)].stat[(f)], memory_order_relaxed)); }
 static inline void anth_k_wstat_store(int w, int f, long v) { atomic_store_explicit(&anth_root_pool[(w)].stat[(f)], (uint64_t)(v), memory_order_relaxed); }
-static inline unsigned long long anth_k_cpu_word(int w, int i) { return (anth_root_pool[(w)].cpus[(i)]); }
-static inline void anth_k_set_cpu_word(int w, int i, unsigned long long v) { ((void)(anth_root_pool[(w)].cpus[(i)] = (v))); }
-static inline int anth_k_core(int w) { return (anth_root_pool[(w)].core); }
-static inline void anth_k_set_core(int w, int v) { ((void)(anth_root_pool[(w)].core = (v))); }
 static inline int anth_k_chunk(int w) { return (anth_root_pool[(w)].chunk); }
 static inline void anth_k_set_chunk(int w, int v) { ((void)(anth_root_pool[(w)].chunk = (v))); }
 static inline int anth_k_hw_fd(int w, int i) { return (anth_root_pool[(w)].hw_fd[(i)]); }
@@ -220,32 +201,15 @@ static inline long anth_k_reg(int i) { return ((long)anth_root_reg[(i)]); }
 static inline void anth_k_set_reg(int i, long v) { ((void)(anth_root_reg[(i)] = (int64_t)(v))); }
 static inline void * anth_k_wrap_document(void) { return (anth_root_wrap_document); }
 static inline void anth_k_set_wrap_document(void *p) { ((void)(anth_root_wrap_document = (void *)(p))); }
-static inline unsigned long long anth_k_set_word(int s, int i) { return (anth_root_cpuset[(s)][(i)]); }
-static inline void anth_k_set_set_word(int s, int i, unsigned long long v) { ((void)(anth_root_cpuset[(s)][(i)] = (v))); }
-static inline long anth_k_cpu_busy(int t, int c) { return ((long)anth_root_cpu_busy[(t)][(c)]); }
-static inline void anth_k_set_cpu_busy(int t, int c, long v) { ((void)(anth_root_cpu_busy[(t)][(c)] = (v))); }
-static inline long anth_k_cpu_total(int t, int c) { return ((long)anth_root_cpu_total[(t)][(c)]); }
-static inline void anth_k_set_cpu_total(int t, int c, long v) { ((void)(anth_root_cpu_total[(t)][(c)] = (v))); }
 static inline int anth_k_search_first(int i) { return (anth_root_search_first[(i)]); }
 static inline void anth_k_set_search_first(int i, int v) { ((void)(anth_root_search_first[(i)] = (v))); }
 static inline void * anth_k_parked(int i) { return (anth_root_parked[(i)]); }
 static inline void anth_k_set_parked(int i, void *p) { ((void)(anth_root_parked[(i)] = (void *)(p))); }
-static inline int anth_k_text(int i) { return ((int)anth_root_text[(i)]); }
-static inline void anth_k_set_path_byte(int i, int c) { ((void)(anth_root_path[(i)] = (char)(c))); }
-static inline void anth_k_path_put(int off, const char *s) { ((void)memcpy(anth_root_path + (off), (s), strlen(s))); }
 
 /* syscalls */
-static inline int anth_k_open_path(void) { return open(anth_root_path, O_RDONLY | O_CLOEXEC); }
-static inline int anth_k_read_text(int fd, int off, int n) { return ((int)read((fd), anth_root_text + (off), (size_t)(n))); }
-static inline void anth_k_close(int fd) { ((void)close(fd)); }
-static inline int anth_k_getaffinity(int s) { return sched_getaffinity(0, sizeof(cpu_set_t), (cpu_set_t *)anth_root_cpuset[(s)]); }
-static inline int anth_k_getcpu(void) { return sched_getcpu(); }
-static inline long anth_k_clk_tck(void) { return ((long)sysconf(_SC_CLK_TCK)); }
-static inline long anth_k_l2_bytes(void) { return ((long)sysconf(_SC_LEVEL2_CACHE_SIZE)); }
 static inline int anth_k_thread_start(int w) { return pthread_create(&anth_root_pool[(w)].thread, NULL, anth_worker_main, (void *)(intptr_t)(w)); }
 static inline void anth_k_thread_clock(int w) { ((void)pthread_getcpuclockid(anth_root_pool[(w)].thread, &anth_root_pool[(w)].clock)); }
 static inline long anth_k_thread_cpu_ns(int w) { return __extension__({ struct timespec anth_k_ts = {0, 0}; clock_gettime(anth_root_pool[(w)].clock, &anth_k_ts); (long)anth_k_ts.tv_sec * 1000000000L + (long)anth_k_ts.tv_nsec; }); }
-static inline void anth_k_pin_self(int w) { ((void)pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), (cpu_set_t *)anth_root_pool[(w)].cpus)); }
 static inline int anth_k_worker_index(void *arg) { return ((int)(intptr_t)(arg)); }
 static inline void anth_k_yield(void) { ((void)sched_yield()); }
 static inline void anth_k_sleep_us(long us) { ((void)usleep((useconds_t)(us))); }

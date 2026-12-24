@@ -13,9 +13,9 @@ foreach(MODULE arabic_join_fixture arabic_join_checks arabic_join_examples arabi
     arabic_join_model arabic_join_rule_fixture arabic_join_rules arabic_join_stress arabic_join_conformance)
   set(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
   add_custom_command(OUTPUT "${OUTPUT}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -d "${ANTHRACITE_TEST_${MODULE}}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
       -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
     DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/text/arabic/joining/arabic_join_contracts.sats tests/font/glyph/run/glyph_run_contracts.sats
       tests/font/opentype/tables/opentype_fixture.sats tests/text/utf8/utf8_contracts.sats ${ATS_INTERFACES})
@@ -27,7 +27,7 @@ add_executable(arabic_join_conformance EXCLUDE_FROM_ALL ${ARABIC_JOIN_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/opentype_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c"
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c")
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES})
 target_compile_definitions(arabic_join_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(arabic_join_conformance m)
 add_dependencies(arabic_join_conformance unicode_properties)

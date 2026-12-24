@@ -8,8 +8,8 @@ foreach(MODULE ${CLASS_PREDICATE_MODULES})
   list(APPEND CLASS_PREDICATE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/class_predicate_table_dats.c"
-  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -d "${ANTHRACITE_TEST_class_predicate_table}"
-  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src"
+  COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -d "${ANTHRACITE_TEST_class_predicate_table}"
+  COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src"
     -o "${CMAKE_CURRENT_BINARY_DIR}/class_predicate_table_dats.c" -d "${ANTHRACITE_TEST_class_predicate_table}"
   DEPENDS "${ANTHRACITE_TEST_class_predicate_table}" ${ATS_INTERFACES})
 add_executable(class_predicate_table EXCLUDE_FROM_ALL ${CLASS_PREDICATE_C_SOURCES}

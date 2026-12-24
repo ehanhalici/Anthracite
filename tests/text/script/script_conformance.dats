@@ -1,6 +1,7 @@
 #include "text/script/script_test.hats"
 #include "./../../support/test_compare.hats"
-staload "os/fs.sats"
+staload "os/files.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 fun tested(
@@ -11,9 +12,9 @@ fun tested(
 ): int = let
     val units = script_test_units(s, e, d)
     and rejected = script_test_rejections()
-    val scripts = script_test_scripts(a, s, c_argv(5))
-    and extensions = script_test_extensions(s, e, c_argv(6))
-    val ignorables = script_test_ignorables(d, c_argv(7))
+    val scripts = script_test_scripts(a, s, argument_at(5))
+    and extensions = script_test_extensions(s, e, argument_at(6))
+    val ignorables = script_test_ignorables(d, argument_at(7))
     val () = println!(
         "event=script_conformance units=",
         units,
@@ -39,7 +40,7 @@ in
 end
 
 fun with_ignorables(a: !ScriptAliases, s: !PropertyMap(7), e: !ScriptExtensions): int =
-    case+ property_load(text_file_read(c_argv(3)), IgnorableProperty()) of
+    case+ property_load(text_file_read(argument_at(3)), IgnorableProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(d) => let
             val errors = tested(a, s, e, d)
@@ -49,7 +50,7 @@ fun with_ignorables(a: !ScriptAliases, s: !PropertyMap(7), e: !ScriptExtensions)
         end
 
 fun with_extensions(a: !ScriptAliases, s: !PropertyMap(7)): int =
-    case+ script_extensions_load(text_file_read(c_argv(2))) of
+    case+ script_extensions_load(text_file_read(argument_at(2))) of
     | ~ScriptExtensionsRejected(error) => 1
     | ~ScriptExtensionsAccepted(e) => let
             val errors = with_ignorables(a, s, e)
@@ -59,7 +60,7 @@ fun with_extensions(a: !ScriptAliases, s: !PropertyMap(7)): int =
         end
 
 fun with_scripts(a: !ScriptAliases): int =
-    case+ property_load(text_file_read(c_argv(1)), ScriptProperty()) of
+    case+ property_load(text_file_read(argument_at(1)), ScriptProperty()) of
     | ~PropertyRejected(error) => 1
     | ~PropertyLoaded(s) => let
             val errors = with_extensions(a, s)
@@ -69,7 +70,7 @@ fun with_scripts(a: !ScriptAliases): int =
         end
 
 fun run(): int =
-    case+ script_aliases_read(c_argv(4)) of
+    case+ script_aliases_read(argument_at(4)) of
     | ~None_vt() => 1
     | ~Some_vt(a) => let
             val errors = with_scripts(a)
@@ -79,7 +80,7 @@ fun run(): int =
         end
 
 implement main0() =
-    if ine(c_argc(), 8) then
+    if ine(argument_count(), 8) then
         exit(2)
     else let
         val before = mem_live()

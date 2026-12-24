@@ -16,7 +16,7 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "os/cstr.sats"
 
 datatype TestMode =
@@ -26,7 +26,7 @@ datatype TestMode =
 fun fonts(mode: TestMode): int =
     case+ mode of
     | SyntheticPairs() => 0
-    | FontPairs() => gpos_pair_test_font(c_argv(1))
+    | FontPairs() => gpos_pair_test_font(argument_at(1))
 
 fun run(mode: TestMode): int = let
     val baseline = mem_live()
@@ -53,9 +53,9 @@ end
 
 implement main0() = let
     val errors =
-        if ieq(c_argc(), 1) then
+        if ieq(argument_count(), 1) then
             run(SyntheticPairs())
-        else if ieq(c_argc(), 2) then
+        else if ieq(argument_count(), 2) then
             run(FontPairs())
         else
             2

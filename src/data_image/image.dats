@@ -13,7 +13,7 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 staload "data_image/image.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_png.sats"
@@ -121,11 +121,11 @@ implement image_height(im) =
         end
 
 (* The texture of the pixels; none while the loader holds no image. *)
-fn pix_upload(p: !ImagePix, r: !Rend):<1> uint =
+fn pix_upload(p: !ImagePix, r: !Rend):<1> Tex =
     case+ p of
-    | PixNone() => u_zero()
+    | PixNone() => tex_none()
     | @PixSome(pf | w, h, b) => let
-            val t = rend_tex_rgba(r, w, h, bufn_ptr(b))
+            val t = rend_tex_rgba(pf | r, w, h, b)
         in
             fold@(p);
             t

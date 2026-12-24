@@ -4,7 +4,6 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"

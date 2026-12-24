@@ -4,7 +4,7 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/sfnt/sfnt.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
 
 fun run_render_test_run(
     face: !SfntFace,

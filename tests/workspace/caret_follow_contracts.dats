@@ -41,12 +41,12 @@ staload _ = "foundation/doc_pixel.dats"
 staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "os/fs.sats"
+staload "os/process.sats"
 staload "flag.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
-staload "core_platform/platform.sats"
-staload "core_render/render.sats"
+staload "gfx/gfx.sats"
+#include "support/test_window.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_ast/document/doc.sats"
@@ -1314,8 +1314,13 @@ in
 end
 
 fun checked(f: !Font, r: !Rend): Nat = let
-    val dir = c_argv(1)
-    val lines = @(c_atoi(c_argv(2)), c_atoi(c_argv(3)), c_atoi(c_argv(4)), c_atoi(c_argv(5)))
+    val dir = argument_at(1)
+    val lines = @(
+        c_atoi(argument_at(2)),
+        c_atoi(argument_at(3)),
+        c_atoi(argument_at(4)),
+        c_atoi(argument_at(5))
+    )
     var e: Env = @{
         vault = buf_make(256),
         cache = cache_empty(),
@@ -1341,25 +1346,18 @@ in
 end
 
 implement main0() =
-    if ine(c_argc(), 6) then
+    if ine(argument_count(), 6) then
         exit(2)
-    else let
-        val p = plat_open()
-    in
-        if not(plat_ok(p)) then let
-            val () = plat_close(p)
-        in
-            exit(77)
-        end else let
-            val r = rend_open()
-            val f = font_open()
-            val () = font_set_px(f, FONT_PIXELS)
-            val native = test_font_start(f)
-            val errors = (if native then checked(f, r) else 1): Nat
-            val () = font_free(f)
-            val () = rend_close(r)
-            val () = plat_close(p)
-        in
-            if igt(errors, 0) then exit(1) else ()
-        end
-    end
+    else
+        case+ test_window_open() of
+        | ~TestWindowNone() => exit(77)
+        | ~TestWindowOpen(p, r) => let
+                val f = font_open()
+                val () = font_set_px(f, FONT_PIXELS)
+                val native = test_font_start(f)
+                val errors = (if native then checked(f, r) else 1): Nat
+                val () = font_free(f)
+                val () = test_window_close(p, r)
+            in
+                if igt(errors, 0) then exit(1) else ()
+            end
