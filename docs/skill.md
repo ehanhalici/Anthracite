@@ -52,7 +52,7 @@ sözleşmesinden okunur.
 - **Kapsamlı Yaşam Döngüsü, RAII ve Atomik Kalıcılık:** Doğrusal tipler (`Buf`,
   `DocOf` (dışarıda `Doc = [n,t] DocOf(n,t)`), `Font`, `Image`, `Rend`, `Plat`, `App`) tam olarak bir kez serbest
   bırakılır. Kritik dosya yazımları geçici `.tmp` + `fsync` + atomik `rename`
-  (`anth_atomic_write`) üzerinden yapılır.
+  (`write_file`, `src/os/files.sats`) üzerinden yapılır.
 - **Yapılandırılmış Gözlemlenebilirlik:** Günlük çıktıları anahtar-değer
   (`event=... status=...`) veya yapılandırılmış `[BİLEŞEN]` biçiminde üretilir.
 

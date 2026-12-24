@@ -1736,8 +1736,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `event=display_error … error=cannot_open_renderer`).
   - **C sınırı taşındı, büyümedi:** ATS035'e dar bir taşınma izni eklendi (kullanıcı onayı 2026-12-24; koşulları `docs/skill.md`).
     Dalga 0'da C gövdesi 2827 satırdan 2777'ye, bağlanan ad 520'den 505'e indi; döngü sayısı 83'te kaldı (testlerle birlikte).
-  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`usleep`, `flock`, `epoll_*`) ve
+  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`epoll_*`) ve
     `[features]` listesi geçişin sonunda kalkar.
+  - **Kayıt** ancak bütün baytlar yazılıp `fsync`, `close` ve `rename` başarıyla döndüğünde yapılmış sayılır; hangi adım düşerse
+    düşsün eski dosya olduğu gibi kalır. Eskiden `fsync` ve `close` hatası yutuluyordu. Sinyalle kesilen ya da kısa kalan yazma
+    sürer (en çok 4096 kesilme).
+  - **Tek kopya kilidi** sürecin değil, açık dosyanındır: `fcntl(F_OFD_SETLK)`. Kilidi alan tanıtıcı kapanınca biter;
+    `instance.lock`'un başka yoldan açılıp kapanması (klasörü kopyalamak, dosyayı not diye açmak) onu düşürmez, düz `F_SETLK`'de
+    düşürürdü. Kilit doğrusal bir değerdir (`LockHold`), tam bir kez geri verilir. Komut POSIX.1-2024'tedir; başlıklar
+    `_XOPEN_SOURCE=700` altında adını gizlediği için sayısı (37) `instance_lock_c.sats`'ta yazılıdır. `flock` kullanan eski sürümle
+    yenisi birbirinin kilidini görmez.
+  - **Günlük satırı** 8192 bayta kadar tek `write` ile yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
