@@ -149,7 +149,7 @@ def no_lock_is_told(session, env):
 
 
 def headless(session):
-    env = dict(os.environ, DISPLAY="", ANTHRACITE_CONFIG_DIR=str(session.config))
+    env = dict(os.environ, DISPLAY="", WAYLAND_DISPLAY="", ANTHRACITE_CONFIG_DIR=str(session.config))
     for case in (held_lock_blocks, late_pid_is_told, stale_file_does_not_block, no_lock_is_told):
         case(session, env)
 

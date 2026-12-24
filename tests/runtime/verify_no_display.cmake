@@ -7,7 +7,7 @@ foreach(mode application selftest)
   if(mode STREQUAL "selftest")
     set(arguments --selftest)
   endif()
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISPLAY="
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISPLAY=" "WAYLAND_DISPLAY="
       "ANTHRACITE_CONFIG_DIR=${config}" "${EXECUTABLE}" ${arguments}
     WORKING_DIRECTORY "${SOURCE_DIR}" RESULT_VARIABLE result
     OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics TIMEOUT 10)

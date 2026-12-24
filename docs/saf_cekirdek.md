@@ -1786,6 +1786,24 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     32 bit, `ff0000/ff00/ff`); uymayan görselde pencere açılmaz, nedeni günlüğe yazılır. Değişen satırlar sunucunun tuttuğu bir
     resme yollanır, pencere ondan **tek istekle** doldurulur: büyük kare sunucuya çok parçada gider ama yarım kare görünmez. `Expose`
     pikselleri yeniden yollatmaz, resimden doldurtur. MIT-SHM, gerçek bir sunucuda ölçülmüş bir gerek çıkana kadar yok.
+  - **Wayland penceresi** (`win_wl`) bileşimciyle kendi soketinden, yalnız POSIX ile konuşur; libwayland ve libxkbcommon yoktur.
+    Protokol, soketsiz sınanan saf bir istemcide çözülür; protokolün her sayısı tek dosyadadır (`wl_proto.sats`) ve bir test onu
+    protokolün XML'iyle karşılaştırır. Gösterilemeyen kare kaybolmaz: bileşimci yazılanı alınca ya da bir şeyi geri verince pencere
+    yeniden çizim ister. Kırık boru işareti (`SIGPIPE`) bir işleyiciyle karşılanır, çünkü yok sayılan işaret açılan programlara
+    miras kalır. Ölçek değişip piksel boyu aynı kalınca gösterilen kare yeni ölçeği alır, yenisi beklenmez.
+  - **İşlemciyle çizilen kare Wayland penceresinde** (`surf_cpu_wl`): her yer, tamponundaki çizimin yaşını tutar; tampona o yaştan,
+    bileşimciye pencerenin gösterdiği kareden sonra değişen satırlar gider. Kare en az kopya isteyen boş yere yazılır; hiçbir şeyi
+    değiştirmeyen kare gönderilmez. Yetmeyen bellek dörtte bir fazlasıyla yenilenir.
+  - **OpenGL karesi Wayland penceresinde** (`surf_gl_wl`): bileşimcinin kullandığı kartın render düğümünde GBM tamponuna çizilir ve
+    dmabuf olarak verilir; karşılanmayan her durumda pencere adlı bir günlük satırıyla açılmaz. Ek bekleme ya da çit yoktur, çünkü
+    NVIDIA'da kilit, Mesa'da çekirdeğin örtük eşitlemesi yetiyor (ölçüldü). Bir yüzeyin en çok üç tamponu bileşimcide olur, çünkü
+    Mesa dördü de kilitliyken okunan tamponun üstüne çiziyor. Yüzey yeni boyutu kare başlamadan öğrenir (`surface_fit`).
+  - **İşletim sistemi yüzünün sözleşmesi** `tests/os/*_contract.hats`'tadır ve iki kez derlenir: gerçek arka uçla ve
+    `tests/os_memory`'deki, saf ATS ile yazılmış bellekteki sistemle. Yeni bir arka uç bu sözleşmeyi geçer; tutmadığı cümle
+    koşucusunda adıyla yazılır, onarılınca listeden çıkar. Notun yerine konması bellekteki sistemde her çağrıda bir arıza ve her
+    çağrıdan önce başka programın bir işiyle sınanır; bilinen açık durumlar `memory_replace_contracts.dats`'ta (`Hole`) listelidir.
+  - **Öz sınama belleği** pencere açılmadan önce ve kapandıktan sonra ölçer: pencerenin tuttuğu şeyler geç gelebilir (bileşimcinin
+    klavye haritası), pencerenin kendi sızıntısı da görülür.
   - **Öz sınamanın bellek sınırı çizici kapandıktan sonra ölçülür**: işlemciyle çizimin karesi ve dokuları programın belleğindedir,
     OpenGL'inkiler sürücünündür. Sınır 12 MiB'den OpenGL'in 128 KiB'lık köşe tamponu düşülerek 12451840 oldu, yani OpenGL için
     eskisiyle aynı; çizimin payı `drawing=` diye ayrıca yazılır. Çizilmiş yazı tipi `font_close(f, r)` ile kapanır, dokuları da gider.

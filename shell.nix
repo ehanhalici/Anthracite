@@ -31,6 +31,11 @@ pkgs.mkShell {
 
     export ANTHRACITE_LIBPROFILER=${pkgs.gperftools}/lib/libprofiler.so
 
+    # NVIDIA'nın EGL'i GBM parçasını burada bulur; bu olmadan OpenGL + Wayland penceresi NVIDIA'da açılmaz.
+    if [ -d /run/opengl-driver/share/egl/egl_external_platform.d ]; then
+      export __EGL_EXTERNAL_PLATFORM_CONFIG_DIRS="''${__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS:-/run/opengl-driver/share/egl/egl_external_platform.d}"
+    fi
+
     unset NIX_ENFORCE_NO_NATIVE
     export NIX_HARDENING_ENABLE="''${NIX_HARDENING_ENABLE//fortify/}"
 

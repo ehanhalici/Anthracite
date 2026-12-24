@@ -8,7 +8,11 @@ tuşlar) [input.sats](../src/win/input.sats) içindedir. Arka uç derlemede seç
 | Dizin | İş |
 |---|---|
 | [win_x11](../src/win_x11) | X11 bağlantısı, pencere, olaylar, giriş yöntemi, pano |
+| [win_wl](../src/win_wl) | Wayland: protokol, pencere, ölçek, olaylar, klavye, pano; libwayland ve libxkbcommon yok |
 | [surf_gl_x11](../src/surf_gl_x11) | GLX: görselin seçimi, bağlam, karenin pencereye verilmesi ([present.sats](../src/gfx/present.sats)) |
+| [surf_cpu_x11](../src/surf_cpu_x11) | İşlemciyle çizilen karenin değişen satırları X11 penceresine |
+| [surf_gl_wl](../src/surf_gl_wl) | EGL ve GBM: OpenGL karesi ekran kartının tamponuyla Wayland penceresine |
+| [surf_cpu_wl](../src/surf_cpu_wl) | İşlemciyle çizilen karenin değişen satırları paylaşılan bellekle Wayland penceresine |
 
 `Plat`'ın tanımı arka ucun `win_state.sats` dosyasındadır. Program onu yalnız ortak yüzden görür;
 M009 arka uç dosyalarının dışarıdan içe alınmasını reddeder.
@@ -51,7 +55,12 @@ canlı tampon bütçesi bayraklarıyla birleştirir; yalnız hepsi `1` ise başa
 Başarısızlıkta `event=selftest status=failed` yazılır. Renderer'ı `runtime_selftest`
 kapatır ve bütçeyi ondan sonra ölçer; `main` platformu kapatır, sonra başarısız selftest için `exit(1)` çağırır.
 
-Test için geçerli X11/GLX ekranı gerekir. Grafik CTest sarmalayıcısı ekran
+Wayland için kurulmuş programın testleri bir Weston içinde koşar:
+`python3 tests/win_wl/in_weston.py [--on <X11 ekranı ya da card>] <weston> ctest …`; `card` ekransızdır ve kartla
+çizer, OpenGL programı onu ister. Bir programı dışarıdan, dosyalarına bakarak baştan sona
+[end_to_end.py](../tools/verify/end_to_end.py) dener.
+
+X11 programının testi için geçerli X11/GLX ekranı gerekir. Grafik CTest sarmalayıcısı ekran
 yokluğunu başarılı test saymaz; sonuç bayraklarını kontrol eder ve zaman aşımı uygular.
 `selftest_no_display` ekran gerektirmeden hem normal başlatmanın hem `--selftest`
 çağrısının tam olarak `1` döndürdüğünü denetler; sinyal veya zaman aşımı başarı

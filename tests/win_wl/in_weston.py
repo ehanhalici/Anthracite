@@ -30,7 +30,9 @@ def running(weston, w, h, shown=lambda: True, display=None):
         path = pathlib.Path(directory, "log")
         environment = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
         environment |= {"XDG_RUNTIME_DIR": directory, **({"DISPLAY": display} if display not in (None, CARD) else {})}
-        place = ("--backend=headless", "--renderer=gl") if display == CARD else ("--backend=x11", "--renderer=pixman")
+        place = ("--backend=x11", "--renderer=pixman")
+        if display == CARD:
+            place = ("--backend=headless", "--renderer=gl", "--debug")
         with open(path, "wb") as log:
             compositor = subprocess.Popen(
                 [weston, "--no-config", *place, "--shell=kiosk", f"--socket={SOCKET}", "--idle-time=0",
@@ -59,9 +61,23 @@ def main():
     given = sys.argv[1:]
     display = given[1] if given[0] == "--on" else None
     weston, *command = given[2:] if display else given
-    with running(weston, 1100, 720, display=display) as (_, directory):
-        return subprocess.run(command, env={**os.environ, "XDG_RUNTIME_DIR": directory,
-                                            "WAYLAND_DISPLAY": SOCKET}).returncode
+    # 15.0.1 may crash when a window comes after one that is gone (kiosk_shell_output_set_active_surface_tree):
+    # the next program then finds a new one behind the same path
+    with tempfile.TemporaryDirectory(prefix="in") as place:
+        os.chmod(place, 0o700)
+        link = os.path.join(place, SOCKET)
+        program, crashes = None, 0
+        while program is None or program.poll() is None:
+            with running(weston, 1100, 720, display=display) as (compositor, directory):
+                os.symlink(os.path.join(directory, SOCKET), link + ".new")
+                os.replace(link + ".new", link)
+                program = program or subprocess.Popen(
+                    command, env={**os.environ, "XDG_RUNTIME_DIR": place, "WAYLAND_DISPLAY": SOCKET})
+                while program.poll() is None and compositor.poll() is None:
+                    time.sleep(0.05)
+                crashes += program.poll() is None
+        print(f"event=in_weston crashes_of_weston={crashes}")
+        return program.returncode
 
 
 if __name__ == "__main__":

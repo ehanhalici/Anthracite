@@ -115,7 +115,7 @@ target_link_libraries(key_event_contracts PRIVATE anthracite_host native_text_en
   anthracite_platform)
 add_test(NAME key_event_contracts COMMAND key_event_contracts)
 set_tests_properties(key_event_contracts PROPERTIES
-  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
+  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:;WAYLAND_DISPLAY=unset:")
 # The application's pointer path (ui.sats app_press / app_release / app_wheel / app_motion) with
 # no display: a tree row press opens its note, the wheel scrolls the tree and sizes the note, the
 # divider drags; presses whose hit tests measure text are left to the renderer. No X.
@@ -124,7 +124,7 @@ target_link_libraries(mouse_event_contracts PRIVATE anthracite_host native_text_
   anthracite_platform)
 add_test(NAME mouse_event_contracts COMMAND mouse_event_contracts)
 set_tests_properties(mouse_event_contracts PROPERTIES
-  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
+  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:;WAYLAND_DISPLAY=unset:")
 # The tab strip of a pane (ui_tab_strip.sats): tab widths, overflow, the scroll kept in range by
 # the wheel and the arrows, the shown tab brought into view, the hit test of a scrolled strip. Pure.
 anthracite_contract_test(tab_strip_contracts tests/workspace/tab_strip_contracts.dats)
@@ -582,7 +582,7 @@ add_test(NAME wrap_apply_index_contracts COMMAND wrap_apply_index_contracts
   "${CMAKE_SOURCE_DIR}/tests/folds/callout_alinti.md"
   "${CMAKE_SOURCE_DIR}/tests/folds/ic_ice_liste.md")
 set_tests_properties(wrap_apply_index_contracts PROPERTIES LABELS document TIMEOUT 120
-  ENVIRONMENT_MODIFICATION "DISPLAY=unset:")
+  ENVIRONMENT_MODIFICATION "DISPLAY=unset:;WAYLAND_DISPLAY=unset:")
 # The wrapped search query: its rows and the caret over them (no display, the same faces).
 anthracite_contract_test(query_box_contracts tests/search/query_box_contracts.dats)
 add_dependencies(query_box_contracts unicode_data unicode_properties normalization_data
@@ -596,7 +596,7 @@ add_test(NAME query_box_contracts COMMAND query_box_contracts
   "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
   "${WRAP_APPLY_INDEX_FONTS}/noto-emoji/NotoEmoji.ttf")
 set_tests_properties(query_box_contracts PROPERTIES LABELS search TIMEOUT 120
-  ENVIRONMENT_MODIFICATION "DISPLAY=unset:")
+  ENVIRONMENT_MODIFICATION "DISPLAY=unset:;WAYLAND_DISPLAY=unset:")
 # Keyboard caret motions and edits scroll the least amount that shows the caret row.
 anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_contracts.dats)
 target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine
