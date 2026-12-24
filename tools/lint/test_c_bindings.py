@@ -19,6 +19,7 @@ def bindings(ats: str) -> list:
     cb.ALIASES.clear()
     cb.EXTYPES.clear()
     cb.STRUCTS.clear()
+    cb.RESOLVED.clear()
     cb.CLASHES.clear()
     return cb.ats_bindings({PATH: ats}, cb.gate.Config.load(cb.gate.CONFIG))
 
@@ -128,6 +129,13 @@ class ThroughClang(unittest.TestCase):
     def test_accept_and_reject(self):
         self.assertEqual(self.errors('fun get(): Loc = "mac#c_get"\nfun put(l: Loc): void = "mac#c_put"\n'), [])
         errors = self.errors('fun put(l: Loc): void = "mac#c_put_u"\n')
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("parameter 1", errors[0])
+
+    def test_a_c_name_stands_for_the_type_behind_it(self):
+        named = 'abst@ype Named = $extype "loc_t"\n'
+        self.assertEqual(self.errors(named + 'fun put(l: Named): void = "mac#c_put"\n'), [])
+        errors = self.errors(named + 'fun put(l: Named): void = "mac#c_put_u"\n')
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("parameter 1", errors[0])
 

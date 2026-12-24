@@ -77,6 +77,8 @@ COMMENT = re.compile(r"\(\*.*?\*\)", re.S)     # `(pf: Held | (*none*))`: no dyn
 EXTYPE_DECL = re.compile(r"\babst(?:@ype|0ype|type|flat)\s+([A-Za-z_]\w*)\s*=\s*\$extype\s*\"([^\"]*)\"")
 
 
+RESOLVED: dict = {}  # `abst@ype T = $extype "pthread_t"`: T -> the type behind that C name (unsigned long)
+PROBED_TYPE = "anth_probe_type_"
 CLASHES: list = []   # structs declared twice, not alike
 STRUCTS: dict = {}   # `typedef T = $extype_struct "c type" of { field = type, ... }`: T -> (C type, fields, place)
 STRUCT_DECL = re.compile(r"\btypedef\s+([A-Za-z_]\w*)\s*=\s*\$extype_struct\s*\"([^\"]*)\"\s*of\s*\{([^{}]*)\}")
@@ -109,7 +111,7 @@ def compare_extype(name: str, c: str) -> str | None:
     (own,) = declared
     if c_class(c)[0] == "unknown":
         return f"'{name}' ($extype \"{own}\") meets the unclassified C type '{c}'"
-    if c_spelling(own) != c_spelling(c):
+    if c_spelling(c) not in (c_spelling(own), c_spelling(RESOLVED.get(name, own))):
         return f"'{name}' ($extype \"{own}\") vs C '{c}'"
     return None
 
@@ -231,6 +233,9 @@ def probe_source(files: dict, cfg: gate.Config) -> str:
         for block in re.findall(r"%\{[#^$]?\n?(.*?)%\}", text, re.S):
             lines.append(f"/* {path} */")
             lines.append(block)
+    for name, declared in sorted(EXTYPES.items()):
+        if len(declared) == 1:
+            lines.append(f"void {PROBED_TYPE}{name}({min(declared)} v);")
     for name, (own, fields, _) in sorted(STRUCTS.items()):
         lines += [f"void {FIELD}{name}__{f}(__typeof__((({own} *)0)->{f}) v);" for f in fields]
     return "\n".join(lines) + "\n"
@@ -260,6 +265,8 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
         result = qual.split("(", 1)[0].strip()
         funcs.setdefault(node["name"], ([(t.get("desugaredQualType") or t.get("qualType", "")) for t in params],
                                         result, qual.endswith("...)")))
+    RESOLVED.clear()
+    RESOLVED.update((name, funcs[PROBED_TYPE + name][0][0]) for name in EXTYPES if PROBED_TYPE + name in funcs)
     names = set(re.findall(r"^#define\s+([A-Za-z_]\w*)", macros, re.M))
     return funcs, names
 
