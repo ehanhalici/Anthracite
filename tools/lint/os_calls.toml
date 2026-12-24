@@ -9,7 +9,7 @@ atexit = "7.20.4.2"
 exit = "7.20.4.3"
 fflush = "7.19.5.2"
 fgets = "7.19.7.2"
-floor = "7.12.9.2"
+floor = { standard = "7.12.9.2", only = "a build for a processor without the instruction (SSE4.1): elsewhere the compiler writes that" }
 fprintf = "7.19.6.1"
 fputc = "7.19.7.3"
 fputs = "7.19.7.4"

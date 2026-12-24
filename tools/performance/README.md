@@ -9,7 +9,7 @@
 | `proc_cpu.py` | CPU of running apps per process and thread, read from `/proc` only (Electron process tree, Xorg, compositor). `--free` records while the user scrolls by hand and splits the result by focused app and wheel/drag; `--self-test` checks it against a known load. |
 | `xt_input.py` | Paced wheel and scrollbar-thumb drag through XTEST (never keys); stops when the mouse is moved or another window is under it. |
 | `live_matrix.py` | Same input on isolated Anthracite builds and Obsidian, on copies of a vault; medians, ranges, frames and CPU ms per frame. |
-| `tests/performance/perf_budget.py` | CTest `performance_budgets`: counter budgets (no wall time), Xvfb fallback, skip code 77. |
+| `tests/performance/perf_budget.py` | CTest `performance_budgets`: counter budgets (no wall time), Xvfb fallback, skip code 77. `--drawing` (a program that draws with the processor): instructions and bytes held per frame, no display. |
 
 ## Benchmarks
 

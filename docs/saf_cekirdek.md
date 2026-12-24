@@ -1745,7 +1745,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     Özet, dokunun içerik damgasını ve bulanıklığın okuduğu karenin özetini de kapsar. Kare yüzeye kopyasız, doğrusal ödünç verilir:
     ödünçteyken çizilemez, geri verilmeden bırakılamaz. Dönen her tampon kendi yaşını sorar ("bundan sonra hangi satırlar değişti").
     - Bant yüksekliği ölçülerek seçildi: 32 satır, tek satır değişince yaklaşık üç kat komut harcıyordu.
-    - Tek çekirdekle çalışır. Ölçülen tek aşım 3840×2160'ta içeriği de değişen bulanık karedir (16–23 ms).
+    - Tek çekirdekte kalır. Bulanık karenin sütun toplamı, yarıçap kadar yukarıdaki satırınkinden bir satır eksiltip bir satır
+      ekleyerek bulunur. Tek yakalamalı kare yukarıdan aşağıya boyanır, karenin kopyası yerine yalnız bulanıklığın okuyacağı son
+      satırlar tutulur. En pahalı kare (3840×2160, bulanık) 19,7 ms'den 10,2 ms'ye, bellek 76 MB'tan 46 MB'a indi (Ryzen 9 7900X3D,
+      `-march=native`). `--march x86-64` ile aynı kare yaklaşık 23 ms'dir. Komut ve bellek sınırı `performance_budgets`'tadır,
+      derlenen işlemciye göredir.
     - Piksel deposu `BufN` değil türlü dizidir: `BufN` döngülerini derleyici vektörlemiyordu.
   - **Klavye haritası ve ölü tuşlar libxkbcommon'suz okunur** (`win/keymap`, `win/typing`); X11 ve Wayland aynı `win/key_symbol`'ü
     kullanır. Beklenen yanıtlar libxkbcommon'dan bir kez üretildi (`tests/win/data`, üreten `tests/win/keyboard_oracle.py`). Kapsam Latin
