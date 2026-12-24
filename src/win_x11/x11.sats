@@ -18,6 +18,7 @@ static inline unsigned long anth_client_word(const XEvent *event) { return (unsi
 
    A Display is a ptr, a Window, an Atom, a KeySym and a Time a ulint. The int most calls answer says
    nothing: a request the server refuses is told later, to the handler of XSetErrorHandler. *)
+staload "foundation/arith.sats"
 staload "win_x11/win_state.sats"
 staload "win_x11/x11_selection.sats"
 
@@ -122,6 +123,71 @@ typedef XSizeHints = $extype_struct "XSizeHints" of {
 }
 
 fun XSetWMNormalHints(dpy: ptr, w: ulint, hints: &XSizeHints):<!wrt> void = "mac#"
+
+(* ---- Images ---- *)
+
+macdef TrueColor = $extval(int, "TrueColor")
+macdef ZPixmap = $extval(Int, "ZPixmap")
+macdef LSBFirst = $extval(Int, "LSBFirst")
+
+(* How the server reads a pixel of the visual: the kind of visual, and the bits each colour has in it. *)
+typedef Visual = $extype_struct "Visual" of {
+    class = XInt,
+    red_mask = ulint,
+    green_mask = ulint,
+    blue_mask = ulint
+}
+
+(* The visual is the connection's own: lent until it is given back, before the connection ends. *)
+viewdef VisualLent(v:addr) = (Visual @ v, Visual @ v -<lin,prf> void)
+
+(* What a window of the screen has when it is asked for nothing else: its visual, or null when the server
+   names none; the bits of a pixel; and the graphics context that draws in it, the connection's own. *)
+fun XDefaultVisual(
+    dpy: ptr,
+    screen: int
+):<!ref> [v:agez] (option_v(VisualLent(v), v > null) | ptr(v)) = "mac#"
+fun XDefaultDepth(dpy: ptr, screen: int):<!ref> int = "mac#"
+fun XDefaultGC(dpy: ptr, screen: int):<!ref> ptr = "mac#"
+
+(* Pixels in the program's memory, as Xlib is told of them. It asks for every field but its own
+   functions, which XInitImage fills in. *)
+typedef XImage = $extype_struct "XImage" of {
+    width = XInt,
+    height = XInt,
+    xoffset = XInt,
+    format = XInt,
+    data = ptr,
+    byte_order = XInt,
+    bitmap_unit = XInt,
+    bitmap_bit_order = XInt,
+    bitmap_pad = XInt,
+    depth = XInt,
+    bytes_per_line = XInt,
+    bits_per_pixel = XInt,
+    red_mask = ulint,
+    green_mask = ulint,
+    blue_mask = ulint,
+    obdata = ptr
+}
+
+(* 0 when the numbers of the image do not go together. *)
+fun XInitImage(image: &XImage >> _):<!wrt> int = "mac#"
+(* The k rows of the image from row y on, put in the window where they are in the image. Its data are
+   the h rows of w pixels at l, with nothing between them; they are read before this returns, and Xlib
+   counts their bytes in an int. *)
+fun XPutImage{l:addr}{c,w,h,n:int | n <= c; 4 * n <= I32_MAX}{y,k:nat | y + k <= h}(
+    size: MUL(h, w, n), pixels: !array_v(uint, l, c) | dpy: ptr,
+    window: ulint,
+    gc: ptr,
+    image: &XImage,
+    from_x: int(0),
+    from_y: int(y),
+    to_x: int(0),
+    to_y: int(y),
+    width: uint(w),
+    height: uint(k)
+):<!wrt> int = "mac#"
 
 (* ---- The input method ---- *)
 

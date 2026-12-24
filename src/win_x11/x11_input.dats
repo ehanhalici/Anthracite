@@ -156,7 +156,11 @@ fn event_read(p: !Plat, event: &XEvent):<!wrt> RawEvent = let
             x11_release(event.xbutton.x, event.xbutton.y, event.xbutton.state, event.xbutton.button)
         | EventMotion() => x11_motion(event.xmotion.x, event.xmotion.y, event.xmotion.state)
         | EventConfigure() => x11_resize(event.xconfigure.width, event.xconfigure.height)
-        | EventExpose() => x11_expose(event.xexpose.count)
+        | EventExpose() => let
+                val () = surface_exposed(r.surface)
+            in
+                x11_expose(event.xexpose.count)
+            end
         | EventClient() => x11_client(client_word(event), r.wm)
         | EventSelectionRequest() => let
                 val () = r.ask := asked_in(event.xselectionrequest)

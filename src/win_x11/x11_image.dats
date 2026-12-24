@@ -1,0 +1,147 @@
+(* What a surface that sends pixels asks of the X11 window (x11_surface.sats): the default visual, the rows
+   of a frame as images, and whether the window still shows what it was sent. *)
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
+
+staload "flag.sats"
+staload "mem.sats"
+staload "airlock.sats"
+staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
+staload "win/win.sats"
+staload "win_x11/win_state.sats"
+staload "win_x11/x11.sats"
+staload "win_x11/x11_surface.sats"
+#if defined(ANTHRACITE_GFX_CPU)
+#then
+staload "surf_cpu_x11/surf_state.sats"
+
+#endif
+#include "foundation/checked_ix.hats"
+#include "win_x11/x11_status.hats"
+
+(* ---- What the window still shows ---- *)
+
+#if defined(ANTHRACITE_GFX_CPU)
+#then
+implement surface_exposed(surface) = let
+    val+ @CPU_SURFACE(exposed) = surface
+    val () = exposed := On
+in
+    fold@(surface)
+end
+
+implement x11_exposed_taken(p) = let
+    val+ @X11_WIN(r) = p
+    val+ @CPU_SURFACE(exposed) = r.surface
+    val was = exposed
+    val () = exposed := Off
+    prval () = fold@(r.surface)
+    prval () = fold@(p)
+in
+    was
+end
+
+#else
+implement surface_exposed(surface) = ()
+
+implement x11_exposed_taken(p) = Off
+
+#endif
+
+(* ---- The visual ---- *)
+
+fn reading_of{k:int}(kind: int(k)):<> PixelReading =
+    if kind = TrueColor then
+        PixelTrueColor()
+    else
+        PixelOther()
+
+fn visual_told{d:int}(at: ptr, visual: &Visual, depth: int(d)):<> DefaultVisual =
+    @{
+        visual = at,
+        reading = reading_of(visual.class),
+        depth = depth,
+        red = visual.red_mask,
+        green = visual.green_mask,
+        blue = visual.blue_mask
+    }
+
+implement x11_default_visual(dpy, screen) = let
+    val depth = int_word(XDefaultDepth(dpy, screen))
+    val (lent | at) = XDefaultVisual(dpy, screen)
+in
+    if ptr_is_null(at) then let
+        prval None_v() = lent
+    in
+        @{visual = at, reading = PixelOther(), depth = depth, red = 0UL, green = 0UL, blue = 0UL}
+    end else let
+        prval Some_v(lent) = lent
+        prval (visual, give_back) = lent
+        val told = visual_told(at, !at, depth)
+        prval () = give_back(visual)
+    in
+        told
+    end
+end
+
+(* ---- The rows ---- *)
+
+(* The h rows of w pixels from first on as an image: whole words of 32 bits, the lowest byte first,
+   nothing between the rows. *)
+fn image_of{w,h:pos | w <= PX_MAX; h <= PX_MAX}{d:int}(
+    image: &XImage? >> XImage,
+    first: ptr,
+    w: int(w),
+    h: int(h),
+    depth: int(d)
+):<!wrt> void = let
+    val () = image.width := w
+    val () = image.height := h
+    val () = image.xoffset := 0
+    val () = image.format := ZPixmap
+    val () = image.data := first
+    val () = image.byte_order := LSBFirst
+    val () = image.bitmap_unit := 32
+    val () = image.bitmap_bit_order := LSBFirst
+    val () = image.bitmap_pad := 32
+    val () = image.depth := depth
+    val () = image.bytes_per_line := 4 * w
+    val () = image.bits_per_pixel := 32
+    val () = image.red_mask := 0xFF0000UL
+    val () = image.green_mask := 0xFF00UL
+    val () = image.blue_mask := 0xFFUL
+in
+    image.obdata := the_null_ptr
+end
+
+implement x11_rows_put(size, pixels | p, first, w, h, y0, y1) = let
+    val @(dpy, win) = x11_connection(p)
+    val screen = int_word(XDefaultScreen(dpy))
+    var image: XImage?
+    val () = image_of(image, first, w, h, int_word(XDefaultDepth(dpy, screen)))
+in
+    if int_word(XInitImage(image)) = 0 then
+        println!("event=window_image status=rejected width=", w, " height=", h)
+    else
+        x_done(int_word(XPutImage(
+            size, pixels | dpy,
+            win,
+            XDefaultGC(dpy, screen),
+            image,
+            0,
+            y0,
+            0,
+            y0,
+            g1int2uint_int_uint(w),
+            g1int2uint_int_uint(y1 - y0)
+        )))
+end
+
+implement x11_flush(p) = let
+    val @(dpy, _) = x11_connection(p)
+in
+    x_done(int_word(XFlush(dpy)))
+end
