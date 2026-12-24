@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-081'dir; yeni bulgular BUG-082'den devam eder.
+Son kullanılan kimlik BUG-082'dir; yeni bulgular BUG-083'ten devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -69,3 +69,8 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 - Bileşimci boyutu programa bırakırsa (0x0) pencere o anki boyunu seçiyor; büyütülmeden önceki boyunu saklamıyor. Mutter ve KWin
   boyutu kendileri söyler; Weston söylemez. Koddan okundu, denenmedi.
+
+## BUG-082: Wayland'da ilk karenin belleği verilmezse pencere ilk olaya kadar açılmıyor
+
+- Bileşimcide geri verilecek tampon olmadığından `frame_later` yeniden çizim istemez; sonraki herhangi bir olay çizdirir. Bellek ya da
+  dosya tanıtıcısı tükenmişken görülür (sahte bileşimcide 3 sn beklendi, `KindExpose` gelmedi).

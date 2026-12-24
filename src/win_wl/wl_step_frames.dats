@@ -289,12 +289,7 @@ in
     end
 end
 
-(* The frame has the size the window is to have next: the configure that asked for it is answered. *)
-fn shape_taken{m:nat | m + 7 <= OUTPUT_WORDS}(
-    r: &Client >> _,
-    m: int(m),
-    surface: Object(K_wl_surface)
-):<!wrt> Written(m, 7) = let
+implement shape_taken{m}(r, m, surface) = let
     val xdg_surface = r.ids.xdg_surface
     val next = r.window.next
     val m2 = (

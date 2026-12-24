@@ -3,10 +3,7 @@
 
    Two sets of rows are kept apart. What is copied is what changed since the drawing that the buffer at that
    place holds: it was filled some frames ago. What the compositor is told is what changed since the frame that
-   the window shows, whichever place that one is at.
-
-   The gate of the window works on its connection, whose type has no name outside src/win_wl: the functions
-   here take the window, and open it where they call the gate. *)
+   the window shows, whichever place that one is at. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -36,31 +33,26 @@ in
     SurfaceReady(CPU_SURFACE(places))
 end
 
-fun places_closed{link:vtype}{n:nat} .<n>. (
-    link: !link,
-    places: Places(n),
-    close: (!link, PlaceKept) -<fun1> void
-):<1> void =
+fn place_closed(link: !WindowLink, kept: PlaceKept):<1> void =
+    case+ kept of
+    | ~KeptNothing() => ()
+    | ~KeptRoom(memory, _) => memory_close(link, memory)
+    | ~KeptFrame(_ | memory, _, _, _, _) => memory_close(link, memory)
+
+fun places_closed{n:nat} .<n>. (link: !WindowLink, places: Places(n)):<1> void =
     case+ places of
     | ~list_vt_nil() => ()
     | ~list_vt_cons(kept, rest) => let
-            val () = close(link, kept)
+            val () = place_closed(link, kept)
         in
-            places_closed(link, rest, close)
+            places_closed(link, rest)
         end
 
 (* The buffers over the memory go with the connection, which ends next. *)
 implement surface_close(link, surface) = let
     val+ ~CPU_SURFACE(places) = surface
 in
-    places_closed(
-        link,
-        places,
-        lam (link, kept) =<fun1> case+ kept of
-        | ~KeptNothing() => ()
-        | ~KeptRoom(memory, _) => memory_close(link, memory)
-        | ~KeptFrame(_ | memory, _, _, _, _) => memory_close(link, memory)
-    )
+    places_closed(link, places)
 end
 
 (* Nothing is made ahead: a frame is drawn beside the buffers, and rend_present finds one of its size. *)
@@ -172,11 +164,13 @@ in
 end
 
 (* The place keeps the other from now on, and what it kept is of no more use. *)
-fn place_put(p: !Plat, place: FramePlace, kept: PlaceKept):<1> void =
-    case+ place_exchange(p, place, kept) of
-    | ~KeptNothing() => ()
-    | ~KeptRoom(memory, _) => memory_left(p, memory)
-    | ~KeptFrame(_ | memory, _, _, _, _) => memory_left(p, memory)
+fn place_put(p: !Plat, place: FramePlace, kept: PlaceKept):<1> void = let
+    val before = place_exchange(p, place, kept)
+    val+ @WL_WIN(window) = p
+    val () = place_closed(window.link, before)
+in
+    fold@(p)
+end
 
 (* ---- The place of a frame ---- *)
 

@@ -7,7 +7,7 @@ staload "win_wl/wl_surface.sats"
 
 (* The most words one memory has, and the most pixels a frame has: the same number, by the types of
    memory_open and frame_lend. *)
-stadef FRAME_WORDS_MAX = 268435455
+stadef FRAME_WORDS_MAX = MEMORY_WORDS_MAX
 
 macdef FRAME_WORDS_MAX = 268435455
 

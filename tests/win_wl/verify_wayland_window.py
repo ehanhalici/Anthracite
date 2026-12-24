@@ -338,6 +338,25 @@ def fractional_scale(exe):
 
 
 @scenario
+def another_scale_with_the_same_pixels(exe):
+    with Window(exe, fraction=240) as w:
+        c = w.compositor
+        w.expect("resize", x=1100, y=720)
+        frame = w.shows(1)
+        assert (frame["size"], frame["shown_at"]) == ((1100, 720), (550, 360)), frame
+        # the frame that is shown has the pixels already: the program has nothing to draw, and the size is answered
+        c.send(c.surface.fraction, "preferred_scale", 120)
+        c.configure(1100, 720)
+        c.together()
+        w.reach(lambda: not c.xdg.configures, "the answer")
+        w.reach(lambda: c.surface.dest == (1100, 720), "the size on the screen")
+        w.pointed(100, 60)
+        w.expect("motion", x=100, y=60)
+        assert len(c.frames) == 1, c.frames
+        w.ends()
+
+
+@scenario
 def whole_scales(exe):
     with Window(exe, preferred_scale=2) as w:
         c = w.compositor

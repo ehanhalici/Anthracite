@@ -23,6 +23,9 @@ staload "win_wl/wl_objects.sats"
 staload "win_wl/wl_proto.sats"
 staload "win_wl/wl_shared_memory.sats"
 
+(* The connection of the window, by a name of this file: a surface imports nothing else of the window. *)
+vtypedef WindowLink = WinLink
+
 (* ---- Places ---- *)
 
 stadef FRAME_PLACES = 4
@@ -44,6 +47,9 @@ fun place_state(link: !WinLink, place: FramePlace):<> PlaceState
 fun place_clear(link: !WinLink, place: FramePlace):<!wrt> void
 
 (* ---- Shared memory ---- *)
+
+(* The most words one memory has: as many bytes as the protocol counts. *)
+stadef MEMORY_WORDS_MAX = SHARED_WORDS_MAX
 
 (* What the compositor knows the memory by. *)
 typedef MemoryName = ObjectOr0(K_wl_shm_pool)

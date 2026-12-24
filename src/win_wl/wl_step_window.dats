@@ -169,7 +169,7 @@ fn screen_left{m:words_before}(
     r: &Client >> _,
     m: int(m),
     i: natLt(SCREENS)
-):<!wrt> Written(m, 12) = let
+):<!wrt> Written(m, 15) = let
     val screen = screen_at(r.screens, i)
     val output = screen.output
     val () = screen_put(
@@ -454,21 +454,15 @@ in
         m
 end
 
-(* The window has the size it is to have: the configure is answered without a frame. *)
-fn configure_answered{m:nat | m + 5 <= OUTPUT_WORDS}(
+(* The frame that is shown has the pixels of the next one: it takes its shape, and no other is waited for. *)
+fn shape_answered{m:nat | m + 9 <= OUTPUT_WORDS}(
     r: &Client >> _,
     m: int(m)
-):<!wrt> Written(m, 5) = let
-    val xdg_surface = r.ids.xdg_surface
+):<!wrt> Written(m, 9) = let
     val surface = r.ids.surface
 in
-    if ~r.window.pending then
-        m
-    else if ~object_is(xdg_surface) then
-        m
-    else if object_is(surface) then let
-        val () = r.window.pending := false
-        val m2 = xdg_surface_ack_configure(r.output, m, xdg_surface, r.window.serial)
+    if object_is(surface) then let
+        val m2 = shape_taken(r, m, surface)
     in
         wl_surface_commit(r.output, m2, surface)
     end else
@@ -509,8 +503,10 @@ implement window_follow{m}(r, m) = let
 in
     if ~r.window.acked then
         m2
-    else if same_shape(next, r.window.shown) then
-        configure_answered(r, m2)
+    else if ~same_size(pixels, r.window.shown.pixels) then
+        m2
+    else if r.window.pending orelse ~same_shape(next, r.window.shown) then
+        shape_answered(r, m2)
     else
         m2
 end

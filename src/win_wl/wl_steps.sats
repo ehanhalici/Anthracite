@@ -222,8 +222,16 @@ fun step_feedback{n:events_before}{m:words_before}(
 (* ---- What more than one of them does ---- *)
 
 (* The size the window is to have next, from what was asked for and the scale; the program is told when it is
-   not the one it was told of last. A window that has it already answers a configure at once. *)
-fun window_follow{m:nat | m + 10 <= OUTPUT_WORDS}(r: &Client >> _, m: int(m)):<!wrt> Written(m, 10)
+   not the one it was told of last. The frame shown stays when it has as many pixels as the next one is to
+   have: no other comes for the same size, so what the compositor asked for is answered at once. *)
+fun window_follow{m:nat | m + 13 <= OUTPUT_WORDS}(r: &Client >> _, m: int(m)):<!wrt> Written(m, 13)
+(* The window has the size and the scale it is to have next, by the frame that is shown from the next commit on:
+   the configure that asked for them is answered. *)
+fun shape_taken{m:nat | m + 7 <= OUTPUT_WORDS}(
+    r: &Client >> _,
+    m: int(m),
+    surface: Object(K_wl_surface)
+):<!wrt> Written(m, 7)
 (* The devices of the seat, as soon as it and what makes them are there. *)
 fun seat_devices{m:nat | m + 8 <= OUTPUT_WORDS}(r: &Client >> _, m: int(m)):<!wrt> Written(m, 8)
 (* The seat is gone, and every device of it. *)
