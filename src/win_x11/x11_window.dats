@@ -305,6 +305,15 @@ in
     @(r.dpy, r.win)
 end
 
+implement x11_surface_exchange(p, next) = let
+    val+ @X11_WIN(r) = p
+    val was = r.surface
+    val () = r.surface := next
+    prval () = fold@(p)
+in
+    was
+end
+
 implement platform_dimensions(p) =
     case+ p of
     | @X11_WIN(r) => let

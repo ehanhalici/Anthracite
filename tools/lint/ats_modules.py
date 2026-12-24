@@ -120,6 +120,7 @@ BACKEND_DOORS = {
     "src/os_linux/watch_state.sats": ("src/os/change_watch.sats",),
     "src/win_x11/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
     "src/win_x11/x11_surface.sats": ("src/surf_gl_x11", "src/surf_cpu_x11"),
+    "src/win_x11/x11_picture.sats": ("src/surf_cpu_x11",),
     "src/win_wl/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats", "src/surf_gl_wl", "src/surf_cpu_wl"),
     "src/win_wl/wl_surface.sats": ("src/surf_gl_wl", "src/surf_cpu_wl"),
     "src/surf_gl_x11/surf_state.sats": ("src/win_x11",),

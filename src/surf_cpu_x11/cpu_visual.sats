@@ -1,5 +1,5 @@
 (* Whether a visual shows the pixels of a frame (gfx_cpu/cpu_ink.sats) as they are. *)
-staload "win_x11/x11_surface.sats"
+staload "win_x11/x11_picture.sats"
 
 (* Of a visual whose pixels have d bits. *)
 datatype VisualFit(d:int) =

@@ -177,6 +177,9 @@ in
     glXDestroyContext(held | dpy, context)
 end
 
+(* Every frame is shown whole. *)
+implement surface_exposed(surface) = ()
+
 (* The context of the window is current since plat_open. *)
 implement rend_open(p) =
     case+ gl_device_open() of

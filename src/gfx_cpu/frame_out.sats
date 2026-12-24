@@ -56,6 +56,9 @@ fun frame_row{w,h,n:nat | w <= PX_MAX; n <= PIXELS_MAX}{y:nat | y <= h}(
     w: int(w)
 ):<> [b:nat | b <= n] (MUL(y, w, b) | int(b))
 
+(* An age, by a name of this file: a surface imports nothing else of the renderer. *)
+typedef AgeOfFrame = FrameAge
+
 (* The age no drawing has: after it, every row changed. *)
 fun frame_age_none():<> FrameAge
 (* The age of the pixels lent. *)

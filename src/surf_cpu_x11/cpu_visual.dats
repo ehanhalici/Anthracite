@@ -4,7 +4,7 @@
 #include "share/atspre_staload.hats"
 #include "foundation/arith_strict.hats"
 
-staload "win_x11/x11_surface.sats"
+staload "win_x11/x11_picture.sats"
 staload "surf_cpu_x11/cpu_visual.sats"
 
 (* The bits of the three colours in a pixel of a frame. *)

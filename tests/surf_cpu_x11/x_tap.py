@@ -1,5 +1,6 @@
 """A display of its own that hands everything on to a real X server and keeps a list of what the program
-asks: the requests of the X11 protocol, those that put an image with the place and the size of it.
+asks: the requests of the X11 protocol, those that put an image or copy an area with the place and the size
+of it.
 
 The program is started with the path of the tap's socket as its DISPLAY.
 """
@@ -10,7 +11,8 @@ import socket
 import struct
 import threading
 
-PUT_IMAGE = 72
+PUT_IMAGE, COPY_AREA = 72, 62
+BODY = {PUT_IMAGE: 20, COPY_AREA: 24}   # the bytes of a request that are read, after its length
 
 
 class Requests:
@@ -42,7 +44,7 @@ class Requests:
         if len(head) < 4:
             return 4
         is_long = head[2:4] == b"\0\0"
-        return (8 if is_long else 4) + (20 if head[0] == PUT_IMAGE else 0)
+        return (8 if is_long else 4) + BODY.get(head[0], 0)
 
     def take(self):
         head, self.head = self.head, b""
@@ -55,8 +57,11 @@ class Requests:
         words = short or struct.unpack("<I", head[4:8])[0]
         self.skip = 4 * words - len(head)
         if head[0] == PUT_IMAGE:
-            _, _, w, h, x, y, pad, depth = struct.unpack("<IIHHhhBBxx", head[-20:])
-            self.seen.append(dict(x=x, y=y, w=w, h=h, depth=depth, form=head[1], bytes=self.skip))
+            into, _, w, h, x, y, pad, depth = struct.unpack("<IIHHhhBBxx", head[-20:])
+            self.seen.append(dict(put=into, x=x, y=y, w=w, h=h, depth=depth, form=head[1], bytes=self.skip))
+        elif head[0] == COPY_AREA:
+            out_of, into, _, from_x, from_y, x, y, w, h = struct.unpack("<IIIhhhhHH", head[-24:])
+            self.seen.append(dict(copy=out_of, into=into, start=(from_x, from_y), x=x, y=y, w=w, h=h))
         else:
             self.seen.append(head[0])
 

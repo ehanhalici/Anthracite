@@ -1,55 +1,17 @@
-(* What a surface that sends pixels asks of the X11 window (x11_surface.sats): the default visual, the rows
-   of a frame as images, and whether the window still shows what it was sent. *)
+(* The pictures of x11_picture.sats. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "foundation/arith_strict.hats"
 
-staload "flag.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
-staload "win/win.sats"
-staload "win_x11/win_state.sats"
 staload "win_x11/x11.sats"
-staload "win_x11/x11_surface.sats"
-#if defined(ANTHRACITE_GFX_CPU)
-#then
-staload "surf_cpu_x11/surf_state.sats"
-
-#endif
+staload "win_x11/x11_picture.sats"
 #include "foundation/checked_ix.hats"
 #include "win_x11/x11_status.hats"
-
-(* ---- What the window still shows ---- *)
-
-#if defined(ANTHRACITE_GFX_CPU)
-#then
-implement surface_exposed(surface) = let
-    val+ @CPU_SURFACE(exposed) = surface
-    val () = exposed := On
-in
-    fold@(surface)
-end
-
-implement x11_exposed_taken(p) = let
-    val+ @X11_WIN(r) = p
-    val+ @CPU_SURFACE(exposed) = r.surface
-    val was = exposed
-    val () = exposed := Off
-    prval () = fold@(r.surface)
-    prval () = fold@(p)
-in
-    was
-end
-
-#else
-implement surface_exposed(surface) = ()
-
-implement x11_exposed_taken(p) = Off
-
-#endif
 
 (* ---- The visual ---- *)
 
@@ -87,7 +49,31 @@ in
     end
 end
 
-(* ---- The rows ---- *)
+(* ---- A picture ---- *)
+
+fn default_context(dpy: ptr):<!ref> ptr = XDefaultGC(dpy, XDefaultScreen(dpy))
+
+implement x11_picture_make(dpy, win, w, h) = let
+    val depth = XDefaultDepth(dpy, XDefaultScreen(dpy))
+in
+    PICTURE(
+        XCreatePixmap(
+            dpy,
+            win,
+            g1int2uint_int_uint(w),
+            g1int2uint_int_uint(h),
+            g0int2uint_int_uint(depth)
+        ),
+        w,
+        h
+    )
+end
+
+implement x11_picture_free(dpy, picture) = let
+    val+ ~PICTURE(name, _, _) = picture
+in
+    x_done(int_word(XFreePixmap(dpy, name)))
+end
 
 (* The h rows of w pixels from first on as an image: whole words of 32 bits, the lowest byte first,
    nothing between the rows. *)
@@ -117,19 +103,18 @@ in
     image.obdata := the_null_ptr
 end
 
-implement x11_rows_put(size, pixels | p, first, w, h, y0, y1) = let
-    val @(dpy, win) = x11_connection(p)
-    val screen = int_word(XDefaultScreen(dpy))
+implement x11_rows_put(size, pixels | dpy, into, first, y0, y1) = let
+    val+ PICTURE(name, w, h) = into
     var image: XImage?
-    val () = image_of(image, first, w, h, int_word(XDefaultDepth(dpy, screen)))
+    val () = image_of(image, first, w, h, int_word(XDefaultDepth(dpy, XDefaultScreen(dpy))))
 in
     if int_word(XInitImage(image)) = 0 then
         println!("event=window_image status=rejected width=", w, " height=", h)
     else
         x_done(int_word(XPutImage(
             size, pixels | dpy,
-            win,
-            XDefaultGC(dpy, screen),
+            name,
+            default_context(dpy),
             image,
             0,
             y0,
@@ -140,8 +125,24 @@ in
         )))
 end
 
-implement x11_flush(p) = let
-    val @(dpy, _) = x11_connection(p)
+implement x11_rows_show(dpy, win, from, y0, y1) = let
+    val+ PICTURE(name, w, _) = from
 in
-    x_done(int_word(XFlush(dpy)))
+    x_done(int_word(XCopyArea(
+        dpy,
+        name,
+        win,
+        default_context(dpy),
+        0,
+        y0,
+        g1int2uint_int_uint(w),
+        g1int2uint_int_uint(y1 - y0),
+        0,
+        y0
+    )))
 end
+
+implement x11_shows_unanswered(dpy) =
+    x_done(int_word(XSetGraphicsExposures(dpy, default_context(dpy), False)))
+
+implement x11_flush(dpy) = x_done(int_word(XFlush(dpy)))

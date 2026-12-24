@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from x_tap import Tap  # noqa: E402
 
 Z_PIXMAP, ALL_PLANES, EXPOSE, OVERRIDE_REDIRECT = 2, 0xFFFFFFFF, 12, 1 << 9
-GET_SELECTION_OWNER = 23
+GET_SELECTION_OWNER, CREATE_PIXMAP, FREE_PIXMAP, CHANGE_CONTEXT = 23, 53, 54, 56
 GROUND = 0x151515
 BAND = 16               # BAND_ROWS of src/gfx_cpu/cpu_bands.sats
 WIDE, HIGH = 1100, 720  # the size a window opens with
@@ -167,6 +167,7 @@ class Window:
         found = re.fullmatch(rf"window=(\d+) w={WIDE} h={HIGH}", runner.first)
         assert found, runner.first
         self.id, self.w, self.h, self.bands = int(found[1]), WIDE, HIGH, None
+        self.kept = None    # the size of the picture the server has
         self.frames = self.images = 0
 
     def wrong(self, rects):
@@ -177,12 +178,19 @@ class Window:
         return sum(a != b for a, b in zip(zip(*now), zip(*wanted)))
 
     def show(self, name, rects, lost=False):
-        """A frame of the rectangles: the window has its pixels, and only the rows that changed were sent."""
+        """A frame of the rectangles: the window has its pixels, only the rows that changed went into the picture
+        the server keeps, and the window was filled from it at once: those rows, or all when it lost some."""
         said = self.runner.ask(1, len(rects), *(number for rect in rects for number in rect))
         assert said == f"frame w={self.w} h={self.h} owned=false", (name, said)
         asked = self.runner.tap.taken()
-        images = [request for request in asked if isinstance(request, dict)]
-        assert [request for request in asked if request not in images] == [GET_SELECTION_OWNER], (name, asked)
+        images = [request for request in asked if isinstance(request, dict) and "put" in request]
+        shown = [request for request in asked if isinstance(request, dict) and "copy" in request]
+        is_new = self.kept != (self.w, self.h)
+        # the first time the graphics context is told that a copy needs no answer
+        first, later = [CREATE_PIXMAP, CHANGE_CONTEXT], [FREE_PIXMAP, CREATE_PIXMAP]
+        pictures = (later if self.kept else first) if is_new else []
+        others = [request for request in asked if not isinstance(request, dict)]
+        assert others == [*pictures, GET_SELECTION_OWNER], (name, asked)
         assert all((i["x"], i["w"], i["depth"], i["form"]) == (0, self.w, 24, Z_PIXMAP) for i in images), (name, images)
         assert all(i["bytes"] == 4 * i["w"] * i["h"] for i in images), (name, images)
         rows = []
@@ -192,12 +200,17 @@ class Window:
             else:
                 rows.append((image["y"], image["y"] + image["h"]))
         bands = bands_of(rects, self.w, self.h)
-        before = self.bands if self.bands and not lost else [None] * len(bands)
+        before = [None] * len(bands) if is_new else self.bands
         wanted = runs([a != b for a, b in zip(before, bands)], self.h)
         assert rows == wanted, f"{name}: rows {rows}, not {wanted}"
+        filled = [(0, self.h)] if is_new or lost else [(rows[0][0], rows[-1][1])] if rows else []
+        assert [(c["y"], c["y"] + c["h"]) for c in shown] == filled, f"{name}: shown {shown}, not {filled}"
+        assert all((c["into"], c["x"], c["w"], c["start"]) == (self.id, 0, self.w, (0, c["y"])) for c in shown), shown
+        assert len({c["copy"] for c in shown} | {i["put"] for i in images}) <= 1, f"{name}: more than one picture"
+        assert not shown or asked.index(shown[0]) > max([n for n, r in enumerate(asked) if r in images], default=-1)
         wrong = self.wrong(rects)
         assert wrong == 0, f"{name}: {wrong} pixels are not those of the picture"
-        self.bands = bands
+        self.bands, self.kept = bands, (self.w, self.h)
         self.frames, self.images = self.frames + 1, self.images + len(images)
 
     def news(self, wanted, seconds=10):
@@ -289,7 +302,7 @@ def check_sizes(window):
         before = window.w, window.h
         shown = window.screen.read(window.id, *before)
         window.screen.resize(window.id, w, h)
-        window.w, window.h, window.bands = w, h, None
+        window.w, window.h = w, h
         # until a frame of the new size comes nothing else is painted: no flash of a background
         kept = kept_rows(window.screen.read(window.id, w, h), shown, (w, h), before)
         assert kept, f"{before} -> {(w, h)}: the server painted over the window"

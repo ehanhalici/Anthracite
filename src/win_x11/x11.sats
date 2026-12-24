@@ -173,12 +173,12 @@ typedef XImage = $extype_struct "XImage" of {
 
 (* 0 when the numbers of the image do not go together. *)
 fun XInitImage(image: &XImage >> _):<!wrt> int = "mac#"
-(* The k rows of the image from row y on, put in the window where they are in the image. Its data are
+(* The k rows of the image from row y on, put in a window or a pixmap where they are in the image. Its data are
    the h rows of w pixels at l, with nothing between them; they are read before this returns, and Xlib
    counts their bytes in an int. *)
 fun XPutImage{l:addr}{c,w,h,n:int | n <= c; 4 * n <= I32_MAX}{y,k:nat | y + k <= h}(
     size: MUL(h, w, n), pixels: !array_v(uint, l, c) | dpy: ptr,
-    window: ulint,
+    into: ulint,
     gc: ptr,
     image: &XImage,
     from_x: int(0),
@@ -188,6 +188,24 @@ fun XPutImage{l:addr}{c,w,h,n:int | n <= c; 4 * n <= I32_MAX}{y,k:nat | y + k <=
     width: uint(w),
     height: uint(k)
 ):<!wrt> int = "mac#"
+
+(* A pixmap: a picture in the server's memory, by the name it is given here. It is freed by its name. *)
+fun XCreatePixmap(dpy: ptr, like: ulint, w: uint, h: uint, depth: uint):<!wrt> ulint = "mac#"
+fun XFreePixmap(dpy: ptr, pixmap: ulint):<!wrt> int = "mac#"
+fun XCopyArea(
+    dpy: ptr,
+    from: ulint,
+    into: ulint,
+    gc: ptr,
+    from_x: int,
+    from_y: int,
+    width: uint,
+    height: uint,
+    to_x: int,
+    to_y: int
+):<!wrt> int = "mac#"
+(* Whether the server tells of what a copy could not show, or that it could show everything. *)
+fun XSetGraphicsExposures(dpy: ptr, gc: ptr, told: int):<!wrt> int = "mac#"
 
 (* ---- The input method ---- *)
 
