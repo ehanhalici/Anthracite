@@ -15,11 +15,12 @@ from pathlib import Path
 TRACEME, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 0, 12, 13, 24, 0x4200
 TRACESYSGOOD, EXITKILL = 0x1, 0x100000
 Registers = ctypes.c_ulonglong * 27
-RAX, RDX, RSI, RDI, ORIG_RAX = 10, 12, 13, 14, 15
+RAX, RDX, RSI, RDI, ORIG_RAX, RIP = 10, 12, 13, 14, 15, 16
 WORD = 1 << 64
 AT_FDCWD = -100
 # System call numbers (asm/unistd_64.h).
-READ, WRITE, CLOSE = 0, 1, 3
+READ, WRITE, CLOSE, POLL = 0, 1, 3, 7
+PIPES = 22, 293         # a C library makes pipe(2) with either
 NANOSLEEP, FCNTL, FSYNC, RENAME, UNLINK = 35, 72, 74, 82, 87
 GETDENTS64, CLOCK_NANOSLEEP = 217, 230
 INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1, RENAMEAT2 = 254, 257, 294, 316
@@ -66,6 +67,13 @@ def skip_call(regs):
 
 def answer_error(regs, number):
     regs[RAX] = WORD - number
+
+
+def make_again(regs, number):
+    """At the return of a call skip_call kept from being made: the program makes it now, as if it had not
+    come to it before."""
+    regs[RAX] = number
+    regs[RIP] -= 2      # the length of the instruction that enters the system
 
 
 def follow(process, visit):

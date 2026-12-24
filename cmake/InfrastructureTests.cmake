@@ -617,6 +617,12 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME stop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_stop.py"
     "$<TARGET_FILE:stop_contracts>")
   set_tests_properties(stop_contracts PROPERTIES TIMEOUT 120)
+  # What ends a wait: news, the time, the ask to end, also one that comes just before the sleep.
+  anthracite_contract_test(wait_contracts tests/os/wait_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/wait_posix_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c")
+  add_test(NAME wait_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_wait.py"
+    "$<TARGET_FILE:wait_contracts>")
+  set_tests_properties(wait_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   # What the runtime kernel asks of the system: the calls as they are made, and each of them refused.
   anthracite_contract_test(kernel_system_contracts tests/os/kernel_system_contracts.dats)
   add_test(NAME kernel_system_contracts COMMAND python3
