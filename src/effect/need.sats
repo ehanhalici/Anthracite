@@ -143,7 +143,7 @@ datatype StampKind =
 
 datavtype StampedList(int) =
     | StampedNil(0) of ()
-    | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, SubSecond, StampedList(n))
+    | {n:nat} StampedCons(n + 1) of (Buf, FileKind, llint, SubSecond, StampedList(n))
 
 (* The endings of a DirRead: StampedCut holds the entries read before the listing broke off. *)
 datavtype StampedRead =
@@ -154,12 +154,15 @@ datavtype StampedRead =
 
 fun stamped_list_free{n:nat}(xs: StampedList(n)):<!ntm,!ref,!wrt> void
 
+(* The bytes of a file, as the system counts them: any number of 64 bits. *)
+typedef FileLength = [v:int | ~9223372036854775808 <= v; v <= 9223372036854775807] llint(v)
+
 (* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
    unchanged file. *)
 typedef FileStamp = @{
-    seconds = lint,
+    seconds = llint,
     nanoseconds = SubSecond,
-    length = lint,
+    length = FileLength,
     device = ullint,
     inode = ullint
 }
@@ -171,9 +174,9 @@ fun file_stamp_same(a: FileStamp, b: FileStamp):<1> bool
    is false when there is nothing to stamp. *)
 typedef SourceStamp = @{
     exists = bool,
-    seconds = lint,
+    seconds = llint,
     nanoseconds = SubSecond,
-    length = lint,
+    length = FileLength,
     device = ullint,
     inode = ullint,
     shadow = bool

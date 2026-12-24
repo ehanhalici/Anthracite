@@ -216,7 +216,7 @@ implement doc_open() =
         conflict = DocInSync,
         base = buf_make(0),
         own_changes = 0,
-        own_stamp = @{seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
+        own_stamp = @{seconds = 0LL, nanoseconds = 0, length = 0LL, device = 0ULL, inode = 0ULL}
     })
 
 implement doc_set_flash_span(d, line, start, finish, until) =

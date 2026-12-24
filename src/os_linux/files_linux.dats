@@ -43,7 +43,7 @@ fn statx_of(path: string, st: &StatxAnswer? >> opt(StatxAnswer, b)):<!wrt> #[b:b
         StatxNone()
 
 (* The creation time in the answer: false, and nothing written, when the file system keeps none. *)
-fn birth_in(st: &StatxAnswer, seconds: &lint >> _, nanoseconds: &SubSecond >> _):<1> bool =
+fn birth_in(st: &StatxAnswer, seconds: &llint >> _, nanoseconds: &SubSecond >> _):<1> bool =
     if g0uint_land(st.stx_mask, STATX_BTIME) = 0U then
         false
     else let
@@ -97,22 +97,25 @@ fn record_read{g:int}(got: int(g)):<!ref> RecordRead =
 (* A record whose nanoseconds are no part of a second is no time. *)
 fn time_in(
     record: &BirthRecord,
-    seconds: &lint >> _,
+    seconds: &llint >> _,
     nanoseconds: &SubSecond >> _
-):<1> BirthKeeping =
-    if record.nanoseconds < 0L then
+):<1> BirthKeeping = let
+    val part = record.nanoseconds
+in
+    if part < 0LL then
         BirthNoTimeRecord()
-    else if record.nanoseconds > 999999999L then
+    else if part > 999999999LL then
         BirthNoTimeRecord()
     else let
         val () = seconds := record.seconds
-        val () = nanoseconds := sub_second(int_word(g0int2int_lint_int(record.nanoseconds)))
+        val () = nanoseconds := sub_second(int_of_llint(part))
     in
         BirthKept()
     end
+end
 
 implement kept_birth_time(path, seconds, nanoseconds) = let
-    var record: BirthRecord = @{seconds = 0L, nanoseconds = 0L}
+    var record: BirthRecord = @{seconds = 0LL, nanoseconds = 0LL}
     val () = note_metadata_call()
     val got = os_getxattr(path, BIRTH_ATTRIBUTE, record, sizeof<BirthRecord>)
 in
@@ -123,7 +126,7 @@ in
 end
 
 implement keep_birth_time(path, seconds, nanoseconds) = let
-    var record: BirthRecord = @{seconds = seconds, nanoseconds = g0int2int_int_lint(nanoseconds)}
+    var record: BirthRecord = @{seconds = seconds, nanoseconds = llint_of_any_int(nanoseconds)}
 in
     zero_is_done(int_word(os_setxattr(path, BIRTH_ATTRIBUTE, record, sizeof<BirthRecord>, 0)))
 end

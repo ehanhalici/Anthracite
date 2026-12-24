@@ -27,7 +27,7 @@ fun names_print{n,i:nat | i <= n} .<n-i>. (count: int(n), i: int(i)): void =
         ()
 
 fun birth_print(path: string): void = let
-    var seconds: lint = ~7L
+    var seconds: llint = ~7LL
     var nanoseconds: SubSecond = 7
     val known = birth_time(path, seconds, nanoseconds)
 in
@@ -41,7 +41,7 @@ fun kept_name(kept: BirthKeeping): string =
     | BirthNoTimeRecord() => "no_time_record"
 
 fun kept_print(path: string): void = let
-    var seconds: lint = ~7L
+    var seconds: llint = ~7LL
     var nanoseconds: SubSecond = 7
     val kept = kept_birth_time(path, seconds, nanoseconds)
 in
@@ -54,7 +54,7 @@ fun ended_print(name: string, end_of: Effected): void =
     | ~EffectFailed(e) => println!(name, " failed reason=", ingress_error_name(e))
 
 (* A time before 1970, whose seconds are below 0, with the last nanosecond of a second. *)
-fun keep_print(path: string): void = ended_print("keep", keep_birth_time(path, ~86401L, 999999999))
+fun keep_print(path: string): void = ended_print("keep", keep_birth_time(path, ~86401LL, 999999999))
 
 fun asked(call: string, count: Nat): void =
     if cstr_same(call, "names") then

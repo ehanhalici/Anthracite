@@ -25,7 +25,7 @@ datavtype MemoryAct =
     | ActRemovesDir of (Buf)
     (* a regular file alone, to a name that is free *)
     | ActCopies of (Buf, Buf)
-    | ActKeeps of (Buf, lint, SubSecond)
+    | ActKeeps of (Buf, llint, SubSecond)
 
 fun act_free(a: MemoryAct):<1> void
 

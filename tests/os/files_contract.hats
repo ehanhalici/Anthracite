@@ -43,7 +43,7 @@ fun bytes_come_back(dir: string, n: Nat): bool = let
     ): bool
     val () = buf_free(b)
 in
-    written andalso same andalso size = n andalso stamp.length = anth_i2lint(n)
+    written andalso same andalso size = n andalso stamp.length = llint_of_any_int(n)
 end
 
 fun s_read_gives_what_was_written(dir: string): bool =
@@ -149,9 +149,9 @@ in
     if s.exists then
         false
     else
-        s.seconds = 0L
+        s.seconds = 0LL
             andalso s.nanoseconds = 0
-            andalso s.length = 0L
+            andalso s.length = 0LL
             andalso s.device = 0ULL
             andalso s.inode = 0ULL
 end
@@ -428,12 +428,12 @@ fun s_failed_copy_leaves_nothing(dir: string): bool =
 
 (* ---- File times ---------------------------------------------------------------------- *)
 
-macdef UNTOUCHED_SECONDS = 123456789L
+macdef UNTOUCHED_SECONDS = 123456789LL
 macdef UNTOUCHED_NANOSECONDS = 987
 
-fun birth_there(dir: string, name: string): @(bool, lint, SubSecond) = let
+fun birth_there(dir: string, name: string): @(bool, llint, SubSecond) = let
     val path = need_path_in(dir, name)
-    var seconds: lint = UNTOUCHED_SECONDS
+    var seconds: llint = UNTOUCHED_SECONDS
     var nanoseconds: SubSecond = UNTOUCHED_NANOSECONDS
     val known = birth_time(buf_cstr(path), seconds, nanoseconds)
     val () = buf_free(path)
@@ -441,7 +441,7 @@ in
     @(known, seconds, nanoseconds)
 end
 
-fun is_untouched(seconds: lint, nanoseconds: SubSecond): bool =
+fun is_untouched(seconds: llint, nanoseconds: SubSecond): bool =
     seconds = UNTOUCHED_SECONDS andalso nanoseconds = UNTOUCHED_NANOSECONDS
 
 (* A file system may keep no creation times; nothing is written then. *)
@@ -472,9 +472,9 @@ datatype KeptAs =
     | KeptNone
     | KeptWrong
 
-fun kept_there(dir: string, name: string, seconds: lint, nanoseconds: SubSecond): KeptAs = let
+fun kept_there(dir: string, name: string, seconds: llint, nanoseconds: SubSecond): KeptAs = let
     val path = need_path_in(dir, name)
-    var s: lint = UNTOUCHED_SECONDS
+    var s: llint = UNTOUCHED_SECONDS
     var ns: SubSecond = UNTOUCHED_NANOSECONDS
     val kept = kept_birth_time(buf_cstr(path), s, ns)
     val () = buf_free(path)
@@ -507,7 +507,7 @@ fun is_kept_that(k: KeptAs): bool =
     | KeptOther() => false
     | KeptWrong() => false
 
-fun kept_now(dir: string, name: string, seconds: lint, nanoseconds: SubSecond): Effected = let
+fun kept_now(dir: string, name: string, seconds: llint, nanoseconds: SubSecond): Effected = let
     val path = need_path_in(dir, name)
     val r = keep_birth_time(buf_cstr(path), seconds, nanoseconds)
     val () = buf_free(path)
@@ -518,31 +518,31 @@ end
 (* The edges of a time: before 1970, the last nanosecond, the start. *)
 fun s_kept_time_is_read_back(dir: string): bool =
     is_done(saved(dir, "a", "x"))
-        andalso is_kept_none(kept_there(dir, "a", 0L, 0))
-        andalso is_done(kept_now(dir, "a", ~86401L, 999999999))
-        andalso is_kept_that(kept_there(dir, "a", ~86401L, 999999999))
-        andalso is_done(kept_now(dir, "a", 0L, 0))
-        andalso is_kept_that(kept_there(dir, "a", 0L, 0))
-        andalso is_done(kept_now(dir, "a", 1766540000L, 1))
-        andalso is_kept_that(kept_there(dir, "a", 1766540000L, 1))
+        andalso is_kept_none(kept_there(dir, "a", 0LL, 0))
+        andalso is_done(kept_now(dir, "a", ~86401LL, 999999999))
+        andalso is_kept_that(kept_there(dir, "a", ~86401LL, 999999999))
+        andalso is_done(kept_now(dir, "a", 0LL, 0))
+        andalso is_kept_that(kept_there(dir, "a", 0LL, 0))
+        andalso is_done(kept_now(dir, "a", 1766540000LL, 1))
+        andalso is_kept_that(kept_there(dir, "a", 1766540000LL, 1))
         andalso holds_text(dir, "a", "x")
 
 fun s_kept_time_wants_a_file(dir: string): bool =
-    is_failed(kept_now(dir, "none", 5L, 5))
-        andalso is_kept_none(kept_there(dir, "none", 5L, 5))
+    is_failed(kept_now(dir, "none", 5LL, 5))
+        andalso is_kept_none(kept_there(dir, "none", 5LL, 5))
         andalso is_nothing(dir, "none")
 
 (* It is the file's, not the name's. *)
 fun s_kept_time_goes_with_the_file(dir: string): bool =
     is_done(saved(dir, "a", "one"))
         andalso is_done(saved(dir, "b", "two"))
-        andalso is_done(kept_now(dir, "a", 77L, 7))
+        andalso is_done(kept_now(dir, "a", 77LL, 7))
         andalso is_done(swapped(dir, "a", "b"))
-        andalso is_kept_that(kept_there(dir, "b", 77L, 7))
-        andalso is_kept_none(kept_there(dir, "a", 0L, 0))
+        andalso is_kept_that(kept_there(dir, "b", 77LL, 7))
+        andalso is_kept_none(kept_there(dir, "a", 0LL, 0))
         andalso is_done(renamed(dir, "b", "c"))
         andalso is_done(renamed_new(dir, "c", "d"))
-        andalso is_kept_that(kept_there(dir, "d", 77L, 7))
+        andalso is_kept_that(kept_there(dir, "d", 77LL, 7))
 
 (* ---- Directories ----------------------------------------------------------------------- *)
 

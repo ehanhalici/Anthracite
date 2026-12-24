@@ -108,9 +108,9 @@ fn memo_hit(present: bool, known: bool, stamp: SourceStamp):<> MemoHit =
 fn memo_some_stamp(some: bool):<> SourceStamp =
     @{
         exists = some,
-        seconds = 0L,
+        seconds = 0LL,
         nanoseconds = 0,
-        length = 0L,
+        length = 0LL,
         device = 0ULL,
         inode = 0ULL,
         shadow = false

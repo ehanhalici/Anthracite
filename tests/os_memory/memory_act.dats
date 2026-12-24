@@ -328,7 +328,7 @@ in
         | ~Some_vt(bytes) => entry_made(t, j, dst, NodeFile(), bytes)
 end
 
-fn kept(t: !Tree >> _, path: string, seconds: lint, nanoseconds: SubSecond):<1> bool = let
+fn kept(t: !Tree >> _, path: string, seconds: llint, nanoseconds: SubSecond):<1> bool = let
     val id = tree_at(t, path, LinkFollowed())
 in
     case+ tree_is(t, id) of

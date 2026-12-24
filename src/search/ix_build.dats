@@ -327,14 +327,13 @@ fn register_file(
 (* A note's size as the walk registers it: unknown for a file that is gone or above 2 GiB. *)
 fn stamp_size(st: !Option_vt(FileStamp)):<> FileSize =
     case+ st of
-    | Some_vt(x) =>
-        if x.length > 2147483647L then
-            SizeUnknown()
-        else let
-            val bytes = int_of_llint(llint_of_any_int(g0int2int_lint_int(x.length)))
+    | Some_vt(x) => let
+            val bytes = x.length
         in
-            if bytes >= 0 then
-                SizeKnown(bytes)
+            if bytes < 0LL then
+                SizeUnknown()
+            else if bytes <= 2147483647LL then
+                SizeKnown(int_of_llint(bytes))
             else
                 SizeUnknown()
         end

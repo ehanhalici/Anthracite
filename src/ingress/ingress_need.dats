@@ -44,7 +44,7 @@ fun head_of{k:int}(path: string, count: int(k)): FileRead =
 fun source_stamp_of(path: string): SourceStamp = let
     val vfs = vfs_name_of(path)
     val shadow = path_stamp(buf_cstr(vfs))
-    val active = shadow.exists andalso shadow.length > 0L
+    val active = shadow.exists andalso shadow.length > 0LL
     val s = (if active then shadow else path_stamp(path)): PathStamp
     val () = buf_free(vfs)
 in
@@ -126,7 +126,7 @@ implement ingress_reject_in(group, name, e, fallback) =
    becomes that of the save. The note's own creation time is therefore carried in an
    extended attribute from one file to the next, and read before the birth time. A file
    system without user attributes loses it (logged). *)
-fun attribute_creation(path: string, seconds: &lint >> _, nanoseconds: &SubSecond >> _): bool =
+fun attribute_creation(path: string, seconds: &llint >> _, nanoseconds: &SubSecond >> _): bool =
     case+ kept_birth_time(path, seconds, nanoseconds) of
     | BirthKept() => true
     | BirthNotKept() => false
@@ -137,13 +137,13 @@ fun attribute_creation(path: string, seconds: &lint >> _, nanoseconds: &SubSecon
         end
 
 (* false when neither the attribute nor the file system knows when path was created. *)
-fun creation_of(path: string, seconds: &lint >> _, nanoseconds: &SubSecond >> _): bool =
+fun creation_of(path: string, seconds: &llint >> _, nanoseconds: &SubSecond >> _): bool =
     if attribute_creation(path, seconds, nanoseconds) then
         true
     else
         birth_time(path, seconds, nanoseconds)
 
-fun keep_creation(path: string, seconds: lint, nanoseconds: SubSecond): void =
+fun keep_creation(path: string, seconds: llint, nanoseconds: SubSecond): void =
     case+ keep_birth_time(path, seconds, nanoseconds) of
     | ~EffectDone() => ()
     | ~EffectFailed(e) => ingress_reject("birth_time_attribute", e, "creation_time_reset")
@@ -255,7 +255,7 @@ fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
     if cstr_is_empty(path) then
         EffectFailed(IngressMissing())
     else let
-        var seconds: lint = 0L
+        var seconds: llint = 0LL
         var nanoseconds: SubSecond = 0
         (* read before the write: afterwards path is another file *)
         val known = creation_of(path, seconds, nanoseconds)
@@ -458,7 +458,7 @@ fun staged_placed(
 fun text_staged(pf: !Ingress | path: string, staged: string, b: !Buf): Option_vt(FileStamp) =
     case+ ingress_write_file(pf | staged, b) of
     | ~EffectDone() => let
-            var seconds: lint = 0L
+            var seconds: llint = 0LL
             var nanoseconds: SubSecond = 0
             val () =
                 if creation_of(path, seconds, nanoseconds) then
@@ -1084,14 +1084,14 @@ fun dir_of(pf: !Ingress | path: string): DirRead =
 
 (* The time of path as an ordering listing reports it; born is cleared when a creation time was
    asked and the file system has none (the modification time stands in for it). *)
-fun modified_of(path: string): @(lint, SubSecond) = let
+fun modified_of(path: string): @(llint, SubSecond) = let
     val s = path_stamp(path)
 in
     @(s.seconds, s.nanoseconds)
 end
 
-fun born_of(path: string, born: &bool >> _): @(lint, SubSecond) = let
-    var seconds: lint = 0L
+fun born_of(path: string, born: &bool >> _): @(llint, SubSecond) = let
+    var seconds: llint = 0LL
     var nanoseconds: SubSecond = 0
 in
     if creation_of(path, seconds, nanoseconds) then
@@ -1103,9 +1103,9 @@ in
     end
 end
 
-fun stamp_of(dir: !Buf, name: !Buf, kind: StampKind, born: &bool >> _): @(lint, SubSecond) =
+fun stamp_of(dir: !Buf, name: !Buf, kind: StampKind, born: &bool >> _): @(llint, SubSecond) =
     case+ kind of
-    | StampNone() => @(0L, 0)
+    | StampNone() => @(0LL, 0)
     | StampModified() => let
             val p = path_join(dir, name)
             val t = modified_of(buf_cstr(p))

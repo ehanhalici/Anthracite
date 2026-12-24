@@ -24,9 +24,9 @@ fun text_file_read_head{k:int}(path: string, count: int(k)):<1> TextFileResult
 (* The modification time, size and identity of a file; every field is 0 when it does not exist. *)
 typedef PathStamp = @{
     exists = bool,
-    seconds = lint,
+    seconds = llint,
     nanoseconds = SubSecond,
-    length = lint,
+    length = FileLength,
     device = ullint,
     inode = ullint
 }
@@ -66,7 +66,7 @@ fun make_temp_dir(dst: !Buf):<1> Effected
 (* ---- File times ------------------------------------------------------------------ *)
 
 (* The creation time the file system records: false when it has none (nothing is written). *)
-fun birth_time(path: string, seconds: &lint >> _, nanoseconds: &SubSecond >> _):<1> bool
+fun birth_time(path: string, seconds: &llint >> _, nanoseconds: &SubSecond >> _):<1> bool
 
 (* The creation time kept in the file's metadata by keep_birth_time. Only BirthKept writes a time. *)
 datatype BirthKeeping =
@@ -76,12 +76,12 @@ datatype BirthKeeping =
 
 fun kept_birth_time(
     path: string,
-    seconds: &lint >> _,
+    seconds: &llint >> _,
     nanoseconds: &SubSecond >> _
 ):<1> BirthKeeping
 (* The nanoseconds are below a second, as the reader of the record asks: what is kept here is
    read back. *)
-fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<1> Effected
+fun keep_birth_time(path: string, seconds: llint, nanoseconds: SubSecond):<1> Effected
 
 (* ---- Directories ----------------------------------------------------------------- *)
 

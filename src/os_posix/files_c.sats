@@ -64,13 +64,13 @@ fun os_rmdir(path: string):<!wrt> int = "mac#rmdir"
 typedef Wide = [v:int | ~9223372036854775808 <= v; v <= 9223372036854775807] llint(v)
 
 typedef TimeSpec = $extype_struct "struct timespec" of {
-    tv_sec = lint,
+    tv_sec = Wide,
     tv_nsec = Wide
 }
 
 typedef FileStat = $extype_struct "struct stat" of {
     st_mode = uint,
-    st_size = lint,
+    st_size = Wide,
     st_dev = ullint,
     st_ino = ullint,
     st_mtim = TimeSpec

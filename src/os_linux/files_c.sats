@@ -32,7 +32,7 @@ macdef SYS_renameat2 = $extval(RenameNumber, "SYS_renameat2")
 (* The fields of struct statx (linux/stat.h) that are read. stx_mask says which of them the file system
    filled. *)
 typedef StatxTime = $extype_struct "struct statx_timestamp" of {
-    tv_sec = lint,
+    tv_sec = llint,
     tv_nsec = uint
 }
 
@@ -67,10 +67,10 @@ fun os_renameat2(
     flags: uint
 ):<!wrt> lint = "mac#syscall"
 
-(* The record of an extended attribute that keeps a file's creation time: two C longs. *)
+(* The record of an extended attribute that keeps a file's creation time: two numbers of 64 bits. *)
 typedef BirthRecord = @{
-    seconds = lint,
-    nanoseconds = lint
+    seconds = llint,
+    nanoseconds = [v:int | ~9223372036854775808 <= v; v <= 9223372036854775807] llint(v)
 }
 
 (* The bytes the attribute called name holds, at most a record of them written to it; below 0 when there

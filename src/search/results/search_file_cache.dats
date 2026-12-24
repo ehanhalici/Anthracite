@@ -307,7 +307,7 @@ end
 implement search_file_cache_lookup(cache, path, now, limit) =
     if not(now.exists) then
         CacheSkip()
-    else if now.length > g0int2int_int_lint(limit) then
+    else if now.length > llint_of_any_int(limit) then
         CacheSkip()
     else let
         val path = airlock_string(path)

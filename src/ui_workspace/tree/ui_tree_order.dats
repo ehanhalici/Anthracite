@@ -238,7 +238,7 @@ fn kind_place(k: FileKind):<> natLte(1) =
       KindDir() => 0
     | KindFile() => 1
 
-fn time_compare(s: lint, ns: SubSecond, t: lint, nt: SubSecond):<1> Cmp =
+fn time_compare(s: llint, ns: SubSecond, t: llint, nt: SubSecond):<1> Cmp =
     if s < t then
         ~1
     else if s > t then
@@ -251,11 +251,11 @@ fn key_compare(
     sort: TreeSort,
     a: !Buf,
     k: FileKind,
-    s: lint,
+    s: llint,
     ns: SubSecond,
     b: !Buf,
     l: FileKind,
-    t: lint,
+    t: llint,
     nt: SubSecond
 ):<1> Cmp = let
     val key = (
@@ -279,11 +279,11 @@ fn entry_compare(
     sort: TreeSort,
     a: !Buf,
     k: FileKind,
-    s: lint,
+    s: llint,
     ns: SubSecond,
     b: !Buf,
     l: FileKind,
-    t: lint,
+    t: llint,
     nt: SubSecond
 ):<1> Cmp = let
     val kinds = sign_of(kind_place(k), kind_place(l))

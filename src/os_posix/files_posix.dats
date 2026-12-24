@@ -111,10 +111,10 @@ end
 fn size_in(st: &FileStat):<> [r:int | r >= ~1] int(r) = let
     val size = st.st_size
 in
-    if size < 0L then
+    if size < 0LL then
         ~1
-    else if size <= 2147483647L then
-        count_or_none(int_word(g0int2int_lint_int(size)))
+    else if size <= 2147483647LL then
+        int_of_llint(size)
     else
         ~1
 end
@@ -154,7 +154,7 @@ fn nanoseconds_word(v: Wide):<> [r:int | r >= ~1] int(r) =
 
 (* Nothing at the path: every field is 0. *)
 fn no_stamp():<> PathStamp =
-    @{exists = false, seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
+    @{exists = false, seconds = 0LL, nanoseconds = 0, length = 0LL, device = 0ULL, inode = 0ULL}
 
 fn stamp_in(st: &FileStat):<1> PathStamp =
     @{

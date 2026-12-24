@@ -223,7 +223,7 @@ extern fun k_heap_set_owner_slot(
     v: natLte(STATS_SLOTS)
 ):<!wrt> void = "mac#anth_k_heap_set_owner_slot"
 extern fun k_heap_address(h: hid):<> ptr = "mac#anth_k_heap_address"
-extern fun k_heap_bytes():<> lint = "mac#anth_k_heap_bytes"
+extern fun k_heap_bytes():<> llint = "mac#anth_k_heap_bytes"
 extern fun k_block_next(p: ptr):<!ref> ptr = "mac#anth_k_block_next"
 extern fun k_block_set_next(p: ptr, q: ptr):<!wrt> void = "mac#anth_k_block_set_next"
 (* The distance of an address from the arena base, any 64-bit value (validated by arena_off). *)

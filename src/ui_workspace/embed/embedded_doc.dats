@@ -14,9 +14,9 @@ implement embedded_source_equal(a, b) = source_stamp_same(a, b)
 implement embedded_source_absent() =
     @{
         exists = false,
-        seconds = 0L,
+        seconds = 0LL,
         nanoseconds = 0,
-        length = 0L,
+        length = 0LL,
         device = 0ULL,
         inode = 0ULL,
         shadow = false

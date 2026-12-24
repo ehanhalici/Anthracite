@@ -47,7 +47,7 @@ fn is_two_dots(name: !Buf):<> bool =
 
 (* ---- The table ----------------------------------------------------------------- *)
 
-macdef NEVER_KEPT = @{is_kept = false, seconds = 0L, nanoseconds = 0}
+macdef NEVER_KEPT = @{is_kept = false, seconds = 0LL, nanoseconds = 0}
 
 fn next_of(n: Sz):<> Sz = if n < SZ_MAX_VALUE then n + 1 else n
 

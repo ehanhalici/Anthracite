@@ -126,7 +126,7 @@ fun system_made(start: NoteStart): bool = let
         case+ start of
         | NoteThere() =>
             if memory_other(ActPuts(need_path(NOTE), need_path(OLD))) then
-                memory_other(ActKeeps(need_path(NOTE), 77L, 7))
+                memory_other(ActKeeps(need_path(NOTE), 77LL, 7))
             else
                 false
         | NoteNot() => true

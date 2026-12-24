@@ -132,7 +132,7 @@ in
 end
 
 fn no_stamp():<> PathStamp =
-    @{exists = false, seconds = 0L, nanoseconds = 0, length = 0L, device = 0ULL, inode = 0ULL}
+    @{exists = false, seconds = 0LL, nanoseconds = 0, length = 0LL, device = 0ULL, inode = 0ULL}
 
 (* The seconds of a time are the readings of the tree's clock. *)
 fn stamp_at(path: string):<1> PathStamp = let
@@ -147,9 +147,9 @@ in
         else
             @{
                 exists = true,
-                seconds = anth_i2lint(times.modified),
+                seconds = llint_of_any_int(times.modified),
                 nanoseconds = 0,
-                length = anth_i2lint(size),
+                length = llint_of_any_int(size),
                 device = 1ULL,
                 inode = g0int2uint_int_ullint(id)
             }
@@ -298,7 +298,7 @@ implement birth_time(path, seconds, nanoseconds) =
         case+ times_at(path) of
         | ~None_vt() => answer(false)
         | ~Some_vt(times) => let
-                val () = seconds := anth_i2lint(times.born)
+                val () = seconds := llint_of_any_int(times.born)
                 val () = nanoseconds := 0
             in
                 answer(true)

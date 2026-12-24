@@ -26,9 +26,9 @@ staload "data_image/image.sats"
 fun flag_stamp(on: bool): SourceStamp =
     @{
         exists = on,
-        seconds = 0L,
+        seconds = 0LL,
         nanoseconds = 0,
-        length = 0L,
+        length = 0LL,
         device = 0ULL,
         inode = 0ULL,
         shadow = false

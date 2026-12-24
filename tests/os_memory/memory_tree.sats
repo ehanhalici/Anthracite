@@ -19,7 +19,7 @@ datatype NodeKind =
 (* The creation time kept with a file, when one is. *)
 typedef KeptTime = @{
     is_kept = bool,
-    seconds = lint,
+    seconds = llint,
     nanoseconds = SubSecond
 }
 
@@ -87,7 +87,7 @@ fun tree_drop(t: !Tree >> _, id: NodeId):<1> void
 fun tree_move(t: !Tree >> _, id: NodeId, dir: NodeId, name: Buf):<1> void
 (* Other contents for the same entry. *)
 fun tree_rewrite(t: !Tree >> _, id: NodeId, bytes: Buf):<1> void
-fun tree_keep(t: !Tree >> _, id: NodeId, seconds: lint, nanoseconds: SubSecond):<1> void
+fun tree_keep(t: !Tree >> _, id: NodeId, seconds: llint, nanoseconds: SubSecond):<1> void
 
 (* The names in a directory with their kinds, the entry changed last first. *)
 datavtype Names(int) =
