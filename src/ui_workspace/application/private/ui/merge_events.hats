@@ -28,7 +28,7 @@ in
     end else if doc_text_equals(doc, theirs) then let
         val () = doc_set_conflict(doc, DocInSync)
         val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
-        val ok = note_replace_now(pf | doc, need, NoteWasBytes(theirs))
+        val ok = note_replace_now(pf | s.notice, doc, need, NoteWasBytes(theirs))
         val () =
             if ok then
                 ()
@@ -186,7 +186,7 @@ fun merge_write(pf: !Ingress | s: &App_record >> _, path: !Buf, result: !Buf): v
     ): Tabs
     val () =
         if idx >= 0 then let
-            val r = app_tab_save(pf | merged, idx)
+            val r = app_tab_save(pf | s.notice, merged, idx)
         in
             if r.saved then
                 ()
@@ -426,14 +426,6 @@ fun path_changed{n:nat} .<n>. (xs: !Changes(n), path: !Buf): bool =
         else
             path_changed(rest, path)
 
-fun external_notice(notice: &Buf >> _, message: string, path: !Buf): void = let
-    var name: Buf = buf_make(128)
-    val () = base_name(path, name)
-    val () = notice_put(notice, message, name)
-in
-    buf_free(name)
-end
-
 (* A note without unwritten edits is read again; the caret stays where it was. *)
 fun external_reload(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _): void =
     case+ ingress_read_note(pf | buffer_c_string(path)) of
@@ -487,7 +479,7 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
             in
                 if same andalso not(clean) then let
                     val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
-                    val ok = note_replace_now(pf | doc, need, NoteWasBytes(b))
+                    val ok = note_replace_now(pf | notice, doc, need, NoteWasBytes(b))
                 in
                     if ok then
                         ()

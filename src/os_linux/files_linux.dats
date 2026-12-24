@@ -24,7 +24,31 @@ fn rename_as(src: string, dst: string, flags: uint):<!wrt> Effected =
 
 implement swap_paths(a, b) = rename_as(a, b, RENAME_EXCHANGE)
 
-implement rename_new(src, dst) = rename_as(src, dst, RENAME_NOREPLACE)
+(* Whether the call just made failed because the kernel or the file system does not know it. *)
+fn is_unknown_call():<!ref> bool = let
+    val fault = int_word(errno_now)
+in
+    if fault = EINVAL then true else fault = ENOSYS
+end
+
+(* The free name taken by a second name for the same file, whose first one then goes. One that stays does so
+   beside the file it is, so the new name has it either way. A directory has no second name. *)
+fn linked_new(src: string, dst: string):<1> Effected =
+    if int_word(os_link(src, dst)) = 0 then let
+        val () = effect_free(unlink_file(src))
+    in
+        EffectDone()
+    end else
+        EffectFailed(IngressIoFailed())
+
+implement rename_new(src, dst) =
+    if call_word(os_renameat2(SYS_renameat2, AT_FDCWD, src, AT_FDCWD, dst, RENAME_NOREPLACE)) = 0
+    then
+        EffectDone()
+    else if is_unknown_call() then
+        linked_new(src, dst)
+    else
+        EffectFailed(IngressIoFailed())
 
 (* ---- File times ---------------------------------------------------------------------- *)
 

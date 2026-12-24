@@ -434,6 +434,10 @@ if(ANTHRACITE_TESTS_LINUX)
   add_test(NAME note_replace_contracts COMMAND python3
     "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_replace.py" "$<TARGET_FILE_DIR:note_replace_contracts>/$<TARGET_FILE_BASE_NAME:note_replace_contracts>")
   set_tests_properties(note_replace_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+  # The same program killed at random moments of its saves; a minute or more by hand (its usage).
+  add_test(NAME note_kill_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_kill.py" "$<TARGET_FILE_DIR:note_replace_contracts>/$<TARGET_FILE_BASE_NAME:note_replace_contracts>")
+  set_tests_properties(note_kill_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 anthracite_contract_test(copy_tree_contracts tests/ingress/copy_tree_contracts.dats)
@@ -886,7 +890,7 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_library(memory_program STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:memory_os>
     "$<FILTER:$<TARGET_OBJECTS:anthracite_host>;$<TARGET_OBJECTS:native_text_engine>,EXCLUDE,/(ingress|ingress_need|watch|file_stamp|vault_path|watch_linux)_dats[.]c[.]o$>")
   set_target_properties(memory_program PROPERTIES LINKER_LANGUAGE C)
-  foreach(name memory_files_contracts memory_watch_contracts memory_replace_contracts)
+  foreach(name memory_files_contracts memory_watch_contracts memory_replace_contracts memory_recovery_contracts)
     anthracite_memory_compile("${MEMORY_OS_DIR}/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/os/${name}.dats")
     add_executable(${name} EXCLUDE_FROM_ALL "${MEMORY_OS_DIR}/${name}_dats.c")
     target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)

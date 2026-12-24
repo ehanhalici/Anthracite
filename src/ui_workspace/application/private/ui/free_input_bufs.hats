@@ -72,8 +72,10 @@ implement app_free(pf | a) = let
             end
     val+ ~APP(s) = app_val
     val () = literal_pattern_release(s.search_pattern)
-    val () = app_save_everything(pf | s.tabs, s.vault)
-    val ts2 = app_tabs_flush_paths(pf | s.tabs, s.vault)
+    (* no frame shows it any more: the log has a line for what it would say *)
+    var notice: Buf = s.notice
+    val () = app_save_everything(pf | notice, s.tabs, s.vault)
+    val ts2 = app_tabs_flush_paths(pf | notice, s.tabs, s.vault)
     val side_open = (if is_side_none(s.side) then Off else On): Toggle
     val () = save_session_impl(
         pf | s.vault,
@@ -94,7 +96,7 @@ implement app_free(pf | a) = let
     val () = free_index_bufs(s.ixf, s.ixp, s.ixq, s.hjump)
     val () = tab_hist_free(s.tab_hists)
     val () = keymap_free(s.keymap)
-    val () = buf_free(s.notice)
+    val () = buf_free(notice)
     val () = buf_free(s.sel_unseen)
     val () = buf_free(s.dirs_unseen)
     val () = ingress_watch_close(s.watch)

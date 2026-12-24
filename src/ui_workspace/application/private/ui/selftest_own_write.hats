@@ -21,7 +21,7 @@ end
 (* One tab with a.md, no unwritten edit. *)
 fun own_state(pf: !Ingress | root: string): App_record = let
     var s: App_record = leave_state(pf | root, LeaveByTree())
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = own_watch(pf | s)
     val () = own_settled(s)
 in
@@ -34,7 +34,8 @@ in
     leave_type(pf | s, 0, text)
 end
 
-fun own_save(pf: !Ingress | s: &App_record >> _): bool = (app_tab_save(pf | s.tabs, 0)).saved
+fun own_save(pf: !Ingress | s: &App_record >> _): bool =
+    (app_tab_save(pf | s.notice, s.tabs, 0)).saved
 
 fun own_conflict(s: &App_record >> _): DocConflict =
     case+ s.tabs of
@@ -129,10 +130,10 @@ fun own_new_file(pf: !Ingress | s: &App_record >> _): bool = let
     val gone = selftest_bound_remove_file(pf | buf_cstr(s.vault), "a.md")
     val told = watch_poll(pf | s)
     val () = own_settled(s)
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = own_edit(pf | s, "alti ")
     val ts0 = s.tabs
-    val () = s.tabs := app_tabs_ensure_paths(pf | ts0, s.vault)
+    val () = s.tabs := app_tabs_ensure_paths(pf | s.notice, ts0, s.vault)
     val again = watch_poll(pf | s)
     val listed = is_on(s.treedirty)
     val () = own_settled(s)
@@ -189,7 +190,7 @@ fun own_two_tabs(pf: !Ingress | s: &App_record >> _): bool = let
     val () = pending_work_publish(tabs_free(ph))
     val () = leave_caret_first(s, 1)
     val () = leave_type(pf | s, 1, "sekiz ")
-    val r = app_tab_save(pf | s.tabs, 1)
+    val r = app_tab_save(pf | s.notice, s.tabs, 1)
     val told = watch_poll(pf | s)
     val old = s.tabs
     val () = s.tabs := app_tab_let_go(old, 1, On)
@@ -220,7 +221,7 @@ end
    one that is gone is written again, and one that cannot be read does not hold its tab. *)
 fun own_clean_save(pf: !Ingress | root: string): bool = let
     var s: App_record = leave_state(pf | root, LeaveByTree())
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = performance_enable(1)
     val () = performance_reset()
     val saved = own_save(pf | s)

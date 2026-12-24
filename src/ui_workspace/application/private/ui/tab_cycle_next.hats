@@ -144,7 +144,8 @@ fun key_tabs_step{n:nat}(
     val (ts_source, source_cmd) = tabs_source_edit(f, ts_inter, edit_idx, doc_cmd, s.scratch)
     val remaining = key_vertical_defer(fx, edit_idx, source_cmd)
     val ts2 = key_dispatch(
-        pf | ts_source,
+        pf | s.notice,
+        ts_source,
         edit_idx,
         remaining,
         s.vault,

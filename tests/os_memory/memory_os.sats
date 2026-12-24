@@ -54,6 +54,16 @@ fun memory_start():<1> void
 (* The program begins anew over the files that are there: its plans and open directories are gone. *)
 fun memory_begins_anew():<1> void
 
+(* What the file system cannot do: every such call fails, from now until memory_start. *)
+datatype MemoryLack =
+    | LacksNothing
+    (* swap_paths *)
+    | LacksSwap
+    (* nor rename_new *)
+    | LacksNewNames
+
+fun memory_lacks(lack: MemoryLack):<1> void
+
 (* From now on, the nth call of that kind fails. *)
 fun memory_fails(call: MemoryCall, nth: Sz, why: MemoryFault):<1> void
 (* The program ends just before that call: neither it nor any later one takes effect. *)
@@ -73,6 +83,8 @@ fun memory_changes():<1> Sz
 fun memory_open_dirs():<1> Sz
 (* The bytes of the file at a path, read past the plan: no call is made. *)
 fun memory_bytes(path: string):<1> Option_vt(Buf)
+(* The names in the directory at a path, read so too. *)
+fun memory_names(path: string):<1> [n:nat] Names(n)
 
 (* ---- The faces ------------------------------------------------------------------ *)
 

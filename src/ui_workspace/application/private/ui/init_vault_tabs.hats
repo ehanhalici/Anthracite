@@ -1,3 +1,24 @@
+(* ---- What an earlier save left in the vault ----------------------------------------
+
+   Before the vault's notes are opened: the texts that saves which did not come to their end left beside the
+   notes become notes of their own (ingress/note_recovery.sats), and the notice line names one of them.
+   The tree shows them all, and each has a line in the log. *)
+fun notice_recovered(notice: &Buf >> _, notes: RecoveredNotes): void = let
+    val () = (
+        case+ notes of
+        | RecoveredNil() => ()
+        | RecoveredCons(path, RecoveredNil()) =>
+            external_notice(notice, "Yarım kalan kayıttan kurtarıldı: ", path)
+        | RecoveredCons(path, RecoveredCons(_, _)) =>
+            external_notice(notice, "Yarım kalan kayıtlardan kurtarıldı, biri: ", path)
+    ): void
+in
+    recovered_free(notes)
+end
+
+fun vault_notes_recovered(pf: !Ingress | notice: &Buf >> _, vault: !Buf): void =
+    notice_recovered(notice, ingress_recover_notes(pf | vault))
+
 fun init_vault_tabs(
     pf: !Ingress | vb: !Buf,
     f_vsel: Toggle,
@@ -13,12 +34,13 @@ fun init_vault_tabs(
     end
 
 fun switch_vault_tabs(
-    pf: !Ingress | old_tabs: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    old_tabs: Tabs,
     target: string,
     tab_pane: &Buf >> Buf,
     open_dirs: &Buf >> Buf
 ): Restored = let
-    val () = app_save_unsaved(pf | old_tabs)
+    val () = app_save_unsaved(pf | notice, old_tabs)
     val () = pending_work_publish(tabs_free(old_tabs))
 in
     load_vault_tabs(pf | target, tab_pane, open_dirs)
@@ -80,11 +102,12 @@ end
 
 fun switch_to_vault(pf: !Ingress | s: &App_record >> _, target: string): void = let
     val () = vault_switch_log(target)
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = vault_switch_begin(pf | s, target)
+    val () = vault_notes_recovered(pf | s.notice, s.vault)
     val old_t = s.tabs
     val () = s.tabs := TNil()
-    val r = switch_vault_tabs(pf | old_t, target, s.tab_pane, s.open_dirs)
+    val r = switch_vault_tabs(pf | s.notice, old_t, target, s.tab_pane, s.open_dirs)
     val () = vault_switch_finish(s, r)
     val () = ingress_watch_tree(pf | s.watch, s.vault)
     val () = s.answers_stale := true
@@ -153,7 +176,8 @@ fun app_record_make(
     f_vsel: Toggle,
     km: Keymap,
     closed: ClosedDocs,
-    now: Instant
+    now: Instant,
+    notice: Buf
 ): App_record = let
     val th = tab_hist_sync(THNil(), tabs)
 in
@@ -299,7 +323,7 @@ in
             zone = DownEditor
         },
         work_rate = work_rate_start(),
-        notice = buf_make(0)
+        notice = notice
     }
 end
 
@@ -315,6 +339,11 @@ implement app_open(pf | vault) = let
     val @(vpaths, vnames, vmeta, vcnt) = open_scan_vaults(pf | )
     var tab_pane = buf_make(APP_OPEN_TAB_PANE_INITIAL_BYTES)
     var open_dirs = buf_make(APP_OPEN_OPEN_DIRS_INITIAL_BYTES)
+    var notice: Buf = buf_make(0)
+    val () =
+        case+ f_vsel of
+        | On() => ()
+        | Off() => vault_notes_recovered(pf | notice, vb)
     val @(tabs, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) =
         init_vault_tabs(pf | vb, f_vsel, tab_pane, open_dirs)
     var km = keymap_empty()
@@ -347,7 +376,8 @@ implement app_open(pf | vault) = let
             opt_on(run, OptTabCache),
             "tab_cache_on"
         ))),
-        ingress_now(pf | )
+        ingress_now(pf | ),
+        notice
     )
     var app = APP(r)
     val () =

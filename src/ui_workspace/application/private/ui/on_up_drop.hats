@@ -334,7 +334,8 @@ fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects
                 val () = s.tabs := TNil()
                 val (ts1, remaining) = tabs_visual_vertical(f, r, ts0, idx, fx.vertical, s.scratch)
                 val ts2 = apply_key(
-                    pf | ts1,
+                    pf | s.notice,
+                    ts1,
                     idx,
                     remaining,
                     s.vault,

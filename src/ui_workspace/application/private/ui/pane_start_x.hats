@@ -531,7 +531,7 @@ in
 end
 
 fun finish_move_rename(pf: !Ingress | s: &App_record >> _, srcp: !Buf, final: !Buf): void = let
-    val () = app_save_unsaved(pf | s.tabs)
+    val () = app_save_unsaved(pf | s.notice, s.tabs)
 in
     if app_do_move(pf | srcp, final) then let
         val ts = s.tabs;

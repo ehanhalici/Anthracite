@@ -18,6 +18,8 @@ extern long syscall(long, ...);
 (* The reason a call failed, read right after it and nowhere else. *)
 macdef errno_now = $extval(int, "errno")
 macdef ERANGE = $extval(int, "ERANGE")
+macdef EINVAL = $extval(int, "EINVAL")
+macdef ENOSYS = $extval(int, "ENOSYS")
 (* In the place of a directory's descriptor: the path stands for itself. *)
 macdef AT_FDCWD = $extval(int, "AT_FDCWD")
 
@@ -66,6 +68,10 @@ fun os_renameat2(
     dst: string,
     flags: uint
 ):<!wrt> lint = "mac#syscall"
+
+(* The file at src, which is itself meant when it is a symbolic link, has the name dst too: 0, and only when
+   nothing had it. *)
+fun os_link(src: string, dst: string):<!wrt> int = "mac#link"
 
 (* The record of an extended attribute that keeps a file's creation time: two numbers of 64 bits. *)
 typedef BirthRecord = @{

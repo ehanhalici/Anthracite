@@ -174,6 +174,7 @@ implement answer_free(a) =
     | ~AnswerReplace(r) => (
             case+ r of
             | ~NoteReplaceDone(_, _) => ()
+            | ~NoteReplaceBoth(_, _, kept) => buf_free(kept)
             | ~NoteReplaceForeign() => ()
             | ~NoteReplaceGone() => ()
             | ~NoteReplaceFailed(_) => ()

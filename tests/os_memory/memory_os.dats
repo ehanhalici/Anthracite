@@ -40,7 +40,8 @@ datatype MemoryLife =
 
 typedef Life = @{
     calls = Sz,
-    life = MemoryLife
+    life = MemoryLife,
+    lack = MemoryLack
 }
 
 fun planned_free(p: Planned):<1> void =
@@ -100,7 +101,7 @@ val the_plans = ref_make_elt<AnyPlans>(PlansNil())
 (* What waits for the end of the call that is going on. *)
 val the_acts_after = ref_make_elt<AnyActs>(ActsNil())
 
-val the_life = ref_make_elt<Life>(@{calls = 0, life = MemoryRuns()})
+val the_life = ref_make_elt<Life>(@{calls = 0, life = MemoryRuns(), lack = LacksNothing()})
 
 (* What the calls were, the last first. *)
 datavtype Called(int) =
@@ -161,7 +162,13 @@ implement memory_begins_anew() = let
     val () = handles_free(handles)
     val life = ref_get_elt<Life>(the_life)
 in
-    ref_set_elt<Life>(the_life, @{calls = life.calls, life = MemoryRuns()})
+    ref_set_elt<Life>(the_life, @{calls = life.calls, life = MemoryRuns(), lack = life.lack})
+end
+
+implement memory_lacks(lack) = let
+    val life = ref_get_elt<Life>(the_life)
+in
+    ref_set_elt<Life>(the_life, @{calls = life.calls, life = life.life, lack = lack})
 end
 
 implement memory_start() = let
@@ -176,7 +183,7 @@ implement memory_start() = let
     val () = ref_exch_elt<AllCalled>(the_called, called)
     val () = called_free(called)
 in
-    ref_set_elt<Life>(the_life, @{calls = 0, life = MemoryRuns()})
+    ref_set_elt<Life>(the_life, @{calls = 0, life = MemoryRuns(), lack = LacksNothing()})
 end
 
 implement memory_fails(call, nth, why) = plan(call, nth, PlannedFault(why))
@@ -248,6 +255,15 @@ implement memory_bytes(path) = let
     prval () = give_back(at)
 in
     bytes
+end
+
+implement memory_names(path) = let
+    val (at, give_back | cell) = ref_vtakeout(the_tree)
+    val id = tree_at(!cell, path, LinkFollowed())
+    val names = tree_names(!cell, id)
+    prval () = give_back(at)
+in
+    names
 end
 
 implement memory_planned() = let
@@ -346,7 +362,7 @@ end
 fn life_ends():<1> void = let
     val life = ref_get_elt<Life>(the_life)
 in
-    ref_set_elt<Life>(the_life, @{calls = life.calls, life = MemoryEnded()})
+    ref_set_elt<Life>(the_life, @{calls = life.calls, life = MemoryEnded(), lack = life.lack})
 end
 
 (* What was planned for this call, in turn: the answer is that of the last fault. *)
@@ -380,10 +396,32 @@ fn call_noted(number: Sz, call: MemoryCall):<1> void = let
 in
 end
 
+(* Whether the file system has no such call. *)
+fn is_lacking(lack: MemoryLack, call: MemoryCall):<> bool = let
+    val asked = call_number(call)
+    val is_swap = asked = call_number(CallSwap())
+in
+    case+ lack of
+    | LacksNothing() => false
+    | LacksSwap() => is_swap
+    | LacksNewNames() =>
+        if is_swap then
+            true
+        else
+            asked = call_number(CallRenameNew())
+end
+
+(* A call the file system does not have fails whatever was planned for it. *)
+fn unless_lacking(lack: MemoryLack, call: MemoryCall, answer: CallAnswer):<> CallAnswer =
+    if is_lacking(lack, call) then
+        CallFails()
+    else
+        answer
+
 implement call_begins(call) = let
     val life = ref_get_elt<Life>(the_life)
     val number = one_more(life.calls)
-    val () = ref_set_elt<Life>(the_life, @{calls = number, life = life.life})
+    val () = ref_set_elt<Life>(the_life, @{calls = number, life = life.life, lack = life.lack})
     val () = call_noted(number, call)
 in
     case+ life.life of
@@ -394,7 +432,7 @@ in
             val () = ref_exch_elt<AnyPlans>(the_plans, again)
             val () = plans_free(again)
         in
-            plans_met(due, CallGoes())
+            unless_lacking(life.lack, call, plans_met(due, CallGoes()))
         end
 end
 

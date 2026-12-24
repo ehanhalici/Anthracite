@@ -203,7 +203,7 @@ in
         var outp = buf_make(256)
         val () = tree_path_of(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-        val () = app_save_unsaved(pf | s.tabs)
+        val () = app_save_unsaved(pf | s.notice, s.tabs)
         val () =
             if app_do_duplicate(pf | cur, is_d, outp) then (
                 s.treedirty := On;
@@ -247,7 +247,7 @@ in
         var cur: Buf = buf_make(256)
         val () = tree_path_of(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-        val () = app_save_unsaved(pf | ts0)
+        val () = app_save_unsaved(pf | s.notice, ts0)
         (* what could not be deleted keeps its tabs *)
         val ts1 = (
             if app_do_delete_in_vault(pf | s.vault, cur, is_d) then

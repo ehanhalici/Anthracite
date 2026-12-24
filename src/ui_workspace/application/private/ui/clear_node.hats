@@ -146,7 +146,7 @@ fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: TabIx, go: Togg
 fun tab_close_at(pf: !Ingress | s: &App_record >> _, ts: Tabs, ti: TabIx): Tabs = let
     val () = app_name_untitled(pf | ts, ti, s.vault, false)
     val before = tabs_len(ts)
-    val left = app_tabs_drop_kept(pf | ts, ti, s.closed)
+    val left = app_tabs_drop_kept(pf | s.notice, ts, ti, s.closed)
     val gone = tabs_len(left) < before
     val kept = tab_keep_one(left)
     val () = if gone then tab_closed(pf | s, kept, ti) else ()
@@ -320,7 +320,7 @@ fun submit_rename_inline(
     cur: !Buf,
     newp: &Buf >> Buf
 ): bool = let
-    val () = app_save_unsaved(pf | s.tabs)
+    val () = app_save_unsaved(pf | s.notice, s.tabs)
     val ok = app_do_rename_resolved(pf | cur, s.promptb, newp)
     val () = if ok then apply_rename_tabs(s, cur, newp) else ()
 in

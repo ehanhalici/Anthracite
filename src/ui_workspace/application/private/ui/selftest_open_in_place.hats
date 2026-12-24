@@ -206,7 +206,7 @@ fun leave_conflict(pf: !Ingress | root: string, way: LeaveWay): bool = let
     val kept = leave_file_is(pf | s.vault, "a.md", "disari\n")
     val stayed = leave_stayed(s, way)
     (* the unsaved copy of the refused edits would be restored by the next case *)
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = leave_file(pf | s.vault, "a.md", "yeni a\n")
     val () = leave_told(pf | s, "a.md")
     val () = selftest_search_release(s)
@@ -220,7 +220,7 @@ fun leave_refused(pf: !Ingress | root: string, way: LeaveWay): bool = let
     val () = leave_file_spoilt(pf | s.vault, "b.md")
     val () = leave_go(pf | s, way)
     val stayed = leave_stayed(s, way)
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val () = selftest_search_release(s)
 in
     stayed
@@ -251,7 +251,7 @@ fun leave_untitled(pf: !Ingress | root: string): bool = let
     val () =
         s.tabs :=
             app_tabs_put(tabs_add(TNil(), doc_open(), buf_make(0), selftest_bound_text("adsiz")))
-    val () = app_save_everything(pf | old, s.vault)
+    val () = app_save_everything(pf | s.notice, old, s.vault)
     val () = pending_work_publish(tabs_free(old))
     val () = leave_type(pf | s, 0, "metin\n")
     val () = leave_go(pf | s, LeaveByTree())
@@ -273,7 +273,7 @@ end
    when the change is told. *)
 fun leave_split(pf: !Ingress | root: string): bool = let
     var s: App_record = leave_state(pf | root, LeaveByTree())
-    val () = app_save_everything(pf | s.tabs, s.vault)
+    val () = app_save_everything(pf | s.notice, s.tabs, s.vault)
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     val ts = app_tabs_put(tabs_clone_tab(ts0, 0))

@@ -17,6 +17,28 @@ in
     s.tn > 0 andalso tree_row_is_open(s, 0)
 end
 
+(* Beside the note of a vault: the text a save that was cut off left there. *)
+fun selftest_switch_left(pf: !Ingress | vault: string): void = let
+    val note = need_path_in(vault, "not.md")
+    val place = path_beside(buffer_c_string(note), BesideStaged(), 0)
+    var body = selftest_bound_text("yarım kalan kayıt\n")
+    (* why: a file that was not written fails the check that reads its note *)
+    val _ = app_write_text(pf | place, body)
+    val () = buf_free(body)
+    val () = buf_free(place)
+in
+    buf_free(note)
+end
+
+(* The switch made a note of it, and the notice line says so. *)
+fun selftest_switch_recovered(pf: !Ingress | s: &App_record >> _, second: string): bool = let
+    val note = need_path_in(second, "not (kurtarılan).md")
+    val made = ingress_exists(pf | buffer_c_string(note))
+    val () = buf_free(note)
+in
+    made andalso buf_len(s.notice) > 0
+end
+
 (* first (its folder opened and selected), second (new, so closed), and first again: its session
    is written before the tree is listed, as leaving the application then would write it. *)
 fun selftest_switch_steps(
@@ -27,7 +49,9 @@ fun selftest_switch_steps(
     val () = ensure_tree_fresh(pf | s)
     val () = tree_toggle_source(pf | s, 0)
     val () = tree_select(s, 0)
+    val () = selftest_switch_left(pf | second)
     val () = switch_to_vault(pf | s, second)
+    val recovered = selftest_switch_recovered(pf | s, second)
     val unselected = s.sel = ~1
     val closed = not(selftest_switch_open(pf | s))
     val () = switch_to_vault(pf | s, first)
@@ -41,8 +65,9 @@ fun selftest_switch_steps(
         " reopened=",
         reopened
     )
+    val () = println!("event=vault_switch_recovery recovered=", recovered)
 in
-    unselected andalso closed andalso reopened
+    unselected andalso closed andalso reopened andalso recovered
 end
 
 (* A real watcher instead of the idle one: a switch watches the new vault. *)

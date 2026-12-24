@@ -399,7 +399,13 @@ implement app_draw(pf | a, f, r, w, h) = let
                 val () = app_adopt_tabs(pf | s.tabs, s.now)
                 val () =
                     if opt_on(s.run, OptAutosaveOn) then
-                        app_autosave(pf | s.tabs, s.now, autosave_ns(s.run.autosave_s), s.vault)
+                        app_autosave(
+                            pf | s.notice,
+                            s.tabs,
+                            s.now,
+                            autosave_ns(s.run.autosave_s),
+                            s.vault
+                        )
                     else
                         ()
                 val () = app_merge_sync(pf | s)

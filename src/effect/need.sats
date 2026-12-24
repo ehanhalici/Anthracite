@@ -222,12 +222,14 @@ datavtype NoteWas =
 typedef OwnChanges = [n:nat | n <= 2] int(n)
 
 (* How the replacement of a note ended. NoteReplaceDone: the stamp of the file written, taken before it
-   had the note's name, so it is never another program's, and the changes of the path it made. In
-   every other end the note is as its last writer left it: other bytes than those it was to hold
-   (NoteReplaceForeign), no note where one was (NoteReplaceGone), or the new text could not be
-   written. *)
+   had the note's name, so it is never another program's, and the changes of the path it made.
+   NoteReplaceBoth: that too, and the path of the note (a C string) that holds what another program wrote
+   into this one meanwhile and could not get back. In every other end the note is as its last writer left
+   it: other bytes than those it was to hold (NoteReplaceForeign), no note where one was
+   (NoteReplaceGone), or the new text could not be written. *)
 datavtype NoteReplaced =
     | NoteReplaceDone of (FileStamp, OwnChanges)
+    | NoteReplaceBoth of (FileStamp, OwnChanges, Buf)
     | NoteReplaceForeign of ()
     | NoteReplaceGone of ()
     | NoteReplaceFailed of IngressError

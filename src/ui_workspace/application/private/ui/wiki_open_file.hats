@@ -411,11 +411,11 @@ end
 
 (* Ctrl+S writes every changed note at once; untitled tabs with text, and the one being
    edited, are named first. *)
-fun apply_key_save(pf: !Ingress | ts: Tabs, idx: TabIx, vault: !Buf): Tabs = let
+fun apply_key_save(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: TabIx, vault: !Buf): Tabs = let
     val () = app_name_all_untitled(pf | ts, vault)
     val () = app_name_untitled(pf | ts, idx, vault, true)
 in
-    app_tabs_ensure_paths(pf | ts, vault)
+    app_tabs_ensure_paths(pf | notice, ts, vault)
 end
 
 fun is_page_cmd(cmd: Cmd): bool =
@@ -447,7 +447,8 @@ in
 end
 
 fun apply_key(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     idx: TabIx,
     cmd: Cmd,
     vault: !Buf,
@@ -458,7 +459,7 @@ fun apply_key(
     run: RunPrefs
 ): Tabs =
     if is_cmd(cmd, CMD_SAVE) then
-        apply_key_save(pf | ts, idx, vault)
+        apply_key_save(pf | notice, ts, idx, vault)
     else if is_cmd(cmd, CMD_INDENT) then
         apply_key_indent(pf | ts, idx, run)
     else if is_page_cmd(cmd) then
@@ -480,7 +481,8 @@ fun apply_key(
 
 (* Text input inserts the typed bytes (ingress filtered them), unless ctrl is held. *)
 fun key_dispatch{n:nat}(
-    pf: !Ingress | ts: Tabs,
+    pf: !Ingress | notice: &Buf >> _,
+    ts: Tabs,
     idx: TabIx,
     cmd: Cmd,
     vault: !Buf,
@@ -504,7 +506,7 @@ fun key_dispatch{n:nat}(
             end else
                 ts
     ) else
-        apply_key(pf | ts, idx, cmd, vault, clip, scratch, fx, paste, run)
+        apply_key(pf | notice, ts, idx, cmd, vault, clip, scratch, fx, paste, run)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: TreeSource, cur: &Buf >> _, go: Toggle): void =
     if is_on(go) then

@@ -25,6 +25,7 @@ in
         Off,
         km,
         ClosedNone(),
-        ingress_now(pf | )
+        ingress_now(pf | ),
+        buf_make(0)
     )
 end

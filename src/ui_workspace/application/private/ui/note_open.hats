@@ -7,14 +7,6 @@ macdef NOTICE_X = 16
 macdef NOTICE_H = 30
 macdef NOTICE_MAX_W = 760
 
-(* The notice line becomes the message and the name it is about. *)
-fun notice_put(notice: &Buf >> _, message: string, name: !Buf): void = let
-    val () = buffer_clear(notice)
-    val () = buffer_append_string(notice, message)
-in
-    buffer_append_all(notice, name)
-end
-
 fun note_refused_text(e: IngressError): string =
     case+ e of
     | IngressBadUtf8() => "Not açılmadı: geçerli UTF-8 değil, dosya değiştirilmedi: "
@@ -137,7 +129,7 @@ end
 fun app_tab_leave(pf: !Ingress | notice: &Buf >> _, ts: !Tabs, idx: TabIx, vault: !Buf): bool =
     if idx >= 0 then let
         val () = app_name_untitled(pf | ts, idx, vault, false)
-        val r = app_tab_save(pf | ts, idx)
+        val r = app_tab_save(pf | notice, ts, idx)
     in
         case+ leave_at(ts, idx, r) of
         | LeaveDone() => true
