@@ -9,10 +9,10 @@ function(anthracite_contract_test name source)
   target_link_libraries(${name} PRIVATE m)
 endfunction()
 
-# The program ends at the first undefined operation, with a word of what it was; over musl, which the library that
-# says it is not made for, without one.
+# The program ends at the first undefined operation, with a word of what it was; over musl and on Windows, which the
+# library that says it is not made for, without one.
 function(anthracite_ends_on_undefined name)
-  if(ANTHRACITE_MUSL)
+  if(ANTHRACITE_MUSL OR ANTHRACITE_WINDOW STREQUAL "win32")
     target_compile_options(${name} PRIVATE -fno-wrapv -fsanitize=undefined -fsanitize-trap=undefined)
   else()
     target_compile_options(${name} PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
@@ -627,6 +627,16 @@ target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text
 add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
   "$<TARGET_FILE:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)
+# The text of Windows' calls (src/os_win/wide.dats): pure, so it is held against Python's on every system.
+if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c" "${CMAKE_SOURCE_DIR}/src/os_win/wide.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
+endif()
+anthracite_contract_test(wide_contracts tests/os_win/wide_contracts.dats "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+target_link_libraries(wide_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+add_test(NAME wide_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_wide.py"
+  "$<TARGET_FILE:wide_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+set_tests_properties(wide_contracts PROPERTIES TIMEOUT 120)
 # The operating system's backend, each face through its own small runner (no display).
 if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(linux_files_contracts tests/os/linux_files_contracts.dats

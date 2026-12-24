@@ -60,6 +60,20 @@ class Calls(unittest.TestCase):
         self.assertEqual(rules({"openat": {"src/core_runtime/kernel/arena.dats"}}), [])
         self.assertEqual(rules({"openat": {"src/os_posix/base/p.dats"}}), [])
 
+    def test_a_program_for_windows(self):
+        built = {"src/os_win", "src/win_win32"}
+        table = {**TABLE, "win32": {"CreateFileW": {"dll": "kernel32", "where": ["src/os_win"]},
+                                    "BitBlt": {"dll": "gdi32", "where": ["src/surf_cpu_win32"]}}}
+        used = {"fopen": {"src/data/d.dats"}, "CreateFileW": {"src/os_win/f.dats"}}
+
+        def told(changed, table=table):
+            return sorted(e.split()[0] for e in gate.check_calls({**used, **changed}, table, built, whole=False))
+        self.assertEqual(told({}), [])
+        self.assertEqual(told({"openat": {"src/os_win/f.dats"}}), ["S006"])
+        self.assertEqual(told({"CreateFileW": {"src/win_win32/f.dats"}}), ["S004"])
+        self.assertEqual(told({}, {**table, "win32": {**table["win32"], "ReadFile": {"dll": "kernel32", "where": ["src/os_win"]}}}), ["S002"])
+        self.assertEqual(sorted(e.split()[2] for e in gate.check_calls(USED, table, {"src/os_linux", "src/gfx_gl"})), [])
+
     def test_system_and_library_names_stay_in_their_directories(self):
         self.assertEqual(rules({"renameat2": {"src/os_posix/f.dats"}}), ["S004"])
         self.assertEqual(rules({"glClear": {"src/gfx/g.dats"}}), ["S004"])

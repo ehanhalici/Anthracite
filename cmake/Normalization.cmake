@@ -17,9 +17,9 @@ add_executable(normalization_compile EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
 target_compile_definitions(normalization_compile PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(normalization_compile m)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin"
-  COMMAND normalization_compile "${UCD_SOURCE}/UnicodeData.txt"
+  COMMAND ${ANTHRACITE_TOOL_DIR}normalization_compile "${UCD_SOURCE}/UnicodeData.txt"
     "${UCD_SOURCE}/DerivedNormalizationProps.txt" "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin"
-  DEPENDS normalization_compile "${UCD_SOURCE}/UnicodeData.txt" "${UCD_SOURCE}/DerivedNormalizationProps.txt")
+  DEPENDS ${ANTHRACITE_TOOL_DIR}normalization_compile "${UCD_SOURCE}/UnicodeData.txt" "${UCD_SOURCE}/DerivedNormalizationProps.txt")
 add_custom_target(normalization_data DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin")
 
 include(cmake/NormalizationTests.cmake)

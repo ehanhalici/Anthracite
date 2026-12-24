@@ -13,6 +13,7 @@ else
   echo "  gl|cpu|dx:       what draws: OpenGL (default), the processor, DirectX 11"
   echo "  musl:            drawn by the processor, as one static file that needs no library (musl.nix)"
   echo "  x11|wayland|win: the window system (default x11)"
+  echo "  dx|cpu win:      an .exe for Windows 10 and later, run here with Wine (windows.nix)"
   echo "  ANTHRACITE_CACHE_LINE=64|128|256: cache line of the target (default: this machine's)"
   echo "  ANTHRACITE_MARCH=<name>: clang -march of the Release build, e.g. x86-64-v3 (default: native)"
   exit 1
@@ -29,10 +30,13 @@ BUILD=build
 [ "$BACKEND+$WINDOW" = "gl+x11" ] || BUILD="build-$BACKEND-$WINDOW"
 [ "$MUSL" = OFF ] || BUILD="build-musl-$WINDOW"
 
-# The static build has an environment of its own, which holds nothing of this machine's libraries.
+# The static build and the one for Windows have an environment of their own, which holds nothing of this machine's
+# libraries.
 in_environment() {
   if [ "$MUSL" = ON ]; then
     nix-shell --pure --keep TMPDIR musl.nix --argstr window "$WINDOW" --run "$(printf '%q ' "$@")"
+  elif [ "$WINDOW" = win32 ]; then
+    nix-shell windows.nix --run "$(printf '%q ' "$@")"
   else
     "$@"
   fi
@@ -65,4 +69,8 @@ fi
 # Bayraksız `--parallel` Make'e sınırsız iş verdiği için sayı açıkça verilir.
 JOBS="${ANTHRACITE_JOBS:-$(( ($(nproc) + 1) / 2 ))}"
 in_environment nice -n 10 cmake --build "$BUILD" --target anthracite --parallel "$JOBS"
+if [ "$WINDOW" = win32 ]; then
+  in_environment wine "./$BUILD/anthracite.exe" "$@"
+  exit
+fi
 exec "./$BUILD/anthracite" "$@"

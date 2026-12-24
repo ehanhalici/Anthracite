@@ -61,9 +61,9 @@ def call_pattern(names: list) -> re.Pattern:
 
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
-# The units linked with the kernel: the kernel and the base directory of an operating system backend
+# The units linked with the kernel: the kernel and the base directories of the operating system
 # (ATS_KERNEL_SOURCES of CMakeLists.txt).
-KERNEL_UNIT = re.compile(r"src/(?:core_runtime/kernel|os_\w+/base)/[^/]+$")
+KERNEL_UNIT = re.compile(r"src/(?:core_runtime/kernel|os(?:_\w+)?/base)/[^/]+$")
 
 
 def units(root: pathlib.Path) -> list:

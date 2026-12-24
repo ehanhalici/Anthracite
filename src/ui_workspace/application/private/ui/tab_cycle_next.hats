@@ -271,13 +271,6 @@ fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: TabIx): void =
     ) else
         ()
 
-fun vault_open_from_prompt(pf: !Ingress | s: &App_record >> _): void = let
-    val target = buffer_c_string(s.promptb)
-    val () = ensure_dir_report(pf | target)
-in
-    switch_to_vault(pf | s, target)
-end
-
 fun topbar_toggle_files(pf: !Ingress | s: &App_record >> _): void = let
     val () = s.side := (
         if is_side_files(s.side) then

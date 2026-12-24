@@ -4,6 +4,7 @@
 
    gfx_gpu + gfx_gl  OpenGL: quads gathered into batches (gfx_gpu, which any graphics card interface
                      can use), drawn through the device calls of gfx_gl
+   gfx_gpu + gfx_dx  Direct3D 11, in the same way
    gfx_cpu           the processor alone: a frame of pixels in memory *)
 staload "mem.sats"
 staload "foundation/instant.sats"

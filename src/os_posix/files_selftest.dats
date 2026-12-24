@@ -8,187 +8,29 @@
 
 staload "foundation/arith.sats"
 staload "mem.sats"
-staload "foundation/budget.sats"
-staload _ = "foundation/budget.dats"
 staload "effect/need.sats"
 staload "os/cstr.sats"
 staload "os/files.sats"
+staload "os/tree_removal.sats"
 staload "os/process.sats"
 staload "os_posix/files_c.sats"
 #include "foundation/checked_ix.hats"
 
-(* ---- The removal ----
-
-   src/ingress removes a directory the user names; it lies above this one and holds the capability of the
-   door, so what a process makes for itself is removed here. Every entry is meant in the directory that is
-   open, never by a path, and a symbolic link goes itself: nothing outside the directory is reached. What
-   cannot be removed is passed over and keeps the directories it lies in. *)
-
 (* The directories a removal has open below each other, and the entries it meets, at most. *)
-stadef WALK_DEPTH = 64
-
 macdef WALK_DEPTH = 64
 
-#define WALK_ENTRIES_MAX 16777216
+macdef WALK_ENTRIES_MAX = 16777216
 
-(* The open directories, the innermost first: its listing, and its name in the one around it (the
-   outermost's: its path). *)
-datavtype Walk(int) =
-    | WalkEnd(0) of ()
-    | {s:nat} WalkIn(s + 1) of (ptr, Buf, Walk(s))
-
-fun walk_free{s:nat} .<s>. (walk: Walk(s)): void =
-    case+ walk of
-    | ~WalkEnd() => ()
-    | ~WalkIn(listing, name, outer) => let
-            val () = dir_close(listing)
-            val () = buf_free(name)
+(* The directory whose path is in name with everything below it. The process ends: what stays is told to
+   nobody. *)
+fn directory_removed(name: Buf): void =
+    case+ tree_remove(name, WALK_DEPTH, WALK_ENTRIES_MAX) of
+    | ~TreeWalked(gone, cuts) => let
+            val () = effect_free(gone)
         in
-            walk_free(outer)
+            listings_cut_free(cuts)
         end
-
-(* The end of a removal that is only tried: an entry that stays keeps its directory, and that is all that
-   comes of it. *)
-fn tried_free(r: Effected): void =
-    case+ r of
-    | ~EffectDone() => ()
-    | ~EffectFailed(_) => ()
-
-(* The directory the innermost one is in; for the outermost none, its name is a path. *)
-fn walk_place{s:nat}(walk: !Walk(s)): ptr =
-    case+ walk of
-    | WalkEnd() => the_null_ptr
-    | WalkIn(listing, _, _) => listing
-
-(* Whether the directory name in place is open now. *)
-fn opens(place: ptr, name: string, listing: &ptr? >> ptr(l)): #[l:agez] bool(l > null) =
-    case+ open_dir_in(place, name, listing) of
-    | ~DirIsOpen() => true
-    | ~DirIsAbsent() => false
-    | ~DirNotOpened(_) => false
-
-fn is_dot_name(name: !Buf): bool = let
-    val c_name = buf_cstr(name)
-in
-    cstr_same(c_name, ".") orelse cstr_same(c_name, "..")
-end
-
-(* One entry of the innermost directory per step. *)
-fnx walk_steps{b:nat}{s:nat | s <= WALK_DEPTH} .<b,3>. (
-    left: Budget(b),
-    walk: Walk(s),
-    depth: int(s)
-): void =
-    case+ budget_check(left) of
-    | BudgetExhausted() => walk_free(walk)
-    | BudgetLeft() => (
-            case+ walk of
-            | ~WalkEnd() => ()
-            | WalkIn(_, _, _) => walk_entry(left, walk, depth)
-        )
-
-and walk_entry{b,s:pos | s <= WALK_DEPTH} .<b,2>. (
-    left: Budget(b),
-    walk: Walk(s),
-    depth: int(s)
-): void = let
-    val room = bufn_make(DIR_NAME_BYTES)
-    val entry = dir_next_entry(walk_place(walk), room, DIR_NAME_BYTES)
-    val name = buf_index_close(room)
-    val () = buf_trim_nul(name)
-    val () = buf_terminate(name)
-in
-    case+ entry of
-    | ~DirNextEnd() => walk_out(left, walk, depth, name)
-    (* what was not listed keeps the directory, whose own removal then does nothing *)
-    | ~DirNextFailed(_) => walk_out(left, walk, depth, name)
-    | ~DirNextSub() =>
-        if is_dot_name(name) then let
-            val () = buf_free(name)
-        in
-            walk_steps(budget_spend(left), walk, depth)
-        end else
-            walk_into(left, walk, depth, name)
-    | ~DirNextFile() => let
-            val () = tried_free(unlink_in(walk_place(walk), buf_cstr(name)))
-            val () = buf_free(name)
-        in
-            walk_steps(budget_spend(left), walk, depth)
-        end
-    | ~DirNextUnknown() =>
-        if is_dot_name(name) then let
-            val () = buf_free(name)
-        in
-            walk_steps(budget_spend(left), walk, depth)
-        end else
-            (* unlink never removes a directory: what is still there may be one *)
-            case+ unlink_in(walk_place(walk), buf_cstr(name)) of
-            | ~EffectDone() => let
-                    val () = buf_free(name)
-                in
-                    walk_steps(budget_spend(left), walk, depth)
-                end
-            | ~EffectFailed(_) => walk_into(left, walk, depth, name)
-end
-
-(* The innermost directory, read to its end: closed and removed. *)
-and walk_out{b,s:pos | s <= WALK_DEPTH} .<b,1>. (
-    left: Budget(b),
-    walk: Walk(s),
-    depth: int(s),
-    last: Buf
-): void = let
-    val () = buf_free(last)
-    val+ ~WalkIn(listing, name, outer) = walk
-    val () = dir_close(listing)
-    val () = tried_free(remove_dir_in(walk_place(outer), buf_cstr(name)))
-    val () = buf_free(name)
-in
-    walk_steps(budget_spend(left), outer, depth - 1)
-end
-
-(* The directory name of the innermost one, entered; one that does not open, or lies too deep, goes when it
-   is empty. *)
-and walk_into{b,s:pos | s <= WALK_DEPTH} .<b,1>. (
-    left: Budget(b),
-    walk: Walk(s),
-    depth: int(s),
-    name: Buf
-): void =
-    if depth < WALK_DEPTH then let
-        var listing: ptr?
-    in
-        if opens(walk_place(walk), buf_cstr(name), listing) then
-            walk_steps(budget_spend(left), WalkIn(listing, name, walk), depth + 1)
-        else
-            walk_past(left, walk, depth, name)
-    end else
-        walk_past(left, walk, depth, name)
-
-and walk_past{b,s:pos | s <= WALK_DEPTH} .<b,0>. (
-    left: Budget(b),
-    walk: Walk(s),
-    depth: int(s),
-    name: Buf
-): void = let
-    val () = tried_free(remove_dir_in(walk_place(walk), buf_cstr(name)))
-    val () = buf_free(name)
-in
-    walk_steps(budget_spend(left), walk, depth)
-end
-
-(* The directory whose path is in name with everything below it. *)
-fn directory_removed(name: Buf): void = let
-    var listing: ptr?
-in
-    if opens(the_null_ptr, buf_cstr(name), listing) then
-        walk_steps(budget_make(WALK_ENTRIES_MAX), WalkIn(listing, name, WalkEnd()), 1)
-    else let
-        val () = tried_free(remove_dir_in(the_null_ptr, buf_cstr(name)))
-    in
-        buf_free(name)
-    end
-end
+    | ~TreeTooLarge(cuts) => listings_cut_free(cuts)
 
 (* ---- The directory ---- *)
 

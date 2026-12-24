@@ -20,7 +20,7 @@ target_link_libraries(script_compile m)
 set(SCRIPT_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-script.bin")
 set(SCRIPT_EXTENSIONS_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-script-extensions.bin")
 add_custom_command(OUTPUT "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}"
-  COMMAND script_compile "${UCD_SOURCE}/PropertyValueAliases.txt" "${UCD_SOURCE}/Scripts.txt"
+  COMMAND ${ANTHRACITE_TOOL_DIR}script_compile "${UCD_SOURCE}/PropertyValueAliases.txt" "${UCD_SOURCE}/Scripts.txt"
     "${UCD_SOURCE}/ScriptExtensions.txt" "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}"
-  DEPENDS script_compile "${UCD_SOURCE}/PropertyValueAliases.txt" "${UCD_SOURCE}/Scripts.txt" "${UCD_SOURCE}/ScriptExtensions.txt")
+  DEPENDS ${ANTHRACITE_TOOL_DIR}script_compile "${UCD_SOURCE}/PropertyValueAliases.txt" "${UCD_SOURCE}/Scripts.txt" "${UCD_SOURCE}/ScriptExtensions.txt")
 add_custom_target(script_data DEPENDS "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}")

@@ -1,11 +1,18 @@
 (* The graphics card under the batch renderer (gfx_gpu/render.dats): programs, textures and draw calls,
-   and nothing of what is drawn where. The backend answers these calls: gfx_gl with OpenGL. Only the
+   and nothing of what is drawn where. The backend answers these calls: gfx_gl with OpenGL, gfx_dx with
+   Direct3D 11. Only the
    batch renderer and that backend import this face (tools/lint/ats_modules.py). *)
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "gfx/draw_types.sats"
+#if defined(ANTHRACITE_GFX_DX)
+#then
+staload STATE = "gfx_dx/gpu_state.sats"
+#else
 staload STATE = "gfx_gl/gpu_state.sats"
+
+#endif
 
 vtypedef GpuDev = $STATE.GpuDevState
 typedef GpuTex = $STATE.GpuTexState
@@ -24,7 +31,7 @@ macdef BATCH_MAX_VERTICES = 4096
    last slot is taken. *)
 typedef VertexCount = [n:nat | n < BATCH_MAX_VERTICES] int(n)
 
-(* The backend opens a device in a way of its own (gfx_gl/gl_device.sats). *)
+(* The backend opens a device in a way of its own (gfx_gl/gl_device.sats, gfx_dx/dx_device.sats). *)
 fun gpu_close(d: GpuDev): void
 (* A frame of w x h starts, all of it ground, cut by no scissor. *)
 fun gpu_begin(d: !GpuDev, w: PxPos, h: PxPos, ground: uint): void

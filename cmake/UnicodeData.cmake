@@ -8,10 +8,10 @@ target_compile_definitions(unicode_compile PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(unicode_compile m)
 set(UCD_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/vendor/unicode/18.0.0")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin"
-  COMMAND unicode_compile "${UCD_SOURCE}/auxiliary/GraphemeBreakProperty.txt"
+  COMMAND ${ANTHRACITE_TOOL_DIR}unicode_compile "${UCD_SOURCE}/auxiliary/GraphemeBreakProperty.txt"
     "${UCD_SOURCE}/DerivedCoreProperties.txt" "${UCD_SOURCE}/emoji/emoji-data.txt"
     "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin"
-  DEPENDS unicode_compile "${UCD_SOURCE}/auxiliary/GraphemeBreakProperty.txt"
+  DEPENDS ${ANTHRACITE_TOOL_DIR}unicode_compile "${UCD_SOURCE}/auxiliary/GraphemeBreakProperty.txt"
     "${UCD_SOURCE}/DerivedCoreProperties.txt" "${UCD_SOURCE}/emoji/emoji-data.txt")
 add_custom_target(unicode_data DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin")
 
@@ -48,8 +48,8 @@ foreach(DOMAIN word bidi joining line east-asian category ignorable modifier-mar
   endif()
   set(PROPERTY_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-${DOMAIN}.bin")
   add_custom_command(OUTPUT "${PROPERTY_OUTPUT}"
-    COMMAND property_compile ${DOMAIN} "${PROPERTY_SOURCE}" "${PROPERTY_OUTPUT}"
-    DEPENDS property_compile "${PROPERTY_SOURCE}")
+    COMMAND ${ANTHRACITE_TOOL_DIR}property_compile ${DOMAIN} "${PROPERTY_SOURCE}" "${PROPERTY_OUTPUT}"
+    DEPENDS ${ANTHRACITE_TOOL_DIR}property_compile "${PROPERTY_SOURCE}")
   list(APPEND UNICODE_PROPERTY_OUTPUTS "${PROPERTY_OUTPUT}")
 endforeach()
 add_custom_target(unicode_properties DEPENDS ${UNICODE_PROPERTY_OUTPUTS})

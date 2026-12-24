@@ -176,6 +176,15 @@ fun line_edit_clipboard(s: &App_record >> _, fx: &KeyEffects >> _, result: EditR
     ) else
         ()
 
+(* The folder written in the prompt is the vault from now on, made when it is not there. *)
+fun vault_open_from_prompt(pf: !Ingress | s: &App_record >> _): void = let
+    val () = path_as_written(s.promptb)
+    val target = buffer_c_string(s.promptb)
+    val () = ensure_dir_report(pf | target)
+in
+    switch_to_vault(pf | s, target)
+end
+
 fun handle_vault_select_key{n:nat}(
     pf: !Ingress | s: &App_record >> _,
     fx: &KeyEffects >> _,
@@ -185,12 +194,9 @@ fun handle_vault_select_key{n:nat}(
     val vr = edit_line(s.promptb, s.line_sel, s.clip, s.keymap, ArrowsByText, k, text)
     val () = line_edit_clipboard(s, fx, vr)
 in
-    if is_edit_submit(vr) andalso buf_len(s.promptb) > 0 then let
-        val target = buffer_c_string(s.promptb)
-        val () = ensure_dir_report(pf | target)
-        val () = switch_to_vault(pf | s, target)
-    in
-    end else if is_edit_cancel(vr) andalso buf_len(s.vault) > 0 then
+    if is_edit_submit(vr) andalso buf_len(s.promptb) > 0 then
+        vault_open_from_prompt(pf | s)
+    else if is_edit_cancel(vr) andalso buf_len(s.vault) > 0 then
         s.vault_select := Off
     else
         ()

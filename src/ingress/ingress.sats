@@ -101,9 +101,9 @@ fun ingress_rmdir(pf: !Ingress | path: string): Effected
 (* ---- Configuration (phase 3) ----------------------------------------------
 
    The configuration directory: $ANTHRACITE_CONFIG_DIR when it is set, otherwise
-   $HOME/.config/anthracite (.config/anthracite under the working directory without
-   HOME), made when it does not exist. dst becomes the path; EffectFailed when a directory
-   cannot be made. Both variables are read through ingress_env: an empty one is rejected
+   $HOME/.config/anthracite, or what the system has in its place (os/path_words.sats);
+   .config/anthracite under the working directory without HOME. It is made when it does not
+   exist. dst becomes the path; EffectFailed when a directory cannot be made. Both variables are read through ingress_env: an empty one is rejected
    (logged) like a missing one, and a missing HOME is logged too (fallback
    config_dir_working_directory). *)
 fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): Effected

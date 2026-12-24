@@ -110,6 +110,15 @@ madvise = { where = ["src/os_linux"], elsewhere = "VirtualAlloc, without the hin
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
 ioctl = { where = ["src/os_linux"], elsewhere = "no counters" }
 
+# The calls of Windows 10. `dll`: the library that has it. `where`: the only directories that may use it.
+[win32]
+AcquireSRWLockExclusive = { dll = "kernel32", where = ["src/os_win", "src/core_runtime/kernel"] }
+FlsAlloc = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+FlsSetValue = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+ReleaseSRWLockExclusive = { dll = "kernel32", where = ["src/os_win", "src/core_runtime/kernel"] }
+SleepConditionVariableSRW = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+WakeConditionVariable = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+
 # Libraries, by the shape of their names.
 [library.x11]
 names = "X[A-Z]\\w*|Xutf8\\w+"

@@ -3,7 +3,8 @@
    rest of the program. *)
 staload "foundation/doc_pixel.sats"
 
-(* The words of the command line, the program's own name first; an empty string for a number that is none of them. *)
+(* The words of the command line, the program's own name first; an empty string for a number that is none of them.
+   A path in a word or in a variable is written as the program writes one (os/files.sats). *)
 fun argument_count():<!ref> Nat
 fun argument_at{i:int}(i: int(i)):<!ref> string
 (* The value of an environment variable: none when it is not set, which an empty one is not. *)

@@ -66,11 +66,15 @@ function(anthracite_chosen_sources VARIABLE)
   set(${VARIABLE} ${kept} PARENT_SCOPE)
 endfunction()
 
-# The backend's part that needs nothing of the program (the process, the log line): linked into every
-# executable with the runtime kernel (cmake/ATSGenerated.cmake).
-set(ANTHRACITE_BASE_SOURCES "")
+# What needs nothing of the program (the process, the log line), the backend's part of it and the common one: linked
+# into every executable with the runtime kernel (cmake/ATSGenerated.cmake).
+file(GLOB ANTHRACITE_BASE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/os/base/*.dats")
 # What a test that links single modules needs for os/files.sats.
-set(ANTHRACITE_FILES_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c")
+set(ANTHRACITE_FILES_C_SOURCES
+  "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/tree_removal_dats.c")
+if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  list(APPEND ANTHRACITE_FILES_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+endif()
 foreach(directory IN LISTS ANTHRACITE_BACKEND_DIRS)
   file(GLOB base CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/${directory}/base/*.dats")
   list(APPEND ANTHRACITE_BASE_SOURCES ${base})
@@ -119,6 +123,13 @@ elseif(ANTHRACITE_BACKEND STREQUAL "gl")
   endif()
   include_directories(${OPENGL_INCLUDE_DIR})
   list(APPEND ANTHRACITE_PLATFORM_LIBRARIES ${OPENGL_LIBRARIES})
+endif()
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  # Import libraries: only a call that is made asks for the library behind it.
+  list(APPEND ANTHRACITE_PLATFORM_LIBRARIES gdi32 shell32 ole32 advapi32)
+  if(ANTHRACITE_BACKEND STREQUAL "dx")
+    list(APPEND ANTHRACITE_PLATFORM_LIBRARIES d3d11 dxgi dxguid d3dcompiler_47)
+  endif()
 endif()
 add_library(anthracite_platform INTERFACE)
 target_link_libraries(anthracite_platform INTERFACE ${ANTHRACITE_PLATFORM_LIBRARIES})

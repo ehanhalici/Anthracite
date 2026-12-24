@@ -3,8 +3,9 @@
    so no call asks which window system there is, and none shows here. Only the backend's own directory
    looks inside a Plat (tools/lint/ats_modules.py).
 
-   win_x11  Xlib
-   win_wl   the Wayland protocol, spoken over its socket *)
+   win_x11    Xlib
+   win_wl     the Wayland protocol, spoken over its socket
+   win_win32  the windows of Windows *)
 staload "flag.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
@@ -12,6 +13,9 @@ staload "os/wake.sats"
 #if defined(ANTHRACITE_WIN_WL)
 #then
 staload STATE = "win_wl/win_state.sats"
+#elif defined(ANTHRACITE_WIN_WIN32)
+#then
+staload STATE = "win_win32/win_state.sats"
 #else
 staload STATE = "win_x11/win_state.sats"
 

@@ -32,6 +32,11 @@ parameter and result types, which makes it checkable; only macros that cannot
 be a function (type-generic, lvalue use) belong in the allow-list.
 
   c_bindings.py --build-dir build [--verbose]
+
+A build for Windows names its own compiler, headers and C library (c_target.txt, cmake/Windows.cmake): then the
+files of the Windows backends are checked and those of the other systems, whose headers are not there, are not; in
+every other build it is the other way round.
+
 Exit 1 on any error. Needs clang and PATSHOME (run inside nix-shell / CTest).
 """
 
@@ -48,6 +53,7 @@ import tempfile
 import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ats_modules as modules  # noqa: E402
 import ats_purity as gate  # noqa: E402
 
 ROOT = gate.ROOT
@@ -60,12 +66,16 @@ PRELUDE_CATS = ["basics", "integer", "pointer", "integer_long", "integer_size", 
 # Kernel translation units define their root cells; the probe needs the macros.
 KERNEL_FLAGS = ["ANTH_KERNEL_POOL_IMPL", "ANTH_KERNEL_ARENA_IMPL"]
 
+# Written by cmake/Windows.cmake, a line each: the compiler, the C of ATS2 it takes, and its flags.
+TARGET = "c_target.txt"
+
 INT_WIDTH = {"char": 8, "signed char": 8, "unsigned char": 8, "short": 16, "unsigned short": 16,
              "int": 32, "unsigned int": 32, "long": 64, "unsigned long": 64,
              "long long": 64, "unsigned long long": 64, "_Bool": 8}
 ATS_SCALAR = {"int": ("int", 32, True), "bool": ("int", 32, True), "uint": ("int", 32, False),
               "lint": ("int", 64, True), "ulint": ("int", 64, False), "llint": ("int", 64, True),
               "ullint": ("int", 64, False), "size_t": ("int", 64, False), "ssize_t": ("int", 64, True),
+              "sint": ("int", 16, True), "usint": ("int", 16, False),
               "char": ("int", 8, True), "uchar": ("int", 8, False), "byte": ("int", 8, False),
               "double": ("float", 64, True), "float": ("float", 32, True), "void": ("void", 0, True)}
 NAT_INDEXED = re.compile(r"^(int|natLt|natLte|Ix|intGte|intLt|intBtw|uint)\b")
@@ -245,17 +255,20 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
     home = os.environ.get("PATSHOME")
     if not home:
         raise SystemExit("c_bindings: PATSHOME is not set (run inside nix-shell)")
-    flags = ["-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"), "-I", str(ROOT / "vendor"),
+    clang, target = "clang", []
+    if (build_dir / TARGET).is_file():
+        clang, home, *target = (build_dir / TARGET).read_text(encoding="utf-8").splitlines()
+    flags = [*target, "-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"), "-I", str(ROOT / "vendor"),
              "-I", str(build_dir), "-D_XOPEN_SOURCE=700", "-DATS_MEMALLOC_LIBC", "-w",
              "-DANTH_CACHE_LINE=64"]      # kernel.cats asks for it; no signature depends on the value
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "probe.c"
         path.write_text(probe)
-        ast = subprocess.run(["clang", "-fsyntax-only", "-Xclang", "-ast-dump=json", *flags, str(path)],
+        ast = subprocess.run([clang, "-fsyntax-only", "-Xclang", "-ast-dump=json", *flags, str(path)],
                              capture_output=True, text=True)
         if ast.returncode != 0:
             raise SystemExit("c_bindings: probe does not compile:\n" + ast.stderr[-4000:])
-        macros = subprocess.run(["clang", "-E", "-dM", *flags, str(path)], capture_output=True, text=True).stdout
+        macros = subprocess.run([clang, "-E", "-dM", *flags, str(path)], capture_output=True, text=True).stdout
     funcs, typedefs = {}, {}
     for node in json.loads(ast.stdout).get("inner", []):
         if node.get("kind") == "TypedefDecl":
@@ -349,7 +362,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--verbose", action="store_true", help="print notes too")
     args = ap.parse_args(argv)
     cfg = gate.Config.load(gate.CONFIG)
-    files = gate.read_tree(False)
+    built = modules.built_backends(args.build_dir)
+    files = {p: t for p, t in gate.read_tree(False).items() if modules.has_headers(p, built)}
+    if "src/os_win" in (built or ()):
+        INT_WIDTH.update({"long": 32, "unsigned long": 32})
+        ATS_SCALAR.update(lint=("int", 32, True), ulint=("int", 32, False))
     bindings = ats_bindings(files, cfg)
     funcs, macros = clang_view(probe_source(files, cfg), pathlib.Path(args.build_dir))
     allowed = {(e["file"], e["name"]): e["reason"] for e in

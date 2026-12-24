@@ -1,10 +1,17 @@
 (* The watcher of a directory tree: it tells of the changes other programs make below one directory, dot
-   directories left out. Implemented by the backend of the operating system (src/os_linux: inotify).
+   directories left out. Implemented by the backend of the operating system (src/os_linux: inotify;
+   src/os_win: ReadDirectoryChangesW).
    The program uses it through ingress/watch.sats, which asks for the capability. *)
 staload "mem.sats"
 staload "os/changes.sats"
 staload "os/wake.sats"
+#if defined(ANTHRACITE_OS_WIN)
+#then
+staload STATE = "os_win/watch_state.sats"
+#else
 staload STATE = "os_linux/watch_state.sats"
+
+#endif
 
 vtypedef Watcher = $STATE.WatcherState
 

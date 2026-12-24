@@ -1,9 +1,14 @@
 # The processor the Release build is compiled for (clang -march).
-#   -DANTHRACITE_MARCH=<name>   e.g. x86-64-v3; empty or absent: native, the building machine
+#   -DANTHRACITE_MARCH=<name>   e.g. x86-64-v3; empty or absent: native, the building machine; for
+#                               Windows x86-64-v3
 # Needs ANTHRACITE_CLANG; included before the compiler flags are set.
 set(ANTHRACITE_MARCH "" CACHE STRING "Hedef işlemci (clang -march adı); boşsa native")
 set(ANTHRACITE_MARCH_VALUE native)
 set(ANTHRACITE_MARCH_SOURCE "varsayılan")
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  # The program runs on another machine than the one that builds it.
+  set(ANTHRACITE_MARCH_VALUE x86-64-v3)
+endif()
 if(NOT "${ANTHRACITE_MARCH}" STREQUAL "")
   execute_process(COMMAND "${ANTHRACITE_CLANG}" "-march=${ANTHRACITE_MARCH}" -fsyntax-only -x c /dev/null
     RESULT_VARIABLE ANTHRACITE_MARCH_STATUS OUTPUT_QUIET ERROR_VARIABLE ANTHRACITE_MARCH_ERROR)

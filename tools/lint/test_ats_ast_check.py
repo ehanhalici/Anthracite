@@ -185,6 +185,9 @@ class Names(unittest.TestCase):
         for rel, names in (("src/gfx_cpu/fill.dats", ["ANTHRACITE_GFX_CPU"]),
                            ("src/surf_cpu_wl/private/a.dats", ["ANTHRACITE_GFX_CPU", "ANTHRACITE_WIN_WL"]),
                            ("tests/win_wl/a_contracts.dats", ["ANTHRACITE_WIN_WL"]),
+                           ("src/os_win/base/a.dats", ["ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN"]),
+                           ("src/surf_dx_win32/a.dats", ["ANTHRACITE_GFX_DX", "ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN"]),
+                           ("src/win/a.dats", []),
                            ("src/gfx/gfx.sats", []), ("src/win_x11/x11.sats", []), ("src/mem.sats", [])):
             self.assertEqual(ast.unit_names(rel), names, rel)
 

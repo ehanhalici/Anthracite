@@ -1821,6 +1821,18 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
       12 KiB yığın kullandı.
     - **Kapı** `tools/lint/static_file.py`: yükleyici, dinamik bölüm, glibc etiketi ve kaynak ağacının yolu ikilide olamaz.
       `end_to_end.py` statik programı boş bir kökte, kütüphanesi ve yazı tipi olmayan bir makinede gibi çalıştırır.
+  - **Windows** (`ANTHRACITE_WINDOW=win32`, `cmake/Windows.cmake`, ortamı `windows.nix`): Linux'ta sarmalanmamış clang ve lld ile
+    tek `.exe` derlenir, Wine ile koşar; gcc'nin hiçbir parçası girmez. ATS2'nin C'si `size_t`'yi `long` sayar, Windows'ta o 32
+    bittir: iki satırı uyarlanmış bir kopyası kullanılır. Unicode tablolarını üreten programlar aynı derlemenin içinde bu makine
+    için derlenir. Program dosyalarını musl'deki gibi içinde taşır.
+    - **Yol her yerde `/` iledir.** `\` ile yazılmış yol yalnız sistemin (`os_win`) ve kasa penceresinin (`path_as_written`) girişinde
+      çevrilir; sistemin ayar klasörünü `os/path_words` söyler.
+    - **Metin** Windows'un çağrılarına yalnız `os_win/wide` ile gider: bozuk UTF-8 ya da içinde 0 olan metin reddedilir. Modül saftır
+      ve her sistemde Python'un çevirisiyle, bütün Unicode üzerinde karşılaştırılır.
+    - **Günlük satırının kendisi ortaktır** (`os/base/log_line`); sistemin verdiği yalnız kilitli hata akışıdır (`os/log_out`).
+    - **Klasör silme tek yerdedir** (`os/tree_removal`): kullanıcının sildiği klasör de öz sınamanınki de onu kullanır.
+    - **Kapılar** Windows derlemesini kendi başlıklarıyla denetler (`c_target.txt`); çağrıları `os_calls.toml`'un `[win32]` bölümüdür, orada
+      bir POSIX adı ihlaldir (S006).
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma

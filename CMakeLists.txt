@@ -25,10 +25,18 @@ option(ANTHRACITE_MUSL "musl ile tek statik dosya (ANTHRACITE_BACKEND=cpu ister)
 if(ANTHRACITE_MUSL)
   include(cmake/Musl.cmake)
 endif()
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  include(cmake/Windows.cmake)
+endif()
 
 project(anthracite C)
 if(ANTHRACITE_MUSL)
   set(CMAKE_C_LINK_EXECUTABLE "${ANTHRACITE_MUSL_LINK}")
+endif()
+set(ANTHRACITE_TOOL_DIR "")
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  set(CMAKE_C_LINK_EXECUTABLE "${ANTHRACITE_WINDOWS_LINK}")
+  anthracite_data_tools()
 endif()
 
 include(cmake/CacheLine.cmake)
@@ -49,6 +57,9 @@ if("${PATSHOME}" STREQUAL "")
   message(FATAL_ERROR "HATA: PATSHOME ortam değişkeni bulunamadı. nix-shell içinde olduğunuzdan emin olun.")
 endif()
 
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  set(PATSHOME "${ANTHRACITE_WIN_RUNTIME}")
+endif()
 include_directories("${PATSHOME}" "${PATSHOME}/ccomp/runtime")
 
 # Every generated C file includes this after the prelude: the compile-time checks of the

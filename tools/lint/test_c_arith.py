@@ -106,6 +106,7 @@ def names_case():
     """The kernel and the base directories of the operating system are compiled as kernel_<name>."""
     sources = {"src/core_runtime/kernel/arena.dats": "kernel_arena_dats.c",
                "src/os_linux/base/machine_linux.dats": "kernel_machine_linux_dats.c",
+               "src/os/base/log_line.dats": "kernel_log_line_dats.c",
                "src/os_linux/watch_linux.dats": "watch_linux_dats.c",
                "src/a/base/x.dats": "x_dats.c"}
     with tempfile.TemporaryDirectory() as root:

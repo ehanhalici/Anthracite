@@ -63,7 +63,10 @@ CACHE_VERSION = "1"
 # The names the build defines (cmake/Backend.cmake) when a backend is chosen, by the word its
 # directories carry (src/gfx_cpu, src/surf_cpu_wl, tests/win_wl): a unit of such a directory is read as
 # that build compiles it, every other one as OpenGL in an X11 window.
-BACKEND_NAMES = {"cpu": "ANTHRACITE_GFX_CPU", "wl": "ANTHRACITE_WIN_WL"}
+BACKEND_NAMES = {"cpu": ("ANTHRACITE_GFX_CPU",), "wl": ("ANTHRACITE_WIN_WL",), "dx": ("ANTHRACITE_GFX_DX",),
+                 "win32": ("ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN")}
+# src/os_win, tests/os_win: "win" alone is also the window system's shared face.
+WINDOWS_UNIT = re.compile(r"(?:src|tests)/os_win/")
 
 LOC = re.compile(r"^(?P<path>.*): (?P<b>\d+)\(line=(?P<l>\d+), offs=(?P<c>\d+)\) -- (?P<e>\d+)\(line=(?P<el>\d+), offs=(?P<ec>\d+)\)$")
 WARN = re.compile(r"ignored: (\w+)\((.*)\)\s*$")
@@ -421,7 +424,8 @@ class LineCache:
 def unit_names(rel: str) -> list:
     """The names defined for a unit, from the directory it lies in."""
     words = rel.split("/")[1].split("_") if rel.count("/") >= 2 else []
-    return [name for word, name in BACKEND_NAMES.items() if word in words]
+    names = [name for word, given in BACKEND_NAMES.items() if word in words for name in given]
+    return names + (["ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN"] if WINDOWS_UNIT.match(rel) else [])
 
 
 def analyse_unit(args: tuple) -> dict:

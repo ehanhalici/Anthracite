@@ -10,6 +10,9 @@ staload "win/win.sats"
 #if defined(ANTHRACITE_WIN_WL)
 #then
 staload STATE = "win_wl/win_state.sats"
+#elif defined(ANTHRACITE_WIN_WIN32)
+#then
+staload STATE = "win_win32/win_state.sats"
 #else
 staload STATE = "win_x11/win_state.sats"
 

@@ -46,9 +46,9 @@ checked_by = "tools/lint/c_bindings.py, ATS011, copy_boundary_contracts, airlock
 
 [[assumption]]
 name = "platform_libraries"
-what = "libc (glibc, or musl in the static build), X11, GL, EGL, GBM and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
-where = ["src/os", "src/os_posix", "src/win_x11", "src/win_wl", "src/surf_gl_x11", "src/surf_gl_wl", "src/gfx_gl"]
-checked_by = "tests on Xephyr :5.0, conformance and golden tests"
+what = "libc (glibc, musl in the static build, UCRT on Windows), X11, GL, EGL, GBM, the libraries of Windows 10 (kernel32, user32, gdi32, shell32, Direct3D 11) and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
+where = ["src/os", "src/os_posix", "src/win_x11", "src/win_wl", "src/surf_gl_x11", "src/surf_gl_wl", "src/gfx_gl", "src/os_win", "src/win_win32", "src/gfx_dx", "src/surf_dx_win32", "src/surf_cpu_win32"]
+checked_by = "tests on Xephyr :5.0, conformance and golden tests; those of Windows under Wine alone, not on Windows itself"
 
 [[assumption]]
 name = "liveness"

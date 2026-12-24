@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "os/files.sats"
 staload "os/process.sats"
+staload "os/path_words.sats"
 staload "os/desktop.sats"
 staload "os/instance_lock.sats"
 staload "os/cstr.sats"
@@ -205,16 +206,24 @@ in
     buf_terminate(b)
 end
 
-(* <home>/.config, then <home>/.config/anthracite (home "" is the working directory). *)
+(* The folder called name in the one b names, made when it is not there; b names it from then on. An empty b is
+   the working directory, an empty name the folder itself. *)
+fun config_step(b: &Buf >> Buf, name: string): Effected =
+    if cstr_is_empty(name) then
+        EffectDone()
+    else let
+        val () = if buf_len(b) > 0 then push_str(b, "/") else ()
+        val () = push_str(b, name)
+    in
+        ensure_dir_at(buf_cstr(b))
+    end
+
+(* <home>/.config, then <home>/.config/anthracite, or what the system has in the place of .config
+   (home "" is the working directory). *)
 fun home_config_dir(b: &Buf >> Buf, home: string): Effected = let
-    val () =
-        if not(cstr_is_empty(home)) then
-            (push_str(b, home); push_str(b, "/.config"))
-        else
-            push_str(b, ".config")
-    val made_config = ensure_dir_at(buf_cstr(b))
-    val () = push_str(b, "/anthracite")
-    val made_app = ensure_dir_at(buf_cstr(b))
+    val () = push_str(b, home)
+    val made_config = config_step(b, settings_folder())
+    val made_app = config_step(b, "anthracite")
 in
     case+ made_config of
     | ~EffectDone() => made_app
@@ -520,21 +529,24 @@ in
     end
 end
 
-(* Without HOME the configuration directory is made under the working directory:
-   that fallback is named and logged. *)
-fun config_home(pf: !Ingress | ): string =
-    case+ ingress_env(pf | "HOME") of
+(* Without the variable of the settings (HOME) the configuration directory is made under the working
+   directory: that fallback is named and logged. *)
+fun config_home(pf: !Ingress | ): string = let
+    val variable = settings_variable()
+in
+    case+ ingress_env(pf | variable) of
     | ~EnvSet(v) => v
     | ~EnvEmpty() => let
-            val () = env_reject("HOME", IngressMalformed(), "config_dir_working_directory")
+            val () = env_reject(variable, IngressMalformed(), "config_dir_working_directory")
         in
             ""
         end
     | ~EnvUnset() => let
-            val () = env_reject("HOME", IngressMissing(), "config_dir_working_directory")
+            val () = env_reject(variable, IngressMissing(), "config_dir_working_directory")
         in
             ""
         end
+end
 
 implement ingress_config_dir(pf | dst) = let
     val () = buf_clear(dst)

@@ -2,7 +2,8 @@
 """OS-CALLS: what the program asks of the system, name by name, against tools/lint/os_calls.toml.
 
 Every external function or object the compiled src/ units need is a row of the table, which says
-which standard has it and, for what only one system has, which directory may use it. The names are
+which standard has it and, for what only one system has, which directory may use it. A program for Windows
+is asked in its own build: its calls are the rows of [win32], with the library that has them. The names are
 read from the object files, so a call made through a macro, an inline C function or a binding is
 seen alike and one nobody makes is not counted; what the compiler adds is read from the program.
 
@@ -15,6 +16,7 @@ seen alike and one nobody makes is not counted; what the compiler adds is read f
   S003  a name ISO C does not have, used outside the directories that speak to the system
         (SYSTEM_DIRS): shared code compiles on every system
   S004  a name of one system or of one library, used outside the directories its row names
+  S006  a call of POSIX in a program for Windows, whose C library has some of the names and other meanings
   S005  a feature macro that opens more of the C headers than the table's [features] list
 
   os_calls.py --build-dir build    check (run after check-build)
@@ -40,6 +42,8 @@ TABLE = "tools/lint/os_calls.toml"
 SYSTEM_DIRS = re.compile(r"^src/(?:(?:os|win|surf)_\w+|core_runtime/kernel)(?:/|$)")
 FEATURE = re.compile(r"(?:\b|-D)(_(?:GNU|DEFAULT|BSD|SVID|ALL|XOPEN|POSIX_C|POSIX)_SOURCE)\b")
 PROGRAM = "anthracite"
+KINDS = ("iso_c", "posix", "system", "win32", "toolchain")
+WINDOWS = "src/os_win"
 # The C library's own names for the scanf family of one edition of ISO C.
 EDITION = re.compile(r"^__isoc(?:99|23)_")
 
@@ -114,7 +118,7 @@ def needed_by(program):
     return names or None
 
 
-def calls(build, root):
+def calls(build, root, built=None):
     """(name -> the source files that need it, whether what the compiler adds is told too)."""
     objects = linked_objects(build)
     if not objects:
@@ -125,7 +129,7 @@ def calls(build, root):
         src = source_of(obj, stems)
         for name in names - defined:
             used.setdefault(name, set()).add(src or pathlib.Path(obj).name)
-    needed = needed_by(build / PROGRAM)
+    needed = None if WINDOWS in (built or ()) else needed_by(build / PROGRAM)
     for name in (needed or set()) - set(used):
         used[name] = {PROGRAM}
     return used, needed is not None
@@ -133,7 +137,7 @@ def calls(build, root):
 
 def row_of(name, table):
     """(kind, row) of a name: its own row, or the library whose pattern it matches."""
-    for kind in ("iso_c", "posix", "system", "toolchain"):
+    for kind in KINDS:
         if name in table.get(kind, {}):
             return kind, table[kind][name]
     for library, row in table.get("library", {}).items():
@@ -166,11 +170,14 @@ def check_calls(used, table, built=None, whole=True):
         for src in sorted(files):
             if kind == "posix" and src.startswith("src/") and not SYSTEM_DIRS.match(modules.module_of(src)):
                 errors.append(f"S003 {src}: {name} is POSIX, not ISO C: call it in a backend directory")
-            if kind in ("system", "library") and not allowed(src, row["where"]):
+            if kind == "posix" and WINDOWS in (built or ()):
+                errors.append(f"S006 {src}: {name} is POSIX, and this program is for Windows")
+            if kind in ("system", "win32", "library") and not allowed(src, row["where"]):
                 errors.append(f"S004 {src}: {name} belongs to {', '.join(row['where'])}")
-    for kind in ("iso_c", "posix", "system", "library", "toolchain"):
+    for kind in (*KINDS, "library"):
         for name, row in table.get(kind, {}).items():
-            if whole and (kind, name) not in seen and judged(row, built):
+            told = WINDOWS in built if kind == "win32" and built is not None else whole
+            if told and (kind, name) not in seen and judged(row, built):
                 errors.append(f"S002 {TABLE}: {name} is used by nobody")
     return errors
 
@@ -203,12 +210,13 @@ def main():
     parser.add_argument("--list", action="store_true", help="print the names in use with their files")
     args = parser.parse_args()
     table = tomllib.loads((ROOT / TABLE).read_text(encoding="utf-8"))
-    used, whole = calls(args.build_dir, ROOT)
+    built = modules.built_backends(args.build_dir)
+    used, whole = calls(args.build_dir, ROOT, built)
     if args.list:
         for name, files in sorted(used.items()):
             print(f"{row_of(name, table)[0] or '-':9} {name}: {', '.join(sorted(files))}")
         return 0
-    errors = check_calls(used, table, modules.built_backends(args.build_dir), whole) + check_features(feature_texts(ROOT), table)
+    errors = check_calls(used, table, built, whole) + check_features(feature_texts(ROOT), table)
     print(*errors, sep="\n", end="\n" if errors else "")
     print(f"os_calls names={len(used)} violations={len(errors)}")
     return 1 if errors else 0

@@ -28,6 +28,13 @@ foreach(FONT_FILE IN LISTS EMBEDDED_FONT_FILES)
 endforeach()
 list(SORT EMBEDDED_FONT_SORTED CASE INSENSITIVE)
 
+# Read-only data, and a name no other file of the program is meant to see, as ELF and Windows' format say them.
+set(EMBEDDED_FONT_SECTION ".rodata,\\\"a\\\",@progbits")
+set(EMBEDDED_FONT_HIDE ".hidden ")
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  set(EMBEDDED_FONT_SECTION ".rdata,\\\"dr\\\"")
+  set(EMBEDDED_FONT_HIDE "# ")
+endif()
 set(EMBEDDED_FONT_ASM "")
 set(EMBEDDED_FONT_DECLARATIONS "")
 set(EMBEDDED_FONT_TABLE "")
@@ -44,11 +51,11 @@ foreach(FONT_NAME IN LISTS EMBEDDED_FONT_SORTED ANTHRACITE_CARRIED_FILES)
   set(BEGIN "anth_embedded_font_${EMBEDDED_FONT_COUNT}_begin")
   set(END "anth_embedded_font_${EMBEDDED_FONT_COUNT}_end")
   string(APPEND EMBEDDED_FONT_ASM
-    "__asm__(\".pushsection .rodata,\\\"a\\\",@progbits\\n\"\n"
+    "__asm__(\".pushsection ${EMBEDDED_FONT_SECTION}\\n\"\n"
     "  \".balign 16\\n\"\n"
-    "  \".globl ${BEGIN}\\n.hidden ${BEGIN}\\n${BEGIN}:\\n\"\n"
+    "  \".globl ${BEGIN}\\n${EMBEDDED_FONT_HIDE}${BEGIN}\\n${BEGIN}:\\n\"\n"
     "  \".incbin \\\"${FONT_FILE}\\\"\\n\"\n"
-    "  \".globl ${END}\\n.hidden ${END}\\n${END}:\\n\"\n"
+    "  \".globl ${END}\\n${EMBEDDED_FONT_HIDE}${END}\\n${END}:\\n\"\n"
     "  \".popsection\\n\");\n")
   string(APPEND EMBEDDED_FONT_DECLARATIONS "extern const unsigned char ${BEGIN}[], ${END}[];\n")
   string(APPEND EMBEDDED_FONT_TABLE

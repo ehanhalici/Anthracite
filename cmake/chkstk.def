@@ -1,0 +1,5 @@
+; ___chkstk_ms: what clang calls before a stack frame of more than 4 KiB, so that the guard page is met. gcc's
+; library has it; Windows itself has the same under another name (the size in rax, no register changed).
+LIBRARY ntdll.dll
+EXPORTS
+___chkstk_ms==__chkstk
