@@ -17,6 +17,7 @@ staload "os/wake.sats"
 staload "os/answers.sats"
 staload "os_posix/descriptor.sats"
 staload "os/stop_signal.sats"
+staload "os_posix/wait.sats"
 staload "foundation/pixel.sats"
 staload "foundation/instant.sats"
 staload "airlock.sats"
@@ -26,7 +27,7 @@ staload "mem.sats"
 #include "win_x11/x11_status.hats"
 staload "foundation/arith.sats"
 
-(* The gates of the numbers X11 and poll(2) answer: each int is read where it is answered (int_word),
+(* The gate of the numbers X11 answers: each int is read where it is answered (int_word),
    once, where it enters typed code, and the gate states the range the caller's face needs. A value
    outside that range is a broken producer, logged as event=int_range (os/answers.sats) and answered
    with the nearest value inside it. *)
@@ -39,16 +40,6 @@ fn x_count{v:int}(site: string, v: int(v)):<1> [r:nat] int(r) =
         val () = int_range_rejected{0,I32_MAX}(site, v)
     in
         0
-    end
-
-(* ~1 <= v: the failure sentinel ~1 or a natural count. *)
-fn x_poll_ready{v:int}(v: int(v)):<1> [r:int | r >= ~1] int(r) =
-    if v >= ~1 then
-        v
-    else let
-        val () = int_range_rejected{~1,I32_MAX}("plat_wait", v)
-    in
-        ~1
     end
 
 (* ---- Opening ---------------------------------------------------------------------- *)
@@ -365,41 +356,6 @@ implement plat_pending(p) =
 
 (* ---- Waiting ----------------------------------------------------------------------- *)
 
-(* A poll a termination signal broke off is no failure. *)
-fn poll_answer{v:int}(ready: int(v)):<1> [r:int | r >= ~1] int(r) =
-    if stop_signal_came() then
-        0
-    else
-        x_poll_ready(ready)
-
-fn awaited{d:int}(fd: int(d)):<!wrt> PollFd = let
-    var one: PollFd?
-    val () = one.fd := fd
-    val () = one.events := POLLIN
-    val () = one.revents := 0
-in
-    one
-end
-
-(* Whether the descriptor of an answered poll can still come to have news: one that is closed or broken is
-   told of at once by every wait from then on. *)
-fn can_wake(one: &PollFd):<> bool =
-    g0uint_land(g0int2uint_int_uint(one.revents), POLLERR lor POLLHUP lor POLLNVAL) = 0u
-
-(* Sleeps on the connection and on wake (~1: on the connection alone) for at most ms: how many of them
-   have news, or ~1. A wake that can have none any more is ~1 afterwards. *)
-fn sleep_on{ms:int}(dpy: ptr, wake: &Wake >> _, ms: int(ms)):<1> [r:int | r >= ~1] int(r) = let
-    var both = @[PollFd] (awaited(int_word(XConnectionNumber(dpy))), awaited(wake))
-    val ready = int_word(os_poll(both, 2UL, ms))
-    val () =
-        if ready > 0 then
-            if can_wake(both.[1]) then () else wake := ~1
-        else
-            ()
-in
-    poll_answer(ready)
-end
-
 implement plat_wait(p, ms) =
     case+ p of
     | @X11_WIN(r) => let
@@ -410,7 +366,7 @@ implement plat_wait(p, ms) =
                 else if XPending(r.dpy) > 0 then
                     1
                 else
-                    sleep_on(r.dpy, r.wake, ms)
+                    descriptors_wait(int_word(XConnectionNumber(r.dpy)), r.wake, ms)
             )
         in
             fold@(p);

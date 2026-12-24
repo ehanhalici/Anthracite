@@ -45,7 +45,7 @@ files = [
   "src/os_linux/base/machine_io_c.sats",
   "src/os/cstr.sats",
   "src/os/diag.sats",
-  "src/os_posix/stop_signal.sats",
+  "src/os_posix/wait_c.sats",
   "src/win_x11/x11.sats",
   "src/surf_gl_x11/glx.sats",
   "src/gfx_gl/gl.sats",

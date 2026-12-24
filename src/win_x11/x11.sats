@@ -2,7 +2,6 @@
 #ifndef ANTH_X11_SATS
 #define ANTH_X11_SATS
 
-#include <poll.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
@@ -14,7 +13,7 @@ static inline unsigned long anth_client_word(const XEvent *event) { return (unsi
 #endif
 %}
 
-(* Xlib and poll(2) as they answer: the .dats of this directory alone import this face, and read each
+(* Xlib as it answers: the .dats of this directory alone import this face, and read each
    answer once. A name of C is its own here; the second face of one function says what it is for.
 
    A Display is a ptr, a Window, an Atom, a KeySym and a Time a ulint. The int most calls answer says
@@ -392,20 +391,3 @@ fun x_property_copy{l:agz}{f:int}{i,n:nat | PROPERTY_HOLDS(f,i,n)}(
 fun x_property_free{l:agz}{f,i:int}(
     held: PropertyHeld(l, f, i) | data: ptr(l)
 ):<!wrt> int = "mac#XFree"
-
-(* ---- Waiting ---- *)
-
-macdef POLLIN = $extval(Int, "POLLIN")
-macdef POLLERR = $extval(uint, "POLLERR")
-macdef POLLHUP = $extval(uint, "POLLHUP")
-macdef POLLNVAL = $extval(uint, "POLLNVAL")
-
-typedef PollFd = $extype_struct "struct pollfd" of {
-    fd = XInt,
-    events = XInt,
-    revents = XInt
-}
-
-(* Sleeps until one of the n has something to tell, at most ms milliseconds (below 0: as long as it takes):
-   how many have, below 0 when a signal or an error broke it off. One with a negative fd is not asked. *)
-fun os_poll{n:nat}(fds: &(@[PollFd][n]) >> _, n: ulint(n), ms: int):<!wrt> int = "mac#poll"

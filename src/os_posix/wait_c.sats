@@ -1,4 +1,5 @@
 %{#
+#include <poll.h>
 #include <signal.h>
 
 /* The one flag of the program, and the handler that sets it: a handler may touch nothing else. Not static:
@@ -9,7 +10,7 @@ typedef void (*anth_stop_handler)(int);
 static inline int anth_hold_none(struct sigaction *action) { return sigemptyset(&action->sa_mask); }
 %}
 
-(* The signals that ask a program to end, and what is done when one comes: stop_signal_posix.dats alone
+(* The signals that ask a program to end, what is done when one comes, and poll(2): wait_posix.dats alone
    imports this face. *)
 
 abst@ype SignalNumber = $extype "int"
@@ -35,3 +36,22 @@ macdef stop_asked_now = $extval(int, "anth_stop_asked")
 fun os_hold_none(action: &SignalAction):<!wrt> int = "mac#anth_hold_none"
 (* old is the_null_ptr: what was done before is not asked for. *)
 fun os_sigaction(signal: SignalNumber, action: &SignalAction, old: ptr):<!wrt> int = "mac#sigaction"
+
+(* ---- Waiting (poll.h) ---- *)
+
+typedef AnyInt = [n:int] int(n)
+
+macdef POLLIN = $extval(AnyInt, "POLLIN")
+macdef POLLERR = $extval(uint, "POLLERR")
+macdef POLLHUP = $extval(uint, "POLLHUP")
+macdef POLLNVAL = $extval(uint, "POLLNVAL")
+
+typedef PollFd = $extype_struct "struct pollfd" of {
+    fd = AnyInt,
+    events = AnyInt,
+    revents = AnyInt
+}
+
+(* Sleeps until one of the n has something to tell, at most ms milliseconds (below 0: as long as it takes):
+   how many have, below 0 when a signal or an error broke it off. One with a negative fd is not asked. *)
+fun os_poll{n:nat}(fds: &(@[PollFd][n]) >> _, n: ulint(n), ms: int):<!wrt> int = "mac#poll"
