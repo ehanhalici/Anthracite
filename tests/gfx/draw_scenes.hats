@@ -1,7 +1,8 @@
 (* The scenes both drawing backends draw, with the same calls and the program's own text engine: the
-   runner of OpenGL shows them in a window, that of the processor writes them to files, and
-   verify_cpu_drawing.py compares the pixels. The including unit staloads mem, arith, pixel, doc_pixel,
-   draw_types, gfx, palette, font and font_text_draw, and includes support/test_font_files.hats. *)
+   runners of OpenGL and of the processor write them to files, that of Direct3D shows them in a window,
+   and verify_cpu_drawing.py and verify_dx_drawing.py compare the pixels. The including unit staloads
+   mem, arith, pixel, doc_pixel, draw_types, gfx, palette, font and font_text_draw, and includes
+   support/test_font_files.hats. *)
 #ifndef ANTHRACITE_TEST_DRAW_SCENES_HATS
 #define ANTHRACITE_TEST_DRAW_SCENES_HATS
 

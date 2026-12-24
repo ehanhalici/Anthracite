@@ -774,10 +774,18 @@ endforeach()
 add_test(NAME cpu_pixels_contracts COMMAND cpu_pixels_contracts)
 add_test(NAME cpu_frames_contracts COMMAND cpu_frames_contracts)
 set_tests_properties(cpu_pixels_contracts cpu_frames_contracts PROPERTIES TIMEOUT 120)
-if("surf_gl_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
-  anthracite_contract_test(gl_scenes tests/gfx/gl_scenes.dats)
+# OpenGL's half of them, read back from what the card drew into: in an X11 window, or in a Wayland window of a Weston
+# without a screen, where the graphics card draws (77 without Weston or a card).
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(gl_scenes tests/gfx/gl_scenes.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
   target_link_libraries(gl_scenes PRIVATE anthracite_host native_text_engine anthracite_platform)
-  add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py"
+  set(GL_SCENES_ON "")
+  if("surf_gl_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+    find_program(ANTHRACITE_WESTON weston DOC "A Wayland compositor for the test of the window in a real one")
+    set(GL_SCENES_ON --card "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
+  endif()
+  add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py" ${GL_SCENES_ON}
     "$<TARGET_FILE_DIR:gl_scenes>/$<TARGET_FILE_BASE_NAME:gl_scenes>" "$<TARGET_FILE_DIR:cpu_scenes>/$<TARGET_FILE_BASE_NAME:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
   set_tests_properties(cpu_drawing_matches_gl PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 200)
 endif()

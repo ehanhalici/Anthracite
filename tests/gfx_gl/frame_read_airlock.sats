@@ -10,3 +10,8 @@ fun font_gl_read_raw(
     kind: GlEnum,
     p: ptr
 ): void = "mac#glReadPixels"
+
+(* What the card and its driver call themselves; nothing when no context is current. *)
+macdef GL_RENDERER = $extval(GlEnum, "GL_RENDERER")
+
+fun gl_text(what: GlEnum): Stropt0 = "mac#glGetString"
