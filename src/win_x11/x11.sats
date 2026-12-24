@@ -338,7 +338,8 @@ fun Xutf8LookupString{c:agz}{k:addr}{n:nat}(
     symbol: &ulint >> _,
     status: &int? >> int
 ):<!wrt> int = "mac#"
-(* The same without an input method; compose is the_null_ptr. *)
+(* The symbol of a pressed key with what is held, without an input method; compose is the_null_ptr. The bytes
+   written are not UTF-8 but those of the locale. *)
 fun XLookupString{n:nat}(
     key: &XKeyEvent,
     text: ptr,

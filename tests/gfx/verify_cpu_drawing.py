@@ -16,6 +16,9 @@ import tempfile
 import time
 from ctypes import c_char_p, c_int, c_ulong, c_void_p
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "support"))
+import xlib  # noqa: E402  (tests/support/xlib.py)
+
 Z_PIXMAP, ALL_PLANES = 2, 0xFFFFFFFF
 TOLD = 6                # how many of the worst pixels are told
 
@@ -30,8 +33,7 @@ class Screen:
     """This side of the display: it reads what a window shows."""
 
     def __init__(self, exe):
-        listed = subprocess.run(["ldd", exe], capture_output=True, text=True, check=True).stdout
-        self.x = ctypes.CDLL(re.search(r"libX11\.so\.6 => (\S+)", listed).group(1))
+        self.x = xlib.load(exe)
         self.x.XOpenDisplay.restype = c_void_p
         self.x.XOpenDisplay.argtypes = [c_char_p]
         self.x.XGetImage.restype = ctypes.POINTER(Image)

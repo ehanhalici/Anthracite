@@ -8,6 +8,7 @@ staload "flag.sats"
 staload "win/input.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/typing.sats"
 staload "win_x11/win_state.sats"
 staload "win_x11/x11.sats"
 staload "win_x11/x11_selection.sats"
@@ -107,6 +108,7 @@ in
         win = win,
         surface = surface,
         input = InputNone(),
+        typing = typing_none(),
         w = PLAT_DEFAULT_W,
         h = PLAT_DEFAULT_H,
         wake = ~1,

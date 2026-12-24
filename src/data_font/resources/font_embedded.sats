@@ -1,10 +1,11 @@
 staload "mem.sats"
 staload "data_font/resources/font.sats"
 
-(* Faces linked into the executable. A face is addressed by its reference
+(* Files linked into the executable: the faces, and in a program that is one file by itself
+   (cmake/Musl.cmake) every other file it reads at start. A face is addressed by its reference
    "embedded:<name>" wherever a font path is accepted, so worker threads reload
    it through the same loaders as a file. Indexes follow the case-insensitive
-   name order fixed at build time. *)
+   name order fixed at build time; the other files come after the faces. *)
 (* The same bound as a value, for the one run-time test that admits a count. *)
 macdef EMBEDDED_FONTS_MAX_VALUE = 67108863
 
@@ -29,11 +30,11 @@ fun embedded_font_ref(index: EmbeddedFace):<> [n:nat] string(n)
 fun embedded_font_name(index: EmbeddedFace):<> [n:nat] string(n)
 fun embedded_font_default_ref():<> string
 fun embedded_font_is_ref(path: string):<> bool
-(* Table index of face_ref: >= 0 when found, ~1 when no embedded face has that reference. *)
+(* Table index of face_ref: >= 0 when found, ~1 when no embedded face or file has that reference. *)
 fun embedded_font_find(face_ref: string):<1> [r:int | r >= ~1] int(r)
 
-(* A face image copied into an owned buffer, or why there is none: no face has the reference, the
-   table is refused, or the table states a negative size for the face. *)
+(* A face image, or the bytes of another file, copied into an owned buffer, or why there is none: nothing
+   has the reference, the table is refused, or the table states a negative size. *)
 datavtype EmbeddedRead =
     | EmbeddedImage of (Buf)
     | EmbeddedAbsent of ()

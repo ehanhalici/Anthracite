@@ -43,7 +43,7 @@ implement x11_event_of(kind) =
 fn mask_held(state: uint, mask: uint):<> bool = g0uint_land(state, mask) <> 0u
 
 (* X numbers the modifiers as win/key_symbol.sats does; the program asks for three of them. *)
-fn state_told(state: uint):<> ModifierState = let
+implement x11_state_of(state) = let
     val shift = (if mask_held(state, ShiftMask) then 1 else 0): natLte(1)
     val control = (if mask_held(state, ControlMask) then 4 else 0): natLte(4)
     val alt = (if mask_held(state, Mod1Mask) then 8 else 0): natLte(8)
@@ -51,7 +51,7 @@ in
     shift + control + alt
 end
 
-implement x11_mods_of(state) = modifiers_told(state_told(state))
+implement x11_mods_of(state) = modifiers_told(x11_state_of(state))
 
 implement x11_text_count(n) =
     if n < 0 then
@@ -61,8 +61,7 @@ implement x11_text_count(n) =
     else
         0
 
-(* A symbol as an int; 0, which is none, for one beyond an int: X gives such to no key. *)
-fn symbol_told(symbol: ulint):<> KeySymbol =
+implement x11_symbol_of(symbol) =
     if symbol <= 0x7FFFFFFFUL then let
         val k = int_word(g0uint2int_uint_int(g0uint2uint_ulint_uint(symbol)))
     in
@@ -70,9 +69,9 @@ fn symbol_told(symbol: ulint):<> KeySymbol =
     end else
         0
 
-implement x11_letter_of(symbol) = symbol_letter(symbol_told(symbol))
+implement x11_letter_of(symbol) = symbol_letter(x11_symbol_of(symbol))
 
-implement x11_key_of(symbol) = symbol_key(symbol_told(symbol))
+implement x11_key_of(symbol) = symbol_key(x11_symbol_of(symbol))
 
 (* ---- The events ---- *)
 

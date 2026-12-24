@@ -19,6 +19,8 @@ from ctypes import byref, c_char_p, c_int, c_long, c_uint, c_ulong, c_void_p
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from x_tap import Tap  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "support"))
+import xlib  # noqa: E402  (tests/support/xlib.py)
 
 Z_PIXMAP, ALL_PLANES, EXPOSE, OVERRIDE_REDIRECT = 2, 0xFFFFFFFF, 12, 1 << 9
 GET_SELECTION_OWNER, CREATE_PIXMAP, FREE_PIXMAP, CHANGE_CONTEXT = 23, 53, 54, 56
@@ -51,8 +53,7 @@ class Screen:
     """This side of the display: it reads what a window shows, and does to it what a window manager does."""
 
     def __init__(self, exe, display):
-        listed = subprocess.run(["ldd", exe], capture_output=True, text=True, check=True).stdout
-        self.x = x = ctypes.CDLL(re.search(r"libX11\.so\.6 => (\S+)", listed)[1])
+        self.x = x = xlib.load(exe)
         x.XOpenDisplay.restype, x.XOpenDisplay.argtypes = c_void_p, [c_char_p]
         x.XGetImage.restype = ctypes.POINTER(Image)
         x.XGetImage.argtypes = [c_void_p, c_ulong, c_int, c_int, c_uint, c_uint, c_ulong, c_int]

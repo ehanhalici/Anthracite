@@ -12,6 +12,19 @@ staload "font/native/ownership/font_native_contracts.sats"
 fun unique(first: int, second: int, third: int): bool =
     igt(first, 0) andalso igt(second, first) andalso igt(third, second)
 
+(* The copy of an embedded face takes its size and the 0 after it, no more. *)
+fun embedded_copy_fits():<1> bool =
+    case+ embedded_font_read(embedded_font_default_ref()) of
+    | ~EmbeddedImage(image) => let
+            val fits = ieq(buf_cap(image), buf_len(image) + 1)
+            val () = buf_free(image)
+        in
+            fits
+        end
+    | ~EmbeddedAbsent() => false
+    | ~EmbeddedNoTable() => false
+    | ~EmbeddedNegativeSize() => false
+
 implement native_font_registry_cases() = let
     val first = (font_registry_next()).id
     val second = (font_registry_next()).id
@@ -25,8 +38,10 @@ implement native_font_registry_cases() = let
     val fourth = (font_registry_next()).id
     (* An embedded face reference that is not in the table reads as ~1. *)
     val absent = ieq(embedded_font_find("embedded:no-such-face"), ~1)
+    val fits = embedded_copy_fits()
     val ok =
         absent
+            andalso fits
             andalso unique(first, second, third)
             andalso igt(allocated, 0)
             andalso igt(other, allocated)

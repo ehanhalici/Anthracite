@@ -67,6 +67,7 @@ pread = { standard = "XSH", only = ["src/win_wl"] }
 pthread_attr_destroy = "XSH, Threads"
 pthread_attr_init = "XSH, Threads"
 pthread_attr_setdetachstate = "XSH, Threads"
+pthread_attr_setstacksize = "XSH, Threads"
 pthread_cond_signal = "XSH, Threads"
 pthread_cond_wait = "XSH, Threads"
 pthread_create = "XSH, Threads"

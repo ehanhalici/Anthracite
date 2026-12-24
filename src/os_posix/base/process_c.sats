@@ -51,17 +51,15 @@ fun os_attributes_detached(
     attributes: &ThreadAttributes,
     state: int
 ):<!wrt> int = "mac#pthread_attr_setdetachstate"
+(* Refused when it is less than the system's least, or no size it can give. *)
+fun os_attributes_stack(
+    attributes: &ThreadAttributes,
+    bytes: size_t
+):<!wrt> int = "mac#pthread_attr_setstacksize"
 fun os_attributes_destroy(
     attributes: &ThreadAttributes >> ThreadAttributes?
 ):<!wrt> int = "mac#pthread_attr_destroy"
-(* attributes is the_null_ptr: a thread as the system makes them. *)
 fun os_thread_create(
-    thread: &PosixThread? >> opt(PosixThread, r == 0),
-    attributes: ptr,
-    body: (ptr) -<fun1> ptr,
-    word: ptr
-):<!wrt> #[r:int] int(r) = "mac#pthread_create"
-fun os_thread_create_with(
     thread: &PosixThread? >> opt(PosixThread, r == 0),
     attributes: &ThreadAttributes,
     body: (ptr) -<fun1> ptr,

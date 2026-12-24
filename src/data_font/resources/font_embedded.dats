@@ -15,7 +15,8 @@ staload "data_font/resources/font_embedded_c.sats"
    refused, whichever side it is out on, and read as no faces. *)
 fn count_refused():<> EmbeddedCount = @{faces = 0, table = EmbeddedTableRefused()}
 
-implement embedded_font_count() = let
+(* The files of the table, the faces and the others. *)
+fn table_files():<> EmbeddedCount = let
     val n = int_of_llint(llint_of_any_int(embedded_total_c()))
 in
     if n < 0 then
@@ -24,6 +25,18 @@ in
         count_refused()
     else
         @{faces = n, table = EmbeddedTableRead()}
+end
+
+implement embedded_font_count() = let
+    val files = table_files()
+    val n = int_of_llint(llint_of_any_int(EMBEDDED_FACES))
+in
+    if n < 0 then
+        count_refused()
+    else if n > files.faces then
+        count_refused()
+    else
+        @{faces = n, table = files.table}
 end
 
 implement embedded_font_ref(index) = embedded_ref_at_c(index)
@@ -46,13 +59,15 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     else
         find_from(rem - 1, face_ref, index + 1)
 
-implement embedded_font_find(face_ref) = find_from((embedded_font_count()).faces, face_ref, 0)
+implement embedded_font_find(face_ref) = find_from((table_files()).faces, face_ref, 0)
 
 fn copy_face(index: Nat):<1> EmbeddedRead = let
     val size = int_of_llint(llint_of_any_int(embedded_bytes_at_c(index)))
 in
     if size >= 0 then let
-        var image = buf_make(size)
+        (* room for the 0 buf_append puts after the bytes: without it the buffer would grow to twice the size *)
+        val room = (if size < SZ_MAX_VALUE then size + 1 else size): Nat
+        var image = buf_make(room)
         val () = buf_append(image, embedded_begin_at_c(index), size)
     in
         EmbeddedImage(image)
@@ -61,7 +76,7 @@ in
 end
 
 implement embedded_font_read(face_ref) = let
-    val total = embedded_font_count()
+    val total = table_files()
 in
     case+ total.table of
     | EmbeddedTableRefused() => EmbeddedNoTable()

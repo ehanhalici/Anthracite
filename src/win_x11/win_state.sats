@@ -6,6 +6,7 @@ staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
+staload "win/typing_state.sats"
 staload "os/wake.sats"
 #if defined(ANTHRACITE_GFX_CPU)
 #then
@@ -33,7 +34,7 @@ absview XimOpen(m:addr)
 absview XicOpen(c:addr)
 
 datavtype WinInput =
-    (* not asked for yet, or the window system has none: a key is read by the keyboard map alone *)
+    (* not asked for yet, or there is none: the program itself makes text of the symbols (win/typing.sats) *)
     | InputNone of ()
     | {m,c:agz} InputOpen of (XimOpen(m), XicOpen(c) | ptr(m), ptr(c))
 
@@ -43,6 +44,8 @@ datavtype WinState =
         win = ulint,
         surface = $SURFACE.SurfState,
         input = WinInput,
+        (* the sequence of dead accents that has begun, when there is no input method to keep it *)
+        typing = TypingState,
         w = PxPos,
         h = PxPos,
         (* what else ends a wait, besides the connection; ~1 is nothing *)

@@ -194,6 +194,17 @@ def threads(exe):
     assert run("arena", exe, none) == run("arena", exe)
 
 
+def stack(exe):
+    """A thread has 8 MiB of stack whatever the system would give it unasked: it is told here to give 256 KiB."""
+    given = resource.getrlimit(resource.RLIMIT_STACK)
+    resource.setrlimit(resource.RLIMIT_STACK, (256 * KIB, given[1]))
+    try:
+        sizes = [[a[1] for n, a, _ in traced(what, exe)[1] if n == MMAP and 8 * MIB <= a[1] < 9 * MIB] for what in ("thread", "detached")]
+    finally:
+        resource.setrlimit(resource.RLIMIT_STACK, given)
+    assert [len(found) for found in sizes] == [1, 1], sizes
+
+
 def pool(exe):
     """The pool is as large as the threads the system gave, in the order they were asked for."""
     assert run("pool", exe) == "workers=4 active=true\n"
@@ -316,7 +327,7 @@ def main():
     if not trace.is_supported():
         print("SKIP: traces x86-64 Linux alone")
         return 77
-    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, pool,
+    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, stack, pool,
                  machine, counters):
         case(exe)
         print(f"event=kernel_system case={case.__name__} status=ok")

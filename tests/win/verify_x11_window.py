@@ -13,6 +13,9 @@ import sys
 import time
 from ctypes import byref, c_char, c_char_p, c_int, c_long, c_ubyte, c_uint, c_ulong, c_void_p, sizeof
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "support"))
+import xlib  # noqa: E402  (tests/support/xlib.py)
+
 TEXT, IMAGE = 6, 7
 CLIPBOARD, PRIMARY = 0, 1
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -77,8 +80,7 @@ class Client:
     """This side of the display: a window of its own that asks and is asked."""
 
     def __init__(self, exe):
-        listed = subprocess.run(["ldd", exe], capture_output=True, text=True, check=True).stdout
-        self.x = x = ctypes.CDLL(re.search(r"libX11\.so\.6 => (\S+)", listed).group(1))
+        self.x = x = xlib.load(exe)
         for name in ("XOpenDisplay", "XGetSelectionOwner", "XCreateSimpleWindow", "XDefaultRootWindow", "XInternAtom",
                      "XGetAtomName", "XStringToKeysym"):
             getattr(x, name).restype = c_void_p if name == "XOpenDisplay" else c_ulong
@@ -268,6 +270,48 @@ def check_keys(client, runner, win):
         assert code, name
         client.send(win, pointed(KEY_PRESS, code, state))
         expect(runner.next(), event="key", x=11, y=-7, mods=state, key=key, letter=letter, typed=typed)
+
+
+# Keys the keyboard of the display lacks, put on codes it leaves free, and what they type one after another
+# without an input method: letters of Turkish, a dead accent and the letter it goes to, one that stands for itself.
+# A key of a sequence that is not at its end is no event of the program.
+TYPED = [("scedilla", "ş"), ("idotless", "ı"), ("gbreve", "ğ"), ("dead_circumflex", ""), ("a", "â"),
+         ("Arabic_beh", "ب"), ("dead_diaeresis", ""), ("dead_diaeresis", "¨"), ("a", "a"), ("EuroSign", "€")]
+
+
+def check_typed(client, runner, win):
+    x, names = client.x, sorted({name for name, _ in TYPED if name != "a"})
+    low, high, width = c_int(), c_int(), c_int()
+    x.XDisplayKeycodes(client.dpy, byref(low), byref(high))
+    x.XGetKeyboardMapping.restype = ctypes.POINTER(c_ulong)
+    count = high.value - low.value + 1
+    held = x.XGetKeyboardMapping(client.dpy, c_ubyte(low.value), count, byref(width))
+    rows = [held[n * width.value:(n + 1) * width.value] for n in range(count)]
+    free = [low.value + n for n, row in enumerate(rows) if not any(row)][:len(names)]
+    assert len(free) == len(names), free
+    codes = {"a": x.XKeysymToKeycode(client.dpy, c_ulong(x.XStringToKeysym(b"a")))}
+
+    def assign(code, symbol):
+        row = (c_ulong * width.value)(*[symbol] * min(width.value, 2))
+        x.XChangeKeyboardMapping(client.dpy, code, width.value, row, 1)
+
+    try:
+        for code, name in zip(free, names):
+            symbol = x.XStringToKeysym(name.encode())
+            assert symbol, name
+            assign(code, symbol)
+            codes[name] = code
+        x.XSync(client.dpy, 0)
+        runner.drain()
+        for name, text in TYPED:
+            client.send(win, pointed(KEY_PRESS, codes[name]))
+            told = runner.next()
+            assert (told["event"], told.get("typed", b"")) == ("key" if text else "none", text.encode()), (name, told)
+    finally:
+        for code in free:
+            assign(code, 0)
+        x.XSync(client.dpy, 0)
+        runner.drain()
 
 
 def pattern(count):
@@ -499,6 +543,8 @@ def main():
             assert runner.told(8) == "input=asked"
             runner.drain()
         check_keys(client, runner, win)
+        if method == "none":
+            check_typed(client, runner, win)
     check_selections(client, runner)
     check_lost(client, runner)
     check_pastes(client, runner)

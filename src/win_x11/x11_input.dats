@@ -11,6 +11,7 @@ staload "foundation/arith.sats"
 staload "win/input.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/typing.sats"
 staload "win_x11/win_state.sats"
 staload "win_x11/x11.sats"
 staload "win_x11/x11_decode.sats"
@@ -20,6 +21,13 @@ staload "win_x11/x11_surface.sats"
 
 (* ---- The input method -------------------------------------------------------------- *)
 
+#if defined(ANTHRACITE_MUSL)
+#then
+(* A program that is one file by itself has none: Xlib would look for its tables in a directory of the machine
+   it was built on. *)
+implement plat_ensure_im(p) = ()
+
+#else
 (* A context for the window in the method at im; without one the method is of no use. *)
 fn context_open{m:agz}(method: XimOpen(m) | im: ptr(m), win: ulint):<!wrt> WinInput = let
     val (context | ic) = XCreateIC(
@@ -70,20 +78,24 @@ in
     fold@(p)
 end
 
+#endif
+
 (* ---- Keys -------------------------------------------------------------------------- *)
 
-(* The bytes a key types go to text: how many they are, and the symbol told with them. *)
+(* The bytes a key types go to text: how many they are, whether the key stands for itself or belongs to a
+   sequence that is not at its end, and the symbol told with it. An input method keeps its own sequences, and
+   what belongs to one never comes here (plat_next). *)
 fn key_typed(
     input: !WinInput,
+    typing: &Typing >> _,
     key: &XKeyEvent,
     text: !BufN(KEY_TEXT_BYTES),
     symbol: &ulint >> _
-):<!wrt> [n:nat | n < KEY_TEXT_BYTES] int(n) =
+):<!wrt> [n:nat | n < KEY_TEXT_BYTES] @(TypingStep, int(n)) =
     case+ input of
     | InputOpen(_, context | _, ic) => let
             var status: int
-        in
-            x11_text_count(int_word(Xutf8LookupString(
+            val n = x11_text_count(int_word(Xutf8LookupString(
                 context, view@(key) | ic,
                 addr@(key),
                 bufn_ptr(text),
@@ -91,14 +103,21 @@ fn key_typed(
                 symbol,
                 status
             )))
+        in
+            @(TypingDone(), n)
         end
-    | InputNone() => x11_text_count(int_word(XLookupString(
-            key,
-            bufn_ptr(text),
-            KEY_TEXT_BYTES - 1,
-            symbol,
-            the_null_ptr
-        )))
+    | InputNone() => let
+            (* the bytes are those of the locale: the symbol alone is asked for *)
+            val () = x_done(int_word(XLookupString(
+                key,
+                bufn_ptr(text),
+                KEY_TEXT_BYTES - 1,
+                symbol,
+                the_null_ptr
+            )))
+        in
+            typing_key(typing, x11_symbol_of(symbol), x11_state_of(key.state), text)
+        end
 
 (* The symbol told with the text, or the key's own when there was none. *)
 fn key_symbol(key: &XKeyEvent, told: ulint):<!wrt> ulint =
@@ -145,10 +164,17 @@ fn event_read(p: !Plat, event: &XEvent):<!wrt> RawEvent = let
         case+ x11_event_of(event.type) of
         | EventKeyPress() => let
                 var told: ulint = None
-                val () = r.text_n := key_typed(r.input, event.xkey, r.text, told)
-                val symbol = key_symbol(event.xkey, told)
+                val @(step, typed) = key_typed(r.input, r.typing, event.xkey, r.text, told)
+                val () = r.text_n := typed
             in
-                x11_key(event.xkey.x, event.xkey.y, event.xkey.state, symbol)
+                case+ step of
+                | TypingHeld() => x11_nothing()
+                | TypingDone() => x11_key(
+                        event.xkey.x,
+                        event.xkey.y,
+                        event.xkey.state,
+                        key_symbol(event.xkey, told)
+                    )
             end
         | EventButtonPress() =>
             x11_press(event.xbutton.x, event.xbutton.y, event.xbutton.state, event.xbutton.button)

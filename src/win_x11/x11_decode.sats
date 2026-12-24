@@ -1,6 +1,7 @@
 (* What an X11 event means, from the fields read of it: pure, so every case can be asked without a window. *)
 staload "win/input.sats"
 staload "win/win_events.sats"
+staload "win/key_symbol.sats"
 
 (* The events the window acts on, by the type word of an XEvent; it says which fields the event has. *)
 datatype X11Event =
@@ -37,6 +38,10 @@ fun x11_selection_asked():<> RawEvent
 fun x11_selection_told():<> RawEvent
 fun x11_selection_lost():<> RawEvent
 
+(* What X says of a key in the words of win/key_symbol.sats: the modifiers the program asks for, and the
+   symbol, 0 for one beyond an int, which X gives to no key. *)
+fun x11_state_of(state: uint):<> ModifierState
+fun x11_symbol_of(symbol: ulint):<> KeySymbol
 (* The modifiers of the unsigned word X reports the held keys in. *)
 fun x11_mods_of(state: uint):<> Mods
 (* The key of a symbol, and its letter or digit; 0 when it has none. *)
