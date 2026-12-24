@@ -318,8 +318,8 @@ extern fun k_set_timer{w:nat | w < POOL_MAX}(
 extern fun k_word_ptr(v: llint):<> ptr = "mac#anth_k_word_ptr"
 extern fun k_ptr_word(p: ptr):<> I64 = "mac#anth_k_ptr_word"
 (* The box's own WorkerJob(k) tag selects the work (worker_jobs.dats). *)
-extern fun k_run_job(context: ptr, job: ptr):<1> ptr = "mac#anth_k_run_job"
-extern fun k_context_open():<1> ptr = "mac#anth_k_context_open"
+extern fun k_run_job(context: ptr, job: ptr):<1> ptr = "mac#anth_worker_run"
+extern fun k_context_open():<1> ptr = "mac#anth_worker_context_open"
 
 (* ---- small helpers ---- *)
 fn uint_of(i: Nat):<> uint = g0int2uint_int_uint(i)

@@ -47,7 +47,7 @@ macdef O_RDONLY = $extval(uint, "O_RDONLY")
 macdef O_CLOEXEC = $extval(uint, "O_CLOEXEC")
 
 (* Where the name of a file is, and room for n bytes of what it holds: the cells of machine_c.sats. *)
-abst@ype PathRoom = $extype "void *"
+abst@ype PathRoom = $extype "const char *"
 abst@ype ReadRoom(n:int) = $extype "void *"
 
 fun os_open_path(path: PathRoom, flags: uint):<!wrt> int = "mac#open"

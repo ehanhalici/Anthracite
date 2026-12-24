@@ -286,11 +286,13 @@ extern fun k_word_ptr(v: llint):<> ptr = "mac#anth_k_word_ptr"
 extern fun k_ptr_word(p: ptr):<> I64 = "mac#anth_k_ptr_word"
 (* Where the reservation starts: null until arena_open has one. *)
 extern fun k_set_base(p: ptr):<!wrt> void = "mac#anth_k_set_base"
-extern fun k_libc_malloc(n: llint):<!wrt> ptr = "mac#anth_k_libc_malloc"
-extern fun k_libc_realloc(p: ptr, n: llint):<!wrt> ptr = "mac#anth_k_libc_realloc"
-extern fun k_libc_free(p: ptr):<!wrt> void = "mac#anth_k_libc_free"
-extern fun k_zero(p: ptr, n: llint):<!wrt> void = "mac#anth_k_zero"
-extern fun k_copy(d: ptr, s: ptr, n: llint):<!wrt> void = "mac#anth_k_copy"
+(* The C library's own allocator, for what the arena does not serve; C makes a size_t of a size. *)
+extern fun libc_malloc(n: llint):<!wrt> ptr = "mac#malloc"
+extern fun libc_realloc(p: ptr, n: llint):<!wrt> ptr = "mac#realloc"
+extern fun libc_free(p: ptr):<!wrt> void = "mac#free"
+(* Both answer the address they were given. *)
+extern fun libc_memset(p: ptr, byte: int, n: llint):<!wrt> ptr = "mac#memset"
+extern fun libc_memcpy(d: ptr, s: ptr, n: llint):<!wrt> ptr = "mac#memcpy"
 (* A size_t as the long C converts it to: any 64-bit value (a size from 2^63 up reads below 0). *)
 extern fun k_size_lint(n: size_t):<> I64 = "mac#anth_k_size_lint"
 extern fun k_lint_size(n: llint):<> size_t = "mac#anth_k_lint_size"
@@ -301,22 +303,37 @@ stadef SIZE_LIMIT = 9223372036854775807
 
 macdef SIZE_LIMIT_VALUE = 9223372036854775807LL
 
-extern fun k_die(msg: string):<!wrt> void = "mac#anth_k_arena_die"
+macdef stderr = $extval(ptr, "stderr")
 
+extern fun libc_fputs(text: string, file: ptr):<!wrt> int = "mac#fputs"
+extern fun libc_abort():<!wrt> void = "mac#abort"
+
+(* The whole line, so that it is written at once. *)
 fn fault_text(f: ArenaFault):<> string =
     case+ f of
-    | FaultCachedHeader() => "cached span header"
-    | FaultCachedLink() => "cached span link"
-    | FaultUnclassedPage() => "small block in an unclassed page"
-    | FaultSmallOutside() => "small block outside the arena"
-    | FaultSmallKind() => "small block in a non-small segment"
-    | FaultRemoteListEnds() => "remote free list does not end"
-    | FaultFreeLink() => "free list link outside the arena"
-    | FaultFreeNoHeader() => "free of a block without a segment header"
-    | FaultFreeKind() => "free of a block in a segment of unknown kind"
-    | FaultNoOwner() => "small segment without an owner heap"
+    | FaultCachedHeader() => "anthracite: arena invariant violated: cached span header\n"
+    | FaultCachedLink() => "anthracite: arena invariant violated: cached span link\n"
+    | FaultUnclassedPage() =>
+        "anthracite: arena invariant violated: small block in an unclassed page\n"
+    | FaultSmallOutside() => "anthracite: arena invariant violated: small block outside the arena\n"
+    | FaultSmallKind() =>
+        "anthracite: arena invariant violated: small block in a non-small segment\n"
+    | FaultRemoteListEnds() =>
+        "anthracite: arena invariant violated: remote free list does not end\n"
+    | FaultFreeLink() => "anthracite: arena invariant violated: free list link outside the arena\n"
+    | FaultFreeNoHeader() =>
+        "anthracite: arena invariant violated: free of a block without a segment header\n"
+    | FaultFreeKind() =>
+        "anthracite: arena invariant violated: free of a block in a segment of unknown kind\n"
+    | FaultNoOwner() =>
+        "anthracite: arena invariant violated: small segment without an owner heap\n"
 
-fn arena_fault_die(f: ArenaFault):<!wrt> void = k_die(fault_text(f))
+fn arena_fault_die(f: ArenaFault):<!wrt> void = let
+    (* nothing is left to tell an error to: the program stops here *)
+    val _ = libc_fputs(fault_text(f), stderr)
+in
+    libc_abort()
+end
 
 fn llmin(a: llint, b: llint):<> llint = if a < b then a else b
 
@@ -555,8 +572,8 @@ in
     end
 end
 
-(* The thread's word is the size of the first commit (prefault_start). *)
-implement arena_populate(bytes) = let
+(* What the prefault thread runs: its word is the size of the first commit (prefault_start). *)
+fn arena_populate(bytes: ptr):<!ref,!wrt> ptr = let
     val n = k_ptr_word(bytes)
     val reserve = k_reserve()
     val () =
@@ -1258,7 +1275,7 @@ end
 fn libc_fallback(size: I64):<!wrt> ptr = let
     val () = k_libc_fallback_add()
 in
-    k_libc_malloc(if size > 0LL then size else 1LL)
+    libc_malloc(if size > 0LL then size else 1LL)
 end
 
 (* A block the arena serves: small ones from the calling thread's heap (with no heap, a span), a
@@ -1367,7 +1384,7 @@ fn release(p: ptr):<!ref,!wrt> void =
         if off < 0LL then let
             val () = k_tls_set_freed_slot(0)
         in
-            k_libc_free(p)
+            libc_free(p)
         end else let
             val s = seg_at(off)
             val headed = k_seg_magic(s) = SEG_MAGIC
@@ -1401,7 +1418,7 @@ fn resize(p: ptr, size: I64):<!ref,!wrt> ptr =
     if ptr_is_null(p) then
         alloc(size)
     else if not(in_arena(p)) then
-        k_libc_realloc(p, size)
+        libc_realloc(p, size)
     else let
         val have = usable(p)
     in
@@ -1413,7 +1430,8 @@ fn resize(p: ptr, size: I64):<!ref,!wrt> ptr =
             if ptr_is_null(next) then
                 next
             else let
-                val () = k_copy(next, p, llmin(have, size))
+                (* the address of next *)
+                val _ = libc_memcpy(next, p, llmin(have, size))
                 val () = release(p)
             in
                 next
@@ -1428,7 +1446,8 @@ fn zeroed_block(n: [v:nat | v <= SIZE_LIMIT] llint(v)):<!ref,!wrt> ptr = let
     val p = alloc(n)
 in
     if ptr_isnot_null(p) then let
-        val () = k_zero(p, n)
+        (* the address of p *)
+        val _ = libc_memset(p, 0, n)
     in
         p
     end else

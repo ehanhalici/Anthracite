@@ -4,7 +4,9 @@
  * Sınırlar"). It holds nothing but:
  *   - storage declarations of the process-wide root cells (statics), and
  *   - one-line, loop-free, branch-free accessors: a plain root cell, a mutex or
- *     condition, a thread-local cell, a relaxed counter, and syscalls.
+ *     condition, a thread-local cell, a relaxed counter.
+ * What the kernel asks of the system it asks through os/memory.sats,
+ * os/threads.sats, os/counters.sats and os/machine.sats.
  * What several threads share is plain and reached under its own mutex. The
  * atomics left count or hand out numbers (statistics, a row, a heap, a segment,
  * a build number) and are all relaxed: none of them orders or publishes data.
@@ -90,13 +92,12 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #endif
 #endif /* ANTH_KERNEL_CATS */
 
-/* ---- worker pool storage and syscalls (workers.dats only, _GNU_SOURCE) ---- */
+/* ---- worker pool storage (workers.dats only) ---- */
 #if defined(ANTH_KERNEL_POOL_IMPL) && !defined(ANTH_KERNEL_POOL_CATS)
 #define ANTH_KERNEL_POOL_CATS
 #include <pthread.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include <unistd.h>
 #define ANTH_POOL_MAX 32
 #define ANTH_RING_SLOTS 256
 #define ANTH_RINGS 3            /* 0 = jobs (main -> workers); 1 + kind = results of kind */
@@ -204,12 +205,9 @@ static inline void anth_k_set_search_first(int i, int v) { ((void)(anth_root_sea
 static inline void * anth_k_parked(int i) { return (anth_root_parked[(i)]); }
 static inline void anth_k_set_parked(int i, void *p) { ((void)(anth_root_parked[(i)] = (void *)(p))); }
 
-/* syscalls */
-static inline void * anth_k_run_job(void *c, void *j) { return anth_worker_run((c), (j)); }
-static inline void * anth_k_context_open(void) { return anth_worker_context_open(); }
 #endif /* ANTH_KERNEL_POOL_IMPL */
 
-/* ---- arena allocator storage and syscalls (arena.dats only) ---- */
+/* ---- arena allocator storage (arena.dats only) ---- */
 #if defined(ANTH_KERNEL_ARENA_IMPL) && !defined(ANTH_KERNEL_ARENA_CATS)
 #define ANTH_KERNEL_ARENA_CATS
 #include <pthread.h>
@@ -263,7 +261,6 @@ extern _Atomic uint64_t anth_root_libc_fallback;
 extern _Thread_local int anth_tls_heap;                     /* heap + 1, 0 = none */
 extern _Thread_local int anth_tls_freed_slot;               /* see arena_freed_slot */
 void anth_arena_heap_abandon(void *value);
-void *anth_arena_populate(void *bytes);
 /* Cold ATS2 slow paths (arena.dats): declared cold and out of line so the
  * ready / heap checks of the allocation fast path inline at every call. */
 __attribute__((cold, noinline)) void anth_arena_start_init(void);
@@ -357,12 +354,6 @@ static inline void anth_k_tls_set_freed_slot(int v) { ((void)(anth_tls_freed_slo
 static inline void anth_k_heap_key_create(void) { ((void)pthread_key_create(&anth_root_arena.heap_key, anth_arena_heap_abandon)); }
 static inline void anth_k_heap_key_set(void *word) { ((void)pthread_setspecific(anth_root_arena.heap_key, (word))); }
 static inline void anth_k_set_base(void *p) { ((void)(anth_root_arena.base = (char *)(p))); }
-static inline void * anth_k_libc_malloc(long n) { return malloc((size_t)(n)); }
-static inline void * anth_k_libc_realloc(void *p, long n) { return realloc((p), (size_t)(n)); }
-static inline void anth_k_libc_free(void *p) { free(p); }
-static inline void anth_k_zero(void *p, long n) { ((void)memset((p), 0, (size_t)(n))); }
-static inline void anth_k_copy(void *d, void *s, long n) { ((void)memcpy((d), (s), (size_t)(n))); }
 static inline long anth_k_size_lint(size_t n) { return ((long)(n)); }
 static inline size_t anth_k_lint_size(long n) { return ((size_t)(n)); }
-static inline void anth_k_arena_die(const char *msg) { (fprintf(stderr, "anthracite: arena invariant violated: %s\n", (msg)), abort()); }
 #endif /* ANTH_KERNEL_ARENA_IMPL */
