@@ -55,15 +55,6 @@ implement unlink_file(path) = zero_is_done(int_word(os_unlink(path)))
 
 implement remove_dir(path) = zero_is_done(int_word(os_rmdir(path)))
 
-implement make_temp_dir(dst) = let
-    val made = count_or_none(int_word(fs_make_temp_dir(buf_ptr(dst), buf_cap(dst))))
-in
-    if made = 1 then
-        EffectDone()
-    else
-        EffectFailed(IngressIoFailed())
-end
-
 (* What is at a path, symbolic links followed. *)
 datatype FileFound(bool) =
     | FileThere(true) of ()

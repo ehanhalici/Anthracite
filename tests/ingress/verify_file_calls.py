@@ -8,6 +8,7 @@ usage: verify_file_calls.py <file_calls_contracts>
 """
 import errno
 import os
+import re
 import resource
 import shutil
 import signal
@@ -15,6 +16,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
@@ -29,6 +31,9 @@ OLD = "eski metin\n"
 TEMP_PATH_BYTES = 1024
 # The signals in a row after which a call is given up (files_io.dats INTERRUPTIONS_MAX).
 INTERRUPTIONS_MAX = 4096
+# The directories below each other the removal at exit opens, its own among them; one more goes when it is
+# empty (files_selftest.dats WALK_DEPTH).
+WALK_DEPTH = 64
 NAMES = {trace.READ: "read", trace.WRITE: "write", trace.FSYNC: "fsync", trace.CLOSE: "close",
          trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink"}
 
@@ -430,9 +435,108 @@ def working_directory(exe, root):
     assert run(exe, "cwd", 4096, cwd=place, preexec_fn=lambda: os.rmdir(place)) == refused
 
 
+# ---- The directory of a self test -------------------------------------------------------------------
+
+def fixtures(exe, root, fill, **variables):
+    """The runner makes two directories; fill(first) puts something in the first before it ends. What it
+    told, by name. The directories that are left are the caller's to remove."""
+    place = folder(root)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ANTHRACITE_CONFIG_DIR", "ANTHRACITE_KEEP_SELFTEST_DIR")}
+    process = subprocess.Popen([exe, "fixture", str(place / "told"), str(place / "ready")], text=True,
+                               stdout=subprocess.PIPE, env=dict(env, **variables))
+    end = time.monotonic() + 60
+    while not (place / "told").exists():
+        assert process.poll() is None and time.monotonic() < end, "no directory was told"
+        time.sleep(0.005)
+    fill(Path((place / "told").read_text()))
+    (place / "ready").touch()
+    out, _ = process.communicate(timeout=60)
+    lines = lines_of(out)
+    assert process.returncode == 0 and DONE in lines and lines[-1] == "ready=true", out
+    told = dict(line.split("=", 1) for line in lines if line != DONE)
+    for name in ("first", "second"):
+        assert re.fullmatch(r"/tmp/anthracite-selftest-[A-Za-z0-9]{6}", told[name]), told
+    assert told["opened"] == "true" and told["first"] != told["second"]
+    return Path(told["first"]), Path(told["second"]), told["config"]
+
+
+def fixture_is_removed(exe, root):
+    """The first directory goes with everything in it, and nothing outside it: a link goes itself. The
+    configuration of the process is there, unless one is named already."""
+    outside = folder(root)
+    (outside / "not.md").write_text("not")
+
+    def fill(first):
+        assert stat.S_IMODE(first.stat().st_mode) == 0o700 and not any(first.iterdir())
+        deep = first
+        for i in range(60):
+            deep = deep / f"alt{i}"
+            deep.mkdir()
+            (deep / ".gizli").write_text("x")
+        for i in range(300):
+            (first / f"dosya{i}").write_text("x")
+        (first / ("n" * 255)).write_text("x")
+        (first / "bağ").symlink_to(outside)
+        (first / "alt0" / "bağ").symlink_to(outside / "not.md")
+        (first / "kopuk").symlink_to("yok")
+        os.mkfifo(first / "kanal")
+
+    first, second, config = fixtures(exe, root, fill)
+    assert not os.path.lexists(first), "the directory outlived its process"
+    assert config == str(first)
+    second.rmdir()  # the exit removes the first one alone
+    holds(outside, {"not.md": b"not"})
+    first, second, config = fixtures(exe, root, lambda first: None, ANTHRACITE_CONFIG_DIR=str(outside),
+                                     ANTHRACITE_KEEP_SELFTEST_DIR="")
+    assert not os.path.lexists(first) and config == str(outside)
+    second.rmdir()
+    holds(outside, {"not.md": b"not"})
+
+
+def fixture_is_kept(exe, root):
+    """The user's word for it (ANTHRACITE_KEEP_SELFTEST_DIR), and what cannot be removed: a directory that
+    does not open, one that lies too deep, a directory that another one took the place of."""
+    first, second, _ = fixtures(exe, root, lambda first: (first / "a").write_text("x"),
+                                ANTHRACITE_KEEP_SELFTEST_DIR="1")
+    assert (first / "a").read_text() == "x"
+    shutil.rmtree(first)
+    second.rmdir()
+
+    def close_one(first):
+        (first / "a").write_text("x")
+        (first / "kapalı").mkdir()
+        (first / "kapalı" / "b").write_text("x")
+        (first / "kapalı").chmod(0)
+
+    first, second, _ = fixtures(exe, root, close_one)
+    assert [p.name for p in first.iterdir()] == ["kapalı"]
+    (first / "kapalı").chmod(0o700)
+    shutil.rmtree(first)
+    second.rmdir()
+
+    for depth in (WALK_DEPTH, WALK_DEPTH + 1):
+        first, second, _ = fixtures(exe, root, lambda first: (first / "/".join(["d"] * depth)).mkdir(parents=True))
+        assert os.path.lexists(first) == (depth > WALK_DEPTH), depth
+        shutil.rmtree(first, ignore_errors=True)
+        second.rmdir()
+
+    outside = folder(root)
+    (outside / "not.md").write_text("not")
+
+    def replace(first):
+        first.rmdir()
+        first.symlink_to(outside)
+
+    first, second, _ = fixtures(exe, root, replace)
+    holds(outside, {"not.md": b"not"})
+    first.unlink()
+    second.rmdir()
+
+
 CASES = (saves, save_order, save_goes_on, save_gives_up, save_fails_whole, full_disk, no_way_to_save,
          longest_path, reads, copies, copy_goes_on, copy_fails_whole, copy_takes_regular_files, lists,
-         lists_without_kinds, working_directory)
+         lists_without_kinds, working_directory, fixture_is_removed, fixture_is_kept)
 
 
 def main():

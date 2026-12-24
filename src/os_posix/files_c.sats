@@ -1,13 +1,15 @@
 %{#
 #include <stdio.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <dirent.h>
-#include "os_posix/files.cats"
 
 static inline void anth_errno_clear(void) { errno = 0; }
+static char anth_selftest_dir[32];
+static inline void *anth_selftest_dir_cell(void) { return anth_selftest_dir; }
 %}
 
 (* The file calls of a POSIX system, as they answer: the files_*.dats of this directory read each answer
@@ -93,7 +95,6 @@ fun os_lstat(
 ):<!wrt> #[r:int] int(r) = "mac#lstat"
 fun os_access(path: string, mode: int):<!ref> int = "mac#access"
 fun os_mkdir(path: string, mode: uint):<!wrt> int = "mac#mkdir"
-fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_temp_dir"
 (* The first n bytes of what the symbolic link at path names, without following it: below 0 when
    path is no symbolic link. *)
 fun os_readlink(path: string, dst: ptr, n: size_t):<!wrt> ssize_t = "mac#readlink"
@@ -144,3 +145,24 @@ viewdef DirRecordLent(l:addr) = (DirRecord @ l, DirRecord @ l -<lin,prf> void)
 fun os_readdir(
     pf: !unit_v >> option_v(DirRecordLent(l), l > null) | d: ptr
 ):<!wrt> #[l:agez] ptr(l) = "mac#readdir"
+
+(* ---- The directory of a self test ---- *)
+
+(* The six X at the end of the C string at template become what makes it the name of a new directory, open
+   to its owner alone; the path is answered again, NULL when none could be made. *)
+fun os_mkdtemp(template: ptr):<!wrt> Stropt0 = "mac#mkdtemp"
+fun os_setenv(name: string, value: string, overwrite: int):<!wrt> int = "mac#setenv"
+(* What the process runs when it exits. *)
+fun os_atexit(f: () -<fun1> void):<!wrt> int = "mac#atexit"
+
+(* The bytes that hold the path of the directory to remove at exit, a C string (empty: none). A function
+   that runs at exit is told nothing, so the path stands in static storage; it is lent for a scope. Each
+   importer has a cell of its own: files_selftest.dats alone asks for it. *)
+stadef SELFTEST_DIR_BYTES = 32
+
+macdef SELFTEST_DIR_BYTES = 32
+
+viewdef SelftestDirLent(l:addr) =
+    (array_v(byte, l, SELFTEST_DIR_BYTES), array_v(byte, l, SELFTEST_DIR_BYTES) -<lin,prf> void)
+
+fun selftest_dir_cell():<> [l:agz] (SelftestDirLent(l) | ptr(l)) = "mac#anth_selftest_dir_cell"
