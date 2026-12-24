@@ -1746,6 +1746,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     düşürürdü. Kilit doğrusal bir değerdir (`LockHold`), tam bir kez geri verilir. Komut POSIX.1-2024'tedir; başlıklar
     `_XOPEN_SOURCE=700` altında adını gizlediği için sayısı (37) `instance_lock_c.sats`'ta yazılıdır. `flock` kullanan eski sürümle
     yenisi birbirinin kilidini görmez.
+  - **OpenGL ve GLX** arka uçlarında C'de yalnız ATS'in söyleyemediği iki satır kalır: tampondaki yerin işaretçi olarak verilmesi ve
+    `glXGetProcAddressARB`'den gelen işlevin çağrılması. Sürücü nesnelerinin adları ayrı soyut türlerdir, GLX bağlamı doğrusaldır;
+    "yok" ve "derlenmedi" yanıtları ATS'te karara bağlanır. Bağlam açılamayınca boş bağlam etkin yapılmaya çalışılmaz: o çağrının
+    doğurduğu `event=x_error … error_code=8` satırı günlükten kalktı, asıl ret satırı (`gl_context_create_failed`) durur.
   - **Günlük satırı** 8192 bayta kadar tek `write` ile yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar

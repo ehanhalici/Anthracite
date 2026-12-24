@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive one anthracite binary on a Xephyr (:6.0 or :7.0) with a scripted input and take screenshots.
+"""Drive one anthracite binary on a Xephyr (:5.0, :6.0 or :7.0) with a scripted input and take screenshots.
 usage: drive.py TREE RUN STEPS DISPLAY VAULT   -> RUN/{shots/*.png,stdout.log,stderr.log,vault_after/,config_after/}
 RUN must be a folder no earlier run has used: a kept unsaved copy would be restored.
 Never reads the user's config: fresh HOME, ANTHRACITE_CONFIG_DIR and XDG_* under RUN.
@@ -13,7 +13,7 @@ os.makedirs(run + '/shots')
 env = {'DISPLAY': display, 'PATH': os.environ['PATH'], 'HOME': run + '/home', 'XDG_CONFIG_HOME': run + '/home/c', 'XDG_STATE_HOME': run + '/home/s',
        'XDG_CACHE_HOME': run + '/home/k', 'XDG_DATA_HOME': run + '/home/d', 'ANTHRACITE_CONFIG_DIR': run + '/config', 'LANG': 'C.UTF-8'}
 for k in ('HOME', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME'): os.makedirs(env[k])
-assert env['DISPLAY'] in (':6.0', ':7.0')
+assert env['DISPLAY'] in (':5.0', ':6.0', ':7.0')
 # the settings page shows the start of the vault path: it must look the same in every run and checkout,
 # so the part that tells runs apart comes after the cut
 root = '/tmp/anthracite_verify_' + 'v' * 110

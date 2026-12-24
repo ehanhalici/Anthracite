@@ -34,7 +34,6 @@ fun buf_cap(b: !Buf):<> Sz
 fun buf_len(b: !Buf):<> Sz
 fun seen_buf(b: !Buf):<> void
 fun seen_int{v:int}(x: int(v)):<> void
-fun seen_uint(x: uint):<> void
 (* Set the length when 0 <= n <= capacity (true); otherwise the length is
    unchanged and the result is false. *)
 fun buf_set_len_checked{k:int}(b: !Buf, n: int(k)):<!wrt> bool

@@ -226,9 +226,6 @@ implement buf_len(b) =
 implement seen_int(x) = if x >= 0 then () else ()
 
 (* marker definition *)
-implement seen_uint(x) = ()
-
-(* marker definition *)
 implement seen_buf(b) =
     (* forwards the length to seen_int: the same marker, no result *)
     seen_int(buf_len(b))
