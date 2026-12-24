@@ -627,18 +627,6 @@ target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text
 add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
   "$<TARGET_FILE:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)
-# The text of Windows' calls (src/os_win/wide.dats): pure, so it is held against Python's on every system.
-set(WIDE_C_SOURCES "")
-if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
-  set(WIDE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
-  anthracite_ats_compile("${WIDE_C_SOURCES}" "${CMAKE_SOURCE_DIR}/src/os_win/wide.dats"
-    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
-endif()
-anthracite_contract_test(wide_contracts tests/os_win/wide_contracts.dats ${WIDE_C_SOURCES})
-target_link_libraries(wide_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
-add_test(NAME wide_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_wide.py"
-  "$<TARGET_FILE:wide_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
-set_tests_properties(wide_contracts PROPERTIES TIMEOUT 120)
 # The operating system's backend, each face through its own small runner (no display).
 if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(linux_files_contracts tests/os/linux_files_contracts.dats
@@ -897,17 +885,6 @@ if("surf_gl_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   set_tests_properties(card_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180)
 endif()
 
-# Until src/os_win has what every program needs of the system, the tests of the window bring as much as they need.
-set(W32_STAND_IN "")
-if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS AND NOT EXISTS "${CMAKE_SOURCE_DIR}/src/os_win/base")
-  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/stand_in_os_dats.c"
-    "${CMAKE_SOURCE_DIR}/tests/win_win32/stand_in_os.dats"
-    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
-  # An object alone, for the programs of several targets are made at the same time.
-  add_library(w32_stand_in OBJECT EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_win32/stand_in_os_dats.c")
-  target_compile_definitions(w32_stand_in PRIVATE ATS_MEMALLOC_LIBC)
-  set(W32_STAND_IN $<TARGET_OBJECTS:w32_stand_in>)
-endif()
 # The window of Windows drawn in by the processor (src/win_win32, src/surf_cpu_win32), looked at from outside.
 if("win_win32" IN_LIST ANTHRACITE_BACKEND_DIRS AND "surf_cpu_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_window_contracts_dats.c"
@@ -915,14 +892,14 @@ if("win_win32" IN_LIST ANTHRACITE_BACKEND_DIRS AND "surf_cpu_win32" IN_LIST ANTH
     TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
     DEFINES ${ANTHRACITE_ATS_DEFINES})
   add_executable(w32_window_contracts EXCLUDE_FROM_ALL
-    "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_window_contracts_dats.c" ${W32_STAND_IN})
+    "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_window_contracts_dats.c")
   target_compile_definitions(w32_window_contracts PRIVATE ATS_MEMALLOC_LIBC)
   target_link_libraries(w32_window_contracts PRIVATE host_program anthracite_platform m)
   add_test(NAME w32_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_win32/verify_w32_window.py"
     "$<TARGET_FILE:w32_window_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
   set_tests_properties(w32_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 400)
   # The numbers the messages and keys are told apart by, against the headers.
-  anthracite_contract_test(w32_numbers_contracts tests/win_win32/w32_numbers_contracts.dats ${W32_STAND_IN})
+  anthracite_contract_test(w32_numbers_contracts tests/win_win32/w32_numbers_contracts.dats)
   add_test(NAME w32_numbers_contracts COMMAND w32_numbers_contracts)
   set_tests_properties(w32_numbers_contracts PROPERTIES TIMEOUT 120)
 endif()
@@ -952,9 +929,9 @@ anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_win32/frame_rows_contrac
   TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
   DEFINES ANTHRACITE_GFX_CPU)
 add_executable(w32_pure_contracts EXCLUDE_FROM_ALL
-  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_pure_contracts_dats.c" ${W32_PURE_C_SOURCES} ${W32_STAND_IN})
+  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/w32_pure_contracts_dats.c" ${W32_PURE_C_SOURCES})
 add_executable(frame_rows_contracts EXCLUDE_FROM_ALL
-  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/frame_rows_contracts_dats.c" ${FRAME_ROWS_C_SOURCES} ${W32_STAND_IN})
+  "${CMAKE_CURRENT_BINARY_DIR}/win_win32/frame_rows_contracts_dats.c" ${FRAME_ROWS_C_SOURCES})
 target_link_libraries(w32_pure_contracts PRIVATE host_program anthracite_platform m)
 target_link_libraries(frame_rows_contracts PRIVATE cpu_program anthracite_platform m)
 foreach(name w32_pure_contracts frame_rows_contracts)
@@ -963,3 +940,54 @@ foreach(name w32_pure_contracts frame_rows_contracts)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
 endforeach()
+
+# The text of Windows' calls (src/os_win/wide.dats): pure, so it is held against Python's on every system.
+set(WIDE_C_SOURCES "")
+if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(WIDE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+  anthracite_ats_compile("${WIDE_C_SOURCES}" "${CMAKE_SOURCE_DIR}/src/os_win/wide.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
+endif()
+anthracite_contract_test(wide_contracts tests/os_win/wide_contracts.dats ${WIDE_C_SOURCES})
+target_link_libraries(wide_contracts PRIVATE host_program anthracite_platform)
+target_link_options(wide_contracts PRIVATE -fuse-ld=lld)
+add_test(NAME wide_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_wide.py"
+  "$<TARGET_FILE:wide_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+set_tests_properties(wide_contracts PROPERTIES TIMEOUT 120)
+# The backend of Windows (src/os_win).
+# What it decides without a call is compiled for every system and held against the same rules in Python.
+set(WIN_PURE_C_SOURCES "")
+if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  list(APPEND WIN_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
+endif()
+foreach(unit files_path files_time files_records files_names change_records lock_holder desktop_link
+    base/command_line base/numbers base/machine_records)
+  get_filename_component(base "${unit}" NAME)
+  if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${base}_dats.c" "${CMAKE_SOURCE_DIR}/src/os_win/${unit}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src")
+    list(APPEND WIN_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${base}_dats.c")
+  endif()
+endforeach()
+anthracite_contract_test(win_pure_contracts tests/os_win/win_pure_contracts.dats ${WIN_PURE_C_SOURCES})
+target_link_libraries(win_pure_contracts PRIVATE host_program anthracite_platform)
+target_link_options(win_pure_contracts PRIVATE -fuse-ld=lld)
+add_test(NAME win_pure_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_win_pure.py"
+  "$<TARGET_FILE:win_pure_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+set_tests_properties(win_pure_contracts PROPERTIES TIMEOUT 300)
+# The contracts every backend is held to, and what Windows alone has: each face through its own small runner, without a
+# display and without the window (from the library only what a runner names is linked), under Wine (cmake/Windows.cmake)
+# or on Windows itself.
+if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  foreach(name files watch system)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_${name}_contracts_dats.c"
+      "${CMAKE_SOURCE_DIR}/tests/os_win/win_${name}_contracts.dats" TYPECHECK
+      INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "${CMAKE_SOURCE_DIR}" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+    add_executable(win_${name}_contracts EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_${name}_contracts_dats.c")
+    target_compile_definitions(win_${name}_contracts PRIVATE ATS_MEMALLOC_LIBC)
+    target_link_libraries(win_${name}_contracts PRIVATE host_program anthracite_platform m)
+    add_test(NAME win_${name}_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os_win/verify_win_system.py" ${name}
+      "$<TARGET_FILE:win_${name}_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+    set_tests_properties(win_${name}_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+  endforeach()
+endif()

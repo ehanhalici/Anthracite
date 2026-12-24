@@ -115,7 +115,14 @@ ioctl = { where = ["src/os_linux"], elsewhere = "no counters" }
 AcquireSRWLockExclusive = { dll = "kernel32", where = ["src/os_win", "src/core_runtime/kernel"] }
 AdjustWindowRectExForDpi = { dll = "user32", where = ["src/win_win32"] }
 BeginPaint = { dll = "user32", where = ["src/win_win32"] }
+CancelIoEx = { dll = "kernel32", where = ["src/os_win"] }
 CloseClipboard = { dll = "user32", where = ["src/win_win32"] }
+CloseHandle = { dll = "kernel32", where = ["src/os_win"] }
+CreateDirectoryW = { dll = "kernel32", where = ["src/os_win"] }
+CreateEventW = { dll = "kernel32", where = ["src/os_win"] }
+CreateFileW = { dll = "kernel32", where = ["src/os_win"] }
+CreateThread = { dll = "kernel32", where = ["src/os_win"] }
+CreateWaitableTimerExW = { dll = "kernel32", where = ["src/os_win"] }
 CreateWindowExW = { dll = "user32", where = ["src/win_win32"] }
 DefWindowProcW = { dll = "user32", where = ["src/win_win32"] }
 DestroyWindow = { dll = "user32", where = ["src/win_win32"] }
@@ -124,47 +131,105 @@ EmptyClipboard = { dll = "user32", where = ["src/win_win32"] }
 EndPaint = { dll = "user32", where = ["src/win_win32"] }
 FlsAlloc = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
 FlsSetValue = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+FlushFileBuffers = { dll = "kernel32", where = ["src/os_win"] }
 GdiFlush = { dll = "gdi32", where = ["src/surf_cpu_win32"] }
+GetActiveProcessorCount = { dll = "kernel32", where = ["src/os_win"] }
 GetClientRect = { dll = "user32", where = ["src/win_win32", "src/surf_cpu_win32"] }
 GetClipboardData = { dll = "user32", where = ["src/win_win32"] }
 GetClipboardOwner = { dll = "user32", where = ["src/win_win32"] }
+GetCommandLineW = { dll = "kernel32", where = ["src/os_win"] }
+GetConsoleMode = { dll = "kernel32", where = ["src/os_win"] }
+GetCurrentDirectoryW = { dll = "kernel32", where = ["src/os_win"] }
+GetCurrentProcess = { dll = "kernel32", where = ["src/os_win"] }
+GetCurrentProcessId = { dll = "kernel32", where = ["src/os_win"] }
+GetCurrentProcessorNumberEx = { dll = "kernel32", where = ["src/os_win"] }
+GetCurrentThread = { dll = "kernel32", where = ["src/os_win"] }
 GetDC = { dll = "user32", where = ["src/surf_cpu_win32"] }
 GetDpiForWindow = { dll = "user32", where = ["src/win_win32"] }
+GetEnvironmentVariableW = { dll = "kernel32", where = ["src/os_win"] }
+GetFileInformationByHandle = { dll = "kernel32", where = ["src/os_win"] }
+GetFileInformationByHandleEx = { dll = "kernel32", where = ["src/os_win"] }
+GetFileType = { dll = "kernel32", where = ["src/os_win"] }
+GetFullPathNameW = { dll = "kernel32", where = ["src/os_win"] }
 GetKeyState = { dll = "user32", where = ["src/win_win32"] }
 GetKeyboardLayout = { dll = "user32", where = ["src/win_win32"] }
-GetLastError = { dll = "kernel32", where = ["src/win_win32"] }
+GetLastError = { dll = "kernel32", where = ["src/win_win32", "src/os_win"] }
+GetLogicalProcessorInformationEx = { dll = "kernel32", where = ["src/os_win"] }
 GetModuleHandleW = { dll = "kernel32", where = ["src/win_win32"] }
+GetOverlappedResult = { dll = "kernel32", where = ["src/os_win"] }
+GetProcessAffinityMask = { dll = "kernel32", where = ["src/os_win"] }
 GetPropW = { dll = "user32", where = ["src/win_win32"] }
+GetStdHandle = { dll = "kernel32", where = ["src/os_win"] }
+GetTempPathW = { dll = "kernel32", where = ["src/os_win"] }
+GetThreadTimes = { dll = "kernel32", where = ["src/os_win"] }
 GlobalAlloc = { dll = "kernel32", where = ["src/win_win32"] }
 GlobalFree = { dll = "kernel32", where = ["src/win_win32"] }
 GlobalLock = { dll = "kernel32", where = ["src/win_win32"] }
 GlobalSize = { dll = "kernel32", where = ["src/win_win32"] }
 GlobalUnlock = { dll = "kernel32", where = ["src/win_win32"] }
+InitOnceExecuteOnce = { dll = "kernel32", where = ["src/os_win"] }
+InitializeSRWLock = { dll = "kernel32", where = ["src/os_win"] }
+K32GetPerformanceInfo = { dll = "kernel32", where = ["src/os_win"] }
+K32GetProcessMemoryInfo = { dll = "kernel32", where = ["src/os_win"] }
 LoadCursorW = { dll = "user32", where = ["src/win_win32"] }
+LocalAlloc = { dll = "kernel32", where = ["src/os_win"] }
+LocalFree = { dll = "kernel32", where = ["src/os_win"] }
+LocalLock = { dll = "kernel32", where = ["src/os_win"] }
+LockFileEx = { dll = "kernel32", where = ["src/os_win"] }
+MoveFileExW = { dll = "kernel32", where = ["src/os_win"] }
 MsgWaitForMultipleObjectsEx = { dll = "user32", where = ["src/win_win32"] }
+MultiByteToWideChar = { dll = "kernel32", where = ["src/os_win"] }
+NtCreateFile = { dll = "ntdll", where = ["src/os_win"] }
 OpenClipboard = { dll = "user32", where = ["src/win_win32"] }
+OpenThread = { dll = "kernel32", where = ["src/os_win"] }
 PeekMessageW = { dll = "user32", where = ["src/win_win32"] }
+QueryInformationJobObject = { dll = "kernel32", where = ["src/os_win"] }
+QueryPerformanceCounter = { dll = "kernel32", where = ["src/os_win"] }
+QueryPerformanceFrequency = { dll = "kernel32", where = ["src/os_win"] }
+ReadDirectoryChangesW = { dll = "kernel32", where = ["src/os_win"] }
+ReadFile = { dll = "kernel32", where = ["src/os_win"] }
 RegisterClassExW = { dll = "user32", where = ["src/win_win32"] }
 RegisterClipboardFormatW = { dll = "user32", where = ["src/win_win32"] }
 ReleaseCapture = { dll = "user32", where = ["src/win_win32"] }
 ReleaseDC = { dll = "user32", where = ["src/surf_cpu_win32"] }
 ReleaseSRWLockExclusive = { dll = "kernel32", where = ["src/os_win", "src/core_runtime/kernel"] }
 RemovePropW = { dll = "user32", where = ["src/win_win32"] }
+ReplaceFileW = { dll = "kernel32", where = ["src/os_win"] }
+ResetEvent = { dll = "kernel32", where = ["src/os_win"] }
+RtlNtStatusToDosError = { dll = "ntdll", where = ["src/os_win"] }
 ScreenToClient = { dll = "user32", where = ["src/win_win32"] }
 SetCapture = { dll = "user32", where = ["src/win_win32"] }
 SetClipboardData = { dll = "user32", where = ["src/win_win32"] }
+SetConsoleCtrlHandler = { dll = "kernel32", where = ["src/os_win"] }
+SetConsoleMode = { dll = "kernel32", where = ["src/os_win"] }
 SetDIBitsToDevice = { dll = "gdi32", where = ["src/surf_cpu_win32"] }
+SetEndOfFile = { dll = "kernel32", where = ["src/os_win"] }
+SetEnvironmentVariableW = { dll = "kernel32", where = ["src/os_win"] }
+SetEvent = { dll = "kernel32", where = ["src/os_win"] }
+SetFileInformationByHandle = { dll = "kernel32", where = ["src/os_win"] }
+SetFileTime = { dll = "kernel32", where = ["src/os_win"] }
+SetLastError = { dll = "kernel32", where = ["src/os_win"] }
 SetProcessDpiAwarenessContext = { dll = "user32", where = ["src/win_win32"] }
 SetPropW = { dll = "user32", where = ["src/win_win32"] }
 SetStretchBltMode = { dll = "gdi32", where = ["src/surf_cpu_win32"] }
+SetThreadAffinityMask = { dll = "kernel32", where = ["src/os_win"] }
+SetWaitableTimer = { dll = "kernel32", where = ["src/os_win"] }
 SetWindowPos = { dll = "user32", where = ["src/win_win32"] }
+ShellExecuteW = { dll = "shell32", where = ["src/os_win"] }
 ShowWindow = { dll = "user32", where = ["src/win_win32"] }
+Sleep = { dll = "kernel32", where = ["src/os_win"] }
 SleepConditionVariableSRW = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
 StretchDIBits = { dll = "gdi32", where = ["src/surf_cpu_win32"] }
+SwitchToThread = { dll = "kernel32", where = ["src/os_win"] }
 ToUnicodeEx = { dll = "user32", where = ["src/win_win32"] }
 TranslateMessage = { dll = "user32", where = ["src/win_win32"] }
 UnregisterClassW = { dll = "user32", where = ["src/win_win32"] }
+VirtualAlloc = { dll = "kernel32", where = ["src/os_win"] }
+VirtualFree = { dll = "kernel32", where = ["src/os_win"] }
+WaitForSingleObject = { dll = "kernel32", where = ["src/os_win"] }
 WakeConditionVariable = { dll = "kernel32", where = ["src/core_runtime/kernel"] }
+WideCharToMultiByte = { dll = "kernel32", where = ["src/os_win"] }
+WriteFile = { dll = "kernel32", where = ["src/os_win"] }
 
 # Libraries, by the shape of their names.
 [library.x11]
@@ -185,11 +250,13 @@ where = ["src/gfx_gl"]
 
 # What the compiler and the C library's start add; no source calls them.
 [toolchain]
+__acrt_iob_func = { what = "stdout and stderr on Windows", only = ["src/os_win"] }
 __cxa_atexit = "the C library's start"
 __cxa_finalize = "the C library's start"
 __errno_location = "errno"
 __gmon_start__ = "the C library's start"
 __libc_start_main = "the C library's start"
+__mingw_fprintf = { what = "fprintf on Windows, with the formats of C99", only = ["src/os_win"] }
 __stack_chk_fail = "the compiler's stack check"
 __tls_get_addr = "thread-local storage"
 _ITM_deregisterTMCloneTable = "the C library's start"

@@ -126,7 +126,7 @@ elseif(ANTHRACITE_BACKEND STREQUAL "gl")
 endif()
 if(ANTHRACITE_WINDOW STREQUAL "win32")
   # Import libraries: only a call that is made asks for the library behind it.
-  list(APPEND ANTHRACITE_PLATFORM_LIBRARIES gdi32 shell32 ole32 advapi32)
+  list(APPEND ANTHRACITE_PLATFORM_LIBRARIES gdi32 shell32 ole32 advapi32 ntdll)
   if(ANTHRACITE_BACKEND STREQUAL "dx")
     list(APPEND ANTHRACITE_PLATFORM_LIBRARIES d3d11 dxgi dxguid d3dcompiler_47)
   endif()
