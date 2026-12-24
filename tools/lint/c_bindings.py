@@ -27,6 +27,9 @@ A C struct is declared by the fields ATS reads or writes: `typedef T = $extype_s
 (a wider one is C's own widening), a field that is a struct itself exactly that struct, and `&T` in a
 binding must meet a pointer to that very type (or a void pointer). An error, never a note.
 
+A C enum is 32 bits wide, unsigned unless one of its constants is below 0; one that clang does not define or
+whose constants do not fit stays a type this check does not know.
+
 A project macro is turned into a `static inline` function with explicit C
 parameter and result types, which makes it checkable; only macros that cannot
 be a function (type-generic, lvalue use) belong in the allow-list.
@@ -90,6 +93,7 @@ EXTYPE_DECL = re.compile(r"\babst(?:@ype|0ype|type|flat)\s+([A-Za-z_]\w*)\s*=\s*
 RESOLVED: dict = {}  # `abst@ype T = $extype "pthread_t"`: T -> the type behind that C name (unsigned long)
 PROBED_TYPE = "anth_probe_type_"
 CLASHES: list = []   # structs declared twice, not alike
+ENUMS: dict = {}     # the enums clang defines: name -> the class of the 32 bits it gives them
 STRUCTS: dict = {}   # `typedef T = $extype_struct "c type" of { field = type, ... }`: T -> (C type, fields, place)
 STRUCT_DECL = re.compile(r"\btypedef\s+([A-Za-z_]\w*)\s*=\s*\$extype_struct\s*\"([^\"]*)\"\s*of\s*\{([^{}]*)\}")
 FIELD = "anth_probe_field_"
@@ -144,7 +148,31 @@ def ats_class(text: str) -> tuple:
     return ("pointer", 64, True)                  # string, ptr, boxed / linear owners
 
 
+ENUM_BY_VALUE = re.compile(r"(?:(?:const|volatile)\s+)*enum\s+(\w+)(?:\s+(?:const|volatile))*")
+
+
+def enum_class(node: dict) -> tuple | None:
+    """The class of an EnumDecl of clang's AST, from its constants: unsigned unless one is below 0. None when it is
+    not defined there, a constant cannot be read, or they do not all fit into 32 bits."""
+    values = []
+    for constant in (n for n in node.get("inner", []) if n.get("kind") == "EnumConstantDecl"):
+        given = [n for n in constant.get("inner", []) if n.get("kind", "").endswith("Expr")]
+        while given and given[0].get("kind") != "ConstantExpr":
+            given = given[0].get("inner", [])
+        if given and "value" not in given[0] or not given and constant.get("inner"):
+            return None
+        values.append(int(given[0]["value"]) if given else values[-1] + 1 if values else 0)
+    if not values:
+        return None
+    signed = min(values) < 0
+    low, high = (-2**31, 2**31 - 1) if signed else (0, 2**32 - 1)
+    return ("int", 32, signed) if low <= min(values) and max(values) <= high else None
+
+
 def c_class(qual: str) -> tuple:
+    enum = ENUM_BY_VALUE.fullmatch(qual.strip())
+    if enum:
+        return ENUMS.get(enum.group(1), ("unknown", 0, True))
     t = re.sub(r"\b(const|volatile|restrict|struct|enum|union|__restrict)\b", "", qual).strip()
     if "*" in t or "[" in t or "(" in t:
         return ("pointer", 64, True)
@@ -270,9 +298,12 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
             raise SystemExit("c_bindings: probe does not compile:\n" + ast.stderr[-4000:])
         macros = subprocess.run([clang, "-E", "-dM", *flags, str(path)], capture_output=True, text=True).stdout
     funcs, typedefs = {}, {}
+    ENUMS.clear()
     for node in json.loads(ast.stdout).get("inner", []):
         if node.get("kind") == "TypedefDecl":
             typedefs[node["name"]] = node["type"].get("desugaredQualType") or node["type"].get("qualType", "")
+        if node.get("kind") == "EnumDecl" and "name" in node and enum_class(node):
+            ENUMS[node["name"]] = enum_class(node)
         if node.get("kind") != "FunctionDecl" or "name" not in node:
             continue
         params = [p.get("type", {}) for p in node.get("inner", []) if p.get("kind") == "ParmVarDecl"]

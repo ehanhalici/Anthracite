@@ -202,6 +202,40 @@ class ThroughClang(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("&Pair", errors[0])
 
+    ENUM = ("%{#\nenum plain { P0, P1 = 7, P2 }; enum full { F0, FMAX = 0xffffffff }; enum below { B0 = -1, B1 };\n"
+            "enum wide { W0 = -1, W1 = 0x80000000 }; enum far; typedef enum plain plain_t;\n"
+            "struct chosen { enum plain p; plain_t t; enum full f; enum below b; enum wide w; enum plain *at; int n; };\n"
+            "static inline int c_choose(struct chosen *s, enum far *f) { (void)f; return s->n; }\n%}\n")
+
+    def chosen(self, field: str) -> list:
+        return self.errors(self.ENUM + f'typedef Chosen = $extype_struct "struct chosen" of {{\n{field}\n}}\n')
+
+    def test_an_enum_has_the_sign_of_its_constants(self):
+        for field in ("p = uint", "t = uint", "f = uint", "b = int"):
+            self.assertEqual(self.chosen(field), [], field)
+        for field in ("p = int", "t = int", "f = int", "b = uint", "p = usint", "p = ptr"):
+            self.assertEqual(len(self.chosen(field)), 1, field)
+
+    def test_a_wider_field_takes_an_enum_as_it_takes_an_int(self):
+        self.assertEqual(self.chosen("p = ullint"), [])
+        self.assertEqual(self.chosen("b = llint"), [])
+        self.assertEqual(len(self.chosen("p = llint")), 1)
+
+    def test_an_enum_past_32_bits_is_no_known_type(self):
+        for ats in ("int", "uint", "llint", "ullint", "ptr"):
+            self.assertEqual(len(self.chosen(f"w = {ats}")), 1, ats)
+
+    def test_an_enum_without_a_definition_is_no_known_type(self):
+        self.chosen("n = int")
+        self.assertEqual(cb.c_class("enum far"), ("unknown", 0, True))
+        self.assertEqual(cb.c_class("enum nowhere"), ("unknown", 0, True))
+        self.assertEqual(cb.c_class("const enum plain"), ("int", 32, False))
+
+    def test_a_pointer_to_an_enum_is_a_pointer(self):
+        self.assertEqual(self.chosen("at = ptr"), [])
+        self.assertEqual(len(self.chosen("at = uint")), 1)
+        self.assertEqual(cb.c_class("enum plain *"), ("pointer", 64, True))
+
 
 if __name__ == "__main__":
     unittest.main()
