@@ -53,6 +53,7 @@ mkdtemp = "XSH"
 mmap = "XSH"
 mprotect = "XSH"
 munmap = "XSH"
+nanosleep = "XSH"
 open = "XSH"
 openat = "XSH"
 opendir = "XSH"
@@ -101,7 +102,6 @@ sched_getaffinity = { where = ["src/os_linux"], elsewhere = "GetProcessAffinityM
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
 pthread_setaffinity_np = { where = ["src/os_linux"], elsewhere = "SetThreadAffinityMask" }
 ioctl = { where = ["src/core_runtime/kernel"], elsewhere = "no counters" }
-usleep = { where = ["src/os_posix", "src/core_runtime/kernel"], leaves = "nanosleep" }
 epoll_create1 = { where = ["src/win_x11"], leaves = "poll" }
 epoll_ctl = { where = ["src/win_x11"], leaves = "poll" }
 

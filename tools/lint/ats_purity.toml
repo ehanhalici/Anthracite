@@ -73,7 +73,6 @@ files = [
   "src/airlock.cats",
   "src/mem.cats",
   "src/os/cstr.cats",
-  "src/os_posix/base/process.cats",
   "src/os_linux/base/machine.cats",
   "src/win_x11/x11.cats",
   "src/core_runtime/kernel/kernel.cats",

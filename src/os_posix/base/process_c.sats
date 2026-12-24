@@ -1,15 +1,78 @@
 %{#
-#include "os_posix/base/process.cats"
+#include <pthread.h>
+#include <sched.h>
+#include <stdlib.h>
+#include <time.h>
 #include <sys/mman.h>
 %}
 
+(* What the runtime kernel's part of the backend asks of a POSIX system, as it answers: the *_posix.dats of
+   this directory read each answer once and nobody else imports this face. *)
 staload "foundation/doc_pixel.sats"
 
-(* The monotonic clock in nanoseconds: CLOCK_MONOTONIC never reads below 0 and a C long is 64
-   bits, so the count is a natural number at most I64_MAX (approved C boundary, 2026-12-19). *)
-fun os_clock_ns():<!ref> [v:nat | v <= I64_MAX] llint(v) = "mac#anth_now_ns"
-fun os_pause_microseconds(us: int):<!wrt> int = "mac#usleep"
-fun os_getenv(k: string):<!ref> Stropt0 = "mac#getenv"
+fun os_getenv(name: string):<!ref> Stropt0 = "mac#getenv"
+
+(* ---- Clocks (time.h) ---- *)
+
+(* The number of a clock, one a system has or that of a thread's own: a clockid_t is an int. *)
+typedef ClockNumber = [c:int | ~2147483648 <= c; c <= 2147483647] int(c)
+
+macdef CLOCK_MONOTONIC = $extval(ClockNumber, "CLOCK_MONOTONIC")
+
+(* A long, whatever it holds. *)
+typedef AnyLong = [v:int | I64_MIN <= v; v <= I64_MAX] llint(v)
+
+typedef ClockTime = $extype_struct "struct timespec" of {
+    tv_sec = AnyLong,
+    tv_nsec = AnyLong
+}
+
+(* What the clock shows: written when the answer is 0, and only then. The call writes its own room and
+   nothing else, so a question that makes it is still one. *)
+fun os_clock_gettime(
+    clock: ClockNumber,
+    time: &ClockTime? >> opt(ClockTime, r == 0)
+):<!ref> #[r:int] int(r) = "mac#clock_gettime"
+(* left is the_null_ptr: what is left of a wait that was cut short is not asked for. *)
+fun os_nanosleep(length: &ClockTime, left: ptr):<!wrt> int = "mac#nanosleep"
+
+(* ---- Threads (pthread.h) ---- *)
+
+abst@ype PosixThread = $extype "pthread_t"
+abst@ype ThreadAttributes = $extype "pthread_attr_t"
+
+macdef PTHREAD_CREATE_DETACHED = $extval(int, "PTHREAD_CREATE_DETACHED")
+
+(* Each of these answers 0 when it is done, and writes what it makes only then. *)
+fun os_attributes_init(
+    attributes: &ThreadAttributes? >> opt(ThreadAttributes, r == 0)
+):<!wrt> #[r:int] int(r) = "mac#pthread_attr_init"
+fun os_attributes_detached(
+    attributes: &ThreadAttributes,
+    state: int
+):<!wrt> int = "mac#pthread_attr_setdetachstate"
+fun os_attributes_destroy(
+    attributes: &ThreadAttributes >> ThreadAttributes?
+):<!wrt> int = "mac#pthread_attr_destroy"
+(* attributes is the_null_ptr: a thread as the system makes them. *)
+fun os_thread_create(
+    thread: &PosixThread? >> opt(PosixThread, r == 0),
+    attributes: ptr,
+    body: (ptr) -<fun1> ptr,
+    word: ptr
+):<!wrt> #[r:int] int(r) = "mac#pthread_create"
+fun os_thread_create_with(
+    thread: &PosixThread? >> opt(PosixThread, r == 0),
+    attributes: &ThreadAttributes,
+    body: (ptr) -<fun1> ptr,
+    word: ptr
+):<!wrt> #[r:int] int(r) = "mac#pthread_create"
+(* The clock of a thread's processor time. *)
+fun os_thread_clock(
+    thread: PosixThread,
+    clock: &ClockNumber? >> opt(ClockNumber, r == 0)
+):<!wrt> #[r:int] int(r) = "mac#pthread_getcpuclockid"
+fun os_yield():<!wrt> int = "mac#sched_yield"
 
 (* ---- Memory (sys/mman.h) ---- *)
 

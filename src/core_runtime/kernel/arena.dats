@@ -31,6 +31,7 @@ staload "core_runtime/kernel/arena.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/performance.sats"
 staload "os/memory.sats"
+staload "os/threads.sats"
 
 %{^
 #define ANTH_KERNEL_ARENA_IMPL 1
@@ -278,12 +279,13 @@ extern fun k_tls_set_freed_slot(
     v: natLte(STATS_SLOTS)
 ):<!wrt> void = "mac#anth_k_tls_set_freed_slot"
 extern fun k_key_create():<!wrt> void = "mac#anth_k_heap_key_create"
-extern fun k_key_set(v: int):<!wrt> void = "mac#anth_k_heap_key_set"
-extern fun k_key_value(p: ptr):<> I32 = "mac#anth_k_key_value"
+extern fun k_key_set(word: ptr):<!wrt> void = "mac#anth_k_heap_key_set"
+(* A number in the place of a pointer, as POSIX hands a thread and a key destructor their word: any 64-bit
+   value comes back as it went in. *)
+extern fun k_word_ptr(v: llint):<> ptr = "mac#anth_k_word_ptr"
+extern fun k_ptr_word(p: ptr):<> I64 = "mac#anth_k_ptr_word"
 (* Where the reservation starts: null until arena_open has one. *)
 extern fun k_set_base(p: ptr):<!wrt> void = "mac#anth_k_set_base"
-extern fun k_populate_start(n: llint):<!wrt> void = "mac#anth_k_populate_start"
-extern fun k_populate_bytes(p: ptr):<> I64 = "mac#anth_k_populate_bytes"
 extern fun k_libc_malloc(n: llint):<!wrt> ptr = "mac#anth_k_libc_malloc"
 extern fun k_libc_realloc(p: ptr, n: llint):<!wrt> ptr = "mac#anth_k_libc_realloc"
 extern fun k_libc_free(p: ptr):<!wrt> void = "mac#anth_k_libc_free"
@@ -477,10 +479,11 @@ fn boundary_gap(address: I64):<> [g:nat | g < SEG_BYTES] llint(g) =
         val past = address % SEG_SIZE
     in
         if past > 0LL then SEG_SIZE - past else 0LL
-    end else if address > ~9223372036854775807LL then
-        (0LL - address) % SEG_SIZE
-    else
-        0LL
+    end else let
+        val gap = (0LL - (address + 1LL)) % SEG_SIZE + 1LL
+    in
+        if gap < SEG_SIZE then gap else 0LL
+    end
 
 (* The r bytes from the first segment boundary of a range that is one segment longer. The arena has no
    base yet, so the distance of the range's start from it is its address. *)
@@ -554,7 +557,7 @@ end
 
 (* The thread's word is the size of the first commit (prefault_start). *)
 implement arena_populate(bytes) = let
-    val n = k_populate_bytes(bytes)
+    val n = k_ptr_word(bytes)
     val reserve = k_reserve()
     val () =
         if n < 0LL then
@@ -570,11 +573,14 @@ end
 implement arena_config_default() =
     @{enabled = true, reserve_cap = ARENA_RESERVE_AUTO, prefault = true}
 
-(* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
+(* Prefault without blocking startup, on a thread of its own: contents are kept. *)
 fn prefault_start(c: ArenaConfig):<!ref,!wrt> void =
-    if c.prefault andalso enabled() then
-        k_populate_start(INITIAL_COMMIT)
-    else
+    if c.prefault andalso enabled() then (
+        case+ thread_start_detached(arena_populate, k_word_ptr(INITIAL_COMMIT)) of
+        | ThreadStarted() => ()
+        (* each page then comes when it is first used *)
+        | ThreadRefused() => ()
+    ) else
         ()
 
 (* Opens the arena with c unless it is open; whether this call opened it. The opener works under
@@ -911,8 +917,15 @@ end
    of the heap it left as any other thread does. *)
 implement arena_heap_abandon(value) = let
     (* the key's value is heap + 1; 0 or less names none *)
-    val link = k_key_value(value)
-    val h = (if link > 0 then hid_in(link - 1) else ~1): maybe_hid
+    val link = k_ptr_word(value)
+    val h = (
+        if link < 1LL then
+            ~1
+        else if link <= 128LL then
+            int_of_llint(link) - 1
+        else
+            ~1
+    ): maybe_hid
 in
     if h < 0 then
         ()
@@ -949,7 +962,11 @@ fn heap_source(adopted: maybe_hid):<!wrt> maybe_hid = if adopted >= 0 then adopt
 
 fn heap_create():<!ref,!wrt> maybe_hid = let
     val h = heap_source(adopt_abandoned())
-    val () = if h >= 0 then k_key_set(h + 1) else ()
+    val () =
+        if h >= 0 then
+            k_key_set(k_word_ptr(llint_of(h + 1)))
+        else
+            ()
 in
     h
 end

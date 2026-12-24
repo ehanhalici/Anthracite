@@ -9,7 +9,9 @@ staload "foundation/arith.sats"
 staload "os/cstr.sats"
 staload "os/memory.sats"
 staload "os/process.sats"
+staload "os/threads.sats"
 staload "core_runtime/kernel/arena.sats"
+staload "core_runtime/workers.sats"
 
 (* ---- Memory ---- *)
 
@@ -88,6 +90,75 @@ in
     blocks(4)
 end
 
+(* ---- Threads and their clocks ---- *)
+
+fn clock(): void = let
+    val first = monotonic_time()
+    val second = monotonic_time()
+in
+    println!("time=", first, " forward=", second >= first, " none=", thread_time(0LL))
+end
+
+fn pause(): void = let
+    val short = thread_pause(1500)
+    val long = thread_pause(2147483647)
+in
+    println!("none=", thread_pause(0), " short=", short, " long=", long)
+end
+
+(* The processor is kept busy until the clock shows this much more, in at most k looks. *)
+fun busy_until{k:nat} .<k>. (time: llint, left: int(k)): void =
+    if left > 0 then (
+        if monotonic_time() < time then
+            busy_until(time, left - 1)
+        else
+            ()
+    ) else
+        ()
+
+fn busy_body(word: ptr):<1> ptr = let
+    val () = println!("word=", ptr_isnot_null(word))
+    val () = busy_until(g0int_add_llint(monotonic_time(), 200000000LL), 2000000000)
+in
+    word
+end
+
+(* How long a thread that does nothing but work ran in the 100 ms it was given. *)
+fn thread(): void = let
+    var timer: ThreadTimer?
+in
+    case+ thread_start(busy_body, the_null_ptr, timer) of
+    | ThreadStarted() => let
+            prval () = opt_unsome(timer)
+            val _ = thread_pause(100000)
+        in
+            println!("ran=", thread_time(timer), " timer=", timer <> 0LL)
+        end
+    | ThreadRefused() => let
+            prval () = opt_unnone(timer)
+        in
+            println!("thread=refused")
+        end
+end
+
+fn detached(): void =
+    case+ thread_start_detached(busy_body, the_null_ptr) of
+    | ThreadStarted() => let
+            val _ = thread_pause(100000)
+        in
+            println!("detached=started")
+        end
+    | ThreadRefused() => println!("detached=refused")
+
+(* A pool of four, or of as many as the system lets start. *)
+fn pool(): void =
+    if workers_configure_flat(4, 0, 0, 1, 1) then let
+        val count = workers_ensure()
+    in
+        println!("workers=", count, " active=", workers_active() <= count)
+    end else
+        println!("event=kernel_system status=failed reason=pool_size")
+
 fn asked(what: string): void =
     if cstr_same(what, "memory") then
         memory()
@@ -95,6 +166,16 @@ fn asked(what: string): void =
         wide()
     else if cstr_same(what, "arena") then
         arena()
+    else if cstr_same(what, "clock") then
+        clock()
+    else if cstr_same(what, "pause") then
+        pause()
+    else if cstr_same(what, "thread") then
+        thread()
+    else if cstr_same(what, "detached") then
+        detached()
+    else if cstr_same(what, "pool") then
+        pool()
     else
         println!("event=kernel_system status=failed reason=usage")
 

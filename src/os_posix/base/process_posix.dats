@@ -6,10 +6,11 @@
 #include "foundation/arith_strict.hats"
 
 staload "os/process.sats"
+staload "os/threads.sats"
 staload "os_posix/base/process_c.sats"
 
 implement environment_value(name) = os_getenv(name)
 
-implement mono_ns() = os_clock_ns()
+implement mono_ns() = monotonic_time()
 
-implement pause_microseconds(us) = if os_pause_microseconds(us) < 0 then ~1 else 0
+implement pause_microseconds(us) = thread_pause(us)

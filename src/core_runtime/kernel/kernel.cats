@@ -15,7 +15,6 @@
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <time.h>
 #include <string.h>
 #include "core_runtime/performance_ids.h"
 
@@ -72,8 +71,9 @@ static inline void anth_k_tls_stats_set_slot(int v) { ((void)(anth_tls_stats_slo
 static inline int anth_k_tls_is_main(void) { return (anth_tls_is_main); }
 static inline void anth_k_tls_set_is_main(int v) { ((void)(anth_tls_is_main = (v))); }
 
-/* ---- syscalls ---- */
-static inline long anth_k_clock_ns(void) { return __extension__({ struct timespec anth_k_ts; clock_gettime(CLOCK_MONOTONIC, &anth_k_ts); (long)anth_k_ts.tv_sec * 1000000000L + (long)anth_k_ts.tv_nsec; }); }
+/* ---- a number in the place of a pointer: the word a thread or a key destructor is handed ---- */
+static inline void *anth_k_word_ptr(long v) { return (void *)(intptr_t)(v); }
+static inline long anth_k_ptr_word(void *p) { return (long)(intptr_t)(p); }
 
 /* ---- worker pool: typed payload transfer (any module) ---- */
 /* A box (job / result) is a pointer; ownership moves with it. */
@@ -94,7 +94,6 @@ static inline void anth_perf_runtime_init(void) { ((void)0); }
 #if defined(ANTH_KERNEL_POOL_IMPL) && !defined(ANTH_KERNEL_POOL_CATS)
 #define ANTH_KERNEL_POOL_CATS
 #include <pthread.h>
-#include <sched.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -123,7 +122,7 @@ typedef struct {
   alignas(ANTH_CACHE_LINE) _Atomic uint64_t stat[ANTH_WSTATS];            /* worker writes */
   alignas(ANTH_CACHE_LINE) int chunk;                                     /* set before start, read-only after */
   alignas(ANTH_CACHE_LINE) int hw_fd[3]; void *context;                   /* worker-private */
-  alignas(ANTH_CACHE_LINE) pthread_t thread; clockid_t clock; int64_t cpu_ns_seen; int active; /* main-private */
+  alignas(ANTH_CACHE_LINE) int64_t timer; int64_t cpu_ns_seen; int active; /* main-private */
 } AnthWorkerRoot;
 _Static_assert(sizeof(AnthRing) % ANTH_CACHE_LINE == 0 && sizeof(AnthWorkerRoot) % ANTH_CACHE_LINE == 0, "pool state fills whole cache lines");
 extern AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX];
@@ -188,6 +187,8 @@ static inline int anth_k_hw_fd(int w, int i) { return (anth_root_pool[(w)].hw_fd
 static inline void anth_k_set_hw_fd(int w, int i, int v) { ((void)(anth_root_pool[(w)].hw_fd[(i)] = (v))); }
 static inline void * anth_k_context(int w) { return (anth_root_pool[(w)].context); }
 static inline void anth_k_set_context(int w, void *c) { ((void)(anth_root_pool[(w)].context = (c))); }
+static inline long anth_k_timer(int w) { return ((long)anth_root_pool[(w)].timer); }
+static inline void anth_k_set_timer(int w, long v) { ((void)(anth_root_pool[(w)].timer = (v))); }
 static inline long anth_k_cpu_ns_seen(int w) { return ((long)anth_root_pool[(w)].cpu_ns_seen); }
 static inline void anth_k_set_cpu_ns_seen(int w, long v) { ((void)(anth_root_pool[(w)].cpu_ns_seen = (v))); }
 static inline int anth_k_active(int w) { return (anth_root_pool[(w)].active); }
@@ -207,12 +208,6 @@ static inline void * anth_k_parked(int i) { return (anth_root_parked[(i)]); }
 static inline void anth_k_set_parked(int i, void *p) { ((void)(anth_root_parked[(i)] = (void *)(p))); }
 
 /* syscalls */
-static inline int anth_k_thread_start(int w) { return pthread_create(&anth_root_pool[(w)].thread, NULL, anth_worker_main, (void *)(intptr_t)(w)); }
-static inline void anth_k_thread_clock(int w) { ((void)pthread_getcpuclockid(anth_root_pool[(w)].thread, &anth_root_pool[(w)].clock)); }
-static inline long anth_k_thread_cpu_ns(int w) { return __extension__({ struct timespec anth_k_ts = {0, 0}; clock_gettime(anth_root_pool[(w)].clock, &anth_k_ts); (long)anth_k_ts.tv_sec * 1000000000L + (long)anth_k_ts.tv_nsec; }); }
-static inline int anth_k_worker_index(void *arg) { return ((int)(intptr_t)(arg)); }
-static inline void anth_k_yield(void) { ((void)sched_yield()); }
-static inline void anth_k_sleep_us(long us) { ((void)usleep((useconds_t)(us))); }
 static inline int anth_k_hw_open(int cfg) { return __extension__({ struct perf_event_attr anth_k_a = {0}; anth_k_a.size = sizeof(anth_k_a); anth_k_a.type = PERF_TYPE_HARDWARE; anth_k_a.config = (uint64_t)(cfg); anth_k_a.disabled = 1; anth_k_a.exclude_kernel = 1; anth_k_a.exclude_hv = 1; (int)syscall(SYS_perf_event_open, &anth_k_a, 0, -1, -1, 0); }); }
 static inline void anth_k_hw_enable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_ENABLE, 0)); }
 static inline void anth_k_hw_disable(int fd) { ((void)ioctl((fd), PERF_EVENT_IOC_DISABLE, 0)); }
@@ -367,11 +362,8 @@ static inline void anth_k_tls_set_heap(int v) { ((void)(anth_tls_heap = (v))); }
 static inline int anth_k_tls_freed_slot(void) { return (anth_tls_freed_slot); }
 static inline void anth_k_tls_set_freed_slot(int v) { ((void)(anth_tls_freed_slot = (v))); }
 static inline void anth_k_heap_key_create(void) { ((void)pthread_key_create(&anth_root_arena.heap_key, anth_arena_heap_abandon)); }
-static inline void anth_k_heap_key_set(int v) { ((void)pthread_setspecific(anth_root_arena.heap_key, (void *)(intptr_t)(v))); }
-static inline int anth_k_key_value(void *p) { return ((int)(intptr_t)(p)); }
+static inline void anth_k_heap_key_set(void *word) { ((void)pthread_setspecific(anth_root_arena.heap_key, (word))); }
 static inline void anth_k_set_base(void *p) { ((void)(anth_root_arena.base = (char *)(p))); }
-static inline void anth_k_populate_start(long n) { __extension__({ pthread_t anth_k_t; pthread_attr_t anth_k_at; pthread_attr_init(&anth_k_at); pthread_attr_setdetachstate(&anth_k_at, PTHREAD_CREATE_DETACHED); (void)pthread_create(&anth_k_t, &anth_k_at, anth_arena_populate, (void *)(intptr_t)(n)); pthread_attr_destroy(&anth_k_at); }); }
-static inline long anth_k_populate_bytes(void *p) { return ((long)(intptr_t)(p)); }
 static inline void * anth_k_libc_malloc(long n) { return malloc((size_t)(n)); }
 static inline void * anth_k_libc_realloc(void *p, long n) { return realloc((p), (size_t)(n)); }
 static inline void anth_k_libc_free(void *p) { free(p); }

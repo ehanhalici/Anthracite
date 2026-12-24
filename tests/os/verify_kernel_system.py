@@ -1,4 +1,4 @@
-"""What the runtime kernel asks of the system (os/memory.sats): the calls as they are made, and what the
+"""What the runtime kernel asks of the system (os/memory.sats, os/threads.sats): the calls as they are made, and what the
 program does without what was refused.
 
 usage: verify_kernel_system.py <kernel_system_contracts>
@@ -8,8 +8,10 @@ import errno
 import os
 import re
 import resource
+import struct
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
@@ -17,6 +19,8 @@ import trace  # tests/support/trace.py
 
 # System call numbers and the registers of the last three arguments (x86-64).
 MMAP, MPROTECT, MUNMAP, MADVISE = 9, 10, 11, 28
+CLONE, CLONE3 = 56, 435
+MEMORY = (MMAP, MPROTECT, MUNMAP, MADVISE)
 R10, R8, R9 = 7, 9, 8
 PROT_NONE, READ_WRITE = 0, 3
 PRIVATE_ANONYMOUS_UNCOUNTED = 0x2 | 0x20 | 0x4000
@@ -43,15 +47,15 @@ def signed(word):
     return ctypes.c_int(word & 0xffffffff).value
 
 
-def traced(what, exe, refuse=lambda call: 0):
-    """What the runner prints and the memory calls of its first thread, each as (number, arguments,
-    answer); refuse answers the errno a call is to fail with, 0 to let it be."""
+def traced(what, exe, refuse=lambda call: 0, numbers=MEMORY):
+    """What the runner prints and the calls of its first thread with these numbers, each as (number,
+    arguments, answer); refuse answers the errno a call is to fail with, 0 to let it be."""
     calls, state = [], {"call": None, "error": 0}
 
     def visit(regs, entering):
         if entering:
             state["error"], state["call"] = 0, None
-            if regs[trace.ORIG_RAX] in (MMAP, MPROTECT, MUNMAP, MADVISE):
+            if regs[trace.ORIG_RAX] in numbers:
                 arguments = tuple(regs[r] for r in (trace.RDI, trace.RSI, trace.RDX, R10, R8, R9))
                 state["call"] = (regs[trace.ORIG_RAX], arguments)
                 state["error"] = refuse(state["call"])
@@ -142,6 +146,71 @@ def commit_step_refused(exe):
     assert (committed, fallbacks, said.count("block=true")) == (FIRST_COMMIT, 2, 4), said
 
 
+def clock(exe):
+    """The clock is the one every program reads."""
+    before = time.monotonic_ns()
+    said = re.fullmatch(r"time=(\d+) forward=true none=0\n", run("clock", exe))
+    assert before < int(said[1]) < time.monotonic_ns(), (before, said[0])
+
+
+def pause(exe):
+    """The wait asked for in seconds and nanoseconds; one that is cut short is told apart."""
+    asked, answer = [], {"error": 0, "waiting": False}
+
+    def visit(regs, entering):
+        if entering:
+            answer["waiting"] = regs[trace.ORIG_RAX] in (trace.NANOSLEEP, trace.CLOCK_NANOSLEEP)
+            if answer["waiting"]:
+                with open(f"/proc/{process.pid}/mem", "rb", 0) as memory:
+                    memory.seek(regs[trace.RDX if regs[trace.ORIG_RAX] == trace.CLOCK_NANOSLEEP else trace.RDI])
+                    asked.append(struct.unpack("qq", memory.read(16)))
+                trace.skip_call(regs)
+        elif answer["waiting"]:
+            regs[trace.RAX] = 0
+            if answer["error"]:
+                trace.answer_error(regs, answer["error"])
+        return answer["waiting"]
+
+    for error, word in ((0, "0"), (errno.EINTR, "-1")):
+        asked.clear()
+        answer["error"] = error
+        process = trace.start([exe], stdout=subprocess.PIPE, env=environment("pause"))
+        assert trace.follow(process, visit) == 0
+        said = process.stdout.read().decode()
+        assert said == f"none={word} short={word} long={word}\n", said
+        assert asked == [(0, 1500000), (2147, 483647000), (0, 0)], asked
+
+
+def threads(exe):
+    """A thread gets its word and its own time is told; one the system refuses is an answer, not an end."""
+    said = re.fullmatch(r"word=false\nran=(\d+) timer=true\n", run("thread", exe))
+    assert 0 < int(said[1]) <= 150_000_000, said[0]
+    assert run("detached", exe) == "word=false\ndetached=started\n"
+    none = [(resource.RLIMIT_NPROC, 0)]
+    assert run("thread", exe, none) == "thread=refused\n"
+    assert run("detached", exe, none) == "detached=refused\n"
+    # the thread that brings the first pages in is not needed
+    assert run("arena", exe, none) == run("arena", exe)
+
+
+def pool(exe):
+    """The pool is as large as the threads the system gave, in the order they were asked for."""
+    assert run("pool", exe) == "workers=4 active=true\n"
+    assert run("pool", exe, [(resource.RLIMIT_NPROC, 0)]) == "workers=0 active=true\n"
+    for given in range(4):
+        left = [given]
+
+        def refuse(call):
+            if call[0] == CLONE3:       # the C library then asks by clone, one call for a thread
+                return errno.ENOSYS
+            left[0] -= 1
+            return errno.EAGAIN if left[0] < 0 else 0
+
+        said, calls = traced("pool", exe, refuse, (CLONE, CLONE3))
+        asked = [number for number, *_ in calls if number == CLONE]
+        assert (said, len(asked)) == (f"workers={given} active=true\n", given + 1), (said, calls)
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: verify_kernel_system.py <executable>", file=sys.stderr)
@@ -150,7 +219,7 @@ def main():
     if not trace.is_supported():
         print("SKIP: traces x86-64 Linux alone")
         return 77
-    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused):
+    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, pool):
         case(exe)
         print(f"event=kernel_system case={case.__name__} status=ok")
     return 0

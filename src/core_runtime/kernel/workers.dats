@@ -1,7 +1,7 @@
 (* Worker pool (see core_runtime/workers.sats), pure ATS2 over the root cells,
-   atomics and syscalls of kernel.cats. Every worker, ring, slot, CPU, register
-   and buffer index reaching a macro is a static natural number below its
-   table size; syscall results are checked before use (open/read failures read
+   locks and atomics of kernel.cats and the threads the system gives
+   (os/threads.sats). Every worker, ring, slot, CPU, register and buffer index
+   reaching a macro is a static natural number below its table size; syscall results are checked before use (open/read failures read
    as "no data", never as data). Each ring has its own mutex, on one cache line
    with the indices it protects. Shared-state budget per job: the lock of the
    job ring once by the main thread and once by the worker that claims it, the
@@ -26,6 +26,7 @@ staload "foundation/instant.sats"
 staload "flag.sats"
 staload "core_runtime/workers.sats"
 staload "os/machine.sats"
+staload "os/threads.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 
 %{^
@@ -309,12 +310,16 @@ extern fun k_set_parked{i:nat | i < SEARCH_CHUNKS}(
     i: int i,
     p: ptr
 ):<!wrt> void = "mac#anth_k_set_parked"
-extern fun k_thread_start{w:nat | w < POOL_MAX}(w: int w):<!wrt> int = "mac#anth_k_thread_start"
-extern fun k_thread_clock{w:nat | w < POOL_MAX}(w: int w):<!wrt> void = "mac#anth_k_thread_clock"
-extern fun k_thread_cpu_ns{w:nat | w < POOL_MAX}(w: int w):<!ref> I64 = "mac#anth_k_thread_cpu_ns"
-extern fun k_worker_index(arg: ptr):<> int = "mac#anth_k_worker_index"
-extern fun k_yield():<!wrt> void = "mac#anth_k_yield"
-extern fun k_sleep_us(us: llint):<!wrt> void = "mac#anth_k_sleep_us"
+(* The timer of a worker's thread, written only as one (worker_start). *)
+extern fun k_timer{w:nat | w < POOL_MAX}(w: int w):<!ref> ThreadTimer = "mac#anth_k_timer"
+extern fun k_set_timer{w:nat | w < POOL_MAX}(
+    w: int w,
+    v: ThreadTimer
+):<!wrt> void = "mac#anth_k_set_timer"
+(* A worker's number in the place of a pointer, as a thread is handed its word: any 64-bit value comes back
+   as it went in. *)
+extern fun k_word_ptr(v: llint):<> ptr = "mac#anth_k_word_ptr"
+extern fun k_ptr_word(p: ptr):<> I64 = "mac#anth_k_ptr_word"
 extern fun k_hw_open(config: HwConfig):<!wrt> int = "mac#anth_k_hw_open"
 extern fun k_hw_enable(fd: int):<!wrt> void = "mac#anth_k_hw_enable"
 extern fun k_hw_disable(fd: int):<!wrt> void = "mac#anth_k_hw_disable"
@@ -598,10 +603,12 @@ fn jitter(w: wid):<!ref,!wrt> void =
         val pick = (y % 3LL)
     in
         if pick = 0LL then
-            k_yield()
-        else if pick = 1LL then
-            k_sleep_us(y % 400LL)
-        else
+            thread_yield()
+        else if pick = 1LL then let
+            (* a delay that was cut short is a random one as well *)
+            val _ = thread_pause(int_of_llint(y % 400LL))
+        in
+        end else
             ()
     end
 
@@ -615,7 +622,7 @@ fun push_result{r:nat | r < RINGS}(
     if ring_push(w, r, kind, result) then
         ()
     else let
-        val () = k_yield()
+        val () = thread_yield()
     in
         push_result(w, r, kind, result)
     end
@@ -685,12 +692,12 @@ end
 
 (* The worker a thread's start argument names, ~1 for none. *)
 fn start_worker(arg: ptr):<> maybe_wid = let
-    val w = int_of_llint(llint_of_any_int(k_worker_index(arg)))
+    val w = k_ptr_word(arg)
 in
-    if w < 0 then
+    if w < 0LL then
         ~1
-    else if w < POOL_MAX then
-        w
+    else if w < 32LL then
+        int_of_llint(w)
     else
         ~1
 end
@@ -719,18 +726,37 @@ fun setup_worker{i,n:nat | i <= n; n <= POOL_MAX} .<n-i>. (i: int i, wanted: int
     end else
         ()
 
+(* Starts the thread of worker w and keeps its timer. *)
+fn worker_start(w: wid):<!wrt> [b:bool] ThreadAnswer(b) = let
+    var timer: ThreadTimer?
+    val answer = thread_start(worker_main, k_word_ptr(llint_of(w)), timer)
+    val () =
+        case+ answer of
+        | ThreadStarted() => let
+                prval () = opt_unsome(timer)
+                val () = k_set_timer(w, timer)
+                prval () = topize(timer)
+            in
+            end
+        | ThreadRefused() => let
+                prval () = opt_unnone(timer)
+            in
+            end
+in
+    answer
+end
+
+(* The workers from i on, up to the first the system refuses: how many run then. *)
 fun start_workers{i,n:nat | i <= n; n <= POOL_MAX} .<n-i>. (
     i: int i,
     wanted: int n
 ):<!wrt> natLte(n) =
     if i >= wanted then
         i
-    else if k_thread_start(i) = 0 then let
-        val () = k_thread_clock(i)
-    in
-        start_workers(i + 1, wanted)
-    end else
-        i
+    else
+        case+ worker_start(i) of
+        | ThreadStarted() => start_workers(i + 1, wanted)
+        | ThreadRefused() => i
 
 (* The cores the cgroup quota leaves: the main thread takes one of its CPUs. *)
 fn quota_cores{q:int}(cores: natLte(POOL_MAX), quota: int q):<> natLte(POOL_MAX) =
@@ -901,7 +927,7 @@ fun judge_workers{i:nat | i <= POOL_MAX}{a:nat | a <= i} .<POOL_MAX-i>. (
 ):<1> natLte(POOL_MAX) =
     if i < n then let
         (* A worker's CPU time is held at COUNT64_MAX (clamp: count64_of, 208 days of it). *)
-        val mine = count64_of(k_thread_cpu_ns(i))
+        val mine = count64_of(thread_time(k_timer(i)))
         val @(busy, span) = core_load(i, sample)
         val foreign = busy - (mine - k_cpu_ns_seen(i))
         val free = span <= 0LL orelse foreign * 2LL < span

@@ -15,6 +15,7 @@ staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/kernel/arena.sats"
+staload "os/threads.sats"
 
 %{^
 #include "core_runtime/kernel/kernel.cats"
@@ -85,7 +86,6 @@ extern fun k_tls_stats_set_slot(
 ):<!wrt> void = "mac#anth_k_tls_stats_set_slot"
 extern fun k_tls_is_main():<!ref> natLte(2) = "mac#anth_k_tls_is_main"
 extern fun k_tls_set_is_main(v: natLte(2)):<!wrt> void = "mac#anth_k_tls_set_is_main"
-extern fun k_clock_ns():<!ref> I64 = "mac#anth_k_clock_ns"
 
 fn to_ull(x: llint):<> ullint =
     if x > 0LL then
@@ -110,14 +110,12 @@ in
     high * 65536LL + low
 end
 
-(* The monotonic clock as an Instant (clamp: below 0 is 0 and past INSTANT_MAX, 146 years of
-   uptime, INSTANT_MAX; the clock reaches neither). *)
+(* The monotonic clock as an Instant (clamp: past INSTANT_MAX, 146 years of uptime, INSTANT_MAX; the
+   clock does not reach it). *)
 implement kernel_clock_now() = let
-    val t = k_clock_ns()
+    val t = monotonic_time()
 in
-    if t < 0LL then
-        0LL
-    else if t > 4611686018427387904LL then
+    if t > 4611686018427387904LL then
         4611686018427387904LL
     else
         t
