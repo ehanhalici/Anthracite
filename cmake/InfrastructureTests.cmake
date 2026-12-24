@@ -1024,3 +1024,57 @@ if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
     set_tests_properties(win_${name}_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
   endforeach()
 endif()
+
+# The window of Windows drawn in by Direct3D 11 (src/gfx_dx, src/surf_dx_win32), by Wine's Direct3D and by DXVK: the
+# runner of the window above, and one for what the objects of Direct3D leave behind and frames that are not shown.
+if("surf_dx_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  foreach(source win_win32/w32_window_contracts surf_dx_win32/dx_life_contracts)
+    get_filename_component(name "${source}" NAME)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${source}_dats.c" "${CMAKE_SOURCE_DIR}/tests/${source}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+      DEFINES ${ANTHRACITE_ATS_DEFINES})
+    add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/${source}_dats.c")
+    target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+    target_link_libraries(${name} PRIVATE host_program anthracite_platform m)
+  endforeach()
+  add_test(NAME dx_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_dx_win32/verify_dx_window.py"
+    "$<TARGET_FILE:w32_window_contracts>" "$<TARGET_FILE:dx_life_contracts>" ${CMAKE_CROSSCOMPILING_EMULATOR})
+  set_tests_properties(dx_window PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
+  anthracite_contract_test(dx_scenes tests/gfx_dx/dx_scenes.dats)
+  target_link_libraries(dx_scenes PRIVATE host_program anthracite_platform)
+  add_test(NAME dx_drawing_matches_cpu COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx_dx/verify_dx_drawing.py"
+    "$<TARGET_FILE:dx_scenes>" "$<TARGET_FILE:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
+    ${CMAKE_CROSSCOMPILING_EMULATOR})
+  set_tests_properties(dx_drawing_matches_cpu PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 400)
+  # The answers of Direct3D the program tells apart, against the headers.
+  anthracite_contract_test(dx_header_contracts tests/gfx_dx/dx_header_contracts.dats)
+  target_link_libraries(dx_header_contracts PRIVATE host_program anthracite_platform)
+  add_test(NAME dx_header_contracts COMMAND dx_header_contracts)
+  set_tests_properties(dx_header_contracts PROPERTIES TIMEOUT 120)
+endif()
+
+# What the device of Direct3D works out without it: pure, so held on every system.
+set(DX_PURE_C_SOURCES "")
+if(NOT "gfx_dx" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  foreach(unit dx_answer dx_numbers)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c" "${CMAKE_SOURCE_DIR}/src/gfx_dx/${unit}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share" DEFINES ANTHRACITE_GFX_DX)
+    list(APPEND DX_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c")
+  endforeach()
+endif()
+anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/gfx_dx/dx_pure_contracts_dats.c"
+  "${CMAKE_SOURCE_DIR}/tests/gfx_dx/dx_pure_contracts.dats"
+  TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+  DEFINES ANTHRACITE_GFX_DX)
+add_executable(dx_pure_contracts EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_BINARY_DIR}/gfx_dx/dx_pure_contracts_dats.c" ${DX_PURE_C_SOURCES})
+target_compile_definitions(dx_pure_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(dx_pure_contracts PRIVATE host_program anthracite_platform m)
+target_link_options(dx_pure_contracts PRIVATE -fuse-ld=lld)
+add_test(NAME dx_pure_contracts COMMAND dx_pure_contracts)
+set_tests_properties(dx_pure_contracts PROPERTIES TIMEOUT 120)
+# Each object of Direct3D is released once, the ring is written while it is open and nowhere behind its end. No Direct3D
+# is needed to refuse the rest.
+add_test(NAME dx_object_ends_type_error COMMAND "${CMAKE_COMMAND}" "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}"
+  "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/gfx_dx/expect_object_ends.cmake")
+set_tests_properties(dx_object_ends_type_error PROPERTIES LABELS negative)

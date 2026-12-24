@@ -124,6 +124,8 @@ CreateFileW = { dll = "kernel32", where = ["src/os_win"] }
 CreateThread = { dll = "kernel32", where = ["src/os_win"] }
 CreateWaitableTimerExW = { dll = "kernel32", where = ["src/os_win"] }
 CreateWindowExW = { dll = "user32", where = ["src/win_win32"] }
+D3D11CreateDevice = { dll = "d3d11", where = ["src/gfx_dx"] }
+D3DCompile = { dll = "d3dcompiler_47", where = ["src/gfx_dx"] }
 DefWindowProcW = { dll = "user32", where = ["src/win_win32"] }
 DestroyWindow = { dll = "user32", where = ["src/win_win32"] }
 DispatchMessageW = { dll = "user32", where = ["src/win_win32"] }
@@ -247,6 +249,9 @@ where = ["src/surf_gl_wl"]
 [library.gl]
 names = "gl(?!X[A-Z])[A-Z]\\w*"
 where = ["src/gfx_gl"]
+[library.d3d11]
+names = "ID3D1[01]\\w+|IDXGI\\w+|IUnknown_\\w+|IID_\\w+"
+where = ["src/gfx_dx", "src/surf_dx_win32"]
 
 # What the compiler and the C library's start add; no source calls them.
 [toolchain]
