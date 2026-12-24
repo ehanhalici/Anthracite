@@ -13,7 +13,8 @@ staload "win_wl/wl_descriptor.sats"
 staload "win_wl/wl_link.sats"
 staload "win_wl/wl_shared_memory.sats"
 staload "win_wl/wl_surface.sats"
-staload "surf_gl_wl/surf_state.sats"
+(* by its own name: a tool that does not know the order of the directories finds it too *)
+staload "win_wl/surface/surf_gl_wl/surf_state.sats"
 staload "win_wl/wl_test_surface.sats"
 
 implement surface_open(link) =
