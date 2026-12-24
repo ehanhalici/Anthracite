@@ -63,7 +63,7 @@ add_executable(unicode_contracts EXCLUDE_FROM_ALL
 target_compile_definitions(unicode_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(unicode_contracts m)
 add_test(NAME unicode_contracts COMMAND unicode_contracts "${UCD_SOURCE}/BidiMirroring.txt")
-find_program(ANTHRACITE_PATSOPT patsopt REQUIRED)
+find_program(ANTHRACITE_BIDI_PATSOPT patsopt REQUIRED)
 add_test(NAME unicode_domain_type_error COMMAND "${CMAKE_COMMAND}"
-  "-DPATSOPT=${ANTHRACITE_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  "-DPATSOPT=${ANTHRACITE_BIDI_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_domain_type_error.cmake")

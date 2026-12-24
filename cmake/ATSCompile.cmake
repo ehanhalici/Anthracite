@@ -32,6 +32,9 @@ function(anthracite_ats_compile OUTPUT SOURCE)
   if(NOT ARG_COMMENT)
     set(ARG_COMMENT "[ATS] ${SOURCE}")
   endif()
+  # patsopt writes to the standard output when the directory is not there
+  get_filename_component(output_directory "${OUTPUT}" DIRECTORY)
+  file(MAKE_DIRECTORY "${output_directory}")
   add_custom_command(
     OUTPUT "${OUTPUT}"
     ${typecheck}

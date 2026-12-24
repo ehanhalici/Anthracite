@@ -694,7 +694,6 @@ add_library(cpu_program STATIC EXCLUDE_FROM_ALL ${CPU_DRAWING_OBJECTS})
 set_target_properties(cpu_program PROPERTIES LINKER_LANGUAGE C)
 # The programs of the processor's drawing: what it paints, pixel by pixel; which rows it paints again and
 # tells the surface of; its speed (run by hand: usage in the source); the scenes OpenGL draws too.
-file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu")
 foreach(name cpu_pixels_contracts cpu_frames_contracts cpu_speed cpu_scenes)
   anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/gfx_cpu/${name}.dats"
     TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
@@ -731,7 +730,7 @@ if("surf_cpu_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
 endif()
 
 # The Wayland window in a program with another backend: its units are compiled for these tests, over a surface of
-# their own (tests/win_wl/surface stands before src, so that surf_gl_wl/surf_state.sats is the one there). The rest
+# their own (tests/win_wl/surface stands before src, so that surf_*_wl/surf_state.sats is the one there). The rest
 # of the program comes from a library: an object of it is linked only for a name that nothing here has, and the
 # plat_ names are here. Units that no program has lie where every unit's C is, as those of the processor's drawing.
 set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}")
