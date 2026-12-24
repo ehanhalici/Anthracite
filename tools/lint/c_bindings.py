@@ -256,13 +256,16 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
         if ast.returncode != 0:
             raise SystemExit("c_bindings: probe does not compile:\n" + ast.stderr[-4000:])
         macros = subprocess.run(["clang", "-E", "-dM", *flags, str(path)], capture_output=True, text=True).stdout
-    funcs = {}
+    funcs, typedefs = {}, {}
     for node in json.loads(ast.stdout).get("inner", []):
+        if node.get("kind") == "TypedefDecl":
+            typedefs[node["name"]] = node["type"].get("desugaredQualType") or node["type"].get("qualType", "")
         if node.get("kind") != "FunctionDecl" or "name" not in node:
             continue
         params = [p.get("type", {}) for p in node.get("inner", []) if p.get("kind") == "ParmVarDecl"]
         qual = node["type"].get("qualType", "")
         result = qual.split("(", 1)[0].strip()
+        result = typedefs.get(result, result)     # a result keeps its typedef's name, a parameter does not
         funcs.setdefault(node["name"], ([(t.get("desugaredQualType") or t.get("qualType", "")) for t in params],
                                         result, qual.endswith("...)")))
     RESOLVED.clear()

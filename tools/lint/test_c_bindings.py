@@ -139,6 +139,39 @@ class ThroughClang(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("parameter 1", errors[0])
 
+    RESULTS = ("%{#\ntypedef unsigned long id_t_; typedef long count_t; typedef struct thing *thing_t;\n"
+               "typedef struct thing thing;\n"
+               "static inline loc_t c_loc(void) { return 3; }\n"
+               "static inline id_t_ c_id(void) { return 3; }\n"
+               "static inline count_t c_count(void) { return 3; }\n"
+               "static inline thing_t c_thing(void) { return 0; }\n"
+               "static inline thing_t *c_things(void) { return 0; }\n"
+               "static inline thing *c_plain(void) { return 0; }\n%}\n"
+               'abst@ype Id = $extype "id_t_"\nabst@ype Thing = $extype "thing_t"\n')
+
+    def test_a_result_with_a_c_name_is_the_type_behind_it(self):
+        self.assertEqual(self.errors(self.RESULTS + 'fun loc(): Loc = "mac#c_loc"\nfun id(): Id = "mac#c_id"\n'
+                                     'fun thing(): Thing = "mac#c_thing"\n'), [])
+        for wrong in ('fun loc(): Loc = "mac#c_id"\n', 'fun id(): Id = "mac#c_loc"\n', 'fun id(): Id = "mac#c_get"\n'):
+            errors = self.errors(self.RESULTS + wrong)
+            self.assertEqual(len(errors), 1, (wrong, errors))
+            self.assertIn("result", errors[0])
+
+    def test_a_plain_result_meets_the_type_behind_a_c_name(self):
+        self.assertEqual(self.errors(self.RESULTS + 'fun count(): lint = "mac#c_count"\n'), [])
+        for wrong in ("int", "double", "ptr"):
+            errors = self.errors(self.RESULTS + f'fun count(): {wrong} = "mac#c_count"\n')
+            self.assertEqual(len(errors), 1, (wrong, errors))
+            self.assertIn("result", errors[0])
+
+    def test_a_pointer_to_a_c_name_is_a_pointer(self):
+        for name in ("thing", "things", "plain"):
+            self.assertEqual(self.errors(self.RESULTS + f'fun get_{name}(): ptr = "mac#c_{name}"\n'), [])
+            errors = self.errors(self.RESULTS + f'fun get_{name}(): int = "mac#c_{name}"\n')
+            self.assertEqual(len(errors), 1, (name, errors))
+        errors = self.errors(self.RESULTS + 'fun things(): Thing = "mac#c_things"\n')
+        self.assertEqual(len(errors), 1, errors)
+
     STRUCT = ("%{#\ntypedef unsigned long id_t_; typedef struct { short a; short b; } pair_t;\n"
               "struct sample { id_t_ id; int size; long at; pair_t pair; const char *name; };\n"
               "static inline int c_ask(struct sample *restrict s) { return s->size; }\n"
