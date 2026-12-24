@@ -102,7 +102,7 @@ fun layouts_closed_up
         val modifier = array_get_at_gint<Wide>(told, i)
         val planes = int_word(gbm_device_get_format_modifier_plane_count(
             held | device,
-            GBM_FORMAT_XRGB8888,
+            GBM_FORMAT_ARGB8888,
             modifier
         ))
     in
@@ -159,7 +159,7 @@ fun config_found{p,l:agz}{m:int}{n:nat | n <= CONFIGS_MAX}{i:nat | i <= n} .<n-i
     in
         if done = 0u then
             config_found(held | display, configs, n, i + 1)
-        else if g0int2uint_int_uint(visual) = GBM_FORMAT_XRGB8888 then
+        else if g0int2uint_int_uint(visual) = GBM_FORMAT_ARGB8888 then
             config
         else
             config_found(held | display, configs, n, i + 1)

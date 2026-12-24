@@ -38,13 +38,13 @@ in
             held | device,
             w,
             h,
-            GBM_FORMAT_XRGB8888,
+            GBM_FORMAT_ARGB8888,
             !at,
             g1int2uint_int_uint(count),
             GBM_BO_USE_RENDERING
         )
     else
-        gbm_surface_create(held | device, w, h, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING)
+        gbm_surface_create(held | device, w, h, GBM_FORMAT_ARGB8888, GBM_BO_USE_RENDERING)
 end
 
 implement screen_make(device, display | card, layouts, w, h) = let

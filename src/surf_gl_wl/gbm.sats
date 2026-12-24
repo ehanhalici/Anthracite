@@ -41,6 +41,9 @@ fun gbm_device_destroy{l:agz}{d:int}(
 
 (* The name of the format, as the compositor has it too (fourcc): 0x00RRGGBB in a word. *)
 macdef GBM_FORMAT_XRGB8888 = $extval(uint, "GBM_FORMAT_XRGB8888")
+(* The same pixels with alpha in the byte the other leaves out. The card draws into these, for a blur mixes by the
+   alpha that is under it (gfx_gl/shader_sources.sats); the compositor is told of the format without. *)
+macdef GBM_FORMAT_ARGB8888 = $extval(uint, "GBM_FORMAT_ARGB8888")
 macdef GBM_BO_USE_RENDERING = $extval(uint, "GBM_BO_USE_RENDERING")
 
 (* m things are there after a call that makes one more when it answers an address, where n were before. *)
