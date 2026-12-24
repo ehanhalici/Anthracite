@@ -15,6 +15,12 @@ fun glyph_metadata_parse_of{n:nat}(
     font: FaceId,
     glyphs: OtGlyphCount
 ):<1> GlyphMetadataBoundRead(n)
+(* The metadata of a face without GDEF. *)
+fun glyph_metadata_unclassified{n:nat}(
+    b: !BufN(n),
+    font: FaceId,
+    glyphs: OtGlyphCount
+):<1> GlyphMetadataOf(n)
 fun glyph_metadata_info(metadata: !GlyphMetadata):<> GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata):<1> OtGdefCapabilities
 fun glyph_metadata_property(metadata: !GlyphMetadata, glyph: natLte(65535)):<> GlyphPropertyView

@@ -5,6 +5,17 @@ fn inert_reported(f: !Font, inert: Nat):<!wrt> void =
     else
         ()
 
+(* The broken tables a cache was made without are reported once, by the call that parsed it, the
+   last one read first. *)
+fun dropped_reported{n:nat} .<n>. (f: !Font, xs: DroppedTables(n)):<!wrt> void =
+    case+ xs of
+    | ~DroppedNone() => ()
+    | ~DroppedTable(table, reason, older) => let
+            val () = font_report(f, ReportFaceTableDropped(table, ot_reason_code(reason)))
+        in
+            dropped_reported(f, older)
+        end
+
 (* Record borrowing stays in Font's owner; all shaping lives elsewhere. *)
 fn face_shaped(
     f: !Font,
@@ -17,7 +28,8 @@ fn face_shaped(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale,
-    inert: &Nat >> Nat
+    inert: &Nat >> Nat,
+    dropped: &DroppedTables(0) >> DroppedTablesAny
 ):<1> FontNativeRead =
     case+ face of
     | GlyphPrimaryFace() => (
@@ -36,7 +48,8 @@ fn face_shaped(
                         language,
                         masks,
                         scale,
-                        inert
+                        inert,
+                        dropped
                     )
                     prval () = fold@(f)
                 in
@@ -59,7 +72,8 @@ fn face_shaped(
                         language,
                         masks,
                         scale,
-                        inert
+                        inert,
+                        dropped
                     )
                     prval () = fold@(f)
                 in
@@ -82,7 +96,8 @@ fn face_shaped(
                         language,
                         masks,
                         scale,
-                        inert
+                        inert,
+                        dropped
                     )
                     prval () = fold@(f)
                 in
@@ -105,7 +120,8 @@ fn face_shaped(
                     language,
                     masks,
                     scale,
-                    inert
+                    inert,
+                    dropped
                 )
                 prval () = fold@(f)
             in
@@ -125,8 +141,22 @@ implement font_shape_native_item(
     scale
 ) = let
     var inert: Nat = 0
-    val result =
-        face_shaped(f, assets, a, contexts, item, face, font, language, masks, scale, inert)
+    var dropped = DroppedNone()
+    val result = face_shaped(
+        f,
+        assets,
+        a,
+        contexts,
+        item,
+        face,
+        font,
+        language,
+        masks,
+        scale,
+        inert,
+        dropped
+    )
+    val () = dropped_reported(f, dropped)
     val () = inert_reported(f, inert)
 in
     result

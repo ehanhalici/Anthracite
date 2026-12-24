@@ -5,13 +5,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 
-fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: FaceId): NativeShapeCacheRead = let
-    val () = buf_index_borrow(b)
-    val r = native_shape_cache_parse(b, info, font)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/native/shape/native_shape_sound.hats"
 
 fun native_text_item_shape_t(
     b: !Buf,
@@ -195,9 +189,9 @@ fun cached(
 ): Nat = let
     val+ SfntFace(b, info, _) = arabic
 in
-    case+ native_shape_cache_parse_t(b, info, 2) of
-    | ~NativeCacheRejected(e) => 1
-    | ~NativeCacheAccepted(ac) => let
+    case+ sound_cache(b, info, 2) of
+    | ~None_vt() => 1
+    | ~Some_vt(ac) => let
             val bytes = pipeline_bytes("Ş İ بَّ")
             val errors = (
                 case+ native_text_analyze(assets, bytes, buf_len(bytes), AutoLtr()) of
@@ -215,9 +209,9 @@ end
 implement pipeline_shape_cases(assets, latin, arabic) = let
     val+ SfntFace(b, info, _) = latin
 in
-    case+ native_shape_cache_parse_t(b, info, 1) of
-    | ~NativeCacheRejected(e) => 1
-    | ~NativeCacheAccepted(lc) => let
+    case+ sound_cache(b, info, 1) of
+    | ~None_vt() => 1
+    | ~Some_vt(lc) => let
             val errors: Nat = cached(assets, latin, lc, arabic)
             val () = native_shape_cache_dispose(lc)
         in

@@ -19,46 +19,82 @@ in
     }
 end
 
+fn cache_made{nb,k:nat | k <= nb}(
+    b: !BufN(nb),
+    info: SfntInfo,
+    font: FaceId,
+    glyphs: OtGlyphCount,
+    m: GlyphMetadataOf(k),
+    sub: NativeSubstitutionOf(nb),
+    pos: NativePositioningOf(nb),
+    dropped: DroppedTablesAny
+):<1> NativeShapeCacheRead =
+    NativeCacheAccepted(
+        NativeShapeCache(
+            NativeShapeMetadata(bufn_capacity(b), m),
+            sub,
+            pos,
+            @{font = font, glyphs = glyphs, units = info.units},
+            NativePlansEmpty()
+        ),
+        dropped
+    )
+
 fn positions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: FaceId,
     glyphs: OtGlyphCount,
     m: GlyphMetadataOf(k),
-    sub: NativeSubstitutionOf(nb)
+    sub: NativeSubstitutionOf(nb),
+    dropped: DroppedTablesAny
 ):<1> NativeShapeCacheRead =
     case+ native_shape_pos_cache(b, info, m, font, glyphs) of
-    | ~NativePosRejected(e) => let
-            val () = native_shape_sub_dispose(sub)
-            and () = glyph_metadata_dispose_of(m)
-        in
-            NativeCacheRejected(e)
-        end
-    | ~NativePosAccepted(pos) => NativeCacheAccepted(NativeShapeCache(
-            NativeShapeMetadata(bufn_capacity(b), m),
+    | ~NativePosAccepted(pos) => cache_made(b, info, font, glyphs, m, sub, pos, dropped)
+    | ~NativePosRejected(e) => cache_made(
+            b,
+            info,
+            font,
+            glyphs,
+            m,
             sub,
-            pos,
-            @{font = font, glyphs = glyphs, units = info.units},
-            NativePlansEmpty()
-        ))
+            NativePosMissing(),
+            DroppedTable(FaceTableGpos(), e.reason, dropped)
+        )
 
 fn substitutions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: FaceId,
     glyphs: OtGlyphCount,
-    m: GlyphMetadataOf(k)
+    m: GlyphMetadataOf(k),
+    dropped: DroppedTablesAny
 ):<1> NativeShapeCacheRead =
     case+ native_shape_sub_cache(b, info, m, font, glyphs) of
-    | ~NativeSubRejected(e) => let
-            val () = glyph_metadata_dispose_of(m)
-        in
-            NativeCacheRejected(e)
-        end
-    | ~NativeSubAccepted(sub) => positions(b, info, font, glyphs, m, sub)
+    | ~NativeSubAccepted(sub) => positions(b, info, font, glyphs, m, sub, dropped)
+    | ~NativeSubRejected(e) => positions(
+            b,
+            info,
+            font,
+            glyphs,
+            m,
+            NativeSubMissing(),
+            DroppedTable(FaceTableGsub(), e.reason, dropped)
+        )
+
+fn classified{nb,k:nat | k <= nb}(
+    b: !BufN(nb),
+    info: SfntInfo,
+    font: FaceId,
+    glyphs: OtGlyphCount,
+    m: GlyphMetadataOf(k),
+    dropped: DroppedTablesAny
+):<1> NativeShapeCacheRead =
+    substitutions(b, info, font, glyphs, glyph_metadata_unicode_of(m), dropped)
 
 (* The one place the glyph count of a face is read as an OtGlyphCount: a face with no glyphs has no
-   shaping cache, and every table of the cache is parsed with the count and its range. *)
+   shaping cache, and every table of the cache is parsed with the count and its range. A broken GDEF,
+   GSUB or GPOS costs the face that table only: its text is drawn without it. *)
 implement native_shape_cache_parse(b, info, font) = let
     val gdef = gdef_child(b, info)
     val glyphs = info.glyphs
@@ -67,9 +103,15 @@ in
         NativeCacheRejected(ot_error(OtGlyphDomain(), gdef.span))
     else
         case+ glyph_metadata_parse_of(b, gdef, font, glyphs) of
-        | ~GlyphMetadataBoundRejected(e) => NativeCacheRejected(e)
-        | ~GlyphMetadataBoundAccepted(m) =>
-            substitutions(b, info, font, glyphs, glyph_metadata_unicode_of(m))
+        | ~GlyphMetadataBoundAccepted(m) => classified(b, info, font, glyphs, m, DroppedNone())
+        | ~GlyphMetadataBoundRejected(e) => classified(
+                b,
+                info,
+                font,
+                glyphs,
+                glyph_metadata_unclassified(b, font, glyphs),
+                DroppedTable(FaceTableGdef(), e.reason, DroppedNone())
+            )
 end
 
 implement native_shape_cache_inert(cache) = let

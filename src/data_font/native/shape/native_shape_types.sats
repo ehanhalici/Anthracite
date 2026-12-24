@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -79,8 +80,17 @@ datavtype NativeShapeCache =
         NativePlanCache
     )
 
+(* The broken tables a cache was made without, newest first: each is shaped as one the face does not
+   have. Linear, so the parse's caller reports them. *)
+datavtype DroppedTables(n:int) =
+      DroppedNone(0)
+    | {n:nat} DroppedTable(n + 1) of (FaceTable, OtErrorReason, DroppedTables(n))
+
+vtypedef DroppedTablesAny = [n:nat] DroppedTables(n)
+
+(* Rejected only for a face without glyphs. *)
 datavtype NativeShapeCacheRead =
-      NativeCacheAccepted of NativeShapeCache
+      NativeCacheAccepted of (NativeShapeCache, DroppedTablesAny)
     | NativeCacheRejected of OtError
 
 datavtype NativeShapePlanRead =

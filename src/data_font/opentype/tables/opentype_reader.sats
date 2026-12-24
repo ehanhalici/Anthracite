@@ -3,6 +3,8 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
 fun ot_encoding_of(code: natLte(65535)):<> Option_vt(OtEncoding)
+(* The code a refusal's reason is reported with. *)
+fun ot_reason_code(reason: OtErrorReason):<> [k:pos | k <= 9] int(k)
 fun ot_error(reason: OtErrorReason, span: OtSpan):<> OtError
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 fun ot_span_in{m:nat}{o,l:nat}(m: int(m), span: OtSpanAt(o, l)):<> bool(o <= m && l <= m - o)

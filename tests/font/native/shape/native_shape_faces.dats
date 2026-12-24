@@ -5,13 +5,7 @@ staload "os/fs.sats"
 staload "data_font/resources/face_id.sats"
 staload "os/cstr.sats"
 
-fun native_shape_cache_parse_t(b: !Buf, info: SfntInfo, font: FaceId): NativeShapeCacheRead = let
-    val () = buf_index_borrow(b)
-    val r = native_shape_cache_parse(b, info, font)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+#include "font/native/shape/native_shape_sound.hats"
 
 fun native_shape_plan_parse_t(
     b: !Buf,
@@ -209,9 +203,9 @@ fun cached(
 ): Nat = let
     val+ SfntFace(b, info, _) = face
 in
-    case+ native_shape_cache_parse_t(b, info, 3) of
-    | ~NativeCacheRejected(e) => 1
-    | ~NativeCacheAccepted(cache) => let
+    case+ sound_cache(b, info, 3) of
+    | ~None_vt() => 1
+    | ~Some_vt(cache) => let
             val errors: Nat = planned(face, cache, data, n, mcm, profile)
             val () = native_shape_cache_dispose(cache)
         in

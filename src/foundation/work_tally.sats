@@ -134,6 +134,12 @@ datatype TableFault =
     | FaultLigatureOffset
     | FaultLigatureRule
 
+(* An OpenType layout table of a face. *)
+datatype FaceTable =
+    | FaceTableGdef
+    | FaceTableGsub
+    | FaceTableGpos
+
 (* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
    (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
    the text the module logged itself before. *)
@@ -162,6 +168,9 @@ datavtype WorkReport =
     | ReportFont of (FontReport)
     (* why the tables of a face refused a run *)
     | ReportTableFault of (TableFault)
+    (* a table of a face its shaping goes without, as if the face had none: which, and the code of the
+       OpenType reason it was refused for *)
+    | ReportFaceTableDropped of (FaceTable, [k:pos | k <= 9] int(k))
     (* how many lookups of a face only delete glyphs and are left out of its shaping *)
     | ReportInertLookups of (Nat)
     (* A document's own: a size one of its tables does not hold (event, reason, key, value). *)

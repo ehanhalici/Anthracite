@@ -18,6 +18,18 @@ implement ot_encoding_of(code) =
     | 2 => Some_vt(OtRanges())
     | _ => None_vt()
 
+implement ot_reason_code(reason) =
+    case+ reason of
+    | OtBounds() => 1
+    | OtFormat() => 2
+    | OtGlyphDomain() => 3
+    | OtOrder() => 4
+    | OtCoverageIndex() => 5
+    | OtPadding() => 6
+    | OtReference() => 7
+    | OtUnsupported() => 8
+    | OtCapacity() => 9
+
 implement ot_error(reason, s) = @{reason = reason, offset = s.offset}
 
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)

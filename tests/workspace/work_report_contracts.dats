@@ -22,6 +22,9 @@ implement main0() = let
     val xs = fault(xs, FaultLigatureTable())
     val xs = fault(xs, FaultLigatureOffset())
     val xs = fault(xs, FaultLigatureRule())
+    val xs = WorkReportsCons(ReportFaceTableDropped(FaceTableGdef(), 1), xs)
+    val xs = WorkReportsCons(ReportFaceTableDropped(FaceTableGsub(), 2), xs)
+    val xs = WorkReportsCons(ReportFaceTableDropped(FaceTableGpos(), 9), xs)
     val xs = WorkReportsCons(ReportInertLookups(0), xs)
     val xs = WorkReportsCons(ReportInertLookups(2), xs)
 in

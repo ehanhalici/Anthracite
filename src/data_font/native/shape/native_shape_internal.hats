@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "foundation/work_tally.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/resources/face_id.sats"

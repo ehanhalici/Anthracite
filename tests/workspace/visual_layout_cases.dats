@@ -655,6 +655,7 @@ fun report_code(report: WorkReport, reason: string, line: int): Nat =
             1000
         end
     | ~ReportTableFault(_) => 1000
+    | ~ReportFaceTableDropped(_, _) => 1000
     | ~ReportInertLookups(_) => 1000
     | ~ReportTableRejected(_, _, _, _) => 1000
     | ~ReportParseNodeLimit() => 1000

@@ -36,7 +36,8 @@ fun font_native_item_covered(
     face: FontGlyphFace
 ):<1> bool
 (* A call that parses the face's cache leaves in inert the lookups the cache leaves out
-   (native_shape_cache_inert), once per cache; any other call leaves it as it was. *)
+   (native_shape_cache_inert), and in dropped the broken tables it was made without, once per cache;
+   any other call leaves both as they were. *)
 fun font_native_slot_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
@@ -50,7 +51,8 @@ fun font_native_slot_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale,
-    inert: &Nat >> Nat
+    inert: &Nat >> Nat,
+    dropped: &DroppedTables(0) >> DroppedTablesAny
 ):<1> FontNativeRead
 fun font_native_primary_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
@@ -65,7 +67,8 @@ fun font_native_primary_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale,
-    inert: &Nat >> Nat
+    inert: &Nat >> Nat,
+    dropped: &DroppedTables(0) >> DroppedTablesAny
 ):<1> FontNativeRead
 fun font_native_fallback_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
@@ -80,5 +83,6 @@ fun font_native_fallback_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale,
-    inert: &Nat >> Nat
+    inert: &Nat >> Nat,
+    dropped: &DroppedTables(0) >> DroppedTablesAny
 ):<1> FontNativeRead

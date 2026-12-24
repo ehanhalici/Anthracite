@@ -48,14 +48,17 @@ fn header{n,o,l,g:nat | o + l <= n; 0 < g; g <= 65535}(
     | ~GdefHeaderRejectedOf(e) => GlyphMetadataBoundRejected(e)
     | ~GdefHeaderAcceptedOf(h) => classes(b, h, font, glyphs)
 
+implement glyph_metadata_unclassified(b, font, glyphs) =
+    glyph_metadata_build(
+        b,
+        glyph_metadata_empty_classes(bufn_capacity(b)),
+        GdefNoMarks(bufn_capacity(b)),
+        font,
+        glyphs
+    )
+
 implement glyph_metadata_parse_of(b, gdef, font, glyphs) =
     case+ gdef.kind of
     | ChildInvalid() => GlyphMetadataBoundRejected(ot_error(OtBounds(), gdef.span))
     | ChildPresent() => header(b, gdef.span, font, glyphs)
-    | ChildMissing() => GlyphMetadataBoundAccepted(glyph_metadata_build(
-            b,
-            glyph_metadata_empty_classes(bufn_capacity(b)),
-            GdefNoMarks(bufn_capacity(b)),
-            font,
-            glyphs
-        ))
+    | ChildMissing() => GlyphMetadataBoundAccepted(glyph_metadata_unclassified(b, font, glyphs))

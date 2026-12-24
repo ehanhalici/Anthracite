@@ -4,12 +4,8 @@
 
 implement native_shape_sub_plan(b, t, info) =
     case+ t of
-    | NativeSubMissing() => (
-            case+ info.request.profile of
-            | ShapeCommonHorizontal() => NativeSubPlanAccepted(NativeSubNoPlan())
-            | ShapeArabicHorizontal() =>
-                NativeSubPlanRejected(ot_error(OtUnsupported(), @{offset = 0, length = 0}))
-        )
+    (* Arabic text too: its letters are drawn unjoined *)
+    | NativeSubMissing() => NativeSubPlanAccepted(NativeSubNoPlan())
     | NativeSubTables(table, g, slot) =>
         case+ ot_shape_schedule_parse_of(
             b,

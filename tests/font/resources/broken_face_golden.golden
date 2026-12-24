@@ -7,23 +7,20 @@ table GDEF outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=144 quads=13 recovered=true
 table GDEF overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=15 script=1281455214
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GDEF detail=2 fallback=face_without_table
+  written=true loaded=true width=144 quads=13 recovered=true
 table GPOS outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=144 quads=13 recovered=true
 table GPOS overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=15 script=1281455214
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=144 quads=13 recovered=true
 table GSUB outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=144 quads=13 recovered=true
 table GSUB overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=15 script=1281455214
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=144 quads=13 recovered=true
 table OS/2 outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=144 quads=13 recovered=true
@@ -108,23 +105,22 @@ table GDEF outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=164 quads=37 recovered=true
 table GDEF overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=7 fallback=face_without_table
+event=face_table status=rejected table=GSUB detail=7 fallback=face_without_table
+event=face_table status=rejected table=GDEF detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 table GPOS outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=164 quads=37 recovered=true
 table GPOS overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 table GSUB outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=164 quads=37 recovered=true
 table GSUB overwritten
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 table OS/2 outside
 event=sfnt_parse status=rejected reason=directory_invalid
   written=true loaded=false width=164 quads=37 recovered=true
@@ -198,273 +194,206 @@ table prep overwritten
 section lookups_in_file
 sound width=164 quads=37
 lookup GSUB 0 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 1 type=3
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 2 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 3 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 4 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 5 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 6 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 7 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 8 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 9 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 10 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 11 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 12 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 13 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 14 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 15 type=2
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 16 type=2
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 17 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 18 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 19 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 20 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 21 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 22 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 23 type=2
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 24 type=2
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 25 type=2
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 26 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 27 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 28 type=2
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 29 type=6
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 30 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 31 type=6
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 32 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 33 type=6
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 34 type=1
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 35 type=6
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 36 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 37 type=5
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 38 type=5
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 39 type=4
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 40 type=4
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 41 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GSUB 42 type=1
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GSUB detail=1 fallback=face_without_table
+  written=true loaded=true width=205 quads=36 recovered=true
 lookup GPOS 0 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 1 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 2 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 3 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 4 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 5 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 6 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 7 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 8 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 9 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 10 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 11 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 12 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 13 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 14 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 15 type=4
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 16 type=5
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 17 type=5
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 18 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 19 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 20 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 21 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 22 type=6
-event=native_span_shaping reason_code=2 detail=2 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=2 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 lookup GPOS 23 type=6
-event=native_span_shaping reason_code=2 detail=1 source_start=0 source_end=74 script=1098015074
-event=native_text_dispatch reason=layout detail=4
-  written=true loaded=true width=0 quads=0 recovered=true
+event=face_table status=rejected table=GPOS detail=1 fallback=face_without_table
+  written=true loaded=true width=164 quads=37 recovered=true
 section lookups_after_parse
 sound width=164 quads=37
 lookup GSUB 0 type=1
@@ -635,7 +564,6 @@ event=native_span_shaping reason_code=6 detail=0 source_start=0 source_end=74 sc
 event=native_text_dispatch reason=layout detail=4
   loaded=true warm=3 width=0 quads=0 recovered=true
 section mixed_line
-event=native_span_shaping reason_code=2 detail=2 source_start=4 source_end=12 script=1098015074
-event=native_text_dispatch reason=layout detail=4
+event=face_table status=rejected table=GSUB detail=2 fallback=face_without_table
 sound width=67 quads=7
-  written=true loaded=true width=0 quads=0
+  written=true loaded=true width=76 quads=7

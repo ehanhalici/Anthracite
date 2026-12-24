@@ -1,23 +1,12 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/resources/face_id.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "foundation/work_tally.sats"
-
-fn ot_reason_code(reason: OtErrorReason):<> [k:pos | k <= 9] int(k) =
-    case+ reason of
-    | OtBounds() => 1
-    | OtFormat() => 2
-    | OtGlyphDomain() => 3
-    | OtOrder() => 4
-    | OtCoverageIndex() => 5
-    | OtPadding() => 6
-    | OtReference() => 7
-    | OtUnsupported() => 8
-    | OtCapacity() => 9
 
 implement font_run_ready(status) =
     case+ status of

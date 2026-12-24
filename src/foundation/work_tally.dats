@@ -139,6 +139,7 @@ fn report_free(x: WorkReport):<> void =
     | ~ReportSpanCoverageNone() => ()
     | ~ReportFont(what) => work_font_report_free(what)
     | ~ReportTableFault(fault) => ()
+    | ~ReportFaceTableDropped(_, _) => ()
     | ~ReportInertLookups(count) => ()
     | ~ReportTableRejected(event, reason, key, value) => ()
     | ~ReportParseNodeLimit() => ()

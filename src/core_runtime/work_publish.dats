@@ -122,6 +122,12 @@ fn table_fault_print(fault: TableFault):<1> void =
     | FaultLigatureRule() =>
         println!("event=ligature_match status=rejected reason=rule_outside_set")
 
+fn face_table_name(table: FaceTable):<> string =
+    case+ table of
+    | FaceTableGdef() => "GDEF"
+    | FaceTableGsub() => "GSUB"
+    | FaceTableGpos() => "GPOS"
+
 fun inert_print{n:nat} .<n>. (count: int(n)):<1> void =
     if count = 0 then
         ()
@@ -176,6 +182,13 @@ fn report_print(x: WorkReport):<1> void =
     | ~ReportSpanCoverageNone() => println!("event=native_span_coverage first_scalar=none")
     | ~ReportFont(what) => font_report_print(what)
     | ~ReportTableFault(fault) => table_fault_print(fault)
+    | ~ReportFaceTableDropped(table, detail) => println!(
+            "event=face_table status=rejected table=",
+            face_table_name(table),
+            " detail=",
+            detail,
+            " fallback=face_without_table"
+        )
     | ~ReportInertLookups(count) => inert_print(count)
     | ~ReportTableRejected(event, reason, key, value) =>
         println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
