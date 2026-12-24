@@ -1,5 +1,5 @@
 (* The pixels of the frame that is drawn, for a test to look at. Implemented for each drawing:
-   frame_pixels_gl.dats, frame_pixels_cpu.dats. *)
+   frame_pixels_gl.dats, frame_pixels_cpu.dats, frame_pixels_dx.dats. *)
 staload "mem.sats"
 staload "gfx/gfx.sats"
 

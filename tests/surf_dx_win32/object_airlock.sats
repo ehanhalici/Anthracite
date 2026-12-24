@@ -20,13 +20,13 @@ fun device_address(
     bytes: size_t(sizeof(ptr))
 ): ptr = "mac#memcpy"
 
-typedef MemoryCounters = $extype_struct "PROCESS_MEMORY_COUNTERS" of {
+typedef CommittedBytes = $extype_struct "PROCESS_MEMORY_COUNTERS" of {
     PagefileUsage = ullint
 }
 
 fun memory_counters(
     process: ptr,
-    to: &MemoryCounters? >> MemoryCounters,
+    to: &CommittedBytes? >> CommittedBytes,
     bytes: uint
 ): int = "mac#K32GetProcessMemoryInfo"
 

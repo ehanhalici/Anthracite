@@ -1,6 +1,8 @@
 # How a test looks at the pixels of a frame (tests/support/frame_pixels.sats), for the drawing chosen.
 if("gfx_cpu" IN_LIST ANTHRACITE_BACKEND_DIRS)
   set(ANTHRACITE_FRAME_PIXELS frame_pixels_cpu)
+elseif("gfx_dx" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(ANTHRACITE_FRAME_PIXELS frame_pixels_dx)
 else()
   set(ANTHRACITE_FRAME_PIXELS frame_pixels_gl)
 endif()

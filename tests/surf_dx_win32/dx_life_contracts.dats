@@ -122,8 +122,8 @@ in
 end
 
 fn told(p: !Plat, what: string): void = let
-    var memory: MemoryCounters
-    val bytes = g0uint2uint_size_uint(sizeof<MemoryCounters>)
+    var memory: CommittedBytes
+    val bytes = g0uint2uint_size_uint(sizeof<CommittedBytes>)
     val _ = memory_counters(GetCurrentProcess(), memory, bytes)
     val kib = memory.PagefileUsage / 1024ull
     val n = references((addresses(p)).device)

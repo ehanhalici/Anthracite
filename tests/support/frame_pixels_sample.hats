@@ -1,4 +1,4 @@
-(* What frame_pixels_gl.dats and frame_pixels_cpu.dats share. *)
+(* What frame_pixels_gl.dats, frame_pixels_cpu.dats and frame_pixels_dx.dats share. *)
 fun frame_box_failed(): void = let
     val () = prerrln!("frame_pixels: a box beside the frame, or more pixels than there is room for")
 in
