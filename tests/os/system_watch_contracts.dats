@@ -129,6 +129,23 @@ in
     r
 end
 
+(* The root lies below a directory this user may not list (shut, made by the script): what happens in the tree is
+   told all the same. *)
+fun s_tree_below_a_shut_directory_is_watched(shut: string): bool = let
+    var w: Watcher = change_watch_open()
+    val () = watched(w, shut, "tree")
+    val r =
+        change_watch_complete(w)
+            andalso is_done(made_dir(shut, "tree/sub"))
+            andalso tells_once(w, shut, "tree/sub")
+            andalso is_done(saved(shut, "tree/sub/a", "x"))
+            andalso tells_once(w, shut, "tree/sub/a")
+            andalso change_watch_complete(w)
+    val () = change_watch_close(w)
+in
+    r
+end
+
 implement main0() = let
     val before = mem_live()
     var errors: Nat = 0
@@ -147,6 +164,13 @@ implement main0() = let
         errors
     )
     val () = buf_free(links)
+    val shut = need_path_in(argument_at(1), "shut")
+    val () = sentence(
+        "tree_below_a_shut_directory_is_watched",
+        s_tree_below_a_shut_directory_is_watched(buf_cstr(shut)),
+        errors
+    )
+    val () = buf_free(shut)
     val () = sentence("no_buffer_stays", before = mem_live(), errors)
 in
     println!("event=system_watch_contracts errors=", errors)

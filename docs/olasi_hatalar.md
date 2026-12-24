@@ -12,7 +12,7 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 - **Ne zaman:** 2026-12-23, `8a00db65`, tam doğrulamanın testleri derlemenin hemen ardından koşarken; 53 sn sürdü (olağanı 20 sn).
 - **Bilinen:** çıktısı saklanmadı. Ardından tek başına, yük altında ve disk yoğunken 21 tam koşu geçti; araya girilen bölümler
   144'er kez geçti; küçük boru tamponu da düşürmedi. Süre, testteki 30 sn'lik "kopya başlamadı" beklemesine uyuyor (çıkarım).
-- **Durum:** yeniden üretilemedi. `verify.sh` artık düşen testin çıktısını `ctest.log`'a yazıyor; yeniden düşerse oradan bakılır.
+- **Durum:** yeniden üretilemedi (2026-12-25'te disk yükü altında 11 koşu daha geçti). `verify.sh` artık düşen testin çıktısını `ctest.log`'a yazıyor; yeniden düşerse oradan bakılır.
 
 ## BUG-071: Yarıda kalan kayıttan sonraki kayıt, `.anthracite.tmp`'deki metni siliyor
 
@@ -30,30 +30,6 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 - `renameat2` yoksa karşılaştırma (yeni notta: adın boş olduğu sorusu) ile adlandırma arasında yazılan kaybolur.
 - **Kanıt:** `memory_replace_contracts` (`no_swap`, `no_free_name`, ikişer sıra).
-
-## BUG-075: Açık klasörde olmayan ad "açılamadı" diye söyleniyor
-
-- `open_dir_in`, yüzün dediği `DirIsAbsent` yerine `DirNotOpened` döner (`src/os_posix/files_dir.dats`).
-- **Kanıt:** `system_files_contracts` (`open_directory_tells_of_no_entry`).
-
-## BUG-076: Ağaçtan çıkan ya da nokta adı alan klasör izlenmeye devam ediyor
-
-- Değişiklikleri eski yoluyla söylenir (`src/os_linux/watch_linux.dats`).
-- **Kanıt:** `system_watch_contracts` (`directory_moved_out_is_watched_no_more`, `directory_turned_dot_is_left_out`).
-
-## BUG-077: Açılıp hemen silinen ya da adı değişen klasör izleyiciyi kalıcı "eksik" yapıyor
-
-- İki yoklama arasında `mkdir d; rmdir d` ya da `mkdir d; mv d e` yeter; ardından her değişiklikte bütün ağaç yeniden taranır.
-- **Kanıt:** `system_watch_contracts` (`passing_directory_leaves_the_watcher_whole`, `directory_named_twice_leaves_the_watcher_whole`).
-
-## BUG-079: İzlenen kökün ya da üst klasörünün adı değişince izleyici "tamım" diyor
-
-- Yolun artık başka bir klasörü (ya da hiçbir şeyi) gösterdiği anlaşılmaz (`IN_MOVE_SELF` dinlenmiyor).
-- **Kanıt:** `system_watch_contracts` (`renamed_tree_is_not_complete`, `tree_whose_directory_is_renamed_is_not_complete`).
-
-## BUG-080: İzleyici 20000 klasör açılışından sonra kalıcı eksik
-
-- Silinen klasörün tablodaki gözü geri kullanılmıyor (`WATCH_LIMIT`). Ölçüldü, sözleşmede cümlesi yok.
 
 ## BUG-081: Wayland'da büyütülen pencere geri küçültülünce büyük kalabilir
 

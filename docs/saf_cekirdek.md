@@ -1630,7 +1630,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Görsel dokusu** dosya damgasıyla tutulur, en çok 48'dir; o karede görülen doku atılmaz. `MediaIndex(n)` düğüm tablosunun
     boyuyla indekslidir, tablo değişince bırakılır.
   - **Arama** çekirdeği günlük yazmaz: fazla büyük kaynak sonuçta durum olarak taşınır, kabuk basar.
-  - **İzleyici** `errno` okumaz: reddedilen izlemenin nedeni aynı klasörün açılıp açılmadığından çıkarılır (`WatchKernelFull`).
+  - **İzleyicinin tablosundaki her yol**, yazıldığı anda o klasörü gösteriyordu. Bir klasör gelince ya da gidince o yolun altı çekirdeğe
+    yeniden sorulur (`inotify_add_watch` aynı klasöre aynı numarayı verir); çerez eşlemesi ve zamanlayıcı yoktur. Yok olmuş klasör
+    (`ENOENT`, `ENOTDIR`) izleyiciyi eksik yapmaz, izlenemeyen yapar; onun nedeni klasörün açılıp açılmadığından çıkarılır
+    (`WatchKernelFull`). Kökün yolundaki her ad yalnız kendi adının değişmesi için izlenir, biri değişirse izleyici tam olmadığını
+    söyler. Listelenemeyen bir üst klasörün (ör. izni 711) adı izlenemez: bu günlüğe yazılır, ağacın kendisi izlenmeyi sürdürür.
   - **Silme** yolla değil açık klasörle çalışır (`open_dir_in`, `unlink_in`, `remove_dir_in`): her ad, açılmış klasörün
     içindeki addır ve sembolik bağ açılmaz. Kök ya da alt klasör son anda bağa çevrilse de bağın gösterdiği yere dokunulmaz.
   - **Sekme kapanınca** bölmesi ve geçmişi onunla gider (`tab_forget`); klavye, fare ve ağaçtan silme aynı kuralı kullanır.

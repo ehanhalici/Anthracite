@@ -44,18 +44,22 @@ def main():
         return 2
     exe = os.path.abspath(sys.argv[1])
     root = Path(tempfile.mkdtemp(prefix="anthracite-os-contract-"))
-    closed = root / "closed"
+    closed, shut = root / "closed", root / "shut"
     try:
         if not keeps_attributes(root):
             print(f"SKIP: {root} keeps no user attributes")
             return 77
         links_made(root)
+        (shut / "tree").mkdir(parents=True)
+        shut.chmod(0o311)   # may be entered, not listed
         if os.geteuid() != 0:  # nothing is closed to root
             closed.mkdir(mode=0)
         res = subprocess.run([exe, root], capture_output=True, text=True, timeout=120)
     finally:
         if closed.is_dir():
             closed.chmod(0o700)
+        if shut.is_dir():
+            shut.chmod(0o700)
         shutil.rmtree(root)
     print(res.stdout, end="")
     print(res.stderr, end="", file=sys.stderr)

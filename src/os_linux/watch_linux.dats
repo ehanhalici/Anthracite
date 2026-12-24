@@ -889,26 +889,51 @@ in
     added
 end
 
+(* The kernel refused to watch a name of the path of the root. A directory this user may not list cannot be watched,
+   and its name is not this user's to change as a rule: that it changed would not be told, which is logged, and
+   everything below the root still is. Without a free watch there is none for the tree either. *)
+fun name_refused(w: !Watcher >> _, dir: !Buf): WatchNext = let
+    var handle: ptr?
+in
+    case+ open_dir(buf_cstr(dir), handle) of
+    | ~DirIsOpen() => let
+            val () = dir_close(handle)
+            val () = watch_kernel_full(w)
+        in
+            WatchStop()
+        end
+    | ~DirIsAbsent() => WatchPast()
+    | ~DirNotOpened(e) => let
+            val () = println!(
+                "event=watch status=name_unwatched reason=",
+                ingress_error_name(e),
+                " path=",
+                buf_cstr(dir)
+            )
+        in
+            WatchPast()
+        end
+end
+
 (* The name dir itself, which may be that of a link. *)
 fun watch_link(w: !Watcher >> _, fd: Fd, dir: !Buf): WatchNext =
     case+ ask_name(w, fd, dir, AskLink()) of
     | WatchTaken() => WatchOn()
     | WatchNotThere() => WatchOn()
-    | WatchNotTaken() => watch_refused(w, dir)
+    | WatchNotTaken() => name_refused(w, dir)
     | WatchNoRoom() => let
             val () = watch_full(w)
         in
             WatchStop()
         end
 
-(* A directory above the root, and the link to it when the path has one there. One that cannot be watched may get
-   another name without a word: the watcher then does not tell of everything. *)
+(* A directory above the root, and the link to it when the path has one there. *)
 fun watch_name(w: !Watcher >> _, fd: Fd, dir: !Buf): WatchNext =
     case+ ask_name(w, fd, dir, AskName()) of
     | WatchTaken() => watch_link(w, fd, dir)
     (* the root is not there either, which its own watch tells *)
     | WatchNotThere() => WatchPast()
-    | WatchNotTaken() => watch_refused(w, dir)
+    | WatchNotTaken() => name_refused(w, dir)
     | WatchNoRoom() => let
             val () = watch_full(w)
         in
