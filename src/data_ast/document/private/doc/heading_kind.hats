@@ -215,6 +215,18 @@ implement doc_raw_lines(d, read) =
         @(l0, l1)
     end
 
+implement doc_raw_shown(d, read) = let
+    val @(first, last) = doc_raw_lines(d, read)
+in
+    if first < 0 then
+        @{first = first, last = last, edited = ~1}
+    else let
+        prval () = doc_bounds(d)
+    in
+        @{first = first, last = last, edited = doc_line_of(d, doc_anchor(d))}
+    end
+end
+
 implement doc_line_is_preview(d, read, line) = let
     val @(l0, l1) = doc_raw_lines(d, read)
 in

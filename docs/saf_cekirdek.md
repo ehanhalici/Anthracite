@@ -1705,6 +1705,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `performance_here` eklendi, yine yalnız `#else`'siz bayrak bloğunda. `pure_effect_calls` tablosu boştur.
   - **Kırık skaler pencere** sıfıra kırpılmaz, reddedilir (`AnalysisOffsets`, `reason=plan_paragraph`). Atlas yüklemesi
     `GL_UNPACK_ROW_LENGTH`'i kendisi kurup geri alır (`rend_tex_sub_bufn`).
+  - **Bozuk GDEF, GSUB ya da GPOS** yalnız o tabloyu düşürür (kullanıcı kararı, 2026-12-24, BUG-067): yüz o tablosu yokmuş
+    gibi şekillenir, nedeni önbellek kurulurken bir kez basılır (`event=face_table`). Eskiden yüzün bütün önbelleği reddedilir,
+    satırdaki sağlam yüzün metni de çizilmezdi. GSUB'suz Arapça da artık çizilir, harfleri birleşmez. Önbellek kurulduktan sonra
+    değişen görüntü eskisi gibi reddedilir. Düşen tablolar `NativeCacheAccepted` içinde doğrusal bir listeyle taşınır.
+  - **İmleç satırının yüksekliği** yalnız kaynağının satırlarıdır (BUG-068): o satırda çizilmeyen görsel, gömü ve matematik yer
+    tutmaz. Seçimde bu yalnız seçimin başladığı satırdır; öbürleri yüksekliğini korur, yoksa sürüklenen seçim satırları
+    işaretçinin altından kaydırırdı. Yerleşim önbelleğinin anahtarı bu satırı da taşır (`RawLines.edited`).
+  - **Yukarı ve aşağı** sabit bir satır boyu değil, komşu görsel satır kadar gider (`visual_row_beside`, BUG-069): eskiden satırdan
+    yüksek bir satırda aşağı tuşu aynı satıra düşüyordu. Bir görselin ya da gömünün üstüne sürüklenen seçim çapasını korur.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

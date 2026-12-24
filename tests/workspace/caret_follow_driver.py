@@ -7,6 +7,7 @@ Writes the fixtures and runs the contract binary (tests/workspace/caret_follow_c
             wrap into several rows, an H2 heading with its top pad, a tall image, a heading
             section the contract folds;
   short.md  shorter than the pane (nothing may scroll);
+  embeds.md an embed, an image or display math on nearly every line, hedef.md what they show;
   large.md  far above the deferred-wrap size: rows away from the view stay placeholders until
             background frames shape them.
 Passes the line numbers of the paragraph, heading, image and fold lines. Exit 77 (skip)
@@ -60,6 +61,16 @@ def short():
     return "# Kısa not\n\nİki satır.\nÜç satır.\n"
 
 
+# Every line but the first and the last two holds something drawn taller than a row: list items
+# that are embeds (also nested, and beside other text), an embed and an image of their own line,
+# display math on one line and on three.
+EMBEDS = ["# Sabah", "- [ ] ![[hedef#^tr|hedef]]", "- [ ] ![[hedef#^tr|hedef]]", "- [ ]  ![[hedef#^tr]] (iman)",
+          "\t- [ ] ![[hedef#^tr|iç]]", "![[hedef]]", "![resim](resim.png)", "$$\\frac{a}{b}$$",
+          "$$", "\\frac{a}{b}", "$$", "## Akşam", "- [ ] ![[hedef#^tr|hedef]]", "Sonraki satır.",
+          "Son satır."]
+TARGET = "# Hedef\n\n" + "\n".join(f"Hedefin {i}. satırı." for i in range(6)) + "\n^tr\n\nSon.\n"
+
+
 def large():
     parts = []
     for i in range(1200):
@@ -89,6 +100,8 @@ def main():
         (base / "small.md").write_text(text, encoding="utf-8")
         (base / "short.md").write_text(short(), encoding="utf-8")
         (base / "large.md").write_text(large(), encoding="utf-8")
+        (base / "embeds.md").write_text("\n".join(EMBEDS), encoding="utf-8")
+        (base / "hedef.md").write_text(TARGET, encoding="utf-8")
         (base / "resim.png").write_bytes(png(60, 160))
         config = base / "config"
         config.mkdir()

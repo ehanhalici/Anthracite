@@ -5,7 +5,7 @@ fn node_covering_impl{nD1,tD1:nat}(
     scroll: DocYD
 ):<1> Option_vt(NodeIx(nD1)) = let
     val sn = doc_node_count(d)
-    val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
+    val best = node_covering_m(d, doc_layout_edited_line(d), y, oy, scroll, 0, sn, ~1)
 in
     if best >= 0 then Some_vt(best) else None_vt()
 end
@@ -57,9 +57,12 @@ fn click_doc{nD1,tD1:nat}(
             ~1
     ): NodeRefOf(nD1)
 in
-    if framed >= 0 then
-        doc_set_caret_move(d, doc_node_start_at(d, framed))
-    else if visual_layout_refresh(f, r, d) then let
+    if framed >= 0 then let
+        val start = doc_node_start_at(d, framed)
+    in
+        (* a selection dragged onto it goes on *)
+        if is_on(keep) then doc_set_caret_extend(d, start) else doc_set_caret_move(d, start)
+    end else if visual_layout_refresh(f, r, d) then let
         val target = visual_click_source(f, d, x, y, colx, oy, scroll, scratch)
     in
         if is_on(keep) then

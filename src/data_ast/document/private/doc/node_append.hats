@@ -275,18 +275,27 @@ implement doc_ver(d) = d_ver(d)
 implement doc_layout_version(d) = d_ver(d)
 
 implement doc_layout_cache_match(d, version, key, read) = let
-    val @(r0, r1) = doc_raw_lines(d, read)
+    val raw = doc_raw_shown(d, read)
 in
     case+ d of
     | @DOC(s) => let
             val hit =
                 layout_cache_matches(s.lay, version, key, read)
-                    andalso layout_raw_matches(s.lay, r0, r1)
+                    andalso layout_raw_matches(s.lay, raw)
         in
             fold@(d);
             hit
         end
 end
+
+implement doc_layout_edited_line(d) =
+    case+ d of
+    | @DOC(s) => let
+            val line = layout_edited_line(s.lay)
+        in
+            fold@(d);
+            line
+        end
 
 implement doc_layout_cache_extent(d) =
     case+ d of
@@ -313,13 +322,13 @@ fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: DocCounter, visual
         end
 
 implement doc_layout_cache_keep(d, version, key, height, read, wrap) = let
-    val @(r0, r1) = doc_raw_lines(d, read)
+    val raw = doc_raw_shown(d, read)
     val visual = doc_visual_active(d)
     val () =
         case+ d of
         | @DOC(s) => let
                 val () = layout_cache_keep(s.lay, version, key, height, read, wrap)
-                val () = layout_raw_store(s.lay, r0, r1)
+                val () = layout_raw_store(s.lay, raw)
             in
                 fold@(d)
             end

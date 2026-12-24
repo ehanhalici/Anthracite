@@ -1,6 +1,6 @@
 staload "core_runtime/work_publish.sats"
 (* Usage: caret_follow_contracts DIR WRAP_LINE HEADING_LINE IMAGE_LINE FOLD_LINE
-   (caret_follow_driver.py writes DIR/small.md, short.md, large.md and resim.png.)
+   (caret_follow_driver.py writes DIR/small.md, short.md, large.md, embeds.md, hedef.md and resim.png.)
    Keyboard caret motions and text edits, run the way a key runs them (tabs_source_edit,
    tabs_visual_vertical, then tabs_page / tabs_cmd / tabs_ins) and drawn the way a frame of the
    program draws the pane (draw_focus, the shell answering what it asked), must leave the
@@ -21,6 +21,10 @@ staload "core_runtime/work_publish.sats"
    - a large note whose far rows are placeholders: Ctrl+End, page down x5, 40 x down and typing
      at a caret scrolled away show the caret, and it stays spot it was shown while the
      background frames shape the rest (no second jump);
+   - a note whose lines hold embeds, images and display math: down from the first line reaches the
+     last one a row at a time, up comes back, and both do so selecting; the caret's line is as
+     high as its source, not as what it showed, and shows it again when the caret leaves; a press
+     below that line finds the line drawn there; a selection dragged over an embed goes on;
    - a key whose caret stays inside the view costs the frame nothing more: equal layout, wrap
      and shaping counters with and without the follow.
    The caret row comes from visual_caret_row and is checked against the caret painting's own
@@ -884,12 +888,26 @@ in
     test_miss(ok)
 end
 
+(* The caret back on the start of the line it was on, the view where it was. A middle placement taken
+   again may choose another line: the note's height depends on which line shows its source. The first
+   frame gives the lines the heights they had, the second one the scroll. *)
+fun back_to(f: !Font, r: !Rend, ts: Tabs, e: &Env, start: Probe): Tabs = let
+    val offset = line_offset(ts, start.line, COLUMN_START)
+    val settled = view_on_row(f, r, ts, e, offset, start.scroll)
+in
+    drain(f, r, view_on_row(f, r, settled, e, offset, start.scroll), e, DRAIN_FRAMES)
+end
+
+fun same_start(name: string, a: Probe, b: Probe): Nat =
+    expect(name, ieq(a.line, b.line) andalso ieq(a.y, b.y) andalso ieq(a.scroll, b.scroll))
+
 (* The same key twice from the same place: once with the follow dropped, once followed. *)
 fun cost_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, name: string, cmd: Cmd): Nat = let
     var plain: Work
     var followed: Work
     val () = ts := drain(f, r, place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START), e, DRAIN_FRAMES)
-    val top = (probe(f, ts, e)).scroll
+    val start = probe(f, ts, e)
+    val top = start.scroll
     val () =
         ts := work_frame(
             f,
@@ -898,10 +916,11 @@ fun cost_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, name: string, cmd: Cm
             e,
             plain
         )
-    val () = ts := drain(f, r, place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START), e, DRAIN_FRAMES)
+    val () = ts := back_to(f, r, ts, e, start)
+    val again = probe(f, ts, e)
     val () = ts := work_frame(f, r, key(f, r, ts, cmd, e), e, followed)
 in
-    same_work(name, plain, followed)
+    same_start("cost_start", start, again) + same_work(name, plain, followed)
 end
 
 (* The caret row of a middle placement on the pane's bottom edge, drained. *)
@@ -956,7 +975,8 @@ fun cost_scroll(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     var scrolled: Work
     var followed: Work
     val () = ts := on_bottom_row(f, r, ts, e)
-    val top = (probe(f, ts, e)).scroll
+    val start = probe(f, ts, e)
+    val top = start.scroll
     val () =
         ts := work_frame(
             f,
@@ -974,13 +994,16 @@ fun cost_scroll(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
             e,
             scrolled
         )
-    val () = ts := on_bottom_row(f, r, ts, e)
+    val () = ts := back_to(f, r, ts, e, start)
     val before = probe(f, ts, e)
     val () = ts := work_frame(f, r, key(f, r, ts, CMD_CARET_DOWN, e), e, followed)
     val moved = least(f, ts, e, "cost_bottom_down", 0, before)
     val went = expect("cost_bottom_down_scrolled", igt((probe(f, ts, e)).scroll, before.scroll))
 in
-    within_work("bottom_down", sum_work(plain, scrolled), followed) + moved + went
+    same_start("cost_bottom_start", start, before)
+        + within_work("bottom_down", sum_work(plain, scrolled), followed)
+        + moved
+        + went
 end
 
 fun large_cases(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
@@ -1001,6 +1024,199 @@ fun large_cases(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val scroll_cost = cost_scroll(f, r, ts, e)
 in
     ending + home + pages + page_settled + home2 + downs + scrolled + typed + cost + scroll_cost
+end
+
+(* ---- Lines taller than their row: embeds, images, display math ---- *)
+macdef EMBED_WALK_KEYS = 64
+macdef EMBED_LINE = 2 (* a list item that is an embed, one below and one above it *)
+
+fun last_line{n:nat}(ts: !TabList(n)): int =
+    case+ ts of
+    | TNil() => 0
+    | TCons(d, _, _, _, _) => (doc_nlines(d) - 1)
+
+fun anchor_line{n:nat}(ts: !TabList(n)): int =
+    case+ ts of
+    | TNil() => ~1
+    | TCons(d, _, _, _, _) => doc_line_of(d, doc_anchor(d))
+
+(* One key at a time until the caret is on line goal; every key moves its row on (down: below, up:
+   above the row it was on; the heights above it may be measured only now). *)
+fun walked{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    r: !Rend,
+    ts: &Tabs >> _,
+    e: &Env,
+    name: string,
+    cmd: Cmd,
+    down: bool,
+    goal: int
+): Nat = let
+    val before = probe(f, ts, e)
+in
+    if ieq(before.line, goal) then
+        0
+    else if left = 0 then
+        expect(name, false)
+    else let
+        val () = ts := frame(f, r, key(f, r, ts, cmd, e), e)
+        val after = probe(f, ts, e)
+        val onward =
+            if ieq(after.line, before.line) then (
+                if down then
+                    igt(after.y, before.y)
+                else
+                    ilt(after.y, before.y)
+            ) else if down then
+                igt(after.line, before.line)
+            else
+                ilt(after.line, before.line)
+    in
+        if onward then
+            walked(left - 1, f, r, ts, e, name, cmd, down, goal)
+        else let
+            val () = println!(
+                "event=caret_follow_failure case=",
+                name,
+                " stuck_line=",
+                before.line,
+                " line=",
+                after.line
+            )
+        in
+            1
+        end
+    end
+end
+
+(* Down to the last line and back up, with the caret alone or selecting: a selection keeps its
+   anchor on the line it began. *)
+fun walk_case(
+    f: !Font,
+    r: !Rend,
+    ts: &Tabs >> _,
+    e: &Env,
+    name: string,
+    down: Cmd,
+    up: Cmd,
+    selects: bool
+): Nat = let
+    val last = last_line(ts)
+    val () = ts := frame(f, r, tabs_set_caret(ts, 0, 0), e)
+    val below = walked(EMBED_WALK_KEYS, f, r, ts, e, name, down, true, last)
+    val kept_start = not(selects) orelse ieq(anchor_line(ts), 0)
+    val end_offset = line_offset(ts, last, COLUMN_START)
+    val () = ts := frame(f, r, tabs_set_caret(ts, 0, test_nat(end_offset)), e)
+    val above = walked(EMBED_WALK_KEYS, f, r, ts, e, name, up, false, 0)
+    val kept_end = not(selects) orelse ieq(anchor_line(ts), last)
+in
+    below + above + expect("embed_anchor", kept_start andalso kept_end)
+end
+
+fun caret_on(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, line: int): Probe = let
+    val offset = line_offset(ts, line, COLUMN_START)
+    val () = ts := frame(f, r, tabs_set_caret(ts, 0, test_nat(offset)), e)
+in
+    probe(f, ts, e)
+end
+
+(* The line of the caret is its source rows high; without the caret it is as high as before. *)
+fun source_height{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    r: !Rend,
+    ts: &Tabs >> _,
+    e: &Env,
+    line: int,
+    errors: Nat
+): Nat =
+    if left = 0 then
+        errors
+    else let
+        val _ = caret_on(f, r, ts, e, 0)
+        val shown = line_step_of(ts, line)
+        val p = caret_on(f, r, ts, e, line)
+        val source = line_step_of(ts, line)
+        val _ = caret_on(f, r, ts, e, 0)
+        val again = line_step_of(ts, line)
+        val ok = igt(shown, p.height) andalso ieq(source, p.height) andalso ieq(again, shown)
+        val () =
+            if ok then
+                ()
+            else
+                println!(
+                    "event=caret_follow_failure case=embed_source_height line=",
+                    line,
+                    " shown=",
+                    shown,
+                    " source=",
+                    source,
+                    " row=",
+                    p.height,
+                    " again=",
+                    again
+                )
+    in
+        source_height(left - 1, f, r, ts, e, line + 1, errors + test_miss(ok))
+    end
+
+(* A press (or a drag, keep) at document y. *)
+fun press_at(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, y: int, keep: Toggle): Probe = let
+    val before = probe(f, ts, e)
+    var hiti: int = ~1
+    val at = test_below(PANE_Y + (y - before.scroll), FRAME_HEIGHT)
+    val () =
+        ts := tabs_click_oy(
+            f,
+            r,
+            ts,
+            0,
+            120,
+            at,
+            PANE_X,
+            PANE_Y,
+            e.width,
+            e.lh,
+            e.scratch,
+            keep,
+            hiti
+        )
+    val () = ts := frame(f, r, ts, e)
+in
+    probe(f, ts, e)
+end
+
+(* What is pressed is what is drawn: just below the caret's line is the next one, not the embed the
+   caret's line held. *)
+fun press_below(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
+    val p = caret_on(f, r, ts, e, EMBED_LINE)
+    val after = press_at(f, r, ts, e, (p.y + p.height) + 8, Off)
+in
+    expect("embed_press_below", ieq(after.line, EMBED_LINE + 1))
+end
+
+(* A selection dragged from the first line onto an embed and past it keeps its anchor, and the lines
+   it goes over keep their heights: the same point stays on the same line. *)
+fun drag_over(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
+    val _ = caret_on(f, r, ts, e, 0)
+    val inside = line_y_of(ts, EMBED_LINE) + (line_step_of(ts, EMBED_LINE) / 2)
+    val first = press_at(f, r, ts, e, inside, On)
+    val again = press_at(f, r, ts, e, inside, On)
+in
+    expect("embed_drag_anchor", ieq(anchor_line(ts), 0))
+        + expect("embed_drag_line", ieq(first.line, EMBED_LINE) andalso ieq(again.line, EMBED_LINE))
+end
+
+fun embed_cases(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
+    val () = ts := drain(f, r, frame(f, r, ts, e), e, DRAIN_FRAMES)
+    val moves = walk_case(f, r, ts, e, "embed_walk", CMD_CARET_DOWN, CMD_CARET_UP, false)
+    val selects = walk_case(f, r, ts, e, "embed_select", CMD_SELECT_DOWN, CMD_SELECT_UP, true)
+    val heights = source_height(7, f, r, ts, e, 1, 0)
+    val pressed = press_below(f, r, ts, e)
+    val dragged = drag_over(f, r, ts, e)
+in
+    moves + selects + heights + pressed + dragged
 end
 
 (* ---- Runs ---- *)
@@ -1086,6 +1302,8 @@ fun with_tab(
             small_and_folded(f, r, ts, e, lines)
         else if ieq(c_strcmp(name, "short.md"), 0) then
             short_keys(f, r, ts, e, MOTIONS, 0)
+        else if ieq(c_strcmp(name, "embeds.md"), 0) then
+            embed_cases(f, r, ts, e)
         else
             large_cases(f, r, ts, e)
     val () =
@@ -1112,7 +1330,8 @@ fun checked(f: !Font, r: !Rend): Nat = let
     val narrow = with_tab(f, r, e, dir, "small.md", PANE_NARROW, lines)
     val short = with_tab(f, r, e, dir, "short.md", PANE_WIDE, lines)
     val large = with_tab(f, r, e, dir, "large.md", PANE_WIDE, lines)
-    val errors = wide + narrow + short + large
+    val embeds = with_tab(f, r, e, dir, "embeds.md", PANE_WIDE, lines)
+    val errors = wide + narrow + short + large + embeds
     val () = println!("event=caret_follow_contracts errors=", (errors: int))
     val () = pending_work_publish(cache_free(e.cache))
     val () = buf_free(e.scratch)

@@ -40,6 +40,15 @@ typedef VisualRowSpan = [b:bool][y,h:nat |
 fun visual_row_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow):<1> DocY
 
 fun visual_caret_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> VisualRowSpan
+
+(* A document y on the visual row next to the caret's, below it or above it, however tall its line is:
+   the first row of the next line, the last one of the line before, or the row beside it in its own
+   line. Past the last or the first row it is one no other row is at. *)
+datatype RowBeside =
+    | RowBelow
+    | RowAbove
+
+fun visual_row_beside{nD1,tD1:nat}(d: !DocOf(nD1, tD1), side: RowBeside):<1> DocYD
 fun visual_caret_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),

@@ -132,6 +132,47 @@ in
     result
 end
 
+(* row: a row of the document, the caret's. *)
+fn beside{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    row: VisualRow,
+    side: RowBeside
+):<1> DocYD =
+    case+ side of
+    | RowAbove() =>
+        if row.ordinal > 0 then
+            visual_row_top(d, row) - 1LL
+        else
+            doc_line_top(d, row.line) - 1LL
+    | RowBelow() => let
+            val @{found = _, at = count} = visual_rows_count(rows, row.line)
+        in
+            if row.ordinal + 1 < count then
+                doc_line_top(d, row.line)
+                    + (llint_of_int(row.top) + docpx_rows(row.ordinal + 1, row.height))
+            else
+                doc_line_top(d, row.line) + doc_line_extent(d, row.line)
+        end
+
+implement visual_row_beside(d, side) = let
+    val state = doc_visual_take(d)
+    val result = (
+        case+ state of
+        | None_vt() => 0LL
+        | Some_vt(rows) => let
+                val @{found = _, at = at} = visual_rows_offset(rows, doc_caret(d))
+                val @{found = _, at = i} = visual_rows_find(rows, at)
+                val @(ok, row) = visual_rows_at(rows, i)
+            in
+                if ok then beside(d, rows, row, side) else 0LL
+            end
+    ): DocYD
+    val () = doc_visual_put(d, state)
+in
+    result
+end
+
 implement visual_offset_point(f, d, offset, colx, oy, scroll, scratch) = let
     val state = doc_visual_take(d)
     val result =

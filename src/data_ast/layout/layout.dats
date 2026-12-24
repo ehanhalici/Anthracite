@@ -29,8 +29,7 @@ fn head_unset():<> LayoutHead =
         read = Off,
         height = 0LL,
         wrap = LAYOUT_DEFAULT_WRAP_COLUMNS,
-        raw_first = ~1,
-        raw_last = ~2,
+        raw = @{first = ~1, last = ~2, edited = ~1},
         dirty = @(~1, ~2),
         refused = Off
     }
@@ -180,16 +179,21 @@ in
     head.wrap
 end
 
-implement layout_raw_matches(layout, first, last) = let
+implement layout_raw_matches(layout, raw) = let
     val+ LAYOUT(head, _, _) = layout
 in
-    head.raw_first = first andalso head.raw_last = last
+    head.raw.first = raw.first andalso head.raw.last = raw.last andalso head.raw.edited = raw.edited
 end
 
-implement layout_raw_store(layout, first, last) = let
+implement layout_edited_line(layout) = let
+    val+ LAYOUT(head, _, _) = layout
+in
+    head.raw.edited
+end
+
+implement layout_raw_store(layout, raw) = let
     val+ @LAYOUT(head, _, _) = layout
-    val () = head.raw_first := first
-    val () = head.raw_last := last
+    val () = head.raw := raw
     prval () = fold@(layout)
 in
 end

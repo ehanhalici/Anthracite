@@ -41,6 +41,16 @@ typedef DocLineCount = [l:nat | l <= DOC_LINE_MAX] int(l)
 typedef RawFirst = [l:int | ~1 <= l; l < DOC_LINE_MAX] int(l)
 typedef RawLast = [l:int | ~2 <= l; l < DOC_LINE_MAX] int(l)
 
+(* The lines shown as source and the one of them the selection began on (a caret alone: its line; ~1 for
+   none). What that line shows otherwise, an image, an embed or display math, gives its place to the
+   source. The other lines of a selection keep their heights: a selection dragged over them would
+   move them away from under the pointer. *)
+typedef RawLines = @{
+    first = RawFirst,
+    last = RawLast,
+    edited = RawFirst
+}
+
 (* The columns a line is counted to wrap at before it is shaped. *)
 typedef WrapCols = [w:int | 25 <= w; w <= 120] int(w)
 
@@ -408,6 +418,7 @@ fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool
 fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: Toggle):<!wrt> void
 (* read: the read view, which shows no line as source. *)
 fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), read: Toggle):<1> @(RawFirst, RawLast)
+fun doc_raw_shown{nD1,tD1:nat}(d: !DocOf(nD1, tD1), read: Toggle):<1> RawLines
 fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), read: Toggle, line: DocLine):<1> bool
 fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: DocLine):<1> NodeKind
 

@@ -411,6 +411,9 @@ fn line_calc_step{n,t:nat}{h:nat | h <= PX_SUM_MAX}{r:pos | r <= DOC_PX_ROWS}(
     in
         if doc_line_is_preview(d, read, line) then
             preview_line_step(d, line, nn, lh, rows, st, en, cur)
+        else if line = (doc_raw_shown(d, read)).edited then
+            (* its images, embeds and math are not drawn: nothing but the source has a place *)
+            rows_times_lh(rows, lh)
         else let
             val @(extra, _) = line_scan_extras(d, nn, cur, en, lh, Off, 0, 0)
         in

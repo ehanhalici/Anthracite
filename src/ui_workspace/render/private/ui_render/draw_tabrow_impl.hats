@@ -643,8 +643,24 @@ in
     quotient(height, max(1, doc_visual_line_rows(d, line)))
 end
 
+(* Whether node i is a widget of the line laid out as its source alone: it keeps the height it was
+   measured at, and is not drawn. *)
+fn widget_folded{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    k: NodeKind,
+    edited: RawFirst
+):<1> bool =
+    if edited < 0 then
+        false
+    else if is_kind(k, KEmbed) orelse is_kind(k, KImage) orelse is_kind(k, KMathb) then
+        doc_line_of(d, doc_node_start_at(d, i)) = edited
+    else
+        false
+
 fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
+    edited: RawFirst,
     y: PointY,
     oy: WindowY,
     scroll: DocYD,
@@ -656,9 +672,11 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)
     in
-        if is_on(doc_node_hidden_at(d, i)) orelse (is_inline(k) andalso not(is_kind(k, KEmbed)))
+        if is_on(doc_node_hidden_at(d, i))
+            orelse (is_inline(k) andalso not(is_kind(k, KEmbed)))
+            orelse widget_folded(d, i, k, edited)
         then
-            node_covering_m(d, y, oy, scroll, i + 1, nn, best)
+            node_covering_m(d, edited, y, oy, scroll, i + 1, nn, best)
         else let
             val top = docpx_window(oy, doc_node_top_at(d, i), scroll)
             val sy = (if is_kind(k, KEmbed) then top - 4 else top): [v:int |
@@ -681,7 +699,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
             if (is_kind(k, KTask) orelse is_kind(k, KEmbed)) andalso best2 = i then
                 i
             else
-                node_covering_m(d, y, oy, scroll, i + 1, nn, best2)
+                node_covering_m(d, edited, y, oy, scroll, i + 1, nn, best2)
         end
     end else
         best

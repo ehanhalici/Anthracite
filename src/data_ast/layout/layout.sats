@@ -32,8 +32,7 @@ typedef LayoutHead = @{
     read = Toggle,
     height = DocPx,
     wrap = WrapCols,
-    raw_first = RawFirst,
-    raw_last = RawLast,
+    raw = RawLines,
     dirty = DirtyLines,
     (* a record past the bound was refused since the last kept layout *)
     refused = Toggle
@@ -89,8 +88,10 @@ fun layout_cache_keep(
 (* No version matches the cache until the next layout_cache_keep; the wrap columns stay. *)
 fun layout_cache_drop(layout: &Layout >> _):<!wrt> void
 fun layout_wrap(layout: !Layout):<> WrapCols
-fun layout_raw_matches(layout: !Layout, first: RawFirst, last: RawLast):<> bool
-fun layout_raw_store(layout: &Layout >> _, first: RawFirst, last: RawLast):<!wrt> void
+fun layout_raw_matches(layout: !Layout, raw: RawLines):<> bool
+fun layout_raw_store(layout: &Layout >> _, raw: RawLines):<!wrt> void
+(* The line laid out without its widgets, ~1 for none. *)
+fun layout_edited_line(layout: !Layout):<> RawFirst
 fun layout_dirty_lines(layout: !Layout):<> DirtyLines
 (* The dirty lines grow to hold first .. last. *)
 fun layout_mark_dirty{f,l:nat | f <= l; l < DOC_LINE_MAX}(

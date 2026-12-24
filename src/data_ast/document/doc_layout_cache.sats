@@ -5,6 +5,9 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/layout/layout.sats"
 
 fun doc_layout_version{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> DocCounter
+(* The line the cached layout gave its source's height alone, ~1 for none: the images, embeds and math
+   that start on it have a height and no place. *)
+fun doc_layout_edited_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> RawFirst
 fun doc_layout_cache_match{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     version: DocCounter,
