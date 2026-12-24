@@ -79,7 +79,7 @@ fun selftest_live_preview_heading_on(f: Font, r: !Rend, native: bool): natLte(1)
     val () = buf_free(vault);
     val () = buf_free(scratch)
     val () = pending_work_publish(doc_free(d));
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     if native
         andalso h > 0LL
@@ -100,7 +100,7 @@ in
     case+ font_load_default(pf | f) of
     | ~FaceLoaded() => selftest_live_preview_heading_on(f, r, native)
     | ~FaceLoadFailed(_) => let
-            val () = font_free(f)
+            val () = font_close(f, r)
         in
             0
         end
@@ -365,7 +365,7 @@ fun selftest_draw(
     val () = selftest_widgets_a(fnt, r, scratch)
     val () = selftest_widgets_b(fnt, r)
     val nav_ok = selftest_nav_and_scroll(pf | fnt, r)
-    val () = font_free(fnt)
+    val () = font_close(fnt, r)
     val () = pending_work_publish(doc_free(doc))
     val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
@@ -619,7 +619,7 @@ fun selftest_ui_containment_on(fnt: Font, r: !Rend, native: bool): natLte(1) = l
     val ok22 = selftest_ui_containment_px(fnt, r, 22)
     val ok26 = selftest_ui_containment_px(fnt, r, 26)
     val ok32 = selftest_ui_containment_px(fnt, r, 32)
-    val () = font_free(fnt)
+    val () = font_close(fnt, r)
 in
     if native andalso ok12 andalso ok14 andalso ok18 andalso ok22 andalso ok26 andalso ok32 then
         1
@@ -634,7 +634,7 @@ in
     case+ font_load_default(pf | fnt) of
     | ~FaceLoaded() => selftest_ui_containment_on(fnt, r, native)
     | ~FaceLoadFailed(_) => let
-            val () = font_free(fnt)
+            val () = font_close(fnt, r)
         in
             0
         end

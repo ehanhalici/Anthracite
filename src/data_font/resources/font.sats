@@ -68,7 +68,10 @@ stadef EMBEDDED_FONTS_MAX = 67108863
 absviewtype Font = ptr
 
 fun font_open():<1> Font
+(* Of a font that no renderer has textures of: a worker's, or one whose renderer is closed. *)
 fun font_free(f: Font):<1> void
+(* Of a font that r drew with: its textures in r go too. *)
+fun font_close(f: Font, r: !Rend):<1> void
 fun font_release(slot: Option_vt(Font)):<1> void
 (* One more of k in the work this Font's thread counted (foundation/work_tally.sats). *)
 fun font_count(f: !Font, k: WorkCount):<!wrt> void

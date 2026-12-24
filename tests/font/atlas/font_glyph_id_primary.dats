@@ -63,7 +63,7 @@ fun opened(r: !Rend, path: string, face: !SfntFace): Nat = let
     val loaded = font_use_file(f, path)
     val errors: Nat = size(f, r, face, 16) + size(f, r, face, 24) + size(f, r, face, 48)
     val () = rend_flush(r)
-    and () = font_free(f)
+    and () = font_close(f, r)
 in
     (errors + test_miss(loaded))
 end

@@ -172,7 +172,7 @@ fun unshaped_width_fixture(r: !Rend): Nat = let
             unshaped_width_check(f, r)
         else
             1
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     errors
 end

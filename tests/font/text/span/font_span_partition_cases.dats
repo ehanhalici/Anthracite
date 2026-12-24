@@ -153,7 +153,7 @@ end
 implement native_span_partition_cases(r, assets) = let
     val f = font_open()
     val errors: Nat = loaded(f, r, assets)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = println!("event=native_span_partition errors=", errors)
 in
     errors

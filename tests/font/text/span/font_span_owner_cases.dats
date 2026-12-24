@@ -145,7 +145,7 @@ end
 implement native_span_cases(r, assets) = let
     val f = font_open()
     val errors: Nat = initialized(f, r, assets)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = println!("event=native_span_owner errors=", errors)
 in
     errors

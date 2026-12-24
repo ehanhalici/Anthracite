@@ -63,7 +63,6 @@ fun run_session(
     case+ mode of
     | ~SessionSelfTest() => let
             val ok = runtime_selftest(pf | p, r, started_at)
-            val () = rend_close(r)
             val memory_ok = runtime_selftest_memory_check(before)
             val () = plat_close(p)
         in

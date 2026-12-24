@@ -19,7 +19,7 @@ staload "gfx/gfx.sats"
 staload "foundation/palette.sats"
 staload "font/text/run/font_run_render_contracts.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
-staload "font/resources/font_gl_airlock.sats"
+staload "support/frame_pixels.sats"
 
 fun paint(
     f: !Font,
@@ -101,7 +101,7 @@ implement run_render_test_reference(f, r, p, face, d, errors) = let
     val () = paint(f, r, face, c.core.glyph, 50.25 + (x1 - 11.0) / 64.0, 72.5 + 9.0 / 64.0, errors)
     val () = rend_flush(r)
     val b = buf_make(WORD16_MODULUS)
-    val () = font_gl_read_pixels(b, 128, 128)
+    val () = frame_sample_read(r, 128, 128, b)
     val bi = buf_index_open(b)
     val () =
         if igt(ink(WORD16_MODULUS, bi, 0, 0, 0), 0) then

@@ -36,7 +36,8 @@ staload "core_runtime/selftest.sats"
 
 macdef SELFTEST_MIN_POLL_MS = 80
 macdef SELFTEST_POLL_TIMEOUT_MS = 100
-macdef SELFTEST_LIVE_MEMORY_BUDGET_BYTES = 12582912
+(* Of what is left once the renderer is closed: 12 MiB less the 128 KiB of OpenGL's vertices. *)
+macdef SELFTEST_LIVE_MEMORY_BUDGET_BYTES = 12451840
 macdef SELFTEST_TITLE_X = 24
 macdef SELFTEST_TITLE_Y = 48
 macdef SELFTEST_TITLE = "Anthracite"
@@ -320,10 +321,12 @@ in
     print_int(rss)
 end
 
-fun print_live(live: Nat):<1> void = let
+fun print_live(live: Nat, left: Nat):<1> void = let
     val () = print(" live=")
+    val () = print_int(live)
+    val () = print(" drawing=")
 in
-    print_int(live)
+    print_int(arith_sub(live, left))
 end
 
 fun print_poll(waited: Nat):<1> void = let
@@ -350,6 +353,7 @@ fun print_budget_metrics(
     start: Nat,
     rss: Nat,
     live: Nat,
+    left: Nat,
     waited: Nat,
     clip_ok: Passed,
     poll_ok: Passed,
@@ -357,7 +361,7 @@ fun print_budget_metrics(
 ):<1> void = let
     val () = print_start(start)
     val () = print_rss(rss)
-    val () = print_live(live)
+    val () = print_live(live, left)
     val () = print_poll(waited)
     val () = print_clip(clip_ok)
     val () = print_health(poll_ok, rss_ok)
@@ -456,14 +460,16 @@ implement runtime_selftest(pf | p, r, started_at) = let
     val waited = self_poll_ms(pf | p)
     val rss = ingress_rss_kb(pf | )
     val live = mem_live()
+    val () = rend_close(r)
+    val left = mem_live()
     val poll_ok = (if waited >= SELFTEST_MIN_POLL_MS then 1 else 0): Passed
     val rss_ok = (
-        if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then
+        if left > 0 andalso left < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then
             1
         else
             0
     ): Passed
-    val () = print_budget_metrics(elapsed, rss, live, waited, clip_result, poll_ok, rss_ok)
+    val () = print_budget_metrics(elapsed, rss, live, left, waited, clip_result, poll_ok, rss_ok)
     val () = font_free(f)
     val () = plat_stop(p)
     val all_ok = (

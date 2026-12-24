@@ -246,7 +246,7 @@ fun selftest_dialog_fit(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = rend_begin(r, 800, 600)
     val ok = fit_sizes(f, r, s, 0, true)
     val () = println!("event=dialog_fit ok=", ok)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = selftest_search_release(s)
 in
     if native andalso ok then 1 else 0

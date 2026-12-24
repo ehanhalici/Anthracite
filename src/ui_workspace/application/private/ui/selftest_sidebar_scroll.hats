@@ -540,7 +540,7 @@ fun selftest_sidebar_scroll(pf: !Ingress | r: !Rend, root: string): natLte(1) = 
     val settings_bar = selftest_scroll_settings_bar(pf | f, r, s)
     val merge_bar = selftest_scroll_merge_bar(f, r, s)
     val results = selftest_scroll_search(pf | f, r, root)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val @(s2, modal) = selftest_modal_hold(pf | s)
     val () = selftest_search_release(s2)
 in

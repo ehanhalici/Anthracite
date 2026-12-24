@@ -121,7 +121,7 @@ fun selftest_name_tip(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = ensure_tree_fresh(pf | s)
     val rows = selftest_tip_rows(f, r, s)
     val wrapped = selftest_tip_wrap(f, r)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val (s2, timed) = selftest_tip_timer(pf | s)
     val () = selftest_search_release(s2)
 in

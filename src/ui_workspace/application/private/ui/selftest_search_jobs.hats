@@ -208,7 +208,22 @@ in
     (s, pending andalso delay = 0)
 end
 
+(* That many rectangles, and as many with round corners. *)
+fun selftest_long_frame{n:nat} .<n>. (r: !Rend, left: int(n)): void =
+    if left > 0 then let
+        val () = rend_rect(r, 0, 0, 1, 1, 0xFFu)
+        val () = rend_rrect(r, 0, 0, 8, 8, 2, 0xFFu)
+    in
+        selftest_long_frame(r, left - 1)
+    end else
+        ()
+
 fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
+    (* a renderer keeps room for the longest frame it had: a longer one than these comes first, so that
+       what is still held at the end is what this check left *)
+    val () = rend_begin(r, 800, 600)
+    val () = selftest_long_frame(r, 2048)
+    val () = rend_flush(r)
     val before = mem_live()
     var state: App_record = selftest_search_state(pf | root)
     val raw = selftest_search_raw(pf | state)
@@ -224,7 +239,7 @@ fun selftest_search_ui(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val cancelled = selftest_search_query(pf | state, SEARCH_SCOPE_DOCUMENT, "absent")
     val empty = state.hn = 0
     val (state, expired) = selftest_search_expired(pf | state)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val path = need_path_in(root, "search-jobs.md")
     val removed = ingress_told("selftest", ingress_unlink(pf | buf_cstr(path)))
     val () = buf_free(path)

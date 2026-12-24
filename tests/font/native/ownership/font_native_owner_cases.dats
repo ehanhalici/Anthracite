@@ -264,7 +264,7 @@ fun cases_in{kA:nat}{n:nat}{c:pos}(
             primary(f, r, assets, a, contexts, items)
         else
             1
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     errors
 end

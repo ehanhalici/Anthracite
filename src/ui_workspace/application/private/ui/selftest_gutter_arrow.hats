@@ -9,7 +9,7 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): natLte(1) = let
     val ok1 = aw > 0 andalso num_end < arr_x
     val ok2 = sum_below(arr_x, aw, colx) andalso gap_at_least(arr_x, num_end, 6)
     val ok = if native andalso ok1 andalso ok2 then 1 else 0
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     ok
 end
@@ -50,7 +50,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): natLte(1) = let
     val () = pending_work_publish(cache_free(cache))
     val () = buf_free(vault)
     val () = buf_free(scratch)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = pending_work_publish(doc_free(doc))
 in
     ok
@@ -126,7 +126,7 @@ fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): natLte(1) = let
     val () = font_set_px(f, 16)
     val rend_ok = selftest_error_render(f, r, doc)
     val err_ok = selftest_error_has_err(doc)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = pending_work_publish(doc_free(doc))
 in
     if native andalso rend_ok = 1 andalso err_ok = 1 then
@@ -196,7 +196,7 @@ fun selftest_math_visualizer(pf: !Ingress | r: !Rend): natLte(1) = let
     val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val rend_ok = selftest_math_render(f, r, doc)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = pending_work_publish(doc_free(doc))
 in
     if native then rend_ok else 0
@@ -290,7 +290,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): natLte(1) = let
     val ts1 = tabs_select_word_at(ts0, 0, 4)
     val dbl_ok = tabs_anchor(ts1, 0) = 2 andalso tabs_caret(ts1, 0) = 7
     val () = pending_work_publish(tabs_free(ts1))
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     if native andalso rend_ok = 1 andalso rend_raw_ok = 1 andalso dbl_ok then
         1
@@ -342,7 +342,7 @@ fun selftest_flow(
     val () = buffer_append_string(vault, root)
     var scratch = buf_make(256)
     val height = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val ii = find_img(doc)
     val @(iy, ih) = node_y_height(doc, ii)
     val checks = selftest_flow_checks(pf | r, root)

@@ -16,7 +16,7 @@ staload "gfx/gfx.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "foundation/palette.sats"
 staload "data_font/private/font_storage.sats"
-staload "font/resources/font_gl_airlock.sats"
+staload "support/frame_pixels.sats"
 
 fun draw(f: !Font, r: !Rend, g: gmet): void = let
     val w = n_i2d(font_atlas_w(f))
@@ -77,10 +77,10 @@ fun reference(f: !Font, r: !Rend, g: gmet, errors: &Nat >> _): Buf = let
     val b = buf_make(airlock_int((g.bw * g.bh) * 4))
     val background = buf_make(4)
     val () = rend_begin(r, 640, 480)
-    and () = font_gl_read_pixels(background, 1, 1)
+    and () = frame_sample_read(r, 1, 1, background)
     val () = draw(f, r, g)
     and () = rend_flush(r)
-    val () = font_gl_read_pixels(b, g.bw, g.bh)
+    val () = frame_sample_read(r, g.bw, g.bh, b)
     val bi = buf_index_open(b)
     and bgi = buf_index_open(background)
     val ink = changed_checked(g.bw * g.bh, bi, bgi)
@@ -103,7 +103,7 @@ fun overflow(f: !Font, r: !Rend, g: gmet, errors: &Nat >> _): Buf = let
             ()
         else
             errors := errors + 1
-    val () = font_gl_read_pixels(b, g.bw, g.bh)
+    val () = frame_sample_read(r, g.bw, g.bh, b)
 in
     b
 end
@@ -137,7 +137,7 @@ implement id_test_atlas(r, path) = let
     val () = bufn_free(ei)
     and () = bufn_free(ai)
     val () = rend_flush(r)
-    and () = font_free(f)
+    and () = font_close(f, r)
 in
     errors
 end

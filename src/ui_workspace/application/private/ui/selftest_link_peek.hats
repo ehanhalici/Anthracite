@@ -1160,7 +1160,7 @@ fun selftest_link_peek_images(pf: !Ingress | r: !Rend, root: string): bool = let
     val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val ok = selftest_peek_images_run(pf | app, f, r)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -1382,7 +1382,7 @@ fun selftest_link_peek_wrap(pf: !Ingress | r: !Rend, root: string): bool = let
     val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val ok = selftest_peek_wrap_run(pf | app, f, r)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -1586,7 +1586,7 @@ fun selftest_link_peek_rows(pf: !Ingress | r: !Rend, root: string): bool = let
     val short = selftest_peek_rows_short(pf | app, f, r)
     val long = selftest_peek_rows_long(pf | app, f, r)
     val () = println!("event=link_peek_rows short=", short, " long=", long)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -1599,7 +1599,7 @@ fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val native = engine_ready(workspace_font_start(pf | f))
     var app = APP(state)
     val ok = selftest_peek_run(pf | app, f, r)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
     val images = selftest_link_peek_images(pf | r, root)

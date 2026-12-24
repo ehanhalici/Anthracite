@@ -194,7 +194,7 @@ fun symbol(r: !Rend, assets: !NativeTextAssets): Nat = let
             symbol_spanned(g, r, assets)
         else
             1
-    val () = font_free(g)
+    val () = font_close(g, r)
 in
     errors
 end
@@ -230,7 +230,7 @@ fun emoji(r: !Rend, assets: !NativeTextAssets): Nat = let
             emoji_spanned(g, r, assets)
         else
             1
-    val () = font_free(g)
+    val () = font_close(g, r)
 in
     errors
 end
@@ -246,7 +246,7 @@ implement native_span_missing_cases(r, assets) = let
         else
             1
     ): Nat
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     errors
 end

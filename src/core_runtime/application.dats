@@ -41,7 +41,7 @@ fn run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string):<1> [r:nat | r
         else
             println!("event=workspace status=failed reason=text_engine")
     val () = font_work_publish(font)
-    val () = font_free(font)
+    val () = font_close(font, r)
     val () = app_free(pf | app)
 in
     if ready then 1 else 0

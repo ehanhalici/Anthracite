@@ -169,7 +169,7 @@ fun arabic_primary(r: !Rend, assets: !NativeTextAssets): Nat = let
             arabic(f, r, assets)
         else
             1
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     errors
 end
@@ -262,7 +262,7 @@ end
 implement native_span_boundary_cases(r, assets) = let
     val f = font_open()
     val errors: Nat = (loaded(f, r, assets) + arabic_primary(r, assets))
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = println!("event=native_span_boundaries errors=", errors)
 in
     errors

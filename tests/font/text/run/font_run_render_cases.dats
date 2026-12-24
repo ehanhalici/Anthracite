@@ -22,7 +22,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "gfx/gfx.sats"
 staload "foundation/palette.sats"
 staload "font/text/run/font_run_render_contracts.sats"
-staload "font/resources/font_gl_airlock.sats"
+staload "support/frame_pixels.sats"
 
 fun ready(status: FontRunStatus): bool =
     case+ status of
@@ -71,7 +71,7 @@ fun actual(
     val () = errors := errors + test_miss(ready(status) andalso ieq(extent.xAdvance, 1400))
     val () = rend_flush(r)
     val b = buf_make(WORD16_MODULUS)
-    val () = font_gl_read_pixels(b, 128, 128)
+    val () = frame_sample_read(r, 128, 128, b)
 in
     b
 end
@@ -139,7 +139,7 @@ fun font(
     val () = font_set_px(f, 16)
     val errors: Nat = loaded(f, r, source, slot, d, a, c)
     val () = rend_flush(r)
-    and () = font_free(f)
+    and () = font_close(f, r)
 in
     errors + test_miss(installed andalso selected)
 end

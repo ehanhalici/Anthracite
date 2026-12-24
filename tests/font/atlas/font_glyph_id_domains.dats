@@ -82,7 +82,7 @@ implement id_test_domains(r, latin, arabic) = let
     val empty = unavailable(f, r, GlyphPrimaryFace()) + unavailable(f, r, GlyphFallbackFace())
     val errors: Nat = loaded(f, r, latin, arabic)
     val () = rend_flush(r)
-    and () = font_free(f)
+    and () = font_close(f, r)
 in
     empty + errors
 end

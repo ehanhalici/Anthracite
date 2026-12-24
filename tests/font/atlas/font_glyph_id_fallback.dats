@@ -50,8 +50,8 @@ implement id_test_fallback(r, latin, arabic) = let
             + one(f, separate, r, 321)
             + one(f, separate, r, 614)
     val () = rend_flush(r)
-    and () = font_free(f)
-    and () = font_free(separate)
+    and () = font_close(f, r)
+    and () = font_close(separate, r)
 in
     (first + second + test_miss(a andalso b andalso fallback))
 end

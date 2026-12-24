@@ -99,7 +99,7 @@ fun selftest_click_case(
     val ok = selftest_click_run(pf | app, f, r, rel, want)
     val () = println!("event=reading_click case=", label, " opened=", ok)
     val () = buf_free(want)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -288,7 +288,7 @@ fun selftest_click_spot_case(
     val () = println!("event=reading_click case=", label, " at=", click_at_name(at), " ok=", ok)
     val () = buf_free(want)
     val () = buf_free(source)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -398,7 +398,7 @@ fun selftest_click_peek_case(
     var app = APP(state)
     val shown = selftest_click_peek_run(pf | app, f, r, rel)
     val () = println!("event=reading_click case=", label, " shown=", shown)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in
@@ -649,7 +649,7 @@ fun selftest_spot_case(
     val () = selftest_peek_text(pf | root, name, text)
     val () = println!("event=point_press case=", label, " did=", seen, " ok=", ok)
     val () = buf_free(own)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
 in

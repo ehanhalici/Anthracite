@@ -1780,6 +1780,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `poll`'dur (`epoll` kalktı): kapanan ya da bozulan dosya izleyicisi bir kez uyandırır, bir daha beklenmez; eskiden sonraki her
     bekleme hemen dönerdi. 63 bayta sığmayan tuş metni boş sayılır; eskiden Xlib'in yazmadığı baytlar metin sanılırdı. Panonun
     atomları her yanıtta değil, açılışta tek soruda istenir.
+  - **İşlemciyle çizilen kare X11 penceresinde** (`surf_cpu_x11`): pencere ekranın varsayılan görselini kullanır (TrueColor, 24 ya da
+    32 bit, `ff0000/ff00/ff`); uymayan görselde pencere açılmaz, nedeni günlüğe yazılır. Değişen satırlar sunucunun tuttuğu bir
+    resme yollanır, pencere ondan **tek istekle** doldurulur: büyük kare sunucuya çok parçada gider ama yarım kare görünmez. `Expose`
+    pikselleri yeniden yollatmaz, resimden doldurtur. MIT-SHM, gerçek bir sunucuda ölçülmüş bir gerek çıkana kadar yok.
+  - **Öz sınamanın bellek sınırı çizici kapandıktan sonra ölçülür**: işlemciyle çizimin karesi ve dokuları programın belleğindedir,
+    OpenGL'inkiler sürücünündür. Sınır 12 MiB'den OpenGL'in 128 KiB'lık köşe tamponu düşülerek 12451840 oldu, yani OpenGL için
+    eskisiyle aynı; çizimin payı `drawing=` diye ayrıca yazılır. Çizilmiş yazı tipi `font_close(f, r)` ile kapanır, dokuları da gider.
+  - **Testler kareye `support/frame_pixels.sats` ile bakar**: gerçeklemesi çizime göre seçilir, piksel testleri iki çizimde de koşar.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma

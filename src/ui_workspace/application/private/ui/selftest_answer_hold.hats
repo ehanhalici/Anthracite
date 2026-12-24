@@ -252,7 +252,7 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
         unwatched
     )
     val () = pending_work_publish(doc_free(doc))
-    val () = font_free(f)
+    val () = font_close(f, r)
     val () = selftest_search_release(s)
 in
     if native

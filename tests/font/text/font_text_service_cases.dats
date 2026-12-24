@@ -97,6 +97,15 @@ in
     first
 end
 
+(* The first text drawn makes the texture of the font. *)
+fun texture_made(f: !Font, r: !Rend): Nat = let
+    val b = bytes("A")
+    val drawn = font_draw_buf(f, r, 20, 120, b, 1, 0xFFFFFFFFu)
+    val () = buf_free(b)
+in
+    test_miss(igt(drawn, 0))
+end
+
 fun shared(f: !Font, r: !Rend): Nat = let
     val b = bytes("Ş İ بَّ")
     val measured = value(font_text_width(f, b, buf_len(b)), 51)
@@ -198,6 +207,7 @@ in
     (
         if primary andalso fallback andalso ready then
             errors
+                + texture_made(f, r)
                 + shared(f, r)
                 + rejected(f, r)
                 + changed(f)
@@ -220,7 +230,7 @@ implement native_text_service_cases(r) = let
     val before = mem_live()
     val f = font_open()
     val errors: Nat = loaded(f, r)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val balanced = ieq(mem_live(), before)
     val result: Nat = errors + test_miss(balanced)
     val () = println!("event=native_text_service errors=", result, " balanced=", balanced)
@@ -237,7 +247,7 @@ implement native_workspace_startup_case(r) = let
     val drawn = font_draw_buf(f, r, 20, 330, b, buf_len(b), 0xFFFFFFFFu)
     val active = started andalso font_text_active(f) andalso igt(width, 0) andalso ieq(drawn, width)
     val () = buf_free(b)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val errors = test_miss(active andalso ieq(before, mem_live()))
     val () = println!("event=native_workspace_startup errors=", errors)
 in

@@ -65,7 +65,7 @@ staload "foundation/work_tally.sats"
 staload "core_runtime/work_publish.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
-staload "font/resources/font_gl_airlock.sats"
+staload "support/frame_pixels.sats"
 staload "support/test_os_airlock.sats"
 #include "support/test_clock.hats"
 #include "support/test_font_start.hats"
@@ -670,7 +670,7 @@ fun row_pixels(
     val _ = visual_plan_paint(f, r, rows, i, PaintGlyphs(glyphs), 20, 20, PAINT_COLOR, scratch)
     val () = rend_flush(r)
 in
-    font_gl_read_pixels(image, IMAGE_WIDTH, IMAGE_HEIGHT)
+    frame_sample_read(r, IMAGE_WIDTH, IMAGE_HEIGHT, image)
 end
 
 (* The pixel oracle must see ink: a painted row of text differs from an empty frame. *)
@@ -678,7 +678,7 @@ fun blank_pixels(r: !Rend, image: !Buf): void = let
     val () = rend_begin(r, 640, 480)
     val () = rend_flush(r)
 in
-    font_gl_read_pixels(image, IMAGE_WIDTH, IMAGE_HEIGHT)
+    frame_sample_read(r, IMAGE_WIDTH, IMAGE_HEIGHT, image)
 end
 
 fun inked_row(

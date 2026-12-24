@@ -1,3 +1,9 @@
+# How a test looks at the pixels of a frame (tests/support/frame_pixels.sats), for the drawing chosen.
+if("gfx_cpu" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(ANTHRACITE_FRAME_PIXELS frame_pixels_cpu)
+else()
+  set(ANTHRACITE_FRAME_PIXELS frame_pixels_gl)
+endif()
 foreach(TEST_MODULE font_fixture sfnt_conformance component_conformance font_render_conformance)
   add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${TEST_MODULE}_dats.c"
     COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS ${CMAKE_CURRENT_SOURCE_DIR}/src -IATS ${CMAKE_CURRENT_SOURCE_DIR}/tests
@@ -9,7 +15,7 @@ foreach(TEST_MODULE font_fixture sfnt_conformance component_conformance font_ren
 endforeach()
 set(FONT_GLYPH_ID_TEST_C_SOURCES "")
 foreach(MODULE font_glyph_id_fixture font_glyph_id_primary font_glyph_id_fallback font_glyph_id_domains
-    font_glyph_id_cache font_glyph_id_collision font_glyph_id_atlas font_gl_airlock
+    font_glyph_id_cache font_glyph_id_collision font_glyph_id_atlas ${ANTHRACITE_FRAME_PIXELS}
     font_run_render_fixture font_run_render_reference font_run_render_cases font_native_owner_setup font_native_owner_cases font_span_owner_cases
     font_span_boundary_cases font_text_service_cases font_span_partition_cases font_text_note_cases font_text_abi_airlock
     font_span_missing_cases font_registry_cases doc_text_navigation_cases font_text_cache_cases event_repaint_cases font_text_metrics_cases visual_layout_cases source_edit_cases)
@@ -17,7 +23,7 @@ foreach(MODULE font_glyph_id_fixture font_glyph_id_primary font_glyph_id_fallbac
   add_custom_command(OUTPUT "${OUTPUT}"
     COMMAND ${ANTHRACITE_PATSOPT} -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${ANTHRACITE_TEST_${MODULE}}"
     COMMAND ${ANTHRACITE_PATSOPT} -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${OUTPUT}" -d "${ANTHRACITE_TEST_${MODULE}}"
-    DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/atlas/font_glyph_id_contracts.sats tests/font/resources/font_gl_airlock.sats tests/font/text/run/font_run_render_contracts.sats
+    DEPENDS "${ANTHRACITE_TEST_${MODULE}}" tests/font/atlas/font_glyph_id_contracts.sats tests/support/frame_pixels.sats tests/support/frame_pixels_sample.hats tests/font/text/run/font_run_render_contracts.sats
       tests/font/native/ownership/font_native_contracts.sats tests/font/native/ownership/font_native_test.hats tests/font/native/text/native_pipeline_contracts.sats tests/font/native/text/native_pipeline_test.hats
       tests/font/text/font_text_abi_airlock.sats tests/workspace/embed_scheduler_cases.hats tests/workspace/embed_navigation_cases.hats tests/workspace/math_geometry_cases.hats ${ATS_INTERFACES})
   list(APPEND FONT_GLYPH_ID_TEST_C_SOURCES "${OUTPUT}")

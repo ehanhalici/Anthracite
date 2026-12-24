@@ -215,7 +215,7 @@ implement font_selftest(r) = let
     val inkSecond = glyph_ink65(f, r, g)
     val () = font_glyph(f, r, 1576, g)
     val ar_ok = g.bw > 0
-    val () = font_free(f)
+    val () = font_close(f, r)
     val ok4 = embedded_listing_selftest()
     val face_ok =
         loaded

@@ -9,12 +9,10 @@ function(anthracite_contract_test name source)
   target_link_libraries(${name} PRIVATE m)
 endfunction()
 
-# It waits for the graphics card with glFinish.
-if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
-anthracite_contract_test(document_performance tests/performance/document_performance.dats)
+anthracite_contract_test(document_performance tests/performance/document_performance.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
 target_link_libraries(document_performance PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-endif()
 add_executable(performance_counter_contracts EXCLUDE_FROM_ALL tests/performance/performance_counter_contracts.c)
 add_test(NAME performance_counter_contracts COMMAND performance_counter_contracts)
 add_test(NAME performance_summary_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/test_summarize.py")
@@ -48,7 +46,7 @@ add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_
 set_tests_properties(ats_ast_check PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}" TIMEOUT 900)
 add_test(NAME ats_ast_check_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_ast_check.py")
 set_tests_properties(ats_ast_check_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
-# Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise.
+# Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise. They are those of OpenGL.
 if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
   "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
@@ -557,17 +555,14 @@ anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
 target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME ast_dump_golden COMMAND ast_dump_golden)
-# Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap. It reads
-# the frames back with glReadPixels.
-if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+# Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap.
 anthracite_contract_test(edit_wrap_contracts tests/workspace/edit_wrap_contracts.dats
-  "${CMAKE_CURRENT_BINARY_DIR}/font_gl_airlock_dats.c")
+  "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
 target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
   "$<TARGET_FILE:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
-endif()
 # BUG-050: worker results that land only on lines already shaped keep the visual node index (no
 # display: rows built and spliced as layout_golden builds them, on the vendored faces).
 anthracite_contract_test(wrap_apply_index_contracts tests/workspace/wrap_apply_index_contracts.dats)

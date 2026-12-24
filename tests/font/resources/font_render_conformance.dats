@@ -64,7 +64,7 @@ fun test_outline(r: !Rend, path: string, invalid: string): int = let
         " invalid_accepted=",
         accepted
     )
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     if ok then 0 else 1
 end
@@ -90,7 +90,7 @@ fun test_marks(r: !Rend, path: string): int = let
         " letter_advance=",
         letter.ax
     )
-    val () = font_free(f)
+    val () = font_close(f, r)
 in
     if ok then 0 else 1
 end
@@ -102,7 +102,7 @@ fun test_isolation(r: !Rend, latin: string, arabic: string): int = let
     val b = font_use_file(second, arabic)
     val fallback = font_use_fallback_file(first, arabic)
     val ornament = glyph(first, r, 64830)
-    val () = font_free(first)
+    val () = font_close(first, r)
     val surviving = glyph(second, r, 64830)
     val ok =
         a
@@ -113,7 +113,7 @@ fun test_isolation(r: !Rend, latin: string, arabic: string): int = let
             andalso ieq(ornament.bw, surviving.bw)
             andalso ieq(ornament.bh, surviving.bh)
             andalso ieq(ornament.top, surviving.top)
-    val () = font_free(second)
+    val () = font_close(second, r)
 in
     if ok then 0 else 1
 end
@@ -168,6 +168,7 @@ fun with_display(): int =
     case+ test_window_open() of
     | ~TestWindowNone() => 1
     | ~TestWindowOpen(p, r) => let
+            val () = test_long_frame(r, 640, 480)
             val () = rend_begin(r, 640, 480)
             val errors = test_faces(r)
             val () = test_window_close(p, r)

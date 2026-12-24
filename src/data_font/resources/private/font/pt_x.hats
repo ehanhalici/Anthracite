@@ -186,6 +186,17 @@ implement ensure_tex(f, r) =
             fold@(f)
         end
 
+implement font_close(f, r) = let
+    val+ @FONT(s) = f
+    val () = rend_tex_free(r, s.tex)
+    val () = rend_tex_free(r, s.old_tex)
+    val () = s.tex := tex_none()
+    val () = s.old_tex := tex_none()
+    prval () = fold@(f)
+in
+    font_free(f)
+end
+
 implement upload_atlas(f, r, tex, x, y, w, h) =
     case+ f of
     | @FONT(s) => let

@@ -18,7 +18,7 @@ staload "core_runtime/workers.sats"
 staload "support/test_os_airlock.sats"
 staload "gfx/gfx.sats"
 #include "support/test_window.hats"
-staload "gfx_gl/gl.sats"
+staload "support/frame_pixels.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "flag.sats"
@@ -184,7 +184,7 @@ fun scroll_at(s: int, k: int, maximum: int): int =
     else
         jump_scroll(k % (SCROLL_FRAME_SAMPLES / 2), maximum)
 
-(* Returns CPU submit time (draw + rend_flush), GPU wait (glFinish) and swap separately
+(* Returns CPU submit time (draw + rend_flush), the wait until it is drawn (frame_finish) and swap separately
    so frame totals that are VSync-locked do not hide CPU cost. *)
 fun paint{nD1,tD1:nat}(
     f: !Font,
@@ -218,10 +218,10 @@ fun paint{nD1,tD1:nat}(
     val () = rend_flush(r)
     val t1 = mono_ns()
     val () = font_work_publish(f)
-    (* Untag driver waits: NVIDIA spins in glFinish, which would otherwise swamp
+    (* Untag driver waits: NVIDIA spins in glFinish (frame_finish), which would otherwise swamp
      the profile of the tagged phase with [vdso]/libnvidia samples. *)
     val () = performance_set_sample_tag(0)
-    val () = glFinish()
+    val () = frame_finish(r)
     val t2 = mono_ns()
     val () = rend_present(r, p)
     val t3 = mono_ns()

@@ -41,8 +41,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "flag.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
-staload "font/resources/font_gl_airlock.sats"
-staload "gfx_gl/gl.sats"
+staload "support/frame_pixels.sats"
 staload "foundation/palette.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
@@ -166,7 +165,7 @@ fun selection{nD1,tD1:nat}(
     val () = visual_draw_selection(f, r, d, 20, 20, 0LL, scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)
-    val () = font_gl_read_pixels(image, 128, 128)
+    val () = frame_sample_read(r, 128, 128, image)
     var found: int = 0
     val pixels = buf_index_open(image)
     val errors = pixel(16384, pixels, 0, test_line_step(d, 0), found, 0)
@@ -568,7 +567,7 @@ fun nested_clips(r: !Rend): Nat = let
     val () = rend_rect(r, 0, 0, 8, 8, 0x00FF00FFu)
     val () = rend_flush(r)
     val pixels = bufn_make(65536)
-    val () = font_gl_read_raw(0, 0, 128, 128, GL_RGBA, GL_UNSIGNED_BYTE, bufn_ptr(pixels))
+    val () = frame_pixels_read(r, 0, 0, 128, 128, pixels)
     val errors = clip_pixels(16384, pixels, 0, 0)
     val restored = ieq(bufn_get(pixels, 65024), 0) andalso ieq(bufn_get(pixels, 65025), 255)
     val () = bufn_free(pixels)
@@ -592,7 +591,7 @@ fun clip_fraction_edges(r: !Rend): Nat = let
     val () = rend_rect(r, 0, 0, 8, 8, 0x00FF00FFu)
     val () = rend_flush(r)
     val pixels = bufn_make(65536)
-    val () = font_gl_read_raw(0, 0, 128, 128, GL_RGBA, GL_UNSIGNED_BYTE, bufn_ptr(pixels))
+    val () = frame_pixels_read(r, 0, 0, 128, 128, pixels)
     val errors = clip_pixels(16384, pixels, 0, 0)
     val restored = ieq(bufn_get(pixels, 65024), 0) andalso ieq(bufn_get(pixels, 65025), 255)
     val () = bufn_free(pixels)
@@ -600,6 +599,17 @@ in
     errors + test_miss(restored)
 end
 
+(* The draw calls of clips_share_batch: up to the first flush, and up to the second. The processor paints
+   when the frame is asked for, so a flush is none. *)
+#if defined(ANTHRACITE_GFX_CPU)
+#then
+#define CALLS_SHARED 0ULL
+#define CALLS_CUT 0ULL
+#else
+#define CALLS_SHARED 1ULL
+#define CALLS_CUT 3ULL
+
+#endif
 (* Quads inside their clips wait for one draw call, and one of a single colour on whole pixels does
    too when a clip cuts it; a gradient a clip cuts is drawn under the scissor, so the quad after it
    beside that clip takes a draw call of its own. *)
@@ -628,7 +638,7 @@ fun clips_share_batch(r: !Rend): Nat = let
     val () = performance_enable(0)
     val () = println!("event=clip_batches shared=", shared, " cut=", cut)
 in
-    test_miss(shared = 1ULL) + test_miss(cut = 3ULL)
+    test_miss(shared = CALLS_SHARED) + test_miss(cut = CALLS_CUT)
 end
 
 (* A report as a number: 1 the refusal that names reason and line, 10 the negative position ~3 of a
@@ -1387,7 +1397,7 @@ fun selection_ink(
 ): Nat = let
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
     val pixels = bufn_make(1228800)
-    val () = font_gl_read_raw(0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE, bufn_ptr(pixels))
+    val () = frame_pixels_read(r, 0, 0, 640, 480, pixels)
     val bottom = selection_top(tabs, 1)
     var found: int = 0
     val errors = selection_pixels(307200, pixels, 0, bottom - 4, found, 0)
@@ -2042,6 +2052,23 @@ in
     test_miss(ok)
 end
 
+(* The images a cache holds go with the renderer; here the renderer lives on, so it gets them back first. *)
+fun images_given_back{n:nat} .<n>. (list: !TextList(n), r: !Rend): void =
+    case+ list of
+    | TextNil() => ()
+    | TextCons(_, held, rest) => let
+            val () = rend_tex_free(r, held.tex)
+        in
+            images_given_back(rest, r)
+        end
+
+fun cache_closed(cache: Cache, r: !Rend): void = let
+    var c: Cache = cache
+    val () = images_given_back(c.texts, r)
+in
+    pending_work_publish(cache_free(c))
+end
+
 (* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
    that side (as with no height asked), a side within it is used as before. *)
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
@@ -2061,7 +2088,7 @@ fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var natural: int = ~2
     var asked: int = ~3
     val count = image_heights_all(d, rejected, natural, asked)
-    val () = pending_work_publish(cache_free(cache))
+    val () = cache_closed(cache, r)
     val () = pending_work_publish(doc_free(d))
     val removed = fs_unlink(buf_cstr(path))
     val () = buf_free(path)
@@ -2160,7 +2187,7 @@ fun image_changed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val wide = image_frame_height(f, r, d, cache, root)
     val held = textures_count(cache.texts, 0)
     val removed = fs_unlink(buf_cstr(path))
-    val () = pending_work_publish(cache_free(cache))
+    val () = cache_closed(cache, r)
     val () = pending_work_publish(doc_free(d))
     val () = buf_free(path)
     val () =
@@ -2265,7 +2292,7 @@ fun image_limit_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val () = numbered_frame(f, r, cache, root, few)
     val left = textures_count(cache.texts, 0)
     val own = numbered_held(cache, root, 10, 0)
-    val () = pending_work_publish(cache_free(cache))
+    val () = cache_closed(cache, r)
     val () = buf_free(many)
     val () = buf_free(few)
     val () = numbered_images_remove(root, 61)
@@ -2293,7 +2320,7 @@ fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var within: int = ~1
     var third: int = ~1
     val count = image_heights_all(d, cut, within, third)
-    val () = pending_work_publish(cache_free(cache))
+    val () = cache_closed(cache, r)
     val () = pending_work_publish(doc_free(d))
     val removed = fs_unlink(buf_cstr(path))
     val () = buf_free(path)
@@ -2423,7 +2450,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = buf_free(scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)
-    val () = font_gl_read_pixels(image, 128, 128)
+    val () = frame_sample_read(r, 128, 128, image)
     var min_y: int = 128
     var max_y: int = ~1
     val pixels = buf_index_open(image)

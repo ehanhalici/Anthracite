@@ -48,8 +48,8 @@ sınar. Grafik selftest ayrıca pano, bekleme ve alt sistem sonuçlarını kontr
 
 `runtime_selftest` font/belge/görsel/uygulama sonuçlarını pano, bekleme ve izlenen
 canlı tampon bütçesi bayraklarıyla birleştirir; yalnız hepsi `1` ise başarı döner.
-Başarısızlıkta `event=selftest status=failed` yazılır. `main` önce renderer ve
-platformu kapatır, sonra başarısız selftest için `exit(1)` çağırır.
+Başarısızlıkta `event=selftest status=failed` yazılır. Renderer'ı `runtime_selftest`
+kapatır ve bütçeyi ondan sonra ölçer; `main` platformu kapatır, sonra başarısız selftest için `exit(1)` çağırır.
 
 Test için geçerli X11/GLX ekranı gerekir. Grafik CTest sarmalayıcısı ekran
 yokluğunu başarılı test saymaz; sonuç bayraklarını kontrol eder ve zaman aşımı uygular.

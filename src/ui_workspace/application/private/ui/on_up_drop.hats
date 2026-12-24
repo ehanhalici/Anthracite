@@ -600,7 +600,7 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = buffer_append_string(vault, root)
     (* why: the document height is not what the test checks; the image node's height is *)
     val _ = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
-    val () = font_free(f)
+    val () = font_close(f, r)
     val ii = find_img(doc)
     val @(_, ih) = node_y_height(doc, ii)
     val ok = if native andalso ih = 90 then 1 else 0
