@@ -8,14 +8,13 @@ import ctypes
 import glob
 import os
 import pathlib
-import subprocess
 import sys
-import tempfile
 import time
 from ctypes import byref, c_int, c_uint, c_ulong, c_void_p
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "win"))
+import in_weston  # noqa: E402
 from verify_wayland_window import CLIPBOARD, FRAME, OWN, PASTE, PENDING, TEXT, Program, digest, text  # noqa: E402
 from verify_x11_window import ClassHint, Client  # noqa: E402
 
@@ -36,8 +35,8 @@ def xtst():
 class Screen(Client):
     """The X11 display Weston is on, and Weston's window there."""
 
-    def __init__(self, exe):
-        super().__init__(exe)
+    def __init__(self, linked_with_x11):
+        super().__init__(linked_with_x11)
         if not self.dpy:
             return
         x = self.x
@@ -118,7 +117,7 @@ def shows(window, screen, colour):
 
 class InWeston(Program):
     def __init__(self, exe, directory):
-        super().__init__(exe, {"XDG_RUNTIME_DIR": directory, "WAYLAND_DISPLAY": "in-weston"})
+        super().__init__(exe, {"XDG_RUNTIME_DIR": directory, "WAYLAND_DISPLAY": in_weston.SOCKET})
         assert self.first == f"window=open w={WIDTH} h={HEIGHT}", (self.first, self.log)
 
     def quiet_turn(self):
@@ -194,37 +193,15 @@ def main():
     if not weston or not os.path.exists(weston):
         print("event=weston status=skipped reason=no_weston")
         return ABSENT
-    screen = Screen(exe)
+    screen = Screen(in_weston.x11_part(weston))
     if not screen.dpy:
         print("event=weston status=skipped reason=no_display")
         return ABSENT
     if not screen.xt:
         print("event=weston status=skipped reason=no_libxtst")
         return ABSENT
-    with tempfile.TemporaryDirectory(prefix="wl") as directory:
-        os.chmod(directory, 0o700)
-        with open(os.path.join(directory, "log"), "wb") as log:
-            environment = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
-            compositor = subprocess.Popen(
-                [weston, "--no-config", "--backend=x11", "--shell=kiosk", "--renderer=pixman", "--socket=in-weston",
-                 "--idle-time=0", f"--width={WIDTH}", f"--height={HEIGHT}"],
-                env={**environment, "XDG_RUNTIME_DIR": directory}, stdout=log, stderr=log)
-            try:
-                until(lambda: compositor.poll() is not None or
-                      (screen.appeared() and os.path.exists(os.path.join(directory, "in-weston"))), "Weston")
-                assert compositor.poll() is None, "Weston ended"
-                check(exe, screen, directory, compositor)
-            except AssertionError:
-                sys.stdout.write(pathlib.Path(directory, "log").read_text(errors="replace"))
-                raise
-            finally:
-                if compositor.poll() is None:
-                    compositor.terminate()
-                    try:
-                        compositor.wait(10)
-                    except subprocess.TimeoutExpired:
-                        compositor.kill()
-                        compositor.wait()
+    with in_weston.running(weston, WIDTH, HEIGHT, screen.appeared) as (compositor, directory):
+        check(exe, screen, directory, compositor)
     print("event=weston status=passed")
     return 0
 

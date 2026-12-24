@@ -52,7 +52,8 @@ fun outcome_of(ok: natLte(1), memory_ok: natLte(1)): RunOutcome =
     else
         RunSucceeded()
 
-(* The session in an open window with its renderer; both are closed here. *)
+(* The session in an open window with its renderer; both are closed here. The self-test leaves as many bytes as
+   there were before the window: what a window holds may come late, as the keyboard map does from a compositor. *)
 fun run_session(
     pf: !Ingress | p: Plat,
     r: Rend,
@@ -63,8 +64,8 @@ fun run_session(
     case+ mode of
     | ~SessionSelfTest() => let
             val ok = runtime_selftest(pf | p, r, started_at)
-            val memory_ok = runtime_selftest_memory_check(before)
             val () = plat_close(p)
+            val memory_ok = runtime_selftest_memory_check(before)
         in
             outcome_of(ok, memory_ok)
         end
@@ -76,9 +77,12 @@ fun run_session(
             outcome_of(ok, 1)
         end
 
-fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session): RunOutcome = let
-    val before = mem_live()
-in
+fun run_display(
+    pf: !Ingress | p: Plat,
+    started_at: Instant,
+    mode: Session,
+    before: Nat
+): RunOutcome =
     case+ rend_open(p) of
     | ~RendReady(r) => run_session(pf | p, r, started_at, mode, before)
     | ~RendRefused(_) => let
@@ -88,14 +92,14 @@ in
         in
             RunFailed()
         end
-end
 
 fun start_application(pf: !Ingress | mode: Session): RunOutcome = let
     val t0 = ingress_now(pf | )
     val () = ingress_stop_watch(pf | )
+    val before = mem_live()
 in
     case+ plat_open() of
-    | ~PlatReady(p) => run_display(pf | p, t0, mode)
+    | ~PlatReady(p) => run_display(pf | p, t0, mode, before)
     | ~PlatRefused(_) => let
             val () = println!("event=display_error status=failed error=cannot_open_display")
             val () = session_free(mode)

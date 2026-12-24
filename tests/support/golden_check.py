@@ -22,6 +22,8 @@ import subprocess
 import sys
 
 GID = re.compile(rb"\bgid=(\d+)\b")
+# What a Wayland compositor does not have is told once when the window opens: nothing of what the harness does.
+DISPLAY_LACKS = re.compile(rb"^event=(?:window_frame|primary_selection) status=missing .*\n", re.M)
 DIFF_LINES = 120
 
 
@@ -67,7 +69,8 @@ def main(argv):
         sys.stdout.write(run.stderr.decode("utf-8", "replace")[-4000:])
         print(f"event=golden_check status=failed reason=harness_exit exit={run.returncode}")
         return 1
-    actual = digest(run.stdout, args.digest_stride) if args.digest_stride > 0 else run.stdout
+    said = DISPLAY_LACKS.sub(b"", run.stdout)
+    actual = digest(said, args.digest_stride) if args.digest_stride > 0 else said
     if args.update:
         with open(args.golden, "wb") as out:
             out.write(actual)
