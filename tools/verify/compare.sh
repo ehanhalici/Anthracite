@@ -1,7 +1,7 @@
 #!/bin/bash
 # compare.sh TREE RUN : traces, decoded images and math pixels of the built TREE against the stored
 # references. Run inside nix-shell; DISPLAY is always :5.0. Outputs go to RUN/<set>/.
-V=$(cd "$(dirname "$0")"; pwd); T=$(realpath "$1"); R=$2
+V=$(cd "$(dirname "$0")"; pwd); T=$(realpath "$1"); R=$2; . "$V/cores.sh"
 D=${ANTHRACITE_VERIFY_DATA:-$V/../../.cache/verify}; D=$(realpath "$D"); I=$D/in; H=$D/harness
 B=$R/bin; mkdir -p "$B" "$R"/{in/edits,conf,small,misc,shape,ast,layout,img,math,home}; R=$(realpath "$R"); B=$R/bin
 export DISPLAY=:5.0 HOME=$R/home XDG_CONFIG_HOME=$R/home/c XDG_STATE_HOME=$R/home/s XDG_CACHE_HOME=$R/home/k I R B T V H
@@ -27,7 +27,7 @@ run "$R/conf/conf" "$B/conf_diff" "$I/conf/conf.txt" & run "$R/conf/tables" "$B/
 run "$R/conf/search" "$B/conf_diff" search "$case_bin" "$I/conf/search.txt" &
 run "$R/misc/tables" "$B/misc_diff" tables & run "$R/misc/merge" "$B/misc_diff" merge "$I/misc/merge.txt" &
 run "$R/misc/names" "$B/misc_diff" names "$I/misc/names.txt" & run "$R/misc/parse" "$B/misc_diff" parse "$I/misc/keyseq.txt" &
-run "$R/math/math" taskset -c 0-1 "$B/math_diff" "$I/math.txt" "$I/mvault" & run "$R/img/img" "$B/img_diff" "$R/in/list.txt" &
+run "$R/math/math" taskset -c "$(cores 0 2)" "$B/math_diff" "$I/math.txt" "$I/mvault" & run "$R/img/img" "$B/img_diff" "$R/in/list.txt" &
 wait
 shape dejavu "$M" "$N" "$M" "$E" & shape plexreg "$P/IBMPlexMono-Regular.ttf" "$N" "$M" "$E" &
 shape plexlight "$P/IBMPlexMono-Light.ttf" "$M" "$N" "$E" & shape plexital "$P/IBMPlexMono-LightItalic.ttf" "$E" "$P/IBMPlexMono-SemiBold.ttf" "$N" &
