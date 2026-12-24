@@ -1833,6 +1833,29 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     - **Klasör silme tek yerdedir** (`os/tree_removal`): kullanıcının sildiği klasör de öz sınamanınki de onu kullanır.
     - **Kapılar** Windows derlemesini kendi başlıklarıyla denetler (`c_target.txt`); çağrıları `os_calls.toml`'un `[win32]` bölümüdür, orada
       bir POSIX adı ihlaldir (S006).
+    - **Kayıt:** Windows'ta bir kayıt, aynı klasörde yazılıp diske indirilen bir dosyanın tek adımda adı almasıdır; iki
+      dosyanın yer değiştirmesi `ReplaceFileW` iledir ve yarıda kalan her adımda metin ya eski adındadır ya da günlüğün
+      söylediği yerdedir.
+    - **Klasörün içindekiler** klasörün tutamacından açılır (`NtCreateFile`); bir nottaki bağ yalnız http, https ve mailto
+      için sisteme verilir.
+    - **Geçersiz ad "yok" demek değildir** (`FaultNoName`): öyle bir dosya olamaz, ama o adla istenen klasör için
+      "açılamadı" denir. Fazla uzun ad Linux'ta da böyle okunur.
+    - **İşlemcinin karesi** `SetDIBitsToDevice` ile gösterilir; yanında tutulan tek kopya, program çizemezken (açığa çıkan
+      alan, sürüklenen kenar) pencereyi doldurur. `CreateDIBSection` + `BitBlt` aynı bellekle Wine'da büyük karelerde iki
+      kata yakın sürdü. Öz sınama bu kopyayı çizimden sayar (`plat_frame_bytes`); bellek sınırı her sistemde aynıdır.
+    - **Ekran kartıyla çizim Direct3D 11 iledir** (`gfx_dx`, `surf_dx_win32`; toplu çizim ve iç içe kırpma OpenGL ile ortaktır). İki
+      tamponlu takas zincirinde gösterilen tamponun içi tanımsız kaldığından her kare önce karta kopyalanır ve pencere yeniden
+      istendiğinde o kopya gösterilir; 1100x720'de kare başına 1,3-2,3 ms ölçüldü. Aygıt giderse program resimsiz sürer, notlar
+      kaydedilmeye devam eder. Kart yoksa işlemci onun yerini alır (WARP).
+      - Her nesne bir `Com(tür)`'dür: yalnız onu yapan çağrı verir, yalnız `com_release` alır; iki kez bırakılan ya da bırakılmayan
+        nesne derlenmez.
+      - Tam piksel merkezinden geçen yatay kenarı Direct3D bir alt satıra sayar, OpenGL üst satıra. Köşe programı yalnız böyle bir
+        kenarı 1/256 piksel indirir; iki çizim aynı satırları kaplar.
+      - Wine'ın Direct3D'si OpenGL ile piksel piksel aynıdır. DXVK bir sahnede tek pikselde 3/255 ayrılır (sınır 2/255).
+    - **Sınama takımı Wine'da koşar:** her programın yanında onu Wine'da çalıştıran bir başlatıcı üretilir. Linux'un çağrılarını
+      durduran ya da bozan betikler (`ANTHRACITE_TESTS_LINUX`) ile çekirdek ve bellek zorlama sınamaları orada kurulmaz.
+      Wine her zaman kendi geçici klasöründe koşar (`windows.nix`), kişinin `~/.wine`'ına dokunmaz. Gerçek Windows'ta
+      denenene kadar bu sürüm "Wine'da sınandı" diye anılır.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma

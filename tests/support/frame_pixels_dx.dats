@@ -93,7 +93,11 @@ in
     if r >= 0 then let
         prval () = opt_unsome(texels)
         val tall = airlock_int(box.h)
-        val () = if tall > 0 then rows_from(texels, box, to, tall) else ()
+        val () =
+            if tall > 0 then
+                rows_from(texels, box, to, tall)
+            else
+                ()
     in
         picture_close(context, copy, 0u)
     end else let
