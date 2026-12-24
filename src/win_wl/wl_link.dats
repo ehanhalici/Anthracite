@@ -807,6 +807,8 @@ in
 end
 
 implement link_open() = let
+    (* what is offered goes into pipes other programs read *)
+    val () = broken_pipe_watch()
     val directory = environment_text("XDG_RUNTIME_DIR")
 in
     case+ socket_open(directory, environment_text("WAYLAND_DISPLAY")) of

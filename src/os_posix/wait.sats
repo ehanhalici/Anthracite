@@ -28,6 +28,10 @@ typedef Listened = @{
 
 fun listened(fd: FdRead, listening: Listening):<> Listened
 
+(* From now on a write into a pipe or a socket whose reader is gone fails; it does not end the program any
+   more. The programs this one starts are as they always are. *)
+fun broken_pipe_watch():<!ref,!wrt> void
+
 (* How many descriptors a window may listen to at once. *)
 stadef LISTENED_MAX = 6
 

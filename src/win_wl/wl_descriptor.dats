@@ -10,9 +10,7 @@ staload "foundation/arith.sats"
 staload "foundation/budget.sats"
 staload _ = "foundation/budget.dats"
 staload "mem.sats"
-staload "os/wake.sats"
 staload "os_posix/descriptor.sats"
-staload "os_posix/wait.sats"
 staload "win_wl/socket_c.sats"
 staload "win_wl/wl_descriptor.sats"
 staload "win_wl/wl_wire.sats"
@@ -87,28 +85,13 @@ end
 implement descriptor_read(pf | fd, b, s, k) =
     move_bytes(pf | fd, AskRead(), ptr_add<byte>(bufn_ptr(b), s), k, budget_make(INTERRUPTIONS_MAX))
 
-(* What there is to know of the pipe right now. *)
-fn pipe_news{d:nat}(pf: !FdHeld(d) | fd: int(d)):<1> News = let
-    var one = @[Listened][1] (listened(fd, ListenWrite()))
-    var wake: Wake = ~1
-    (* no action: the place tells, and nothing is waited for *)
-    val _ = descriptors_listen(one, 1, wake, 0)
-    val told = one.[0]
-in
-    told.news
-end
-
 (* A pipe that takes no byte has no room: 0 is no end here. *)
-implement pipe_write(pf | fd, b, s, k) =
-    case+ pipe_news(pf | fd) of
-    | NewsNone() => MOVED_LATER
-    | NewsEnded() => MOVED_FAILED
-    | NewsReady() => let
-            val at = ptr_add<byte>(bufn_ptr(b), s)
-            val put = move_bytes(pf | fd, AskWrite(), at, k, budget_make(INTERRUPTIONS_MAX))
-        in
-            if put = 0 then MOVED_LATER else put
-        end
+implement pipe_write(pf | fd, b, s, k) = let
+    val at = ptr_add<byte>(bufn_ptr(b), s)
+    val put = move_bytes(pf | fd, AskWrite(), at, k, budget_make(INTERRUPTIONS_MAX))
+in
+    if put = 0 then MOVED_LATER else put
+end
 
 (* The bytes of the file from the one numbered o on. *)
 fun file_rest{d:nat}{c,n:nat | n <= c; c <= SZ_MAX}{o:nat | o <= n}{b:nat} .<n-o,b>. (

@@ -14,7 +14,7 @@ static inline void anth_stop_ends_are(int told, int heard) { anth_stop_told = to
 static inline int anth_hold_none(struct sigaction *action) { return sigemptyset(&action->sa_mask); }
 %}
 
-(* The signals that ask a program to end, what is done when one comes, and poll(2): wait_posix.dats alone
+(* The signals that end a program, what is done when one comes, and poll(2): wait_posix.dats alone
    imports this face. *)
 
 (* ---- Signals (signal.h) ---- *)
@@ -25,6 +25,8 @@ macdef SIGINT = $extval(SignalNumber, "SIGINT")
 macdef SIGTERM = $extval(SignalNumber, "SIGTERM")
 macdef SIGHUP = $extval(SignalNumber, "SIGHUP")
 macdef SIGQUIT = $extval(SignalNumber, "SIGQUIT")
+(* A write into a pipe nobody reads any more. *)
+macdef SIGPIPE = $extval(SignalNumber, "SIGPIPE")
 
 abst@ype SignalHandler = $extype "anth_stop_handler"
 
@@ -40,6 +42,11 @@ typedef SignalAction = $extype_struct "struct sigaction" of {
 fun stop_noted(signal: int): void = "ext#anth_stop_note"
 
 macdef STOP_NOTED = $extval(SignalHandler, "anth_stop_note")
+
+(* Nothing is to be done: the write that raised it answers an error. *)
+fun pipe_broken(signal: int): void = "ext#anth_pipe_broken"
+
+macdef PIPE_BROKEN = $extval(SignalHandler, "anth_pipe_broken")
 
 (* No signal is held back while the handler runs. *)
 fun os_hold_none(action: &SignalAction):<!wrt> int = "mac#anth_hold_none"

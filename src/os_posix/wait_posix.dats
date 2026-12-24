@@ -57,27 +57,34 @@ in
         ()
 end
 
+fn signal_handled(signal: SignalNumber, handler: SignalHandler):<!wrt> void = let
+    var action: SignalAction?
+    val () = action.sa_handler := handler
+    val () = action.sa_flags := 0
+    (* no error: the action is there *)
+    val _ = os_hold_none(action)
+    (* no error: a signal of this name can be handled *)
+    val _ = os_sigaction(signal, action, the_null_ptr)
+in
+end
+
 implement stop_signal_watch() = let
     val () =
         if int_word(stop_heard_now) < 0 then
             stop_pipe_open()
         else
             ()
-    var action: SignalAction?
-    val () = action.sa_handler := STOP_NOTED
-    val () = action.sa_flags := 0
-    (* no error: the action is there *)
-    val _ = os_hold_none(action)
-    (* no error: a signal of this name can be handled *)
-    val _ = os_sigaction(SIGINT, action, the_null_ptr)
-    (* the same *)
-    val _ = os_sigaction(SIGTERM, action, the_null_ptr)
-    (* the same *)
-    val _ = os_sigaction(SIGHUP, action, the_null_ptr)
-    (* the same *)
-    val _ = os_sigaction(SIGQUIT, action, the_null_ptr)
+    val () = signal_handled(SIGINT, STOP_NOTED)
+    val () = signal_handled(SIGTERM, STOP_NOTED)
+    val () = signal_handled(SIGHUP, STOP_NOTED)
 in
+    signal_handled(SIGQUIT, STOP_NOTED)
 end
+
+implement pipe_broken(signal) = ()
+
+(* Handled and not ignored: a program that is started takes over what is ignored. *)
+implement broken_pipe_watch() = signal_handled(SIGPIPE, PIPE_BROKEN)
 
 (* ---- Waiting ----------------------------------------------------------------------- *)
 

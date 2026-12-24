@@ -26,13 +26,13 @@ fun descriptor_read{d:nat}{c:nat}{s:nat; k:pos | s + k <= c}(
     k: int(k)
 ):<!wrt> Moved(k)
 (* Up to k of the bytes of b from the one numbered s on go into a pipe. One that nobody reads any more is a
-   failure, and is found before the write: writing there would raise SIGPIPE, which ends the program. *)
+   failure (broken_pipe_watch, os_posix/wait.sats). *)
 fun pipe_write{d:nat}{c:nat}{s:nat; k:pos | s + k <= c}(
     pf: !FdHeld(d) | fd: int(d),
     b: !BufN(c),
     s: int(s),
     k: int(k)
-):<1> Moved(k)
+):<!wrt> Moved(k)
 
 datatype FileFate =
     | FileRead
