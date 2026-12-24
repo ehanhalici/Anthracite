@@ -18,3 +18,13 @@ PHYSICAL=$(for n in "${CPUS[@]}"; do cat "/sys/devices/system/cpu/cpu$n/topology
 export PYTHON_CPU_COUNT=${#CPUS[@]}   # as many processes as cores, for the gates that start one for each
 # cores FROM COUNT : that part of them, as taskset takes it
 cores() { local part=("${CPUS[@]:$1:$2}"); (IFS=,; echo "${part[*]}"); }
+# apart COUNT : so many of them that are of different physical cores, as far as there are
+apart() {
+  local n core seen=" " part=()
+  for n in "${CPUS[@]}"; do
+    core=$(cat "/sys/devices/system/cpu/cpu$n/topology/thread_siblings_list")
+    [[ "$seen" = *" $core "* ]] || { seen+="$core "; part+=("$n"); }
+    [ ${#part[@]} -lt "$1" ] || break
+  done
+  (IFS=,; echo "${part[*]}")
+}

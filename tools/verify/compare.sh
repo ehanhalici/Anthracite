@@ -27,7 +27,7 @@ run "$R/conf/conf" "$B/conf_diff" "$I/conf/conf.txt" & run "$R/conf/tables" "$B/
 run "$R/conf/search" "$B/conf_diff" search "$case_bin" "$I/conf/search.txt" &
 run "$R/misc/tables" "$B/misc_diff" tables & run "$R/misc/merge" "$B/misc_diff" merge "$I/misc/merge.txt" &
 run "$R/misc/names" "$B/misc_diff" names "$I/misc/names.txt" & run "$R/misc/parse" "$B/misc_diff" parse "$I/misc/keyseq.txt" &
-run "$R/math/math" taskset -c "$(cores 0 2)" "$B/math_diff" "$I/math.txt" "$I/mvault" & run "$R/img/img" "$B/img_diff" "$R/in/list.txt" &
+run "$R/math/math" taskset -c "$(apart 2)" "$B/math_diff" "$I/math.txt" "$I/mvault" & run "$R/img/img" "$B/img_diff" "$R/in/list.txt" &
 wait
 shape dejavu "$M" "$N" "$M" "$E" & shape plexreg "$P/IBMPlexMono-Regular.ttf" "$N" "$M" "$E" &
 shape plexlight "$P/IBMPlexMono-Light.ttf" "$M" "$N" "$E" & shape plexital "$P/IBMPlexMono-LightItalic.ttf" "$E" "$P/IBMPlexMono-SemiBold.ttf" "$N" &
