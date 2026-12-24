@@ -13,6 +13,9 @@ With Weston the program is a Wayland one: in a Weston on the display, or, for on
 in one without a screen, where nothing can be typed and those steps are left out (told as skipped).
 XDOTOOL and IMPORT name the programs, and XKB the directory of the keyboard layouts (share/X11/xkb).
 
+A program for Windows (anthracite.exe) runs with Wine, in the shell of windows.nix, over a Windows of its own in the run
+directory. DXVK=1 has its Direct3D 11 done by the libraries of ANTHRACITE_DXVK in place of Wine's own.
+
 A program that is one static file runs as on a machine that has nothing for it: no library, no font, no program, no
 table of a window system, only the file itself, the directories of the run and those the kernel fills.
 """
@@ -20,6 +23,7 @@ import contextlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import time
@@ -56,12 +60,34 @@ exec chroot "$root" /program "$@"
 """
 
 
+def windows(directory, exe, environment):
+    """A new Windows in the directory, with the program in it: what starts the program there."""
+    place = directory / "windows"
+    place.mkdir(parents=True)
+    environment |= {"WINEPREFIX": str(place / "prefix"), "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml="}
+    wine = os.environ["ANTHRACITE_WINE"]
+    # one screen of the size X tells: Xephyr's list of modes has none, and DXVK divides by the rate of the first
+    for step in (["wineboot", "-i"], ["reg", "add", r"HKCU\Software\Wine\X11 Driver", "/v", "UseXRandR", "/t", "REG_SZ",
+                                      "/d", "N", "/f"]):
+        subprocess.run([wine, *step], env=environment, check=True, capture_output=True, timeout=120)
+    server = os.path.join(os.path.dirname(wine), "wineserver")
+    subprocess.run([server, "-w"], env=environment, check=True, timeout=60)
+    shutil.copy(exe, place)
+    if os.environ.get("DXVK"):
+        for library in ("d3d11.dll", "dxgi.dll"):
+            shutil.copyfile(os.path.join(os.environ["ANTHRACITE_DXVK"], library), place / library)
+        environment |= {"WINEDLLOVERRIDES": "mscoree,mshtml=;d3d11,dxgi=n", "MESA_VK_WSI_DEBUG": "sw"}
+    return [wine, str(place / exe.name)]
+
+
 class Run:
     def __init__(self, build, directory, display, weston):
-        self.exe, self.run, self.display = build / "anthracite", directory, display
+        self.run, self.display = directory, display
+        self.wine = (build / "anthracite.exe").is_file()
+        self.exe = build / ("anthracite.exe" if self.wine else "anthracite")
         self.weston, self.typing = weston, True
         self.command = [str(self.exe)]
-        if not xlib.libraries(self.exe):
+        if not self.wine and not xlib.libraries(self.exe):
             (directory / "root").mkdir(parents=True)
             self.command = ["unshare", "--user", "--map-root-user", "--mount", "sh", "-ec", BARE, "sh", str(directory / "root"),
                             str(self.exe)]
@@ -74,18 +100,24 @@ class Run:
         (self.vault / "öteki.md").write_text("öteki not\n")
         write = lambda path, value: (self.config / path).write_text(json.dumps(value))
         write("config.json", {"autosave_enabled": 0})
-        write("vaults.json", {"active_vault": str(self.vault), "vaults": [
-            {"path": str(self.vault), "name": "vault", "conf_dir": "v_0"}]})
+        write("vaults.json", {"active_vault": self.told(self.vault), "vaults": [
+            {"path": self.told(self.vault), "name": "vault", "conf_dir": "v_0"}]})
         write("v_0/session.json", {
             "viewmode": 0, "split": 0, "active": 0, "right_active": 0, "sidebar_open": 1, "tab_count": 1,
-            "open_dirs": [], "tabs": [{"path": str(self.note), "scroll": 0, "pane": 0}]})
+            "open_dirs": [], "tabs": [{"path": self.told(self.note), "scroll": 0, "pane": 0}]})
         self.x11 = {**os.environ, "DISPLAY": display}
         home = str(directory / "home")
         self.environment = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": home, "XDG_STATE_HOME": home,
                             "XDG_CACHE_HOME": home, "XDG_DATA_HOME": home, "LANG": "C.UTF-8",
-                            "ANTHRACITE_CONFIG_DIR": str(self.config), "DISPLAY": display}
+                            "ANTHRACITE_CONFIG_DIR": self.told(self.config), "DISPLAY": display}
         self.environment.pop("WAYLAND_DISPLAY", None)
+        if self.wine:
+            self.command = windows(directory, self.exe, self.environment)
         self.pictures, self.starts = 0, 0
+
+    def told(self, path):
+        """The path as the program is told it: Wine has the root of this machine as drive Z."""
+        return f"Z:{path}" if self.wine else str(path)
 
     # ---- What a person does ----
 
@@ -145,13 +177,25 @@ class Run:
         self.starts += 1
         self.log = self.run / f"log_{self.starts}"
         with open(self.log, "wb") as log:
-            process = subprocess.Popen([*self.command, str(self.vault)], env=self.environment, cwd=self.run,
+            process = subprocess.Popen([*self.command, self.told(self.vault)], env=self.environment, cwd=self.run,
                                        stdout=log, stderr=log)
         if not self.weston:
             self.window("--name", "^Anthracite$")
         time.sleep(2)
         assert process.poll() is None, ("it ended", self.said())
         return process
+
+    def end(self, program):
+        """Asked to end in order: by the system, or, with Wine, by the button of its window. Its answer."""
+        if self.wine:
+            self.xdo("search", "--onlyvisible", "--name", "^Anthracite$", "windowquit")
+        else:
+            program.terminate()
+        try:
+            return program.wait(15)
+        except subprocess.TimeoutExpired:
+            program.kill()
+            raise
 
     def said(self):
         return self.log.read_text(errors="replace")
@@ -191,20 +235,14 @@ class Run:
                 self.contested()
             self.second_copy()
         finally:
-            program.terminate()
-            try:
-                code = program.wait(15)
-            except subprocess.TimeoutExpired:
-                program.kill()
-                raise
+            code = self.end(program)
         assert code == 0, (code, self.said()[-600:])
         print("step=ends status=ok")
 
     def again(self):
         program, before = self.start(), self.note.read_text()
         self.picture("opened_again")
-        program.terminate()
-        assert program.wait(15) == 0, self.said()[-600:]
+        assert self.end(program) == 0, self.said()[-600:]
         assert self.note.read_text() == before, self.note.read_text()
         print("step=opens_again status=ok")
 
@@ -235,7 +273,7 @@ class Run:
         self.picture("contested")
 
     def second_copy(self):
-        done = subprocess.run([*self.command, str(self.vault)], env=self.environment, cwd=self.run,
+        done = subprocess.run([*self.command, self.told(self.vault)], env=self.environment, cwd=self.run,
                               capture_output=True, text=True, timeout=15)
         assert "event=single_instance status=blocked" in done.stdout, (done.returncode, done.stdout[-400:])
         print("step=second_copy_is_refused status=ok")
