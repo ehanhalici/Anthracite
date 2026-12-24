@@ -1,7 +1,7 @@
 (* The runner of tests/os_win/verify_win_system.py for src/os_win/files_*.dats, in the directory at argv[1], which is
    new and empty but for what the script made: the contract every backend is held to (tests/os/files_contract.hats), and
    what Windows alone has: files another program holds or that may only be read, names that mean something else there,
-   paths over 260 units, junctions, and a swap that breaks off in the middle. *)
+   paths over 260 units, junctions, a swap that breaks off in the middle, and what becomes of the texts it leaves. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -10,6 +10,9 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
+staload "ingress/ingress.sats"
+staload "ingress/note_recovery.sats"
+staload "os/beside_names.sats"
 staload "os/cstr.sats"
 staload "os/files.sats"
 staload "os/process.sats"
@@ -300,6 +303,57 @@ fun w_second_half_without_a_folder_loses_nothing(dir: string): bool =
         andalso holds_text(dir, "spare", "new")
         andalso has_entries(dir, ".", 2)
 
+(* ---- The texts it leaves ---------------------------------------------------------------------------- *)
+
+fun left_beside(
+    dir: string,
+    name: string,
+    use: BesideFor,
+    number: BesideNumber,
+    text: string
+): bool = let
+    val note = need_path_in(dir, name)
+    val place = path_beside(buf_cstr(note), use, number)
+    val () = buf_free(note)
+    val bytes = text_buf(text)
+    val written = is_done(write_file(buf_cstr(place), bytes))
+    val () = buf_free(bytes)
+    val () = buf_free(place)
+in
+    written
+end
+
+(* The vault in dir is opened. *)
+fun opened_as_a_vault(dir: string): bool = let
+    val (pf | ()) = ingress_open()
+    val vault = need_path(dir)
+    val () = recovered_free(ingress_recover_notes(pf | vault))
+    val () = buf_free(vault)
+    prval () = ingress_close(pf)
+in
+    true
+end
+
+(* Ended behind the first half (the note is at the first name and nothing has its own), behind the second (what it
+   held is at the other name), and before the new text was compared: each text is a note once the vault is opened. *)
+fun w_left_texts_become_notes(dir: string): bool =
+    is_done(made_dir(dir, "deep"))
+        andalso left_beside(dir, "deep/first.md", BesideOld(), 0, "first")
+        andalso is_done(saved(dir, "second.md", "new"))
+        andalso left_beside(dir, "second.md", BesideOld(), 500, "theirs")
+        andalso left_beside(dir, "second.md", BesideNew(), 1, "ne")
+        andalso is_done(saved(dir, "third.md", "new"))
+        andalso left_beside(dir, "third.md", BesideStaged(), 0, "theirs")
+        andalso left_beside(dir, "third.md", BesideStaged(), 1, "new")
+        andalso opened_as_a_vault(dir)
+        andalso holds_text(dir, "deep/first.md", "first")
+        andalso has_entries(dir, "deep", 1)
+        andalso holds_text(dir, "second.md", "new")
+        andalso holds_text(dir, "second (kurtarılan).md", "theirs")
+        andalso holds_text(dir, "third.md", "new")
+        andalso holds_text(dir, "third (kurtarılan).md", "theirs")
+        andalso has_entries(dir, ".", 5)
+
 (* ---- Names ------------------------------------------------------------------------------------------- *)
 
 (* A name Windows reads in another way than it is written is asked of nobody. *)
@@ -565,6 +619,7 @@ fun windows_contract(root: string, errors: &Nat >> _): void = let
         w_second_half_without_a_folder_loses_nothing,
         errors
     )
+    val () = asked(root, "left_texts_become_notes", w_left_texts_become_notes, errors)
     val () = asked(root, "other_meanings_are_refused", w_other_meanings_are_refused, errors)
     val () = asked(root, "open_directory_is_not_left", w_open_directory_is_not_left, errors)
     val () = asked(root, "case_does_not_part_names", w_case_does_not_part_names, errors)

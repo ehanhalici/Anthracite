@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """One program built for a backend and a window, used from the outside as a person does: it opens a vault of its own,
 gets Turkish and Arabic typed, copies and pastes, sees a note change on disk, does not write over what another program
-wrote meanwhile, lets no second copy of itself in, ends in order and opens again as it was left. What counts is what
-is in the files and in the log; the pictures are for looking at.
+wrote meanwhile, lets no second copy of itself in, ends in order and opens again as it was left. Then it makes notes of
+the texts a save left that was cut off, and saves a note with the longest name there is. What counts is what is in the
+files and in the log; the pictures are for looking at.
 
 usage: end_to_end.py <build directory> <run directory, new> <X11 display :5.0, :6.0 or :7.0> [<weston>]
 
@@ -50,6 +51,7 @@ xkb_symbols "basic" {
 KEYS = {TURKISH: "shift+47 31 34 65 59 60 35 65 shift+34 shift+35 shift+48",
         ARABIC: "shift+10 shift+11 shift+12 shift+13 shift+14"}
 FIRST = "ilk not\n"
+LONGEST = "ş" * 126 + ".md"     # 255 bytes, the most a name can have
 # The root of a machine with nothing on it: $1 is an empty directory, $2 the program, the rest its arguments. The
 # process stays the one that was started, so a signal and the end of it are the program's own.
 BARE = """root=$1 exe=$2; shift 2
@@ -58,6 +60,15 @@ touch "$root/program"; mount --bind "$exe" "$root/program"
 mkdir -p "$root$PWD"; mountpoint -q "$root$PWD" || mount --bind "$PWD" "$root$PWD"
 exec chroot "$root" /program "$@"
 """
+
+
+def beside(note, use, number=0):
+    """The file a save puts beside the note for that use (src/os/beside_names.sats)."""
+    name, value = note.name.encode(), 14695981039346656037
+    for byte in name:
+        value = (value ^ byte) * 1099511628211 % 2**64
+    cut = name[:200].decode(errors="ignore")
+    return note.parent / f".anthracite-{use}-{value:016x}-{number:03}-{cut}.tmp"
 
 
 def windows(directory, exe, environment):
@@ -102,9 +113,7 @@ class Run:
         write("config.json", {"autosave_enabled": 0})
         write("vaults.json", {"active_vault": self.told(self.vault), "vaults": [
             {"path": self.told(self.vault), "name": "vault", "conf_dir": "v_0"}]})
-        write("v_0/session.json", {
-            "viewmode": 0, "split": 0, "active": 0, "right_active": 0, "sidebar_open": 1, "tab_count": 1,
-            "open_dirs": [], "tabs": [{"path": self.told(self.note), "scroll": 0, "pane": 0}]})
+        self.opens(self.note)
         self.x11 = {**os.environ, "DISPLAY": display}
         home = str(directory / "home")
         self.environment = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": home, "XDG_STATE_HOME": home,
@@ -118,6 +127,12 @@ class Run:
     def told(self, path):
         """The path as the program is told it: Wine has the root of this machine as drive Z."""
         return f"Z:{path}" if self.wine else str(path)
+
+    def opens(self, note):
+        """The next start has that note open."""
+        (self.config / "v_0/session.json").write_text(json.dumps({
+            "viewmode": 0, "split": 0, "active": 0, "right_active": 0, "sidebar_open": 1, "tab_count": 1,
+            "open_dirs": [], "tabs": [{"path": self.told(note), "scroll": 0, "pane": 0}]}, ensure_ascii=False))
 
     # ---- What a person does ----
 
@@ -247,6 +262,47 @@ class Run:
         assert self.note.read_text() == before, self.note.read_text()
         print("step=opens_again status=ok")
 
+    def left_by_a_save(self):
+        """A program killed while it saved left texts under names no one sees: they are notes once the vault is
+        open. The save that follows is of the note with the longest name."""
+        deep, longest = self.vault / "klasör" / "derin.md", self.vault / LONGEST
+        deep.parent.mkdir()
+        deep.write_text("bugünkü\n")
+        longest.write_text("uzun adlı\n")
+        texts = {beside(deep, "staged"): "onların metni\n", beside(self.vault / "alınmış.md", "old"): "notun kendisi\n",
+                 beside(longest, "staged"): "uzun adlının öteki metni\n"}
+        for place, text in texts.items():
+            place.write_text(text)
+        beside(deep, "new").write_text("yar")
+        self.opens(longest)
+        program = self.start()
+        try:
+            notes = {deep: "bugünkü\n", self.vault / "klasör" / "derin (kurtarılan).md": "onların metni\n",
+                     self.vault / "alınmış.md": "notun kendisi\n", longest: "uzun adlı\n",
+                     self.vault / ("ş" * 119 + " (kurtarılan).md"): "uzun adlının öteki metni\n"}
+            wrong = {path.name: path.is_file() and path.read_text() for path, text in notes.items()
+                     if not path.is_file() or path.read_text() != text}
+            assert not wrong, (wrong, self.said()[-600:])
+            hidden = [str(path) for path in self.vault.rglob(".anthracite*")]
+            assert not hidden, hidden
+            assert self.said().count("event=note_recovered") == 3, self.said()[-600:]
+            print("step=what_a_killed_save_left_is_a_note status=ok")
+            self.picture("recovered")
+            if self.typing:
+                self.xdo("mousemove", "700", "300")
+                self.xdo("click", "1")
+                self.key("ctrl+Home")
+                self.types("bir")
+                self.key("ctrl+s")
+                self.until(lambda: longest.read_text() == "biruzun adlı\n", "longest_name_is_saved")
+                assert not [*self.vault.rglob(".anthracite*")]
+                self.picture("longest_name")
+            else:
+                print("step=longest_name_is_saved status=skipped reason=no_screen")
+        finally:
+            code = self.end(program)
+        assert code == 0, (code, self.said()[-600:])
+
     def used(self):
         self.xdo("mousemove", "700", "300")
         self.xdo("click", "1")
@@ -304,6 +360,8 @@ def main():
         run.session()
     with run.place():
         run.again()
+    with run.place():
+        run.left_by_a_save()
     print("event=end_to_end status=passed")
 
 
