@@ -827,3 +827,16 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
   endforeach()
 endif()
+
+# The processor's frames in a Wayland window (src/surf_cpu_wl): which buffer a frame goes into and how it is told
+# in parts, and what a compositor sees of every buffer.
+if("surf_cpu_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(frame_places_contracts tests/surf_cpu_wl/frame_places_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/frame_places_dats.c")
+  add_test(NAME frame_places_contracts COMMAND frame_places_contracts)
+  anthracite_contract_test(cpu_buffers_contracts tests/surf_cpu_wl/cpu_buffers_contracts.dats)
+  target_link_libraries(cpu_buffers_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME cpu_buffers_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_wl/verify_cpu_buffers.py"
+    "$<TARGET_FILE:cpu_buffers_contracts>")
+  set_tests_properties(cpu_buffers_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()
