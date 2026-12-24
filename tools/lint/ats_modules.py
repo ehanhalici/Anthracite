@@ -101,30 +101,44 @@ BACKENDS = {
     "src/os_posix": ("src/os",),
     "src/os_linux": ("src/os",),
     "src/win_x11": ("src/win",),
+    "src/win_wl": ("src/win",),
     "src/gfx_gpu": ("src/gfx",),
     "src/gfx_gl": ("src/gfx_gpu",),
+    "src/gfx_cpu": ("src/gfx",),
     "src/surf_gl_x11": ("src/gfx", "src/win_x11"),
+    "src/surf_cpu_x11": ("src/gfx", "src/win_x11"),
+    "src/surf_gl_wl": ("src/gfx", "src/win_wl"),
+    "src/surf_cpu_wl": ("src/gfx", "src/win_wl"),
 }
 # Files of a backend directory that others may import, and which files or modules may: the state
 # type a shared face is made of, and what two layers of one backend tell each other.
 BACKEND_DOORS = {
     "src/os_posix/wake_state.sats": ("src/os/wake.sats",),
     "src/os_posix/lock_state.sats": ("src/os/instance_lock.sats",),
-    "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11"),
+    "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11", "src/win_wl", "src/surf_gl_wl", "src/surf_cpu_wl"),
+    "src/os_posix/wait.sats": ("src/win_x11", "src/win_wl"),
     "src/os_linux/watch_state.sats": ("src/os/change_watch.sats",),
     "src/win_x11/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
-    "src/win_x11/x11_surface.sats": ("src/surf_gl_x11",),
+    "src/win_x11/x11_surface.sats": ("src/surf_gl_x11", "src/surf_cpu_x11"),
+    "src/win_wl/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
+    "src/win_wl/wl_surface.sats": ("src/surf_gl_wl", "src/surf_cpu_wl"),
     "src/surf_gl_x11/surf_state.sats": ("src/win_x11",),
+    "src/surf_cpu_x11/surf_state.sats": ("src/win_x11",),
+    "src/surf_gl_wl/surf_state.sats": ("src/win_wl",),
+    "src/surf_cpu_wl/surf_state.sats": ("src/win_wl",),
     "src/gfx_gpu/gfx_state.sats": ("src/gfx/gfx.sats",),
     "src/gfx_gpu/gpu_dev.sats": ("src/gfx_gl",),
     "src/gfx_gpu/vertex_layout.hats": ("src/gfx_gl",),
-    "src/gfx_gpu/render_open.sats": ("src/surf_gl_x11",),
+    "src/gfx_gpu/render_open.sats": ("src/surf_gl_x11", "src/surf_gl_wl"),
     "src/gfx_gl/gpu_state.sats": ("src/gfx_gpu/gpu_dev.sats",),
-    "src/gfx_gl/gl_device.sats": ("src/surf_gl_x11",),
+    "src/gfx_gl/gl_device.sats": ("src/surf_gl_x11", "src/surf_gl_wl"),
+    "src/gfx_cpu/gfx_state.sats": ("src/gfx/gfx.sats",),
+    "src/gfx_cpu/frame_out.sats": ("src/surf_cpu_x11", "src/surf_cpu_wl"),
 }
 # Owners of the raw faces: the operating system, the window, their backends, and the ingress
 # layer itself.
-RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/win", "src/win_x11", "src/surf_gl_x11", "src/ingress")
+RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/win", "src/win_x11", "src/win_wl", "src/surf_gl_x11",
+                   "src/surf_cpu_x11", "src/surf_gl_wl", "src/surf_cpu_wl", "src/ingress")
 # The imperative shell: the only modules that hold the Ingress capability.
 SHELL_MODULES = ("src", "src/core_runtime", "src/ui_workspace/application", "src/ui_workspace/workers")
 # Faces whose calls are effects (a log line, a counter, a GL call): M007 / ATS024.
@@ -134,7 +148,7 @@ EFFECT_FACES = (
     "src/gfx_gl/gl.sats",
 )
 # A drawing backend owns its graphics context, so it belongs to the effect region with the raw owners.
-EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/gfx_gpu", "src/gfx_gl")
+EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/gfx_gpu", "src/gfx_gl", "src/gfx_cpu")
 # Faces of the shell alone (M008): what they do shows outside the program (a log line on stderr,
 # a directory made for a self-test), or they are the runtime kernel's own: the machine's processors
 # and counters, memory straight from the system, threads.

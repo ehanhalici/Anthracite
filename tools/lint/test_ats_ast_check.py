@@ -180,6 +180,15 @@ def patsopt():
 
 
 @unittest.skipUnless(patsopt(), "patsopt not available")
+class Names(unittest.TestCase):
+    def test_a_backend_directory_is_read_as_its_build_compiles_it(self):
+        for rel, names in (("src/gfx_cpu/fill.dats", ["ANTHRACITE_GFX_CPU"]),
+                           ("src/surf_cpu_wl/private/a.dats", ["ANTHRACITE_GFX_CPU", "ANTHRACITE_WIN_WL"]),
+                           ("tests/win_wl/a_contracts.dats", ["ANTHRACITE_WIN_WL"]),
+                           ("src/gfx/gfx.sats", []), ("src/win_x11/x11.sats", []), ("src/mem.sats", [])):
+            self.assertEqual(ast.unit_names(rel), names, rel)
+
+
 class EndToEnd(unittest.TestCase):
     """Real patsopt on fixtures in a scratch tree."""
 

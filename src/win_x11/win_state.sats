@@ -7,7 +7,12 @@ staload "foundation/pixel.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "os/wake.sats"
+#if defined(ANTHRACITE_GFX_CPU)
+#then
+staload SURFACE = "surf_cpu_x11/surf_state.sats"
+#else
 staload SURFACE = "surf_gl_x11/surf_state.sats"
+#endif
 staload "win_x11/x11_selection.sats"
 
 (* What a program asked of this window's selection: who, which selection, in which form, the property

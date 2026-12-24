@@ -1,7 +1,13 @@
 (* What the X11 window asks of the directory that draws in it (src/surf_gl_x11 and its like): the visual the window is
    made with, and the surface over the window once it is there. *)
 staload "win/win.sats"
+#if defined(ANTHRACITE_GFX_CPU)
+#then
+staload STATE = "surf_cpu_x11/surf_state.sats"
+#else
 staload STATE = "surf_gl_x11/surf_state.sats"
+
+#endif
 
 vtypedef Surface = $STATE.SurfState
 (* What the choice of the visual leaves for the surface. *)

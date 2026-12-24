@@ -60,6 +60,10 @@ ROOT = gate.ROOT
 UNIT_DIRS = ("src", "tests", "tools/script")
 INCLUDE_DIRS = ("src", "tests", "tools/script", "build")
 CACHE_VERSION = "1"
+# The names the build defines (cmake/Backend.cmake) when a backend is chosen, by the word its
+# directories carry (src/gfx_cpu, src/surf_cpu_wl, tests/win_wl): a unit of such a directory is read as
+# that build compiles it, every other one as OpenGL in an X11 window.
+BACKEND_NAMES = {"cpu": "ANTHRACITE_GFX_CPU", "wl": "ANTHRACITE_WIN_WL"}
 
 LOC = re.compile(r"^(?P<path>.*): (?P<b>\d+)\(line=(?P<l>\d+), offs=(?P<c>\d+)\) -- (?P<e>\d+)\(line=(?P<el>\d+), offs=(?P<ec>\d+)\)$")
 WARN = re.compile(r"ignored: (\w+)\((.*)\)\s*$")
@@ -414,6 +418,12 @@ class LineCache:
         return self.files[path]
 
 
+def unit_names(rel: str) -> list:
+    """The names defined for a unit, from the directory it lies in."""
+    words = rel.split("/")[1].split("_") if rel.count("/") >= 2 else []
+    return [name for word, name in BACKEND_NAMES.items() if word in words]
+
+
 def analyse_unit(args: tuple) -> dict:
     patsopt, patshome, rel, cache_dir = args
     file_hash = sha((ROOT / rel).read_bytes())
@@ -428,7 +438,10 @@ def analyse_unit(args: tuple) -> dict:
         except (OSError, ValueError, KeyError):
             pass
     flag = "-s" if rel.endswith(".sats") else "-d"
-    cmd = [patsopt, "--jsonize-2"]
+    cmd = [patsopt]
+    for name in unit_names(rel):
+        cmd += ["-DATS", name]
+    cmd += ["--jsonize-2"]
     for d in INCLUDE_DIRS:
         cmd += ["-IATS", d]
     cmd += [flag, rel]

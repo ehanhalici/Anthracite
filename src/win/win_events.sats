@@ -7,7 +7,13 @@ staload "foundation/instant.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/win.sats"
+#if defined(ANTHRACITE_WIN_WL)
+#then
+staload STATE = "win_wl/win_state.sats"
+#else
 staload STATE = "win_x11/win_state.sats"
+
+#endif
 
 (* One event as the window system told it, in the program's words: each number as its gate read it
    (win/event_words.sats), so one out of its field's range is the reject value here. A field the kind
