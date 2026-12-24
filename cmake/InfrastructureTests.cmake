@@ -773,3 +773,63 @@ find_program(ANTHRACITE_WESTON weston DOC "A Wayland compositor for the test of 
 add_test(NAME wayland_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_weston.py"
   "$<TARGET_FILE:wl_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
 set_tests_properties(wayland_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+
+# The contracts of the operating system's faces (tests/os/*_contract.hats), each built twice: over the
+# backend of the system the program is built for, and over a system in memory (tests/os_memory).
+#
+# The units over the system in memory are compiled once more with two files in front of src: the watcher's
+# state, which the face names by its place in the Linux backend (tests/os_memory/os_linux/watch_state.sats),
+# and os/files.sats with every effect allowed, since a system in memory reads and writes a state of its own;
+# the face is otherwise the same text, made from the one in src. patsopt asks the last -IATS directory first.
+if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(MEMORY_OS_DIR "${CMAKE_CURRENT_BINARY_DIR}/os_memory")
+  set(MEMORY_OS_FACE "${MEMORY_OS_DIR}/face/os/files.sats")
+  file(MAKE_DIRECTORY "${MEMORY_OS_DIR}/face/os")
+  add_custom_command(OUTPUT "${MEMORY_OS_FACE}"
+    COMMAND sed -e "s/:<!wrt>/:<1>/" -e "s/:<!ntm,!ref,!wrt>/:<1>/" "${CMAKE_SOURCE_DIR}/src/os/files.sats" > "${MEMORY_OS_FACE}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/src/os/files.sats" VERBATIM)
+  function(anthracite_memory_compile OUTPUT SOURCE)
+    anthracite_ats_compile("${OUTPUT}" "${SOURCE}" TYPECHECK
+      INCLUDES "$ENV{PATSHOME}" "$ENV{PATSHOME}/share" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests"
+        "${CMAKE_SOURCE_DIR}/tests/os_memory" "${MEMORY_OS_DIR}/face"
+      DEPENDS "${MEMORY_OS_FACE}" "${CMAKE_SOURCE_DIR}/tests/os_memory/os_linux/watch_state.sats")
+  endfunction()
+  # The system itself, and the units of the program that call it: src/ingress and what it asks of src/os.
+  set(MEMORY_OS_C_SOURCES "")
+  foreach(unit tests/os_memory/memory_tree tests/os_memory/memory_act tests/os_memory/memory_os
+      tests/os_memory/memory_files tests/os_memory/memory_watch src/ingress/ingress src/ingress/ingress_need
+      src/ingress/watch src/os/file_stamp src/os/vault_path)
+    get_filename_component(base "${unit}" NAME)
+    anthracite_memory_compile("${MEMORY_OS_DIR}/${base}_dats.c" "${CMAKE_SOURCE_DIR}/${unit}.dats")
+    list(APPEND MEMORY_OS_C_SOURCES "${MEMORY_OS_DIR}/${base}_dats.c")
+  endforeach()
+  add_library(memory_os OBJECT EXCLUDE_FROM_ALL ${MEMORY_OS_C_SOURCES})
+  target_include_directories(memory_os PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  target_compile_definitions(memory_os PRIVATE ATS_MEMALLOC_LIBC)
+  add_dependencies(memory_os ats_generated)
+  # They take the place of the program's objects of the same name. The system's own watcher goes: it is made
+  # for the other state.
+  add_library(memory_program STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:memory_os>
+    "$<FILTER:$<TARGET_OBJECTS:anthracite_host>;$<TARGET_OBJECTS:native_text_engine>,EXCLUDE,/(ingress|ingress_need|watch|file_stamp|vault_path|watch_linux)_dats[.]c[.]o$>")
+  set_target_properties(memory_program PROPERTIES LINKER_LANGUAGE C)
+  foreach(name memory_files_contracts memory_watch_contracts memory_replace_contracts)
+    anthracite_memory_compile("${MEMORY_OS_DIR}/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/os/${name}.dats")
+    add_executable(${name} EXCLUDE_FROM_ALL "${MEMORY_OS_DIR}/${name}_dats.c")
+    target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+    target_link_libraries(${name} PRIVATE memory_program anthracite_platform m)
+    target_link_options(${name} PRIVATE -fuse-ld=lld)
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 120 PASS_REGULAR_EXPRESSION "event=${name} errors=0")
+  endforeach()
+  foreach(name system_files_contracts system_watch_contracts)
+    # not anthracite_contract_test: that does not see a change of the contract, which is an included file
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/os/${name}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+    add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c")
+    target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+    target_link_libraries(${name} PRIVATE anthracite_host native_text_engine anthracite_platform m)
+    add_test(NAME ${name} COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_system_contracts.py"
+      "$<TARGET_FILE:${name}>")
+    set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+  endforeach()
+endif()
