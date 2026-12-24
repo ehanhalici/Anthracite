@@ -2,7 +2,7 @@
    it, however that ends. *)
 staload STATE = "os_posix/lock_state.sats"
 
-typedef LockHold = $STATE.LockState
+vtypedef LockHold = $STATE.LockState
 
 datavtype LockTry =
     | LockTaken of LockHold

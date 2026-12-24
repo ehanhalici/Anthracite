@@ -112,7 +112,7 @@ def late_pid_is_told(session, env):
     with HeldLock(session.lock_path, 111111) as lock:
         def visit(regs, entering):
             number = regs[trace.ORIG_RAX]
-            if entering and number == trace.FCNTL and regs[trace.RSI] == fcntl.F_SETLK:
+            if entering and number == trace.FCNTL and regs[trace.RSI] == fcntl.F_OFD_SETLK:
                 asked.append("lock")
             elif entering and number in (trace.NANOSLEEP, trace.CLOCK_NANOSLEEP):
                 asked.append("wait")

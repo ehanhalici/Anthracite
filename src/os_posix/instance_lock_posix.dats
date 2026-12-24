@@ -1,9 +1,6 @@
-(* os/instance_lock.sats over a record lock of fcntl on the lock file.
-
-   Such a lock belongs to the process, and the system drops it when the process closes any descriptor of
-   the file. So a process that holds it never opens the file again here: the second question is answered
-   from what the process keeps (lock_exchange), the file untouched. The lock ends with the process,
-   however that ends, and a file one left behind holds nothing. *)
+(* os/instance_lock.sats over a lock of the open lock file (fcntl). It ends when the descriptor that took it is
+   closed, by the process or by its end, however that comes; another descriptor of the same file, the
+   process's own too, is refused the lock and changes nothing by its close. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -19,21 +16,6 @@ staload "os_posix/files_io.sats"
 staload "os_posix/instance_lock_c.sats"
 staload "os_posix/instance_lock_pid.sats"
 #include "foundation/checked_ix.hats"
-
-(* The descriptor fd is kept: the lock lasts as long as it is open. *)
-fn lock_kept{d:nat}(held: FdHeld(d) | fd: int(d)):<!wrt> void = let
-    prval slot = Some_v(held)
-    val before = lock_exchange(slot | fd)
-in
-    if before >= 0 then let
-        prval Some_v(old) = slot
-    in
-        fd_close(old | before)
-    end else let
-        prval None_v() = slot
-    in
-    end
-end
 
 (* A system numbers its processes from 1. *)
 fn own_pid():<> Nat = let
@@ -94,12 +76,13 @@ fn lock_asked{d:nat}(held: !FdHeld(d) | fd: int(d)):<!wrt> [r:int] int(r) = let
     val () = range.l_whence := int_word(SEEK_SET)
     val () = range.l_start := 0L
     val () = range.l_len := 0L
+    val () = range.l_pid := 0
 in
-    int_word(os_lock_asked(held | fd, F_SETLK, range))
+    int_word(os_lock_asked(held | fd, F_OFD_SETLK, range))
 end
 
-(* Whether the lock that was just refused is another process's: other refusals name no holder. *)
-fn is_held_elsewhere():<!wrt> bool = let
+(* Whether the lock that was just refused is held: other refusals name no holder. *)
+fn is_held():<!wrt> bool = let
     val why = int_word(errno_now)
 in
     if why = int_word(EAGAIN) then
@@ -111,10 +94,9 @@ end
 fn lock_from{d:nat}(held: FdHeld(d) | fd: int(d)):<!wrt> LockTry =
     if lock_asked(held | fd) >= 0 then let
         val () = holder_written(held | fd)
-        val () = lock_kept(held | fd)
     in
-        LockTaken(fd)
-    end else if is_held_elsewhere() then let
+        LockTaken((held | fd))
+    end else if is_held() then let
         val holder = holder_read(held | fd)
         val () = fd_close(held | fd)
     in
@@ -128,36 +110,25 @@ fn lock_from{d:nat}(held: FdHeld(d) | fd: int(d)):<!wrt> LockTry =
 (* rw-r--r-- *)
 macdef LOCK_FILE_MODE = 0644
 
-implement instance_lock(path) =
-    if int_word(lock_descriptor) >= 0 then
-        LockTakenBy(own_pid())
-    else let
-        prval opened = unit_v()
-        val flags = g0uint_lor(O_CREAT, g0uint_lor(O_RDWR, O_CLOEXEC))
-        val fd = os_open_lock(opened | path, flags, i2u(LOCK_FILE_MODE))
-    in
-        if fd >= 0 then let
-            prval Some_v(held) = opened
-        in
-            lock_from(held | fd)
-        end else let
-            prval None_v() = opened
-        in
-            LockNoFile()
-        end
-    end
-
-(* The close gives the lock back. The hold is the number of the descriptor the process keeps. *)
-implement instance_unlock(_) = let
-    prval slot = None_v()
-    val fd = lock_exchange(slot | ~1)
+implement instance_lock(path) = let
+    prval opened = unit_v()
+    val flags = g0uint_lor(O_CREAT, g0uint_lor(O_RDWR, O_CLOEXEC))
+    val fd = os_open_lock(opened | path, flags, i2u(LOCK_FILE_MODE))
 in
     if fd >= 0 then let
-        prval Some_v(held) = slot
+        prval Some_v(held) = opened
     in
-        fd_close(held | fd)
+        lock_from(held | fd)
     end else let
-        prval None_v() = slot
+        prval None_v() = opened
     in
+        LockNoFile()
     end
+end
+
+(* The close gives the lock back. *)
+implement instance_unlock(hold) = let
+    val (held | fd) = hold
+in
+    fd_close(held | fd)
 end

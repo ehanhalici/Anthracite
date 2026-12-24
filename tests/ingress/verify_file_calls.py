@@ -558,8 +558,8 @@ def asked_once(exe, place):
 
 
 def lock_is_held(exe, root):
-    """One process has the lock, names itself in the file and is told so when it asks again; another one
-    is refused. The lock ends with its holder, however that ends."""
+    """One process has the lock, names itself in the file and is told so when it asks again, which opens and
+    closes the file; another one is refused still. The lock ends with its holder, however that ends."""
     place = folder(root)
     lock = place / "kilit"
     lock.write_text("1234567890123456789\nkalan\n")
@@ -604,8 +604,8 @@ def lock_names_its_holder(exe, root):
 
 
 def lock_answers(exe, root):
-    """What the system says no with: another holder, or no lock at all. While it is held the file is not
-    opened again. A holder that cannot name itself holds the lock all the same."""
+    """What the system says no with: another holder, or no lock at all. A holder that cannot name itself holds
+    the lock all the same, and the close of the file asked with in vain does not give it back."""
     place = folder(root)
     lock = place / "kilit"
     (place / "ready").touch()
@@ -620,9 +620,10 @@ def lock_answers(exe, root):
         assert lock.read_text() == "77\n"
         calls = [n for n, p in made if p == "kilit"]
         assert calls.count("open") == calls.count("close") == 3, made
+    taken = ["open", "fcntl", "write"]
     lines, made = traced(exe, root, args, at("write", 1, Step(refuse=errno.ENOSPC)))
     assert lines[0] == lines[4] == "lock=taken" and lines[1].startswith("lock=busy pid="), lines
-    assert [n for n, p in made if p == "kilit"] == ["open", "fcntl", "write", "close"] * 2, made
+    assert [n for n, p in made if p == "kilit"] == [*taken, "open", "fcntl", "read", "close", "close", *taken, "close"], made
     lines, _ = traced(exe, root, args, lambda name, n, path: Step(refuse=errno.EACCES)
                       if name == "open" and path == lock else None)
     assert lines == ["lock=none", "lock=none", *ends, "lock=none"], lines
