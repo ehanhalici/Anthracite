@@ -1729,6 +1729,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     ezmeme güvencesi `renameat2` olmayan sistemde de kurulabilir.
   - **Kapanma sinyali** olaya dönüşür: C'deki bayrak her çeviri biriminde ayrı kopyaydı, ingress'in okuduğu kopya hiç yazılmıyordu.
     Artık tek gerçeklemesi vardır (`os/stop_signal.sats`).
+  - **Bekleme ortaktır** (`os_posix/wait.sats`): X11 ve Wayland penceresi aynı `poll`'u kullanır. Kapatma isteği bayrağa bakıldıktan
+    sonra, `poll` uyumadan önce gelirse bir sonraki olaya kadar fark edilmiyordu (BUG-070); sinyal işleyicisi artık beklemenin
+    dinlediği bir boruya da yazar. Yalnız ilk istek yazılır: boş boruya yazmak ne bekler ne hata verir, `errno`'ya dokunmaz.
+    `pselect` seçilmedi: sinyali başka iş parçacığı alırsa ana iş parçacığını uyandırmaz.
   - **İşlemcileri soran kod** işçi havuzundan ayrıldı: `os/machine.sats` "kaç çekirdek boş, bu çekirdeğe ne kadar önbellek düşer,
     çekirdek ne kadar meşgul" sorularını yanıtlar; `/sys`, `/proc/stat`, `cpu.max` ve ilgi kümesi `os_linux/base/machine_linux.dats`'tadır.
     Havuz CPU numarası görmez; w işçisi w çekirdeğindedir.
@@ -1766,8 +1770,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     atomları her yanıtta değil, açılışta tek soruda istenir.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
-  - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: sinyal
-    tutamacı ve bayrağı, günlük kilidinin hücresi, komut satırının ömür boyu odası, bit alanlı `perf_event_attr` başlatıcısı. Hücreler
+  - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma
+    isteğinin hücreleri, günlük kilidinin hücresi, komut satırının ömür boyu odası, bit alanlı `perf_event_attr` başlatıcısı. Hücreler
     `static` değildir: ikinci bir kopya bağlama hatası verir. Günlük satırı 8192 bayta kadar tek `write` ile çıkar, uzunu kesilmeden
     kilit altında parça parça yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
 

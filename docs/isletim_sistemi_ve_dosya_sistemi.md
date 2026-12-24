@@ -17,7 +17,8 @@ Gerçekleme iki dizindedir: [os_posix](../src/os_posix) yalnız POSIX'te bulunan
 [os_linux](../src/os_linux) yalnız Linux'ta bulunanları (inotify, `renameat2`, `statx`, `/proc`) kullanır.
 Ham bağlar `*_c.sats` dosyalarındadır ve onları yalnız kendi dizinleri içe alır. Bir sistem çağrısının
 `int` cevabı bir kez, [answers.sats](../src/os/answers.sats) kapılarından geçerek tipe çevrilir.
-`base/` altındaki birimler programın geri kalanına dayanmaz ve her çalıştırılabilir dosyaya bağlanır.
+Pencereler olayları [wait.sats](../src/os_posix/wait.sats) ile bekler: pencere bağlantısı, dosya izleyicisi ve kapatma isteği aynı
+beklemeyi bitirir. `base/` altındaki birimler programın geri kalanına dayanmaz ve her çalıştırılabilir dosyaya bağlanır.
 
 `fs_write_buf(path, buffer, bytes)` yol alır ve dosyayı tek adımda değiştirir;
 ilk parametresi dosya tanıtıcısı değildir. `swap_paths(a, b)` iki dosyanın yerini değiştirir: sonrasında
