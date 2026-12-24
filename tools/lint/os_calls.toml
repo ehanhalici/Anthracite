@@ -95,12 +95,10 @@ inotify_add_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChange
 inotify_rm_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
 getxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
 setxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
-# statx, renameat2 (os_linux) and perf_event_open (the kernel's counters): no wrapper in every libc
-syscall = { where = ["src/os_linux", "src/core_runtime/kernel"], elsewhere = "GetFileInformationByHandle; ReplaceFileW, MoveFileExW; no counters" }
+# statx, renameat2, perf_event_open, sched_getaffinity, sched_setaffinity: no wrapper, or no type, in every libc
+syscall = { where = ["src/os_linux", "src/core_runtime/kernel"], elsewhere = "GetFileInformationByHandle; ReplaceFileW, MoveFileExW; no counters; GetProcessAffinityMask, SetThreadAffinityMask" }
 madvise = { where = ["src/os_linux"], elsewhere = "VirtualAlloc, without the hints" }
-sched_getaffinity = { where = ["src/os_linux"], elsewhere = "GetProcessAffinityMask" }
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
-pthread_setaffinity_np = { where = ["src/os_linux"], elsewhere = "SetThreadAffinityMask" }
 ioctl = { where = ["src/core_runtime/kernel"], elsewhere = "no counters" }
 epoll_create1 = { where = ["src/win_x11"], leaves = "poll" }
 epoll_ctl = { where = ["src/win_x11"], leaves = "poll" }

@@ -14,6 +14,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "os/machine.sats"
 staload "os_linux/base/machine_c.sats"
+#include "foundation/checked_ix.hats"
 
 #define CORES 32
 #define CPU_WORDS 16
@@ -84,11 +85,11 @@ end
 local
     staload "os_linux/base/machine_io_c.sats"
 in
-    (* The byte at i of the text buffer (kernel.cats holds unsigned bytes). *)
+    (* The byte at i of the text buffer (machine.cats holds unsigned bytes). *)
     fn kernel_byte{i:nat | i < TEXT_BYTES}(
         pf: !KernelIo | i: int i
     ):<!ref> [c:nat | c < 256] int(c) = let
-        val c = int_of_llint(llint_of_any_int(k_text(i)))
+        val c = int_word(k_text(i))
     in
         (* clamp: a C int that is no byte reads as the end of the text *)
         if c < 0 then 0 else if c < 256 then c else 0
@@ -103,7 +104,8 @@ in
         if n >= TEXT_BYTES then
             n
         else let
-            val got = k_read_text(fd, n, TEXT_BYTES - n)
+            val answer = os_read_text(fd, k_text_room(n), i2sz(TEXT_BYTES - n))
+            val got = int_word(g0int2int_ssize_int(answer))
         in
             if got <= 0 then
                 n
@@ -116,26 +118,34 @@ in
     (* Reads the file named by the path buffer into the text buffer: the byte
        count, or None for a file that cannot be opened (the error stays here). *)
     fn read_path(pf: !KernelIo | (*none*) ):<!wrt> maybe_len = let
-        val fd = k_open_path()
+        val fd = int_word(os_open_path(PATH_ROOM, g0uint_lor_uint(O_RDONLY, O_CLOEXEC)))
     in
         if fd < 0 then
             ~1
         else let
             val n = read_loop(pf | fd, 0)
-            val () = k_close(fd)
+            (* the bytes are here, whatever the end of the descriptor says *)
+            val _ = os_close(fd)
         in
             n
         end
     end
 
-    (* The affinity mask of the thread into set s: true when the call succeeded. *)
+    (* The affinity mask of the thread into set s, which is empty: true when the call succeeded. *)
     fn kernel_affinity{s:nat | s < CPU_SETS}(pf: !KernelIo | s: int s):<!wrt> bool =
-        k_getaffinity(s) = 0
+        os_sched_getaffinity(SYS_sched_getaffinity, 0, CPU_MASK_BYTES, k_set_room(s)) >= 0L
+
+    (* The thread runs on the CPUs of core w alone. *)
+    fn kernel_pin(w: wid):<!wrt> void = let
+        (* no error to act on: a thread that is not held to its core runs on any *)
+        val _ = os_sched_setaffinity(SYS_sched_setaffinity, 0, CPU_MASK_BYTES, k_core_room(w))
+    in
+    end
 
     (* The CPU the thread runs on: ~1 when the system cannot tell, MAX_CPUS for one past the CPU
        table. *)
     fn kernel_cpu(pf: !KernelIo | (*none*) ):<!ref> [c:int | ~1 <= c; c <= MAX_CPUS] int(c) = let
-        val c = int_of_llint(llint_of_any_int(k_getcpu()))
+        val c = int_word(os_getcpu())
     in
         if c < 0 then
             ~1
@@ -145,15 +155,29 @@ in
             MAX_CPUS
     end
 
-    fn kernel_ticks_per_second(pf: !KernelIo | (*none*) ):<!ref> I64 = k_clk_tck()
+    fn kernel_ticks_per_second(pf: !KernelIo | (*none*) ):<!ref> I64 = os_sysconf(_SC_CLK_TCK)
 
-    fn kernel_l2_bytes(pf: !KernelIo | (*none*) ):<!ref> I64 = k_l2_bytes()
+    fn kernel_l2_bytes(pf: !KernelIo | (*none*) ):<!ref> I64 = os_sysconf(SC_LEVEL2_CACHE_SIZE)
 end
 
 (* An indexed int as an llint, the same value. *)
 fn llint_of{v:int}(v: int(v)):<> llint(v) = g1int2int_int_llint(v)
 
 (* ---- paths and reads ---- *)
+(* The bytes of s from i on, i of them already in the path at off. *)
+fun path_bytes{n:nat}{o,i:nat | i <= n; o + n < PATH_BYTES} .<n-i>. (
+    off: int o,
+    s: string n,
+    n: int n,
+    i: int i
+):<!wrt> void =
+    if i < n then let
+        val () = k_set_path_byte(off + i, char2int0(string_get_at(s, i)))
+    in
+        path_bytes(off, s, n, i + 1)
+    end else
+        ()
+
 (* The length is compared as the size_t it is before it becomes an int: an int index below
    PATH_BYTES, never a longer length cut to 32 bits. *)
 fn path_add{o:nat | o < PATH_BYTES}(off: int o, s: string):<1> natLt(PATH_BYTES) = let
@@ -164,7 +188,7 @@ in
         val n = sz2i(len)
     in
         if off + n < PATH_BYTES then let
-            val () = k_path_put(off, s1)
+            val () = path_bytes(off, s1, n, 0)
         in
             off + n
         end else
@@ -935,7 +959,7 @@ end
 
 implement machine_pin_self(i) =
     if core_first_cpu(i, 0) >= 0 then
-        k_pin_self(i)
+        kernel_pin(i)
     else
         ()
 
