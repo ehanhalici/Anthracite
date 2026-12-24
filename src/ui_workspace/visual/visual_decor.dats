@@ -8,7 +8,7 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
-staload "core_render/gl.sats"
+staload "foundation/palette.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_decor.sats"
 

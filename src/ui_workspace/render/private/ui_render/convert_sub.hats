@@ -461,13 +461,13 @@ in
         @{color = col_link(), face = leaf_face(k, style), struck = false}
     else if anth_bit(style, STYLE_LINK) != 0 then (
         if strong then
-            @{color = COL_BOLD_LINK, face = face, struck = false}
+            @{color = col_bold_link(), face = face, struck = false}
         else
             @{color = col_link(), face = face, struck = false}
     ) else if anth_bit(style, STYLE_HIGH) != 0 then
         @{color = col_hightxt(), face = leaf_face(k, style), struck = false}
     else if strong then
-        @{color = COL_BOLD, face = face, struck = false}
+        @{color = col_bold(), face = face, struck = false}
     else if anth_bit(style, STYLE_ITALIC) != 0 then
         @{color = col_task(), face = leaf_face(k, style), struck = false}
     else if anth_bit(style, STYLE_STRIKE) != 0 then

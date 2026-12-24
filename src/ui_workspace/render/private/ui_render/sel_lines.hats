@@ -14,9 +14,6 @@ fn draw_selection{nD1,tD1:nat}(
     else
         ()
 
-(* The block caret: the caret's blue, see-through so the character under it stays readable. *)
-macdef COL_CARET_BLOCK = col_rgba(0x5C, 0x93, 0xED, 0x70)
-
 (* The width of the character at the caret as the editor's face draws it; a zero's advance at a
    line end, at the text end, or for a character the face gives no width. *)
 fn caret_cell_w{nD1,tD1:nat}(
@@ -58,7 +55,8 @@ fn draw_caret{nD1,tD1:nat}(
 in
     case+ shape of
     | CaretBar() => rend_rect(r, at.x, at.y, 2, bar, col_caret())
-    | CaretBlock() => rend_rect(r, at.x, at.y, caret_cell_w(f, r, d, scratch), bar, COL_CARET_BLOCK)
+    | CaretBlock() =>
+        rend_rect(r, at.x, at.y, caret_cell_w(f, r, d, scratch), bar, col_caret_block())
 end
 
 fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
@@ -211,19 +209,14 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
 in
 end
 
-(* Line numbers stay faint beside the text; the caret's line number is the caret's blue. *)
-macdef COL_GUTTER_FAINT = col_rgba(0x8E, 0x90, 0x96, 0x48)
-
-macdef COL_GUTTER_CARET = col_rgba(0x5B, 0x92, 0xEC, 0xFF)
-
 (* The caret's line, or ~1 when no line number is marked (read view, inactive cursor). *)
 typedef GutterCaret = [c:int | c >= ~1] int(c)
 
 fn gutter_color{l:nat}(line: int(l), caret: GutterCaret):<1> uint =
     if line = caret then
-        COL_GUTTER_CARET
+        col_gutter_caret()
     else
-        COL_GUTTER_FAINT
+        col_gutter_faint()
 
 (* Whether the indent guides are drawn: in the edit view only. *)
 datatype GuideMode =

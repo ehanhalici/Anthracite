@@ -100,8 +100,9 @@ fn callout_rgb(key: CalloutKey):<1> [v:nat | v < 16777216] int(v) =
     else
         0x086DDD
 
-fn rgb_alpha{v:nat}(rgb: int(v), a: DocByte):<1> uint =
-    col_rgba(rgb / 65536, (rgb / 256) % 256, rgb % 256, a)
+(* 0xRRGGBB and its opacity as one colour, 0xRRGGBBAA. *)
+fn rgb_alpha{v:nat | v < 16777216}(rgb: int(v), a: DocByte):<> uint =
+    g0uint_lor(g0uint_lsl_uint(g0int2uint_int_uint(rgb), 8), g0int2uint_int_uint(a))
 
 fn callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: NodeRefOf(nD1)):<1> uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 255)

@@ -14,7 +14,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
-staload "core_render/gl.sats"
+staload "foundation/palette.sats"
 staload "data_font/private/font_storage.sats"
 staload "font/resources/font_gl_airlock.sats"
 

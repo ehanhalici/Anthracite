@@ -396,13 +396,6 @@ implement prepare_document_layout(f, d, cache, r, vault, lh, width, mode) =
         height
     end
 
-(* Bold emphasis: a deep, saturated blue (0x3370F0), darker and stronger than the italic
-   (0x4E86E4) and the link (0x5B92EC) yet legible on the dark background. *)
-macdef COL_BOLD = col_rgba(0x33, 0x70, 0xF0, 0xFF)
-
-(* Bold link text: the darkest, strongest blue (0x2A5CE6); its underline keeps the link blue. *)
-macdef COL_BOLD_LINK = col_rgba(0x2A, 0x5C, 0xE6, 0xFF)
-
 fn kind_col(k: NodeKind):<1> uint =
     if is_heading(k) then
         col_heading()
@@ -413,7 +406,7 @@ fn kind_col(k: NodeKind):<1> uint =
     else if is_kind(k, KHigh) then
         col_hightxt()
     else if is_kind(k, KBold) then
-        COL_BOLD
+        col_bold()
     else if is_kind(k, KItalic) then
         col_task()
     else if is_kind(k, KStrike) then
