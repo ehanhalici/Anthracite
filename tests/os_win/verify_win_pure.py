@@ -100,14 +100,51 @@ def fnv(data):
     return b"%016x" % h
 
 
+def whole_characters(name, size):
+    return name[:size].decode(errors="ignore").encode() if len(name) > size else name
+
+
+def beside_name(name, use, number):
+    made = b".anthracite-%s-%s-%03d-%s.tmp" % (use, fnv(name), number, whole_characters(name, 200))
+    assert len(made) <= 255
+    return made
+
+
+def beside_line(name):
+    """A name is the program's own when it is the one made for the name it says; a cut name's hash is taken as told."""
+    told = re.fullmatch(rb"\.anthracite-(new|staged|old)-([0-9a-f]{16})-([0-9]{3})-(.+)\.tmp", name, re.S)
+    if not told or b"/" in told[4] or told[4] in (b".", b".."):
+        return "none"
+    use, digits, _, kept = told.groups()
+    if len(kept) > 200 or (len(kept) < 197 and digits != fnv(kept)):
+        return "none"
+    return use.decode() + " " + kept.hex()
+
+
+def beside_names(rnd):
+    for path in note_paths(rnd):
+        name = path[path.rfind(b"/") + 1:]
+        if name in (b"", b".", b".."):
+            continue
+        made = beside_name(name, rnd.choice([b"new", b"staged", b"old"]), rnd.randrange(1000))
+        yield made
+        at = rnd.randrange(len(made))
+        yield made[:at] + rnd.choice([b"", b"0", b"a", b"G", b"/", b"-"]) + made[at + 1:]
+    for name in (b"", b".anthracite.tmp", b".anthracite-new-.tmp", b".anthracite-new-" + fnv(b"") + b"-000-.tmp", b"not.md.tmp",
+                 b".anthracite-new-" + fnv(b"note") + b".tmp", b".anthracite-old-" + fnv(b"a") + b"-1000-a.tmp",
+                 b".anthracite-old-" + fnv(b"a") + b"-00-a.tmp", b".anthracite-old-" + b"g" * 16 + b"-000-" + b"a" * 200 + b".tmp",
+                 b".anthracite-old-" + b"0" * 16 + b"-000-" + b"a" * 201 + b".tmp", b"x" + beside_name(b"a", b"new", 0)):
+        yield name
+
+
 def name_line(path):
     cut = path.rfind(b"/") + 1
     folder, name = path[:cut], path[cut:]
-    kept = name[:200].decode(errors="ignore").encode() if len(name) > 200 else name
+    kept = whole_characters(name, 200)
     kept = bytes(95 if c <= 32 or c in b'"*:<>?\\|' else c for c in kept)
     copy = fnv(path) + b"_" + (kept[:-1] + b"_" if kept[-1:] == b"." else kept)
-    beside = [b"" if name in (b"", b".", b"..") else folder + b".anthracite-" + use + b"-" + fnv(name) + number + b".tmp"
-              for use, number in ((b"new", b""), (b"old", b"-007"), (b"old", b"-999"))]
+    beside = [b"" if name in (b"", b".", b"..") else folder + beside_name(name, use, number)
+              for use, number in ((b"new", 0), (b"staged", 40), (b"old", 7), (b"old", 999))]
     return "name " + " ".join(t.hex() for t in (copy, *beside))
 
 
@@ -384,6 +421,7 @@ def main():
     command, rnd = [*sys.argv[2:], sys.argv[1]], random.Random(SEED)
     held(command, "path", paths(rnd), path_line)
     held(command, "name", note_paths(rnd), name_line)
+    held(command, "beside", beside_names(rnd), beside_line)
     held(command, "link", links(rnd), link_line)
     times = [0, 1, 9, TICKS, START * TICKS, START * TICKS - 1, 2**63 - 1, 2**63, 2**64 - 1, 2**32, 2**32 - 1]
     held(command, "time", (struct.pack("<Q", t) for t in times + [rnd.getrandbits(rnd.randint(1, 64)) for _ in range(2000)]), time_line)

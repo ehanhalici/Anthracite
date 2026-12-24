@@ -93,7 +93,7 @@ def files(runner, root):
     (root / "read_only" / "note").chmod(0o444)
     (root / "broken_off").mkdir()
     (root / "broken_off" / "note").write_text("before")
-    (root / "broken_off" / f".anthracite-new-{fnv(b'note')}.tmp").write_text("half of a text that is longer than the next one")
+    (root / "broken_off" / f".anthracite-new-{fnv(b'note')}-000-note.tmp").write_text("half of a text that is longer than the next one")
     (root / "outside").mkdir()
     (root / "outside" / "kept").write_text("kept")
     (root / "tree" / "d").mkdir(parents=True)

@@ -23,7 +23,6 @@ staload "os_posix/wait.sats"
      it leaves the tree or takes a dot name, and its changes are told under the path it had.
    passing_directory_leaves_the_watcher_whole, directory_named_twice_leaves_the_watcher_whole: a new directory that
      is gone when the poll comes to watch it counts as one that could not be watched.
-   file_named_tmp_is_told: every path that ends in ".tmp" is taken for a file of the program's own saves.
    renamed_tree_is_not_complete, tree_whose_directory_is_renamed_is_not_complete: nothing tells that the path of
      the root names it no more. *)
 implement sentence_known(name) =
@@ -34,8 +33,6 @@ implement sentence_known(name) =
     else if cstr_same(name, "passing_directory_leaves_the_watcher_whole") then
         SentenceKnownBroken()
     else if cstr_same(name, "directory_named_twice_leaves_the_watcher_whole") then
-        SentenceKnownBroken()
-    else if cstr_same(name, "file_named_tmp_is_told") then
         SentenceKnownBroken()
     else if cstr_same(name, "renamed_tree_is_not_complete") then
         SentenceKnownBroken()

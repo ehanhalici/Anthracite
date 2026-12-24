@@ -31,11 +31,6 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 - `renameat2` yoksa karşılaştırma (yeni notta: adın boş olduğu sorusu) ile adlandırma arasında yazılan kaybolur.
 - **Kanıt:** `memory_replace_contracts` (`no_swap`, `no_free_name`, ikişer sıra).
 
-## BUG-074: Adı 251 bayttan uzun not kaydedilemiyor
-
-- Geçici ad `<ad>.tmp` dosya sisteminin 255 baytlık sınırını aşıyor (`src/os_posix/files_plan.dats`). Kayıt hata verir, not bozulmaz.
-- **Kanıt:** `system_files_contracts` (`file_of_the_longest_name_is_saved`).
-
 ## BUG-075: Açık klasörde olmayan ad "açılamadı" diye söyleniyor
 
 - `open_dir_in`, yüzün dediği `DirIsAbsent` yerine `DirNotOpened` döner (`src/os_posix/files_dir.dats`).
@@ -50,11 +45,6 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 - İki yoklama arasında `mkdir d; rmdir d` ya da `mkdir d; mv d e` yeter; ardından her değişiklikte bütün ağaç yeniden taranır.
 - **Kanıt:** `system_watch_contracts` (`passing_directory_leaves_the_watcher_whole`, `directory_named_twice_leaves_the_watcher_whole`).
-
-## BUG-078: Kullanıcının `.tmp` ile biten dosyası hiç söylenmiyor
-
-- Programın kendi geçici dosyası sanılıyor, izleyici ise "tamım" diyor (`is_temporary`).
-- **Kanıt:** `system_watch_contracts` (`file_named_tmp_is_told`).
 
 ## BUG-079: İzlenen kökün ya da üst klasörünün adı değişince izleyici "tamım" diyor
 
@@ -77,7 +67,7 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 ## BUG-083: Windows'ta yarıda kalan kayıttan kalan metin açılışta söylenmiyor
 
-- Yer değiştirme yarıda kesilirse notun eski metni klasörde `.anthracite-old-<özet>.tmp` adıyla kalır (`src/os_win/files_swap.dats`).
+- Yer değiştirme yarıda kesilirse notun eski metni klasörde `.anthracite-old-<özet>-<sayı>-<ad>.tmp` adıyla kalır (`src/os_win/files_swap.dats`).
   Metin kaybolmaz ve o an günlüğe yazılır, ama sonraki açılışta kullanıcıya söylenmez. BUG-071'in Windows'taki karşılığıdır.
 
 ## BUG-084: Direct3D aygıtı giderse resim program kapanana kadar donuk kalıyor

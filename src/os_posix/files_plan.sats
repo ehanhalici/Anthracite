@@ -24,13 +24,3 @@ fun entry_told(kind: uint):<> DirNext
 (* The mode of a copy: the permissions of the file copied from, without its other bits (set-user-ID and the
    like), and its owner may always read and write it. *)
 fun copied_mode(mode: uint):<> uint
-
-(* The file a save writes before it takes the name of the one it replaces: path with ".tmp" after it, as a
-   C string. A path that leaves no room for it in TEMP_PATH_BYTES, its NUL among them, has none. *)
-macdef TEMP_PATH_BYTES = 1024
-
-datavtype TempPath =
-    | TempPathOf of (Buf)
-    | TempPathTooLong of ()
-
-fun temp_path_of(path: string):<1> TempPath

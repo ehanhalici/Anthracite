@@ -1,5 +1,6 @@
 (* The files a save writes (os/files.sats). A save never touches the file it replaces before the new bytes
-   are whole on the disk: they go to a file of their own beside it (temp_path_of), which takes its name in
+   are whole on the disk: they go to a file of their own beside it (os/beside_names.sats), which takes its
+   name in
    one step. Whatever step fails, the file at the path is as it was, and the one beside it is removed. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -11,6 +12,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "core_runtime/performance.sats"
 staload "os/answers.sats"
+staload "os/beside_names.sats"
 staload "os/files.sats"
 staload "os_posix/descriptor.sats"
 staload "os_posix/files_c.sats"
@@ -65,15 +67,11 @@ fn save_whole{c,n:nat | n <= c; n <= SZ_MAX}(
 ):<1> Effected = let
     val () = performance_note(PERF_FILE_WRITES, 1)
     val () = performance_note(PERF_WRITE_BYTES, n)
+    val temp = path_beside(path, BesideNew(), 0)
+    val saved = save_through(buf_cstr(temp), path, b, n)
+    val () = buf_free(temp)
 in
-    case+ temp_path_of(path) of
-    | ~TempPathTooLong() => EffectFailed(IngressIoFailed())
-    | ~TempPathOf(temp) => let
-            val saved = save_through(buf_cstr(temp), path, b, n)
-            val () = buf_free(temp)
-        in
-            saved
-        end
+    saved
 end
 
 implement write_file(path, b) = let

@@ -71,7 +71,8 @@ endfunction()
 file(GLOB ANTHRACITE_BASE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/os/base/*.dats")
 # What a test that links single modules needs for os/files.sats.
 set(ANTHRACITE_FILES_C_SOURCES
-  "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/tree_removal_dats.c")
+  "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/tree_removal_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/beside_names_dats.c")
 if("os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
   list(APPEND ANTHRACITE_FILES_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
 endif()

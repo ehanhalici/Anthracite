@@ -700,20 +700,6 @@ fun name_length{m:nat | m <= SZ_MAX}{s,u,i:nat | s + u <= m; i <= u} .<u-i>. (
     else
         i
 
-(* Our own atomic writes go through a "<path>.tmp" file: those are not changes of the
-   user's. *)
-fun is_temporary(p: !Buf): bool = let
-    val n = buf_len(p)
-in
-    if n >= 4 then
-        buf_byte_is(p, n - 4, 46)
-            andalso buf_byte_is(p, n - 3, 116)
-            andalso buf_byte_is(p, n - 2, 109)
-            andalso buf_byte_is(p, n - 1, 112)
-    else
-        false
-end
-
 (* The directory dir of a record whose name is the n bytes at s: a new directory is watched;
    the changed path, or None for a record that names none of the user's. *)
 fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
@@ -734,7 +720,7 @@ fun named_path{m:nat | m <= SZ_MAX}{s,n:nat | s + n <= m}(
         else
             ()
 in
-    if hidden orelse n < 1 orelse is_temporary(path) then let
+    if hidden orelse n < 1 then let
         val () = buf_free(path)
     in
         None_vt()

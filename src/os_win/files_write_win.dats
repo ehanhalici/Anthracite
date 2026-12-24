@@ -1,5 +1,5 @@
 (* The files a save writes (os/files.sats). A save never touches the file it replaces before the new bytes
-   are whole on the disk: they go to a file of their own beside it (files_names.sats path_beside), which takes
+   are whole on the disk: they go to a file of their own beside it (os/beside_names.sats), which takes
    its name in one step (files_swap.sats wide_moved). Whatever step fails, the file at the path is as it was,
    and the one beside it is removed. *)
 #define ATS_DYNLOADFLAG 0
@@ -16,7 +16,7 @@ staload "os_win/handle.sats"
 staload "os_win/wide.sats"
 staload "os_win/files_c.sats"
 staload "os_win/files_io.sats"
-staload "os_win/files_names.sats"
+staload "os/beside_names.sats"
 staload "os_win/files_swap.sats"
 
 (* The file beside is this save's alone while it is written: nobody else may open it. One that an earlier run

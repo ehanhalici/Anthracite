@@ -16,13 +16,9 @@ staload "os/process.sats"
 
 (* What src/os_posix is known to break; a sentence leaves the list when the backend is mended, and is an
    error until it does.
-   file_of_the_longest_name_is_saved: a save goes through "<name>.tmp", which is no name when the file's own
-     has more than 251 bytes.
    open_directory_tells_of_no_entry: open_dir_in answers DirNotOpened for a name nothing is under. *)
 implement sentence_known(name) =
-    if cstr_same(name, "file_of_the_longest_name_is_saved") then
-        SentenceKnownBroken()
-    else if cstr_same(name, "open_directory_tells_of_no_entry") then
+    if cstr_same(name, "open_directory_tells_of_no_entry") then
         SentenceKnownBroken()
     else
         SentenceHolds()

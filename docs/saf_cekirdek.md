@@ -1856,6 +1856,9 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
       durduran ya da bozan betikler (`ANTHRACITE_TESTS_LINUX`) ile çekirdek ve bellek zorlama sınamaları orada kurulmaz.
       Wine her zaman kendi geçici klasöründe koşar (`windows.nix`), kişinin `~/.wine`'ına dokunmaz. Gerçek Windows'ta
       denenene kadar bu sürüm "Wine'da sınandı" diye anılır.
+  - **Programın bir dosyanın yanına koyduğu dosyanın adı** iki sistemde de tek saf modüldendir (`os/beside_names`): noktayla başlar, ne
+    için olduğunu, özetini ve yanında durduğu dosyanın adını söyler. En çok 255 bayttır, uzun ad harf bölünmeden kısalır. İzleyici
+    nokta adlarını zaten geçtiği için ayrı süzgeci yoktur: kullanıcının `.tmp` ile biten dosyası söylenir.
   - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
     çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Linux ve POSIX arka ucunda** karar, döngü ve ayrıştırma ATS'tedir. C'de yalnız ATS'in tutamayacağı şeyler kalır: kapatma

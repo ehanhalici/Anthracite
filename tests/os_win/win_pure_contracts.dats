@@ -15,6 +15,7 @@ staload "os/files.sats"
 staload "os/process.sats"
 staload "os_win/change_records.sats"
 staload "os_win/desktop_link.sats"
+staload "os/beside_names.sats"
 staload "os_win/files_names.sats"
 staload "os_win/files_path.sats"
 staload "os_win/files_time.sats"
@@ -112,10 +113,31 @@ fun name_case(b: !Buf): void = let
     val () = print_string("name")
     val () = told(copy_name(buf_cstr(path)))
     val () = told(path_beside(buf_cstr(path), BesideNew(), 0))
+    val () = told(path_beside(buf_cstr(path), BesideStaged(), 40))
     val () = told(path_beside(buf_cstr(path), BesideOld(), 7))
     val () = told(path_beside(buf_cstr(path), BesideOld(), 999))
 in
     buf_free(path)
+end
+
+fun beside_case(b: !Buf): void = let
+    val name = text_of(b)
+    val () =
+        case+ beside_read(name) of
+        | ~BesideIsNot() => print_string("none")
+        | ~BesideIs(use, kept) => let
+                val () = (
+                    case+ use of
+                    | BesideNew() => print_string("new ")
+                    | BesideStaged() => print_string("staged ")
+                    | BesideOld() => print_string("old ")
+                ): void
+                val () = hex_print(kept)
+            in
+                buf_free(kept)
+            end
+in
+    buf_free(name)
 end
 
 fun link_case(b: !Buf): void = let
@@ -365,6 +387,8 @@ fun case_told(rule: string, b: !Buf): void = let
             path_case(b)
         else if cstr_same(rule, "name") then
             name_case(b)
+        else if cstr_same(rule, "beside") then
+            beside_case(b)
         else if cstr_same(rule, "link") then
             link_case(b)
         else if cstr_same(rule, "time") then

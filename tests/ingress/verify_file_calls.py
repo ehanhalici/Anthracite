@@ -29,8 +29,20 @@ FAILED = "event=file_calls status=failed reason=io_failed"
 MISSING = "event=file_calls status=failed reason=missing"
 BALANCED = "event=file_calls buf_errors=0"
 OLD = "eski metin\n"
-# A path with ".tmp" and its NUL after it fits in this many bytes (files_plan.sats TEMP_PATH_BYTES).
-TEMP_PATH_BYTES = 1024
+# The longest path and the longest name the system takes, and the bytes a save's own name has more than the note's.
+PATH_BYTES, NAME_BYTES = 4096, 255
+TEMP_MORE_BYTES = len(".anthracite-new-0123456789abcdef-000-.tmp")
+
+
+def beside(name):
+    """The file a save of the file of that name writes first (os/beside_names.sats)."""
+    h = 14695981039346656037
+    for byte in name.encode():
+        h = (h ^ byte) * 1099511628211 % 2**64
+    return f".anthracite-new-{h:016x}-000-{name}.tmp"
+
+
+TEMP = beside("not.md")
 # The signals in a row after which a call is given up (files_io.dats INTERRUPTIONS_MAX).
 INTERRUPTIONS_MAX = 4096
 # The directories below each other the removal at exit opens, its own among them; one more goes when it is
@@ -144,7 +156,7 @@ def saves(exe, root):
         assert run(exe, "write", note, size, umask=0o022) == [DONE]
         assert stat.S_IMODE(note.stat().st_mode) == 0o644
         holds(place, {"not.md": letters(size)})
-        (place / "not.md.tmp").write_bytes(b"x" * (size + 100))
+        (place / TEMP).write_bytes(b"x" * (size + 100))
         assert run(exe, "write", note, 7) == [DONE]
         holds(place, {"not.md": letters(7)})
     place = folder(root)
@@ -158,7 +170,7 @@ def save_order(exe, root):
     place = folder(root)
     lines, made = traced(exe, root, ["write", note_in(place), 100], lambda *_: None)
     assert lines == [DONE]
-    temp = "not.md.tmp"
+    temp = TEMP
     assert made == [("open", temp), ("write", temp), ("fsync", temp), ("close", temp), ("rename", temp)], made
 
 
@@ -206,7 +218,7 @@ def save_fails_whole(exe, root):
         lines, made = traced(exe, root, ["write", note, 100], plan)
         assert lines == [FAILED], f"{name}: {lines}"
         assert [n for n, _ in made].count("close") == (0 if name == "open" else 1), f"{name}: {made}"
-        assert ("rename", "not.md.tmp") not in made or name == "rename", f"{name}: {made}"
+        assert ("rename", TEMP) not in made or name == "rename", f"{name}: {made}"
         holds(place, {"not.md": OLD})
 
     def part_then_full(name, n, path):
@@ -221,7 +233,7 @@ def full_disk(exe, root):
     """The kernel's own answers: a device that is always full, and a file that may not grow further."""
     place = folder(root)
     note = note_in(place)
-    (place / "not.md.tmp").symlink_to("/dev/full")
+    (place / TEMP).symlink_to("/dev/full")
     assert run(exe, "write", note, 100) == [FAILED]
     holds(place, {"not.md": OLD})
 
@@ -256,19 +268,20 @@ def no_way_to_save(exe, root):
 
 
 def longest_path(exe, root):
-    """The longest path a save takes, and one byte more: refused before anything is made."""
+    """The longest name there is; the longest path a save has room beside, and one byte more: nothing is made."""
     place = folder(root)
-    room = TEMP_PATH_BYTES - len(".tmp") - 1
+    note = place / ("n" * NAME_BYTES)
+    assert run(exe, "write", note, 10) == [DONE]
+    holds(place, {note.name: letters(10)})
+    room = PATH_BYTES - 1 - TEMP_MORE_BYTES
     while room - len(bytes(place)) - 1 > 200:
         place = place / ("d" * 100)
-    place.mkdir(parents=True, exist_ok=True)
+    place.mkdir(parents=True)
     note = place / ("n" * (room - len(bytes(place)) - 1))
     assert len(bytes(note)) == room
     assert run(exe, "write", note, 10) == [DONE]
     holds(place, {note.name: letters(10)})
-    longer = note.with_name(note.name + "n")
-    lines, made = traced(exe, root, ["write", longer, 10], lambda *_: None)
-    assert lines == [FAILED] and made == [], made
+    assert run(exe, "write", note.with_name(note.name + "n"), 10) == [FAILED]
     holds(place, {note.name: letters(10)})
 
 

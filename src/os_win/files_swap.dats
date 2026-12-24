@@ -12,7 +12,7 @@ staload "os_win/handle.sats"
 staload "os_win/wide.sats"
 staload "os_win/files_c.sats"
 staload "os_win/files_io.sats"
-staload "os_win/files_names.sats"
+staload "os/beside_names.sats"
 staload "os_win/files_swap.sats"
 #include "foundation/checked_ix.hats"
 

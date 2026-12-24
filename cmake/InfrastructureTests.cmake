@@ -993,6 +993,7 @@ set(WIN_PURE_C_SOURCES "")
 if(NOT "os_win" IN_LIST ANTHRACITE_BACKEND_DIRS)
   list(APPEND WIN_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/wide_dats.c")
 endif()
+list(APPEND WIN_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/beside_names_dats.c")
 foreach(unit files_path files_time files_records files_names change_records lock_holder desktop_link
     base/command_line base/numbers base/machine_records)
   get_filename_component(base "${unit}" NAME)

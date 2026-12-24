@@ -184,10 +184,11 @@ SHELL_FACES = (
     "src/os/selftest_fixture.sats",
 )
 # src/os/cstr.sats reads C strings already in memory, src/os/wake.sats and src/os/changes.sats are types,
-# src/os/answers.sats tests numbers, src/os/path_words.sats has the words a system calls its folders by: no input,
+# src/os/answers.sats tests numbers, src/os/path_words.sats has the words a system calls its folders by,
+# src/os/beside_names.sats the names of the files a save makes: no input,
 # no output.
 PLAIN_OS_FACES = ("src/os/cstr.sats", "src/os/wake.sats", "src/os/changes.sats", "src/os/answers.sats",
-                  "src/os/path_words.sats")
+                  "src/os/path_words.sats", "src/os/beside_names.sats")
 SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/os_posix", "src/os_linux", "src/os_win", "src/ingress")
 # The files of src/ui_workspace/application that carry out the effects the pure modules ask for.
 EFFECT_FILES = (
