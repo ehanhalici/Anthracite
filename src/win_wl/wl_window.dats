@@ -82,6 +82,7 @@ implement plat_set_wh(p, w, h) = let
     val+ @WL_WIN(r) = p
     val () = r.w := w
     val () = r.h := h
+    val () = surface_fit(r.link, r.surface, w, h)
 in
     fold@(p)
 end

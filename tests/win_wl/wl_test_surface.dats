@@ -32,6 +32,9 @@ in
     memory_given_up(link, r.second)
 end
 
+(* The memory of a place is made for each frame. *)
+implement surface_fit(link, surface, w, h) = ()
+
 fun filled{w,n,i:nat | i <= n; n <= w; n <= SHARED_WORDS_MAX} .<n-i>. (
     words: &(@[uint][w]) >> _,
     n: int(n),

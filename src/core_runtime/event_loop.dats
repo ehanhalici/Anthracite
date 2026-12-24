@@ -44,7 +44,7 @@ datatype EventRoute(bool) =
 (* The window effects of an event: the input method on a key, the stop on a close
    or a termination signal, the new size on a resize (ingress proved it positive). A
    rejected event was logged by ingress when it was read; the loop drops it. *)
-fn plat_route{d:bool}(p: !Plat, ev: !EventOf(d)):<!wrt> EventRoute(d) =
+fn plat_route{d:bool}(p: !Plat, ev: !EventOf(d)):<1> EventRoute(d) =
     case+ ev of
     | EvKey(_) => let
             val () = plat_ensure_im(p)

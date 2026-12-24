@@ -30,6 +30,9 @@ datavtype SurfaceOpening =
 (* Implemented there. *)
 fun surface_open(link: !WinLink):<1> SurfaceOpening
 fun surface_close(link: !WinLink, surface: Surface):<1> void
+(* The frames from the next one on have this size; none is being drawn now. A surface whose frames are drawn
+   straight into the buffers makes them anew here, since at the end of a frame it is too late. *)
+fun surface_fit(link: !WinLink, surface: !Surface, w: PxPos, h: PxPos):<1> void
 
 (* What a KindSelReq asks the contents of a selection for (win_wl/wl_client.sats SelectionAsk). *)
 datavtype WinRequest =

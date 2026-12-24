@@ -39,7 +39,8 @@ fun plat_close(p: Plat):<1> void
 #define PLAT_DEFAULT_W 1100
 #define PLAT_DEFAULT_H 720
 fun platform_dimensions(p: !Plat):<> @(PxPos, PxPos)
-fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<!wrt> void
+(* Told of every resize before the next frame begins. *)
+fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<1> void
 fun plat_running(p: !Plat):<!ref> Toggle
 fun plat_stop(p: !Plat):<!wrt> void
 
