@@ -293,8 +293,146 @@ def reads(exe, root):
     assert run(exe, "head", sparse, 16) == read(16)
 
 
+# ---- The copy ---------------------------------------------------------------------------------------
+
+def copies(exe, root):
+    """Every size, and the mode: the permissions alone, and the owner may read and write the copy."""
+    place = folder(root)
+    src, dst = place / "a", place / "b"
+    for size in (0, 1, 4095, 4096, 4097, 3_000_001):
+        src.write_bytes(letters(size))
+        assert run(exe, "copy", src, dst, umask=0) == [DONE]
+        holds(place, {"a": letters(size), "b": letters(size)})
+        dst.unlink()
+    for mode, want in ((0o644, 0o644), (0o400, 0o600), (0o755, 0o755), (0o4751, 0o751), (0o666, 0o666)):
+        src.chmod(mode)
+        assert run(exe, "copy", src, dst, umask=0) == [DONE]
+        assert stat.S_IMODE(dst.stat().st_mode) == want, oct(mode)
+        dst.unlink()
+
+
+def copy_goes_on(exe, root):
+    """Reads and writes cut short or interrupted, over and over: the copy is whole."""
+    def plan(name, n, path):
+        if name in ("read", "write"):
+            return Step(refuse=errno.EINTR) if n % 3 == 0 else Step(bytes=n % 5 * 100 + 1)
+        return Step(refuse=errno.EINTR) if name == "fsync" and n < 4 else None
+
+    place = folder(root)
+    (place / "a").write_bytes(letters(9000))
+    lines, _ = traced(exe, root, ["copy", place / "a", place / "b"], plan)
+    assert lines == [DONE]
+    holds(place, {"a": letters(9000), "b": letters(9000)})
+
+
+def copy_fails_whole(exe, root):
+    """Each step refused in turn: nothing is at the destination, and every descriptor is closed."""
+    place = folder(root)
+    (place / "a").write_bytes(letters(9000))
+    plans = {
+        "open the source": (0, at("open", 1, Step(refuse=errno.EACCES))),
+        "open the copy": (1, at("open", 2, Step(refuse=errno.ENOSPC))),
+        "read": (2, at("read", 2, Step(refuse=errno.EIO))),
+        "write": (2, at("write", 2, Step(refuse=errno.ENOSPC))),
+        "fsync": (2, at("fsync", 1, Step(refuse=errno.EIO))),
+        "close": (2, lambda name, n, path: Step(answer=errno.EIO) if name == "close" and path.name == "b" else None),
+    }
+    for what, (opened, plan) in plans.items():
+        lines, made = traced(exe, root, ["copy", place / "a", place / "b"], plan)
+        assert lines == [FAILED], f"{what}: {lines}"
+        assert [n for n, _ in made].count("close") == opened, f"{what}: {made}"
+        holds(place, {"a": letters(9000)})
+
+
+def copy_takes_regular_files(exe, root):
+    """A link, a pipe, a directory, nothing, a file without the right to read: not copied. Something at the
+    destination stays what it is."""
+    place = folder(root)
+    (place / "a").write_text("a")
+    (place / "bağ").symlink_to("a")
+    os.mkfifo(place / "kanal")
+    (place / "klasör").mkdir()
+    (place / "gizli").write_text("gizli")
+    (place / "gizli").chmod(0)
+    for name in ("bağ", "kanal", "klasör", "yok", "gizli"):
+        assert run(exe, "copy", place / name, place / "b") == [FAILED], name
+        assert not os.path.lexists(place / "b"), name
+    (place / "gizli").chmod(0o600)
+    (place / "var").write_text("var")
+    (place / "kopuk").symlink_to("yok")
+    for name in ("var", "kopuk", "klasör"):
+        assert run(exe, "copy", place / "a", place / name) == [FAILED], name
+    assert (place / "var").read_text() == "var" and not (place / "yok").exists()
+
+
+# ---- Directories and paths --------------------------------------------------------------------------
+
+def listing(lines):
+    """The entries told, without the two dot names, and the last line."""
+    return sorted(line for line in lines[:-1] if line not in ("sub=.", "sub=..")), lines[-1]
+
+
+def lists(exe, root):
+    """What the listing says an entry is: a link is never a directory there."""
+    place = folder(root)
+    names = ["n" * 255, "ş" * 127, "düz", ".gizli"]
+    for name in names:
+        (place / name).write_text("")
+    (place / "alt").mkdir()
+    (place / "bağ").symlink_to("alt")
+    os.mkfifo(place / "kanal")
+    want = sorted([f"file={n}" for n in [*names, "bağ", "kanal"]] + ["sub=alt"])
+    assert listing(run(exe, "list", place)) == (want, DONE)
+    assert listing(run(exe, "list", folder(root))) == ([], DONE)
+    for absent in (place / "yok", place / "düz", place / "düz" / "yok"):
+        assert run(exe, "list", absent) == ["event=file_calls status=absent"]
+    place.chmod(0)
+    try:
+        assert run(exe, "list", place) == ["event=file_calls status=refused reason=io_failed"]
+    finally:
+        place.chmod(0o700)
+
+
+def lists_without_kinds(exe, root):
+    """A file system that reports no kinds (d_type 0): every entry is told as unknown."""
+    place = folder(root)
+    (place / "düz").write_text("")
+    (place / "alt").mkdir()
+    process = trace.start([exe, "list", str(place)], stdout=subprocess.PIPE, text=True)
+
+    def visit(regs, entering):
+        if not entering and regs[trace.ORIG_RAX] == trace.GETDENTS64:
+            with open(f"/proc/{process.pid}/mem", "r+b", 0) as memory:
+                offset, end = regs[trace.RSI], regs[trace.RSI] + regs[trace.RAX]
+                while offset < end:
+                    # struct linux_dirent64: d_ino, d_off, d_reclen (2 bytes at 16), d_type (at 18)
+                    memory.seek(offset + 16)
+                    length = int.from_bytes(memory.read(2), "little")
+                    memory.seek(offset + 18)
+                    memory.write(b"\0")
+                    offset += length
+        return False
+
+    assert trace.follow(process, visit) == 0
+    lines = lines_of(process.stdout.read())
+    assert sorted(lines) == sorted(["unknown=.", "unknown=..", "unknown=alt", "unknown=düz", DONE]), lines
+
+
+def working_directory(exe, root):
+    """The path in a room that just holds it, in one byte less, and of a directory that is gone."""
+    place = folder(root).resolve()
+    told, size = f"{DONE} path={place}", len(bytes(place)) + 1
+    refused = ["event=file_calls status=failed"]
+    assert run(exe, "cwd", 4096, cwd=place) == [told]
+    assert run(exe, "cwd", size, cwd=place) == [told]
+    for room in (size - 1, 1, 0):
+        assert run(exe, "cwd", room, cwd=place) == refused, room
+    assert run(exe, "cwd", 4096, cwd=place, preexec_fn=lambda: os.rmdir(place)) == refused
+
+
 CASES = (saves, save_order, save_goes_on, save_gives_up, save_fails_whole, full_disk, no_way_to_save,
-         longest_path, reads)
+         longest_path, reads, copies, copy_goes_on, copy_fails_whole, copy_takes_regular_files, lists,
+         lists_without_kinds, working_directory)
 
 
 def main():
@@ -304,11 +442,12 @@ def main():
     if os.geteuid() == 0 or not trace.is_supported():
         print("SKIP needs x86-64 Linux ptrace and a user that is not root")
         return 77
+    exe = os.path.abspath(sys.argv[1])  # a case runs it in another directory
     root = Path(tempfile.mkdtemp(prefix="anthracite-file-calls-"))
     try:
         for case in CASES:
             if len(sys.argv) == 2 or case.__name__ in sys.argv[2:]:
-                case(sys.argv[1], root)
+                case(exe, root)
                 print(f"event=file_calls_contract case={case.__name__} status=ok", flush=True)
     finally:
         shutil.rmtree(root)

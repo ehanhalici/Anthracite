@@ -1,5 +1,13 @@
 %{#
+#include <stdio.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <dirent.h>
 #include "os_posix/files.cats"
+
+static inline void anth_errno_clear(void) { errno = 0; }
 %}
 
 (* The file calls of a POSIX system, as they answer: the files_*.dats of this directory read each answer
@@ -8,13 +16,24 @@ staload "os_posix/descriptor.sats"
 
 (* Why the last call failed (errno.h): read right after it, once, and only when it did. *)
 macdef errno_now = $extval(int, "errno")
+
+(* readdir names its end and a failure with the same answer; only errno, 0 before the call, tells them
+   apart. The one assignment to errno. *)
+fun errno_clear():<!wrt> void = "mac#anth_errno_clear"
+
 macdef EINTR = $extval(int, "EINTR")
+macdef ENOENT = $extval(int, "ENOENT")
+macdef ENOTDIR = $extval(int, "ENOTDIR")
 
 (* How a file is opened (fcntl.h). *)
 macdef O_RDONLY = $extval(uint, "O_RDONLY")
 macdef O_WRONLY = $extval(uint, "O_WRONLY")
 macdef O_CREAT = $extval(uint, "O_CREAT")
 macdef O_TRUNC = $extval(uint, "O_TRUNC")
+macdef O_EXCL = $extval(uint, "O_EXCL")
+macdef O_DIRECTORY = $extval(uint, "O_DIRECTORY")
+macdef O_NOFOLLOW = $extval(uint, "O_NOFOLLOW")
+macdef O_CLOEXEC = $extval(uint, "O_CLOEXEC")
 
 (* Opens what path names; the right to the descriptor comes with one, and only then. *)
 fun os_open(
@@ -37,8 +56,6 @@ fun os_rename(from: string, to: string):<!wrt> int = "mac#rename"
 fun os_unlink(path: string):<!wrt> int = "mac#unlink"
 fun os_rmdir(path: string):<!wrt> int = "mac#rmdir"
 
-fun fs_close(fd: int):<!wrt> void = "mac#anth_close"
-
 (* The fields of struct timespec and struct stat that are read (sys/stat.h): C widens each to the type
    named here, whatever width the system gives it. Of a Wide nothing is claimed but that a long long
    holds it. *)
@@ -60,6 +77,7 @@ typedef FileStat = $extype_struct "struct stat" of {
 (* The bits of st_mode that tell the kind of a file, and a directory's. *)
 macdef S_IFMT = $extval(uint, "S_IFMT")
 macdef S_IFDIR = $extval(uint, "S_IFDIR")
+macdef S_IFREG = $extval(uint, "S_IFREG")
 (* access: whether there is anything at the path. *)
 macdef F_OK = $extval(int, "F_OK")
 
@@ -68,23 +86,61 @@ fun os_stat(
     path: string,
     st: &FileStat? >> opt(FileStat, r == 0)
 ):<!wrt> #[r:int] int(r) = "mac#stat"
+(* The same of path itself, a symbolic link or not. *)
+fun os_lstat(
+    path: string,
+    st: &FileStat? >> opt(FileStat, r == 0)
+):<!wrt> #[r:int] int(r) = "mac#lstat"
 fun os_access(path: string, mode: int):<!ref> int = "mac#access"
-fun fs_mkdir(path: string):<!wrt> int = "mac#anth_mkdir"
+fun os_mkdir(path: string, mode: uint):<!wrt> int = "mac#mkdir"
 fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_temp_dir"
 (* The first n bytes of what the symbolic link at path names, without following it: below 0 when
    path is no symbolic link. *)
 fun os_readlink(path: string, dst: ptr, n: size_t):<!wrt> ssize_t = "mac#readlink"
-fun fs_copy_file(src: string, dst: string):<!wrt> int = "mac#anth_copy_file"
-fun fs_cwd(dst: ptr, n: int):<!wrt> int = "mac#anth_cwd"
+(* dst when the path of the working directory fits the n bytes there, its NUL among them; else NULL. *)
+fun os_getcwd(dst: ptr, n: size_t):<!wrt> [l:agez] ptr(l) = "mac#getcwd"
 
-(* An entry of an open directory by its name: the directory's descriptor (AT_FDCWD: the path stands for
-   itself), the name and the flags. *)
-fun os_openat(dir: int, name: string, flags: int):<!wrt> int = "mac#openat"
+(* ---- Directories (dirent.h) ---- *)
+
+(* The descriptor that stands for the working directory: a path beside it stands for itself. *)
+macdef AT_FDCWD = $extval(int, "AT_FDCWD")
+(* unlinkat: the entry is a directory. *)
+macdef AT_REMOVEDIR = $extval(int, "AT_REMOVEDIR")
+
+(* An entry of an open directory by its name: the directory's descriptor, the name and the flags. *)
+fun os_openat(
+    pf: !unit_v >> option_v(FdHeld(d), d >= 0) | dir: int,
+    name: string,
+    flags: uint
+):<!wrt> #[d:int] int(d) = "mac#openat"
 fun os_unlinkat(dir: int, name: string, flags: int):<!wrt> int = "mac#unlinkat"
-(* The listing of an open directory's descriptor, which it then owns; the_null_ptr when there is none,
-   and the descriptor is the caller's still. *)
-fun os_fdopendir(fd: int):<!wrt> Ptr0 = "mac#fdopendir"
+
+(* The listing of the directory at path; NULL when there is none. *)
+fun os_opendir(path: string):<!wrt> [l:agez] ptr(l) = "mac#opendir"
+(* The listing of an open directory's descriptor, which it then owns; without one (NULL) the descriptor is
+   the caller's still. *)
+fun os_fdopendir{d:nat}(
+    pf: !FdHeld(d) >> option_v(FdHeld(d), l == null) | fd: int(d)
+):<!wrt> #[l:agez] ptr(l) = "mac#fdopendir"
 fun os_dirfd(d: ptr):<> int = "mac#dirfd"
-fun fs_opendir(path: string, absent: &int >> _):<!wrt> Ptr0 = "mac#anth_opendir"
-fun fs_closedir(d: ptr):<!wrt> void = "mac#anth_dirclose"
-fun fs_readdir(d: ptr, name: ptr, namemax: int, isdir: &int >> _):<!wrt> int = "mac#anth_dirnext"
+fun os_closedir(d: ptr):<!wrt> int = "mac#closedir"
+
+(* The fields of struct dirent that are read. POSIX names d_name; d_type is in the struct of Linux, the
+   BSDs and macOS even when no more than POSIX is asked of the header, and saves a stat of every entry. *)
+typedef DirRecord = $extype_struct "struct dirent" of {
+    d_type = uint,
+    d_name = string
+}
+
+(* The values of d_type that are asked for, as the same systems' dirent.h numbers them; it hides the names
+   when no more than POSIX is asked of it. *)
+macdef DT_UNKNOWN = 0u
+macdef DT_DIR = 4u
+
+(* The record is the listing's own: lent until it is given back, before the next call. *)
+viewdef DirRecordLent(l:addr) = (DirRecord @ l, DirRecord @ l -<lin,prf> void)
+
+(* The next entry of a listing, or NULL: its end, or a failure (errno_clear). *)
+fun os_readdir(
+    pf: !unit_v >> option_v(DirRecordLent(l), l > null) | d: ptr
+):<!wrt> #[l:agez] ptr(l) = "mac#readdir"

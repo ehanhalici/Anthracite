@@ -28,55 +28,64 @@ fn is_asked_again{b:nat}(left: Budget(b)):<!wrt> [r:bool | r == false || b > 0] 
 (* What read and write answer, as an int: they are asked for at most SZ_MAX bytes. *)
 fn moved(answer: ssize_t):<> [r:int] int(r) = int_word(g0int2int_ssize_int(answer))
 
-fun read_asked{d:nat}{c:nat}{n:pos | n <= c}{b:nat} .<b>. (
+(* The room of n bytes is at bytes: the two faces below hold the proof of it. *)
+fun read_asked{d:nat}{n:pos}{b:nat} .<b>. (
     pf: !FdHeld(d) | fd: int(d),
-    b: !BufN(c),
+    bytes: ptr,
     n: int(n),
     left: Budget(b)
-):<!ref,!wrt> [r:int | r >= ~1] int(r) = let
-    val got = moved(os_read(pf | fd, bufn_ptr(b), i2sz(n)))
+):<!wrt> [r:int | r >= ~1] int(r) = let
+    val got = moved(os_read(pf | fd, bytes, i2sz(n)))
 in
     if got >= 0 then
         got
     else if is_asked_again(left) then
-        read_asked(pf | fd, b, n, budget_spend(left))
+        read_asked(pf | fd, bytes, n, budget_spend(left))
     else
         ~1
 end
 
-implement fd_read(pf | fd, b, n) = read_asked(pf | fd, b, n, budget_make(INTERRUPTIONS_MAX))
+implement fd_read(pf | fd, b, n) =
+    read_asked(pf | fd, bufn_ptr(b), n, budget_make(INTERRUPTIONS_MAX))
 
-(* The bytes of b from o to n. *)
-fun write_rest{d:nat}{c,n:nat | n <= c; n <= SZ_MAX}{o:nat | o <= n}{b:nat} .<n-o,b>. (
+implement fd_read_array(pf, at | fd, bytes, n) =
+    read_asked(pf | fd, bytes, n, budget_make(INTERRUPTIONS_MAX))
+
+(* The n bytes at bytes from the one numbered o on (the two faces below hold the proof of n). *)
+fun write_rest{d:nat}{n:nat | n <= SZ_MAX}{o:nat | o <= n}{b:nat} .<n-o,b>. (
     pf: !FdHeld(d) | fd: int(d),
-    b: !BufN(c),
+    bytes: ptr,
     o: int(o),
     n: int(n),
     left: Budget(b)
-):<!ref,!wrt> Effected =
+):<!wrt> Effected =
     if o >= n then
         EffectDone()
     else let
         val rest = n - o
-        val got = moved(os_write(pf | fd, ptr_add<byte>(bufn_ptr(b), o), i2sz(rest)))
+        val got = moved(os_write(pf | fd, ptr_add<byte>(bytes, o), i2sz(rest)))
     in
         if got > rest then
             EffectFailed(IngressIoFailed())
         else if got > 0 then
-            write_rest(pf | fd, b, o + got, n, budget_make(INTERRUPTIONS_MAX))
+            write_rest(pf | fd, bytes, o + got, n, budget_make(INTERRUPTIONS_MAX))
         else if got = 0 then
             (* a file that takes no byte and names no error: asking again would not end *)
             EffectFailed(IngressIoFailed())
         else if is_asked_again(left) then
-            write_rest(pf | fd, b, o, n, budget_spend(left))
+            write_rest(pf | fd, bytes, o, n, budget_spend(left))
         else
             EffectFailed(IngressIoFailed())
     end
 
-implement fd_write(pf | fd, b, n) = write_rest(pf | fd, b, 0, n, budget_make(INTERRUPTIONS_MAX))
+implement fd_write(pf | fd, b, n) =
+    write_rest(pf | fd, bufn_ptr(b), 0, n, budget_make(INTERRUPTIONS_MAX))
+
+implement fd_write_array(pf, at | fd, bytes, n) =
+    write_rest(pf | fd, bytes, 0, n, budget_make(INTERRUPTIONS_MAX))
 
 (* The bytes written so far are on the disk. *)
-fun synced{d:nat}{b:nat} .<b>. (pf: !FdHeld(d) | fd: int(d), left: Budget(b)):<!ref,!wrt> Effected =
+fun synced{d:nat}{b:nat} .<b>. (pf: !FdHeld(d) | fd: int(d), left: Budget(b)):<!wrt> Effected =
     if int_word(os_fsync(pf | fd)) = 0 then
         EffectDone()
     else if is_asked_again(left) then

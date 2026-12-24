@@ -11,10 +11,6 @@
 #include <sys/stat.h>
 #include <dirent.h>
 
-static inline void anth_close(int fd) { if (fd >= 0) close(fd); }
-
-static inline int anth_mkdir(const char *p) { return mkdir(p, 0755); }
-
 /* Removes a directory tree created by anth_make_temp_dir; never follows symlinks. */
 static inline void anth_remove_tree(const char *path) {
   DIR *d = opendir(path);
@@ -31,43 +27,6 @@ static inline void anth_remove_tree(const char *path) {
     closedir(d);
   }
   rmdir(path);
-}
-
-static inline int anth_copy_file(const char *src, const char *dst) {
-  if (!src || !dst) return -1;
-  struct stat st;
-  if (lstat(src, &st) != 0 || !S_ISREG(st.st_mode)) return -1;
-  int rfd = open(src, O_RDONLY);
-  if (rfd < 0) return -1;
-  int wfd = open(dst, O_WRONLY | O_CREAT | O_EXCL, (mode_t)(st.st_mode & 0777) | 0600);
-  if (wfd < 0) { close(rfd); return -1; }
-  char buf[4096];
-  int ok = 0;
-  for (;;) {
-    ssize_t nr = read(rfd, buf, sizeof(buf));
-    if (nr == 0) break;
-    if (nr < 0) {
-      if (errno == EINTR) continue;
-      ok = -1;
-      break;
-    }
-    ssize_t off = 0;
-    while (off < nr) {
-      ssize_t nw = write(wfd, buf + off, (size_t)(nr - off));
-      if (nw < 0) {
-        if (errno == EINTR) continue;
-        ok = -1;
-        break;
-      }
-      off += nw;
-    }
-    if (ok < 0) break;
-  }
-  close(rfd);
-  if (ok == 0 && fsync(wfd) != 0) ok = -1;
-  if (close(wfd) != 0) ok = -1;
-  if (ok != 0) unlink(dst);
-  return ok;
 }
 
 static char anth_selftest_temp_dir[64];
@@ -93,34 +52,6 @@ static inline int anth_make_temp_dir(char *dst, int capacity_bytes) {
   }
   dst[0] = '\0';
   return 0;
-}
-
-/* The open directory, or NULL: *absent is then 1 when no directory is at the path (nothing there,
-   or something else), 0 when one could not be opened (no right to it, a failed read, no descriptor
-   left). Only errno tells the two apart. */
-static inline void *anth_opendir(const char *path, int *absent) {
-  DIR *d = opendir(path);
-  *absent = (!d && (errno == ENOENT || errno == ENOTDIR)) ? 1 : 0;
-  return d;
-}
-static inline void anth_dirclose(void *d) { if (d) closedir((DIR *)d); }
-/* 1: an entry (name and isdir are written), 0: the end, -1: the read failed. readdir answers
-   NULL for both of the last two; only errno, cleared before, tells them apart. */
-static inline int anth_dirnext(void *d, char *name, int namemax, int *isdir) {
-  if (!d) return 0;
-  errno = 0;
-  struct dirent *e = readdir((DIR *)d);
-  if (!e) return errno == 0 ? 0 : -1;
-  int i = 0;
-  for (; e->d_name[i] && i + 1 < namemax; i++) name[i] = e->d_name[i];
-  name[i] = 0;
-  *isdir = (e->d_type == DT_DIR) ? 1 : (e->d_type == DT_UNKNOWN ? -1 : 0);
-  return 1;
-}
-
-static inline int anth_cwd(char *dst, int n) {
-  if (!dst || n < 2) return 0;
-  return getcwd(dst, (size_t)n) ? 1 : 0;
 }
 
 #endif

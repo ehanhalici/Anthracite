@@ -111,7 +111,7 @@ loop_free = [
 # may only shrink. Lower the number when a loop moves to ATS2.
 [legacy_c_loops]
 "src/os/cstr.cats" = 1
-"src/os_posix/files.cats" = 4
+"src/os_posix/files.cats" = 1
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32

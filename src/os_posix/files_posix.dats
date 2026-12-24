@@ -44,20 +44,16 @@ in
     bytes
 end
 
-implement make_dir(path) = zero_is_done(int_word(fs_mkdir(path)))
+(* rwxr-xr-x *)
+macdef MADE_DIR_MODE = 0755
+
+implement make_dir(path) = zero_is_done(int_word(os_mkdir(path, i2u(MADE_DIR_MODE))))
 
 implement rename_path(src, dst) = zero_is_done(int_word(os_rename(src, dst)))
 
 implement unlink_file(path) = zero_is_done(int_word(os_unlink(path)))
 
 implement remove_dir(path) = zero_is_done(int_word(os_rmdir(path)))
-
-(* A copy also ends with an fsync; its bytes are not known here. *)
-implement copy_file(src, dst) = let
-    val () = performance_note(PERF_FILE_WRITES, 1)
-in
-    zero_is_done(int_word(fs_copy_file(src, dst)))
-end
 
 implement make_temp_dir(dst) = let
     val made = count_or_none(int_word(fs_make_temp_dir(buf_ptr(dst), buf_cap(dst))))
@@ -198,92 +194,7 @@ in
         end
 end
 
-implement open_dir(path, d) = let
-    var absent: int = 0
-    val () = note_metadata_call()
-    val () = d := fs_opendir(path, absent)
-in
-    if d > the_null_ptr then
-        DirIsOpen()
-    else if answered_flag("open_dir", int_word(absent)) = 1 then
-        DirIsAbsent()
-    else
-        DirNotOpened(IngressIoFailed())
-end
-
-implement dir_close(d) = fs_closedir(d)
-
-(* Linux ABI values, x86-64 (fcntl.h): O_DIRECTORY, O_NOFOLLOW and O_CLOEXEC. *)
-macdef AT_FDCWD = ~100
-macdef OPEN_DIRECTORY = 65536
-macdef OPEN_NO_FOLLOW = 131072
-macdef OPEN_CLOSE_ON_EXEC = 524288
-macdef AT_REMOVEDIR = 512
-
-fn dir_descriptor(dir: ptr):<> [v:int] int(v) =
-    if dir > the_null_ptr then
-        int_word(os_dirfd(dir))
-    else
-        AT_FDCWD
-
-(* The listing of what openat answered; a descriptor without one is closed. *)
-fn dir_of_descriptor{v:int}(fd: int(v)):<!wrt> Ptr0 =
-    if fd < 0 then
-        the_null_ptr
-    else let
-        val d = os_fdopendir(fd)
-    in
-        if d > the_null_ptr then
-            d
-        else let
-            val () = fs_close(fd)
-        in
-            the_null_ptr
-        end
-    end
-
-implement open_dir_in(dir, name, d) = let
-    val () = note_metadata_call()
-    val flags = OPEN_DIRECTORY + OPEN_NO_FOLLOW + OPEN_CLOSE_ON_EXEC
-    val () = d := dir_of_descriptor(int_word(os_openat(dir_descriptor(dir), name, flags)))
-in
-    if d > the_null_ptr then
-        DirIsOpen()
-    else
-        DirNotOpened(IngressIoFailed())
-end
-
-implement unlink_in(dir, name) = zero_is_done(int_word(os_unlinkat(dir_descriptor(dir), name, 0)))
-
-implement remove_dir_in(dir, name) =
-    zero_is_done(int_word(os_unlinkat(dir_descriptor(dir), name, AT_REMOVEDIR)))
-
-implement dir_next_entry(d, name, n) = let
-    (* written by the listing whenever it reports an entry, the only case it is read *)
-    var isdir: int = 0
-    val got = int_word(fs_readdir(d, bufn_ptr(name), n, isdir))
-in
-    if got = 1 then (
-        if isdir = 1 then
-            DirNextSub()
-        else if isdir = 0 then
-            DirNextFile()
-        else
-            DirNextUnknown()
-    ) else if got = 0 then
-        DirNextEnd()
-    else if got = ~1 then
-        DirNextFailed(IngressIoFailed())
-    else let
-        (* no answer the listing gives: logged, and never read as the end *)
-        val () = int_range_rejected{~1,1}("dir_next_buf", got)
-    in
-        DirNextFailed(IngressOutOfRange())
-    end
-end
-
-implement working_directory(dst, n) =
-    answered_flag("working_directory", int_word(fs_cwd(bufn_ptr(dst), n))) = 1
+implement working_directory(dst, n) = os_getcwd(bufn_ptr(dst), i2sz(n)) > the_null_ptr
 
 (* The buffer with its length set to n (n bytes of it are the contents). *)
 fn with_length{c,k:nat | k <= c}(b: BufN(c), n: int(k)):<1> Buf = let
