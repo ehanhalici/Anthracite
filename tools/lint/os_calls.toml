@@ -36,6 +36,7 @@ access = "XSH"
 clock_gettime = "XSH, Monotonic Clock"
 close = "XSH"
 closedir = "XSH"
+connect = { standard = "XSH", only = ["src/win_wl"] }
 dirfd = "XSH"
 dup2 = "XSH"
 execlp = "XSH"
@@ -61,6 +62,8 @@ pclose = "XSH"
 pipe = "XSH"
 poll = "XSH"
 popen = "XSH"
+posix_fallocate = { standard = "XSH, Advisory Information", only = ["src/win_wl"] }
+pread = { standard = "XSH", only = ["src/win_wl"] }
 pthread_attr_destroy = "XSH, Threads"
 pthread_attr_init = "XSH, Threads"
 pthread_attr_setdetachstate = "XSH, Threads"
@@ -75,11 +78,16 @@ pthread_setspecific = "XSH, Threads"
 read = "XSH"
 readdir = "XSH"
 readlink = "XSH"
+recvmsg = { standard = "XSH", only = ["src/win_wl"] }
 rmdir = "XSH"
 sched_yield = "XSH, Process Scheduling"
+sendmsg = { standard = "XSH", only = ["src/win_wl"] }
 setenv = "XSH"
+shm_open = { standard = "XSH, Shared Memory Objects", only = ["src/win_wl"] }
+shm_unlink = { standard = "XSH, Shared Memory Objects", only = ["src/win_wl"] }
 sigaction = "XSH"
 sigemptyset = "XSH"
+socket = { standard = "XSH", only = ["src/win_wl"] }
 stat = "XSH"
 sysconf = "XSH"
 unlink = "XSH"
