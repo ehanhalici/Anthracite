@@ -969,11 +969,209 @@ fn case_blur_alpha(r: !Rend): Missed = let
     val () = rend_capture(r)
     val () = rend_rect(r, 0, 0, 80, 70, 0x000000FFu)
     val () = rend_blur_rect(r, 0, 0, 80, 35, 2)
-in
     (* 138 * 191 / 255 = 103.4 *)
-    check_pixel("blur_alpha", r, 40, 20, 0xFF676767u)
-        + check_pixel("blur_alpha_edge", r, 0, 0, 0xFF676767u)
-        + check_pixel("blur_alpha_below", r, 40, 35, 0xFF000000u)
+    val half =
+        check_pixel("blur_alpha", r, 40, 20, 0xFF676767u)
+            + check_pixel("blur_alpha_edge", r, 0, 0, 0xFF676767u)
+            + check_pixel("blur_alpha_below", r, 40, 35, 0xFF000000u)
+    (* a share of 1 / 255 of white leaves 22 and an alpha of 254: the white below shows by one level *)
+    val () = rend_begin(r, 80, 70)
+    val () = rend_rect(r, 0, 0, 80, 70, 0xFFFFFF01u)
+    val () = rend_capture(r)
+    val () = rend_rect(r, 0, 0, 80, 70, WHITE)
+    val () = rend_blur_rect(r, 0, 0, 80, 35, 2)
+in
+    half + check_pixel("blur_nearly_opaque", r, 40, 20, 0xFF171717u)
+end
+
+(* A frame wider than the blur's stride and higher than several strips: see-through boxes on its left,
+   opaque ones all over. *)
+#define PARTS_W 620
+#define PARTS_H 100
+
+fun parts_boxes{i:nat | i <= 60} .<60-i>. (r: !Rend, i: int(i)): void =
+    if i < 60 then let
+        val x = i * 37 % 610
+        val y = i * 23 % 95
+        val shade = 0x2050A000u * g0int2uint_int_uint(i * 5 + 1)
+        val alpha = (
+            if x < 300 then
+                g0int2uint_int_uint(i * 4 + 9)
+            else
+                0xFFu
+        ): uint
+        val () = rend_rect(r, x, y, 12 + i % 40, 5 + i % 17, (shade land 0xFFFFFF00u) lor alpha)
+    in
+        parts_boxes(r, i + 1)
+    end else
+        ()
+
+fn parts_scene(r: !Rend): void = let
+    val () = rend_begin(r, PARTS_W, PARTS_H)
+    val () = parts_boxes(r, 0)
+in
+    rend_capture(r)
+end
+
+(* The whole frame blurred box by box: no box has rows enough to take sums from a row above. *)
+#define PART_W 31
+#define PART_H 5
+
+fun blur_parts{i:nat | i <= 400} .<400-i>. (r: !Rend, i: int(i), radius: PxPos): void =
+    if i < 400 then let
+        val () = rend_blur_rect(r, i % 20 * PART_W, i / 20 * PART_H, PART_W, PART_H, radius)
+    in
+        blur_parts(r, i + 1, radius)
+    end else
+        ()
+
+(* A blur does not depend on how much of it is painted at once. *)
+fn blur_in_parts(r: !Rend, name: string, radius: PxPos): natLte(1) = let
+    val s = render_over()
+    val () = parts_scene(r)
+    val () = rend_blur_rect(r, 0, 0, PARTS_W, PARTS_H, radius)
+    val () = parts_scene(s)
+    val () = blur_parts(s, 0, radius)
+    val same = check(name, frames_apart(r, s) = 0u)
+    val () = rend_close(s)
+in
+    same
+end
+
+fn case_blur_parts(r: !Rend): Missed =
+    blur_in_parts(r, "blur_parts_1", 1)
+        + blur_in_parts(r, "blur_parts_6", 6)
+        + blur_in_parts(r, "blur_parts_8", 8)
+        + blur_in_parts(r, "blur_parts_9", 9)
+        + blur_in_parts(r, "blur_parts_10", 10)
+        + blur_in_parts(r, "blur_parts_24", 24)
+        + blur_in_parts(r, "blur_parts_200", 200)
+        + blur_in_parts(r, "blur_parts_2000", 2000)
+
+(* A blur, and another one where it ends, painted in either order: the lower one takes sums of the upper
+   one's rows only when it is the same blur going on. *)
+fn blur_below(r: !Rend, name: string, x: DrawPlace, w: WindowY, radius: PxPos): natLte(1) = let
+    val s = render_over()
+    val () = parts_scene(r)
+    val () = rend_blur_rect(r, 10, 0, 280, 50, 8)
+    val () = rend_blur_rect(r, x, 50, w, 50, radius)
+    val () = parts_scene(s)
+    val () = rend_blur_rect(s, x, 50, w, 50, radius)
+    val () = rend_blur_rect(s, 10, 0, 280, 50, 8)
+    val same = check(name, frames_apart(r, s) = 0u)
+    val () = rend_close(s)
+in
+    same
+end
+
+(* Two blurs of one capture whose rows alternate from strip to strip. *)
+fn blur_beside(r: !Rend): natLte(1) = let
+    val s = render_over()
+    val () = parts_scene(r)
+    val () = rend_blur_rect(r, 0, 0, 300, PARTS_H, 8)
+    val () = rend_blur_rect(r, 310, 0, 300, PARTS_H, 6)
+    val () = parts_scene(s)
+    val () = rend_blur_rect(s, 310, 0, 300, PARTS_H, 6)
+    val () = rend_blur_rect(s, 0, 0, 300, PARTS_H, 8)
+    val same = check("blur_beside_another", frames_apart(r, s) = 0u)
+    val () = rend_close(s)
+in
+    same
+end
+
+fn case_blur_beside(r: !Rend): Missed =
+    blur_beside(r)
+        + blur_below(r, "blur_goes_on", 10, 280, 8)
+        + blur_below(r, "blur_below_of_another_radius", 10, 280, 6)
+        + blur_below(r, "blur_below_wider", 10, 340, 8)
+        + blur_below(r, "blur_below_elsewhere", 40, 280, 8)
+
+(* A frame high enough that the rows kept for its blurs are used over and over. *)
+#define TALL_W 90
+#define TALL_H 700
+
+fun tall_boxes{i:nat | i <= 150} .<150-i>. (r: !Rend, i: int(i)): void =
+    if i < 150 then let
+        val shade = 0x2050A000u * g0int2uint_int_uint(i * 5 + 1)
+        val alpha = g0int2uint_int_uint(if i % 2 = 0 then 255 else i + 9)
+        val color = (shade land 0xFFFFFF00u) lor alpha
+        val () = rend_rect(r, i * 37 % 80, i * 53 % 690, 12 + i % 40, 5 + i % 17, color)
+    in
+        tall_boxes(r, i + 1)
+    end else
+        ()
+
+fn tall_scene(r: !Rend): void = let
+    val () = rend_begin(r, TALL_W, TALL_H)
+in
+    tall_boxes(r, 0)
+end
+
+(* The blurs of a menu over the whole frame, and more over them. *)
+fn tall_blurs(r: !Rend, y: DrawPlace, h: WindowY, one: PxPos, two: PxPos): void = let
+    val () = rend_blur_rect(r, 0, y, TALL_W, h, one)
+    val () = rend_rect(r, 0, 0, TALL_W, TALL_H, 0x00000050u)
+    val () = rend_blur_rect(r, 20, 300, 50, 200, two)
+in
+    rend_rrect(r, 25, 310, 30, 150, 6, 0xFFFFFF60u)
+end
+
+(* A frame with one capture is painted from the top down, one with several as a whole: a capture that
+   nothing reads sends the same picture the other way. *)
+fn painted_both_ways(
+    r: !Rend,
+    name: string,
+    y: DrawPlace,
+    h: WindowY,
+    one: PxPos,
+    two: PxPos
+): natLte(1) = let
+    val s = render_over()
+    val () = tall_scene(r)
+    val () = rend_capture(r)
+    val () = tall_blurs(r, y, h, one, two)
+    val () = tall_scene(s)
+    val () = rend_capture(s)
+    val () = rend_capture(s)
+    val () = tall_blurs(s, y, h, one, two)
+    val same = check(name, frames_apart(r, s) = 0u)
+    val () = rend_close(s)
+in
+    same
+end
+
+fn case_downwards(r: !Rend): Missed =
+    painted_both_ways(r, "downwards", 0, TALL_H, 8, 6)
+        + painted_both_ways(r, "downwards_near", 0, TALL_H, 1, 1)
+        + painted_both_ways(r, "downwards_far", 0, TALL_H, 6, 40)
+        + painted_both_ways(r, "downwards_no_rows_kept", 0, TALL_H, 10, 9)
+        + painted_both_ways(r, "downwards_box", 77, 301, 9, 3)
+        + painted_both_ways(r, "downwards_last_rows", 690, 10, 2, 700)
+        + painted_both_ways(r, "downwards_no_upper_blur", 0, 0, 8, 6)
+
+(* What an opaque fill of the whole frame hides is not painted; one that leaves a column, a row or a
+   share of it is not such a fill. *)
+fn case_hidden(r: !Rend): Missed = let
+    fn under(r: !Rend, x: DrawPlace, y: DrawPlace, w: WindowY, h: WindowY, c: uint): void = let
+        val () = rend_begin(r, 80, 70)
+        val () = rend_rect(r, 0, 0, 80, 70, WHITE)
+    in
+        rend_rect(r, x, y, w, h, c)
+    end
+
+    val () = under(r, 0, 0, 80, 70, RED)
+    val all = check_pixel("hidden_all", r, 0, 0, RED_PIXEL)
+    val () = under(r, 1, 0, 79, 70, RED)
+    val left = check_pixel("hidden_but_left", r, 0, 69, 0xFFFFFFFFu)
+    val () = under(r, 0, 0, 79, 70, RED)
+    val right = check_pixel("hidden_but_right", r, 79, 0, 0xFFFFFFFFu)
+    val () = under(r, 0, 1, 80, 69, RED)
+    val upper = check_pixel("hidden_but_upper", r, 40, 0, 0xFFFFFFFFu)
+    val () = under(r, 0, 0, 80, 69, RED)
+    val lower = check_pixel("hidden_but_lower", r, 40, 69, 0xFFFFFFFFu)
+    val () = under(r, 0, 0, 80, 70, 0x000000FEu)
+in
+    all + left + right + upper + lower + check_pixel("hidden_but_a_share", r, 40, 40, 0xFF010101u)
 end
 
 implement main0() = let
@@ -995,6 +1193,10 @@ implement main0() = let
             + case_round(r)
             + case_blur(r)
             + case_blur_alpha(r)
+            + case_blur_parts(r)
+            + case_blur_beside(r)
+            + case_downwards(r)
+            + case_hidden(r)
     val () = rend_close(r)
     val balanced = mem_live() = before
     val () = println!("event=cpu_pixels_contracts errors=", errors, " balanced=", balanced)

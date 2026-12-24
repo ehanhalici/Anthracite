@@ -247,7 +247,7 @@ fun picture_rows_between
     end else
         ()
 
-(* ---- Round rectangles and blurs ---- *)
+(* ---- Round rectangles ---- *)
 
 fun round_rows
     {w,h,k,c:int | FRAME(w,h,k,c)}
@@ -268,29 +268,6 @@ fun round_rows
         val () = round_row(frame, row_start(pf | a, w), w, a, x, x + n, plan, seal)
     in
         round_rows(pf | frame, w, x, n, a + 1, b, plan, seal)
-    end else
-        ()
-
-fun blur_rows
-    {w,h,k,c:int | FRAME(w,h,k,c)}
-    {x,n,b:int | ON_FRAME(x,n,b,w,h)}
-    {a:nat | a <= b}
-    .<b-a>.
-(
-    pf: MUL(h, w, k) | frame: &(@[Pixel][c]),
-    w: int(w),
-    x: int(x),
-    n: int(n),
-    a: int(a),
-    b: int(b),
-    copy: !Copy,
-    radius: PxPos,
-    seal: uint
-):<!wrt> void =
-    if a < b then let
-        val () = blur_row(frame, row_start(pf | a, w), w, a, x, x + n, copy, radius, seal)
-    in
-        blur_rows(pf | frame, w, x, n, a + 1, b, copy, radius, seal)
     end else
         ()
 
@@ -451,5 +428,42 @@ fun each_paint
     end else
         ()
 
-implement pieces_paint(pf | frame, w, y0, y1, pieces, shapes, shelf, copy, i, j, seal) =
-    each_paint(pf | frame, w, y0, y1, pieces, shapes, shelf, copy, i, j, seal)
+(* Whether nothing painted before the piece shows on the rows y0 .. y1. *)
+fn hides_all(p: Piece, w: PxPos, y0: PxNat, y1: PxNat):<> bool =
+    case+ p.kind of
+    | PieceFill() =>
+        p.color >= PIXEL_SEAL
+            andalso p.box.x0 = 0
+            andalso p.box.x1 >= w
+            andalso p.box.y0 <= y0
+            andalso p.box.y1 >= y1
+    | PieceGradient() => false
+    | PieceCover() => false
+    | PiecePicture() => false
+    | PieceRound() => false
+    | PieceCapture() => false
+    | PieceBlur() => false
+
+(* The last piece of i .. j that hides all before it, or the one known. *)
+fun shown_from{k:nat}{j:nat | j <= k; j <= SZ_MAX}{i,s:nat | s <= i; i <= j} .<j-i>. (
+    pieces: !Pieces(k),
+    w: PxPos,
+    y0: PxNat,
+    y1: PxNat,
+    i: int(i),
+    j: int(j),
+    known: int(s)
+):<> [r:int | s <= r; r <= j] int(r) =
+    if i < j then
+        if hides_all(listed_at<Piece>(pieces, i), w, y0, y1) then
+            shown_from(pieces, w, y0, y1, i + 1, j, i)
+        else
+            shown_from(pieces, w, y0, y1, i + 1, j, known)
+    else
+        known
+
+implement pieces_paint(pf | frame, w, y0, y1, pieces, shapes, shelf, copy, i, j, seal) = let
+    val from = shown_from(pieces, w, y0, y1, i, j, i)
+in
+    each_paint(pf | frame, w, y0, y1, pieces, shapes, shelf, copy, from, j, seal)
+end

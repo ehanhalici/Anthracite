@@ -3,7 +3,9 @@
    Usually when the surface asks for the frame: then only the bands that changed are painted, from the
    ground up. Two things need more:
    - A blur reads the frame as it was at the capture, which the finished pixels no longer show. When any
-     band of a frame with a capture changed, all of it is painted, in order.
+     band of a frame with a capture changed, all of it is painted, in order. A frame with one capture,
+     as every frame of the program is, is painted from the top down: what lies before the capture stays
+     as many rows ahead of the rest as a blur reads, so the rows a blur still needs are few and near.
    - A texture that waiting pieces read may go, or its texels change after rend_flush (the font atlas
      starts over when it is full). Then what waits is painted first, all rows of it, and the rest of
      the frame goes on top later. The frame is painted in two parts then, and as no digest tells what
@@ -94,11 +96,150 @@ fun paint_in_order
 in
     if j < k then let
         val reach = blurs_reach(pieces, w, h, j + 1, next_capture(pieces, k, j + 1), later)
-        val () = copy_take(pf | copy, frame, w, h, reach)
+        val () = copy_open(pf | copy, w, h, reach, h)
+        val () = copy_take(pf | copy, frame, w, 0, h)
     in
         paint_in_order(pf | frame, w, h, pieces, shapes, shelf, copy, j + 1, k, later)
     end else
         ()
+end
+
+(* ---- A frame with one capture, from the top down ---- *)
+
+(* The alpha of the rows y .. b (cpu_ink.sats PIXEL_SEAL). *)
+fun rows_seal
+    {c:nat | c <= PIXELS_MAX}
+    {w,h:pos; n:nat | w <= PX_MAX; h <= PX_MAX; n <= c}
+    {b:nat | b <= h}
+    {y:nat | y <= b}
+    .<b-y>.
+(pf: MUL(h, w, n) | frame: &(@[Pixel][c]), w: int(w), y: int(y), b: int(b)):<!wrt> void =
+    if y < b then let
+        val () = run_seal(frame, row_start(pf | y, w), w)
+    in
+        rows_seal(pf | frame, w, y + 1, b)
+    end else
+        ()
+
+(* So many rows at a time are painted before the capture, and after it: they stay in the cache until
+   they are finished. *)
+#define ROWS_AHEAD 64
+#define ROWS_BEHIND 32
+
+(* The most rows a blur reads on either side of a row, of those among the pieces i .. k. *)
+fun blurs_beside{k:nat | k <= SZ_MAX}{i:nat | i <= k} .<k-i>. (
+    pieces: !Pieces(k),
+    k: int(k),
+    i: int(i),
+    most: PxNat
+):<> PxNat =
+    if i < k then let
+        val p = listed_at<Piece>(pieces, i)
+        val beside = (
+            case+ p.kind of
+            | PieceFill() => 0
+            | PieceGradient() => 0
+            | PieceCover() => 0
+            | PiecePicture() => 0
+            | PieceRound() => 0
+            | PieceCapture() => 0
+            | PieceBlur() => min(rows_beside(piece_radius(p)), PX_MAX_VALUE)
+        ): PxNat
+    in
+        blurs_beside(pieces, k, i + 1, max(most, beside))
+    end else
+        most
+
+(* The rows a .. b with what lies before the capture j, and their part of the copy. *)
+fun ahead_paint
+    {c:nat | c <= PIXELS_MAX}
+    {w,h:pos; n:nat | w <= PX_MAX; h <= PX_MAX; n <= c}
+    {k,m:nat}
+    {j:nat | j <= k; j <= SZ_MAX}
+    {b:nat | b <= h}
+    {a:nat | a <= h}
+    .<max(b-a,0)>.
+(
+    pf: MUL(h, w, n) | frame: &(@[Pixel][c]),
+    w: int(w),
+    h: int(h),
+    pieces: !Pieces(k),
+    shapes: !Shapes(m),
+    shelf: &Shelf >> _,
+    copy: !Copy,
+    j: int(j),
+    a: int(a),
+    b: int(b)
+):<!wrt> [r:nat | b <= r; a <= r; r <= h] int(r) =
+    if a < b then let
+        val e = a + min(ROWS_AHEAD, h - a)
+        val () = pieces_paint(pf | frame, w, a, e, pieces, shapes, shelf, copy, 0, j, PIXEL_OPEN)
+        val () = copy_take(pf | copy, frame, w, a, e)
+    in
+        ahead_paint(pf | frame, w, h, pieces, shapes, shelf, copy, j, e, b)
+    end else
+        a
+
+(* The frame from row y on; what lies before the capture j is painted down to row a already. *)
+fun paint_downwards
+    {c:nat | c <= PIXELS_MAX}
+    {w,h:pos; n:nat | w <= PX_MAX; h <= PX_MAX; n <= c}
+    {k,m:nat | k <= SZ_MAX}
+    {j:nat | j < k}
+    {a:nat | a <= h}
+    {y:nat | y <= h}
+    .<h-y>.
+(
+    pf: MUL(h, w, n) | frame: &(@[Pixel][c]),
+    w: int(w),
+    h: int(h),
+    pieces: !Pieces(k),
+    shapes: !Shapes(m),
+    shelf: &Shelf >> _,
+    copy: !Copy,
+    j: int(j),
+    k: int(k),
+    beside: PxNat,
+    a: int(a),
+    y: int(y)
+):<!wrt> void =
+    if y < h then let
+        val b = y + min(ROWS_BEHIND, h - y)
+        val a = ahead_paint(pf | frame, w, h, pieces, shapes, shelf, copy, j, a, min(b + beside, h))
+        val () =
+            pieces_paint(pf | frame, w, y, b, pieces, shapes, shelf, copy, j + 1, k, PIXEL_OPEN)
+        val () = rows_seal(pf | frame, w, y, b)
+    in
+        paint_downwards(pf | frame, w, h, pieces, shapes, shelf, copy, j, k, beside, a, b)
+    end else
+        ()
+
+(* All of a frame whose only capture is the piece j. The rows a blur of a strip reads end beside rows
+   after it, and the first of them is as far before it; what was painted ahead goes less than one step
+   farther. *)
+fn paint_around
+    {c:nat | c <= PIXELS_MAX}
+    {w,h:pos; n:nat | w <= PX_MAX; h <= PX_MAX; n <= c}
+    {k,m:nat | k <= SZ_MAX}
+    {j:nat | j < k}
+(
+    pf: MUL(h, w, n) | frame: &(@[Pixel][c]),
+    w: int(w),
+    h: int(h),
+    pieces: !Pieces(k),
+    shapes: !Shapes(m),
+    shelf: &Shelf >> _,
+    copy: &Copy >> _,
+    j: int(j),
+    k: int(k)
+):<1> void = let
+    val nothing = @{x0 = 0, y0 = 0, x1 = 0, y1 = 0}: PixelBox
+    val reach = blurs_reach(pieces, w, h, j + 1, k, nothing)
+    val beside = blurs_beside(pieces, k, j + 1, 0)
+    val room = min(ROWS_AHEAD + ROWS_BEHIND + 2 * beside, PX_MAX_VALUE)
+    val () = copy_open(pf | copy, w, h, reach, room)
+in
+    paint_downwards(pf | frame, w, h, pieces, shapes, shelf, copy, j, k, beside, 0, 0)
 end
 
 (* All pieces on the rows that changed after an age, from row y on. *)

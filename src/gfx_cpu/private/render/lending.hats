@@ -11,6 +11,47 @@ datatype WayToPaint =
     | PaintChanged
     | PaintInOrder
 
+(* The one capture of a frame none of whose pieces is painted yet; ~1 for any other frame. *)
+fn only_capture{k,i:nat | i <= k; k <= SZ_MAX}(
+    pieces: !Pieces(k),
+    k: int(k),
+    i: int(i)
+):<> [j:int | ~1 <= j; j < k] int(j) = let
+    val j = next_capture(pieces, k, i)
+in
+    if i > 0 then
+        ~1
+    else if j < k then
+        if next_capture(pieces, k, j + 1) < k then
+            ~1
+        else
+            j
+    else
+        ~1
+end
+
+(* The pieces from i on, over all rows, and the alpha of the finished frame. *)
+fn paint_whole
+    {c:nat | c <= PIXELS_MAX}
+    {w,h:pos; n:nat | w <= PX_MAX; h <= PX_MAX; n <= c}
+    {k,m,i:nat | i <= k; k <= SZ_MAX}
+(
+    pf: MUL(h, w, n) | frame: &(@[Pixel][c]),
+    w: int(w),
+    h: int(h),
+    pieces: !Pieces(k),
+    shapes: !Shapes(m),
+    shelf: &Shelf >> _,
+    copy: &Copy >> _,
+    i: int(i),
+    k: int(k)
+):<1> void = let
+    val nothing = @{x0 = 0, y0 = 0, x1 = 0, y1 = 0}: PixelBox
+    val () = paint_in_order(pf | frame, w, h, pieces, shapes, shelf, copy, i, k, nothing)
+in
+    run_seal(frame, 0, pixel_count(pf | w, h))
+end
+
 fn way_to_paint(capture: Capture, painted: Nat):<> WayToPaint =
     if painted > 0 then
         PaintInOrder()
@@ -42,10 +83,12 @@ fn paint_due
     | PaintChanged() =>
         paint_changed(pf | frame, w, h, bands, pieces, shapes, shelf, copy, 0, after)
     | PaintInOrder() => let
-            val nothing = @{x0 = 0, y0 = 0, x1 = 0, y1 = 0}: PixelBox
-            val () = paint_in_order(pf | frame, w, h, pieces, shapes, shelf, copy, i, k, nothing)
+            val j = only_capture(pieces, k, i)
         in
-            run_seal(frame, 0, pixel_count(pf | w, h))
+            if j < 0 then
+                paint_whole(pf | frame, w, h, pieces, shapes, shelf, copy, i, k)
+            else
+                paint_around(pf | frame, w, h, pieces, shapes, shelf, copy, j, k)
         end
 
 (* A frame painted in one go may be painted again from the ground, when more is drawn before the next
