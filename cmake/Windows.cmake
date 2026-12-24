@@ -23,8 +23,9 @@ set(CMAKE_C_COMPILER "${ANTHRACITE_WIN_CLANG}" CACHE FILEPATH "clang" FORCE)
 # functions keep their names: a warning that Microsoft would rather see others says nothing about this program.
 set(ANTHRACITE_WINDOWS_TARGET
   "--target=x86_64-w64-mingw32 -resource-dir ${ANTHRACITE_CLANG_RESOURCES} -nostdlibinc -isystem ${ANTHRACITE_MINGW_INCLUDE}")
+# COBJMACROS and WIDL_C_INLINE_WRAPPERS make the calls of COM C functions whose types can be checked.
 set(ANTHRACITE_WINDOWS_HEADERS
-  "-D_UCRT -D_WIN32_WINNT=0x0A00 -DUNICODE -D_UNICODE -DWIN32_LEAN_AND_MEAN -DNOMINMAX")
+  "-D_UCRT -D_WIN32_WINNT=0x0A00 -DUNICODE -D_UNICODE -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DCOBJMACROS -DWIDL_C_INLINE_WRAPPERS")
 # The type names of POSIX in the prelude of ATS2 (libats/libc/CATS/sys/types.cats), which the program does not use, and
 # malloc.h, whose alloca is a macro where the runtime of ATS2 declares a function.
 string(APPEND ANTHRACITE_WINDOWS_HEADERS " -Duid_t=int -Dgid_t=int -D_MALLOC_H_")
