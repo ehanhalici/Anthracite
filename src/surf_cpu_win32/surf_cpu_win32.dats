@@ -98,6 +98,15 @@ implement surface_close(window, surface) =
             gdi_done(int_word(ReleaseDC(held | window, c)))
         end
 
+implement surface_bytes(surface) =
+    case+ surface of
+    | CPU_SURFACE_OUT() => 0
+    | CPU_SURFACE(_ | _, kept) => (
+            case+ kept of
+            | KeptNone() => 0
+            | KeptFrame(_, _, _ | _, _, _, n) => 4 * n
+        )
+
 (* The kept frame on an area of that size. *)
 fn kept_shown{c:agz}{w,h:int}(
     held: !ContextHeld(c) | c: ptr(c),

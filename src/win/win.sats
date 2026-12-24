@@ -48,6 +48,10 @@ fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<1> void
 fun plat_running(p: !Plat):<!ref> Toggle
 fun plat_stop(p: !Plat):<!wrt> void
 
+(* What of mem_live (mem.sats) the window holds for its pictures, whether or not a Rend is open: the last frame on
+   Windows, when the processor draws. *)
+fun plat_frame_bytes(p: !Plat):<!ref> Nat
+
 (* From now on a wait (ingress_wait, src/ingress/ingress.sats) also ends when wake has something to
    tell (the file change notifications); wake_none changes nothing. *)
 fun plat_also_wake(p: !Plat, wake: Wake):<1> void

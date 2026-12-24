@@ -102,6 +102,9 @@ in
     fold@(p)
 end
 
+(* the frames lie in memory shared with the compositor *)
+implement plat_frame_bytes(p) = 0
+
 (* A Wayland compositor speaks to input methods for the program, by a protocol of its own that the window does
    not know yet: dead accents and the compose key are read here (win/typing.sats). *)
 implement plat_ensure_im(p) = let

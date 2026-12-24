@@ -24,9 +24,9 @@ implement win_fault(error) =
     else if error = ERROR_PATH_NOT_FOUND then
         FaultNothing()
     else if error = ERROR_INVALID_NAME then
-        FaultNothing()
+        FaultNoName()
     else if error = ERROR_BAD_PATHNAME then
-        FaultNothing()
+        FaultNoName()
     else if error = ERROR_DIRECTORY then
         FaultNothing()
     else if error = ERROR_SHARING_VIOLATION then
@@ -188,6 +188,7 @@ fun opened_patiently{k:nat | k <= 4} .<k>. (path: !Wide, way: OpenAs, left: int(
                 end else
                     NotOpened(FaultHeld())
             | FaultNothing() => NotOpened(FaultNothing())
+            | FaultNoName() => NotOpened(FaultNoName())
             | FaultRefused() => NotOpened(FaultRefused())
             | FaultUnknown() => NotOpened(FaultUnknown())
             | FaultOther() => NotOpened(FaultOther())
@@ -197,7 +198,7 @@ implement open_wide(path, way) = opened_patiently(path, way, PATIENCE_STEPS)
 
 implement open_path(path, way) =
     case+ wide_path(path) of
-    | ~WideRefused() => NotOpened(FaultNothing())
+    | ~WideRefused() => NotOpened(FaultNoName())
     | ~WideReady(w) => let
             val opening = open_wide(w, way)
             val () = wide_free(w)
@@ -470,6 +471,7 @@ in
                 )))
             end
         | FaultNothing() => EffectFailed(IngressIoFailed())
+        | FaultNoName() => EffectFailed(IngressIoFailed())
         | FaultHeld() => EffectFailed(IngressIoFailed())
         | FaultRefused() => EffectFailed(IngressIoFailed())
         | FaultOther() => EffectFailed(IngressIoFailed())

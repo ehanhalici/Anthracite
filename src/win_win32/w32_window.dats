@@ -357,6 +357,16 @@ in
     fold@(p)
 end
 
+implement plat_frame_bytes(p) = let
+    val+ @W32_WIN(rest, _, _ | at, _) = p
+    prval AT_REST(cell) = rest
+    val bytes = surface_bytes(at->surface)
+    prval () = rest := AT_REST(cell)
+    prval () = fold@(p)
+in
+    bytes
+end
+
 implement plat_also_wake(p, wake) =
     if ptr_is_null(wake) then
         ()

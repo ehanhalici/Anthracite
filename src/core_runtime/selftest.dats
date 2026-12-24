@@ -461,7 +461,15 @@ implement runtime_selftest(pf | p, r, started_at) = let
     val rss = ingress_rss_kb(pf | )
     val live = mem_live()
     val () = rend_close(r)
-    val left = mem_live()
+    val held = mem_live()
+    val shown = plat_frame_bytes(p)
+    (* a frame the window still holds is drawing too *)
+    val left = (
+        if shown <= held then
+            arith_sub(held, shown)
+        else
+            held
+    ): Nat
     val poll_ok = (if waited >= SELFTEST_MIN_POLL_MS then 1 else 0): Passed
     val rss_ok = (
         if left > 0 andalso left < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then

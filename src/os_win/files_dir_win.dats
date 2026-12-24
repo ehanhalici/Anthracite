@@ -155,6 +155,7 @@ fn listing_way(options: uint):<> EntryWay =
 fn not_open(fault: WinFault):<> DirOpening(null) =
     case+ fault of
     | FaultNothing() => DirIsAbsent()
+    | FaultNoName() => DirNotOpened(IngressIoFailed())
     | FaultHeld() => DirNotOpened(IngressIoFailed())
     | FaultRefused() => DirNotOpened(IngressIoFailed())
     | FaultUnknown() => DirNotOpened(IngressIoFailed())

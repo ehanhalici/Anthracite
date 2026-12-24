@@ -39,6 +39,7 @@ in
     else
         case+ found.fault of
         | FaultNothing() => false
+        | FaultNoName() => false
         | FaultHeld() => true
         | FaultRefused() => true
         | FaultUnknown() => false

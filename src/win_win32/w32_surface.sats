@@ -27,6 +27,9 @@ fun surface_close(window: ptr, surface: Surface):<1> void
    of its own and the program draws no frame. *)
 fun surface_exposed(window: ptr, surface: !Surface):<1> void
 
+(* What of mem_live (mem.sats) the surface holds. *)
+fun surface_bytes(surface: !Surface):<> Nat
+
 (* The window of an open Plat. *)
 fun w32_window(p: !Plat):<> ptr
 (* The surface of an open Plat, and next in its place. *)

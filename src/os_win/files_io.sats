@@ -9,8 +9,11 @@ staload "os_win/files_time.sats"
 
 (* Why a call failed, as far as anyone here asks (winerror.h). *)
 datatype WinFault =
-    (* nothing is at the path, or it is no path *)
+    (* nothing is at the path *)
     | FaultNothing
+    (* Windows takes no such name, one too long among them: no file is there, and a directory asked for by it is not
+       told as gone (files_dir_win.dats) *)
+    | FaultNoName
     (* another program has the file open in a way that does not go with this: it may pass *)
     | FaultHeld
     (* the system refuses it: a right that is missing, a file that may only be read, or one that is held *)

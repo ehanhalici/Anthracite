@@ -351,6 +351,9 @@ implement plat_stop(p) =
             fold@(p)
         end
 
+(* the server holds the frame, or memory shared with it *)
+implement plat_frame_bytes(p) = 0
+
 implement plat_pending(p) =
     case+ p of
     | @X11_WIN(r) => let

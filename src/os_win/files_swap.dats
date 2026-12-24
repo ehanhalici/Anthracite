@@ -25,6 +25,7 @@ fn may_pass(fault: WinFault):<> bool =
     | FaultHeld() => true
     | FaultRefused() => true
     | FaultNothing() => false
+    | FaultNoName() => false
     | FaultUnknown() => false
     | FaultOther() => false
 
@@ -85,6 +86,7 @@ in
     | ~NotOpened(fault) => (
             case+ fault of
             | FaultNothing() => false
+            | FaultNoName() => false
             | FaultHeld() => true
             | FaultRefused() => true
             | FaultUnknown() => true
