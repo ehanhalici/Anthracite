@@ -16,6 +16,8 @@ pkgs.mkShell {
 
   buildInputs = with pkgs; [
     libGL
+    # OpenGL karesini Wayland penceresine veren tamponlar (src/surf_gl_wl)
+    libgbm
     libx11
     libxext
   ];
