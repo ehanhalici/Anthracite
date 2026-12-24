@@ -62,28 +62,24 @@ in
 end
 
 (* The c ways the compositor told, from the one numbered i on, into told. *)
-fun layouts_copied{link:vtype}{c:nat | c <= CARD_MODIFIERS_MAX}{i:nat | i <= c} .<c-i>. (
-    link: !link,
-    ask: (!link, natLt(CARD_MODIFIERS_MAX)) -<fun> Wide,
+fun layouts_copied{c:nat | c <= CARD_MODIFIERS_MAX}{i:nat | i <= c} .<c-i>. (
+    link: !WindowLink,
     told: &(@[Wide][CARD_MODIFIERS_MAX]) >> _,
     c: int(c),
     i: int(i)
 ):<!wrt> void =
     if i < c then let
-        val () = array_set_at_gint<Wide>(told, i, ask(link, i))
+        val () = array_set_at_gint<Wide>(told, i, card_modifier(link, i))
     in
-        layouts_copied(link, ask, told, c, i + 1)
+        layouts_copied(link, told, c, i + 1)
     end else
         ()
 
-fn layouts_told{link:vtype}{c:nat | c <= CARD_MODIFIERS_MAX}(
-    link: !link,
-    ask: (!link, natLt(CARD_MODIFIERS_MAX)) -<fun> Wide,
-    c: int(c)
-):<1> Layouts = let
+fn layouts_told(link: !WindowLink):<1> Layouts = let
+    val c = card_modifiers(link)
     val (modifiers, gc | at) = mem_array_ptr_alloc<Wide>(i2sz(CARD_MODIFIERS_MAX))
     val () = array_initize_elt<Wide>(!at, i2sz(CARD_MODIFIERS_MAX), MODIFIER_UNSAID)
-    val () = layouts_copied(link, ask, !at, c, 0)
+    val () = layouts_copied(link, !at, c, 0)
 in
     LAYOUTS(modifiers, gc | at, c)
 end
@@ -414,8 +410,7 @@ implement surface_open(link) =
         val k = node_found(card_device(link), RENDER_FIRST)
     in
         if k < RENDER_END then let
-            val c = card_modifiers(link)
-            val layouts = layouts_told(link, lam (link, i) =<fun> card_modifier(link, i), c)
+            val layouts = layouts_told(link)
         in
             node_open(k, layouts)
         end else
@@ -445,14 +440,11 @@ end
 
 (* ---- The size ---- *)
 
-fn places_seen{link:vtype}(
-    link: !link,
-    ask: (!link, FramePlace) -<fun> PlaceState
-):<> PlacesShown = let
-    val first = is_shown_state(ask(link, 0))
-    val second = is_shown_state(ask(link, 1))
-    val third = is_shown_state(ask(link, 2))
-    val fourth = is_shown_state(ask(link, 3))
+fn places_seen(link: !WindowLink):<> PlacesShown = let
+    val first = is_shown_state(place_state(link, 0))
+    val second = is_shown_state(place_state(link, 1))
+    val third = is_shown_state(place_state(link, 2))
+    val fourth = is_shown_state(place_state(link, 3))
 in
     @{first = first, second = second, third = third, fourth = fourth}
 end
@@ -586,7 +578,7 @@ implement surface_fit(link, surface, w, h) =
     if has_size(surface, w, h) then
         ()
     else let
-        val shown = places_seen(link, lam (link, place) =<fun> place_state(link, place))
+        val shown = places_seen(link)
         val () = buffers_returned(surface, shown)
     in
         if screen_changed(surface, w, h) then
@@ -678,7 +670,7 @@ end
 (* The first place for a frame, after what came back was taken back; ~1 when the compositor reads them all. *)
 fn place_ready(p: !Plat):<!wrt> [i:int | ~1 <= i; i < FRAME_PLACES] int(i) = let
     val+ @WL_WIN(window) = p
-    val shown = places_seen(window.link, lam (link, place) =<fun> place_state(link, place))
+    val shown = places_seen(window.link)
     val () = buffers_returned(window.surface, shown)
     prval () = fold@(p)
 in

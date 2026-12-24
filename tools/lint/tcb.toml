@@ -46,8 +46,8 @@ checked_by = "tools/lint/c_bindings.py, ATS011, copy_boundary_contracts, airlock
 
 [[assumption]]
 name = "platform_libraries"
-what = "libc, X11, GL and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
-where = ["src/os", "src/os_posix", "src/win_x11", "src/win_wl", "src/surf_gl_x11", "src/gfx_gl"]
+what = "libc, X11, GL, EGL, GBM and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
+where = ["src/os", "src/os_posix", "src/win_x11", "src/win_wl", "src/surf_gl_x11", "src/surf_gl_wl", "src/gfx_gl"]
 checked_by = "tests on Xephyr :5.0, conformance and golden tests"
 
 [[assumption]]

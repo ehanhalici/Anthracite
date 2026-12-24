@@ -1,8 +1,9 @@
 """Runs a command with a Weston of its own as the Wayland display: the tests of a program built for the Wayland
-window (ANTHRACITE_WINDOW=wayland) that open one. Weston is a window on the X11 display of the environment, or on
-the one that is given, and as large as the window of the program opens.
+window (ANTHRACITE_WINDOW=wayland) that open one. Weston is as large as the window of the program opens. It is a
+window on the X11 display of the environment, or on the one that is given, and takes no buffers of the graphics
+card; with "card" it has no screen, draws with the card, and takes them.
 
-usage: in_weston.py [--on <X11 display>] <weston> <command> [argument ...]
+usage: in_weston.py [--on <X11 display, or card>] <weston> <command> [argument ...]
 """
 import contextlib
 import os
@@ -13,6 +14,7 @@ import tempfile
 import time
 
 SOCKET = "in-weston"
+CARD = "card"
 
 
 def x11_part(weston):
@@ -27,11 +29,12 @@ def running(weston, w, h, shown=lambda: True, display=None):
         os.chmod(directory, 0o700)
         path = pathlib.Path(directory, "log")
         environment = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
-        environment |= {"XDG_RUNTIME_DIR": directory, **({"DISPLAY": display} if display else {})}
+        environment |= {"XDG_RUNTIME_DIR": directory, **({"DISPLAY": display} if display not in (None, CARD) else {})}
+        place = ("--backend=headless", "--renderer=gl") if display == CARD else ("--backend=x11", "--renderer=pixman")
         with open(path, "wb") as log:
             compositor = subprocess.Popen(
-                [weston, "--no-config", "--backend=x11", "--shell=kiosk", "--renderer=pixman", f"--socket={SOCKET}",
-                 "--idle-time=0", f"--width={w}", f"--height={h}"], env=environment, stdout=log, stderr=log)
+                [weston, "--no-config", *place, "--shell=kiosk", f"--socket={SOCKET}", "--idle-time=0",
+                 f"--width={w}", f"--height={h}"], env=environment, stdout=log, stderr=log)
         try:
             end = time.monotonic() + 15
             while not (shown() and os.path.exists(os.path.join(directory, SOCKET))):

@@ -706,7 +706,7 @@ endforeach()
 add_test(NAME cpu_pixels_contracts COMMAND cpu_pixels_contracts)
 add_test(NAME cpu_frames_contracts COMMAND cpu_frames_contracts)
 set_tests_properties(cpu_pixels_contracts cpu_frames_contracts PROPERTIES TIMEOUT 120)
-if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+if("surf_gl_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(gl_scenes tests/gfx/gl_scenes.dats)
   target_link_libraries(gl_scenes PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py"
@@ -839,6 +839,8 @@ if("surf_cpu_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME cpu_buffers_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_wl/verify_cpu_buffers.py"
     "$<TARGET_FILE:cpu_buffers_contracts>")
   set_tests_properties(cpu_buffers_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()
+
 # OpenGL in a Wayland window (src/surf_gl_wl): what it decides about numbers alone, the order in which the things
 # of the card are used and end, and the frames as a compositor gets them, in the buffers of every card there is
 # (77 without one whose render node can be opened).
