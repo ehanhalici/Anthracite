@@ -573,3 +573,12 @@ target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text
 add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
   "$<TARGET_FILE:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)
+# The operating system's backend, each face through its own small runner (no display).
+if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(linux_files_contracts tests/os/linux_files_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
+    "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
+  add_test(NAME linux_files_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_linux_files.py"
+    "$<TARGET_FILE:linux_files_contracts>")
+  set_tests_properties(linux_files_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()

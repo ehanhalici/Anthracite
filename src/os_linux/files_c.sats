@@ -1,34 +1,91 @@
 %{#
-#include "os_linux/files.cats"
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/syscall.h>
+#include <sys/xattr.h>
+#include <linux/fs.h>
+#include <linux/stat.h>
+
+/* unistd.h tells of it only past POSIX; the declaration alone, checked by c_bindings.py. */
+extern long syscall(long, ...);
 %}
 
 (* The file calls only Linux has, as they answer: files_linux.dats reads each answer once and nobody
    else imports this face. *)
-(* Two directories (AT_FDCWD: the paths stand for themselves), two paths, and the flags. *)
+
+(* The reason a call failed, read right after it and nowhere else. *)
+macdef errno_now = $extval(int, "errno")
+macdef ERANGE = $extval(int, "ERANGE")
+(* In the place of a directory's descriptor: the path stands for itself. *)
+macdef AT_FDCWD = $extval(int, "AT_FDCWD")
+
+(* Not every C library wraps the two calls below, so they are made by number. A number is a type of its
+   own, which only its own call takes. *)
+abst@ype StatxNumber = $extype "long"
+abst@ype RenameNumber = $extype "long"
+
+macdef SYS_statx = $extval(StatxNumber, "SYS_statx")
+macdef SYS_renameat2 = $extval(RenameNumber, "SYS_renameat2")
+
+(* The fields of struct statx (linux/stat.h) that are read. stx_mask says which of them the file system
+   filled. *)
+typedef StatxTime = $extype_struct "struct statx_timestamp" of {
+    tv_sec = lint,
+    tv_nsec = uint
+}
+
+typedef StatxAnswer = $extype_struct "struct statx" of {
+    stx_mask = uint,
+    stx_btime = StatxTime
+}
+
+macdef STATX_BTIME = $extval(uint, "STATX_BTIME")
+
+(* What path names, with symbolic links followed (flags 0): st is written when the answer is 0, and only
+   then. *)
+fun os_statx(
+    number: StatxNumber,
+    dir: int,
+    path: string,
+    flags: int,
+    mask: uint,
+    st: &StatxAnswer? >> opt(StatxAnswer, r == 0)
+):<!wrt> #[r:int] lint(r) = "mac#syscall"
+
+macdef RENAME_NOREPLACE = $extval(uint, "RENAME_NOREPLACE")
+macdef RENAME_EXCHANGE = $extval(uint, "RENAME_EXCHANGE")
+
+(* Two directories, two paths, and the flags. *)
 fun os_renameat2(
+    number: RenameNumber,
     from: int,
     src: string,
     to: int,
     dst: string,
     flags: uint
-):<!wrt> int = "mac#renameat2"
-(* The creation time of path: 1 when the file system records one. *)
-fun fs_birth(
+):<!wrt> lint = "mac#syscall"
+
+(* The record of an extended attribute that keeps a file's creation time: two C longs. *)
+typedef BirthRecord = @{
+    seconds = lint,
+    nanoseconds = lint
+}
+
+(* The bytes the attribute called name holds, at most a record of them written to it; below 0 when there
+   is none, or when it is longer than a record (ERANGE). *)
+fun os_getxattr(
     path: string,
-    seconds: &lint >> _,
-    nanoseconds: &int >> _
-):<!wrt> int = "mac#anth_stat_birth"
-(* The creation time kept in the file's extended attribute: 1 read, 0 not there, ~1 not a
-   time record. Set returns 0 when it is kept. *)
-fun fs_birth_attr_get(
+    name: string,
+    record: &BirthRecord >> _,
+    size: size_t(sizeof(BirthRecord))
+):<!wrt> ssize_t = "mac#getxattr"
+(* 0 when the record is kept; with flags 0 the attribute may be there or not. *)
+fun os_setxattr(
     path: string,
-    seconds: &lint >> _,
-    nanoseconds: &int >> _
-):<!wrt> [r:int | ~1 <= r; r <= 1] int(r) = "mac#anth_birth_attr_get"
-fun fs_birth_attr_set(
-    path: string,
-    seconds: lint,
-    nanoseconds: int
-):<!wrt> int = "mac#anth_birth_attr_set"
-fun fs_vfs_path(path: string, dst: ptr, dstmax: int):<!wrt> void = "mac#anth_vfs_path"
-fun fs_vfs_name(path: string, dst: ptr, dstmax: int):<!wrt> void = "mac#anth_vfs_name"
+    name: string,
+    record: &BirthRecord,
+    size: size_t(sizeof(BirthRecord)),
+    flags: int
+):<!wrt> int = "mac#setxattr"

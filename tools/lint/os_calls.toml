@@ -34,7 +34,6 @@ strcmp = "7.21.4.2"
 strlen = "7.21.6.3"
 strncmp = "7.21.4.4"
 strncpy = "7.21.2.4"
-strrchr = "7.21.5.5"
 strtol = "7.20.1.4"
 
 # POSIX.1-2008 (XSH), the XSI option included.
@@ -102,11 +101,10 @@ write = "XSH"
 inotify_init1 = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
 inotify_add_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
 inotify_rm_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
-renameat2 = { where = ["src/os_linux"], elsewhere = "ReplaceFileW, MoveFileExW" }
 getxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
 setxattr = { where = ["src/os_linux"], elsewhere = "the creation time of the file itself" }
-# statx (os_linux) and perf_event_open (the kernel's counters): no wrapper in every libc
-syscall = { where = ["src/os_linux", "src/core_runtime/kernel"], elsewhere = "GetFileInformationByHandle; no counters" }
+# statx, renameat2 (os_linux) and perf_event_open (the kernel's counters): no wrapper in every libc
+syscall = { where = ["src/os_linux", "src/core_runtime/kernel"], elsewhere = "GetFileInformationByHandle; ReplaceFileW, MoveFileExW; no counters" }
 madvise = { where = ["src/core_runtime/kernel"], elsewhere = "VirtualAlloc, without the hints" }
 sched_getaffinity = { where = ["src/os_linux"], elsewhere = "GetProcessAffinityMask" }
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
