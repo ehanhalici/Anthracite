@@ -342,6 +342,10 @@ if(ANTHRACITE_WINDOW STREQUAL "x11")
   target_link_libraries(x11_decode_contracts PRIVATE anthracite_host native_text_engine
     anthracite_platform)
   add_test(NAME x11_decode_contracts COMMAND x11_decode_contracts)
+  anthracite_contract_test(x11_selection_contracts tests/win/x11_selection_contracts.dats)
+  target_link_libraries(x11_selection_contracts PRIVATE anthracite_host native_text_engine
+    anthracite_platform)
+  add_test(NAME x11_selection_contracts COMMAND x11_selection_contracts)
 endif()
 anthracite_contract_test(remove_tree_contracts tests/ingress/remove_tree_contracts.dats)
 target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_engine
