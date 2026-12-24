@@ -14,14 +14,9 @@ staload "os/files.sats"
 staload "os/process.sats"
 #include "./files_contract.hats"
 
-(* What src/os_posix is known to break; a sentence leaves the list when the backend is mended, and is an
-   error until it does.
-   open_directory_tells_of_no_entry: open_dir_in answers DirNotOpened for a name nothing is under. *)
-implement sentence_known(name) =
-    if cstr_same(name, "open_directory_tells_of_no_entry") then
-        SentenceKnownBroken()
-    else
-        SentenceHolds()
+(* What src/os_posix is known to break: nothing. A sentence it is found to break is named here until the
+   backend is mended, and is an error once it holds. *)
+implement sentence_known(name) = SentenceHolds()
 
 implement main0() = let
     val before = mem_live()

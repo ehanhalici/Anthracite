@@ -18,6 +18,12 @@ staload "os_posix/files_io.sats"
 staload "os_posix/files_plan.sats"
 #include "foundation/checked_ix.hats"
 
+(* Why no directory was opened. *)
+fn not_opened(fault: DirFault):<!wrt> DirOpening(null) =
+    case+ fault of
+    | NoDirThere() => DirIsAbsent()
+    | DirNotGiven() => DirNotOpened(IngressIoFailed())
+
 implement open_dir(path, d) = let
     val () = performance_note(PERF_FS_METADATA, 1)
     val () = d := os_opendir(path)
@@ -25,9 +31,7 @@ in
     if d > the_null_ptr then
         DirIsOpen()
     else
-        case+ dir_fault(int_word(errno_now)) of
-        | NoDirThere() => DirIsAbsent()
-        | DirNotGiven() => DirNotOpened(IngressIoFailed())
+        not_opened(dir_fault(int_word(errno_now)))
 end
 
 (* No handle: names are paths of their own. *)
@@ -53,30 +57,28 @@ in
     end
 end
 
-fn listing_in(dir: ptr, name: string):<!wrt> [l:agez] ptr(l) = let
+implement open_dir_in(dir, name, d) = let
+    val () = performance_note(PERF_FS_METADATA, 1)
     prval opened = unit_v()
     val flags = g0uint_lor(O_DIRECTORY, g0uint_lor(O_NOFOLLOW, O_CLOEXEC))
     val fd = os_openat(opened | dir_descriptor(dir), name, flags)
 in
     if fd >= 0 then let
         prval Some_v(held) = opened
+        val () = d := listing_of(held | fd)
     in
-        listing_of(held | fd)
+        if d > the_null_ptr then
+            DirIsOpen()
+        else
+            (* the directory is there: it was opened *)
+            DirNotOpened(IngressIoFailed())
     end else let
         prval None_v() = opened
+        val fault = dir_fault(int_word(errno_now))
+        val () = d := the_null_ptr
     in
-        the_null_ptr
+        not_opened(fault)
     end
-end
-
-implement open_dir_in(dir, name, d) = let
-    val () = performance_note(PERF_FS_METADATA, 1)
-    val () = d := listing_in(dir, name)
-in
-    if d > the_null_ptr then
-        DirIsOpen()
-    else
-        DirNotOpened(IngressIoFailed())
 end
 
 implement dir_close(d) =
