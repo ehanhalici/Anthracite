@@ -637,3 +637,66 @@ if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "$<TARGET_FILE:gl_program_contracts>")
   set_tests_properties(gl_program_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
+# The processor's drawing (src/gfx_cpu). The program is built with one drawing backend; where that is
+# another one, the units whose C depends on it are compiled once more for the processor, into a directory
+# of their own, and take the place of the program's objects of the same name. The units of src/gfx_cpu
+# itself have no other C: theirs is where every unit's is (tools/lint/c_arith.py reads it there).
+set(CPU_DRAWING_UNITS "")
+if(NOT "gfx_cpu" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  set(CPU_DRAWING_LIST "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/units.txt")
+  execute_process(COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx_cpu/drawing_units.py"
+    "${CMAKE_SOURCE_DIR}/src" "${CPU_DRAWING_LIST}" OUTPUT_QUIET)
+  file(STRINGS "${CPU_DRAWING_LIST}" CPU_DRAWING_UNITS)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CPU_DRAWING_LIST}")
+  add_custom_target(cpu_drawing_units COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx_cpu/drawing_units.py"
+    "${CMAKE_SOURCE_DIR}/src" "${CPU_DRAWING_LIST}" VERBATIM)
+endif()
+set(CPU_DRAWING_C_SOURCES "")
+set(CPU_DRAWING_REPLACED "")
+foreach(unit IN LISTS CPU_DRAWING_UNITS)
+  get_filename_component(base "${unit}" NAME_WE)
+  set(typecheck "")
+  set(generated "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/${base}_dats.c")
+  if(unit MATCHES "^gfx_cpu/")
+    set(typecheck TYPECHECK)
+    set(generated "${CMAKE_CURRENT_BINARY_DIR}/${base}_dats.c")
+  endif()
+  anthracite_ats_compile("${generated}" "${CMAKE_SOURCE_DIR}/src/${unit}"
+    ${typecheck} INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    DEFINES ANTHRACITE_GFX_CPU ${ANTHRACITE_ATS_DEFINES} OPTIONS --debug --debug2)
+  list(APPEND CPU_DRAWING_C_SOURCES "${generated}")
+  list(APPEND CPU_DRAWING_REPLACED "${base}")
+endforeach()
+set(CPU_DRAWING_OBJECTS $<TARGET_OBJECTS:anthracite_host> $<TARGET_OBJECTS:native_text_engine>)
+if(CPU_DRAWING_UNITS)
+  add_library(cpu_drawing OBJECT EXCLUDE_FROM_ALL ${CPU_DRAWING_C_SOURCES})
+  target_include_directories(cpu_drawing PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  target_compile_definitions(cpu_drawing PRIVATE ATS_MEMALLOC_LIBC)
+  add_dependencies(cpu_drawing cpu_drawing_units ats_generated)
+  list(JOIN CPU_DRAWING_REPLACED "|" replaced)
+  set(CPU_DRAWING_OBJECTS $<TARGET_OBJECTS:cpu_drawing>
+    "$<FILTER:${CPU_DRAWING_OBJECTS},EXCLUDE,/(${replaced})_dats[.]c[.]o$>")
+endif()
+add_library(cpu_program STATIC EXCLUDE_FROM_ALL ${CPU_DRAWING_OBJECTS})
+set_target_properties(cpu_program PROPERTIES LINKER_LANGUAGE C)
+# The programs of the processor's drawing: what it paints, pixel by pixel; which rows it paints again and
+# tells the surface of; its speed (run by hand: usage in the source); the scenes OpenGL draws too.
+foreach(name cpu_pixels_contracts cpu_frames_contracts cpu_speed cpu_scenes)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/gfx_cpu/${name}.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+    DEFINES ANTHRACITE_GFX_CPU)
+  add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/${name}_dats.c")
+  target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+  target_link_libraries(${name} PRIVATE cpu_program anthracite_platform m)
+  target_link_options(${name} PRIVATE -fuse-ld=lld)
+endforeach()
+add_test(NAME cpu_pixels_contracts COMMAND cpu_pixels_contracts)
+add_test(NAME cpu_frames_contracts COMMAND cpu_frames_contracts)
+set_tests_properties(cpu_pixels_contracts cpu_frames_contracts PROPERTIES TIMEOUT 120)
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(gl_scenes tests/gfx/gl_scenes.dats)
+  target_link_libraries(gl_scenes PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py"
+    "$<TARGET_FILE:gl_scenes>" "$<TARGET_FILE:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
+  set_tests_properties(cpu_drawing_matches_gl PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 200)
+endif()
