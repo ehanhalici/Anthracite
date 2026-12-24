@@ -227,11 +227,6 @@ static inline void * anth_k_context_open(void) { return anth_worker_context_open
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
-#ifndef MADV_POPULATE_WRITE
-#define MADV_POPULATE_WRITE 23
-#endif
 #define ANTH_ARENA_HEAPS 128
 #define ANTH_NCLASS 40
 #define ANTH_SEG_PAGES 32
@@ -374,16 +369,7 @@ static inline void anth_k_tls_set_freed_slot(int v) { ((void)(anth_tls_freed_slo
 static inline void anth_k_heap_key_create(void) { ((void)pthread_key_create(&anth_root_arena.heap_key, anth_arena_heap_abandon)); }
 static inline void anth_k_heap_key_set(int v) { ((void)pthread_setspecific(anth_root_arena.heap_key, (void *)(intptr_t)(v))); }
 static inline int anth_k_key_value(void *p) { return ((int)(intptr_t)(p)); }
-static inline long anth_k_phys_bytes(void) { return ((long)sysconf(_SC_PHYS_PAGES) * (long)sysconf(_SC_PAGESIZE)); }
-static inline void * anth_k_map_reserve(long n) { return mmap(NULL, (size_t)(n), PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); }
-static inline int anth_k_map_failed(void *p) { return ((p) == MAP_FAILED); }
-static inline void anth_k_unmap(void *p, long n) { ((void)munmap((p), (size_t)(n))); }
-static inline long anth_k_raw_off_aligned(void *p) { return ((long)((((uintptr_t)(p) + ((uintptr_t)1 << ANTH_SEG_SHIFT) - 1) & ~(((uintptr_t)1 << ANTH_SEG_SHIFT) - 1)) - (uintptr_t)(p))); }
-static inline void anth_k_set_base(void *p, long off) { ((void)(anth_root_arena.base = (char *)(p) + (off))); }
-static inline int anth_k_protect(long off, long n) { return mprotect(anth_root_arena.base + (off), (size_t)(n), PROT_READ | PROT_WRITE); }
-static inline void anth_k_hugepage(long off, long n) { ((void)madvise(anth_root_arena.base + (off), (size_t)(n), MADV_HUGEPAGE)); }
-static inline void anth_k_small_pages(long off, long n) { ((void)madvise(anth_root_arena.base + (off), (size_t)(n), MADV_NOHUGEPAGE)); }
-static inline void anth_k_populate(long n) { ((void)madvise(anth_root_arena.base, (size_t)(n), MADV_POPULATE_WRITE)); }
+static inline void anth_k_set_base(void *p) { ((void)(anth_root_arena.base = (char *)(p))); }
 static inline void anth_k_populate_start(long n) { __extension__({ pthread_t anth_k_t; pthread_attr_t anth_k_at; pthread_attr_init(&anth_k_at); pthread_attr_setdetachstate(&anth_k_at, PTHREAD_CREATE_DETACHED); (void)pthread_create(&anth_k_t, &anth_k_at, anth_arena_populate, (void *)(intptr_t)(n)); pthread_attr_destroy(&anth_k_at); }); }
 static inline long anth_k_populate_bytes(void *p) { return ((long)(intptr_t)(p)); }
 static inline void * anth_k_libc_malloc(long n) { return malloc((size_t)(n)); }

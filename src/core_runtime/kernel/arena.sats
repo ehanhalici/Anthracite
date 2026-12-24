@@ -81,7 +81,7 @@ fun arena_start_init():<!ref,!wrt> void = "ext#anth_arena_start_init"
 fun arena_first_heap():<!ref,!wrt> int = "ext#anth_arena_first_heap"
 (* pthread key destructor and prefault thread (C start routines). *)
 fun arena_heap_abandon(value: ptr):<!ref,!wrt> void = "ext#anth_arena_heap_abandon"
-fun arena_populate(bytes: ptr):<!wrt> ptr = "ext#anth_arena_populate"
+fun arena_populate(bytes: ptr):<!ref,!wrt> ptr = "ext#anth_arena_populate"
 (* ATS runtime hooks (ccomp/runtime/pats_ccomp_memalloc_user.h). *)
 fun arena_hook_malloc(size: size_t):<!ntm,!ref,!wrt> ptr = "ext#atsruntime_malloc_user"
 fun arena_hook_calloc(

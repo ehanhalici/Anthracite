@@ -1,0 +1,160 @@
+"""What the runtime kernel asks of the system (os/memory.sats): the calls as they are made, and what the
+program does without what was refused.
+
+usage: verify_kernel_system.py <kernel_system_contracts>
+"""
+import ctypes
+import errno
+import os
+import re
+import resource
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+import trace  # tests/support/trace.py
+
+# System call numbers and the registers of the last three arguments (x86-64).
+MMAP, MPROTECT, MUNMAP, MADVISE = 9, 10, 11, 28
+R10, R8, R9 = 7, 9, 8
+PROT_NONE, READ_WRITE = 0, 3
+PRIVATE_ANONYMOUS_UNCOUNTED = 0x2 | 0x20 | 0x4000
+HUGE, SMALL, FILL = 14, 15, 23
+KIB, MIB, GIB = 1 << 10, 1 << 20, 1 << 30
+SEGMENT, FIRST_COMMIT, STEP = 2 * MIB, 100 * MIB, 64 * MIB
+
+
+def environment(what):
+    return dict(os.environ, KERNEL_CONTRACT=what)
+
+
+def run(what, exe, limits=()):
+    """What the runner prints, with these limits on it alone."""
+    def limit():
+        for name, value in limits:
+            resource.setrlimit(name, (value, value))
+    res = subprocess.run([exe], capture_output=True, env=environment(what), timeout=60, preexec_fn=limit)
+    assert (res.returncode, res.stderr) == (0, b""), res
+    return res.stdout.decode()
+
+
+def signed(word):
+    return ctypes.c_int(word & 0xffffffff).value
+
+
+def traced(what, exe, refuse=lambda call: 0):
+    """What the runner prints and the memory calls of its first thread, each as (number, arguments,
+    answer); refuse answers the errno a call is to fail with, 0 to let it be."""
+    calls, state = [], {"call": None, "error": 0}
+
+    def visit(regs, entering):
+        if entering:
+            state["error"], state["call"] = 0, None
+            if regs[trace.ORIG_RAX] in (MMAP, MPROTECT, MUNMAP, MADVISE):
+                arguments = tuple(regs[r] for r in (trace.RDI, trace.RSI, trace.RDX, R10, R8, R9))
+                state["call"] = (regs[trace.ORIG_RAX], arguments)
+                state["error"] = refuse(state["call"])
+            if state["error"]:
+                trace.skip_call(regs)
+            return bool(state["error"])
+        if state["error"]:
+            trace.answer_error(regs, state["error"])
+        if state["call"]:
+            calls.append((*state["call"], regs[trace.RAX]))
+        return bool(state["error"])
+
+    process = trace.start([exe], stdout=subprocess.PIPE, env=environment(what))
+    code = trace.follow(process, visit)
+    assert code == 0, code
+    return process.stdout.read().decode(), calls
+
+
+def is_reservation(call):
+    number, arguments = call[:2]
+    return number == MMAP and arguments[2] == PROT_NONE and arguments[3] == PRIVATE_ANONYMOUS_UNCOUNTED
+
+
+def from_reservation(calls):
+    """The reservation and the calls after it."""
+    at = next(i for i, call in enumerate(calls) if is_reservation(call))
+    return calls[at], calls[at + 1:]
+
+
+def in_range(calls, start, size):
+    return [(n, a[0] - start, *a[1:3]) if n != MUNMAP else (n, a[0] - start, a[1]) for n, a, _ in calls
+            if start <= a[0] < start + size]
+
+
+def memory_face(exe):
+    """Each function is the one call it stands for, over the bytes it was given."""
+    said, calls = traced("memory", exe)
+    physical = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGESIZE")
+    assert said == f"machine={physical}\nreserve=given\ncommit=given\ncommit_after_release=refused\n", said
+    (_, asked, start), rest = from_reservation(calls)
+    assert asked[:2] == (0, 4 * MIB) and signed(asked[4]) == -1 and asked[5] == 0, asked
+    assert in_range(rest, start, 4 * MIB) == [
+        (MPROTECT, 2 * MIB, MIB, READ_WRITE), (MADVISE, 2 * MIB, MIB, HUGE), (MADVISE, 2 * MIB, MIB // 2, SMALL),
+        (MADVISE, 2 * MIB, 4 * KIB, FILL), (MUNMAP, 0, 4 * MIB), (MPROTECT, 0, 4 * KIB, READ_WRITE)], rest
+
+
+def reservation_refused(exe):
+    said, _ = traced("memory", exe, lambda call: errno.ENOMEM if is_reservation(call) else 0)
+    assert said.splitlines()[1:] == ["reserve=refused"], said
+    assert run("wide", exe) == "reserve=given\n"
+    assert run("wide", exe, [(resource.RLIMIT_AS, 2 * GIB)]) == "reserve=refused\n"
+
+
+def reserved_size():
+    return min(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGESIZE") // 4, 64 * GIB) // SEGMENT * SEGMENT
+
+
+def arena_opened(exe):
+    """The arena's calls: one segment more than it uses, the first commit, and one step when that is full."""
+    said, calls = traced("arena", exe)
+    size = reserved_size()
+    assert said == (f"small=true\nenabled=1 reserved={size}\n" + "block=true\n" * 4
+                    + f"committed={FIRST_COMMIT + 2 * STEP} fallbacks=0\n"), said
+    (_, asked, raw), rest = from_reservation(calls)
+    base = -(-raw // SEGMENT) * SEGMENT
+    assert asked[1] == size + SEGMENT, asked
+    steps = [(0, FIRST_COMMIT), (FIRST_COMMIT, STEP), (FIRST_COMMIT + STEP, STEP)]
+    assert in_range(rest, base, size) == [c for at, n in steps for c in ((MPROTECT, at, n, READ_WRITE), (MADVISE, at, n, HUGE))], rest
+
+
+def arena_without_memory(exe):
+    """No reservation, or no first commit: libc serves every block, and nothing stays reserved."""
+    limited = run("arena", exe, [(resource.RLIMIT_AS, 2 * GIB)])
+    said, _ = traced("arena", exe, lambda call: errno.ENOMEM if is_reservation(call) else 0)
+    off = "small=true\nenabled=0 reserved=0\n" + "block=true\n" * 4 + "committed=0 fallbacks=5\n"
+    assert limited == off, limited
+    assert said == off, said
+    said, calls = traced("arena", exe, lambda call: errno.ENOMEM if call[0] == MPROTECT and call[1][1] == FIRST_COMMIT else 0)
+    (_, _, raw), rest = from_reservation(calls)
+    assert said == off, said
+    assert [n for n, *_ in rest[:2]] == [MPROTECT, MUNMAP] and rest[1][1][:2] == (raw, reserved_size() + SEGMENT), rest
+
+
+def commit_step_refused(exe):
+    """A step that is refused leaves the level where it was: the blocks past it are libc's."""
+    said, _ = traced("arena", exe, lambda call: errno.ENOMEM if call[0] == MPROTECT and call[1][1] == STEP else 0)
+    committed, fallbacks = map(int, re.search(r"committed=(\d+) fallbacks=(\d+)\n$", said).groups())
+    assert (committed, fallbacks, said.count("block=true")) == (FIRST_COMMIT, 2, 4), said
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: verify_kernel_system.py <executable>", file=sys.stderr)
+        return 2
+    exe = os.path.abspath(sys.argv[1])
+    if not trace.is_supported():
+        print("SKIP: traces x86-64 Linux alone")
+        return 77
+    for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused):
+        case(exe)
+        print(f"event=kernel_system case={case.__name__} status=ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

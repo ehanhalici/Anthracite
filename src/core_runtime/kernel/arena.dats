@@ -1,4 +1,5 @@
-(* Arena allocator (see arena.sats), pure ATS2 over kernel.cats. Invariants:
+(* Arena allocator (see arena.sats), pure ATS2 over the cells of kernel.cats and the memory the system gives
+   (os/memory.sats). Invariants:
    - A segment is 2 MB aligned; its header (first 64 KB page) names its kind,
      owner heap and page classes.
    - Only the owning thread touches a heap's free lists and bump offsets;
@@ -29,6 +30,7 @@ staload "airlock.sats"
 staload "core_runtime/kernel/arena.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/performance.sats"
+staload "os/memory.sats"
 
 %{^
 #define ANTH_KERNEL_ARENA_IMPL 1
@@ -51,10 +53,13 @@ ANTH_KERNEL_ARENA_ROOTS()
 #define SEG_MAGIC 1095652424
 (* The class byte of page 0, the header's: CLASS_NONE in a small segment, as no block lies there. A
    large segment has no page with a class and keeps in it whether its span was told to take 4 KiB pages
-   (k_small_pages). A span stays as it was told: it is never told back, split or joined. *)
+   (tell_small_pages). A span stays as it was told: it is never told back, split or joined. *)
 #define SPAN_PAGES_ANY 0
 #define SPAN_PAGES_SMALL 1
 macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
+
+stadef ARENA_FIRST = 104857600
+
 #define COMMIT_STEP 67108864LL
 macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
 
@@ -275,23 +280,14 @@ extern fun k_tls_set_freed_slot(
 extern fun k_key_create():<!wrt> void = "mac#anth_k_heap_key_create"
 extern fun k_key_set(v: int):<!wrt> void = "mac#anth_k_heap_key_set"
 extern fun k_key_value(p: ptr):<> I32 = "mac#anth_k_key_value"
-(* The physical memory sysconf reports: any 64-bit value. *)
-extern fun k_phys_bytes():<!ref> I64 = "mac#anth_k_phys_bytes"
-extern fun k_map_reserve(n: llint):<!wrt> ptr = "mac#anth_k_map_reserve"
-extern fun k_map_failed(p: ptr):<> bool = "mac#anth_k_map_failed"
-extern fun k_unmap(p: ptr, n: llint):<!wrt> void = "mac#anth_k_unmap"
-extern fun k_raw_off_aligned(p: ptr):<> lint = "mac#anth_k_raw_off_aligned"
-extern fun k_set_base(p: ptr, off: lint):<!wrt> void = "mac#anth_k_set_base"
-extern fun k_protect(off: llint, n: llint):<!wrt> int = "mac#anth_k_protect"
-extern fun k_hugepage(off: llint, n: llint):<!wrt> void = "mac#anth_k_hugepage"
-extern fun k_populate(n: lint):<!wrt> void = "mac#anth_k_populate"
+(* Where the reservation starts: null until arena_open has one. *)
+extern fun k_set_base(p: ptr):<!wrt> void = "mac#anth_k_set_base"
 extern fun k_populate_start(n: llint):<!wrt> void = "mac#anth_k_populate_start"
-extern fun k_populate_bytes(p: ptr):<> lint = "mac#anth_k_populate_bytes"
+extern fun k_populate_bytes(p: ptr):<> I64 = "mac#anth_k_populate_bytes"
 extern fun k_libc_malloc(n: llint):<!wrt> ptr = "mac#anth_k_libc_malloc"
 extern fun k_libc_realloc(p: ptr, n: llint):<!wrt> ptr = "mac#anth_k_libc_realloc"
 extern fun k_libc_free(p: ptr):<!wrt> void = "mac#anth_k_libc_free"
 extern fun k_zero(p: ptr, n: llint):<!wrt> void = "mac#anth_k_zero"
-extern fun k_small_pages(off: llint, n: llint):<!wrt> void = "mac#anth_k_small_pages"
 extern fun k_copy(d: ptr, s: ptr, n: llint):<!wrt> void = "mac#anth_k_copy"
 (* A size_t as the long C converts it to: any 64-bit value (a size from 2^63 up reads below 0). *)
 extern fun k_size_lint(n: size_t):<> I64 = "mac#anth_k_size_lint"
@@ -450,9 +446,9 @@ end
 (* At most the largest reservation. *)
 fn reserve_min{a:nat}(a: llint(a)):<> Reserve = if a < DEFAULT_RESERVE then a else DEFAULT_RESERVE
 
-(* min(RAM/4, the limit); 2 GiB when sysconf reports no memory. *)
+(* min(RAM/4, the limit); 2 GiB when the system does not tell its memory. *)
 fn reserve_auto():<!ref> Reserve = let
-    val phys = k_phys_bytes()
+    val phys = memory_of_machine()
 in
     if phys > 0LL then
         reserve_min(phys / 4LL)
@@ -470,6 +466,75 @@ fn reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)):<!ref> Reserve =
 
 fn enabled():<!ref> bool = k_enabled() <> 0
 
+(* The reservation as its two cells state it: reserve is what k_reserve gave. *)
+fn arena_range{r:nat}(reserve: llint(r)):<!ref> MemoryRange(r) =
+    @{start = k_off_ptr(0LL), bytes = reserve}
+
+(* The bytes from an address to the next segment boundary. One in the upper half of the address space
+   reads below 0: its distance from there is its own size. *)
+fn boundary_gap(address: I64):<> [g:nat | g < SEG_BYTES] llint(g) =
+    if address >= 0LL then let
+        val past = address % SEG_SIZE
+    in
+        if past > 0LL then SEG_SIZE - past else 0LL
+    end else if address > ~9223372036854775807LL then
+        (0LL - address) % SEG_SIZE
+    else
+        0LL
+
+(* The r bytes from the first segment boundary of a range that is one segment longer. The arena has no
+   base yet, so the distance of the range's start from it is its address. *)
+fn segments_within{r:nat}(
+    whole: MemoryRange(r + SEG_BYTES),
+    reserve: llint(r)
+):<!ref> MemoryRange(r) = let
+    val gap = boundary_gap(k_ptr_off(whole.start))
+in
+    @{start = add_ptr_bsz(whole.start, i2sz(int_of_llint(gap))), bytes = reserve}
+end
+
+(* Whether the first commit of the reservation was given: the arena then stands on it. *)
+fn arena_stand{r:int | ARENA_FIRST <= r; r <= ARENA_SPAN}(
+    pf: !ArenaHeld(LOCK_COMMIT) | range: MemoryRange(r)
+):<!ref,!wrt> [b:bool] MemoryAnswer(b) = let
+    val answer = memory_commit(range, 0LL, INITIAL_COMMIT)
+    val () =
+        case+ answer of
+        | MemoryGiven() => let
+                val () = memory_prefer_large_pages(range, 0LL, INITIAL_COMMIT)
+                val () = k_set_base(range.start)
+                val () = k_set_reserve(range.bytes)
+                val () = k_set_committed(pf | INITIAL_COMMIT)
+            in
+                k_set_enabled(1)
+            end
+        | MemoryRefused() => ()
+in
+    answer
+end
+
+(* Without a reservation, or without its first commit, the arena stays off: libc serves every request. *)
+fn arena_open{r:int | ARENA_FIRST <= r; r <= ARENA_SPAN}(
+    pf: !ArenaHeld(LOCK_COMMIT) | reserve: llint(r)
+):<!ref,!wrt> void = let
+    (* One segment more, so that the base can be at a segment boundary. *)
+    var kept: MemoryRange(r + SEG_BYTES)?
+in
+    case+ memory_reserve(reserve + SEG_SIZE, kept) of
+    | MemoryGiven() => let
+            prval () = opt_unsome(kept)
+            val whole = kept
+        in
+            case+ arena_stand(pf | segments_within(whole, reserve)) of
+            | MemoryGiven() => ()
+            | MemoryRefused() => memory_release(whole)
+        end
+    | MemoryRefused() => let
+            prval () = opt_unnone(kept)
+        in
+        end
+end
+
 fn arena_init(pf: !ArenaHeld(LOCK_COMMIT) | c: ArenaConfig):<!ref,!wrt> void = let
     val () = k_set_opened(pf | 1)
     val () = build_classes()
@@ -482,31 +547,22 @@ in
     in
         if reserve < INITIAL_COMMIT then
             ()
-        else let
-            (* Over-reserve one segment so the base can be 2 MB aligned. *)
-            val raw = k_map_reserve(reserve + SEG_SIZE)
-        in
-            if k_map_failed(raw) then
-                ()
-            else let
-                val () = k_set_base(raw, k_raw_off_aligned(raw))
-            in
-                if k_protect(0LL, INITIAL_COMMIT) <> 0 then
-                    k_unmap(raw, reserve + SEG_SIZE)
-                else let
-                    val () = k_hugepage(0LL, INITIAL_COMMIT)
-                    val () = k_set_reserve(reserve)
-                    val () = k_set_committed(pf | INITIAL_COMMIT)
-                in
-                    k_set_enabled(1)
-                end
-            end
-        end
+        else
+            arena_open(pf | reserve)
     end
 end
 
+(* The thread's word is the size of the first commit (prefault_start). *)
 implement arena_populate(bytes) = let
-    val () = k_populate(k_populate_bytes(bytes))
+    val n = k_populate_bytes(bytes)
+    val reserve = k_reserve()
+    val () =
+        if n < 0LL then
+            ()
+        else if n <= reserve then
+            memory_make_resident(arena_range(reserve), 0LL, n)
+        else
+            ()
 in
     the_null_ptr
 end
@@ -595,17 +651,20 @@ fun commit_steps{k:nat} .<k>. (
     else if left = 0 then
         @(done, false)
     else let
-        val step = commit_step(k_reserve() - done)
+        val reserve = k_reserve()
+        val range = arena_range(reserve)
+        val step = commit_step(reserve - done)
     in
         if step <= 0LL then
             @(done, false)
-        else if k_protect(done, step) <> 0 then
-            @(done, false)
-        else let
-            val () = k_hugepage(done, step)
-        in
-            commit_steps(done + step, target, left - 1)
-        end
+        else
+            case+ memory_commit(range, done, step) of
+            | MemoryGiven() => let
+                    val () = memory_prefer_large_pages(range, done, step)
+                in
+                    commit_steps(done + step, target, left - 1)
+                end
+            | MemoryRefused() => @(done, false)
     end
 
 fn commit_to(target: llint):<!ref,!wrt> bool = let
@@ -912,17 +971,22 @@ in
     if h >= 0 then h else first_heap()
 end
 
+(* The stop where a small block has no class: the program does not go on to use the one it answers. *)
+fn class_fault(f: ArenaFault):<!wrt> cls = let
+    val () = arena_fault_die(f)
+in
+    0
+end
+
 (* A small block's class, after checking that `p` lies in a small segment
    page with a class: anything else is a corrupted free list. *)
 fn page_class(s: seg, off: Off):<!ref,!wrt> cls = let
     (* The class byte of a page header, a C int (c_int_is_32_bits) of memory next to user blocks. *)
     val c = int_of_llint(llint_of_any_int(k_seg_class(s, page_of(off))))
 in
-    if c >= NCLASS then let
-        val () = arena_fault_die(FaultUnclassedPage)
-    in
-        0
-    end else if c < 0 then
+    if c >= NCLASS then
+        class_fault(FaultUnclassedPage)
+    else if c < 0 then
         0 (* clamp: a header byte below 0 is not one the arena writes; read as the first class *)
     else
         c
@@ -943,16 +1007,13 @@ fn small_class{v:int | v >= ~1; v < ARENA_SPAN}(off: llint(v)):<!ref,!wrt> cls =
 in
     if small then
         page_class(seg_at(off), off)
-    else let
-        val () = arena_fault_die(
+    else
+        class_fault(
             if off < 0LL then
                 FaultSmallOutside
             else
                 FaultSmallKind
         )
-    in
-        0
-    end
 end
 
 (* The same for a block a remote free list links to: the link lies in block memory, so it is checked
@@ -1130,6 +1191,18 @@ fn has_small_pages(s: seg, source: SpanSource):<!ref> bool =
     | SpanFresh() => false
     | SpanCached() => k_seg_class(s, 0) = SPAN_PAGES_SMALL
 
+(* The span at s takes 4 KiB pages from now on. The span of a cached segment was read from its header, in
+   memory next to user blocks: one that passes the reservation is no span the arena made. *)
+fn tell_small_pages(s: seg, span: Span):<!ref,!wrt> void = let
+    val reserve = k_reserve()
+    val offset = seg_offset(s)
+in
+    if offset + span <= reserve then
+        memory_prefer_small_pages(arena_range(reserve), offset, span)
+    else
+        arena_fault_die(FaultCachedHeader)
+end
+
 fn large_alloc(h: maybe_hid, size: ArenaSize):<!ref,!wrt> ptr = let
     val segments = block_segments(size)
     val @(s, span, source) = span_take(segments, SpanAtLeast)
@@ -1141,11 +1214,7 @@ in
        a 2 MiB huge page would make the whole span resident. *)
         val told = has_small_pages(s, source)
         val tell = not(told) andalso size + PAGE_SIZE < span / 2LL
-        val () =
-            if tell then
-                k_small_pages(seg_offset(s), span)
-            else
-                ()
+        val () = if tell then tell_small_pages(s, span) else ()
         val () = k_seg_set_magic(s, SEG_MAGIC)
         val () = k_seg_set_kind(s, SEG_LARGE)
         val () = k_seg_set_owner(s, h)

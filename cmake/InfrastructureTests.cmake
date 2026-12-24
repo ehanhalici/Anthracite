@@ -607,6 +607,11 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME stop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_stop.py"
     "$<TARGET_FILE:stop_contracts>")
   set_tests_properties(stop_contracts PROPERTIES TIMEOUT 120)
+  # What the runtime kernel asks of the system: the calls as they are made, and each of them refused.
+  anthracite_contract_test(kernel_system_contracts tests/os/kernel_system_contracts.dats)
+  add_test(NAME kernel_system_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/os/verify_kernel_system.py" "$<TARGET_FILE:kernel_system_contracts>")
+  set_tests_properties(kernel_system_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
 # The drawing backend's shader programs: what the driver refuses is logged and not drawn with.
 if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
