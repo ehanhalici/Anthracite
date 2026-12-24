@@ -483,7 +483,7 @@ ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
   sıralamasıdır ($O(R \log R)$).
 - **Hedef işlemci ve önbellek satırı:** İkisi de derleyen makineye göredir (`-march=native`, L1 satırı). Başka makine
   için `cmake … -DANTHRACITE_MARCH=x86-64-v3 -DANTHRACITE_CACHE_LINE=128` (satır 64, 128 ya da 256; `MARCH` verilip satır
-  verilmezse 64) ya da `ANTHRACITE_MARCH=x86-64-v3 ANTHRACITE_CACHE_LINE=128 ./compile.sh -r`. Boş değer varsayılana döner.
+  verilmezse 64) ya da `ANTHRACITE_CACHE_LINE=128 ./compile.sh -r --march x86-64-v3`. Boş değer varsayılana döner.
 - **Derleme Bayrakları:** `-Wall -Wextra -Wshadow -pedantic` zorunludur;
   `-Werror` ve varsayılan `ASan` (GLX bağlam uyumsuzluğu nedeniyle) üretim
   derlemesinde kapalıdır, CPU testleri `ANTHRACITE_SANITIZERS=ON` ile ayrıca
