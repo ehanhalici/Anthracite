@@ -14,27 +14,11 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
   144'er kez geçti; küçük boru tamponu da düşürmedi. Süre, testteki 30 sn'lik "kopya başlamadı" beklemesine uyuyor (çıkarım).
 - **Durum:** yeniden üretilemedi (2026-12-25'te disk yükü altında 11 koşu daha geçti). `verify.sh` artık düşen testin çıktısını `ctest.log`'a yazıyor; yeniden düşerse oradan bakılır.
 
-## BUG-071: Yarıda kalan kayıttan sonraki kayıt, `.anthracite.tmp`'deki metni siliyor
+## BUG-086: Üç ad değiştirme adımını da bilmeyen dosya sisteminde küçük aralık
 
-- **Ne zaman:** başka program notu bizim okumamız ile yer değiştirme arasında yazar, program da yer değiştirmeden hemen sonra ölür ya
-  da geri yer değiştirme düşer. Onların metni `.anthracite.tmp`'de kalır; o klasördeki bir sonraki kayıt aynı ada yazar.
-- **Kanıt:** `memory_replace_contracts` (`next_save`, 30 sıra); gerçek dosya sisteminde SIGKILL ile.
-- **Karar bekliyor:** kalan dosya kullanıcıya nasıl gösterilecek.
-
-## BUG-072: Geri yer değiştirme düşünce yanıt yanlış
-
-- `put_back` düşerse notta bizim metnimiz vardır, yanıt ise "başkası yazdı" der; onlarınki `.anthracite.tmp`'dedir ve günlüğe yazılır.
-- **Kanıt:** `memory_replace_contracts` (`no_way_back`, 10 sıra).
-
-## BUG-073: Yer değiştirme bilmeyen dosya sisteminde küçük aralık
-
-- `renameat2` yoksa karşılaştırma (yeni notta: adın boş olduğu sorusu) ile adlandırma arasında yazılan kaybolur.
-- **Kanıt:** `memory_replace_contracts` (`no_swap`, `no_free_name`, ikişer sıra).
-
-## BUG-083: Windows'ta yarıda kalan kayıttan kalan metin açılışta söylenmiyor
-
-- Yer değiştirme yarıda kesilirse notun eski metni klasörde `.anthracite-old-<özet>-<sayı>-<ad>.tmp` adıyla kalır (`src/os_win/files_swap.dats`).
-  Metin kaybolmaz ve o an günlüğe yazılır, ama sonraki açılışta kullanıcıya söylenmez. BUG-071'in Windows'taki karşılığıdır.
+- `renameat2`'nin iki biçimi de, `link` de yoksa (ör. bazı FUSE sistemleri) karşılaştırma ile `rename` arasında başka programın yazdığı
+  metin kaybolur. Birinden biri varsa kaybolmaz.
+- **Kanıt:** `memory_replace_contracts` (`no_new_names`). Gerçek bir dosya sisteminde görülmedi, çağrılar reddedilerek sınandı.
 
 ## BUG-084: Direct3D aygıtı giderse resim program kapanana kadar donuk kalıyor
 

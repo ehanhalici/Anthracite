@@ -1645,13 +1645,18 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Yerinde açma (BUG-062):** eski not önce kaydedilir (`app_tab_leave`); kaydedilemezse yeni not açılmaz, neden bildirim
     satırında yazar. Açılmayan not geçmişi ilerletmez.
   - **Kapalı sekme önbelleği:** yerinden çıkan belge, metni diskteyse ve izleyici tamsa girer; dışarıda değişince düşer.
-  - **Not yazma karşılaştırmayı yazdıktan sonra da yapar** (`NeedReplace`). Yeni metin notun klasöründe `.anthracite.tmp`'ye
-    yazılır, damgası orada alınır, sonra iki dosya tek adımda yer değiştirir (`renameat2`, `RENAME_EXCHANGE`). Yerinden çıkan
+  - **Not yazma karşılaştırmayı yazdıktan sonra da yapar** (`NeedReplace`). Yeni metin notun klasöründe geçici bir
+    ada (`os/beside_names.sats`) yazılır, damgası orada alınır, sonra iki dosya tek adımda yer değiştirir (`renameat2`, `RENAME_EXCHANGE`). Yerinden çıkan
     dosya karşılaştırılan metin değilse geri konur ve sekme çakışmaya düşer; yeni notta ad dolmuşsa üzerine yazılmaz. Sistemin yanıt
     vermediği soru "hayır" sayılmaz: geri konan dosyanın kimin olduğu bilinmiyorsa hiçbiri silinmez, adın boş olduğuna iki ayrı
-    yanıtla karar verilir. Dosya
-    sistemi bu çağrıyı bilmiyorsa not yeniden okunup karşılaştırılır ve adlandırılır: orada küçük bir aralık kalır. Kapanmayan
-    durum: notu önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
+    yanıtla karar verilir. Geri konamazsa notta yeni metin vardır, öbür programınki kurtarılan notta (`NoteReplaceBoth`).
+    Dosya sistemi yer değiştirmeyi bilmiyorsa not önce kendi adından alınır, yeni metin o adı ancak boşsa alır (`renameat2` ya da
+    `link`); arada ölen programın notu sonraki açılışta adını geri alır. Kapanmayan durumlar: üç adımı da bilmeyen dosya sistemi
+    (BUG-086) ve notu önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
+  - **Yarım kalan kaydın bıraktığı metin kaybolmaz** (`ingress/note_recovery`). Kayıt, notun yanında bekleyen hiçbir dosyanın üzerine
+    yazmaz: metni notta da olan silinir, yalnız kurtarma kopyasında olan bekler (kopya bellektedir), hiçbir yerde olmayan
+    `<not> (kurtarılan).md` olur. Kasa açılırken notlardan önce bütün klasörlere aynı kural uygulanır ve bildirim satırı kurtarılan
+    notu söyler. Tarama 30.101 klasörde açılışa 195 ms ekler (sıcak önbellek, klasör başına 6,5 µs).
   - **Kendi yazımımız** o damga ve değişiklik sayısıyla (yer değiştirmede iki, adlandırmada bir) tanınır; damga dosya nota
     dönüşmeden alındığı için başkasının olamaz. İzleyici olay kaçırırsa bütün damgalar ve kapalı belgeler bırakılır.
   - **Temiz sekme** kaydedilirken not okunmaz; okunamayan not temiz sekmenin kapanmasını engellemez.
