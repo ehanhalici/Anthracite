@@ -123,17 +123,26 @@ in
     same
 end
 
-(* The note, its unsaved copy or the base of that copy holds the bytes: they are not lost with another file.
-   The last two are in memory and are read again only for a note that is there. *)
-fun is_elsewhere(pf: !Ingress | note: string, bytes: !Buf): bool =
+(* Where else the bytes of a file left beside a note are. *)
+datatype Elsewhere =
+    (* in the note, or they are the base of its unsaved copy: the text that the copy replaced *)
+    | ElsewhereSafe
+    (* in the unsaved copy alone, which may be in memory (os/files.sats vfs_name_of) *)
+    | ElsewhereInCopy
+    | ElsewhereNot
+
+(* The unsaved copy and its base are read again only for a note that is there. *)
+fun elsewhere(pf: !Ingress | note: string, bytes: !Buf): Elsewhere =
     if holds_them(pf | note, bytes) then
-        true
+        ElsewhereSafe()
     else if not(path_exists(note)) then
-        false
+        ElsewhereNot()
+    else if copy_holds(pf | base_beside(vfs_name_of(note)), bytes) then
+        ElsewhereSafe()
     else if copy_holds(pf | vfs_name_of(note), bytes) then
-        true
+        ElsewhereInCopy()
     else
-        copy_holds(pf | base_beside(vfs_name_of(note)), bytes)
+        ElsewhereNot()
 
 (* ---- The name of a recovered note ---------------------------------------------------------- *)
 
@@ -337,14 +346,21 @@ end
 
 fun settled_as(pf: !Ingress | place: string, note: string, naming: Naming): Settled =
     case+ ingress_read_file(pf | place, INGRESS_NOTE_MAX_BYTES) of
-    | ~FileBytes(b) =>
-        if is_elsewhere(pf | note, b) then let
-            val () = buf_free(b)
-            val () = forget_copy(place)
-        in
-            SettledNothing()
-        end else
-            named(pf | place, note, naming, BytesOf(b))
+    | ~FileBytes(b) => (
+            case+ elsewhere(pf | note, b) of
+            | ElsewhereSafe() => let
+                    val () = buf_free(b)
+                    val () = forget_copy(place)
+                in
+                    SettledNothing()
+                end
+            | ElsewhereInCopy() => let
+                    val () = buf_free(b)
+                in
+                    SettledWaits()
+                end
+            | ElsewhereNot() => named(pf | place, note, naming, BytesOf(b))
+        )
     | ~FileRejected(e) => let
             val () = ingress_reject("note_recovery", e, "not_compared")
         in
@@ -682,6 +698,7 @@ fun all_settled{n:nat} .<n>. (
                 case+ left_settled(pf | dir, name) of
                 | ~SettledAs(path) => found := RecoveredCons(path, found)
                 | ~SettledNothing() => ()
+                | ~SettledWaits() => ()
                 | ~SettledStays() => ()
             ): void
             val () = buf_free(name)

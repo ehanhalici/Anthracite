@@ -122,14 +122,90 @@ in
     made
 end
 
-fun s_what_the_unsaved_copy_holds_is_removed(pf: !Ingress | ): bool =
+fun s_the_base_of_the_unsaved_copy_is_removed(pf: !Ingress | ): bool =
     began()
         andalso put("/kasa/not.md", "diskteki")
         andalso put_copy("/kasa/not.md", "düzenlenen", "eski")
-        andalso put_beside("/kasa/not.md", BesideStaged(), 0, "düzenlenen")
-        andalso put_beside("/kasa/not.md", BesideStaged(), 1, "eski")
+        andalso put_beside("/kasa/not.md", BesideStaged(), 0, "eski")
         andalso opened(pf | ) = 0
         andalso entries(VAULT) = 1
+
+(* Whether the file put_beside made is there still, with the text. *)
+fun waits_beside(path: string, use: BesideFor, number: BesideNumber, text: string): bool = let
+    val place = beside(path, use, number)
+    val there = holds(buf_cstr(place), text)
+    val () = buf_free(place)
+in
+    there
+end
+
+(* The new text of a save that was cut off, which the unsaved copy has too, and the vault opened: the file is
+   as it was and no note was made of it. *)
+fun waiting_opened(pf: !Ingress | use: BesideFor): bool =
+    began()
+        andalso put("/kasa/not.md", "eski")
+        andalso put_copy("/kasa/not.md", "düzenlenen", "eski")
+        andalso put_beside("/kasa/not.md", use, 0, "düzenlenen")
+        andalso opened(pf | ) = 0
+        andalso waits_beside("/kasa/not.md", use, 0, "düzenlenen")
+        andalso holds("/kasa/not.md", "eski")
+        andalso entries(VAULT) = 2
+
+fun s_what_only_the_unsaved_copy_holds_waits(pf: !Ingress | ): bool =
+    waiting_opened(pf | BesideStaged()) andalso waiting_opened(pf | BesideOld())
+
+(* The system starts again: the copies in memory are gone. *)
+fun copies_gone(note: string): bool = let
+    val copy = memory_other(ActUnlinks(vfs_path_of(note)))
+    val base = memory_other(ActUnlinks(base_beside(vfs_path_of(note))))
+in
+    copy andalso base
+end
+
+fun s_what_waited_becomes_a_note_without_the_copy(pf: !Ingress | ): bool =
+    waiting_opened(pf | BesideStaged())
+        andalso copies_gone("/kasa/not.md")
+        andalso opened(pf | ) = 1
+        andalso holds("/kasa/not (kurtarılan).md", "düzenlenen")
+        andalso holds("/kasa/not.md", "eski")
+        andalso entries(VAULT) = 2
+
+(* The note saved with the text over what it held. *)
+fun saved(pf: !Ingress | text: string): bool = let
+    val was = NoteWasBytes(need_path("eski"))
+    val answer = ingress_answer(pf | NeedReplace(need_path("/kasa/not.md"), was, need_path(text)))
+in
+    case+ answer_replaced(answer) of
+    | ~NoteReplaceDone(_, _) => true
+    | ~NoteReplaceBoth(_, _, kept) => let
+            val () = buf_free(kept)
+        in
+            false
+        end
+    | ~NoteReplaceForeign() => false
+    | ~NoteReplaceGone() => false
+    | ~NoteReplaceFailed(_) => false
+end
+
+(* The save itself leaves the file where it is; the note has the text at the next opening, and the file goes. *)
+fun s_what_waited_goes_once_the_note_is_saved(pf: !Ingress | ): bool =
+    waiting_opened(pf | BesideStaged())
+        andalso saved(pf | "düzenlenen")
+        andalso holds("/kasa/not.md", "düzenlenen")
+        andalso waits_beside("/kasa/not.md", BesideStaged(), 0, "düzenlenen")
+        andalso entries(VAULT) = 2
+        andalso opened(pf | ) = 0
+        andalso holds("/kasa/not.md", "düzenlenen")
+        andalso entries(VAULT) = 1
+
+(* Another text is saved: the one that waited is nowhere else then and is a note of its own. *)
+fun s_what_waited_is_kept_from_another_text(pf: !Ingress | ): bool =
+    waiting_opened(pf | BesideStaged())
+        andalso saved(pf | "sonraki")
+        andalso opened(pf | ) = 1
+        andalso holds("/kasa/not.md", "sonraki")
+        andalso holds("/kasa/not (kurtarılan).md", "düzenlenen")
+        andalso entries(VAULT) = 2
 
 (* The copies are in memory: they do not count when the note is gone. *)
 fun s_copies_do_not_stand_for_a_note(pf: !Ingress | ): bool =
@@ -326,7 +402,8 @@ fun s_a_slash_at_the_end_changes_nothing(pf: !Ingress | ): bool =
         andalso put_copy("/kasa/not.md", "düzenlenen", "eski")
         andalso put_beside("/kasa/not.md", BesideStaged(), 0, "düzenlenen")
         andalso opened_at(pf | "/kasa/") = 0
-        andalso entries(VAULT) = 1
+        andalso waits_beside("/kasa/not.md", BesideStaged(), 0, "düzenlenen")
+        andalso entries(VAULT) = 2
 
 fun s_other_dot_files_stay(pf: !Ingress | ): bool =
     began()
@@ -358,8 +435,28 @@ implement main0() = let
     val () =
         asked("what_the_note_holds_is_removed", s_what_the_note_holds_is_removed(pf | ), errors)
     val () = asked(
-        "what_the_unsaved_copy_holds_is_removed",
-        s_what_the_unsaved_copy_holds_is_removed(pf | ),
+        "the_base_of_the_unsaved_copy_is_removed",
+        s_the_base_of_the_unsaved_copy_is_removed(pf | ),
+        errors
+    )
+    val () = asked(
+        "what_only_the_unsaved_copy_holds_waits",
+        s_what_only_the_unsaved_copy_holds_waits(pf | ),
+        errors
+    )
+    val () = asked(
+        "what_waited_becomes_a_note_without_the_copy",
+        s_what_waited_becomes_a_note_without_the_copy(pf | ),
+        errors
+    )
+    val () = asked(
+        "what_waited_goes_once_the_note_is_saved",
+        s_what_waited_goes_once_the_note_is_saved(pf | ),
+        errors
+    )
+    val () = asked(
+        "what_waited_is_kept_from_another_text",
+        s_what_waited_is_kept_from_another_text(pf | ),
         errors
     )
     val () =

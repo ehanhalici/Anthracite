@@ -266,7 +266,9 @@ fun write_physical(pf: !Ingress | path: string, b: !Buf): Effected =
 macdef NEW_TEXT_NUMBER = 1
 
 (* The names tried for a file beside the note: each one more than the first is one that a file of an
-   earlier save could not be moved from. *)
+   earlier save could not be moved from, or that waits there with a text only the unsaved copy has too. Such a
+   file is not removed because the text at hand is the same: that has a BesideNew name still, and a program
+   that ended now would leave a file that is removed when the vault is opened. *)
 stadef PLACES_MAX = 16
 
 macdef PLACES_MAX = 16
@@ -286,6 +288,7 @@ fun settled_free(settled: Settled): void =
     case+ settled of
     | ~SettledNothing() => ()
     | ~SettledAs(path) => buf_free(path)
+    | ~SettledWaits() => ()
     | ~SettledStays() => ()
 
 fun waiting_from{k:nat | k <= PLACES_MAX} .<PLACES_MAX-k>. (
@@ -350,11 +353,12 @@ end
 
 (* The new text is in the note. What came out of it is at place, another program's or not to be read: the
    note it became is told. It never gets the name of the note back, whose text is the new one: not even when
-   the note was removed since. *)
+   the note was removed since. One that waits is told where it is: the unsaved copy goes with this save. *)
 fun both_kept(pf: !Ingress | saving: Saving, place: string): NoteReplaced =
     case+ beside_settled(pf | place, saving.path, BesideStaged()) of
     | ~SettledNothing() => NoteReplaceDone(saving.stamp, 2)
     | ~SettledAs(kept) => NoteReplaceBoth(saving.stamp, 2, kept)
+    | ~SettledWaits() => NoteReplaceBoth(saving.stamp, 2, need_path(place))
     | ~SettledStays() => NoteReplaceBoth(saving.stamp, 2, need_path(place))
 
 (* The note is another program's, and the file at staged may be too. *)

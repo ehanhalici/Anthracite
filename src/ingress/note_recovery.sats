@@ -15,12 +15,16 @@ datavtype Settled =
     | SettledNothing of ()
     (* the note it is now: its path, a C string *)
     | SettledAs of (Buf)
+    (* on a disk it is only here, and the note's unsaved copy has it too: it is where it was, and the user
+       sees its text when the note is opened. Once the note is saved with it, it is elsewhere *)
+    | SettledWaits of ()
     (* it got no other name and is where it was; that is logged *)
     | SettledStays of ()
 
 (* The file at place, left beside the note at note. New bytes on their way are removed: the note is whole.
-   One that holds what the note, its unsaved copy, the base of that copy or a note recovered before holds is
-   ours, and removed. What a swap took away gets the note's own name back when nothing has it. *)
+   One that holds what the note, the base of its unsaved copy or a note recovered before holds is removed.
+   The unsaved copy itself is no reason to remove it: that may be in memory and end with the system
+   (SettledWaits). What a swap took away gets the note's own name back when nothing has it. *)
 fun beside_settled(pf: !Ingress | place: string, note: string, use: BesideFor): Settled
 
 (* The paths of the notes that were made of such files, as C strings. *)
