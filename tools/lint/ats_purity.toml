@@ -74,7 +74,6 @@ files = [
   "src/mem.cats",
   "src/os/cstr.cats",
   "src/os_posix/files.cats",
-  "src/os_posix/desktop.cats",
   "src/os_posix/instance_lock.cats",
   "src/os_posix/base/process.cats",
   "src/os_linux/base/machine.cats",
@@ -115,7 +114,6 @@ loop_free = [
 [legacy_c_loops]
 "src/os/cstr.cats" = 1
 "src/os_posix/files.cats" = 4
-"src/os_posix/desktop.cats" = 1
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32
