@@ -551,8 +551,12 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
     iz, resim ve matematik karşılaştırmaları (`:5.0`); iki ekran görüntüsü turu (`:6.0` ve `:7.0`).
   - İki ekran turu aynı ekranı paylaşmaz: birbirinin odağını ve görüntüsünü bozar.
   - Performans bütçesi en sonda, tek başına koşar; `RUN_SERIAL` testlerin ayarı değişmez.
-  - Bütün işler toplam 12 çekirdekte kalır (0–11). Ekran turlarının çekirdekleri ayrıdır (8–11): yük
+  - Bütün işler `ANTHRACITE_VERIFY_CORES`'taki çekirdeklerde kalır (ör. `6-11,18-23`; verilmezse 0–11). Ekran turları
+    listenin son üçte birini kendisi kullanır: yük
     altında pencere görüntü alınana kadar çizilemez ve sahte fark çıkar.
+  - `verify.sh --all` ardından öbür Linux sürümlerini de sıfırdan derler ve sınar: `cpu-x11`, `gl-wayland`, `cpu-wayland`,
+    `musl-x11`, `musl-wayland` (`tools/verify/all.sh`). `--only AD,...` yalnız onları alır, `--dry-run` yapacağını yazar.
+    Wayland için `ANTHRACITE_WESTON` weston'ın yoludur.
   - Aynı `build/` üzerinde aynı anda yalnız bir doğrulama koşar.
   - `:5`, `:6` ve `:7` açık kalır, koşu bitince kapatılmaz; yalnız kapalıysa yeniden açılır.
   - Tam doğrulamadan önceki ön kontrol derleme, lint ve ilgili testtir; bütün testler iki kez koşmaz.

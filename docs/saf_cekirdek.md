@@ -1799,9 +1799,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     protokolün XML'iyle karşılaştırır. Gösterilemeyen kare kaybolmaz: bileşimci yazılanı alınca ya da bir şeyi geri verince pencere
     yeniden çizim ister. Kırık boru işareti (`SIGPIPE`) bir işleyiciyle karşılanır, çünkü yok sayılan işaret açılan programlara
     miras kalır. Ölçek değişip piksel boyu aynı kalınca gösterilen kare yeni ölçeği alır, yenisi beklenmez.
+    - Pencere büyütülmeden önceki boyunu saklar; bileşimci boyutu bıraktığında ona, baştan büyütülmüşse açılış boyuna döner.
+    - Belleği verilmeyen kare, geri dönecek tampon yoksa 250 ms'den 4 s'ye katlanan aralıklarla yeniden denenir. Başka hiçbir
+      bekleyişe zaman aşımı girmez.
   - **İşlemciyle çizilen kare Wayland penceresinde** (`surf_cpu_wl`): her yer, tamponundaki çizimin yaşını tutar; tampona o yaştan,
     bileşimciye pencerenin gösterdiği kareden sonra değişen satırlar gider. Kare en az kopya isteyen boş yere yazılır; hiçbir şeyi
     değiştirmeyen kare gönderilmez. Yetmeyen bellek dörtte bir fazlasıyla yenilenir.
+  - **Çizilen tampon alfa taşır:** bulanıklık altındaki alfayla karışır. Wayland'de kart `ARGB8888`'e çizer, bileşimciye `XRGB8888`
+    denir. İşlemciyle OpenGL'in farkı `cpu_drawing_matches_gl`'in sınırındadır: düz dolgu ve metinde 1/255, kenar yumuşatma ve
+    bulanıklıkta 2/255. AMD (`radeonsi`) yarım piksele düşen kenarı öbür tarafa verir: `flat` sahnesinde 163 piksel.
   - **OpenGL karesi Wayland penceresinde** (`surf_gl_wl`): bileşimcinin kullandığı kartın render düğümünde GBM tamponuna çizilir ve
     dmabuf olarak verilir; karşılanmayan her durumda pencere adlı bir günlük satırıyla açılmaz. Ek bekleme ya da çit yoktur, çünkü
     NVIDIA'da kilit, Mesa'da çekirdeğin örtük eşitlemesi yetiyor (ölçüldü). Bir yüzeyin en çok üç tamponu bileşimcide olur, çünkü

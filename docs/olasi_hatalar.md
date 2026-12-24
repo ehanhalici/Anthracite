@@ -31,16 +31,6 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 - `renameat2` yoksa karşılaştırma (yeni notta: adın boş olduğu sorusu) ile adlandırma arasında yazılan kaybolur.
 - **Kanıt:** `memory_replace_contracts` (`no_swap`, `no_free_name`, ikişer sıra).
 
-## BUG-081: Wayland'da büyütülen pencere geri küçültülünce büyük kalabilir
-
-- Bileşimci boyutu programa bırakırsa (0x0) pencere o anki boyunu seçiyor; büyütülmeden önceki boyunu saklamıyor. Mutter ve KWin
-  boyutu kendileri söyler; Weston söylemez. Koddan okundu, denenmedi.
-
-## BUG-082: Wayland'da ilk karenin belleği verilmezse pencere ilk olaya kadar açılmıyor
-
-- Bileşimcide geri verilecek tampon olmadığından `frame_later` yeniden çizim istemez; sonraki herhangi bir olay çizdirir. Bellek ya da
-  dosya tanıtıcısı tükenmişken görülür (sahte bileşimcide 3 sn beklendi, `KindExpose` gelmedi).
-
 ## BUG-083: Windows'ta yarıda kalan kayıttan kalan metin açılışta söylenmiyor
 
 - Yer değiştirme yarıda kesilirse notun eski metni klasörde `.anthracite-old-<özet>-<sayı>-<ad>.tmp` adıyla kalır (`src/os_win/files_swap.dats`).
