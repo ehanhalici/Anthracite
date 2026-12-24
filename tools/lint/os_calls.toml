@@ -116,6 +116,12 @@ where = ["src/win_x11", "src/surf_gl_x11"]
 [library.glx]
 names = "glX[A-Z]\\w*"
 where = ["src/surf_gl_x11"]
+[library.egl]
+names = "egl[A-Z]\\w*"
+where = ["src/surf_gl_wl"]
+[library.gbm]
+names = "gbm_\\w+"
+where = ["src/surf_gl_wl"]
 [library.gl]
 names = "gl(?!X[A-Z])[A-Z]\\w*"
 where = ["src/gfx_gl"]
