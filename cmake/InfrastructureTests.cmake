@@ -9,9 +9,12 @@ function(anthracite_contract_test name source)
   target_link_libraries(${name} PRIVATE m)
 endfunction()
 
+# It waits for the graphics card with glFinish.
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
 anthracite_contract_test(document_performance tests/performance/document_performance.dats)
 target_link_libraries(document_performance PRIVATE anthracite_host native_text_engine
   anthracite_platform)
+endif()
 add_executable(performance_counter_contracts EXCLUDE_FROM_ALL tests/performance/performance_counter_contracts.c)
 add_test(NAME performance_counter_contracts COMMAND performance_counter_contracts)
 add_test(NAME performance_summary_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/test_summarize.py")
@@ -46,9 +49,11 @@ set_tests_properties(ats_ast_check PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOM
 add_test(NAME ats_ast_check_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_ast_check.py")
 set_tests_properties(ats_ast_check_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise.
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
   "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
 set_tests_properties(performance_budgets PROPERTIES SKIP_RETURN_CODE 77 LABELS perf TIMEOUT 900)
+endif()
 add_test(NAME font_temporary_ownership_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_font_temporary_error.cmake")
@@ -552,7 +557,9 @@ anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
 target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME ast_dump_golden COMMAND ast_dump_golden)
-# Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap.
+# Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap. It reads
+# the frames back with glReadPixels.
+if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
 anthracite_contract_test(edit_wrap_contracts tests/workspace/edit_wrap_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/font_gl_airlock_dats.c")
 target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_engine
@@ -560,6 +567,7 @@ target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_en
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
   "$<TARGET_FILE:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
+endif()
 # BUG-050: worker results that land only on lines already shaped keep the visual node index (no
 # display: rows built and spliced as layout_golden builds them, on the vendored faces).
 anthracite_contract_test(wrap_apply_index_contracts tests/workspace/wrap_apply_index_contracts.dats)
@@ -691,6 +699,7 @@ add_library(cpu_program STATIC EXCLUDE_FROM_ALL ${CPU_DRAWING_OBJECTS})
 set_target_properties(cpu_program PROPERTIES LINKER_LANGUAGE C)
 # The programs of the processor's drawing: what it paints, pixel by pixel; which rows it paints again and
 # tells the surface of; its speed (run by hand: usage in the source); the scenes OpenGL draws too.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu")
 foreach(name cpu_pixels_contracts cpu_frames_contracts cpu_speed cpu_scenes)
   anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/gfx_cpu/${name}.dats"
     TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
@@ -709,4 +718,19 @@ if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py"
     "$<TARGET_FILE:gl_scenes>" "$<TARGET_FILE:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
   set_tests_properties(cpu_drawing_matches_gl PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 200)
+endif()
+# The processor's frames in an X11 window (src/surf_cpu_x11): which visuals show them, that only rows of the
+# frame can be sent, and what the window shows and was sent.
+if("surf_cpu_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(cpu_visual_contracts tests/surf_cpu_x11/cpu_visual_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/cpu_visual_dats.c")
+  add_test(NAME cpu_visual_contracts COMMAND cpu_visual_contracts)
+  add_test(NAME rows_put_range_type_error COMMAND "${CMAKE_COMMAND}" "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}"
+    "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/surf_cpu_x11/expect_rows_range.cmake")
+  set_tests_properties(rows_put_range_type_error PROPERTIES LABELS negative)
+  anthracite_contract_test(cpu_window_contracts tests/surf_cpu_x11/cpu_window_contracts.dats)
+  target_link_libraries(cpu_window_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME cpu_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_x11/verify_cpu_window.py"
+    "$<TARGET_FILE:cpu_window_contracts>")
+  set_tests_properties(cpu_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
