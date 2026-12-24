@@ -4,7 +4,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "support/test_errors.hats"
-staload "win_x11/x11_surface.sats"
+staload "win_x11/x11_picture.sats"
 staload "surf_cpu_x11/cpu_visual.sats"
 
 fn is_fit{d:int}(fit: VisualFit(d)): bool =

@@ -2,6 +2,7 @@
 #ifndef ANTHRACITE_TEST_WINDOW_HATS
 #define ANTHRACITE_TEST_WINDOW_HATS
 
+staload "foundation/pixel.sats"
 staload "win/win.sats"
 staload "gfx/gfx.sats"
 staload "gfx/present.sats"
