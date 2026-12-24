@@ -1,0 +1,319 @@
+"""The file calls of os/files.sats on real files, and on calls that fail.
+
+The runner makes one call; what is on the disk afterwards is looked at here. For the failures it is traced
+(ptrace): a system call on a file below the test's root is cut short, interrupted or refused, as a full
+disk, a signal or a broken one would do it. Whatever fails, the file that was there is as it was and
+nothing is left beside it. Every case works under one mkdtemp root.
+usage: verify_file_calls.py <file_calls_contracts>
+"""
+import errno
+import os
+import resource
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+import trace  # tests/support/trace.py
+
+DONE = "event=file_calls status=done"
+FAILED = "event=file_calls status=failed reason=io_failed"
+MISSING = "event=file_calls status=failed reason=missing"
+BALANCED = "event=file_calls buf_errors=0"
+OLD = "eski metin\n"
+# A path with ".tmp" and its NUL after it fits in this many bytes (files_plan.sats TEMP_PATH_BYTES).
+TEMP_PATH_BYTES = 1024
+# The signals in a row after which a call is given up (files_io.dats INTERRUPTIONS_MAX).
+INTERRUPTIONS_MAX = 4096
+NAMES = {trace.READ: "read", trace.WRITE: "write", trace.FSYNC: "fsync", trace.CLOSE: "close",
+         trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink"}
+
+
+def letters(n):
+    return bytes(97 + i % 26 for i in range(26)) * (n // 26) + bytes(97 + i for i in range(n % 26))
+
+
+def lines_of(out):
+    lines = out.splitlines()
+    assert lines and lines[-1] == BALANCED, out
+    return lines[:-1]
+
+
+def run(exe, *args, **options):
+    res = subprocess.run([exe, *map(str, args)], capture_output=True, text=True, timeout=60, **options)
+    assert res.returncode == 0, f"exit {res.returncode}: {res.stdout}\n{res.stderr}"
+    return lines_of(res.stdout)
+
+
+class Step:
+    """What becomes of one system call: refused with an errno, made and then answered with one (close:
+    the descriptor is gone all the same), or made for fewer bytes."""
+
+    def __init__(self, refuse=None, answer=None, bytes=None):
+        self.refuse, self.answer, self.bytes = refuse, answer, bytes
+
+
+def traced(exe, root, args, plan):
+    """The runner's lines and the calls it made on files below root, in order. plan(name, nth, path) is
+    asked before each: a Step, or None for the call as it is. A descriptor's path is its file's."""
+    process = trace.start([exe, *map(str, args)], stdout=subprocess.PIPE, text=True)
+    pid, made, counts = process.pid, [], {}
+    step = None
+
+    def path_of(name, regs):
+        if name == "open":
+            return trace.path_at(pid, regs[trace.RDI], regs[trace.RSI])
+        if name in ("rename", "unlink"):
+            return trace.path_argument(pid, regs[trace.RDI])
+        try:
+            return Path(os.readlink(f"/proc/{pid}/fd/{regs[trace.RDI]}"))
+        except OSError:
+            return Path()
+
+    def visit(regs, entering):
+        nonlocal step
+        if not entering:
+            now, step = step, None
+            number = now and (now.refuse or now.answer)
+            if number:
+                trace.answer_error(regs, number)
+            return bool(number)
+        name = NAMES.get(regs[trace.ORIG_RAX])
+        path = path_of(name, regs) if name else Path()
+        if name is None or not path.is_relative_to(root):
+            return False
+        counts[name] = counts.get(name, 0) + 1
+        made.append((name, path.name))
+        step = plan(name, counts[name], path)
+        if step and step.refuse:
+            trace.skip_call(regs)
+        elif step and step.bytes is not None:
+            regs[trace.RDX] = min(regs[trace.RDX], step.bytes)
+        return bool(step)
+
+    code = trace.follow(process, visit)
+    out = process.stdout.read()
+    assert code == 0, f"exit {code}: {out}"
+    return lines_of(out), made
+
+
+def at(which, nth, step):
+    """The plan that takes step at the nth call named which, and leaves the others as they are."""
+    return lambda name, n, path: step if (name, n) == (which, nth) else None
+
+
+def folder(root):
+    return Path(tempfile.mkdtemp(dir=root))
+
+
+def note_in(place, text=OLD):
+    note = place / "not.md"
+    note.write_text(text)
+    return note
+
+
+def holds(place, files):
+    """The directory holds these files with these bytes, and nothing else."""
+    seen = {p.name: p.read_bytes() for p in place.iterdir()}
+    want = {n: t if isinstance(t, bytes) else t.encode() for n, t in files.items()}
+    assert seen.keys() == want.keys(), sorted(seen)
+    for name in want:
+        assert seen[name] == want[name], f"{name}: {len(seen[name])} bytes, not {len(want[name])}"
+
+
+# ---- The save ----------------------------------------------------------------------------------------
+
+def saves(exe, root):
+    """Every size, over nothing, over a file, over a leftover of an earlier save."""
+    for size in (0, 1, 4095, 4096, 4097, 5_000_003):
+        place = folder(root)
+        note = place / "not.md"
+        assert run(exe, "write", note, size, umask=0o022) == [DONE]
+        assert stat.S_IMODE(note.stat().st_mode) == 0o644
+        holds(place, {"not.md": letters(size)})
+        (place / "not.md.tmp").write_bytes(b"x" * (size + 100))
+        assert run(exe, "write", note, 7) == [DONE]
+        holds(place, {"not.md": letters(7)})
+    place = folder(root)
+    note = note_in(place)
+    assert run(exe, "empty", note) == [DONE]
+    holds(place, {"not.md": b""})
+
+
+def save_order(exe, root):
+    """The new bytes are on the disk before they have the name."""
+    place = folder(root)
+    lines, made = traced(exe, root, ["write", note_in(place), 100], lambda *_: None)
+    assert lines == [DONE]
+    temp = "not.md.tmp"
+    assert made == [("open", temp), ("write", temp), ("fsync", temp), ("close", temp), ("rename", temp)], made
+
+
+def save_goes_on(exe, root):
+    """A write cut short or interrupted, over and over, and an interrupted fsync: every byte is there."""
+    def plan(name, n, path):
+        if name == "write":
+            return Step(refuse=errno.EINTR) if n % 3 == 0 else Step(bytes=n % 7 + 1)
+        return Step(refuse=errno.EINTR) if name == "fsync" and n < 4 else None
+
+    place = folder(root)
+    lines, made = traced(exe, root, ["write", note_in(place), 500], plan)
+    assert lines == [DONE]
+    assert [name for name, _ in made].count("fsync") == 4
+    holds(place, {"not.md": letters(500)})
+
+
+def save_gives_up(exe, root):
+    """A call interrupted without an end, and a write that takes nothing: failed, not asked for ever."""
+    place = folder(root)
+    note = note_in(place)
+    for plan in (lambda name, n, path: Step(refuse=errno.EINTR) if name == "write" else None,
+                 lambda name, n, path: Step(refuse=errno.EINTR) if name == "fsync" else None):
+        lines, made = traced(exe, root, ["write", note, 10], plan)
+        assert lines == [FAILED]
+        assert len(made) <= INTERRUPTIONS_MAX + 6, len(made)
+        holds(place, {"not.md": OLD})
+    lines, _ = traced(exe, root, ["write", note, 10], at("write", 1, Step(bytes=0)))
+    assert lines == [FAILED]
+    holds(place, {"not.md": OLD})
+
+
+def save_fails_whole(exe, root):
+    """Each step of a save refused in turn: the note is as it was and nothing is beside it."""
+    place = folder(root)
+    note = note_in(place)
+    plans = {
+        "open": at("open", 1, Step(refuse=errno.EACCES)),
+        "write": at("write", 1, Step(refuse=errno.ENOSPC)),
+        "fsync": at("fsync", 1, Step(refuse=errno.EIO)),
+        "close": at("close", 1, Step(answer=errno.EIO)),
+        "rename": at("rename", 1, Step(refuse=errno.EACCES)),
+    }
+    for name, plan in plans.items():
+        lines, made = traced(exe, root, ["write", note, 100], plan)
+        assert lines == [FAILED], f"{name}: {lines}"
+        assert [n for n, _ in made].count("close") == (0 if name == "open" else 1), f"{name}: {made}"
+        assert ("rename", "not.md.tmp") not in made or name == "rename", f"{name}: {made}"
+        holds(place, {"not.md": OLD})
+
+    def part_then_full(name, n, path):
+        return (Step(bytes=30) if n == 1 else Step(refuse=errno.ENOSPC)) if name == "write" else None
+
+    lines, _ = traced(exe, root, ["write", note, 100], part_then_full)
+    assert lines == [FAILED]
+    holds(place, {"not.md": OLD})
+
+
+def full_disk(exe, root):
+    """The kernel's own answers: a device that is always full, and a file that may not grow further."""
+    place = folder(root)
+    note = note_in(place)
+    (place / "not.md.tmp").symlink_to("/dev/full")
+    assert run(exe, "write", note, 100) == [FAILED]
+    holds(place, {"not.md": OLD})
+
+    def limited():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (5000, 5000))
+
+    options = dict(preexec_fn=limited, restore_signals=False)
+    assert run(exe, "write", note, 9000, **options) == [FAILED]
+    holds(place, {"not.md": OLD})
+    big = place / "büyük"
+    big.write_bytes(letters(9000))
+    assert run(exe, "copy", big, place / "kopya", **options) == [FAILED]
+    holds(place, {"not.md": OLD, "büyük": letters(9000)})
+
+
+def no_way_to_save(exe, root):
+    """A directory that takes no file, one that is not there, and a directory where the note should be."""
+    place = folder(root)
+    note = note_in(place)
+    place.chmod(0o500)
+    try:
+        assert run(exe, "write", note, 10) == [FAILED]
+        assert run(exe, "empty", note) == [FAILED]
+        holds(place, {"not.md": OLD})
+    finally:
+        place.chmod(0o700)
+    assert run(exe, "write", place / "yok" / "not.md", 10) == [FAILED]
+    (place / "klasör").mkdir()
+    assert run(exe, "write", place / "klasör", 10) == [FAILED]
+    assert sorted(p.name for p in place.iterdir()) == ["klasör", "not.md"]
+
+
+def longest_path(exe, root):
+    """The longest path a save takes, and one byte more: refused before anything is made."""
+    place = folder(root)
+    room = TEMP_PATH_BYTES - len(".tmp") - 1
+    while room - len(bytes(place)) - 1 > 200:
+        place = place / ("d" * 100)
+    place.mkdir(parents=True, exist_ok=True)
+    note = place / ("n" * (room - len(bytes(place)) - 1))
+    assert len(bytes(note)) == room
+    assert run(exe, "write", note, 10) == [DONE]
+    holds(place, {note.name: letters(10)})
+    longer = note.with_name(note.name + "n")
+    lines, made = traced(exe, root, ["write", longer, 10], lambda *_: None)
+    assert lines == [FAILED] and made == [], made
+    holds(place, {note.name: letters(10)})
+
+
+# ---- The reads ---------------------------------------------------------------------------------------
+
+def reads(exe, root):
+    """A whole file and the head of one; an interrupted read is asked again, a short or failed one told."""
+    place = folder(root)
+    note = place / "not.md"
+    note.write_bytes(letters(5000))
+    read = lambda n: [f"{DONE} bytes={n}"]
+    assert run(exe, "read", note) == read(5000)
+    assert run(exe, "head", note, 16) == read(16)
+    assert run(exe, "head", note, 9000) == read(5000)
+    assert run(exe, "head", note, 0) == read(0)
+    (place / "boş").write_bytes(b"")
+    assert run(exe, "read", place / "boş") == read(0)
+    assert run(exe, "read", place / "yok") == [MISSING]
+    assert run(exe, "head", place / "yok", 16) == [MISSING]
+    # a directory opens and does not read
+    assert run(exe, "head", place, 16) == [FAILED]
+    lines, made = traced(exe, root, ["read", note], at("read", 1, Step(refuse=errno.EINTR)))
+    assert lines == read(5000) and made.count(("read", "not.md")) == 2, made
+    for step in (Step(refuse=errno.EIO), Step(bytes=4999)):
+        lines, made = traced(exe, root, ["read", note], at("read", 1, step))
+        assert lines == [FAILED] and made.count(("close", "not.md")) == 1, made
+    sparse = place / "seyrek"
+    with open(sparse, "wb") as f:
+        f.truncate(1 << 31)
+    assert run(exe, "read", sparse) == [MISSING]
+    assert run(exe, "head", sparse, 16) == read(16)
+
+
+CASES = (saves, save_order, save_goes_on, save_gives_up, save_fails_whole, full_disk, no_way_to_save,
+         longest_path, reads)
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: verify_file_calls.py <executable> [case...]", file=sys.stderr)
+        return 2
+    if os.geteuid() == 0 or not trace.is_supported():
+        print("SKIP needs x86-64 Linux ptrace and a user that is not root")
+        return 77
+    root = Path(tempfile.mkdtemp(prefix="anthracite-file-calls-"))
+    try:
+        for case in CASES:
+            if len(sys.argv) == 2 or case.__name__ in sys.argv[2:]:
+                case(sys.argv[1], root)
+                print(f"event=file_calls_contract case={case.__name__} status=ok", flush=True)
+    finally:
+        shutil.rmtree(root)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

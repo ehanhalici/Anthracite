@@ -11,40 +11,7 @@
 #include <sys/stat.h>
 #include <dirent.h>
 
-static inline int anth_open_read(const char *p) { return open(p, O_RDONLY); }
-static inline int anth_read(int fd, void *b, int n) {
-  if (fd < 0 || !b || n <= 0) return -1;
-  return (int)read(fd, b, (size_t)n);
-}
-static inline int anth_write(int fd, const void *b, int n) {
-  if (fd < 0 || !b || n <= 0) return -1;
-  return (int)write(fd, b, (size_t)n);
-}
 static inline void anth_close(int fd) { if (fd >= 0) close(fd); }
-static inline int anth_fsync(int fd) { return (fd >= 0) ? fsync(fd) : -1; }
-static inline int anth_atomic_write(const char *path, const void *buf, int len) {
-  if (!path || len < 0) return 0;
-  char tmppath[1024];
-  int n = snprintf(tmppath, sizeof(tmppath), "%s.tmp", path);
-  if (n <= 0 || (size_t)n >= sizeof(tmppath)) return 0;
-  int fd = open(tmppath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-  if (fd < 0) return 0;
-  if (len > 0) {
-    int w = anth_write(fd, buf, len);
-    if (w != len) {
-      close(fd);
-      unlink(tmppath);
-      return 0;
-    }
-  }
-  anth_fsync(fd);
-  close(fd);
-  if (rename(tmppath, path) != 0) {
-    unlink(tmppath);
-    return 0;
-  }
-  return 1;
-}
 
 static inline int anth_mkdir(const char *p) { return mkdir(p, 0755); }
 

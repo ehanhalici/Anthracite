@@ -2,12 +2,42 @@
 #include "os_posix/files.cats"
 %}
 
-(* The file calls of a POSIX system, as they answer: files_posix.dats reads each answer once and
-   nobody else imports this face. *)
-fun fs_open_read(path: string):<!wrt> int = "mac#anth_open_read"
-fun fs_read(fd: int, buf: ptr, n: int):<!wrt> int = "mac#anth_read"
+(* The file calls of a POSIX system, as they answer: the files_*.dats of this directory read each answer
+   once and nobody else imports this face. *)
+staload "os_posix/descriptor.sats"
+
+(* Why the last call failed (errno.h): read right after it, once, and only when it did. *)
+macdef errno_now = $extval(int, "errno")
+macdef EINTR = $extval(int, "EINTR")
+
+(* How a file is opened (fcntl.h). *)
+macdef O_RDONLY = $extval(uint, "O_RDONLY")
+macdef O_WRONLY = $extval(uint, "O_WRONLY")
+macdef O_CREAT = $extval(uint, "O_CREAT")
+macdef O_TRUNC = $extval(uint, "O_TRUNC")
+
+(* Opens what path names; the right to the descriptor comes with one, and only then. *)
+fun os_open(
+    pf: !unit_v >> option_v(FdHeld(d), d >= 0) | path: string,
+    flags: uint
+):<!wrt> #[d:int] int(d) = "mac#open"
+(* The same with O_CREAT among the flags, which asks for the mode of a file that is made. *)
+fun os_open_made(
+    pf: !unit_v >> option_v(FdHeld(d), d >= 0) | path: string,
+    flags: uint,
+    mode: uint
+):<!wrt> #[d:int] int(d) = "mac#open"
+(* The bytes moved, which may be fewer than n; below 0 when the call failed. *)
+fun os_read{d:nat}(pf: !FdHeld(d) | fd: int(d), bytes: ptr, n: size_t):<!wrt> ssize_t = "mac#read"
+fun os_write{d:nat}(pf: !FdHeld(d) | fd: int(d), bytes: ptr, n: size_t):<!wrt> ssize_t = "mac#write"
+fun os_fsync{d:nat}(pf: !FdHeld(d) | fd: int(d)):<!wrt> int = "mac#fsync"
+(* The descriptor is gone whatever the answer. *)
+fun os_close{d:nat}(pf: FdHeld(d) | fd: int(d)):<!wrt> int = "mac#close"
+fun os_rename(from: string, to: string):<!wrt> int = "mac#rename"
+fun os_unlink(path: string):<!wrt> int = "mac#unlink"
+fun os_rmdir(path: string):<!wrt> int = "mac#rmdir"
+
 fun fs_close(fd: int):<!wrt> void = "mac#anth_close"
-fun fs_atomic_write(path: string, buf: ptr, n: int):<!wrt> int = "mac#anth_atomic_write"
 
 (* The fields of struct timespec and struct stat that are read (sys/stat.h): C widens each to the type
    named here, whatever width the system gives it. Of a Wide nothing is claimed but that a long long
@@ -41,9 +71,6 @@ fun os_stat(
 fun os_access(path: string, mode: int):<!ref> int = "mac#access"
 fun fs_mkdir(path: string):<!wrt> int = "mac#anth_mkdir"
 fun fs_make_temp_dir(dst: ptr, capacity_bytes: int):<!wrt> int = "mac#anth_make_temp_dir"
-fun fs_rename(a: string, b: string):<!wrt> int = "mac#rename"
-fun fs_unlink(path: string):<!wrt> int = "mac#unlink"
-fun fs_rmdir(path: string):<!wrt> int = "mac#rmdir"
 (* The first n bytes of what the symbolic link at path names, without following it: below 0 when
    path is no symbolic link. *)
 fun os_readlink(path: string, dst: ptr, n: size_t):<!wrt> ssize_t = "mac#readlink"

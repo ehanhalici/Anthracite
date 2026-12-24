@@ -14,21 +14,16 @@ staload "os/answers.sats"
 staload "os/files.sats"
 staload "os_posix/descriptor.sats"
 staload "os_posix/files_c.sats"
+staload "os_posix/files_io.sats"
 #include "foundation/checked_ix.hats"
 
 (* One count per metadata call, nothing when the counters are off. *)
 fn note_metadata_call():<!ntm,!ref,!wrt> void = performance_note(PERF_FS_METADATA, 1)
 
-fn open_file(path: string):<!wrt> FdRead = count_or_none(int_word(fs_open_read(path)))
-
-(* What read(2) answers: at most the n it was given, or ~1 when it failed. Any other word is no
-   count of bytes in the buffer: logged, and read as a failed read. *)
-fn read_count{n:nat}{v:int}(v: int(v), n: int(n)):<1> [r:int | ~1 <= r; r <= n] int(r) =
-    if v < ~1 then let
-        val () = int_range_rejected{~1,n}("fs_read_buf", v)
-    in
-        ~1
-    end else if v <= n then
+(* What a read of n bytes answers: at most n, or ~1 when it failed. A greater word is no count of
+   bytes in the buffer: logged, and read as a failed read. *)
+fn read_count{n:nat}{v:int | v >= ~1}(v: int(v), n: int(n)):<1> [r:int | ~1 <= r; r <= n] int(r) =
+    if v <= n then
         v
     else let
         val () = int_range_rejected{~1,n}("fs_read_buf", v)
@@ -36,40 +31,26 @@ fn read_count{n:nat}{v:int}(v: int(v), n: int(n)):<1> [r:int | ~1 <= r; r <= n] 
         ~1
     end
 
-(* The bytes read into b (0 at end of file), or ~1 when n is 0 or the read fails. *)
-fn read_into{c,n:nat | n <= c}(
-    fd: Fd,
+(* The bytes read into b (0 at end of file), or ~1 when the read fails. *)
+fn read_into{d:nat}{c:nat}{n:pos | n <= c}(
+    pf: !FdHeld(d) | fd: int(d),
     b: !BufN(c),
     n: int(n)
 ):<1> [r:int | ~1 <= r; r <= n] int(r) = let
-    val bytes = read_count(int_word(fs_read(fd, bufn_ptr(b), n)), n)
+    val bytes = read_count(fd_read(pf | fd, b, n), n)
     val () = performance_note(PERF_FILE_READS, 1)
     val () = performance_note(PERF_READ_BYTES, bytes)
 in
     bytes
 end
 
-(* An atomic write is one write and one fsync of its temporary file, then a rename. *)
-fn write_whole(path: string, bytes: ptr, n: Nat):<1> [r:nat | r <= 1] int(r) = let
-    val () = performance_note(PERF_FILE_WRITES, 1)
-    val () = performance_note(PERF_WRITE_BYTES, n)
-in
-    answered_flag("fs_write_buf", int_word(fs_atomic_write(path, bytes, n)))
-end
-
-implement fs_write_buf(path, b, n) = write_whole(path, buf_ptr(b), n)
-
-implement write_file(path, b) = one_is_done(fs_write_buf(path, b, buf_len(b)))
-
-implement create_empty_file(path) = one_is_done(write_whole(path, the_null_ptr, 0))
-
 implement make_dir(path) = zero_is_done(int_word(fs_mkdir(path)))
 
-implement rename_path(src, dst) = zero_is_done(int_word(fs_rename(src, dst)))
+implement rename_path(src, dst) = zero_is_done(int_word(os_rename(src, dst)))
 
-implement unlink_file(path) = zero_is_done(int_word(fs_unlink(path)))
+implement unlink_file(path) = zero_is_done(int_word(os_unlink(path)))
 
-implement remove_dir(path) = zero_is_done(int_word(fs_rmdir(path)))
+implement remove_dir(path) = zero_is_done(int_word(os_rmdir(path)))
 
 (* A copy also ends with an fsync; its bytes are not known here. *)
 implement copy_file(src, dst) = let
@@ -319,10 +300,15 @@ fn with_terminator{n:nat}(n: int(n)):<> [c:pos | c >= n] int(c) =
 
 (* The whole file in one owner of size + 1 bytes (room for a C terminator), its
    length the size. A short or failed read is an error: no caller sees half a file. *)
-fn read_owned{s:nat}(fd: Fd, size: int(s)):<1> TextFileResult = let
+fn read_owned{d:nat}{s:nat}(pf: FdHeld(d) | fd: int(d), size: int(s)):<1> TextFileResult = let
     val b = bufn_make(with_terminator(size))
-    val count = (if size = 0 then 0 else read_into(fd, b, size)): [r:int | r >= ~1] int(r)
-    val () = fs_close(fd)
+    val count = (
+        if size = 0 then
+            0
+        else
+            read_into(pf | fd, b, size)
+    ): [r:int | r >= ~1] int(r)
+    val () = fd_close(pf | fd)
 in
     (* size is not negative (the caller refused it), so a count equal to it is a natural *)
     if count = size then
@@ -342,37 +328,55 @@ in
     else if size > limit then
         TextFileError(IngressTooLarge())
     else let
-        val fd = open_file(path)
+        prval opened = unit_v()
+        val fd = os_open(opened | path, O_RDONLY)
     in
-        if fd < 0 then
+        if fd >= 0 then let
+            prval Some_v(held) = opened
+        in
+            read_owned(held | fd, size)
+        end else let
+            prval None_v() = opened
+        in
             TextFileError(IngressMissing())
-        else
-            read_owned(fd, size)
+        end
     end
 end
 
 implement text_file_read(path) = text_file_read_max(path, 2147483647)
 
-implement text_file_read_head(path, count) = let
-    val fd = open_file(path)
+(* At most count bytes of an open file; one read, so a file that has fewer gives what it has. *)
+fn read_head{d:nat}{k:pos}(pf: FdHeld(d) | fd: int(d), count: int(k)):<1> TextFileResult = let
+    val b = bufn_make(with_terminator(count))
+    val n = read_into(pf | fd, b, count)
+    val () = fd_close(pf | fd)
 in
-    if fd < 0 then
+    if n >= 0 then
+        TextFile(with_length(b, n))
+    else let
+        val () = bufn_free(b)
+    in
+        TextFileError(IngressIoFailed())
+    end
+end
+
+implement text_file_read_head(path, count) = let
+    prval opened = unit_v()
+    val fd = os_open(opened | path, O_RDONLY)
+in
+    if fd < 0 then let
+        prval None_v() = opened
+    in
         TextFileError(IngressMissing())
-    else if count <= 0 then let
-        val () = fs_close(fd)
-    in
-        TextFile(buf_make(1))
     end else let
-        val b = bufn_make(with_terminator(count))
-        val n = read_into(fd, b, count)
-        val () = fs_close(fd)
+        prval Some_v(held) = opened
     in
-        if n >= 0 then
-            TextFile(with_length(b, n))
+        if count > 0 then
+            read_head(held | fd, count)
         else let
-            val () = bufn_free(b)
+            val () = fd_close(held | fd)
         in
-            TextFileError(IngressIoFailed())
+            TextFile(buf_make(1))
         end
     end
 end
