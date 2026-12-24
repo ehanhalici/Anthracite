@@ -1,5 +1,5 @@
-(* The runner of tests/ingress/verify_file_calls.py: one call of os/files.sats per run, as argv[1] says, on
-   the paths after it, and how it ended. The script makes the files, makes the system calls fail and
+(* The runner of tests/ingress/verify_file_calls.py: one call of os/files.sats, or the lock of
+   os/instance_lock.sats, per run, as argv[1] says, on the paths after it, and how it ended. The script makes the files, makes the system calls fail and
    looks at the disk afterwards. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -13,6 +13,7 @@ staload "data_text/source/text_source.sats"
 staload "effect/need.sats"
 staload "os/cstr.sats"
 staload "os/files.sats"
+staload "os/instance_lock.sats"
 staload "os/process.sats"
 staload "os/selftest_fixture.sats"
 staload "support/test_os_airlock.sats"
@@ -167,6 +168,35 @@ in
     buf_free(second)
 end
 
+fun lock_told(asked: !LockTry): void =
+    case+ asked of
+    | LockTaken(_) => println!("lock=taken")
+    | LockTakenBy(pid) => println!("lock=busy pid=", pid)
+    | LockNoFile() => println!("lock=none")
+
+fun lock_done(asked: LockTry): void =
+    case+ asked of
+    | ~LockTaken(hold) => instance_unlock(hold)
+    | ~LockTakenBy(_) => ()
+    | ~LockNoFile() => ()
+
+(* The lock at path, and the question of a second one while it is held: the program then says so in the
+   file told and waits for the file ready. It gives the lock back and takes it once more. *)
+fun lock_asked(path: string, told_path: string, ready_path: string): void = let
+    val first = instance_lock(path)
+    val second = instance_lock(path)
+    val () = lock_told(first)
+    val () = lock_told(second)
+    val () = lock_done(second)
+    val () = told(create_empty_file(told_path))
+    val () = println!("ready=", wait_for(ready_path, 60000))
+    val () = lock_done(first)
+    val again = instance_lock(path)
+    val () = lock_told(again)
+in
+    lock_done(again)
+end
+
 fun run_op(name: string): void =
     if cstr_same(name, "write") then
         write_letters(argument_at(2), count_at(3))
@@ -184,6 +214,8 @@ fun run_op(name: string): void =
         cwd_told(count_at(2))
     else if cstr_same(name, "fixture") then
         fixture_told(argument_at(2), argument_at(3))
+    else if cstr_same(name, "lock") then
+        lock_asked(argument_at(2), argument_at(3), argument_at(4))
     else
         println!("event=file_calls status=failed reason=usage")
 

@@ -1,4 +1,5 @@
-"""The file calls of os/files.sats on real files, and on calls that fail.
+"""The file calls of os/files.sats, and the lock of os/instance_lock.sats, on real files and on calls that
+fail.
 
 The runner makes one call; what is on the disk afterwards is looked at here. For the failures it is traced
 (ptrace): a system call on a file below the test's root is cut short, interrupted or refused, as a full
@@ -7,6 +8,7 @@ nothing is left beside it. Every case works under one mkdtemp root.
 usage: verify_file_calls.py <file_calls_contracts>
 """
 import errno
+import fcntl
 import os
 import re
 import resource
@@ -35,7 +37,7 @@ INTERRUPTIONS_MAX = 4096
 # empty (files_selftest.dats WALK_DEPTH).
 WALK_DEPTH = 64
 NAMES = {trace.READ: "read", trace.WRITE: "write", trace.FSYNC: "fsync", trace.CLOSE: "close",
-         trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink"}
+         trace.OPENAT: "open", trace.RENAME: "rename", trace.UNLINK: "unlink", trace.FCNTL: "fcntl"}
 
 
 def letters(n):
@@ -534,9 +536,104 @@ def fixture_is_kept(exe, root):
     second.rmdir()
 
 
+# ---- The lock ---------------------------------------------------------------------------------------
+
+def lock_holder(exe, place):
+    """A runner that has asked for the lock twice and waits for the file ready."""
+    process = subprocess.Popen([exe, "lock", str(place / "kilit"), str(place / "told"), str(place / "ready")],
+                               text=True, stdout=subprocess.PIPE)
+    end = time.monotonic() + 60
+    while not (place / "told").exists():
+        assert process.poll() is None and time.monotonic() < end, "the lock was not answered"
+        time.sleep(0.005)
+    return process
+
+
+def asked_once(exe, place):
+    """What another process is told of the lock, all three times it asks."""
+    (place / "da").touch()
+    lines = run(exe, "lock", place / "kilit", place / "told2", place / "da")
+    assert lines[2:4] == [DONE, "ready=true"] and lines[0] == lines[4], lines
+    return lines[0]
+
+
+def lock_is_held(exe, root):
+    """One process has the lock, names itself in the file and is told so when it asks again; another one
+    is refused. The lock ends with its holder, however that ends."""
+    place = folder(root)
+    lock = place / "kilit"
+    lock.write_text("1234567890123456789\nkalan\n")
+    with lock_holder(exe, place) as holder:
+        assert lock.read_text() == f"{holder.pid}\n"
+        with open(lock, "r+b") as file:
+            try:
+                fcntl.lockf(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                raise AssertionError("the lock is free")
+            except OSError as refused:
+                assert refused.errno == errno.EAGAIN, refused
+        assert asked_once(exe, place) == f"lock=busy pid={holder.pid}"
+        assert lock.read_text() == f"{holder.pid}\n"
+        (place / "ready").touch()
+        out, _ = holder.communicate(timeout=60)
+        assert lines_of(out) == ["lock=taken", f"lock=busy pid={holder.pid}", DONE, "ready=true", "lock=taken"]
+    (place / "told").unlink()
+    (place / "ready").unlink()
+    with lock_holder(exe, place) as holder:
+        assert asked_once(exe, place) == f"lock=busy pid={holder.pid}"
+        holder.kill()
+        holder.wait()
+    assert asked_once(exe, place) == "lock=taken", "the lock outlived its holder"
+    new = folder(root)
+    assert asked_once(exe, new) == "lock=taken"
+    assert stat.S_IMODE((new / "kilit").stat().st_mode) == 0o644 & ~os.umask(os.umask(0o22))
+
+
+def lock_names_its_holder(exe, root):
+    """The pid is what the file starts with; a file that names no process names 0."""
+    place = folder(root)
+    with open(place / "kilit", "w+b", 0) as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for text, pid in ((b"424242\n", 424242), (b"7", 7), (b"0012\n", 12), (b"12abc", 12), (b"4194304\n", 4194304),
+                          (b"", 0), (b"abc\n", 0), (b"0\n", 0), (b"-5\n", 0), (b"\xff\xfe", 0), (b"5" * 40, 0),
+                          (b"99999999999\n", 0)):
+            os.ftruncate(lock.fileno(), 0)
+            os.pwrite(lock.fileno(), text, 0)
+            # the file is not read here: its close would give the lock of this process back
+            assert asked_once(exe, place) == f"lock=busy pid={pid}", text
+            assert os.pread(lock.fileno(), 64, 0) == text
+
+
+def lock_answers(exe, root):
+    """What the system says no with: another holder, or no lock at all. While it is held the file is not
+    opened again. A holder that cannot name itself holds the lock all the same."""
+    place = folder(root)
+    lock = place / "kilit"
+    (place / "ready").touch()
+    args = ["lock", lock, place / "told", place / "ready"]
+    ends = [DONE, "ready=true"]
+    lock.write_text("77\n")
+    for refused, answer in ((errno.EACCES, "lock=busy pid=77"), (errno.EAGAIN, "lock=busy pid=77"),
+                            (errno.ENOLCK, "lock=none"), (errno.EINVAL, "lock=none")):
+        always = lambda name, n, path: Step(refuse=refused) if name == "fcntl" else None
+        lines, made = traced(exe, root, args, always)
+        assert lines == [answer, answer, *ends, answer], lines
+        assert lock.read_text() == "77\n"
+        calls = [n for n, p in made if p == "kilit"]
+        assert calls.count("open") == calls.count("close") == 3, made
+    lines, made = traced(exe, root, args, at("write", 1, Step(refuse=errno.ENOSPC)))
+    assert lines[0] == lines[4] == "lock=taken" and lines[1].startswith("lock=busy pid="), lines
+    assert [n for n, p in made if p == "kilit"] == ["open", "fcntl", "write", "close"] * 2, made
+    lines, _ = traced(exe, root, args, lambda name, n, path: Step(refuse=errno.EACCES)
+                      if name == "open" and path == lock else None)
+    assert lines == ["lock=none", "lock=none", *ends, "lock=none"], lines
+    for nowhere in (place, place / "yok" / "kilit"):
+        assert run(exe, "lock", nowhere, place / "told", place / "ready")[0] == "lock=none", nowhere
+
+
 CASES = (saves, save_order, save_goes_on, save_gives_up, save_fails_whole, full_disk, no_way_to_save,
          longest_path, reads, copies, copy_goes_on, copy_fails_whole, copy_takes_regular_files, lists,
-         lists_without_kinds, working_directory, fixture_is_removed, fixture_is_kept)
+         lists_without_kinds, working_directory, fixture_is_removed, fixture_is_kept, lock_is_held,
+         lock_names_its_holder, lock_answers)
 
 
 def main():

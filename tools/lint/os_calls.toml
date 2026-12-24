@@ -29,7 +29,6 @@ stdout = "7.19.1"
 strcmp = "7.21.4.2"
 strlen = "7.21.6.3"
 strncmp = "7.21.4.4"
-strtol = "7.20.1.4"
 
 # POSIX.1-2008 (XSH), the XSI option included.
 [posix]
@@ -41,6 +40,7 @@ closedir = "XSH"
 dirfd = "XSH"
 dup2 = "XSH"
 execlp = "XSH"
+fcntl = "XSH"
 fdopendir = "XSH"
 fork = "XSH"
 fsync = "XSH, File Synchronization"
@@ -60,7 +60,6 @@ opendir = "XSH"
 pclose = "XSH"
 poll = "XSH"
 popen = "XSH"
-pread = "XSH"
 pthread_attr_destroy = "XSH, Threads"
 pthread_attr_init = "XSH, Threads"
 pthread_attr_setdetachstate = "XSH, Threads"
@@ -73,7 +72,6 @@ pthread_mutex_lock = "XSH, Threads"
 pthread_mutex_unlock = "XSH, Threads"
 pthread_self = "XSH, Threads"
 pthread_setspecific = "XSH, Threads"
-pwrite = "XSH"
 read = "XSH"
 readdir = "XSH"
 readlink = "XSH"
@@ -105,7 +103,6 @@ sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumbe
 pthread_setaffinity_np = { where = ["src/os_linux"], elsewhere = "SetThreadAffinityMask" }
 ioctl = { where = ["src/core_runtime/kernel"], elsewhere = "no counters" }
 usleep = { where = ["src/os_posix", "src/core_runtime/kernel"], leaves = "nanosleep" }
-flock = { where = ["src/os_posix"], leaves = "fcntl(F_SETLK)" }
 epoll_create1 = { where = ["src/win_x11"], leaves = "poll" }
 epoll_ctl = { where = ["src/win_x11"], leaves = "poll" }
 

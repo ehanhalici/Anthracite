@@ -74,7 +74,7 @@ class HeldLock:
 
     def __enter__(self):
         self.fd = os.open(self.path, os.O_CREAT | os.O_RDWR, 0o644)
-        fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.lockf(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.tell(self.pid)
         return self
 
@@ -83,7 +83,7 @@ class HeldLock:
         os.pwrite(self.fd, f"{pid}\n".encode(), 0)
 
     def __exit__(self, *_):
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
+        fcntl.lockf(self.fd, fcntl.LOCK_UN)
         os.close(self.fd)
 
 
@@ -112,7 +112,7 @@ def late_pid_is_told(session, env):
     with HeldLock(session.lock_path, 111111) as lock:
         def visit(regs, entering):
             number = regs[trace.ORIG_RAX]
-            if entering and number == trace.FLOCK:
+            if entering and number == trace.FCNTL and regs[trace.RSI] == fcntl.F_SETLK:
                 asked.append("lock")
             elif entering and number in (trace.NANOSLEEP, trace.CLOCK_NANOSLEEP):
                 asked.append("wait")
@@ -171,9 +171,9 @@ def wait_for_pid(process, lock_path):
 
 def is_locked(lock_path):
     """Whether another process holds the lock; asked only of one that has it already."""
-    with open(lock_path, "rb") as lock:
+    with open(lock_path, "r+b") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             assert exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN), exc
             return True
