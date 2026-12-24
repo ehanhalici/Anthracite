@@ -534,8 +534,9 @@ class Rules(unittest.TestCase):
         self.assertIn("ATS011", [r for _, r in rules({"src/x/new.cats": "int f(void){return 1;}\n"}, "ATS011")])
         loop = {"src/airlock.cats": "void f(void){ for(;;){} }\n"}
         self.assertIn("ATS011", [r for _, r in rules(loop, "ATS011")])
-        grown = {"src/os_posix/files.cats": "while(1){}\n" * (CFG.legacy_c_loops["src/os_posix/files.cats"] + 1)}
-        self.assertIn("ATS011", [r for _, r in rules(grown, "ATS011")])
+        for path, loops in CFG.legacy_c_loops.items():
+            grown = {path: "while(1){}\n" * (loops + 1)}
+            self.assertIn("ATS011", [r for _, r in rules(grown, "ATS011")], path)
 
 
 @contextlib.contextmanager
