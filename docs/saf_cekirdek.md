@@ -1643,7 +1643,9 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - **Kapalı sekme önbelleği:** yerinden çıkan belge, metni diskteyse ve izleyici tamsa girer; dışarıda değişince düşer.
   - **Not yazma karşılaştırmayı yazdıktan sonra da yapar** (`NeedReplace`). Yeni metin notun klasöründe `.anthracite.tmp`'ye
     yazılır, damgası orada alınır, sonra iki dosya tek adımda yer değiştirir (`renameat2`, `RENAME_EXCHANGE`). Yerinden çıkan
-    dosya karşılaştırılan metin değilse geri konur ve sekme çakışmaya düşer; yeni notta ad dolmuşsa üzerine yazılmaz. Dosya
+    dosya karşılaştırılan metin değilse geri konur ve sekme çakışmaya düşer; yeni notta ad dolmuşsa üzerine yazılmaz. Sistemin yanıt
+    vermediği soru "hayır" sayılmaz: geri konan dosyanın kimin olduğu bilinmiyorsa hiçbiri silinmez, adın boş olduğuna iki ayrı
+    yanıtla karar verilir. Dosya
     sistemi bu çağrıyı bilmiyorsa not yeniden okunup karşılaştırılır ve adlandırılır: orada küçük bir aralık kalır. Kapanmayan
     durum: notu önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
   - **Kendi yazımımız** o damga ve değişiklik sayısıyla (yer değiştirmede iki, adlandırmada bir) tanınır; damga dosya nota

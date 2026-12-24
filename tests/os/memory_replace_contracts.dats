@@ -267,15 +267,9 @@ datatype Hole =
     (* Their file came out of the note, and the change of places back is refused: the note holds the new text
      and the answer says it does not (put_back). *)
     | HoleNoWayBack
-    (* The way back worked, but the stamp of what came out cannot be had: that is taken for a newer file of
-     theirs, so the two change places a third time and their text is deleted (put_back, is_stamped). *)
-    | HoleNoStamp
     (* The first change of places is refused, and they write after the comparison that takes its place:
      the rename goes over their text (staged_renamed says so). *)
     | HoleNoSwap
-    (* The new note's name is taken, and the question whether it is there is not answered: that is taken for
-     "no", and the rename goes over their text (staged_new, path_exists). *)
-    | HoleNotAsked
     (* The rename to a free name is refused, and they make the note after it was asked for. *)
     | HoleNoFreeName
     (* Their text waits beside the note (the program ended after the change of places, or HoleNoWayBack), and
@@ -285,9 +279,7 @@ datatype Hole =
 fun hole_name(hole: Hole): string =
     case+ hole of
     | HoleNoWayBack() => "no_way_back"
-    | HoleNoStamp() => "no_stamp"
     | HoleNoSwap() => "no_swap"
-    | HoleNotAsked() => "not_asked"
     | HoleNoFreeName() => "no_free_name"
     | HoleNextSave() => "next_save"
 
@@ -297,9 +289,7 @@ typedef Tally = @{
     longest = Sz,
     unknown = Nat,
     no_way_back = Nat,
-    no_stamp = Nat,
     no_swap = Nat,
-    not_asked = Nat,
     no_free_name = Nat,
     next_save = Nat
 }
@@ -307,9 +297,7 @@ typedef Tally = @{
 fun hole_counted(hole: Hole, tally: &Tally >> _): void =
     case+ hole of
     | HoleNoWayBack() => tally.no_way_back := tally.no_way_back + 1
-    | HoleNoStamp() => tally.no_stamp := tally.no_stamp + 1
     | HoleNoSwap() => tally.no_swap := tally.no_swap + 1
-    | HoleNotAsked() => tally.not_asked := tally.not_asked + 1
     | HoleNoFreeName() => tally.no_free_name := tally.no_free_name + 1
     | HoleNextSave() => tally.next_save := tally.next_save + 1
 
@@ -336,12 +324,8 @@ fun hole_of_loss(run: Run): Option_vt(Hole) = let
 in
     if not(is_failing(run.trouble)) then
         None_vt()
-    else if is_there andalso cstr_same(failed, "stamp") then
-        Some_vt(HoleNoStamp())
     else if is_there andalso cstr_same(failed, "swap") then
         Some_vt(HoleNoSwap())
-    else if not(is_there) andalso cstr_same(failed, "ask") then
-        Some_vt(HoleNotAsked())
     else if not(is_there) andalso cstr_same(failed, "rename_new") then
         Some_vt(HoleNoFreeName())
     else
@@ -356,8 +340,6 @@ in
         None_vt()
     else if cstr_same(failed, "swap") then
         Some_vt(HoleNoWayBack())
-    else if cstr_same(failed, "stamp") then
-        Some_vt(HoleNoStamp())
     else
         None_vt()
 end
@@ -622,9 +604,7 @@ implement main0() = let
         longest = 0,
         unknown = 0,
         no_way_back = 0,
-        no_stamp = 0,
         no_swap = 0,
-        not_asked = 0,
         no_free_name = 0,
         next_save = 0
     }
@@ -638,9 +618,7 @@ implement main0() = let
     val errors =
         tally.unknown
             + hole_met(HoleNoWayBack(), tally.no_way_back)
-            + hole_met(HoleNoStamp(), tally.no_stamp)
             + hole_met(HoleNoSwap(), tally.no_swap)
-            + hole_met(HoleNotAsked(), tally.not_asked)
             + hole_met(HoleNoFreeName(), tally.no_free_name)
             + hole_met(HoleNextSave(), tally.next_save)
             + test_miss(tally.runs > 300)

@@ -331,24 +331,38 @@ fun file_holds(pf: !Ingress | path: string, bytes: !Buf): FileHolds =
             HoldsOthers()
         end
 
-fun is_stamped(path: string, stamp: FileStamp): bool =
+(* Whose file is at path, by the stamp of this program's. *)
+datatype FileIs =
+    | FileIsOurs
+    | FileIsTheirs
+    (* the system did not tell *)
+    | FileIsUnknown
+
+fun file_is(path: string, stamp: FileStamp): FileIs =
     case+ $FS.file_stamp(path) of
-    | ~Some_vt(now) => file_stamp_same(now, stamp)
-    | ~None_vt() => false
+    | ~Some_vt(now) =>
+        if file_stamp_same(now, stamp) then
+            FileIsOurs()
+        else
+            FileIsTheirs()
+    | ~None_vt() => FileIsUnknown()
 
 (* Another program's file is at staged and the text of this one, known by its stamp, at path. The two
    change places again. If a still newer file came out then, that one goes back: its program wrote
    over ours. A note that was removed meanwhile gets the other program's file, unless a new one
-   is there. A file that found no way back stays at staged, and that is logged. *)
+   is there. A file that found no way back, or of which it is not known whose it is, stays at staged,
+   and that is logged. *)
 fun put_back(path: string, staged: string, stamp: FileStamp): void =
     case+ swap_paths(path, staged) of
-    | ~EffectDone() =>
-        if is_stamped(staged, stamp) then
-            forget_copy(staged)
-        else (
-            case+ swap_paths(path, staged) of
-            | ~EffectDone() => forget_copy(staged)
-            | ~EffectFailed(_) => report_failure("note_put_back", staged)
+    | ~EffectDone() => (
+            case+ file_is(staged, stamp) of
+            | FileIsOurs() => forget_copy(staged)
+            | FileIsTheirs() => (
+                    case+ swap_paths(path, staged) of
+                    | ~EffectDone() => forget_copy(staged)
+                    | ~EffectFailed(_) => report_failure("note_put_back", staged)
+                )
+            | FileIsUnknown() => report_failure("note_put_back", staged)
         )
     | ~EffectFailed(_) =>
         case+ rename_new(staged, path) of
@@ -396,15 +410,34 @@ fun staged_over(
         | HoldsOthers() => staged_dropped(staged, NoteReplaceForeign())
         | HoldsNone() => staged_dropped(staged, NoteReplaceGone())
 
+(* Nothing is at path. It takes two answers: path_exists also says no when the system did not tell, and a
+   file that may not be opened is told as missing. *)
+fun is_free(pf: !Ingress | path: string): bool =
+    if path_exists(path) then
+        false
+    else
+        case+ ingress_read_file(pf | path, INGRESS_NOTE_MAX_BYTES) of
+        | ~FileMissing() => true
+        | ~FileBytes(b) => let
+                val () = buf_free(b)
+            in
+                false
+            end
+        | ~FileRejected(e) => let
+                val () = ingress_reject("note_replace", e, "not_replaced")
+            in
+                false
+            end
+
 (* A note that is not there yet. *)
-fun staged_new(path: string, staged: string, stamp: FileStamp): NoteReplaced =
+fun staged_new(pf: !Ingress | path: string, staged: string, stamp: FileStamp): NoteReplaced =
     case+ rename_new(staged, path) of
     | ~EffectDone() => NoteReplaceDone(stamp, 1)
     | ~EffectFailed(_) =>
-        if path_exists(path) then
-            staged_dropped(staged, NoteReplaceForeign())
-        else
+        if is_free(pf | path) then
             staged_renamed(path, staged, stamp)
+        else
+            staged_dropped(staged, NoteReplaceForeign())
 
 fun staged_placed(
     pf: !Ingress | path: string,
@@ -419,7 +452,7 @@ fun staged_placed(
         in
             r
         end
-    | ~NoteWasAbsent() => staged_new(path, staged, stamp)
+    | ~NoteWasAbsent() => staged_new(pf | path, staged, stamp)
 
 (* The new text at staged with the note's creation time, and its stamp. *)
 fun text_staged(pf: !Ingress | path: string, staged: string, b: !Buf): Option_vt(FileStamp) =
