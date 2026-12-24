@@ -121,6 +121,7 @@ class Run:
         while not (found := self.xdo("search", "--onlyvisible", by, kind).split()):
             assert time.monotonic() < end, f"no window {kind}"
             time.sleep(0.1)
+        assert len(found) == 1, f"other windows {kind} are on the display: {found}"
         self.xdo("windowsize", "--sync", found[-1], str(W), str(H))
         self.xdo("windowmove", found[-1], "0", "0")
         self.xdo("windowfocus", found[-1])
