@@ -16,7 +16,7 @@ add_executable(script_conformance EXCLUDE_FROM_ALL ${SCRIPT_TEST_C_SOURCES} ${SC
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c")
 target_compile_definitions(script_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(script_conformance m)
+target_link_libraries(script_conformance PRIVATE m)
 add_dependencies(script_conformance script_data unicode_properties)
 add_test(NAME script_conformance COMMAND script_conformance "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-ignorable.bin" "${UCD_SOURCE}/PropertyValueAliases.txt"

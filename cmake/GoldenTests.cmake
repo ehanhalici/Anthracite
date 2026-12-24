@@ -30,7 +30,7 @@ endfunction()
 # name, golden file, digest stride (0: whole output), harness arguments.
 function(anthracite_golden_test name golden stride)
   set(check python3 -B "${GOLDEN_CHECK}" --golden "${golden}" --digest-stride ${stride})
-  add_test(NAME ${name} COMMAND ${check} -- "$<TARGET_FILE:${name}>" ${ARGN})
+  add_test(NAME ${name} COMMAND ${check} -- "$<TARGET_FILE_DIR:${name}>/$<TARGET_FILE_BASE_NAME:${name}>" ${ARGN})
   set_tests_properties(${name} PROPERTIES LABELS golden TIMEOUT 600)
   set(GOLDEN_UPDATE_COMMANDS ${GOLDEN_UPDATE_COMMANDS}
     COMMAND ${check} --update -- "$<TARGET_FILE:${name}>" ${ARGN} PARENT_SCOPE)
@@ -95,7 +95,7 @@ set_tests_properties(face_raster_golden PROPERTIES LABELS "golden;graphics")
 anthracite_golden_harness(ft_parity_golden)
 add_test(NAME ft_parity_golden COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_parity_golden.golden" --digest-stride 64 --
-  "$<TARGET_FILE:ft_parity_golden>"
+  "$<TARGET_FILE_DIR:ft_parity_golden>/$<TARGET_FILE_BASE_NAME:ft_parity_golden>"
   plex_regular "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" latin
   plex_semibold "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-SemiBold.ttf" latin
   plex_light "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Light.ttf" latin
@@ -113,17 +113,17 @@ endforeach()
 anthracite_golden_harness(ft_synthetic_golden)
 add_test(NAME ft_synthetic_golden COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_golden.golden" --
-  "$<TARGET_FILE:ft_synthetic_golden>" ${FT_SYNTHETIC_FACES})
+  "$<TARGET_FILE_DIR:ft_synthetic_golden>/$<TARGET_FILE_BASE_NAME:ft_synthetic_golden>" ${FT_SYNTHETIC_FACES})
 set_tests_properties(ft_synthetic_golden PROPERTIES LABELS golden)
 # The glyphs that are refused: empty, with the advance of the table and one line that names the reason.
 add_test(NAME ft_synthetic_refused COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_refused.golden" --
-  "$<TARGET_FILE:ft_synthetic_golden>" refused "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_refused.otf")
+  "$<TARGET_FILE_DIR:ft_synthetic_golden>/$<TARGET_FILE_BASE_NAME:ft_synthetic_golden>" refused "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_refused.otf")
 set_tests_properties(ft_synthetic_refused PROPERTIES LABELS golden)
 # The TrueType glyphs our loader refuses (cut short, or past the outline tables), each with its line.
 add_test(NAME ft_synthetic_broken COMMAND python3 -B "${GOLDEN_CHECK}"
   --golden "${CMAKE_SOURCE_DIR}/tests/font/raster/ft_synthetic_broken.golden" --
-  "$<TARGET_FILE:ft_synthetic_golden>" broken "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_broken.ttf")
+  "$<TARGET_FILE_DIR:ft_synthetic_golden>/$<TARGET_FILE_BASE_NAME:ft_synthetic_golden>" broken "${CMAKE_CURRENT_BINARY_DIR}/ft_synthetic_broken.ttf")
 set_tests_properties(ft_synthetic_broken PROPERTIES LABELS golden)
 
 # A broken face from its file to the drawn text: every table and every lookup damaged in turn, in the

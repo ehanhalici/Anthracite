@@ -8,6 +8,19 @@ foreach(target IN LISTS ANTHRACITE_CHECK_TARGETS)
   get_target_property(kind "${target}" TYPE)
   if(kind STREQUAL "EXECUTABLE")
     add_dependencies(check-build "${target}")
+    # A test that lists the units it is made of lists those the files of Linux need; what those of Windows need besides
+    # comes from the program.
+    if(ANTHRACITE_WINDOW STREQUAL "win32")
+      if(NOT target STREQUAL "anthracite")
+        target_link_libraries("${target}" PRIVATE host_program anthracite_platform)
+      endif()
+      # What a test script starts by the name without .exe: the program in Wine, its lines ended as on the other systems
+      # (the C library of Windows ends them in a carriage return too).
+      file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>" CONTENT
+"#!/usr/bin/env bash
+exec '${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:${target}>' \"$@\" > >(exec sed -u 's/\\r$//')
+" FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+    endif()
   endif()
 endforeach()
 # A skipped test (exit 77) fails the run and is listed by name (tools/test/ctest_strict.py):

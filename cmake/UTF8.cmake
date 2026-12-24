@@ -19,7 +19,7 @@ endforeach()
 add_executable(utf8_conformance EXCLUDE_FROM_ALL ${UTF8_C_SOURCES} ${UTF8_TEST_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 target_compile_definitions(utf8_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(utf8_conformance m)
+target_link_libraries(utf8_conformance PRIVATE m)
 add_test(NAME utf8_conformance COMMAND utf8_conformance)
 find_program(ANTHRACITE_UTF8_PATSOPT patsopt REQUIRED)
 add_test(NAME utf8_flat_step COMMAND "${CMAKE_COMMAND}"

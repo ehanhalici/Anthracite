@@ -23,7 +23,7 @@ add_executable(opentype_conformance EXCLUDE_FROM_ALL ${OT_C_SOURCES} ${OT_TEST_C
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(opentype_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(opentype_conformance m)
+target_link_libraries(opentype_conformance PRIVATE m)
 add_test(NAME opentype_conformance COMMAND opentype_conformance)
 find_program(ANTHRACITE_OT_PATSOPT patsopt REQUIRED)
 add_test(NAME opentype_descriptor_type_error COMMAND "${CMAKE_COMMAND}"
@@ -46,7 +46,7 @@ add_executable(gdef_conformance EXCLUDE_FROM_ALL ${OT_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gdef_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gdef_conformance m)
+target_link_libraries(gdef_conformance PRIVATE m)
 add_test(NAME gdef_conformance COMMAND gdef_conformance)
 # The font conformance tests default to the faces tracked in vendor/fonts (SHA-256 pinned in
 # CMakeLists.txt); -D overrides them. An empty value left by an older cache means "default".

@@ -16,7 +16,7 @@ add_executable(script_compile EXCLUDE_FROM_ALL ${SCRIPT_TOOL_C_SOURCES} ${SCRIPT
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_property_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/property_writer_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c")
 target_compile_definitions(script_compile PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(script_compile m)
+target_link_libraries(script_compile PRIVATE m)
 set(SCRIPT_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-script.bin")
 set(SCRIPT_EXTENSIONS_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-script-extensions.bin")
 add_custom_command(OUTPUT "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}"

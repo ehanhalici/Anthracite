@@ -10,7 +10,7 @@ add_executable(text_conformance EXCLUDE_FROM_ALL ${TEXT_TEST_C}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" ${UTF8_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_db_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/grapheme_dats.c")
 target_compile_definitions(text_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(text_conformance m)
+target_link_libraries(text_conformance PRIVATE m)
 add_dependencies(text_conformance unicode_data)
 add_test(NAME text_conformance COMMAND text_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin" "${UCD_SOURCE}/auxiliary/GraphemeBreakTest.txt")
@@ -28,7 +28,7 @@ add_executable(word_conformance EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/wo
   "${CMAKE_CURRENT_BINARY_DIR}/word_predicates_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/word_state_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/word_rules_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/word_segment_dats.c")
 target_compile_definitions(word_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(word_conformance m)
+target_link_libraries(word_conformance PRIVATE m)
 add_dependencies(word_conformance unicode_data unicode_properties)
 add_test(NAME word_conformance COMMAND word_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-word.bin" "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin"
@@ -49,6 +49,6 @@ add_executable(bidi_core_conformance EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DI
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_embedding_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_event_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_explicit_dats.c")
 target_compile_definitions(bidi_core_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(bidi_core_conformance m)
+target_link_libraries(bidi_core_conformance PRIVATE m)
 add_dependencies(bidi_core_conformance unicode_properties)
 add_test(NAME bidi_core_conformance COMMAND bidi_core_conformance "${CMAKE_CURRENT_BINARY_DIR}/unicode18-bidi.bin")

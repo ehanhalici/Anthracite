@@ -54,5 +54,5 @@ target_link_libraries(parallel_search_contracts PRIVATE anthracite_host native_t
   anthracite_platform)
 add_dependencies(parallel_search_contracts search_case_data)
 add_test(NAME parallel_search_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/search/parallel_search_driver.py"
-  "$<TARGET_FILE:parallel_search_contracts>")
+  "$<TARGET_FILE_DIR:parallel_search_contracts>/$<TARGET_FILE_BASE_NAME:parallel_search_contracts>")
 set_tests_properties(parallel_search_contracts PROPERTIES LABELS "search;tsan" TIMEOUT 3600)

@@ -23,7 +23,7 @@ add_executable(gpos_single_conformance EXCLUDE_FROM_ALL ${GPOS_SINGLE_C_SOURCES}
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_sources(gpos_single_conformance PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c")
 target_compile_definitions(gpos_single_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gpos_single_conformance m)
+target_link_libraries(gpos_single_conformance PRIVATE m)
 add_test(NAME gpos_single_conformance COMMAND gpos_single_conformance)
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}")
   add_test(NAME gpos_single_font_conformance COMMAND gpos_single_conformance "${ANTHRACITE_OT_LATIN_TTF}")

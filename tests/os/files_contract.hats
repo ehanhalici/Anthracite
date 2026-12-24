@@ -658,7 +658,7 @@ fun s_names_are_bytes_of_utf8(dir: string): bool =
     name_goes_round(dir, "Günlük İğdır şöyle ıçık.md")
         andalso name_goes_round(dir, "ملاحظات اليوم.md")
         andalso name_goes_round(dir, "كِتَابٌ ۝ ۱۲۳")
-        andalso name_goes_round(dir, "日本語 \240\237\223\235.md")
+        andalso name_goes_round(dir, "日本語 \360\237\223\235.md")
         andalso name_goes_round(dir, "a b  c")
         andalso name_goes_round(dir, "100%s %n.md")
         andalso is_done(saved(dir, "\303\274", "composed"))

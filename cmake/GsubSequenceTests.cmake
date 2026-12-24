@@ -23,7 +23,7 @@ add_executable(gsub_sequence_conformance EXCLUDE_FROM_ALL ${GSUB_SEQUENCE_C_SOUR
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gsub_sequence_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gsub_sequence_conformance m)
+target_link_libraries(gsub_sequence_conformance PRIVATE m)
 add_test(NAME gsub_sequence_conformance COMMAND gsub_sequence_conformance)
 if(EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME gsub_sequence_font_conformance COMMAND gsub_sequence_conformance "${ANTHRACITE_OT_ARABIC_TTF}")

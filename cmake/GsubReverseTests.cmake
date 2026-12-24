@@ -29,7 +29,7 @@ add_executable(gsub_reverse_conformance EXCLUDE_FROM_ALL ${GSUB_REVERSE_C_SOURCE
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gsub_reverse_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gsub_reverse_conformance m)
+target_link_libraries(gsub_reverse_conformance PRIVATE m)
 add_test(NAME gsub_reverse_conformance COMMAND gsub_reverse_conformance)
 add_test(NAME ot_cov_cache_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

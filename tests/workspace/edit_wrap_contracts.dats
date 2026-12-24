@@ -104,9 +104,9 @@ macdef EMBED_TARGET_OFFSET = 4
 
 (* ---- seeded generator (31-bit LCG) ---- *)
 fun rand_next(seed: &int >> _, bound: int): int = let
-    val s = g0int2int_int_lint(seed)
-    val n = (s * 1103515245L + 12345L) mod 2147483648L
-    val v = g0int2int_lint_int(n)
+    val s = g0int2int_int_llint(seed)
+    val n = (s * 1103515245LL + 12345LL) mod 2147483648LL
+    val v = airlock_i32(n)
     val () = seed := v
 in
     if igt(bound, 0) then ((v / 16) % bound) else 0

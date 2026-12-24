@@ -47,7 +47,7 @@ target_sources(glyph_position_conformance PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/f
   "${CMAKE_CURRENT_BINARY_DIR}/font_run_geometry_dats.c" ${NORMALIZATION_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c")
 target_compile_definitions(glyph_position_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(glyph_position_conformance m)
+target_link_libraries(glyph_position_conformance PRIVATE m)
 target_sources(glyph_position_conformance PRIVATE ${GLYPH_NOMINAL_C_SOURCES} ${UTF8_C_SOURCES}
   ${GSUB_SEQUENCE_C_SOURCES} ${SEQUENCE_LOOKUP_C_SOURCES} ${GSUB_SINGLE_C_SOURCES} ${SINGLE_LOOKUP_C_SOURCES}
   ${GLYPH_PASS_C_SOURCES} ${ARABIC_JOIN_C_SOURCES} ${GSUB_LIGATURE_C_SOURCES} ${LIGATION_LOOKUP_C_SOURCES}

@@ -14,7 +14,7 @@ add_executable(native_text_shape_conformance EXCLUDE_FROM_ALL ${NATIVE_PIPELINE_
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/opentype_fixture_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES})
 target_compile_definitions(native_text_shape_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(native_text_shape_conformance native_text_engine)
+target_link_libraries(native_text_shape_conformance PRIVATE native_text_engine)
 add_dependencies(native_text_shape_conformance unicode_data unicode_properties normalization_data script_data)
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}" AND EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME native_text_shape_conformance COMMAND native_text_shape_conformance

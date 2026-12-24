@@ -15,7 +15,7 @@ add_executable(normalization_compile EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c" ${UTF8_C_SOURCES})
 target_compile_definitions(normalization_compile PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(normalization_compile m)
+target_link_libraries(normalization_compile PRIVATE m)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin"
   COMMAND ${ANTHRACITE_TOOL_DIR}normalization_compile "${UCD_SOURCE}/UnicodeData.txt"
     "${UCD_SOURCE}/DerivedNormalizationProps.txt" "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin"

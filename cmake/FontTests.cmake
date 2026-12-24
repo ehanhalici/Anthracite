@@ -33,7 +33,7 @@ add_executable(sfnt_conformance EXCLUDE_FROM_ALL
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(sfnt_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(sfnt_conformance m)
+target_link_libraries(sfnt_conformance PRIVATE m)
 add_test(NAME sfnt_conformance COMMAND sfnt_conformance)
 add_executable(component_conformance EXCLUDE_FROM_ALL
   "${CMAKE_CURRENT_BINARY_DIR}/component_conformance_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c"
@@ -41,7 +41,7 @@ add_executable(component_conformance EXCLUDE_FROM_ALL
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(component_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(component_conformance m)
+target_link_libraries(component_conformance PRIVATE m)
 add_test(NAME component_conformance COMMAND component_conformance)
 set(FONT_RENDER_SOURCES ${GENERATED_C_SOURCES})
 list(REMOVE_ITEM FONT_RENDER_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/main_dats.c")
@@ -49,7 +49,7 @@ add_executable(font_render_conformance EXCLUDE_FROM_ALL ${FONT_RENDER_SOURCES} $
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/font_render_conformance_dats.c")
 add_dependencies(font_render_conformance unicode_data unicode_properties normalization_data script_data)
 target_compile_definitions(font_render_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(font_render_conformance m anthracite_platform)
+target_link_libraries(font_render_conformance PRIVATE m anthracite_platform)
 add_test(NAME source_edit_conformance COMMAND font_render_conformance
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
 
@@ -68,7 +68,7 @@ if(ANTHRACITE_FC_MATCH)
     endif()
     math(EXPR native_graphics_wrapper_timeout "${native_graphics_timeout} + 20")
     add_test(NAME native_graphics_contracts COMMAND "${CMAKE_COMMAND}"
-      "-DEXECUTABLE=$<TARGET_FILE:font_render_conformance>"
+      "-DEXECUTABLE=$<TARGET_FILE_DIR:font_render_conformance>/$<TARGET_FILE_BASE_NAME:font_render_conformance>"
       "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
       "-DLATIN_FONT=${ANTHRACITE_NATIVE_TEST_FONT_PATH}" "-DUNICODE_SOURCE=${UCD_SOURCE}"
       "-DTEST_TIMEOUT_SECONDS=${native_graphics_timeout}"
@@ -95,7 +95,7 @@ target_compile_definitions(cff_subr_contracts PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(cff_subr_contracts PRIVATE anthracite_host native_text_engine m
   anthracite_platform)
 add_test(NAME cff_subr_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:cff_subr_contracts>"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:cff_subr_contracts>/$<TARGET_FILE_BASE_NAME:cff_subr_contracts>"
   "-DFIXTURE=${CMAKE_CURRENT_BINARY_DIR}/cff_subr_fixture.otf"
   "-DGOLDEN=${CMAKE_SOURCE_DIR}/tests/font/raster/cff_subr_contracts.golden"
   -P "${CMAKE_SOURCE_DIR}/tests/font/raster/compare_cff_subr.cmake")

@@ -53,7 +53,7 @@ endif()
 # STATIC-FILE: a build over musl is one file by itself, and holds no path of this tree.
 if(ANTHRACITE_MUSL)
   add_test(NAME static_file COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/static_file.py"
-    --source-dir "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE:anthracite>")
+    --source-dir "${CMAKE_SOURCE_DIR}" "$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>")
 endif()
 add_test(NAME static_file_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_static_file.py")
 add_test(NAME os_calls_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_os_calls.py")
@@ -66,7 +66,7 @@ set_tests_properties(ats_ast_check_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{P
 # Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise. They are those of OpenGL.
 if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
-  "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
+  "$<TARGET_FILE_DIR:document_performance>/$<TARGET_FILE_BASE_NAME:document_performance>" "$<TARGET_FILE_DIR:search_performance>/$<TARGET_FILE_BASE_NAME:search_performance>")
 set_tests_properties(performance_budgets PROPERTIES SKIP_RETURN_CODE 77 LABELS perf TIMEOUT 900)
 endif()
 add_test(NAME font_temporary_ownership_type_error COMMAND "${CMAKE_COMMAND}"
@@ -103,7 +103,7 @@ anthracite_contract_test(work_report_contracts tests/workspace/work_report_contr
 target_link_libraries(work_report_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME work_report_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:work_report_contracts>"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:work_report_contracts>/$<TARGET_FILE_BASE_NAME:work_report_contracts>"
   "-DLINES=${CMAKE_SOURCE_DIR}/tests/contracts/work_report_lines.txt"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_work_report_lines.cmake")
 # The size limits at the size where each starts: a table past 64 columns (no width kept for the
@@ -115,7 +115,7 @@ add_test(NAME size_limit_contracts COMMAND size_limit_contracts)
 set_tests_properties(size_limit_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "event=size_limit_contracts errors=0")
 add_test(NAME size_limit_abort COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:size_limit_contracts>"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:size_limit_contracts>/$<TARGET_FILE_BASE_NAME:size_limit_contracts>"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_size_limit_abort.cmake")
 set_tests_properties(size_limit_abort PROPERTIES LABELS negative)
 # The one-line editor (rename, new file / folder, vault path, search query): Ctrl+A/C/X/V,
@@ -217,7 +217,7 @@ add_test(NAME mem_array_contracts COMMAND mem_array_contracts)
 set_tests_properties(mem_array_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "event=mem_array_contracts errors=0")
 add_test(NAME mem_capacity_abort COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:mem_array_contracts>"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:mem_array_contracts>/$<TARGET_FILE_BASE_NAME:mem_array_contracts>"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_mem_capacity_abort.cmake")
 set_tests_properties(mem_capacity_abort PROPERTIES LABELS negative)
 add_test(NAME mem_array_leak_type_error COMMAND "${CMAKE_COMMAND}"
@@ -294,26 +294,38 @@ anthracite_contract_test(event_repaint_contracts tests/runtime/event_repaint_con
 target_link_libraries(event_repaint_contracts PRIVATE anthracite_platform)
 add_test(NAME event_repaint_contracts COMMAND event_repaint_contracts)
 
+# Tests whose scripts stop or fault the program at the system calls of Linux, make its links and rights, or hold its
+# locks. On Windows files, links and locks are asked by tests/os_win and tools/verify/end_to_end.py; no call is faulted there.
+set(ANTHRACITE_TESTS_LINUX ON)
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  set(ANTHRACITE_TESTS_LINUX OFF)
+endif()
 add_test(NAME graphics_selftest COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:anthracite>" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_graphics.cmake")
 set_tests_properties(graphics_selftest PROPERTIES LABELS graphics RUN_SERIAL TRUE TIMEOUT 90)
-add_test(NAME selftest_no_display COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:anthracite>" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
-  "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_no_display.cmake")
-set_tests_properties(selftest_no_display PROPERTIES LABELS "runtime;negative" TIMEOUT 30)
-add_test(NAME single_instance_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" headless "$<TARGET_FILE:anthracite>"
-  "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(single_instance_contracts PROPERTIES LABELS "runtime;negative" TIMEOUT 600)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME selftest_no_display COMMAND "${CMAKE_COMMAND}"
+    "-DEXECUTABLE=$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_no_display.cmake")
+  set_tests_properties(selftest_no_display PROPERTIES LABELS "runtime;negative" TIMEOUT 30)
+endif()
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME single_instance_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" headless "$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>"
+    "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(single_instance_contracts PROPERTIES LABELS "runtime;negative" TIMEOUT 600)
+endif()
 # Two windows at once: alone on the display, skipped without one.
-add_test(NAME single_instance_live_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" live "$<TARGET_FILE:anthracite>"
-  "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(single_instance_live_contracts PROPERTIES LABELS "runtime;negative" RUN_SERIAL TRUE
-  SKIP_RETURN_CODE 77 TIMEOUT 300)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME single_instance_live_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/runtime/verify_single_instance.py" live "$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>"
+    "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(single_instance_live_contracts PROPERTIES LABELS "runtime;negative" RUN_SERIAL TRUE
+    SKIP_RETURN_CODE 77 TIMEOUT 300)
+endif()
 add_test(NAME graphics_selftest_failure COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:anthracite>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:anthracite>/$<TARGET_FILE_BASE_NAME:anthracite>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_selftest_failure.cmake")
 set_tests_properties(graphics_selftest_failure PROPERTIES LABELS "graphics;negative" RUN_SERIAL TRUE TIMEOUT 90)
 add_test(NAME source_integrity COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
@@ -349,7 +361,7 @@ foreach(case paragraf_liste girintili_devam ic_ice_liste durum_koruma baslik_hiy
     kod_blok_icinde_diyez callout_alinti liste_ici_bos_satir tab_girinti
     alt_tik_derin_katlama ofset_kaymasi yaprak_madde)
   add_test(NAME fold_${case} COMMAND "${CMAKE_COMMAND}"
-    "-DEXECUTABLE=$<TARGET_FILE:fold_contracts>"
+    "-DEXECUTABLE=$<TARGET_FILE_DIR:fold_contracts>/$<TARGET_FILE_BASE_NAME:fold_contracts>"
     "-DFIXTURE=${CMAKE_SOURCE_DIR}/tests/folds/${case}.md"
     "-DGOLDEN=${CMAKE_SOURCE_DIR}/tests/folds/${case}.golden"
     -P "${CMAKE_SOURCE_DIR}/tests/folds/compare_golden.cmake")
@@ -360,7 +372,7 @@ anthracite_contract_test(ingress_contracts tests/ingress/ingress_contracts.dats)
 target_link_libraries(ingress_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME ingress_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:ingress_contracts>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:ingress_contracts>/$<TARGET_FILE_BASE_NAME:ingress_contracts>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/ingress/run_ingress_contracts.cmake")
 if(ANTHRACITE_WINDOW STREQUAL "x11")
   anthracite_contract_test(x11_decode_contracts tests/win/x11_decode_contracts.dats)
@@ -375,15 +387,17 @@ if(ANTHRACITE_WINDOW STREQUAL "x11")
   target_link_libraries(x11_window_contracts PRIVATE anthracite_host native_text_engine
     anthracite_platform)
   add_test(NAME x11_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win/verify_x11_window.py"
-    "$<TARGET_FILE:x11_window_contracts>")
+    "$<TARGET_FILE_DIR:x11_window_contracts>/$<TARGET_FILE_BASE_NAME:x11_window_contracts>")
   set_tests_properties(x11_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
 anthracite_contract_test(remove_tree_contracts tests/ingress/remove_tree_contracts.dats)
 target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME remove_tree_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE:remove_tree_contracts>")
-set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME remove_tree_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_remove_tree.py" "$<TARGET_FILE_DIR:remove_tree_contracts>/$<TARGET_FILE_BASE_NAME:remove_tree_contracts>")
+  set_tests_properties(remove_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
 
 # A file carried in the program (cmake/EmbeddedFonts.cmake) reads as the one it was made from.
 anthracite_contract_test(embedded_file_contracts tests/ingress/embedded_file_contracts.dats)
@@ -400,47 +414,57 @@ set_tests_properties(embedded_file_contracts PROPERTIES PASS_REGULAR_EXPRESSION
 anthracite_contract_test(note_replace_contracts tests/ingress/note_replace_contracts.dats)
 target_link_libraries(note_replace_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME note_replace_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_replace.py" "$<TARGET_FILE:note_replace_contracts>")
-set_tests_properties(note_replace_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME note_replace_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_note_replace.py" "$<TARGET_FILE_DIR:note_replace_contracts>/$<TARGET_FILE_BASE_NAME:note_replace_contracts>")
+  set_tests_properties(note_replace_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
 
 anthracite_contract_test(copy_tree_contracts tests/ingress/copy_tree_contracts.dats)
 target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME copy_tree_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE:copy_tree_contracts>")
-set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME copy_tree_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE_DIR:copy_tree_contracts>/$<TARGET_FILE_BASE_NAME:copy_tree_contracts>")
+  set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()
 
 # The file calls of the system's backend on real files, and with the kernel's answers made to fail.
 anthracite_contract_test(file_calls_contracts tests/ingress/file_calls_contracts.dats)
 target_link_libraries(file_calls_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME file_calls_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_file_calls.py" "$<TARGET_FILE:file_calls_contracts>")
-set_tests_properties(file_calls_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME file_calls_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_file_calls.py" "$<TARGET_FILE_DIR:file_calls_contracts>/$<TARGET_FILE_BASE_NAME:file_calls_contracts>")
+  set_tests_properties(file_calls_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()
 # A directory whose listing fails part way: the script traces the runners and makes the kernel's
 # answer to getdents64 an EIO.
 anthracite_contract_test(dir_fault_contracts tests/ingress/dir_fault_contracts.dats)
 target_link_libraries(dir_fault_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME dir_fault_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_dir_fault.py" "$<TARGET_FILE:dir_fault_contracts>"
-  "$<TARGET_FILE:copy_tree_contracts>" "$<TARGET_FILE:remove_tree_contracts>")
-set_tests_properties(dir_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME dir_fault_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_dir_fault.py" "$<TARGET_FILE_DIR:dir_fault_contracts>/$<TARGET_FILE_BASE_NAME:dir_fault_contracts>"
+    "$<TARGET_FILE_DIR:copy_tree_contracts>/$<TARGET_FILE_BASE_NAME:copy_tree_contracts>" "$<TARGET_FILE_DIR:remove_tree_contracts>/$<TARGET_FILE_BASE_NAME:remove_tree_contracts>")
+  set_tests_properties(dir_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()
 
 # The file tree over such a directory, and over more entries than it has rows.
 anthracite_contract_test(tree_fault_contracts tests/ingress/tree_fault_contracts.dats)
 target_link_libraries(tree_fault_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
-add_test(NAME tree_fault_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_tree_fault.py" "$<TARGET_FILE:tree_fault_contracts>")
-set_tests_properties(tree_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+if(ANTHRACITE_TESTS_LINUX)
+  add_test(NAME tree_fault_contracts COMMAND python3
+    "${CMAKE_SOURCE_DIR}/tests/ingress/verify_tree_fault.py" "$<TARGET_FILE_DIR:tree_fault_contracts>/$<TARGET_FILE_BASE_NAME:tree_fault_contracts>")
+  set_tests_properties(tree_fault_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+endif()
 
 anthracite_contract_test(config_dir_contracts tests/ingress/config_dir_contracts.dats)
 target_link_libraries(config_dir_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME config_dir_contracts COMMAND python3
-  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_config_dir.py" "$<TARGET_FILE:config_dir_contracts>")
+  "${CMAKE_SOURCE_DIR}/tests/ingress/verify_config_dir.py" "$<TARGET_FILE_DIR:config_dir_contracts>/$<TARGET_FILE_BASE_NAME:config_dir_contracts>")
 set_tests_properties(config_dir_contracts PROPERTIES TIMEOUT 60)
 
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
@@ -448,7 +472,7 @@ target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_en
   anthracite_platform)
 foreach(mode image config document keymap history merge)
   add_test(NAME workspace_${mode}_contracts COMMAND "${CMAKE_COMMAND}"
-    "-DEXECUTABLE=$<TARGET_FILE:workspace_contracts>" "-DMODE=${mode}"
+    "-DEXECUTABLE=$<TARGET_FILE_DIR:workspace_contracts>/$<TARGET_FILE_BASE_NAME:workspace_contracts>" "-DMODE=${mode}"
     "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_isolated.cmake")
 endforeach()
 set_tests_properties(workspace_document_contracts PROPERTIES LABELS document)
@@ -463,14 +487,14 @@ anthracite_contract_test(parse_node_limit_contracts tests/workspace/parse_node_l
 target_link_libraries(parse_node_limit_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME parse_node_limit_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:parse_node_limit_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_node_limit.cmake")
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:parse_node_limit_contracts>/$<TARGET_FILE_BASE_NAME:parse_node_limit_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_node_limit.cmake")
 set_tests_properties(parse_node_limit_contracts PROPERTIES LABELS document TIMEOUT 150)
 
 anthracite_contract_test(doc_work_contracts tests/workspace/doc_work_contracts.dats)
 target_link_libraries(doc_work_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME doc_work_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:doc_work_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_doc_work.cmake")
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:doc_work_contracts>/$<TARGET_FILE_BASE_NAME:doc_work_contracts>" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_doc_work.cmake")
 set_tests_properties(doc_work_contracts PROPERTIES LABELS document TIMEOUT 60)
 
 anthracite_contract_test(image_oracle_contracts tests/image/test_jpg_oracle.dats)
@@ -498,14 +522,17 @@ foreach(fixture IN LISTS jpeg_rejections)
 endforeach()
 
 # Allocator: correctness under cross-thread frees, and contention-free scaling
-# measured with per-thread hardware counters (perf label, skipped when busy).
-add_executable(arena_contracts EXCLUDE_FROM_ALL tests/runtime/arena_contracts.c)
-target_include_directories(arena_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
-set_target_properties(arena_contracts PROPERTIES C_STANDARD 11)
-add_test(NAME arena_contracts COMMAND arena_contracts)
-set_tests_properties(arena_contracts PROPERTIES LABELS "runtime;tsan" TIMEOUT 600)
-add_test(NAME arena_scaling_contracts COMMAND arena_contracts --scaling)
-set_tests_properties(arena_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+# measured with per-thread hardware counters (perf label, skipped when busy). Written in C for POSIX threads and the
+# counters of Linux, as the stress below is: Windows has neither.
+if(NOT ANTHRACITE_WINDOW STREQUAL "win32")
+  add_executable(arena_contracts EXCLUDE_FROM_ALL tests/runtime/arena_contracts.c)
+  target_include_directories(arena_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  set_target_properties(arena_contracts PROPERTIES C_STANDARD 11)
+  add_test(NAME arena_contracts COMMAND arena_contracts)
+  set_tests_properties(arena_contracts PROPERTIES LABELS "runtime;tsan" TIMEOUT 600)
+  add_test(NAME arena_scaling_contracts COMMAND arena_contracts --scaling)
+  set_tests_properties(arena_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+endif()
 # The arena's configuration: ANTHRACITE_ARENA* read through Ingress before the first
 # allocation (the readers allocate nothing), a late configuration refused visibly, and
 # enabled = false on libc. One process per mode and environment.
@@ -513,19 +540,21 @@ anthracite_contract_test(arena_config_contracts tests/runtime/arena_config_contr
 target_link_libraries(arena_config_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME arena_config_contracts COMMAND "${CMAKE_COMMAND}"
-  "-DEXECUTABLE=$<TARGET_FILE:arena_config_contracts>"
-  -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
+  "-DEXECUTABLE=$<TARGET_FILE_DIR:arena_config_contracts>/$<TARGET_FILE_BASE_NAME:arena_config_contracts>"
+  "-DPREFAULTS=$<NOT:$<STREQUAL:${ANTHRACITE_WINDOW},win32>>" -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
 set_tests_properties(arena_config_contracts PROPERTIES LABELS runtime TIMEOUT 300)
 # Concurrency stress (tsan label): pool start race, full result ring, sleep and wake, arena
 # start race, thread churn and heap handover, statistics rows beyond the table. One process per
 # mode (the pool is a singleton); exit 77 skips when no worker can start.
-add_executable(kernel_stress_contracts EXCLUDE_FROM_ALL tests/runtime/kernel_stress_contracts.c)
-target_include_directories(kernel_stress_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
-set_target_properties(kernel_stress_contracts PROPERTIES C_STANDARD 11)
-foreach(mode pool ring wake wake_jitter arena handover stats)
-  add_test(NAME kernel_stress_${mode} COMMAND kernel_stress_contracts ${mode})
-  set_tests_properties(kernel_stress_${mode} PROPERTIES LABELS "runtime;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
-endforeach()
+if(NOT ANTHRACITE_WINDOW STREQUAL "win32")
+  add_executable(kernel_stress_contracts EXCLUDE_FROM_ALL tests/runtime/kernel_stress_contracts.c)
+  target_include_directories(kernel_stress_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  set_target_properties(kernel_stress_contracts PROPERTIES C_STANDARD 11)
+  foreach(mode pool ring wake wake_jitter arena handover stats)
+    add_test(NAME kernel_stress_${mode} COMMAND kernel_stress_contracts ${mode})
+    set_tests_properties(kernel_stress_${mode} PROPERTIES LABELS "runtime;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
+  endforeach()
+endif()
 # The cells a kernel lock protects are out of reach without it: each case is a type error.
 function(anthracite_lock_type_error name expect)
   add_test(NAME lock_${name}_type_error COMMAND "${CMAKE_COMMAND}"
@@ -569,10 +598,10 @@ anthracite_contract_test(parallel_wrap_contracts tests/workspace/parallel_wrap_c
 target_link_libraries(parallel_wrap_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME parallel_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/parallel_wrap_driver.py"
-  "$<TARGET_FILE:parallel_wrap_contracts>")
+  "$<TARGET_FILE_DIR:parallel_wrap_contracts>/$<TARGET_FILE_BASE_NAME:parallel_wrap_contracts>")
 set_tests_properties(parallel_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 2400)
 add_test(NAME pool_scaling_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/pool_scaling_driver.py"
-  "$<TARGET_FILE:parallel_wrap_contracts>")
+  "$<TARGET_FILE_DIR:parallel_wrap_contracts>/$<TARGET_FILE_BASE_NAME:parallel_wrap_contracts>")
 set_tests_properties(pool_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
 anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
 target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
@@ -584,7 +613,7 @@ anthracite_contract_test(edit_wrap_contracts tests/workspace/edit_wrap_contracts
 target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
-  "$<TARGET_FILE:edit_wrap_contracts>")
+  "$<TARGET_FILE_DIR:edit_wrap_contracts>/$<TARGET_FILE_BASE_NAME:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
 # BUG-050: worker results that land only on lines already shaped keep the visual node index (no
 # display: rows built and spliced as layout_golden builds them, on the vendored faces).
@@ -625,7 +654,7 @@ anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_con
 target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
 add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
-  "$<TARGET_FILE:caret_follow_contracts>")
+  "$<TARGET_FILE_DIR:caret_follow_contracts>/$<TARGET_FILE_BASE_NAME:caret_follow_contracts>")
 set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)
 # The operating system's backend, each face through its own small runner (no display).
 if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
@@ -633,36 +662,36 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
     "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
   add_test(NAME linux_files_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_linux_files.py"
-    "$<TARGET_FILE:linux_files_contracts>")
+    "$<TARGET_FILE_DIR:linux_files_contracts>/$<TARGET_FILE_BASE_NAME:linux_files_contracts>")
   set_tests_properties(linux_files_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   anthracite_contract_test(log_contracts tests/os/log_contracts.dats)
   add_test(NAME log_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_log.py"
-    "$<TARGET_FILE:log_contracts>")
+    "$<TARGET_FILE_DIR:log_contracts>/$<TARGET_FILE_BASE_NAME:log_contracts>")
   set_tests_properties(log_contracts PROPERTIES TIMEOUT 120)
   anthracite_contract_test(process_contracts tests/os/process_contracts.dats)
   add_test(NAME process_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_process.py"
-    "$<TARGET_FILE:process_contracts>")
+    "$<TARGET_FILE_DIR:process_contracts>/$<TARGET_FILE_BASE_NAME:process_contracts>")
   set_tests_properties(process_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   anthracite_contract_test(desktop_contracts tests/os/desktop_contracts.dats
     "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/desktop_posix_dats.c")
   add_test(NAME desktop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_desktop.py"
-    "$<TARGET_FILE:desktop_contracts>")
+    "$<TARGET_FILE_DIR:desktop_contracts>/$<TARGET_FILE_BASE_NAME:desktop_contracts>")
   set_tests_properties(desktop_contracts PROPERTIES TIMEOUT 120)
   anthracite_contract_test(stop_contracts tests/os/stop_contracts.dats
     "${CMAKE_CURRENT_BINARY_DIR}/wait_posix_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c")
   add_test(NAME stop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_stop.py"
-    "$<TARGET_FILE:stop_contracts>")
+    "$<TARGET_FILE_DIR:stop_contracts>/$<TARGET_FILE_BASE_NAME:stop_contracts>")
   set_tests_properties(stop_contracts PROPERTIES TIMEOUT 120)
   # What ends a wait: news, the time, the ask to end, also one that comes just before the sleep.
   anthracite_contract_test(wait_contracts tests/os/wait_contracts.dats
     "${CMAKE_CURRENT_BINARY_DIR}/wait_posix_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c")
   add_test(NAME wait_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_wait.py"
-    "$<TARGET_FILE:wait_contracts>")
+    "$<TARGET_FILE_DIR:wait_contracts>/$<TARGET_FILE_BASE_NAME:wait_contracts>")
   set_tests_properties(wait_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   # What the runtime kernel asks of the system: the calls as they are made, and each of them refused.
   anthracite_contract_test(kernel_system_contracts tests/os/kernel_system_contracts.dats)
   add_test(NAME kernel_system_contracts COMMAND python3
-    "${CMAKE_SOURCE_DIR}/tests/os/verify_kernel_system.py" "$<TARGET_FILE:kernel_system_contracts>")
+    "${CMAKE_SOURCE_DIR}/tests/os/verify_kernel_system.py" "$<TARGET_FILE_DIR:kernel_system_contracts>/$<TARGET_FILE_BASE_NAME:kernel_system_contracts>")
   set_tests_properties(kernel_system_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
 # The drawing backend's shader programs: what the driver refuses is logged and not drawn with.
@@ -670,7 +699,7 @@ if("gfx_gl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(gl_program_contracts tests/gfx/gl_program_contracts.dats)
   target_link_libraries(gl_program_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME gl_program_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_gl_program.py"
-    "$<TARGET_FILE:gl_program_contracts>")
+    "$<TARGET_FILE_DIR:gl_program_contracts>/$<TARGET_FILE_BASE_NAME:gl_program_contracts>")
   set_tests_properties(gl_program_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
 # The processor's drawing (src/gfx_cpu). The program is built with one drawing backend; where that is
@@ -733,7 +762,7 @@ if("surf_gl_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(gl_scenes tests/gfx/gl_scenes.dats)
   target_link_libraries(gl_scenes PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME cpu_drawing_matches_gl COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/gfx/verify_cpu_drawing.py"
-    "$<TARGET_FILE:gl_scenes>" "$<TARGET_FILE:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
+    "$<TARGET_FILE_DIR:gl_scenes>/$<TARGET_FILE_BASE_NAME:gl_scenes>" "$<TARGET_FILE_DIR:cpu_scenes>/$<TARGET_FILE_BASE_NAME:cpu_scenes>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
   set_tests_properties(cpu_drawing_matches_gl PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 200)
 endif()
 # The processor's frames in an X11 window (src/surf_cpu_x11): which visuals show them, that only rows of the
@@ -748,54 +777,58 @@ if("surf_cpu_x11" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(cpu_window_contracts tests/surf_cpu_x11/cpu_window_contracts.dats)
   target_link_libraries(cpu_window_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME cpu_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_x11/verify_cpu_window.py"
-    "$<TARGET_FILE:cpu_window_contracts>")
+    "$<TARGET_FILE_DIR:cpu_window_contracts>/$<TARGET_FILE_BASE_NAME:cpu_window_contracts>")
   set_tests_properties(cpu_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
+
+# The program without its main, as a library: a test gets from it only what it names and does not have itself.
+add_library(host_program STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:anthracite_host>
+  $<TARGET_OBJECTS:native_text_engine>)
+set_target_properties(host_program PROPERTIES LINKER_LANGUAGE C)
 
 # The Wayland window in a program with another backend: its units are compiled for these tests, over a surface of
 # their own (tests/win_wl/surface stands before src, so that surf_*_wl/surf_state.sats is the one there). The rest
 # of the program comes from a library: an object of it is linked only for a name that nothing here has, and the
 # plat_ names are here. Units that no program has lie where every unit's C is, as those of the processor's drawing.
-set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}")
-if("win_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
-  set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}/win_wl")
+if(NOT ANTHRACITE_WINDOW STREQUAL "win32")
+  set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+  if("win_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+    set(WAYLAND_UNITS_DIR "${CMAKE_CURRENT_BINARY_DIR}/win_wl")
+  endif()
+  set(WAYLAND_C_SOURCES "")
+  file(GLOB WAYLAND_UNITS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/win_wl/*.dats")
+  foreach(unit IN LISTS WAYLAND_UNITS ITEMS "${CMAKE_SOURCE_DIR}/tests/win_wl/wl_test_surface.dats")
+    get_filename_component(base "${unit}" NAME_WE)
+    anthracite_ats_compile("${WAYLAND_UNITS_DIR}/${base}_dats.c" "${unit}"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+      "${CMAKE_SOURCE_DIR}/tests/win_wl/surface"
+      DEFINES ANTHRACITE_WIN_WL ${ANTHRACITE_ATS_DEFINES} OPTIONS --debug --debug2)
+    list(APPEND WAYLAND_C_SOURCES "${WAYLAND_UNITS_DIR}/${base}_dats.c")
+  endforeach()
+  add_library(wayland_window OBJECT EXCLUDE_FROM_ALL ${WAYLAND_C_SOURCES})
+  target_include_directories(wayland_window PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  target_compile_definitions(wayland_window PRIVATE ATS_MEMALLOC_LIBC)
+  add_dependencies(wayland_window ats_generated)
+  foreach(name wl_client_contracts wl_window_contracts)
+    anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/win_wl/${name}.dats"
+      TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
+      "${CMAKE_SOURCE_DIR}/tests/win_wl/surface" DEFINES ANTHRACITE_WIN_WL)
+    add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c")
+    target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+    target_link_libraries(${name} PRIVATE wayland_window host_program anthracite_platform m)
+    target_link_options(${name} PRIVATE -fuse-ld=lld)
+  endforeach()
+  add_test(NAME wayland_protocol COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/check_protocol.py")
+  add_test(NAME wl_client_contracts COMMAND wl_client_contracts)
+  add_test(NAME wayland_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_wayland_window.py"
+    "$<TARGET_FILE_DIR:wl_window_contracts>/$<TARGET_FILE_BASE_NAME:wl_window_contracts>")
+  set_tests_properties(wayland_protocol wl_client_contracts PROPERTIES TIMEOUT 60)
+  set_tests_properties(wayland_window PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+  find_program(ANTHRACITE_WESTON weston DOC "A Wayland compositor for the test of the window in a real one")
+  add_test(NAME wayland_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_weston.py"
+    "$<TARGET_FILE_DIR:wl_window_contracts>/$<TARGET_FILE_BASE_NAME:wl_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
+  set_tests_properties(wayland_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
-set(WAYLAND_C_SOURCES "")
-file(GLOB WAYLAND_UNITS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/win_wl/*.dats")
-foreach(unit IN LISTS WAYLAND_UNITS ITEMS "${CMAKE_SOURCE_DIR}/tests/win_wl/wl_test_surface.dats")
-  get_filename_component(base "${unit}" NAME_WE)
-  anthracite_ats_compile("${WAYLAND_UNITS_DIR}/${base}_dats.c" "${unit}"
-    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
-    "${CMAKE_SOURCE_DIR}/tests/win_wl/surface"
-    DEFINES ANTHRACITE_WIN_WL ${ANTHRACITE_ATS_DEFINES} OPTIONS --debug --debug2)
-  list(APPEND WAYLAND_C_SOURCES "${WAYLAND_UNITS_DIR}/${base}_dats.c")
-endforeach()
-add_library(wayland_window OBJECT EXCLUDE_FROM_ALL ${WAYLAND_C_SOURCES})
-target_include_directories(wayland_window PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_compile_definitions(wayland_window PRIVATE ATS_MEMALLOC_LIBC)
-add_dependencies(wayland_window ats_generated)
-add_library(host_program STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:anthracite_host>
-  $<TARGET_OBJECTS:native_text_engine>)
-set_target_properties(host_program PROPERTIES LINKER_LANGUAGE C)
-foreach(name wl_client_contracts wl_window_contracts)
-  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c" "${CMAKE_SOURCE_DIR}/tests/win_wl/${name}.dats"
-    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share"
-    "${CMAKE_SOURCE_DIR}/tests/win_wl/surface" DEFINES ANTHRACITE_WIN_WL)
-  add_executable(${name} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/win_wl/${name}_dats.c")
-  target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
-  target_link_libraries(${name} PRIVATE wayland_window host_program anthracite_platform m)
-  target_link_options(${name} PRIVATE -fuse-ld=lld)
-endforeach()
-add_test(NAME wayland_protocol COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/check_protocol.py")
-add_test(NAME wl_client_contracts COMMAND wl_client_contracts)
-add_test(NAME wayland_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_wayland_window.py"
-  "$<TARGET_FILE:wl_window_contracts>")
-set_tests_properties(wayland_protocol wl_client_contracts PROPERTIES TIMEOUT 60)
-set_tests_properties(wayland_window PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
-find_program(ANTHRACITE_WESTON weston DOC "A Wayland compositor for the test of the window in a real one")
-add_test(NAME wayland_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win_wl/verify_weston.py"
-  "$<TARGET_FILE:wl_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
-set_tests_properties(wayland_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 
 # The contracts of the operating system's faces (tests/os/*_contract.hats), each built twice: over the
 # backend of the system the program is built for, and over a system in memory (tests/os_memory).
@@ -846,7 +879,7 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
     target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
     target_link_libraries(${name} PRIVATE anthracite_host native_text_engine anthracite_platform m)
     add_test(NAME ${name} COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_system_contracts.py"
-      "$<TARGET_FILE:${name}>")
+      "$<TARGET_FILE_DIR:${name}>/$<TARGET_FILE_BASE_NAME:${name}>")
     set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
   endforeach()
 endif()
@@ -860,7 +893,7 @@ if("surf_cpu_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   anthracite_contract_test(cpu_buffers_contracts tests/surf_cpu_wl/cpu_buffers_contracts.dats)
   target_link_libraries(cpu_buffers_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME cpu_buffers_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_wl/verify_cpu_buffers.py"
-    "$<TARGET_FILE:cpu_buffers_contracts>")
+    "$<TARGET_FILE_DIR:cpu_buffers_contracts>/$<TARGET_FILE_BASE_NAME:cpu_buffers_contracts>")
   set_tests_properties(cpu_buffers_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
 
@@ -878,10 +911,10 @@ if("surf_gl_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
     "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
   target_link_libraries(card_window_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
   add_test(NAME card_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_gl_wl/verify_card_window.py"
-    "$<TARGET_FILE:card_window_contracts>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
+    "$<TARGET_FILE_DIR:card_window_contracts>/$<TARGET_FILE_BASE_NAME:card_window_contracts>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
   set_tests_properties(card_window PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600)
   add_test(NAME card_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_gl_wl/verify_card_weston.py"
-    "$<TARGET_FILE:card_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
+    "$<TARGET_FILE_DIR:card_window_contracts>/$<TARGET_FILE_BASE_NAME:card_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
   set_tests_properties(card_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180)
 endif()
 

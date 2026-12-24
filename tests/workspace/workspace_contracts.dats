@@ -765,6 +765,28 @@ in
 end
 
 (* The oldest note, saved twice, is the newest by change and still the oldest by creation. *)
+(* Whether a creation time that is set is the one that is read from then on. Wine takes one and keeps its own, so the
+   order by creation cannot outlive a save there; Windows and the systems with a record of their own keep it. *)
+#if defined(ANTHRACITE_OS_WIN)
+#then
+fun creation_time_stays(root: string): bool = let
+    val path = make_child_path(root, "born.md")
+    val name = buffer_c_string(path)
+    val _ = fs_atomic_write(name, c_str_ptr("x"), 1)
+    val () = effect_free(keep_birth_time(name, 1000000000LL, 0))
+    var seconds: llint = 0LL
+    var nanoseconds: SubSecond = 0
+    val known = birth_time(name, seconds, nanoseconds)
+    val () = buf_free(path)
+in
+    known andalso seconds = 1000000000LL
+end
+
+#else
+fun creation_time_stays(root: string): bool = true
+
+#endif
+
 fun tree_creation_survives_saves(pf: !Ingress | v: !Buf, vs: string): bool = let
     val first = save_note(pf | vs, "zeytin.md")
     val second = save_note(pf | vs, "zeytin.md")
@@ -793,7 +815,20 @@ fun tree_order_contracts(pf: !Ingress | root: string): Nat = let
     val by_change = tree_order_by_time(pf | v, SortModifiedNew, SortModifiedOld)
     val by_birth = tree_order_by_time(pf | v, SortCreatedNew, SortCreatedOld)
     val kept = tree_create_keeps(pf | v)
-    val survives = tree_creation_survives_saves(pf | v, vs)
+    val asked = creation_time_stays(root)
+    val survives = (
+        if asked then
+            tree_creation_survives_saves(pf | v, vs)
+        else
+            true
+    ): bool
+    val () =
+        if asked then
+            ()
+        else
+            println!(
+                "event=tree_order_contracts case=saved status=not_asked reason=no_settable_creation_time"
+            )
     val () = println!(
         "event=tree_order_contracts name=",
         by_name,

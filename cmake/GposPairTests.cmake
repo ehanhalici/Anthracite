@@ -23,7 +23,7 @@ add_executable(gpos_pair_conformance EXCLUDE_FROM_ALL ${GPOS_PAIR_C_SOURCES} ${G
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_sources(gpos_pair_conformance PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/unicode_sort_dats.c")
 target_compile_definitions(gpos_pair_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gpos_pair_conformance m)
+target_link_libraries(gpos_pair_conformance PRIVATE m)
 add_test(NAME gpos_pair_conformance COMMAND gpos_pair_conformance)
 set(ANTHRACITE_OT_KERN_TTF "" CACHE FILEPATH "DejaVu Sans static PairPos test font")
 if(EXISTS "${ANTHRACITE_OT_KERN_TTF}")

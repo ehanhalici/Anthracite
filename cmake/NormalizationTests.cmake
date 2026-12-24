@@ -14,7 +14,7 @@ add_executable(normalization_conformance EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOUR
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_stable_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_conformance_dats.c")
 target_compile_definitions(normalization_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(normalization_conformance m)
+target_link_libraries(normalization_conformance PRIVATE m)
 
 add_executable(normalization_contracts EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
@@ -23,7 +23,7 @@ add_executable(normalization_contracts EXCLUDE_FROM_ALL ${NORMALIZATION_C_SOURCE
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_contracts_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/normalization_provenance_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/normalization_source_contracts_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/normalization_blob_contracts_dats.c")
 target_compile_definitions(normalization_contracts PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(normalization_contracts m)
+target_link_libraries(normalization_contracts PRIVATE m)
 add_dependencies(normalization_contracts normalization_data)
 add_test(NAME normalization_contracts COMMAND normalization_contracts "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin")
 add_dependencies(normalization_conformance normalization_data)

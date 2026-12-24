@@ -24,7 +24,7 @@ add_executable(script_items_conformance EXCLUDE_FROM_ALL ${SCRIPT_ITEMS_TEST_C_S
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_lookup_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_class_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_predicates_dats.c")
 target_compile_definitions(script_items_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(script_items_conformance m)
+target_link_libraries(script_items_conformance PRIVATE m)
 add_dependencies(script_items_conformance script_data unicode_data unicode_properties)
 add_test(NAME script_items_conformance COMMAND script_items_conformance "${SCRIPT_OUTPUT}" "${SCRIPT_EXTENSIONS_OUTPUT}"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin" "${CMAKE_CURRENT_BINARY_DIR}/unicode18-bidi.bin"

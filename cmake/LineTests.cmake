@@ -21,7 +21,7 @@ add_executable(line_conformance EXCLUDE_FROM_ALL ${LINE_ENGINE_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/line_conformance_cases_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/line_conformance_dats.c")
 target_compile_definitions(line_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(line_conformance m)
+target_link_libraries(line_conformance PRIVATE m)
 add_dependencies(line_conformance unicode_data unicode_properties)
 add_test(NAME line_conformance COMMAND line_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-line.bin" "${CMAKE_CURRENT_BINARY_DIR}/unicode18-east-asian.bin"
@@ -36,7 +36,7 @@ add_executable(line_contracts EXCLUDE_FROM_ALL ${LINE_ENGINE_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/line_contract_units_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/line_contract_stress_dats.c")
 target_compile_definitions(line_contracts PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(line_contracts m)
+target_link_libraries(line_contracts PRIVATE m)
 add_dependencies(line_contracts unicode_data unicode_properties)
 add_test(NAME line_contracts COMMAND line_contracts
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-line.bin" "${CMAKE_CURRENT_BINARY_DIR}/unicode18-east-asian.bin"

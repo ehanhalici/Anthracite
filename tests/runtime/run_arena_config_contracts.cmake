@@ -1,6 +1,7 @@
 # Runs arena_config_contracts once per mode and environment (the arena opens once per
 # process) and checks what each environment did to the arena. Every run starts with the
-# three variables unset, so the caller's environment never leaks in.
+# three variables unset, so the caller's environment never leaks in. PREFAULTS: 1 where the system can be asked for the
+# pages ahead of their use (os/memory.sats memory_make_resident), 0 on Windows.
 set(arena_variables ANTHRACITE_ARENA ANTHRACITE_ARENA_MAX ANTHRACITE_ARENA_NO_PREFAULT)
 
 # run(<name> <mode> [VAR=value ...]): output in run_output, failure when the run itself fails.
@@ -45,7 +46,7 @@ expect_once(late "event=arena_config status=rejected reason=already_started fall
 
 # Nothing set: on, automatic reservation, prefault; no rejection.
 run(unset env)
-expect(unset "opened=1 config_enabled=1 config_cap=0 config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=1")
+expect(unset "opened=1 config_enabled=1 config_cap=0 config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=${PREFAULTS}")
 expect_not(unset "status=rejected")
 
 # ANTHRACITE_ARENA=0: libc, no reservation; 1: the arena.
@@ -86,10 +87,10 @@ expect_once(max_empty "event=ingress kind=env.ANTHRACITE_ARENA_MAX status=reject
 # ANTHRACITE_ARENA_NO_PREFAULT is a switch: 0 keeps the prefault (before: any value turned it
 # off), 1 turns it off, anything else is rejected and keeps it.
 run(no_prefault_0 env ANTHRACITE_ARENA_NO_PREFAULT=0)
-expect(no_prefault_0 "config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=1")
+expect(no_prefault_0 "config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=${PREFAULTS}")
 expect_not(no_prefault_0 "status=rejected")
 run(no_prefault_1 env ANTHRACITE_ARENA_NO_PREFAULT=1)
 expect(no_prefault_1 "config_prefault=0 enabled=1 reserved=[1-9][0-9]* prefaulted=0")
 run(no_prefault_bad env ANTHRACITE_ARENA_NO_PREFAULT=yes)
-expect(no_prefault_bad "config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=1")
+expect(no_prefault_bad "config_prefault=1 enabled=1 reserved=[1-9][0-9]* prefaulted=${PREFAULTS}")
 expect_once(no_prefault_bad "event=ingress kind=env.ANTHRACITE_ARENA_NO_PREFAULT status=rejected reason=malformed fallback=arena_prefault_on")

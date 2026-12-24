@@ -23,7 +23,7 @@ add_executable(gsub_ligature_conformance EXCLUDE_FROM_ALL ${GSUB_LIGATURE_C_SOUR
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gsub_ligature_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gsub_ligature_conformance m)
+target_link_libraries(gsub_ligature_conformance PRIVATE m)
 add_test(NAME gsub_ligature_conformance COMMAND gsub_ligature_conformance)
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}" AND EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME gsub_ligature_font_conformance COMMAND gsub_ligature_conformance

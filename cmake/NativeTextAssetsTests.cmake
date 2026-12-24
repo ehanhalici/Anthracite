@@ -23,7 +23,7 @@ add_executable(native_text_assets_conformance EXCLUDE_FROM_ALL ${NATIVE_TEXT_ASS
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c")
 target_compile_definitions(native_text_assets_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(native_text_assets_conformance m)
+target_link_libraries(native_text_assets_conformance PRIVATE m)
 add_dependencies(native_text_assets_conformance unicode_data unicode_properties normalization_data script_data)
 add_test(NAME native_text_assets_conformance COMMAND native_text_assets_conformance
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")

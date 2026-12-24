@@ -22,7 +22,7 @@ add_executable(arabic_marks_conformance EXCLUDE_FROM_ALL ${ARABIC_MARKS_C_SOURCE
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_fields_dats.c")
 target_compile_definitions(arabic_marks_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(arabic_marks_conformance m)
+target_link_libraries(arabic_marks_conformance PRIVATE m)
 add_dependencies(arabic_marks_conformance unicode_properties normalization_data)
 add_test(NAME arabic_marks_conformance COMMAND arabic_marks_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-normalization.bin"

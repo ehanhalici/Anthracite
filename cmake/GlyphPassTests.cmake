@@ -72,7 +72,7 @@ add_executable(glyph_pass_conformance EXCLUDE_FROM_ALL ${GLYPH_PASS_C_SOURCES} $
   "${CMAKE_CURRENT_BINARY_DIR}/ot_context_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(glyph_pass_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(glyph_pass_conformance m)
+target_link_libraries(glyph_pass_conformance PRIVATE m)
 add_test(NAME glyph_pass_conformance COMMAND glyph_pass_conformance)
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}" AND EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME glyph_pass_font_conformance COMMAND glyph_pass_conformance

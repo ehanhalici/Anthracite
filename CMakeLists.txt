@@ -215,7 +215,7 @@ foreach(dir IN LISTS ANTHRACITE_RPATH_DIRS)
   target_link_options(anthracite PRIVATE "-Wl,-rpath,${dir}" "-Wl,--disable-new-dtags")
 endforeach()
 
-target_link_libraries(anthracite m anthracite_platform)
+target_link_libraries(anthracite PRIVATE m anthracite_platform)
 
 include(cmake/BidiTests.cmake)
 include(cmake/NativeTextAnalysisTests.cmake)

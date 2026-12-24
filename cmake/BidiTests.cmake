@@ -22,7 +22,7 @@ add_executable(bidi_character_conformance EXCLUDE_FROM_ALL ${BIDI_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_fixture_check_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_character_conformance_dats.c")
 target_compile_definitions(bidi_character_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(bidi_character_conformance m)
+target_link_libraries(bidi_character_conformance PRIVATE m)
 add_dependencies(bidi_character_conformance unicode_properties)
 add_test(NAME bidi_character_conformance COMMAND bidi_character_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-bidi.bin" "${UCD_SOURCE}/BidiBrackets.txt"
@@ -38,7 +38,7 @@ add_executable(bidi_class_conformance EXCLUDE_FROM_ALL ${BIDI_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_class_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_class_check_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_class_conformance_dats.c")
 target_compile_definitions(bidi_class_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(bidi_class_conformance m)
+target_link_libraries(bidi_class_conformance PRIVATE m)
 
 add_executable(bidi_document_conformance EXCLUDE_FROM_ALL ${BIDI_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
@@ -46,7 +46,7 @@ add_executable(bidi_document_conformance EXCLUDE_FROM_ALL ${BIDI_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_fixture_parse_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_document_conformance_dats.c")
 target_compile_definitions(bidi_document_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(bidi_document_conformance m)
+target_link_libraries(bidi_document_conformance PRIVATE m)
 add_dependencies(bidi_document_conformance unicode_properties)
 add_test(NAME bidi_document_conformance COMMAND bidi_document_conformance
   "${CMAKE_CURRENT_BINARY_DIR}/unicode18-bidi.bin" "${UCD_SOURCE}/BidiBrackets.txt")
@@ -61,7 +61,7 @@ add_executable(unicode_contracts EXCLUDE_FROM_ALL
   "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_lookup_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/bidi_bracket_source_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/unicode_contracts_dats.c")
 target_compile_definitions(unicode_contracts PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(unicode_contracts m)
+target_link_libraries(unicode_contracts PRIVATE m)
 add_test(NAME unicode_contracts COMMAND unicode_contracts "${UCD_SOURCE}/BidiMirroring.txt")
 find_program(ANTHRACITE_BIDI_PATSOPT patsopt REQUIRED)
 add_test(NAME unicode_domain_type_error COMMAND "${CMAKE_COMMAND}"

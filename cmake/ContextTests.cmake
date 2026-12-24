@@ -23,7 +23,7 @@ add_executable(ot_context_conformance EXCLUDE_FROM_ALL ${OT_CONTEXT_C_SOURCES} $
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(ot_context_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(ot_context_conformance m)
+target_link_libraries(ot_context_conformance PRIVATE m)
 add_test(NAME ot_context_conformance COMMAND ot_context_conformance)
 add_test(NAME ot_context_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

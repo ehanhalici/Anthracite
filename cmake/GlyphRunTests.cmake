@@ -19,7 +19,7 @@ endforeach()
 add_executable(glyph_run_conformance EXCLUDE_FROM_ALL ${GLYPH_RUN_C_SOURCES} ${GLYPH_RUN_TEST_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 target_compile_definitions(glyph_run_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(glyph_run_conformance m)
+target_link_libraries(glyph_run_conformance PRIVATE m)
 add_test(NAME glyph_run_conformance COMMAND glyph_run_conformance)
 add_test(NAME glyph_run_phase_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_OT_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

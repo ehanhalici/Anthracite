@@ -5,7 +5,7 @@ add_executable(unicode_compile EXCLUDE_FROM_ALL ${UCD_COMPILER_C}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(unicode_compile PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(unicode_compile m)
+target_link_libraries(unicode_compile PRIVATE m)
 set(UCD_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/vendor/unicode/18.0.0")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/unicode18.bin"
   COMMAND ${ANTHRACITE_TOOL_DIR}unicode_compile "${UCD_SOURCE}/auxiliary/GraphemeBreakProperty.txt"
@@ -26,7 +26,7 @@ add_executable(property_compile EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/pr
   "${CMAKE_CURRENT_BINARY_DIR}/line_property_symbols_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/category_property_symbols_dats.c")
 target_compile_definitions(property_compile PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(property_compile m)
+target_link_libraries(property_compile PRIVATE m)
 set(UNICODE_PROPERTY_OUTPUTS "")
 foreach(DOMAIN word bidi joining line east-asian category ignorable modifier-mark)
   if(DOMAIN STREQUAL "word")

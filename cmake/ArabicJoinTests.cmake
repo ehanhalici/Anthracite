@@ -29,7 +29,7 @@ add_executable(arabic_join_conformance EXCLUDE_FROM_ALL ${ARABIC_JOIN_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" ${ANTHRACITE_FILES_C_SOURCES})
 target_compile_definitions(arabic_join_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(arabic_join_conformance m)
+target_link_libraries(arabic_join_conformance PRIVATE m)
 add_dependencies(arabic_join_conformance unicode_properties)
 add_test(NAME arabic_join_conformance COMMAND arabic_join_conformance "${CMAKE_CURRENT_BINARY_DIR}/unicode18-joining.bin")
 add_test(NAME arabic_join_type_error COMMAND "${CMAKE_COMMAND}"

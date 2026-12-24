@@ -29,7 +29,7 @@ add_executable(gpos_mark_matrix_conformance EXCLUDE_FROM_ALL ${GPOS_MARK_MATRIX_
   "${CMAKE_CURRENT_BINARY_DIR}/sfnt_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
   ${ANTHRACITE_FILES_C_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")
 target_compile_definitions(gpos_mark_matrix_conformance PRIVATE ATS_MEMALLOC_LIBC)
-target_link_libraries(gpos_mark_matrix_conformance m)
+target_link_libraries(gpos_mark_matrix_conformance PRIVATE m)
 add_test(NAME gpos_mark_matrix_conformance COMMAND gpos_mark_matrix_conformance)
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}" AND EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME gpos_mark_matrix_font_conformance COMMAND gpos_mark_matrix_conformance

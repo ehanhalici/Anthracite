@@ -34,7 +34,7 @@ add_dependencies(native_text_engine ats_generated)
 get_target_property(NATIVE_TEXT_HOST_SOURCES anthracite SOURCES)
 list(REMOVE_ITEM NATIVE_TEXT_HOST_SOURCES ${NATIVE_TEXT_KERNEL_C_SOURCES})
 set_property(TARGET anthracite PROPERTY SOURCES "${NATIVE_TEXT_HOST_SOURCES}")
-target_link_libraries(anthracite native_text_engine)
+target_link_libraries(anthracite PRIVATE native_text_engine)
 
 # Host objects are shared by the application and integration tests as well.
 # Keep the entry point out so each test can provide its own main0.
@@ -43,9 +43,9 @@ add_library(anthracite_host OBJECT ${NATIVE_TEXT_HOST_SOURCES})
 target_compile_definitions(anthracite_host PRIVATE ATS_MEMALLOC_LIBC)
 add_dependencies(anthracite_host ats_generated unicode_data unicode_properties normalization_data script_data)
 set_property(TARGET anthracite PROPERTY SOURCES "${CMAKE_CURRENT_BINARY_DIR}/main_dats.c")
-target_link_libraries(anthracite anthracite_host)
+target_link_libraries(anthracite PRIVATE anthracite_host)
 
 get_target_property(FONT_INTEGRATION_SOURCES font_render_conformance SOURCES)
 list(REMOVE_ITEM FONT_INTEGRATION_SOURCES ${GENERATED_C_SOURCES})
 set_property(TARGET font_render_conformance PROPERTY SOURCES "${FONT_INTEGRATION_SOURCES}")
-target_link_libraries(font_render_conformance anthracite_host native_text_engine)
+target_link_libraries(font_render_conformance PRIVATE anthracite_host native_text_engine)

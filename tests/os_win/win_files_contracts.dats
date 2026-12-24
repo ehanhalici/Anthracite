@@ -36,14 +36,10 @@ fun wine_known(name: string): SentenceIs =
 (* What src/os_win is known to break; a sentence leaves the list when the backend is mended, and is an error until
    it does.
    dots_in_names_are_plain: "..." is no name on Windows, which leaves out the dots a name ends with.
-   names_are_bytes_of_utf8: one of its names has a byte that no UTF-8 text starts with (\240 for \360), and a name on
-     Windows is text; names_are_texts below asks the same of a name with that character.
    kept_time_is_read_back, kept_time_goes_with_the_file: the time a file came into being can be set on Windows, so that is
      where keep_birth_time puts it (os/files.sats birth_time reads it), and no second record of it is kept. *)
 implement sentence_known(name) =
     if cstr_same(name, "dots_in_names_are_plain") then
-        SentenceKnownBroken()
-    else if cstr_same(name, "names_are_bytes_of_utf8") then
         SentenceKnownBroken()
     else if cstr_same(name, "kept_time_is_read_back") then
         SentenceKnownBroken()
