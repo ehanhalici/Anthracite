@@ -5,7 +5,8 @@ server: xdotool types and points, xclip copies.
 
 usage: verify_w32_window.py <w32_window_contracts> <wine>
 
-77 when there is no display, no Wine, or no xdotool. Without xclip the clipboard is held against this program alone.
+77 when there is no display, no Wine, or no xdotool, and on the display :0: the keys, the pointer and the keyboard map
+there are the user's. Without xclip the clipboard is held against this program alone.
 """
 import ctypes
 import os
@@ -399,8 +400,8 @@ class Test:
 
 def main():
     exe, wine = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
-    if not os.environ.get("DISPLAY") or not shutil.which(wine) or not shutil.which("xdotool"):
-        print("event=w32_window status=skipped reason=no_display_or_wine_or_xdotool")
+    if os.environ.get("DISPLAY", "").split(".")[0] in ("", ":0") or not shutil.which(wine) or not shutil.which("xdotool"):
+        print("event=w32_window status=skipped reason=no_test_display_or_wine_or_xdotool")
         return 77
     screen = Screen(shutil.which("xdotool"), os.environ["DISPLAY"])     # held: the server starts over without a client
     if not screen.dpy:
