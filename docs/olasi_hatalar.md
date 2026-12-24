@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-082'dir; yeni bulgular BUG-083'ten devam eder.
+Son kullanılan kimlik BUG-085'tir; yeni bulgular BUG-086'dan devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -74,3 +74,20 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 - Bileşimcide geri verilecek tampon olmadığından `frame_later` yeniden çizim istemez; sonraki herhangi bir olay çizdirir. Bellek ya da
   dosya tanıtıcısı tükenmişken görülür (sahte bileşimcide 3 sn beklendi, `KindExpose` gelmedi).
+
+## BUG-083: Windows'ta yarıda kalan kayıttan kalan metin açılışta söylenmiyor
+
+- Yer değiştirme yarıda kesilirse notun eski metni klasörde `.anthracite-old-<özet>.tmp` adıyla kalır (`src/os_win/files_swap.dats`).
+  Metin kaybolmaz ve o an günlüğe yazılır, ama sonraki açılışta kullanıcıya söylenmez. BUG-071'in Windows'taki karşılığıdır.
+
+## BUG-084: Direct3D aygıtı giderse resim program kapanana kadar donuk kalıyor
+
+- Sürücü güncellenince ya da kart düşünce program notları kaydetmeyi sürdürür, günlüğe `event=dx_device status=lost` yazar ve bir daha
+  çizemez. Toparlanmak için `rend_present`'in bunu söylemesi, çekirdeğin de çizimi kapatıp açması ve dokuları yeniden yüklemesi gerekir.
+- **Kanıt:** `dx_window` (`lost`: `Present`'in yanıtı değiştirilerek). Gerçek aygıt kaybı denenmedi.
+
+## BUG-085: Windows'ta ayrı bir oluşturma zamanı kaydı tutulmuyor
+
+- Notun ilk oluşturma zamanı dosyanın kendi zamanına yazılır. O zamanı saklamayan yerde (Wine, bazı ağ diskleri) kayıttan sonra
+  oluşturma tarihine göre sıralama değişir.
+- **Kanıt:** `win_files_contracts` (`kept_time_is_read_back`, `kept_time_goes_with_the_file`).
