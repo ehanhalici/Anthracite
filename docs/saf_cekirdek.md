@@ -1736,8 +1736,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `event=display_error … error=cannot_open_renderer`).
   - **C sınırı taşındı, büyümedi:** ATS035'e dar bir taşınma izni eklendi (kullanıcı onayı 2026-12-24; koşulları `docs/skill.md`).
     Dalga 0'da C gövdesi 2827 satırdan 2777'ye, bağlanan ad 520'den 505'e indi; döngü sayısı 83'te kaldı (testlerle birlikte).
-  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`epoll_*`) ve
-    `[features]` listesi geçişin sonunda kalkar.
+  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`epoll_*`)
+    geçişin sonunda kalkar.
+  - **C başlıkları yalnız POSIX.1-2008'i açar:** derleme `-D_XOPEN_SOURCE=700` kullanır; `_DEFAULT_SOURCE`, `_GNU_SOURCE` ve
+    `-Wno-implicit-function-declaration` kalktı, bildirilmemiş bir işlev derlemeyi kırar. POSIX dışı adların (`madvise`,
+    `sched_getcpu`, `syscall`) bildirimi, onları kullanan `os_linux` yüzündedir ve `c_bindings.py` ile karşılaştırılır. Tek
+    istisna geliştirici aracı `perf_sampler.c`'dir.
+  - **Çalışma zamanı çekirdeği** işletim sistemine yalnız `os/memory.sats`, `os/threads.sats`, `os/counters.sats` ve
+    `os/machine.sats` üzerinden ulaşır. Bellek ve iş parçacığı istekleri kutusuz, tipli yanıt verir; işlenen her aralığın ayrılan
+    bölgede kaldığı tipte kanıtlıdır. `kernel.cats` hücre deposunu, kilitleri ve atomik erişimcileri tutar, sistem çağrısı yapmaz.
+    Program saati ile çekirdek saati aynı gerçeklemedir (`monotonic_time`). Önbellekten gelen büyük bölgenin boyu ayrılan bölgeyi
+    aşıyorsa program "cached span header" satırıyla durur; eskiden ipucu denetimsiz verilirdi.
   - **Kayıt** ancak bütün baytlar yazılıp `fsync`, `close` ve `rename` başarıyla döndüğünde yapılmış sayılır; hangi adım düşerse
     düşsün eski dosya olduğu gibi kalır. Eskiden `fsync` ve `close` hatası yutuluyordu. Sinyalle kesilen ya da kısa kalan yazma
     sürer (en çok 4096 kesilme).

@@ -27,7 +27,7 @@ add_library(performance_counters OBJECT
   )
 target_include_directories(performance_counters PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_compile_options(performance_counters PRIVATE -pthread)
-target_compile_definitions(performance_counters PRIVATE ATS_MEMALLOC_USER _GNU_SOURCE)
+target_compile_definitions(performance_counters PRIVATE ATS_MEMALLOC_USER)
 set_target_properties(performance_counters PROPERTIES C_STANDARD 11)
 # Every ATS allocation goes through the ATS2 arena (core_runtime/kernel/arena.dats),
 # in the app and in all tests, so the whole suite exercises the allocator.

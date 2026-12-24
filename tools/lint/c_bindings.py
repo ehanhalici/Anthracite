@@ -246,7 +246,7 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
     if not home:
         raise SystemExit("c_bindings: PATSHOME is not set (run inside nix-shell)")
     flags = ["-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"), "-I", str(ROOT / "vendor"),
-             "-I", str(build_dir), "-D_GNU_SOURCE", "-DATS_MEMALLOC_LIBC", "-w",
+             "-I", str(build_dir), "-D_XOPEN_SOURCE=700", "-DATS_MEMALLOC_LIBC", "-w",
              "-DANTH_CACHE_LINE=64"]      # kernel.cats asks for it; no signature depends on the value
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "probe.c"

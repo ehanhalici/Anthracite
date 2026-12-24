@@ -8,7 +8,7 @@ seçilir, çalışırken dal yoktur; arka uçların dosyalarını yalnız kendil
 |---|---|
 | `src/gfx` | Ortak yüz ve saf sözcükler |
 | `src/gfx_gpu` | Ekran kartıyla çizenlerin ortak yarısı: batch, clip, scissor kararı. Kartı [gpu_dev.sats](../src/gfx_gpu/gpu_dev.sats) yüzünden kullanır |
-| `src/gfx_gl` | O yüzün OpenGL 3.3 karşılığı: [gl_device.dats](../src/gfx_gl/gl_device.dats), [gl.sats](../src/gfx_gl/gl.sats) / [gl.cats](../src/gfx_gl/gl.cats) |
+| `src/gfx_gl` | O yüzün OpenGL 3.3 karşılığı: [gl_device.dats](../src/gfx_gl/gl_device.dats), [gl_program.dats](../src/gfx_gl/gl_program.dats) (gölgelendiriciyi derleyip bağlar), [shader_sources.sats](../src/gfx_gl/shader_sources.sats), [gl.sats](../src/gfx_gl/gl.sats) (OpenGL çağrıları) |
 
 Doku, tipli bir addır (`Tex`): `rend_tex_free` çizicinin kendisini ister, piksel yükleyen çağrılar
 tamponun yettiğini kanıt olarak alır. Bırakılmayan doku çiziciyle birlikte gider. OpenGL bağlamı platform

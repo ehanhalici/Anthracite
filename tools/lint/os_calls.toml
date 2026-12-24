@@ -126,8 +126,8 @@ _ITM_deregisterTMCloneTable = "the C library's start"
 _ITM_registerTMCloneTable = "the C library's start"
 bcmp = "memcmp, where only equality is asked"
 
-# Feature macros and the files that define them. The aim is one -D_XOPEN_SOURCE=700.
+# Feature macros and the only files that may define them. The build asks the C headers for POSIX.1-2008 and
+# nothing more (-D_XOPEN_SOURCE=700); what opens more is a tool of the developers.
 [features]
-_GNU_SOURCE = ["src/core_runtime/perf_sampler.c", "cmake/ATSGenerated.cmake"]
-_DEFAULT_SOURCE = ["CMakeLists.txt"]
-_POSIX_C_SOURCE = ["CMakeLists.txt"]
+_XOPEN_SOURCE = ["CMakeLists.txt"]
+_GNU_SOURCE = ["src/core_runtime/perf_sampler.c"]

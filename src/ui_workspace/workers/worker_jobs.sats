@@ -37,7 +37,7 @@ fun worker_result_take{k:nat | k < 2}(
     none: WorkerResultOf(k, false)
 ): [b:bool] WorkerResultOf(k, b) = "mac#anth_workers_take"
 
-(* Called by the pool on a worker thread (kernel.cats anth_k_run_job). *)
+(* Called by the pool on a worker thread (core_runtime/kernel/workers.dats k_run_job). *)
 fun worker_run{k:int}(
     context: !WorkerContext,
     job: WorkerJob(k)
