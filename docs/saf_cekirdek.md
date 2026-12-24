@@ -1733,6 +1733,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     sonra, `poll` uyumadan önce gelirse bir sonraki olaya kadar fark edilmiyordu (BUG-070); sinyal işleyicisi artık beklemenin
     dinlediği bir boruya da yazar. Yalnız ilk istek yazılır: boş boruya yazmak ne bekler ne hata verir, `errno`'ya dokunmaz.
     `pselect` seçilmedi: sinyali başka iş parçacığı alırsa ana iş parçacığını uyandırmaz.
+    `descriptors_listen` aynı anda altı tanıtıcı dinler (Wayland panosu borularla çalışır); X11'inki onun tek bağlantılı halidir.
+  - **İşlemciyle çizim önce bir liste tutar** (`gfx_cpu`): `rend_*` piksele dokunmaz, ilkeli listeye ve dokunduğu 16 satırlık bantların
+    64 bitlik özetine yazar. Kareyi yüzey isteyince yalnız özeti değişen bantlar boyanır; imlecin yanıp sönmesi bir-iki bant boyar.
+    Özet, dokunun içerik damgasını ve bulanıklığın okuduğu karenin özetini de kapsar. Kare yüzeye kopyasız, doğrusal ödünç verilir:
+    ödünçteyken çizilemez, geri verilmeden bırakılamaz. Dönen her tampon kendi yaşını sorar ("bundan sonra hangi satırlar değişti").
+    - Bant yüksekliği ölçülerek seçildi: 32 satır, tek satır değişince yaklaşık üç kat komut harcıyordu.
+    - Tek çekirdekle çalışır. Ölçülen tek aşım 3840×2160'ta içeriği de değişen bulanık karedir (16–23 ms).
+    - Piksel deposu `BufN` değil türlü dizidir: `BufN` döngülerini derleyici vektörlemiyordu.
+  - **Klavye haritası ve ölü tuşlar libxkbcommon'suz okunur** (`win/keymap`, `win/typing`); X11 ve Wayland aynı `win/key_symbol`'ü
+    kullanır. Beklenen yanıtlar libxkbcommon'dan bir kez üretildi (`tests/win/data`, üreten `tests/win/keyboard_oracle.py`). Kapsam Latin
+    ve Arap yazısıdır. Harita dış metindir: her okuma aralığının içinde kalır, bozuk metin adlı bir ret verir.
   - **İşlemcileri soran kod** işçi havuzundan ayrıldı: `os/machine.sats` "kaç çekirdek boş, bu çekirdeğe ne kadar önbellek düşer,
     çekirdek ne kadar meşgul" sorularını yanıtlar; `/sys`, `/proc/stat`, `cpu.max` ve ilgi kümesi `os_linux/base/machine_linux.dats`'tadır.
     Havuz CPU numarası görmez; w işçisi w çekirdeğindedir.
