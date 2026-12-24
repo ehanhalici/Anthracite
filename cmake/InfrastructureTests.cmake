@@ -346,6 +346,12 @@ if(ANTHRACITE_WINDOW STREQUAL "x11")
   target_link_libraries(x11_selection_contracts PRIVATE anthracite_host native_text_engine
     anthracite_platform)
   add_test(NAME x11_selection_contracts COMMAND x11_selection_contracts)
+  anthracite_contract_test(x11_window_contracts tests/win/x11_window_contracts.dats)
+  target_link_libraries(x11_window_contracts PRIVATE anthracite_host native_text_engine
+    anthracite_platform)
+  add_test(NAME x11_window_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/win/verify_x11_window.py"
+    "$<TARGET_FILE:x11_window_contracts>")
+  set_tests_properties(x11_window_contracts PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
 endif()
 anthracite_contract_test(remove_tree_contracts tests/ingress/remove_tree_contracts.dats)
 target_link_libraries(remove_tree_contracts PRIVATE anthracite_host native_text_engine
