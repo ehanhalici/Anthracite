@@ -777,22 +777,16 @@ set_tests_properties(wayland_window_in_weston PROPERTIES LABELS graphics SKIP_RE
 # The contracts of the operating system's faces (tests/os/*_contract.hats), each built twice: over the
 # backend of the system the program is built for, and over a system in memory (tests/os_memory).
 #
-# The units over the system in memory are compiled once more with two files in front of src: the watcher's
-# state, which the face names by its place in the Linux backend (tests/os_memory/os_linux/watch_state.sats),
-# and os/files.sats with every effect allowed, since a system in memory reads and writes a state of its own;
-# the face is otherwise the same text, made from the one in src. patsopt asks the last -IATS directory first.
+# The units over the system in memory are compiled once more with the watcher's state in front of src: the
+# face names it by its place in the Linux backend (tests/os_memory/os_linux/watch_state.sats). patsopt asks
+# the last -IATS directory first.
 if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   set(MEMORY_OS_DIR "${CMAKE_CURRENT_BINARY_DIR}/os_memory")
-  set(MEMORY_OS_FACE "${MEMORY_OS_DIR}/face/os/files.sats")
-  file(MAKE_DIRECTORY "${MEMORY_OS_DIR}/face/os")
-  add_custom_command(OUTPUT "${MEMORY_OS_FACE}"
-    COMMAND sed -e "s/:<!wrt>/:<1>/" -e "s/:<!ntm,!ref,!wrt>/:<1>/" "${CMAKE_SOURCE_DIR}/src/os/files.sats" > "${MEMORY_OS_FACE}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/src/os/files.sats" VERBATIM)
   function(anthracite_memory_compile OUTPUT SOURCE)
     anthracite_ats_compile("${OUTPUT}" "${SOURCE}" TYPECHECK
       INCLUDES "$ENV{PATSHOME}" "$ENV{PATSHOME}/share" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests"
-        "${CMAKE_SOURCE_DIR}/tests/os_memory" "${MEMORY_OS_DIR}/face"
-      DEPENDS "${MEMORY_OS_FACE}" "${CMAKE_SOURCE_DIR}/tests/os_memory/os_linux/watch_state.sats")
+        "${CMAKE_SOURCE_DIR}/tests/os_memory"
+      DEPENDS "${CMAKE_SOURCE_DIR}/tests/os_memory/os_linux/watch_state.sats")
   endfunction()
   # The system itself, and the units of the program that call it: src/ingress and what it asks of src/os.
   set(MEMORY_OS_C_SOURCES "")

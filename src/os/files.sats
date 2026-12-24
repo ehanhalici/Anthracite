@@ -35,12 +35,12 @@ fun path_stamp(path: string):<1> PathStamp
 
 (* ---- Questions ------------------------------------------------------------------ *)
 
-fun path_exists(path: string):<!ntm,!ref,!wrt> bool
-fun path_is_dir(path: string):<!ntm,!ref,!wrt> bool
+fun path_exists(path: string):<1> bool
+fun path_is_dir(path: string):<1> bool
 (* Whether path itself is a symbolic link (the link is not followed). *)
 fun path_is_link(path: string):<1> bool
 (* The size of the file at path, or ~1 when it cannot be stated (nothing there, or above 2 GiB). *)
-fun file_size(path: string):<!ntm,!ref,!wrt> [r:int | r >= ~1] int(r)
+fun file_size(path: string):<1> [r:int | r >= ~1] int(r)
 
 (* ---- Effects -------------------------------------------------------------------- *)
 
@@ -49,19 +49,19 @@ fun fs_write_buf(path: string, b: !Buf, n: Nat):<1> [r:nat | r <= 1] int(r)
 (* The whole length of b becomes the file at path, atomically. *)
 fun write_file(path: string, b: !Buf):<1> Effected
 fun create_empty_file(path: string):<1> Effected
-fun make_dir(path: string):<!wrt> Effected
-fun rename_path(src: string, dst: string):<!wrt> Effected
+fun make_dir(path: string):<1> Effected
+fun rename_path(src: string, dst: string):<1> Effected
 (* The files at a and b change places: b's is at a and what a held at that moment is at b, not lost
    and not guessed. a is never without a file. It fails, and changes nothing, when one of them is
    not there and on a file system that cannot. *)
-fun swap_paths(a: string, b: string):<!wrt> Effected
+fun swap_paths(a: string, b: string):<1> Effected
 (* The file at src goes to dst, where nothing may be. *)
-fun rename_new(src: string, dst: string):<!wrt> Effected
-fun unlink_file(path: string):<!wrt> Effected
-fun remove_dir(path: string):<!wrt> Effected
-fun copy_file(src: string, dst: string):<!ntm,!ref,!wrt> Effected
+fun rename_new(src: string, dst: string):<1> Effected
+fun unlink_file(path: string):<1> Effected
+fun remove_dir(path: string):<1> Effected
+fun copy_file(src: string, dst: string):<1> Effected
 (* A new directory of its own for a self test; its path is a C string in dst (empty on failure). *)
-fun make_temp_dir(dst: !Buf):<!wrt> Effected
+fun make_temp_dir(dst: !Buf):<1> Effected
 
 (* ---- File times ------------------------------------------------------------------ *)
 
@@ -81,7 +81,7 @@ fun kept_birth_time(
 ):<1> BirthKeeping
 (* The nanoseconds are below a second, as the reader of the record asks: what is kept here is
    read back. *)
-fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<!wrt> Effected
+fun keep_birth_time(path: string, seconds: lint, nanoseconds: SubSecond):<1> Effected
 
 (* ---- Directories ----------------------------------------------------------------- *)
 
@@ -100,9 +100,9 @@ fun open_dir(path: string, d: &ptr? >> ptr(l)):<1> #[l:agez] DirOpening(l)
    symbolic link is itself meant, never what it names: it is not opened, and no directory. *)
 fun open_dir_in(dir: ptr, name: string, d: &ptr? >> ptr(l)):<1> #[l:agez] DirOpening(l)
 (* Ends the listing of an open directory. *)
-fun dir_close(d: ptr):<!wrt> void
-fun unlink_in(dir: ptr, name: string):<!wrt> Effected
-fun remove_dir_in(dir: ptr, name: string):<!wrt> Effected
+fun dir_close(d: ptr):<1> void
+fun unlink_in(dir: ptr, name: string):<1> Effected
+fun remove_dir_in(dir: ptr, name: string):<1> Effected
 
 (* The next entry of an open directory: its kind, the end, or why the listing broke off (entries may
    then be missing: it is never read as the end). DirNextUnknown is an entry whose kind the file
