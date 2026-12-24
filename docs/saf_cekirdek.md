@@ -1736,8 +1736,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `event=display_error … error=cannot_open_renderer`).
   - **C sınırı taşındı, büyümedi:** ATS035'e dar bir taşınma izni eklendi (kullanıcı onayı 2026-12-24; koşulları `docs/skill.md`).
     Dalga 0'da C gövdesi 2827 satırdan 2777'ye, bağlanan ad 520'den 505'e indi; döngü sayısı 83'te kaldı (testlerle birlikte).
-  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır. `leaves` yazan satırlar (`epoll_*`)
-    geçişin sonunda kalkar.
+  - **Sistemden istenen her ad** `tools/lint/os_calls.toml` tablosundadır; bir sisteme özgü adın hangi dizinde
+    kullanılabileceği ve öbür sistemdeki karşılığı satırında yazar.
   - **C başlıkları yalnız POSIX.1-2008'i açar:** derleme `-D_XOPEN_SOURCE=700` kullanır; `_DEFAULT_SOURCE`, `_GNU_SOURCE` ve
     `-Wno-implicit-function-declaration` kalktı, bildirilmemiş bir işlev derlemeyi kırar. POSIX dışı adların (`madvise`,
     `sched_getcpu`, `syscall`) bildirimi, onları kullanan `os_linux` yüzündedir ve `c_bindings.py` ile karşılaştırılır. Tek
@@ -1759,6 +1759,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     `glXGetProcAddressARB`'den gelen işlevin çağrılması. Sürücü nesnelerinin adları ayrı soyut türlerdir, GLX bağlamı doğrusaldır;
     "yok" ve "derlenmedi" yanıtları ATS'te karara bağlanır. Bağlam açılamayınca boş bağlam etkin yapılmaya çalışılmaz: o çağrının
     doğurduğu `event=x_error … error_code=8` satırı günlükten kalktı, asıl ret satırı (`gl_context_create_failed`) durur.
+  - **X11 penceresi** ATS'tedir; C'de yalnız istemci iletisinin adsız birliğini okuyan satır kalır. Olayın türü bir kez okunur,
+    anlamı ve panonun hangi biçime ne vereceği saf işlevlerdir (`x11_decode`, `x11_selection`). Bekleme iki tanıtıcılı tek
+    `poll`'dur (`epoll` kalktı): kapanan ya da bozulan dosya izleyicisi bir kez uyandırır, bir daha beklenmez; eskiden sonraki her
+    bekleme hemen dönerdi. 63 bayta sığmayan tuş metni boş sayılır; eskiden Xlib'in yazmadığı baytlar metin sanılırdı. Panonun
+    atomları her yanıtta değil, açılışta tek soruda istenir.
+  - **Dalga 1'in sonunda** `src` altındaki `.cats` satırı 1819'dan 599'a, dosyası 18'den 7'ye indi. Kalanlar: çalışma zamanı
+    çekirdeğinin ve makine bilgisinin hücreleri, `airlock`, `mem`, `cstr` ve gömülü yazı tipleri.
   - **Günlük satırı** 8192 bayta kadar tek `write` ile yazılır. Hiç okunmayan 128 satırlık günlük halkası kalktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar

@@ -86,8 +86,8 @@ unlinkat = "XSH"
 waitpid = "XSH"
 write = "XSH"
 
-# What one system has. `where`: the only directories (or files) that may use it. `leaves`: the standard
-# call that takes its place, for a name that is to go.
+# What one system has. `where`: the only directories (or files) that may use it. `elsewhere`: what takes its
+# place on another system.
 [system]
 inotify_init1 = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }
 inotify_add_watch = { where = ["src/os_linux"], elsewhere = "ReadDirectoryChangesW" }

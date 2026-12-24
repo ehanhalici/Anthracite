@@ -562,7 +562,7 @@ in
 end
 
 (* The watches are removed one by one: the descriptor stays, as the event loop sleeps on
-   it (a closed one would silently leave its epoll set). *)
+   it (it waits no more for one that was closed). *)
 fun drop_watches{c,i:nat | i <= c; c <= WATCH_LIMIT} .<c-i>. (
     count: int(c),
     fd: Fd,

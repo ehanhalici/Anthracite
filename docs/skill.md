@@ -626,16 +626,15 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   - kök hücrelerin depolama bildirimleri (statik diziler, `_Thread_local`
     hücreler, `alignas(ANTH_CACHE_LINE)` yerleşimi ve `_Static_assert` boyut denetimleri);
   - tek satırlık, döngüsüz ve dalsız erişimciler: düz hücre okuma / yazma, mutex al / bırak,
-    koşul bekle / uyandır, yalnız sayan ya da numara dağıtan `relaxed` atomikler ve sistem çağrıları
-    (`mmap`, `mprotect`, `madvise`, `pthread_*`, `perf_event_open`, `clock_gettime`). İşlemci
-    sorularının hücreleri ve çağrıları (`open`/`read`, `sched_*`) aynı kurallarla
-    `src/os_linux/base/machine.cats`'tadır;
+    koşul bekle / uyandır, yalnız sayan ya da numara dağıtan `relaxed` atomikler. Sistem çağrısı
+    burada yoktur: bellek, iş parçacığı, saat ve sayaç `src/os` yüzlerinden istenir, çağrılar
+    `os_posix/base` ve `os_linux/base` altında doğrudan bağlıdır. İşlemci sorularının hücreleri aynı
+    kurallarla `src/os_linux/base/machine.cats`'tadır;
   - kutu aktarımı: bir ATS kutusu (iş, sonuç) halkaya işaretçi olarak girer ve
     aynı tipte çıkar; yalnız dört bildirim, gövdeleri ATS2'dedir (`anth_workers_submit`, `anth_workers_take`,
     `anth_search_park`, `anth_search_unpark`);
   - bağlantı için zayıf (`weak`) varsayılanlar (işçi kancası bağlı değilken iş koşarsa
-    `event=worker_run status=failed` ile durur) ve sözdizimsel olarak
-    gereken `pthread_attr`/`perf_event_attr` doldurma.
+    `event=worker_run status=failed` ile durur).
 
   Her indeks (iş parçacığı satırı, işçi, halka, yuva, CPU, segment, sayfa,
   boyut sınıfı) makroya ATS2 bildiriminin statik sınırıyla ulaşır. Her sistem
@@ -657,7 +656,7 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   bitmap yedeği silindi. Metin yalnız native motorla çizilir; native oturumu
   olmayan bir Font ile metin çizmek sözleşme ihlalidir
   (`event=font_text status=failed`). Vault yolu çözümü ATS2'dedir
-  (`os/vault_path`). Kalan eski C döngüleri `os_posix` ve `os_linux` dizinlerindedir. Geliştirici aracı
+  (`os/vault_path`). Programda kalan tek eski C döngüsü `src/os/cstr.cats`'tadır. Geliştirici aracı
   `perf_sampler.c` yalnızca `-DANTHRACITE_PROFILER=ON` ile derlenir (Release'te
   kapalı). Bu dosyalar saflık kapısında dondurulmuştur: döngü sayıları yalnız
   azalabilir (`[legacy_c_loops]`).
