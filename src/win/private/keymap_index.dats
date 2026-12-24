@@ -193,7 +193,8 @@ fn section_kept{e:nat | e <= SZ_MAX}{i:nat | i <= e}(
     | SectionOther() => ()
     | SectionFlag() => ()
 
-fun sections_from{m,e:nat | e <= m; m <= SZ_MAX}{i:nat | i <= e} .<e-i>. (
+(* One loop of both: a map of any number of sections takes no more of the stack. *)
+fnx sections_from{m,e:nat | e <= m; m <= SZ_MAX}{i:nat | i <= e} .<e-i>. (
     text: !BufN(m),
     i: int(i),
     e: int(e),

@@ -556,6 +556,19 @@ in
     told
 end
 
+(* A whole map with n empty sections. *)
+fn outcome_sections{n:nat}(n: int(n)): Outcome = let
+    var b: Buf = buf_make(1024)
+    val () = buf_push_cstr(b, "xkb_keymap {")
+    val () = pushed(b, n, "xkb_types{}")
+    val () = buf_push_cstr(b, "};")
+    val bytes = buf_index_open(b)
+    val told = outcome(bytes, bufn_len(bytes))
+    val () = bufn_free(bytes)
+in
+    told
+end
+
 fn read_text(text: string): KeymapRead = let
     var b: Buf = buf_make(1024)
     val () = buf_push_cstr(b, text)
@@ -608,8 +621,10 @@ xkb_symbols { key <A> { [ no_such_symbol ] }; }; };")))
     val m = test_miss(is_read(outcome_nested(500000, "{", "}")))
     val n = test_miss(is_read(outcome_nested(500000, "[", "]")))
     val o = test_miss(is_malformed(outcome_nested(500000, "{", "")))
+    (* reading takes no more of the stack for more sections *)
+    val p = test_miss(is_without_keys(outcome_sections(95000)))
     val left = test_miss(mem_live() = live)
-    val wrong = a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + left
+    val wrong = a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + left
 in
     wrong
 end
