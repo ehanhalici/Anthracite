@@ -73,6 +73,8 @@ fun os_write_text{n,k:nat | k <= n}(
 typedef AnyInt = [n:int] int(n)
 
 macdef POLLIN = $extval(AnyInt, "POLLIN")
+macdef POLLOUT = $extval(AnyInt, "POLLOUT")
+macdef POLLIN_OR_OUT = $extval(AnyInt, "(POLLIN | POLLOUT)")
 macdef POLLERR = $extval(uint, "POLLERR")
 macdef POLLHUP = $extval(uint, "POLLHUP")
 macdef POLLNVAL = $extval(uint, "POLLNVAL")

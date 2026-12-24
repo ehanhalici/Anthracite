@@ -99,28 +99,93 @@ fn poll_answer{v:int}(ready: int(v)):<1> [r:int | r >= ~1] int(r) =
     else
         poll_ready(ready)
 
-fn awaited{d:int}(fd: int(d)):<!wrt> PollFd = let
+fn awaited{d:int}(fd: int(d), events: AnyInt):<!wrt> PollFd = let
     var one: PollFd?
     val () = one.fd := fd
-    val () = one.events := POLLIN
+    val () = one.events := events
     val () = one.revents := 0
 in
     one
 end
 
-(* Whether the descriptor of an answered poll can still come to have news: one that is closed or broken is
-   told of at once by every wait from then on. *)
-fn can_wake(one: &PollFd):<> bool =
-    g0uint_land(g0int2uint_int_uint(one.revents), POLLERR lor POLLHUP lor POLLNVAL) = 0u
+(* What is asked of poll(2): it tells of an end or an error unasked. *)
+fn events_of(listening: Listening):<> AnyInt =
+    case+ listening of
+    | ListenRead() => POLLIN
+    | ListenWrite() => POLLOUT
+    | ListenBoth() => POLLIN_OR_OUT
 
-implement descriptors_wait(connection, wake, ms) = let
-    var three = @[PollFd] (awaited(connection), awaited(wake), awaited(int_word(stop_heard_now)))
-    val ready = int_word(os_poll(three, 3UL, ms))
+(* What poll(2) told of a descriptor. One that is closed or broken is told of at once by every wait from then
+   on. *)
+fn news_in(one: &PollFd):<> News = let
+    val told = g0int2uint_int_uint(one.revents)
+in
+    if g0uint_land(told, POLLERR lor POLLHUP lor POLLNVAL) <> 0u then
+        NewsEnded()
+    else if told <> 0u then
+        NewsReady()
+    else
+        NewsNone()
+end
+
+implement listened(fd, listening) = @{fd = fd, listening = listening, news = NewsNone()}
+
+(* The places of poll's list: the window's descriptors, then the wake and the pipe of the ask to end. *)
+#define PLACES 8
+#define WAKE_PLACE 6
+#define STOP_PLACE 7
+
+fun all_asked{n,i:nat | i <= n; n <= LISTENED_MAX} .<n-i>. (
+    listened: &(@[Listened][n]),
+    n: int(n),
+    i: int(i),
+    places: &(@[PollFd][PLACES]) >> _
+):<!wrt> void =
+    if i < n then let
+        val one = listened.[i]
+        val () = places.[i] := awaited(one.fd, events_of(one.listening))
+    in
+        all_asked(listened, n, i + 1, places)
+    end else
+        ()
+
+fun all_told{n,i:nat | i <= n; n <= LISTENED_MAX} .<n-i>. (
+    listened: &(@[Listened][n]) >> _,
+    n: int(n),
+    i: int(i),
+    places: &(@[PollFd][PLACES])
+):<!wrt> void =
+    if i < n then let
+        val one = listened.[i]
+        val () = listened.[i] := @{
+            fd = one.fd,
+            listening = one.listening,
+            news = news_in(places.[i])
+        }
+    in
+        all_told(listened, n, i + 1, places)
+    end else
+        ()
+
+implement descriptors_listen(listened, n, wake, ms) = let
+    var places = @[PollFd][PLACES] (awaited(~1, POLLIN))
+    val () = all_asked(listened, n, 0, places)
+    val () = places.[WAKE_PLACE] := awaited(wake, POLLIN)
+    val () = places.[STOP_PLACE] := awaited(int_word(stop_heard_now), POLLIN)
+    val ready = int_word(os_poll(places, 8UL, ms))
+    (* a poll that failed wrote nothing: no place has news *)
+    val () = all_told(listened, n, 0, places)
     val () =
-        if ready > 0 then
-            if can_wake(three.[1]) then () else wake := ~1
-        else
-            ()
+        case+ news_in(places.[WAKE_PLACE]) of
+        | NewsEnded() => wake := ~1
+        | NewsReady() => ()
+        | NewsNone() => ()
 in
     poll_answer(ready)
+end
+
+implement descriptors_wait(connection, wake, ms) = let
+    var one = @[Listened][1] (listened(count_or_none(connection), ListenRead()))
+in
+    descriptors_listen(one, 1, wake, ms)
 end

@@ -3,9 +3,11 @@ that comes after the program looked for it and before it sleeps.
 
 usage: verify_wait.py <wait_contracts>
 """
+import contextlib
 import errno
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -17,24 +19,33 @@ import trace  # tests/support/trace.py
 LONG = 60000        # milliseconds: longer than any case here may take
 SOON = 20           # seconds
 CLOSE_ON_EXEC = 0o2000000
+READ, WRITE, BOTH = 0, 1, 2
 
 
 class Runner:
     """The program with a connection and a wake of its own: this side writes into them."""
 
-    def __init__(self, exe, start=subprocess.Popen):
+    def __init__(self, exe, start=subprocess.Popen, passed=()):
         self.connection, self.to_connection = os.pipe()
         self.wake, self.to_wake = os.pipe()
         self.process = start([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             pass_fds=(self.connection, self.wake))
+                             pass_fds=(self.connection, self.wake, *passed))
 
     def asks(self, *waits):
         """Each wait is (connection, wake, milliseconds)."""
-        self.process.stdin.write("".join("%d %d %d\n" % one for one in waits).encode())
+        self.sends("".join(f"0 {wake} {ms} {connection}\n" for connection, wake, ms in waits))
+
+    def listens(self, wake, ms, *places):
+        """Listens at up to six places, each (descriptor, READ | WRITE | BOTH)."""
+        places += ((-1, READ),) * (6 - len(places))
+        self.sends(f"6 {wake} {ms} " + " ".join(f"{fd} {what}" for fd, what in places) + "\n")
+
+    def sends(self, line):
+        self.process.stdin.write(line.encode())
         self.process.stdin.flush()
 
     def told(self):
-        return self.process.stdout.readline().decode().rstrip("\n")
+        return self.process.stdout.readline().decode().strip()
 
     def ends(self):
         out, _ = self.process.communicate(timeout=SOON)
@@ -72,6 +83,40 @@ def broken_wake(exe):
     assert run.told() == "ready=1 wake=-1 came=false"
     assert run.told() == "ready=1 wake=-1 came=false"
     assert run.ends() == (0, "")
+
+
+def several(exe):
+    """Each place is told of by itself: what can be read, what has room, and what ended."""
+    ours, theirs = socket.socketpair()
+    full, theirs_full = socket.socketpair()
+    theirs_full.setblocking(False)
+    filled = 0
+    with contextlib.suppress(BlockingIOError):
+        while True:
+            filled += theirs_full.send(bytes(65536))
+    with ours, theirs, full, theirs_full:
+        run = Runner(exe, passed=(theirs.fileno(), theirs_full.fileno()))
+        assert run.told() == "watching"
+        a, b, c = theirs.fileno(), theirs_full.fileno(), run.connection
+        run.listens(run.wake, 0, (a, READ), (b, WRITE), (c, READ))
+        assert run.told() == f"none none none none none none ready=0 wake={run.wake} came=false"
+        run.listens(-1, LONG, (a, BOTH), (b, BOTH), (c, READ))      # room at the first
+        assert run.told() == "ready none none none none none ready=1 wake=-1 came=false"
+        ours.send(b"!")
+        run.listens(-1, LONG, (-1, READ), (a, READ), (b, WRITE), (-1, WRITE), (-1, BOTH), (c, READ))
+        assert run.told() == "none ready none none none none ready=1 wake=-1 came=false"
+        while filled > 0:
+            filled -= len(full.recv(1 << 20))
+        os.write(run.to_wake, b"!")
+        run.listens(run.wake, LONG, (b, WRITE))
+        assert run.told() == f"ready none none none none none ready=2 wake={run.wake} came=false"
+        os.close(run.to_connection)
+        run.to_connection = -1
+        run.listens(-1, LONG, (c, READ), (b, READ))
+        assert run.told() == "ended none none none none none ready=1 wake=-1 came=false"
+        run.listens(-1, LONG, (999, READ))
+        assert run.told() == "ended none none none none none ready=1 wake=-1 came=false"
+        assert run.ends() == (0, "")
 
 
 def asked_to_end(exe):
@@ -112,7 +157,7 @@ def traced(exe, visit_of):
     told = run.process.stdout.read().decode().splitlines()
     for fd in (run.connection, run.to_connection, run.wake, run.to_wake):
         os.close(fd)
-    return told[1].replace(f"wake={run.wake}", "wake=same")
+    return told[1].strip().replace(f"wake={run.wake}", "wake=same")
 
 
 def just_before_the_sleep(exe):
@@ -188,7 +233,7 @@ def main():
         print("usage: verify_wait.py <executable>", file=sys.stderr)
         return 2
     exe = os.path.abspath(sys.argv[1])
-    for case in (news, broken_wake, asked_to_end, kept_to_itself):
+    for case in (news, broken_wake, several, asked_to_end, kept_to_itself):
         case(exe)
         print(f"event=wait_contracts case={case.__name__} status=ok")
     if not trace.is_supported():
