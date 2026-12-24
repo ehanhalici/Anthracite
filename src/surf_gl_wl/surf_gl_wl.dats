@@ -1,6 +1,7 @@
 (* OpenGL in a Wayland window: the device of the card the compositor draws with, an EGL context over its
    render node, and the frames, which go to the window's places as the card's own buffers
-   (win_wl/wl_surface.sats) and come back from there. Nothing here waits for the card or for the screen.
+   (win_wl/wl_surface.sats) and come back from there. Nothing here is called to wait for the card or for the
+   screen; one driver waits for its card by itself (gbm_surface_lock_front_buffer).
 
    What is missing is told by name and the window is refused (SurfaceRefused): nothing else draws instead. *)
 #define ATS_DYNLOADFLAG 0

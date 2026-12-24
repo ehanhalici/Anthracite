@@ -52,9 +52,11 @@ class Program:
     """The program with the window (tests/win_wl/wl_window_contracts.dats)."""
 
     def __init__(self, exe, environment, fds=()):
+        """exe is the program's path, or a list of it and what it is told on its command line."""
         self.log, self.lines, self.rest = [], [], b""
         place = {**os.environ, "LC_ALL": "C", **environment}
-        self.process = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=fds,
+        command = [exe] if isinstance(exe, str) else exe
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=fds,
                                         env={k: v for k, v in place.items() if v is not None})
         os.set_blocking(self.process.stdout.fileno(), False)
         self.first = self.line()

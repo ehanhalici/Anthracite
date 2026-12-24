@@ -839,4 +839,23 @@ if("surf_cpu_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME cpu_buffers_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_cpu_wl/verify_cpu_buffers.py"
     "$<TARGET_FILE:cpu_buffers_contracts>")
   set_tests_properties(cpu_buffers_contracts PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+# OpenGL in a Wayland window (src/surf_gl_wl): what it decides about numbers alone, the order in which the things
+# of the card are used and end, and the frames as a compositor gets them, in the buffers of every card there is
+# (77 without one whose render node can be opened).
+if("surf_gl_wl" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_contract_test(card_contracts tests/surf_gl_wl/card_contracts.dats)
+  target_link_libraries(card_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME card_contracts COMMAND card_contracts)
+  add_test(NAME card_frame_order_type_error COMMAND "${CMAKE_COMMAND}" "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}"
+    "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/surf_gl_wl/expect_frame_order.cmake")
+  set_tests_properties(card_frame_order_type_error PROPERTIES LABELS negative)
+  anthracite_contract_test(card_window_contracts tests/surf_gl_wl/card_window_contracts.dats
+    "${CMAKE_CURRENT_BINARY_DIR}/${ANTHRACITE_FRAME_PIXELS}_dats.c")
+  target_link_libraries(card_window_contracts PRIVATE anthracite_host native_text_engine anthracite_platform)
+  add_test(NAME card_window COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_gl_wl/verify_card_window.py"
+    "$<TARGET_FILE:card_window_contracts>" "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")
+  set_tests_properties(card_window PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600)
+  add_test(NAME card_window_in_weston COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/surf_gl_wl/verify_card_weston.py"
+    "$<TARGET_FILE:card_window_contracts>" "$<$<BOOL:${ANTHRACITE_WESTON}>:${ANTHRACITE_WESTON}>")
+  set_tests_properties(card_window_in_weston PROPERTIES LABELS graphics SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180)
 endif()
