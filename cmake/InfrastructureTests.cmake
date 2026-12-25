@@ -446,7 +446,7 @@ target_link_libraries(copy_tree_contracts PRIVATE anthracite_host native_text_en
 if(ANTHRACITE_TESTS_LINUX)
   add_test(NAME copy_tree_contracts COMMAND python3
     "${CMAKE_SOURCE_DIR}/tests/ingress/verify_copy_tree.py" "$<TARGET_FILE_DIR:copy_tree_contracts>/$<TARGET_FILE_BASE_NAME:copy_tree_contracts>")
-  set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+  set_tests_properties(copy_tree_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 500)
 endif()
 
 # The file calls of the system's backend on real files, and with the kernel's answers made to fail.

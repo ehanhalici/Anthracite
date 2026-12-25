@@ -23,6 +23,9 @@ BALANCED = "event=copy_tree buf_errors=0"
 LEVELS = 16
 # The entries one directory may have, "." and ".." among them (COPY_TREE_ENTRIES).
 ENTRIES = 65536
+# How long a copy may take to make its first file, in seconds. That says nothing of the program: a disk that has a build to
+# write back lets a new file wait for half a minute and more.
+STARTS_IN = 200
 
 
 def tree_of(root):
@@ -174,6 +177,17 @@ def what_was_there_stays(exe, root):
         assert tree_of(root) == before, dst
 
 
+def doing(pid):
+    """What the process waits for, as the kernel tells it: the disk (state D), or its reader (a call that writes a pipe)."""
+    told = {}
+    for name in ("stat", "wchan", "syscall"):
+        try:
+            told[name] = Path(f"/proc/{pid}/{name}").read_text()[:200]
+        except OSError as error:
+            told[name] = str(error)
+    return told
+
+
 def interrupted(exe, src, dst, meddle):
     """Copies src while its output waits unread, and calls meddle with the copy part made.
 
@@ -186,10 +200,10 @@ def interrupted(exe, src, dst, meddle):
         (inner / f"{i}-{'b' * 200}").symlink_to("yok")
         (inner / f"{i}.md").write_text(str(i))
     with subprocess.Popen([exe, str(src), str(dst)], stdout=subprocess.PIPE, text=True) as run:
-        end = time.monotonic() + 30
+        end = time.monotonic() + STARTS_IN
         while not any((dst / "iç").glob("*.md")):
             assert run.poll() is None, run.stdout.read()
-            assert time.monotonic() < end, "the copy did not start"
+            assert time.monotonic() < end, f"the copy did not start: {doing(run.pid)}"
             time.sleep(0.01)
         meddle()
         out = run.communicate(timeout=60)[0]
