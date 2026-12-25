@@ -85,5 +85,7 @@ ${EMBEDDED_FONT_TABLE}};
 # COPYONLY keeps the timestamp when nothing changed, so the font TU is not rebuilt needlessly.
 configure_file("${EMBEDDED_FONT_HEADER_TMP}" "${CMAKE_CURRENT_BINARY_DIR}/anthracite_embedded_fonts.h" COPYONLY)
 
-set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/font_embedded_dats.c" PROPERTIES
+# The second is that of the processor's drawing next to another (cmake/InfrastructureTests.cmake).
+set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/font_embedded_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/gfx_cpu/font_embedded_dats.c" PROPERTIES
   OBJECT_DEPENDS "${EMBEDDED_FONT_FILES};${CMAKE_CURRENT_BINARY_DIR}/anthracite_embedded_fonts.h")
