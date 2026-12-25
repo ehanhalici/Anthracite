@@ -328,7 +328,7 @@ datatype Shown =
 macdef DEVICE_TRIED_EVERY = 1000000000LL
 
 fn gone_shown(tried: TriedAt):<1> Shown =
-    if mono_ns() - tried >= DEVICE_TRIED_EVERY then
+    if llint_sub(mono_ns(), tried) >= DEVICE_TRIED_EVERY then
         PictureEnded()
     else let
         val () = frame_waited()
