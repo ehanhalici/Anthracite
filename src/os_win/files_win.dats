@@ -272,6 +272,22 @@ in
         end
 end
 
+(* What a file system may round a time by, in ticks of 100 nanoseconds: FAT keeps two seconds. *)
+macdef ROUNDED_TICKS = 20000000LL
+
+(* Some places take a time and keep their own (Wine, some disks of the network): there it is not kept, and that is
+   told. *)
+fn is_created_at{t:nat | t <= I64_MAX}(path: string, ticks: llint(t)):<1> bool = let
+    val now = (found_followed(path)).created
+in
+    if now <= 0LL then
+        false
+    else if now >= ticks then
+        now - ticks <= ROUNDED_TICKS
+    else
+        ticks - now <= ROUNDED_TICKS
+end
+
 implement keep_birth_time(path, seconds, nanoseconds) = let
     val ticks = ticks_at(seconds, nanoseconds)
     val () = note_metadata_call()
@@ -279,7 +295,13 @@ in
     if ticks < 0LL then
         EffectFailed(IngressOutOfRange())
     else
-        created_set(path, ticks)
+        case+ created_set(path, ticks) of
+        | ~EffectFailed(e) => EffectFailed(e)
+        | ~EffectDone() =>
+            if is_created_at(path, ticks) then
+                EffectDone()
+            else
+                EffectFailed(IngressIoFailed())
 end
 
 (* ---- The working directory -------------------------------------------------------------------------- *)

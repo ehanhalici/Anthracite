@@ -473,6 +473,17 @@ fun long_made{n:nat} .<n>. (path: &Buf >> _, n: int(n)): bool =
             false
     end
 
+(* A time that is kept is the one the file came into being at from then on, and one that is not is told. *)
+fun is_kept_or_told(dir: string, name: string): bool = let
+    val kept = is_done(kept_now(dir, name, 1000000000LL, 0))
+    val born = birth_there(dir, name)
+in
+    kept = (born.0 andalso born.1 = 1000000000LL)
+end
+
+fun w_time_that_is_not_kept_is_told(dir: string): bool =
+    is_done(saved(dir, "a", "x")) andalso is_kept_or_told(dir, "a")
+
 (* Every call on a path of more than 400 units. *)
 fun w_long_paths_are_paths(dir: string): bool = let
     var path: Buf = need_path(dir)
@@ -495,7 +506,7 @@ fun w_long_paths_are_paths(dir: string): bool = let
             andalso size_there(deep, "d") = 3
             andalso is_done(made_dir(deep, "sub"))
             andalso has_entries(deep, ".", 3)
-            andalso is_done(kept_now(deep, "a", 5LL, 0))
+            andalso is_kept_or_told(deep, "a")
             andalso is_done(unlinked(deep, "a"))
             andalso is_done(removed_dir(deep, "sub"))
     val () = buf_free(path)
@@ -624,6 +635,7 @@ fun windows_contract(root: string, errors: &Nat >> _): void = let
     val () = asked(root, "open_directory_is_not_left", w_open_directory_is_not_left, errors)
     val () = asked(root, "case_does_not_part_names", w_case_does_not_part_names, errors)
     val () = asked(root, "case_of_a_name_can_change", w_case_of_a_name_can_change, errors)
+    val () = asked(root, "time_that_is_not_kept_is_told", w_time_that_is_not_kept_is_told, errors)
     val () = asked(root, "names_are_texts", w_names_are_texts, errors)
     val () = asked(root, "folders_and_files_stay_apart", w_folders_and_files_stay_apart, errors)
     val () = asked(root, "long_paths_are_paths", w_long_paths_are_paths, errors)
