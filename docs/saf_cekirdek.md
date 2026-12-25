@@ -1651,8 +1651,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     vermediği soru "hayır" sayılmaz: geri konan dosyanın kimin olduğu bilinmiyorsa hiçbiri silinmez, adın boş olduğuna iki ayrı
     yanıtla karar verilir. Geri konamazsa notta yeni metin vardır, öbür programınki kurtarılan notta (`NoteReplaceBoth`).
     Dosya sistemi yer değiştirmeyi bilmiyorsa not önce kendi adından alınır, yeni metin o adı ancak boşsa alır (`renameat2` ya da
-    `link`); arada ölen programın notu sonraki açılışta adını geri alır. Kapanmayan durumlar: üç adımı da bilmeyen dosya sistemi
-    (BUG-086) ve notu önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
+    `link`); arada ölen programın notu sonraki açılışta adını geri alır. Bunları da bilmeyen dosya sisteminde metin, yalnız ad boşken
+    açılan yeni bir dosyaya kopyalanır (`name_taken`): `rename` ile üzerine yazılmaz. Kopyanın damgası karşılaştırmadan önce
+    alınır, başkasının yazdığı bizim sayılmaz; yarıda ölen programın bütün metni yanındaki dosyadadır. Kapanmayan tek durum: notu
+    önceden açmış bir programın, son karşılaştırmadan sonra aynı dosyaya yazması.
   - **Yarım kalan kaydın bıraktığı metin kaybolmaz** (`ingress/note_recovery`). Kayıt, notun yanında bekleyen hiçbir dosyanın üzerine
     yazmaz: metni notta da olan silinir, yalnız kurtarma kopyasında olan bekler (kopya bellektedir), hiçbir yerde olmayan
     `<not> (kurtarılan).md` olur. Kasa açılırken notlardan önce bütün klasörlere aynı kural uygulanır ve bildirim satırı kurtarılan
@@ -1854,7 +1856,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
       bir POSIX adı ihlaldir (S006).
     - **Kayıt:** Windows'ta bir kayıt, aynı klasörde yazılıp diske indirilen bir dosyanın tek adımda adı almasıdır; iki
       dosyanın yer değiştirmesi `ReplaceFileW` iledir ve yarıda kalan her adımda metin ya eski adındadır ya da günlüğün
-      söylediği yerdedir.
+      söylediği yerdedir. Notun ilk oluşturma zamanı dosyanın kendi zamanına yazılır ve geri okunur: onu saklamayan yerde (Wine,
+      bazı ağ diskleri) zaman kayıttan sonra kaybolur ve günlüğe yazılır, ek özniteliği olmayan Linux dosya sistemindeki gibi.
     - **Klasörün içindekiler** klasörün tutamacından açılır (`NtCreateFile`); bir nottaki bağ yalnız http, https ve mailto
       için sisteme verilir.
     - **Geçersiz ad "yok" demek değildir** (`FaultNoName`): öyle bir dosya olamaz, ama o adla istenen klasör için
@@ -1864,8 +1867,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
       kata yakın sürdü. Öz sınama bu kopyayı çizimden sayar (`plat_frame_bytes`); bellek sınırı her sistemde aynıdır.
     - **Ekran kartıyla çizim Direct3D 11 iledir** (`gfx_dx`, `surf_dx_win32`; toplu çizim ve iç içe kırpma OpenGL ile ortaktır). İki
       tamponlu takas zincirinde gösterilen tamponun içi tanımsız kaldığından her kare önce karta kopyalanır ve pencere yeniden
-      istendiğinde o kopya gösterilir; 1100x720'de kare başına 1,3-2,3 ms ölçüldü. Aygıt giderse program resimsiz sürer, notlar
-      kaydedilmeye devam eder. Kart yoksa işlemci onun yerini alır (WARP).
+      istendiğinde o kopya gösterilir; 1100x720'de kare başına 1,3-2,3 ms ölçüldü. Kart yoksa işlemci onun yerini alır (WARP).
+      - **Aygıt giderse** (sürücü güncellemesi, kartın sıfırlanması) çizici aynı pencerede yeni bir aygıtla sürer. `rend_present` bunu
+        yanıtında söyler (`PresentedAnew`): harfler ve görseller yeniden yüklenir, kare bir kez daha çizilir. Eski aygıtın doku
+        adları yenisinde hiçbir şeyi göstermez. Aygıt bulunamazsa program resimsiz sürer, notları kaydeder ve bir sonraki karede,
+        en sık saniyede bir, yeniden dener.
       - Her nesne bir `Com(tür)`'dür: yalnız onu yapan çağrı verir, yalnız `com_release` alır; iki kez bırakılan ya da bırakılmayan
         nesne derlenmez.
       - Tam piksel merkezinden geçen yatay kenarı Direct3D bir alt satıra sayar, OpenGL üst satıra. Köşe programı yalnız böyle bir
