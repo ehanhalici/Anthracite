@@ -15,7 +15,8 @@ else
   echo "  x11|wayland|win: the window system (default x11)"
   echo "  dx|cpu win:      an .exe for Windows 10 and later, run here with Wine (windows.nix)"
   echo "  --march <name>:  the processor the Release build is for, a clang -march name (default: this machine's);"
-  echo "                   a program for other machines too takes x86-64-v3"
+  echo "                   a program for other machines too takes x86-64 (any) or x86-64-v3 (since 2013, faster), and"
+  echo "                   carries its fonts and tables in itself"
   echo "  ANTHRACITE_CACHE_LINE=64|128|256: cache line of the target (default: this machine's)"
   exit 1
 fi

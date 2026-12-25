@@ -1834,6 +1834,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     - **Veri dosyaları programın içindedir.** On dört Unicode tablosu, arama haritası ve üç yazı tipi, dört IBM Plex Mono yüzüyle aynı
       tabloda durur (`cmake/TextFiles.cmake`). Onları `ingress_read_file` verir: yolu `embedded:` ile başlayan ve tabloda olan ad
       diskten okunmaz. Okuyan modüller farkı görmez, yeni C yoktur.
+      İşlemcisi söylenen (`--march`) program da onları taşır: başka makineye gider, kaynak ağacı orada yoktur.
     - **Giriş yöntemi yoktur** (ibus, fcitx): statik libX11 dil tablolarını derlendiği makinenin klasöründe arar; başka makinede
       Türkçe ve Arapça harflerin hiçbiri yazılamıyordu (denendi). Metni `win/typing` üretir, ölü tuşlar dahil. Öbür X11 programlarında da
       giriş yöntemi açılamayınca bu yol kullanılır; eskiden metin yerelin baytlarıyla geliyordu, UTF-8 değildi.

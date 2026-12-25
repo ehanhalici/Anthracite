@@ -67,6 +67,7 @@ nix-shell
 `musl`, işlemciyle çizen programı kitaplık, yazı tipi ya da veri dosyası istemeyen tek dosya olarak derler; ortamını
 [`musl.nix`](musl.nix) ile kendisi açar. Dosya başka bilgisayara gidecekse işlemcisi de söylenir:
 `./compile.sh -r musl wayland --march x86-64-v3`. Verilmezse program bu makinenin işlemcisi içindir.
+64 bitlik her işlemci için `--march x86-64` yazılır. İşlemcisi söylenen program yazı tiplerini ve tablolarını hep içinde taşır.
 
 `./compile.sh -r dx win` ekran kartıyla (Direct3D 11), `./compile.sh -r cpu win` işlemciyle çizen Windows programını tek `.exe`
 olarak derler (`build-dx-win32/`, `build-cpu-win32/`) ve burada Wine ile açar; ortamını [`windows.nix`](windows.nix) ile kendisi

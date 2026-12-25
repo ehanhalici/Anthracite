@@ -1,7 +1,8 @@
 # The files the text engine and the search read when the program runs: the Unicode tables the build makes, two tables of
 # vendor/unicode, and the faces for what IBM Plex Mono lacks. They are read where they lie, or, in a program that is one
-# file by itself (ANTHRACITE_MUSL, Windows), carried in the program under "embedded:<name>": the file reader of src/ingress
-# answers such a path from the table of cmake/EmbeddedFonts.cmake.
+# file by itself (ANTHRACITE_MUSL, Windows) or is for other machines too (ANTHRACITE_MARCH names their processor), carried in
+# the program under "embedded:<name>": the file reader of src/ingress answers such a path from the table of
+# cmake/EmbeddedFonts.cmake.
 #
 #   ANTHRACITE_CARRIED_FILES        the names in the table, empty when the files are read where they lie
 #   ANTHRACITE_CARRIED_FILE_<name>  the file of a name
@@ -18,7 +19,7 @@ macro(anthracite_carry NAME FILE)
   set(ANTHRACITE_CARRIED_FILE_${NAME} "${FILE}")
 endmacro()
 
-if(ANTHRACITE_MUSL OR ANTHRACITE_WINDOW STREQUAL "win32")
+if(ANTHRACITE_MUSL OR ANTHRACITE_WINDOW STREQUAL "win32" OR NOT ANTHRACITE_MARCH STREQUAL "")
   foreach(name unicode18 unicode18-category unicode18-ignorable unicode18-joining unicode18-normalization
       unicode18-modifier-mark unicode18-script unicode18-script-extensions unicode18-bidi unicode18-word
       unicode18-line unicode18-east-asian search-case-map)
