@@ -50,3 +50,6 @@ fun calls_read(
     from: ptr,
     bytes: size_t(sizeof(ChainCalls))
 ): ptr = "mac#memcpy"
+fun calls_written(to: ptr, from: &ChainCalls, bytes: size_t(sizeof(ChainCalls))): ptr = "mac#memcpy"
+(* bytes of the table at from, which is longer than the calls of the header: the driver's own come behind them. *)
+fun table_read{n:nat}(to: ptr, from: ptr, bytes: size_t(n)): ptr = "mac#memcpy"

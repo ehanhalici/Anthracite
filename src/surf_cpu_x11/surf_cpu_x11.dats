@@ -205,6 +205,7 @@ implement rend_present(r, p) = let
     val () = frame_return(pixels | r)
     val+ ~CPU_SURFACE(_, none) = x11_surface_exchange(p, CPU_SURFACE(Off, kept))
     val () = kept_free(dpy, none)
+    val () = x11_flush(dpy)
 in
-    x11_flush(dpy)
+    PresentedWell()
 end

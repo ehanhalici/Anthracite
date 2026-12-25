@@ -67,6 +67,13 @@ in
     if ap > 0 then ap else 12
 end
 
+implement font_textures_gone(f) = let
+    val () = clear_atlas(f)
+    val () = clear_cache(f)
+in
+    drop_tex(f)
+end
+
 implement store_ttf_metrics(f) = let
     val want = font_get_px(f)
     val px: FontPx = if want > 0 then want else 16
@@ -78,10 +85,8 @@ implement store_ttf_metrics(f) = let
     val () = font_set_line_h(f, ttf_line_height(px, units, asc, desc, lgap))
     val () = font_set_ascender_px(f, ttf_ascent_px(px, units, asc))
     val () = font_set_has_ttf(f, On())
-    val () = clear_atlas(f)
-    val () = clear_cache(f)
-    val () = drop_tex(f)
 in
+    font_textures_gone(f)
 end
 
 (* The line height of a size from the face's metrics: two pixels more than the size when the face

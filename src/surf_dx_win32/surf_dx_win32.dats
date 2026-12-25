@@ -31,6 +31,7 @@ implement surface_open(window, w, h) = SurfaceReady(DX_SURFACE_BARE())
 implement surface_close(window, surface) =
     case+ surface of
     | ~DX_SURFACE_BARE() => ()
+    | ~DX_SURFACE_GONE(_) => ()
     | ~DX_SURFACE(device, context, chain, kept, _) => let
             val () = dx_kept_free(kept)
             val () = dx_release(chain)
@@ -140,43 +141,104 @@ fn chain_make(device: !DxDevice, window: ptr, w: PxPos, h: PxPos):<1> ChainMade 
 
 (* ---- Opening ---- *)
 
+datavtype Opening =
+    (* the device of the renderer, and the surface its frames are shown through *)
+    | OpeningDone of (DxBatchDevice, Surface)
+    | OpeningNone of ()
+
 (* The call that failed is logged; the device may also be gone. *)
-fn given_back(device: DxDevice, context: DxContext):<1> RendOpening = let
+fn given_back(device: DxDevice, context: DxContext):<1> Opening = let
     val () = println!("event=dx_window status=refused lost=", dx_lost_reason(device))
     val () = dx_release(context)
     val () = dx_release(device)
 in
-    RendRefused(RendNoDevice())
+    OpeningNone()
 end
 
-(* The window's surface is the one the frames are shown through from now on. *)
-fn renderer_over(p: !Plat, device: DxDevice, context: DxContext, chain: DxChain):<1> RendOpening =
+fn opened_over(device: DxDevice, context: DxContext, chain: DxChain):<1> Opening =
     case+ dx_device_open(device, chain) of
-    | ~DxReady(dev) => let
-            val was = w32_surface_exchange(
-                p,
-                DX_SURFACE(device, context, chain, DxKeptNone(), ShowingWell())
-            )
-            val () = surface_close(w32_window(p), was)
-        in
-            RendReady(render_over(dev))
-        end
+    | ~DxReady(dev) =>
+        OpeningDone(dev, DX_SURFACE(device, context, chain, DxKeptNone(), ShowingWell()))
     | ~DxRefused() => let
             val () = dx_release(chain)
         in
             given_back(device, context)
         end
 
-implement rend_open(p) =
+fn opened(window: ptr, w: PxPos, h: PxPos):<1> Opening =
     case+ dx_start() of
-    | ~DxNotStarted() => RendRefused(RendNoDevice())
-    | ~DxStarted(device, context) => let
-            val @(w, h) = platform_dimensions(p)
-        in
-            case+ chain_make(device, w32_window(p), w, h) of
-            | ~ChainReady(chain) => renderer_over(p, device, context, chain)
+    | ~DxNotStarted() => OpeningNone()
+    | ~DxStarted(device, context) => (
+            case+ chain_make(device, window, w, h) of
+            | ~ChainReady(chain) => opened_over(device, context, chain)
             | ~ChainNone() => given_back(device, context)
+        )
+
+(* The window's surface is the one the frames are shown through from now on. *)
+implement rend_open(p) = let
+    val @(w, h) = platform_dimensions(p)
+in
+    case+ opened(w32_window(p), w, h) of
+    | ~OpeningNone() => RendRefused(RendNoDevice())
+    | ~OpeningDone(dev, surface) => let
+            val () = surface_close(w32_window(p), w32_surface_exchange(p, surface))
+        in
+            RendReady(render_over(dev))
         end
+end
+
+(* ---- Another device ---------------------------------------------------------------------
+
+   A device goes when its driver is updated, resets the card or the card is taken out, and every texture with it. *)
+
+(* What the change needs of the window, and the surface it leaves: a bare one when no device could be had. *)
+vtypedef Renewing = @{
+    window = ptr,
+    w = PxPos,
+    h = PxPos,
+    surface = Surface
+}
+
+fn device_anew(gone: DxBatchDevice, how: &Renewing >> _):<1> DxBatchDevice = let
+    val () = dx_device_let_go(gone)
+in
+    case+ opened(how.window, how.w, how.h) of
+    | ~OpeningNone() => gone
+    | ~OpeningDone(dev, surface) => let
+            val () = dx_device_follows(dev, gone)
+            val () = surface_close(how.window, how.surface)
+            val () = how.surface := surface
+        in
+            dev
+        end
+end
+
+(* The surface of the device that is gone is closed first: a window has one chain at a time. *)
+fn renewed(r: !Rend, p: !Plat, surface: Surface):<1> Surface = let
+    val window = w32_window(p)
+    val () = surface_close(window, surface)
+    val @(w, h) = platform_dimensions(p)
+    var how: Renewing = @{window = window, w = w, h = h, surface = DX_SURFACE_BARE()}
+    val () = render_device_change{Renewing}(r, device_anew, how)
+    val @{window = _, w = _, h = _, surface = surface} = how
+in
+    surface
+end
+
+(* The program keeps its notes and goes on saving them, with a picture or without. *)
+fn renewal_told(surface: Surface):<1> @(Surface, Presented) =
+    case+ surface of
+    | DX_SURFACE(_, _, _, _, _) => let
+            val () = println!("event=dx_device status=renewed")
+        in
+            @(surface, PresentedAnew())
+        end
+    | ~DX_SURFACE_BARE() => let
+            val () = println!("event=dx_device status=gone fallback=no_picture")
+        in
+            @(DX_SURFACE_GONE(mono_ns()), PresentedWell())
+        end
+    | DX_SURFACE_GONE(_) => @(surface, PresentedWell())
 
 (* ---- The frame ---- *)
 
@@ -207,10 +269,9 @@ fn loss_logged{r:int}(device: !DxDevice, r: int(r)):<1> void =
         dx_reason(r),
         " cause=",
         dx_lost_reason(device),
-        " fallback=no_picture"
+        " fallback=another_device"
     )
 
-(* The program keeps its notes and goes on saving them; only its picture stands still. *)
 fn loss_told{r:int}(device: !DxDevice, showing: Showing, r: int(r)):<1> Showing = let
     val () =
         case+ showing of
@@ -247,6 +308,7 @@ end
 implement surface_exposed(window, surface) =
     case+ surface of
     | DX_SURFACE_BARE() => ()
+    | DX_SURFACE_GONE(_) => ()
     | @DX_SURFACE(device, context, chain, kept, showing) => let
             val () =
                 if dx_frame_again(context, chain, kept) then
@@ -257,22 +319,51 @@ implement surface_exposed(window, surface) =
             fold@(surface)
         end
 
-fn surface_shown(surface: !Surface >> _):<1> void =
+datatype Shown =
+    | PictureStays
+    (* it is time to ask for another device *)
+    | PictureEnded
+
+(* Between two tries to get a device, in nanoseconds: a driver that is being updated takes seconds. *)
+macdef DEVICE_TRIED_EVERY = 1000000000LL
+
+fn gone_shown(tried: TriedAt):<1> Shown =
+    if mono_ns() - tried >= DEVICE_TRIED_EVERY then
+        PictureEnded()
+    else let
+        val () = frame_waited()
+    in
+        PictureStays()
+    end
+
+fn surface_shown(surface: !Surface >> _):<1> Shown =
     case+ surface of
-    | DX_SURFACE_BARE() => ()
+    | DX_SURFACE_BARE() => PictureStays()
+    | DX_SURFACE_GONE(tried) => gone_shown(tried)
     | @DX_SURFACE(device, context, chain, kept, showing) => let
             val () = kept := dx_frame_keep(device, context, chain, kept)
             val () = showing := shown(device, chain, showing)
+            val what = (
+                case+ showing of
+                | ShowingWell() => PictureStays()
+                | ShowingFails() => PictureStays()
+                | ShowingEnded() => PictureEnded()
+            ): Shown
         in
-            fold@(surface)
+            fold@(surface);
+            what
         end
 
 (* The surface is out of the window while its frame is shown: nothing here runs the window function, which alone would
    ask for it. *)
 implement rend_present(r, p) = let
     val surface = w32_surface_exchange(p, DX_SURFACE_BARE())
-    val () = surface_shown(surface)
-    val out = w32_surface_exchange(p, surface)
+    val @(surface, presented) = (
+        case+ surface_shown(surface) of
+        | PictureStays() => @(surface, PresentedWell())
+        | PictureEnded() => renewal_told(renewed(r, p, surface))
+    ): @(Surface, Presented)
+    val () = surface_close(w32_window(p), w32_surface_exchange(p, surface))
 in
-    surface_close(w32_window(p), out)
+    presented
 end

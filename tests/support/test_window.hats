@@ -43,6 +43,12 @@ in
     rend_flush(r)
 end
 
+(* The frame is shown; that the renderer goes on with another graphics card is told. *)
+fun test_presented(r: !Rend, p: !Plat): void =
+    case+ rend_present(r, p) of
+    | PresentedWell() => ()
+    | PresentedAnew() => println!("presented=anew")
+
 fun test_window_close(p: Plat, r: Rend): void = let
     val () = rend_close(r)
 in

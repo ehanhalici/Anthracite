@@ -223,7 +223,7 @@ fun paint{nD1,tD1:nat}(
     val () = performance_set_sample_tag(0)
     val () = frame_finish(r)
     val t2 = mono_ns()
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
     val t3 = mono_ns()
 in
     @(t1 - t0, t2 - t1, t3 - t2)

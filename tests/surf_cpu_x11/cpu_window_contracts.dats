@@ -71,7 +71,7 @@ fn frame_shown(p: !Plat, r: !Rend, k: Int): void = let
     val () = rend_begin(r, w, h)
     val () = if k > 0 then rects_drawn(r, k) else ()
     val () = rend_flush(r)
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
     (* a question: its answer comes after everything before it is done *)
     val owned = plat_owns(p, SelPrimary())
 in

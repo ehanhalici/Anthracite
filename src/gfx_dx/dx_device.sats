@@ -4,6 +4,7 @@ staload "gfx_gpu/gpu_dev.sats"
 staload OBJECT = "gfx_dx/dx_object.sats"
 
 (* One reference to each: gfx_dx/dx_object.sats. *)
+vtypedef DxBatchDevice = GpuDev
 vtypedef DxDevice = $OBJECT.Com($OBJECT.DkDevice())
 vtypedef DxContext = $OBJECT.Com($OBJECT.DkContext())
 vtypedef DxChain = $OBJECT.Com($OBJECT.DkChain())
@@ -55,6 +56,10 @@ datavtype DxOpening =
 (* The programs and what they need, drawing in the chain's buffer. The device of the batch renderer holds references of
    its own, and gives the chain the size of the frames. *)
 fun dx_device_open(device: !DxDevice, chain: !DxChain):<1> DxOpening
+(* A device that is gone lets go of the chain, for a window has one at a time. It draws nothing from then on. *)
+fun dx_device_let_go(gone: !DxBatchDevice):<1> void
+(* next takes the place of gone, which is closed: no texture next will make has the name of one of gone. *)
+fun dx_device_follows(next: !DxBatchDevice, gone: DxBatchDevice):<1> void
 
 (* ---- The last frame ---------------------------------------------------------------
 

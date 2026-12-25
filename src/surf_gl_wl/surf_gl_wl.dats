@@ -688,7 +688,7 @@ in
     fits
 end
 
-implement rend_present(r, p) =
+fn frame_presented(p: !Plat):<1> void =
     if is_fitting(p) then let
         val place = place_ready(p)
         val @(w, h) = platform_dimensions(p)
@@ -699,3 +699,9 @@ implement rend_present(r, p) =
             asked_later(p)
     end else
         asked_later(p)
+
+implement rend_present(r, p) = let
+    val () = frame_presented(p)
+in
+    PresentedWell()
+end

@@ -20,6 +20,13 @@ implement render_over(dev) =
         vh = 1
     })
 
+implement render_device_change(r, change, env) = let
+    val+ @REND(s) = r
+    val () = s.dev := change(s.dev, env)
+in
+    fold@(r)
+end
+
 implement rend_close(r) = let
     val+ ~REND(s) = r
     val () = gpu_close(s.dev)

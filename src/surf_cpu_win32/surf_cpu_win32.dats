@@ -285,6 +285,7 @@ implement rend_present(r, p) = let
     val surface = surface_with(size, pixels | r, surface, frame)
     val out = w32_surface_exchange(p, surface)
     val () = surface_close(w32_window(p), out)
+    val () = frame_return(pixels | r)
 in
-    frame_return(pixels | r)
+    PresentedWell()
 end

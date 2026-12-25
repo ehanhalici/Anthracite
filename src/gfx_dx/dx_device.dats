@@ -181,7 +181,7 @@ in
     GPU_DX(@{
         device = device,
         context = context,
-        chain = chain,
+        chain = ChainHeld(chain),
         programs = programs,
         states = states,
         stores = stores,
@@ -259,6 +259,11 @@ fn target_free(target: FrameTarget):<!ref,!wrt> void =
             dx_release(buffer)
         end
 
+fn chain_free(chain: FrameChain):<!ref,!wrt> void =
+    case+ chain of
+    | ~ChainNone() => ()
+    | ~ChainHeld(chain) => dx_release(chain)
+
 implement gpu_close(d) = let
     val+ ~GPU_DX(s) = d
     val () = target_free(s.target)
@@ -266,8 +271,31 @@ implement gpu_close(d) = let
     val () = programs_free(s.programs)
     val () = states_free(s.states)
     val () = stores_free(s.stores)
+    val () = chain_free(s.chain)
+    val () = dx_release(s.context)
 in
-    shared_free(@{device = s.device, context = s.context, chain = s.chain})
+    dx_release(s.device)
+end
+
+implement dx_device_let_go(gone) = let
+    val+ @GPU_DX(s) = gone
+    val () = target_none(s.context, 0u, the_null_ptr, the_null_ptr)
+    val () = target_free(s.target)
+    val () = s.target := TargetNone()
+    val () = chain_free(s.chain)
+    val () = s.chain := ChainNone()
+in
+    fold@(gone)
+end
+
+implement dx_device_follows(next, gone) = let
+    val+ GPU_DX(was) = gone
+    val name = was.next
+    val+ @GPU_DX(s) = next
+    val () = s.next := name
+    prval () = fold@(next)
+in
+    gpu_close(gone)
 end
 
 (* ---- The frame ---- *)
@@ -332,26 +360,35 @@ in
     ID3D11DeviceContext_RSSetViewports(context, 1u, port)
 end
 
-(* The buffers of the chain get the size of the frame. One of them can only be let go of when nothing refers to it. *)
+(* The buffers of the chain get the size, and the one the next frame is drawn in is taken; none when either fails. *)
+fn target_of(
+    device: !Com(DkDevice),
+    chain: !FrameChain,
+    failing: &bool >> _,
+    w: PxPos,
+    h: PxPos
+):<1> FrameTarget =
+    case+ chain of
+    | ChainNone() => TargetNone()
+    | ChainHeld(chain) => let
+            val r = IDXGISwapChain1_ResizeBuffers(chain, 0u, u_of(w), u_of(h), SAME_FORMAT, 0u)
+            val () = frame_call(failing, "ResizeBuffers", r)
+        in
+            if r >= 0 then
+                target_make(device, chain, failing)
+            else
+                TargetNone()
+        end
+
+(* One of the chain's buffers can only be let go of when nothing refers to it. *)
 fn frame_fit(d: !GpuDev, w: PxPos, h: PxPos):<1> void = let
     val+ @GPU_DX(s) = d
     val () = target_none(s.context, 0u, the_null_ptr, the_null_ptr)
     val () = target_free(s.target)
-    val r = IDXGISwapChain1_ResizeBuffers(s.chain, 0u, u_of(w), u_of(h), SAME_FORMAT, 0u)
-    val () = frame_call(s.unfit, "ResizeBuffers", r)
-    val () =
-        if r >= 0 then let
-            val () = s.target := target_make(s.device, s.chain, s.unfit)
-            val () = view_sent(s.context, s.stores, w, h)
-            val () = s.w := w
-        in
-            s.h := h
-        end else let
-            val () = s.target := TargetNone()
-            val () = s.w := 0
-        in
-            s.h := 0
-        end
+    val () = s.target := target_of(s.device, s.chain, s.unfit, w, h)
+    val () = view_sent(s.context, s.stores, w, h)
+    val () = s.w := w
+    val () = s.h := h
 in
     fold@(d)
 end

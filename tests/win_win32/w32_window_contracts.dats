@@ -96,7 +96,7 @@ fn frame_shown(p: !Plat, r: !Rend, k: Int): void = let
     val () = rend_begin(r, w, h)
     val () = if k > 0 then rects_drawn(r, k) else ()
     val () = rend_flush(r)
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
 in
     println!("frame w=", w, " h=", h)
 end
@@ -108,7 +108,7 @@ fun frames_shown{k:nat} .<k>. (p: !Plat, r: !Rend, left: int(k)): void =
         val shade = g0int2uint_int_uint(g0int_mod_int(left, 200)) << 8
         val () = rend_rect(r, 0, 0, w, h, shade lor 0xFFu)
         val () = rend_flush(r)
-        val () = rend_present(r, p)
+        val () = test_presented(r, p)
     in
         frames_shown(p, r, left - 1)
     end else

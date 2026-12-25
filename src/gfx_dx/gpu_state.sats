@@ -22,6 +22,11 @@ datavtype FrameTarget =
     | TargetNone of ()
     | TargetReady of (Com(DkTexture), Com(DkTarget))
 
+(* None once the device is gone and let go of it. *)
+datavtype FrameChain =
+    | ChainNone of ()
+    | ChainHeld of (Com(DkChain))
+
 vtypedef Programs = @{
     vertex = Com(DkVertexProgram),
     layout = Com(DkVertexLayout),
@@ -55,7 +60,7 @@ datavtype GpuDevState =
     GPU_DX of @{
         device = Com(DkDevice),
         context = Com(DkContext),
-        chain = Com(DkChain),
+        chain = FrameChain,
         programs = Programs,
         states = States,
         stores = Stores,

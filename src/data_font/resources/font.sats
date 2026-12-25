@@ -72,6 +72,9 @@ fun font_open():<1> Font
 fun font_free(f: Font):<1> void
 (* Of a font that r drew with: its textures in r go too. *)
 fun font_close(f: Font, r: !Rend):<1> void
+(* The renderer has none of its textures any more (gfx/present.sats): each glyph is drawn and sent again when a frame asks
+   for it. *)
+fun font_textures_gone(f: !Font):<1> void
 fun font_release(slot: Option_vt(Font)):<1> void
 (* One more of k in the work this Font's thread counted (foundation/work_tally.sats). *)
 fun font_count(f: !Font, k: WorkCount):<!wrt> void

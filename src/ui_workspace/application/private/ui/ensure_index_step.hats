@@ -420,6 +420,15 @@ in
     performance_mark_end(PERF_PHASE_APP_DRAW, t_draw)
 end
 
+implement app_textures_gone(a, f) =
+    case+ a of
+    | @APP(s) => let
+            val () = cache_textures_gone(s.cache)
+            prval () = fold@(a)
+        in
+            font_textures_gone(f)
+        end
+
 implement app_trace_frames(a) =
     case+ a of
     | @APP(s) => let

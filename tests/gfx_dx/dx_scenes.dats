@@ -45,7 +45,7 @@ fun show_from{n:nat | n <= SCENES} .<SCENES-n>. (
     if n < SCENES then let
         val @(w, h) = platform_dimensions(p)
         val () = scene_draw(r, t, w, h, n)
-        val () = rend_present(r, p)
+        val () = test_presented(r, p)
         val () = scene_told(n)
         val () = fileref_flush(stdout_ref)
         val () = wait_for_word()

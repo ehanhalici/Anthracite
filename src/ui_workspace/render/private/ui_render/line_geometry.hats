@@ -143,6 +143,12 @@ in
     memo_free(memo)
 end
 
+implement cache_textures_gone(c) = let
+    val () = texts_free(c.texts)
+in
+    c.texts := TextNil()
+end
+
 implement cache_free(c) = let
     val @{
         texts = texts,

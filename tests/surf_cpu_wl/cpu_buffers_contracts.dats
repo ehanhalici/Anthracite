@@ -73,7 +73,7 @@ fn frame_drawn(p: !Plat, r: !Rend, k: Int): void = let
     val () = rend_begin(r, w, h)
     val () = if k > 0 then rects_drawn(r, k) else ()
     val () = rend_flush(r)
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
 in
     println!("drawn w=", w, " h=", h)
 end

@@ -18,6 +18,8 @@ fun app_open(pf: !Ingress | vault: string): App
 fun app_free(pf: !Ingress | a: App): void
 (* The frame's time is read through ingress (pf); its background work is a quota per draw pass. *)
 fun app_draw(pf: !Ingress | a: !App, f: !Font, r: !Rend, w: PxPos, h: PxPos): void
+(* The renderer has none of its textures any more (gfx/present.sats). *)
+fun app_textures_gone(a: !App, f: !Font): void
 fun app_work_pending(pf: !Ingress | a: !App): bool
 (* Milliseconds the loop may sleep: 0 when a repaint is due, ~1 when no deadline is armed (wait for input). *)
 fun app_idle_wait(pf: !Ingress | a: !App): [r:int | r >= ~1] int(r)

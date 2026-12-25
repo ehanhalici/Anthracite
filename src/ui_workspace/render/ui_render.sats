@@ -331,6 +331,8 @@ fun tabs_embed_select(
 
 (* The work not taken yet and that of the documents it held. *)
 fun cache_free(c: Cache):<1> PendingWork
+(* The renderer has none of its textures any more (gfx/present.sats): the images are read again as the frames ask. *)
+fun cache_textures_gone(c: &Cache >> _):<1> void
 fun draw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,

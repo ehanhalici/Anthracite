@@ -13,5 +13,13 @@ datavtype RendOpening =
     | RendRefused of RendFault
 
 fun rend_open(p: !Plat):<1> RendOpening
+
+(* What the renderer still has after a frame was shown. *)
+datatype Presented =
+    | PresentedWell
+    (* the graphics card was gone and the renderer goes on with another: no Tex made before names a texture any more, and
+       the frame has to be drawn again *)
+    | PresentedAnew
+
 (* Shows the frame drawn since rend_begin (and flushed) in the window. *)
-fun rend_present(r: !Rend, p: !Plat):<1> void
+fun rend_present(r: !Rend, p: !Plat):<1> Presented

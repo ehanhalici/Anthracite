@@ -34,7 +34,7 @@ fn frame_of(p: !Plat, r: !Rend, w: PxPos, h: PxPos, shade: Nat): void = let
     val () = rend_blur_rect(r, 30, 30, 100, 50, 4)
     val () = rend_flush(r)
 in
-    rend_present(r, p)
+    test_presented(r, p)
 end
 
 fun frames{k:nat} .<k>. (p: !Plat, r: !Rend, left: int(k)): void =
@@ -64,7 +64,7 @@ fn texture_used(p: !Plat, r: !Rend): void = let
     val () = rend_begin(r, 1100, 720)
     val () = rend_quad(r, tex, ShadeAlpha(), 10, 10, 200, 200, 0.0, 0.0, 1.0, 1.0, 0xFFFFFFFFu)
     val () = rend_flush(r)
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
 in
     rend_tex_free(r, tex)
 end
@@ -92,6 +92,7 @@ fn addresses(p: !Plat): Addresses = let
     val () =
         case+ surface of
         | DX_SURFACE_BARE() => ()
+        | DX_SURFACE_GONE(_) => ()
         | @DX_SURFACE(d, _, c, _, _) => let
                 val _ = device_address(device, d, sizeof<ptr>)
                 val _ = chain_address(chain, c, sizeof<ptr>)
@@ -179,20 +180,34 @@ implement present_failed(chain, interval, flags) = HEADER_INVALID_CALL
 
 implement present_lost(chain, interval, flags) = HEADER_DEVICE_REMOVED
 
-(* The frames of a chain whose Present is another one, and how long they take; the chain gets its own table back. *)
+(* Room for a whole table: a chain that is let go of asks one of the driver's own calls behind those of the header to
+   take it down. *)
+#define TABLE_BYTES 512
+
+(* The frames of a chain whose Present is another one, and how long they take. The chain gets its own table back, unless
+   the window has another by then: that one's table is its own. *)
 fn unseen_frames(p: !Plat, r: !Rend, present: PresentCall): void = let
     val chain = (addresses(p)).chain
     var own: ptr
     val _ = address_read(own, chain, sizeof<ptr>)
+    val table = bufn_make(TABLE_BYTES)
+    val _ = table_read(bufn_ptr(table), own, i2sz(TABLE_BYTES))
     var calls: ChainCalls
     val _ = calls_read(calls, own, sizeof<ChainCalls>)
     val () = calls.Present := present
-    var other: ptr = addr@ calls
+    val _ = calls_written(bufn_ptr(table), calls, sizeof<ChainCalls>)
+    var other: ptr = bufn_ptr(table)
     val _ = address_written(chain, other, sizeof<ptr>)
     val start = tick_count()
     val () = frames(p, r, 60)
     val ms = tick_count() - start
-    val _ = address_written(chain, own, sizeof<ptr>)
+    val () =
+        if (addresses(p)).chain = chain then let
+            val _ = address_written(chain, own, sizeof<ptr>)
+        in
+        end else
+            ()
+    val () = bufn_free(table)
     val () = println!("frames=60 ms=", ms)
 in
     fileref_flush(stdout_ref)
@@ -208,13 +223,30 @@ in
     0
 end
 
+(* A texture made before the device went, and one made after: the name of the first names nothing, and is not given
+   again; to free it does nothing. *)
+fn lost(p: Plat, r: Rend): int = let
+    val before = rend_tex_r8(r, 256, 256)
+    val () = frames(p, r, 5)
+    val () = unseen_frames(p, r, present_lost)
+    val after = rend_tex_r8(r, 256, 256)
+    val () = println!("before=", before.name, " after=", after.name)
+    val () = rend_tex_free(r, before)
+    val () = textures(p, r, 5)
+    val () = rend_tex_free(r, after)
+    val () = test_window_close(p, r)
+    val () = println!("live=", mem_live())
+in
+    0
+end
+
 fn run(p: Plat, r: Rend, what: string): int =
     if what = "occluded" then
         unseen(p, r, present_occluded)
     else if what = "failed" then
         unseen(p, r, present_failed)
     else if what = "lost" then
-        unseen(p, r, present_lost)
+        lost(p, r)
     else if what = "long" then
         life(p, r, 8)
     else

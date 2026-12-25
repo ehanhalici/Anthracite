@@ -492,6 +492,7 @@ end
 implement rend_present(r, p) = let
     val (size, pixels | frame) = frame_lend(r)
     val () = frame_out(size, pixels | r, p, frame)
+    val () = frame_return(pixels | r)
 in
-    frame_return(pixels | r)
+    PresentedWell()
 end

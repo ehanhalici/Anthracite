@@ -52,17 +52,23 @@ def life(wine, exe, log):
 
 
 def unseen(wine, exe, log):
-    """Sixty frames that Present did not show: each waits a frame's time, and the log has one line for all of them."""
+    """Sixty frames that Present did not show: each waits a frame's time, and the log has one line for all of them. One
+    whose device is gone is the last of that device: the window goes on with another, whose textures have new names."""
     wanted = {"occluded": [],
               "failed": ["event=dx_call status=failed call=Present reason=invalid_call answer=-2005270527"],
-              "lost": ["event=dx_device status=lost reason=device_removed cause=none fallback=no_picture"]}
+              "lost": ["event=dx_device status=lost reason=device_removed cause=none fallback=another_device",
+                       "event=dx_device status=renewed"]}
     for how, lines in wanted.items():
         code, told = ran(wine, exe, how, log)
         said = [line for line in told.splitlines() if line.startswith("event=")]
         assert code == 0 and told.rstrip().endswith("live=0"), f"{how}: {code} {told}"
         assert said == lines, f"{how}: {said}"
         ms = numbers(re.search("frames=60 .*", told)[0])["ms"]
-        assert ms >= 60 * FRAME_MS * 0.9, f"{how}: 60 frames in {ms} ms"
+        if how == "lost":
+            names = numbers(re.search("before=.*", told)[0])
+            assert told.count("presented=anew") == 1 and names["after"] > names["before"] > 0, f"{how}: {told}"
+        else:
+            assert ms >= 60 * FRAME_MS * 0.9, f"{how}: 60 frames in {ms} ms"
         print(f"event=unseen how={how} status=ok ms={ms}")
 
 

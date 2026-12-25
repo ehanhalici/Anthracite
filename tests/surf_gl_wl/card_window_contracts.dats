@@ -84,7 +84,7 @@ fn frame_drawn(p: !Plat, r: !Rend, k: I32): void = let
     val () = rend_begin(r, w, h)
     val () = if k > 0 then rects_drawn(r, k) else ()
     val () = rend_flush(r)
-    val () = rend_present(r, p)
+    val () = test_presented(r, p)
 in
     println!("frame w=", w, " h=", h)
 end
@@ -148,7 +148,7 @@ fn scene_shown(p: !Plat, r: !Rend, tools: !Tools, n: I32): void =
                 val @(w, h) = platform_dimensions(p)
                 val () = scene_draw(r, t, w, h, n)
                 val sum = frame_sum(r, w, h)
-                val () = rend_present(r, p)
+                val () = test_presented(r, p)
                 prval () = fold@(tools)
             in
                 println!("scene=", scene_name(n), " sum=", sum)

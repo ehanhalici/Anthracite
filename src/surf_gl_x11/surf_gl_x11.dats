@@ -188,6 +188,7 @@ implement rend_open(p) =
 
 implement rend_present(r, p) = let
     val @(dpy, win) = x11_connection(p)
+    val () = glXSwapBuffers(dpy, win)
 in
-    glXSwapBuffers(dpy, win)
+    PresentedWell()
 end

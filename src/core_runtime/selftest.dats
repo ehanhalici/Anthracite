@@ -389,8 +389,11 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font):<1> void = let
         | ~StrlenTooLong() => ()
     )
     val () = rend_flush(r)
-    val () = rend_present(r, p)
 in
+    (* one frame, and nothing of it is drawn again *)
+    case+ rend_present(r, p) of
+    | PresentedWell() => ()
+    | PresentedAnew() => ()
 end
 
 (* Milliseconds from a to b: 0 when b is before a, saturating at the largest int. *)

@@ -140,8 +140,25 @@ in
     dirty
 end
 
-(* trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the loop starts. *)
-fn frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void = let
+(* A frame drawn with textures that are gone has to be drawn again. *)
+fn frame_owed(a: !App, f: !Font, presented: Presented):<1> Repaint =
+    case+ presented of
+    | PresentedWell() => RepaintClean()
+    | PresentedAnew() => let
+            val () = app_textures_gone(a, f)
+        in
+            RepaintNeeded()
+        end
+
+(* Whether another frame has to follow whatever happens. trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the
+   loop starts. *)
+fn frame_present(
+    pf: !Ingress | p: !Plat,
+    a: !App,
+    f: !Font,
+    r: !Rend,
+    trace: Toggle
+):<1> Repaint = let
     val started = ingress_now(pf | )
     val pf0 = performance_mark()
     val @(w, h) = platform_dimensions(p)
@@ -149,12 +166,13 @@ fn frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: To
     val () = app_draw(pf | a, f, r, w, h)
     val () = rend_flush(r)
     val ps0 = performance_mark()
-    val () = rend_present(r, p)
+    val presented = rend_present(r, p)
     val () = performance_mark_end(PERF_PHASE_PLAT_SWAP, ps0)
     val () = performance_mark_end(PERF_PHASE_FRAME_TOTAL, pf0)
     val () = font_work_publish(f)
+    val () = frame_trace(trace, started, ingress_now(pf | ))
 in
-    frame_trace(trace, started, ingress_now(pf | ))
+    frame_owed(a, f, presented)
 end
 
 fn frame_draw_if_needed(
@@ -164,13 +182,31 @@ fn frame_draw_if_needed(
     r: !Rend,
     dirty: Repaint,
     trace: Toggle
-):<1> void =
+):<1> Repaint =
     if app_work_pending(pf | a) then
         frame_present(pf | p, a, f, r, trace)
     else
         case+ dirty of
-        | RepaintClean() => ()
+        | RepaintClean() => RepaintClean()
         | RepaintNeeded() => frame_present(pf | p, a, f, r, trace)
+
+(* Waits for the next event, or not when there is work, or a frame owed; which it gives back. *)
+fn frame_rest(pf: !Ingress | p: !Plat, a: !App, owed: Repaint):<1> Repaint = let
+    val () = platform_wait_logged(
+        pf | p,
+        (
+            case+ owed of
+            | RepaintNeeded() => 0
+            | RepaintClean() =>
+                if app_work_pending(pf | a) then
+                    0
+                else
+                    app_idle_wait(pf | a)
+        ): WaitMs
+    )
+in
+    owed
+end
 
 fn frame_draw(
     pf: !Ingress | p: !Plat,
@@ -179,30 +215,25 @@ fn frame_draw(
     r: !Rend,
     dirty: Repaint,
     trace: Toggle
-):<1> void = let
-    val () = frame_draw_if_needed(pf | p, a, f, r, dirty, trace)
-in
-    platform_wait_logged(
-        pf | p,
-        (
-            if app_work_pending(pf | a) then
-                0
-            else
-                app_idle_wait(pf | a)
-        ): WaitMs
-    )
-end
+):<1> Repaint = frame_rest(pf | p, a, frame_draw_if_needed(pf | p, a, f, r, dirty, trace))
 
 (* The session loop runs until the window closes; it is the one place a frame
    budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
    a tail call, so it compiles to a jump and uses no stack per frame. *)
-fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void =
+fun frame_loop(
+    pf: !Ingress | p: !Plat,
+    a: !App,
+    f: !Font,
+    r: !Rend,
+    owed: Repaint,
+    trace: Toggle
+):<1> void =
     if is_off(plat_running(p)) then
         ()
     else let
         (* other programs' changes first: an edit that follows them starts from what they wrote *)
         val external = app_external_poll(pf | a)
-        val drained = drain(pf | p, a, f, r)
+        val drained = repaint_merge(owed, drain(pf | p, a, f, r))
         (* what handling them wrote (a save, an unsaved copy) shows in this frame *)
         val written = app_external_poll(pf | a)
         val dirty = (
@@ -215,25 +246,23 @@ fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Togg
         if is_off(plat_running(p)) then
             ()
         else let
-            val () = frame_draw(pf | p, a, f, r, dirty, trace)
+            val owed = frame_draw(pf | p, a, f, r, dirty, trace)
         in
-            frame_loop(pf | p, a, f, r, trace)
+            frame_loop(pf | p, a, f, r, owed, trace)
         end
     end
 
-fn first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle):<1> void = let
-    val () = frame_present(pf | p, a, f, r, trace)
+fn first_frame(
+    pf: !Ingress | p: !Plat,
+    a: !App,
+    f: !Font,
+    r: !Rend,
+    trace: Toggle
+):<1> Repaint = let
+    val owed = frame_present(pf | p, a, f, r, trace)
     val () = println!("event=workspace_frame status=presented")
 in
-    platform_wait_logged(
-        pf | p,
-        (
-            if app_work_pending(pf | a) then
-                0
-            else
-                app_idle_wait(pf | a)
-        ): WaitMs
-    )
+    frame_rest(pf | p, a, owed)
 end
 
 implement event_loop_run(pf | p, a, f, r) = let
@@ -249,8 +278,8 @@ in
         ()
     else let
         val () = plat_also_wake(p, app_watch_wake(a))
-        val () = first_frame(pf | p, a, f, r, trace)
+        val owed = first_frame(pf | p, a, f, r, trace)
     in
-        frame_loop(pf | p, a, f, r, trace)
+        frame_loop(pf | p, a, f, r, owed, trace)
     end
 end
