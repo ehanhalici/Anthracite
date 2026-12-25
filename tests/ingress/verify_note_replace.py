@@ -195,21 +195,30 @@ def without_the_swap(exe, root):
 
 
 def without_any_call(exe, root):
-    """Nor a second link: compared again, then renamed."""
+    """Nor a second link: the note is moved aside and the new text copied into a new file, made only where there is none."""
     refused = {SWAP, TAKE, LINK}
     note = note_in(folder(root))
     answer = replace(exe, note, OLD, refused=refused)
-    assert answer["status"] == "done" and answer["changes"] == "1", answer
+    assert answer["status"] == "done" and answer["changes"] == "2", answer
     assert is_stamped(answer, note)
     holds(note, MINE)
     note = note_in(folder(root))
     answer = replace(exe, note, OLD, {1: moves(note, THEIRS)}, refused=refused)
     assert answer["status"] == "foreign", answer
     holds(note, THEIRS)
+    # after the last refusal, when nothing has the name: the copy leaves what another program made there
+    note = note_in(folder(root))
+    answer = replace(exe, note, OLD, {4.5: moves(note, THEIRS)}, refused=refused)
+    assert answer["status"] == "foreign", answer
+    holds(note, THEIRS, OLD)
     note = note_in(folder(root), None)
     answer = replace(exe, note, "-new", refused=refused)
-    assert answer["status"] == "done", answer
+    assert answer["status"] == "done" and answer["changes"] == "1" and is_stamped(answer, note), answer
     holds(note, MINE)
+    note = note_in(folder(root), None)
+    answer = replace(exe, note, "-new", {3.5: moves(note, THEIRS)}, refused=refused)
+    assert answer["status"] == "foreign", answer
+    holds(note, THEIRS)
 
 
 def staged_name(name, number):

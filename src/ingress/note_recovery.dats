@@ -296,10 +296,31 @@ in
     SettledStays()
 end
 
-(* The file at place gets the first name from number on that nothing has. A name is taken in one step, so
-   a file another program makes there meanwhile is not lost. Only where the file system has no such step
-   (os/files.sats rename_new) is the name taken by a plain rename, after it was asked for: what another
-   program puts there between the two would be lost. *)
+(* The note's own creation time goes with its bytes (os/files.sats kept_birth_time). *)
+fun creation_carried(place: string, to: string): void = let
+    var seconds: llint = 0LL
+    var nanoseconds: SubSecond = 0
+in
+    case+ kept_birth_time(place, seconds, nanoseconds) of
+    | BirthKept() => effect_free(keep_birth_time(to, seconds, nanoseconds))
+    | BirthNotKept() => ()
+    | BirthNoTimeRecord() => ()
+end
+
+implement name_taken(place, to) =
+    case+ rename_new(place, to) of
+    | ~EffectDone() => NameMoved()
+    | ~EffectFailed(_) =>
+        case+ copy_file(place, to) of
+        | ~EffectDone() => let
+                val () = creation_carried(place, to)
+                val () = forget_copy(place)
+            in
+                NameCopied()
+            end
+        | ~EffectFailed(e) => NameNot(e)
+
+(* The file at place gets the first name from number on that nothing has. *)
 fun name_found{k:pos | k <= NAMES_MAX} .<NAMES_MAX-k>. (
     pf: !Ingress | place: string,
     note: !Buf,
@@ -309,18 +330,15 @@ fun name_found{k:pos | k <= NAMES_MAX} .<NAMES_MAX-k>. (
 ): Settled = let
     val path = recovered_path(note, naming, number)
 in
-    case+ rename_new(place, buf_cstr(path)) of
-    | ~EffectDone() => recovered_told(place, path)
-    | ~EffectFailed(_) =>
-        if is_free(pf | buf_cstr(path)) then
-            case+ rename_path(place, buf_cstr(path)) of
-            | ~EffectDone() => recovered_told(place, path)
-            | ~EffectFailed(_) => let
-                    val () = buf_free(path)
-                in
-                    stays_told(place)
-                end
-        else let
+    case+ name_taken(place, buf_cstr(path)) of
+    | ~NameMoved() => recovered_told(place, path)
+    | ~NameCopied() => recovered_told(place, path)
+    | ~NameNot(_) =>
+        if is_free(pf | buf_cstr(path)) then let
+            val () = buf_free(path)
+        in
+            stays_told(place)
+        end else let
             val is_there = is_copy_of(pf | buf_cstr(path), bytes)
             val () = buf_free(path)
         in
@@ -377,9 +395,10 @@ fun settled_as(pf: !Ingress | place: string, note: string, naming: Naming): Sett
 fun settled_back(pf: !Ingress | place: string, note: string): Settled = let
     val own = need_path(note)
 in
-    case+ rename_new(place, note) of
-    | ~EffectDone() => recovered_told(place, own)
-    | ~EffectFailed(_) => let
+    case+ name_taken(place, note) of
+    | ~NameMoved() => recovered_told(place, own)
+    | ~NameCopied() => recovered_told(place, own)
+    | ~NameNot(_) => let
             val () = buf_free(own)
         in
             settled_as(pf | place, note, NamedAfterNote())

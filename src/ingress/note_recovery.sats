@@ -6,6 +6,7 @@
    and "kurtarılan not.md", "kurtarılan not 2.md", ... for a file whose name does not say whose it is (the
    ".anthracite.tmp" of earlier versions). *)
 staload "mem.sats"
+staload "effect/need.sats"
 staload "os/beside_names.sats"
 staload "ingress/ingress.sats"
 
@@ -49,6 +50,19 @@ fun base_beside(copy: Buf): Buf
 
 (* The file at path (a C string) is removed when it is there; a failed removal is reported. *)
 fun forget_copy(path: string): void
+
+(* How a file got a path. *)
+datavtype NameTaken =
+    | NameMoved of ()
+    (* the bytes are a new file there, and the first one is gone *)
+    | NameCopied of ()
+    | NameNot of IngressError
+
+(* The file at place gets the path to when nothing is there: what another program makes there first stays, and
+   place then too. Where the file system has no step for that (os/files.sats rename_new) the bytes go into a new
+   file, which every system makes only when there is none. A program that ends meanwhile leaves half of them there
+   and all of them at place. *)
+fun name_taken(place: string, to: string): NameTaken
 
 (* What the file at path holds against the bytes it is to hold. *)
 datatype FileHolds =

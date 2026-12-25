@@ -12,9 +12,7 @@
      - nothing stays beside the note when no call failed;
      - once the vault is opened again and no call fails, no file is hidden beside the note and what the other
        program wrote is in a note the user sees, whatever went wrong before, in the recovery too.
-   One order is known not to keep this (Hole): any other that breaks a rule is an error, and so is a hole that
-   no order finds any more. The plain write (WriteNotePhysical), which compares nothing, is asked for the
-   first and the last rule but one. *)
+   The plain write (WriteNotePhysical), which compares nothing, is asked for the first and the last rule but one. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -378,29 +376,14 @@ fun is_tidy(run: Run, left: Left): bool =
 
 (* ---- What is known not to be kept ---------------------------------------------------------- *)
 
-(* The one order in which src/ingress loses their text. *)
-datatype Hole =
-    (* A file system that has neither a change of places nor a step that takes a free name, and they write
-     between the comparison and the rename that takes its place (ingress_need.dats staged_renamed). *)
-    | HoleNoNewNames
-
-fun hole_name(hole: Hole): string =
-    case+ hole of
-    | HoleNoNewNames() => "no_new_names"
-
-(* How many orders fell into the hole, how many into none, and the runs. *)
+(* How many orders broke a rule, and the runs. *)
 typedef Tally = @{
     runs = Nat,
     recoveries = Nat,
     longest = Sz,
-    unknown = Nat,
-    both = Nat,
-    no_new_names = Nat
+    broken = Nat,
+    both = Nat
 }
-
-fun hole_counted(hole: Hole, tally: &Tally >> _): void =
-    case+ hole of
-    | HoleNoNewNames() => tally.no_new_names := tally.no_new_names + 1
 
 (* The rules, by what they ask. *)
 datatype Rule =
@@ -423,27 +406,6 @@ fun rule_name(rule: Rule): string =
     | RuleSeen() => "their_text_is_seen_once_opened"
     | RuleNothingHidden() => "nothing_is_hidden_once_opened"
     | RuleTakesNoName() => "a_name_taken_meanwhile_is_left"
-
-fun has_new_names(lack: MemoryLack): bool =
-    case+ lack of
-    | LacksNothing() => true
-    | LacksSwap() => true
-    | LacksNewNames() => false
-
-(* Their text lost where no name can be taken safely; every rule after that finds it lost too. *)
-fun hole_of(rule: Rule, run: Run): Option_vt(Hole) =
-    if has_new_names(run.lack) then
-        None_vt()
-    else
-        case+ rule of
-        | RuleKept() => Some_vt(HoleNoNewNames())
-        | RuleOutlivesNextSave() => Some_vt(HoleNoNewNames())
-        | RuleSeen() => Some_vt(HoleNoNewNames())
-        | RuleWhole() => None_vt()
-        | RuleToldRight() => None_vt()
-        | RuleTidy() => None_vt()
-        | RuleNothingHidden() => None_vt()
-        | RuleTakesNoName() => None_vt()
 
 (* ---- The report --------------------------------------------------------------------------- *)
 
@@ -491,8 +453,8 @@ fun start_name(s: NoteStart): string =
     | NoteNot() => "not_there"
 
 (* before=<call>:<what it is>: the other program acts before that call; at= the call with the trouble. *)
-fun break_told(rule: Rule, hole: string, run: Run, left: Left): void = let
-    val () = print!("event=note_replace_order rule=", rule_name(rule), " hole=", hole)
+fun break_told(rule: Rule, run: Run, left: Left): void = let
+    val () = print!("event=note_replace_order rule=", rule_name(rule))
     val () = print!(" lacks=", lack_name(run.lack))
     val () = print!(" note_was=", start_name(run.start), " other=", other_name(run.other))
     val () = print!(" before=", run.other_at, ":", memory_call_name(run.other_at))
@@ -515,19 +477,11 @@ end
 fun rule_checked(holds: bool, rule: Rule, run: Run, left: Left, tally: &Tally >> _): void =
     if holds then
         ()
-    else (
-        case+ hole_of(rule, run) of
-        | ~Some_vt(hole) => let
-                val () = break_told(rule, hole_name(hole), run, left)
-            in
-                hole_counted(hole, tally)
-            end
-        | ~None_vt() => let
-                val () = break_told(rule, "unknown", run, left)
-            in
-                tally.unknown := tally.unknown + 1
-            end
-    )
+    else let
+        val () = break_told(rule, run, left)
+    in
+        tally.broken := tally.broken + 1
+    end
 
 (* ---- One run ------------------------------------------------------------------------------- *)
 
@@ -564,7 +518,7 @@ datatype Again =
     (* it takes the name the recovered note was to have *)
     | AgainNameTaken
 
-fun name_taken(path: string, at: Sz): void = let
+fun name_given(path: string, at: Sz): void = let
     val () = memory_before(AnyCall(), at, ActRenames(need_path(path), need_path(PUT_AWAY)))
 in
     memory_before(AnyCall(), at, ActPuts(need_path(path), need_path(LATER)))
@@ -575,8 +529,8 @@ fun again_planned(again: Again, at: Sz): void =
     | AgainCalm() => ()
     | AgainFails() => memory_fails(AnyCall(), at, FaultNoRoom())
     | AgainEnds() => memory_ends(AnyCall(), at)
-    | AgainNotePut() => name_taken(NOTE, at)
-    | AgainNameTaken() => name_taken(RECOVERED, at)
+    | AgainNotePut() => name_given(NOTE, at)
+    | AgainNameTaken() => name_given(RECOVERED, at)
 
 fun opened(pf: !Ingress | again: Again, at: Sz): void = let
     val () = memory_begins_anew()
@@ -668,15 +622,14 @@ fun openings_run{n:nat}{k:pos | k <= CALLS_MAX} .<CALLS_MAX-k>. (
     tally: &Tally >> _
 ): void = let
     val made = files_again(run.lack, files)
-    val () = if not(made) then tally.unknown := tally.unknown + 1
+    val () = if not(made) then tally.broken := tally.broken + 1
     val before = left_now(EndedFailed())
     val () = opened(pf | again, k)
     val was_met = memory_planned() = 0
     val () =
         if was_met then let
-            val taken = has_new_names(run.lack)
             val left = left_now(EndedFailed())
-            val there = (if taken then later_is_there(again) else true): bool
+            val there = later_is_there(again)
             val () = rule_checked(there, RuleTakesNoName(), run, left, tally)
             val () = opened(pf | AgainCalm(), 0)
         in
@@ -720,7 +673,7 @@ end
 
 fun rules_checked(pf: !Ingress | run: Run, tally: &Tally >> _): void = let
     val made = system_made(run.lack, run.start)
-    val () = if not(made) then tally.unknown := tally.unknown + 1
+    val () = if not(made) then tally.broken := tally.broken + 1
     val () = run_planned(run)
     val ended = replaced(pf | was_at_start(run.start), MINE)
     val calls = memory_calls()
@@ -748,7 +701,7 @@ in
         val () = opening_checked(pf | run, left, tally)
         (* and once more without an opening between *)
         val made = system_made(run.lack, run.start)
-        val () = if not(made) then tally.unknown := tally.unknown + 1
+        val () = if not(made) then tally.broken := tally.broken + 1
         val () = run_planned(run)
         val _ = replaced(pf | was_at_start(run.start), MINE)
     in
@@ -844,7 +797,7 @@ end
 
 fun write_checked(pf: !Ingress | run: Run, tally: &Tally >> _): void = let
     val made = system_made(run.lack, run.start)
-    val () = if not(made) then tally.unknown := tally.unknown + 1
+    val () = if not(made) then tally.broken := tally.broken + 1
     val () = run_planned(run)
     val ended = written(pf | MINE)
 in
@@ -883,13 +836,6 @@ fun writes_run{k:nat | k <= CALLS_MAX} .<k>. (
 
 (* ---- The contract ----------------------------------------------------------------------------------- *)
 
-(* A hole that nothing falls into any more is mended: its case leaves Hole. *)
-fun hole_met(hole: Hole, orders: Nat): Nat = let
-    val () = println!("hole=", hole_name(hole), " orders=", orders)
-in
-    test_miss(orders > 0)
-end
-
 fun system_run(pf: !Ingress | lack: MemoryLack, tally: &Tally >> _): void = let
     val () = start_run(pf | lack, NoteThere(), tally)
     val () = start_run(pf | lack, NoteNot(), tally)
@@ -903,21 +849,13 @@ end
 implement main0() = let
     val (pf | ()) = ingress_open()
     val before = mem_live()
-    var tally: Tally = @{
-        runs = 0,
-        recoveries = 0,
-        longest = 0,
-        unknown = 0,
-        both = 0,
-        no_new_names = 0
-    }
+    var tally: Tally = @{runs = 0, recoveries = 0, longest = 0, broken = 0, both = 0}
     val () = system_run(pf | LacksNothing(), tally)
     val () = system_run(pf | LacksSwap(), tally)
     val () = system_run(pf | LacksNewNames(), tally)
     val () = memory_start()
     val errors =
-        tally.unknown
-            + hole_met(HoleNoNewNames(), tally.no_new_names)
+        tally.broken
             + test_miss(tally.runs > 5000)
             + test_miss(tally.recoveries > tally.runs)
             + test_miss(tally.both > 0)

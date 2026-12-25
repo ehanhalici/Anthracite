@@ -273,17 +273,6 @@ stadef PLACES_MAX = 16
 
 macdef PLACES_MAX = 16
 
-(* Whether the folder's file system gives a name only when it is free, in one step (os/files.sats
-   rename_new): seen when the new text got its name. *)
-datatype FreeNames =
-    | FreeNamesTaken
-    | FreeNamesUntold
-
-(* The file the new text waits in, a C string. *)
-datavtype Waiting =
-    | WaitingAt of (Buf, FreeNames)
-    | WaitingNowhere of ()
-
 fun settled_free(settled: Settled): void =
     case+ settled of
     | ~SettledNothing() => ()
@@ -291,27 +280,28 @@ fun settled_free(settled: Settled): void =
     | ~SettledWaits() => ()
     | ~SettledStays() => ()
 
+(* The file the new text waits in, a C string. *)
 fun waiting_from{k:nat | k <= PLACES_MAX} .<PLACES_MAX-k>. (
     pf: !Ingress | path: string,
     made: string,
     number: int(k)
-): Waiting =
+): Option_vt(Buf) =
     if number >= PLACES_MAX then
-        WaitingNowhere()
+        None_vt()
     else let
         val place = path_beside(path, BesideStaged(), number)
     in
         case+ rename_new(made, buf_cstr(place)) of
-        | ~EffectDone() => WaitingAt(place, FreeNamesTaken())
+        | ~EffectDone() => Some_vt(place)
         | ~EffectFailed(_) =>
             if is_free(pf | buf_cstr(place)) then
                 (* only this program makes such names, one of it at a time: a free one stays free *)
                 case+ rename_path(made, buf_cstr(place)) of
-                | ~EffectDone() => WaitingAt(place, FreeNamesUntold())
+                | ~EffectDone() => Some_vt(place)
                 | ~EffectFailed(_) => let
                         val () = buf_free(place)
                     in
-                        WaitingNowhere()
+                        None_vt()
                     end
             else let
                 val () = settled_free(beside_settled(pf | buf_cstr(place), path, BesideStaged()))
@@ -404,19 +394,40 @@ fun put_back(pf: !Ingress | saving: Saving, text: !Buf): NoteReplaced =
             | FileIsUnknown() => untold_kept(pf | saving, text)
         )
     | ~EffectFailed(_) =>
-        case+ rename_new(saving.staged, saving.path) of
-        | ~EffectDone() => NoteReplaceForeign()
-        | ~EffectFailed(_) => not_put_back(pf | saving, text)
+        case+ name_taken(saving.staged, saving.path) of
+        | ~NameMoved() => NoteReplaceForeign()
+        | ~NameCopied() => NoteReplaceForeign()
+        | ~NameNot(_) => not_put_back(pf | saving, text)
 
 (* ---- Without a change of places ---- *)
 
-(* The staged text renamed over the note: where the file system has neither a change of places nor a step
-   that takes a free name (no RENAME_EXCHANGE, no RENAME_NOREPLACE and no link), what another program writes
-   between the comparison and this rename is lost. *)
-fun staged_renamed(saving: Saving): NoteReplaced =
-    case+ rename_path(saving.staged, saving.path) of
-    | ~EffectDone() => NoteReplaceDone(saving.stamp, 1)
-    | ~EffectFailed(e) => staged_dropped(saving, NoteReplaceFailed(e))
+(* The stamp the new text has in the note once its bytes were copied there. It is asked for before the bytes are
+   compared: one that another program's write came before is never taken for ours. When they are not ours by then, or not
+   to be read, the stamp told is that of the text that was copied: no file has it any more, so the note counts as changed
+   since. *)
+fun copy_stamp(pf: !Ingress | saving: Saving, text: !Buf): FileStamp = let
+    val stamp = (
+        case+ $FS.file_stamp(saving.path) of
+        | ~Some_vt(now) => now
+        | ~None_vt() => saving.stamp
+    ): FileStamp
+in
+    case+ file_holds(pf | saving.path, text) of
+    | HoldsThem() => stamp
+    | HoldsOthers() => saving.stamp
+    | HoldsNone() => saving.stamp
+end
+
+(* Whether the new text got the note's name, which it does when nothing has it, and its stamp there. *)
+datavtype NoteNamed =
+    | NamedAs of FileStamp
+    | NamedNot of IngressError
+
+fun note_named(pf: !Ingress | saving: Saving, text: !Buf): NoteNamed =
+    case+ name_taken(saving.staged, saving.path) of
+    | ~NameMoved() => NamedAs(saving.stamp)
+    | ~NameCopied() => NamedAs(copy_stamp(pf | saving, text))
+    | ~NameNot(e) => NamedNot(e)
 
 (* A name for what the note holds, where nothing is: one that an earlier save left there is settled. *)
 fun taken_place{k:nat | k <= PLACES_MAX} .<PLACES_MAX-k>. (
@@ -467,7 +478,7 @@ end
 (* The note is taken away under a name of its own, whatever it holds at that moment, and the new text gets
    the note's name only when nothing has it. Between the two steps the note has no name: a program that ends
    there leaves it beside, and it gets its name back when the vault is opened (note_recovery.sats). *)
-fun note_taken(pf: !Ingress | saving: Saving, was: !Buf): NoteReplaced =
+fun note_taken(pf: !Ingress | saving: Saving, was: !Buf, text: !Buf): NoteReplaced =
     case+ taken_place(pf | saving.path, 0) of
     | ~None_vt() => staged_dropped(saving, NoteReplaceFailed(IngressIoFailed()))
     | ~Some_vt(place) => let
@@ -479,9 +490,17 @@ fun note_taken(pf: !Ingress | saving: Saving, was: !Buf): NoteReplaced =
                     else
                         staged_dropped(saving, NoteReplaceFailed(e))
                 | ~EffectDone() =>
-                    case+ rename_new(saving.staged, saving.path) of
-                    | ~EffectDone() => taken_compared(pf | saving, buf_cstr(place), was)
-                    | ~EffectFailed(_) => taken_put_back(pf | saving, buf_cstr(place))
+                    case+ note_named(pf | saving, text) of
+                    | ~NamedAs(stamp) => let
+                            val named: Saving = @{
+                                path = saving.path,
+                                staged = saving.staged,
+                                stamp = stamp
+                            }
+                        in
+                            taken_compared(pf | named, buf_cstr(place), was)
+                        end
+                    | ~NamedNot(_) => taken_put_back(pf | saving, buf_cstr(place))
             ): NoteReplaced
             val () = buf_free(place)
         in
@@ -543,33 +562,8 @@ fun gone_or_kept(pf: !Ingress | saving: Saving): NoteReplaced =
             staged_dropped(saving, NoteReplaceFailed(IngressIoFailed()))
         end
 
-(* The note holds what was compared. A name that could not be had in one step before is asked for once more,
-   for the new text itself: one call that failed is no file system without that step. *)
-fun compared_over(pf: !Ingress | saving: Saving, names: FreeNames, was: !Buf): NoteReplaced =
-    case+ names of
-    | FreeNamesTaken() => note_taken(pf | saving, was)
-    | FreeNamesUntold() => (
-            case+ waiting_from(pf | saving.path, saving.staged, 1) of
-            | ~WaitingNowhere() => staged_dropped(saving, NoteReplaceFailed(IngressIoFailed()))
-            | ~WaitingAt(place, again) => let
-                    val moved: Saving = @{
-                        path = saving.path,
-                        staged = buf_cstr(place),
-                        stamp = saving.stamp
-                    }
-                    val r = (
-                        case+ again of
-                        | FreeNamesTaken() => note_taken(pf | moved, was)
-                        | FreeNamesUntold() => staged_renamed(moved)
-                    ): NoteReplaced
-                    val () = buf_free(place)
-                in
-                    r
-                end
-        )
-
 (* The two files did not change places: the note is as it was, or another program's by now. *)
-fun not_changed(pf: !Ingress | saving: Saving, names: FreeNames, was: !Buf): NoteReplaced =
+fun not_changed(pf: !Ingress | saving: Saving, was: !Buf, text: !Buf): NoteReplaced =
     case+ file_holds(pf | saving.path, was) of
     | HoldsNone() => gone_or_kept(pf | saving)
     | HoldsOthers() => (
@@ -578,16 +572,11 @@ fun not_changed(pf: !Ingress | saving: Saving, names: FreeNames, was: !Buf): Not
             | FileIsTheirs() => staged_dropped(saving, NoteReplaceForeign())
             | FileIsUnknown() => staged_dropped(saving, NoteReplaceForeign())
         )
-    | HoldsThem() => compared_over(pf | saving, names, was)
+    | HoldsThem() => note_taken(pf | saving, was, text)
 
 (* ---- The replacement ---- *)
 
-fun staged_over(
-    pf: !Ingress | saving: Saving,
-    names: FreeNames,
-    was: !Buf,
-    text: !Buf
-): NoteReplaced =
+fun staged_over(pf: !Ingress | saving: Saving, was: !Buf, text: !Buf): NoteReplaced =
     case+ swap_paths(saving.path, saving.staged) of
     | ~EffectDone() => (
             case+ file_holds(pf | saving.staged, was) of
@@ -595,29 +584,22 @@ fun staged_over(
             | HoldsOthers() => put_back(pf | saving, text)
             | HoldsNone() => put_back(pf | saving, text)
         )
-    | ~EffectFailed(_) => not_changed(pf | saving, names, was)
+    | ~EffectFailed(_) => not_changed(pf | saving, was, text)
 
 (* A note that is not there yet. *)
-fun staged_new(pf: !Ingress | saving: Saving, names: FreeNames): NoteReplaced =
-    case+ rename_new(saving.staged, saving.path) of
-    | ~EffectDone() => NoteReplaceDone(saving.stamp, 1)
-    | ~EffectFailed(e) =>
-        if not(is_free(pf | saving.path)) then
-            staged_dropped(saving, NoteReplaceForeign())
+fun staged_new(pf: !Ingress | saving: Saving, text: !Buf): NoteReplaced =
+    case+ note_named(pf | saving, text) of
+    | ~NamedAs(stamp) => NoteReplaceDone(stamp, 1)
+    | ~NamedNot(e) =>
+        if is_free(pf | saving.path) then
+            staged_dropped(saving, NoteReplaceFailed(e))
         else
-            case+ names of
-            | FreeNamesTaken() => staged_dropped(saving, NoteReplaceFailed(e))
-            | FreeNamesUntold() => staged_renamed(saving)
+            staged_dropped(saving, NoteReplaceForeign())
 
-fun staged_placed(
-    pf: !Ingress | saving: Saving,
-    names: FreeNames,
-    was: !NoteWas,
-    text: !Buf
-): NoteReplaced =
+fun staged_placed(pf: !Ingress | saving: Saving, was: !NoteWas, text: !Buf): NoteReplaced =
     case+ was of
-    | NoteWasBytes(b) => staged_over(pf | saving, names, b, text)
-    | NoteWasAbsent() => staged_new(pf | saving, names)
+    | NoteWasBytes(b) => staged_over(pf | saving, b, text)
+    | NoteWasAbsent() => staged_new(pf | saving, text)
 
 (* The new text at made with the note's creation time, and its stamp. *)
 fun text_made(pf: !Ingress | path: string, made: string, b: !Buf): Option_vt(FileStamp) =
@@ -651,10 +633,10 @@ fun made_placed(
     text: !Buf
 ): NoteReplaced =
     case+ waiting_from(pf | path, made, 0) of
-    | ~WaitingNowhere() => made_dropped(made)
-    | ~WaitingAt(staged, names) => let
+    | ~None_vt() => made_dropped(made)
+    | ~Some_vt(staged) => let
             val saving: Saving = @{path = path, staged = buf_cstr(staged), stamp = stamp}
-            val r = staged_placed(pf | saving, names, was, text)
+            val r = staged_placed(pf | saving, was, text)
             val () = buf_free(staged)
         in
             r
