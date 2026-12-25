@@ -23,7 +23,8 @@ COMPILE, LINK = b"shader_compile", b"program_link"
 
 
 def run(exe, *texts, **environment):
-    """The runner's lines on stdout, and what it writes to its error stream, write by write."""
+    """The runner's lines on stdout, but for those of what a Wayland compositor does not offer, and what it writes to
+    its error stream, write by write."""
     ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with ours, theirs:
         ours.settimeout(60)
@@ -35,7 +36,7 @@ def run(exe, *texts, **environment):
             parts.append(part)
         out, _ = process.communicate(timeout=60)
     assert process.returncode == 0, (process.returncode, out, parts)
-    return out.decode().splitlines(), parts
+    return [line for line in out.decode().splitlines() if " status=missing " not in line], parts
 
 
 def said(part, event):

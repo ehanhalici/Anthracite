@@ -159,13 +159,16 @@ end
 
 (* The unsaved copy of the note at a path is the file "<folder>/<hash>_<name>": the hash of the whole path
    in eight hexadecimal digits (32-bit FNV-1a, whose arithmetic is modulo 2^32), then what follows the
-   last '/' of the path. The names are those of the copies already on the disk: a change here would lose
-   them. *)
+   last '/' of the path, at most COPY_NAME_BYTES of it and whole characters. The names are those of the copies
+   already on the disk: a change here would lose them. *)
 macdef COPIES_FOLDER = "/dev/shm/anthracite"
 
-(* The path of a copy has at most COPY_PATH_MAX bytes, in a room that also holds its NUL: a longer name is
-   cut there. *)
+(* The path of a copy has at most COPY_PATH_MAX bytes, in a room that also holds its NUL: more than the folder, the
+   hash and the longest name take. *)
 stadef COPY_PATH_MAX = 510
+
+(* As long as a file's name can be (255 bytes) with the hash and the '_' before it and ".base" behind it. *)
+macdef COPY_NAME_BYTES = 241
 
 #define COPY_PATH_MAX 510
 #define COPY_ROOM_BYTES 512
@@ -221,6 +224,50 @@ fun put_text{n,i:nat | i <= n} .<n-i>. (
         put_text(b, put_byte(b, at, v), text, succ(i))
     end
 
+(* The bytes of text from i to e. *)
+fun put_part{n,i,e:nat | i <= e; e <= n} .<e-i>. (
+    b: !CopyRoom,
+    at: CopyEnd,
+    text: string(n),
+    i: size_t(i),
+    e: size_t(e)
+):<!wrt> CopyEnd =
+    if i < e then let
+        val v = byte_nat(byte_of_uint(char2u2uint0(string_get_at(text, i))))
+    in
+        put_part(b, put_byte(b, at, v), text, succ(i), e)
+    end else
+        at
+
+(* The place e, moved back to s at most, where no character of UTF-8 is cut: a byte that goes on with one has
+   the bits 10 first. *)
+fun character_before{n,s,e:nat | s <= e; e < n} .<e>. (
+    text: string(n),
+    s: size_t(s),
+    e: size_t(e)
+):<> [r:nat | s <= r; r <= e] size_t(r) =
+    if e <= s then
+        e
+    else if (char2u2uint0(string_get_at(text, e)) land 0xC0u) = 0x80u then
+        character_before(text, s, pred(e))
+    else
+        e
+
+(* The name in the path from start on, cut where it is too long. *)
+fn put_name{n,s:nat | s <= n}(
+    b: !CopyRoom,
+    at: CopyEnd,
+    path: string(n),
+    start: size_t(s)
+):<!wrt> CopyEnd = let
+    val size = string_length(path)
+in
+    if size - start > i2sz(COPY_NAME_BYTES) then
+        put_part(b, at, path, start, character_before(path, start, start + i2sz(COPY_NAME_BYTES)))
+    else
+        put_part(b, at, path, start, size)
+end
+
 fn hex_digit(d: natLt(16)):<> ByteValue = if d < 10 then 48 + d else 87 + d
 
 (* The last left hexadecimal digits of h, the highest first. *)
@@ -249,7 +296,7 @@ implement vfs_name_of(path) = let
             val at = put_byte(b, at, 47)
             val at = put_hex(b, at, path_hash(path, i2sz(0), FNV_START), 8)
             val at = put_byte(b, at, 95)
-            val at = put_text(b, at, path, name_start(path, i2sz(0), i2sz(0)))
+            val at = put_name(b, at, path, name_start(path, i2sz(0), i2sz(0)))
         in
             bufn_set(b, at, 0)
         end

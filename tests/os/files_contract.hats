@@ -1008,6 +1008,42 @@ in
     is_none andalso is_dir
 end
 
+(* The note's name is k letters, n times "ş" and ".md": its unsaved copy and the base of that can be written. *)
+fun copies_are_written(k: Nat, n: Nat): bool = let
+    fun letters{n:nat} .<n>. (b: &Buf >> _, n: int(n)): void =
+        if n > 0 then let
+            val () = buf_push_cstr(b, "ş")
+        in
+            letters(b, n - 1)
+        end else
+            ()
+
+    var note: Buf = buf_make(320)
+    val () = buf_push_cstr(note, "/anthracite-files-contract/")
+    val () = byte_run(note, k, 97)
+    val () = letters(note, n)
+    val () = buf_push_cstr(note, ".md")
+    val () = buf_terminate(note)
+    var copy: Buf = vfs_path_of(buf_cstr(note))
+    val () = buf_free(note)
+    val () = buf_trim_nul(copy)
+    val text = text_buf("text")
+    val whole = is_done(write_file(buf_cstr(copy), text))
+    val whole_gone = is_done(unlink_file(buf_cstr(copy)))
+    val () = buf_push_cstr(copy, ".base")
+    val () = buf_terminate(copy)
+    val base = is_done(write_file(buf_cstr(copy), text))
+    val base_gone = is_done(unlink_file(buf_cstr(copy)))
+    val () = buf_free(text)
+    val () = buf_free(copy)
+in
+    whole andalso whole_gone andalso base andalso base_gone
+end
+
+(* Names of 255 bytes, the most there are, and of 254: a cut at some byte is inside a character of one of them. *)
+fun s_longest_name_has_a_copy(dir: string): bool =
+    copies_are_written(0, 126) andalso copies_are_written(1, 125)
+
 (* A room too small for the path has no path in it. *)
 fun s_working_directory_is_a_directory(dir: string): bool = let
     val room = bufn_make(8192)
@@ -1180,6 +1216,7 @@ fun files_contract(root: string, errors: &Nat >> _): void = let
     )
     val () = asked(root, "copy_name_is_of_its_path", s_copy_name_is_of_its_path, errors)
     val () = asked(root, "copy_path_has_its_folder", s_copy_path_has_its_folder, errors)
+    val () = asked(root, "longest_name_has_a_copy", s_longest_name_has_a_copy, errors)
     val () =
         asked(root, "working_directory_is_a_directory", s_working_directory_is_a_directory, errors)
     val () = asked(root, "temp_dir_is_new_or_none", s_temp_dir_is_new_or_none, errors)

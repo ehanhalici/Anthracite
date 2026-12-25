@@ -219,7 +219,7 @@ class Run:
     def until(self, holds, what, seconds=10):
         end = time.monotonic() + seconds
         while not holds():
-            assert time.monotonic() < end, (what, self.note.read_text(), self.said()[-600:])
+            assert time.monotonic() < end, (what, {p.name: p.read_text() for p in self.vault.glob("*.md")}, self.said()[-600:])
             time.sleep(0.05)
         print(f"step={what} status=ok", flush=True)
 
@@ -292,9 +292,9 @@ class Run:
                 self.xdo("mousemove", "700", "300")
                 self.xdo("click", "1")
                 self.key("ctrl+Home")
-                self.types("bir")
+                self.types("son")
                 self.key("ctrl+s")
-                self.until(lambda: longest.read_text() == "biruzun adlı\n", "longest_name_is_saved")
+                self.until(lambda: longest.read_text() == "sonuzun adlı\n", "longest_name_is_saved")
                 assert not [*self.vault.rglob(".anthracite*")]
                 self.picture("longest_name")
             else:
@@ -302,6 +302,7 @@ class Run:
         finally:
             code = self.end(program)
         assert code == 0, (code, self.said()[-600:])
+        assert "note_unsaved_copy" not in self.said(), self.said()[-600:]
 
     def used(self):
         self.xdo("mousemove", "700", "300")

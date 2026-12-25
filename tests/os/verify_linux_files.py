@@ -2,7 +2,7 @@
 exchange or refuse to replace, and the names of the unsaved copies.
 
 The names are worked out here a second time from their definition (32-bit FNV-1a of the whole path, then
-its last part). Nothing below /dev/shm/anthracite is opened, written or removed.
+its last part, cut where the name would be too long). Nothing below /dev/shm/anthracite is opened, written or removed.
 usage: verify_linux_files.py <linux_files_contracts>
 """
 import errno
@@ -17,7 +17,7 @@ from pathlib import Path
 
 FOLDER = b"/dev/shm/anthracite/"
 ATTRIBUTE = "user.anthracite.created"
-LONGEST = 510
+NAME = 241          # of the name of a note, so that ".base" fits behind it
 UNTOUCHED = "seconds=-7 nanoseconds=7"
 ARGUMENTS = 60      # a command line is read up to its 63rd word and its 8191st byte
 ROOM = 7000
@@ -40,13 +40,21 @@ def copy_of(path):
     digest = 2166136261
     for byte in path:
         digest = (digest ^ byte) * 16777619 % 2**32
-    return (FOLDER + b"%08x_" % digest + path.rsplit(b"/", 1)[-1])[:LONGEST] if path else b""
+    name = path.rsplit(b"/", 1)[-1]
+    if len(name) > NAME:        # whole characters
+        end = NAME
+        while end and name[end] & 0xC0 == 0x80:
+            end -= 1
+        name = name[:end]
+    return FOLDER + b"%08x_" % digest + name if path else b""
 
 
 def paths():
     """Some hundreds of paths: the plain ones, the edges of the longest name, bytes of every value."""
     yield from (b"x", b"/", b"//", b"a/", b"/a", b"a/b", b"./a", b"not.md", "/ev/Günlük/şu iş.md".encode(), b"/a b/c%sd%n.md")
-    yield from (b"/n/" + b"k" * size for size in (*range(478, 486), 509, 510, 511, 512, 513, 1500))
+    yield from (b"/n/" + b"k" * size for size in (*range(238, 245), 255, 510, 1500))
+    yield from (b"/n/" + b"k" * shift + "ş".encode() * 130 for shift in (0, 1))
+    yield b"/n/" + b"\x9f" * 300
     yield from (b"/" + bytes([value]) + b"/" + bytes([value, value]) for value in range(1, 256) if value != 10)
     pick = random.Random(20261224)
     letters = [bytes([v]) for v in range(1, 256) if v != 10] + [b"/"] * 24
