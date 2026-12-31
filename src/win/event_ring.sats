@@ -1,4 +1,4 @@
-(* The events of the window that wait to be taken, in the order they came. The window function (win_win32/w32_proc.dats)
+(* The events of the window that wait to be taken, in the order they came. What fills it (the window function of Windows, the messages of Android)
    puts them in, also while Windows runs a message loop of its own, and the program takes them out one by one. No key
    and no button is ever left out: a full ring gets twice the room. Pure: no window, no call of Windows. *)
 staload "mem.sats"

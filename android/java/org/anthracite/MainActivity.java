@@ -1,0 +1,133 @@
+package org.anthracite;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.ViewConfiguration;
+
+/** The one screen: a surface the program draws on, and what the finger does there. */
+public final class MainActivity extends Activity implements SurfaceHolder.Callback {
+    /** A length of the desktop on the screen of a phone, in dp, until the interface has a scale of its own. */
+    private static final float DP_PER_PIXEL = 0.8f;
+    /** How far the finger goes for one notch of the wheel, in pixels of the program. */
+    private static final int NOTCH = 40;
+
+    private Link link;
+    private SurfaceView view;
+    private boolean given;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        link = Program.started(getApplicationContext());
+        view = new SurfaceView(this);
+        view.getHolder().addCallback(this);
+        // A surface of a fixed size is not told of a new size of the view: it would only be stretched over it.
+        view.addOnLayoutChangeListener((changed, l, t, r, b, wasL, wasT, wasR, wasB) -> {
+            if (r - l != wasR - wasL || b - t != wasB - wasT) {
+                view.post(() -> view.getHolder().setFixedSize(surfaceWidth(), surfaceHeight()));
+            }
+        });
+        view.setOnTouchListener((touched, event) -> touch(event));
+        setContentView(view);
+    }
+
+    /** The program goes on behind the other apps, as it does behind other windows. */
+    @Override
+    public void onBackPressed() {
+        moveTaskToBack(true);
+    }
+
+    // ---- The surface ----
+
+    private float scale() {
+        return getResources().getDisplayMetrics().density * DP_PER_PIXEL;
+    }
+
+    private int surfaceWidth() {
+        return Math.max(1, Math.round(view.getWidth() / scale()));
+    }
+
+    private int surfaceHeight() {
+        return Math.max(1, Math.round(view.getHeight() / scale()));
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {}
+
+    /** The screen makes the surface larger by the scale: the program draws fewer pixels than there are. */
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        int w = surfaceWidth();
+        int h = surfaceHeight();
+        if (width != w || height != h) {
+            holder.setFixedSize(w, h);
+        } else {
+            given = link.give(holder.getSurface(), w, h);
+        }
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        if (given) {
+            given = false;
+            link.takeBack();
+        }
+    }
+
+    // ---- The finger ----
+
+    private float downX;
+    private float downY;
+    /** Where the last notch was, while the finger moves the page. */
+    private float notchY;
+    private boolean moves;
+
+    /** A touch is a press where the finger went down; a finger that goes on moves the page as a wheel does. */
+    private boolean touch(MotionEvent event) {
+        float scale = scale();
+        int x = Math.round(event.getX() / scale);
+        int y = Math.round(event.getY() / scale);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getX();
+                downY = event.getY();
+                notchY = downY;
+                moves = false;
+                link.tell(Link.MOVE, x, y);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+                moves = moves || Math.hypot(event.getX() - downX, event.getY() - downY) > slop;
+                if (moves) {
+                    notches(event.getY(), NOTCH * scale);
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (!moves) {
+                    int pressX = Math.round(downX / scale);
+                    int pressY = Math.round(downY / scale);
+                    link.tell(Link.DOWN, pressX, pressY);
+                    link.tell(Link.UP, pressX, pressY);
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** The page follows the finger: down is a wheel that turns up. */
+    private void notches(float to, float notch) {
+        float scale = scale();
+        int x = Math.round(downX / scale);
+        int y = Math.round(downY / scale);
+        for (; to - notchY >= notch; notchY += notch) {
+            link.tell(Link.WHEEL_UP, x, y);
+        }
+        for (; notchY - to >= notch; notchY -= notch) {
+            link.tell(Link.WHEEL_DOWN, x, y);
+        }
+    }
+}

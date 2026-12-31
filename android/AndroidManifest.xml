@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Java side of the program (android/java) and its one screen. The numbers of the versions are given by android/build_apk.sh. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.anthracite">
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application
+        android:label="Anthracite"
+        android:allowBackup="false"
+        android:extractNativeLibs="false"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- A change of the screen is a new size of the surface, never another Activity: the program goes on. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|locale|layoutDirection|touchscreen|mcc|mnc|colorMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

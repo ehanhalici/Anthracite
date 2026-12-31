@@ -1,4 +1,4 @@
-(* The device of the batch renderer (gfx_gpu/gpu_dev.sats) in OpenGL 3.3 core. The order of the calls
+(* The device of the batch renderer (gfx_gpu/gpu_dev.sats) in OpenGL 3.3 core and OpenGL ES 3.0. The order of the calls
    is part of the behaviour: the driver sees the same sequence for the same frame. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -139,6 +139,16 @@ implement gl_device_open() = let
 in
     device_of(quad, blur, round)
 end
+
+implement gl_device_anew(gone) =
+    case+ gl_device_open() of
+    | ~GlRefused() => gone
+    | ~GlReady(dev) => let
+            (* its names are of the context that is gone: here they would delete those of another *)
+            val+ ~GPU_GL(_) = gone
+        in
+            dev
+        end
 
 (* None is no texture to delete. *)
 fn texture_delete(tex: GpuTex):<!wrt> void = let

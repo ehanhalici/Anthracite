@@ -1,0 +1,5 @@
+# What Java finds in libanthracite.so (src/win_android/window_c.sats).
+{
+  global: Java_org_anthracite_Native_*;
+  local: *;
+};

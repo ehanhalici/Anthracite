@@ -1845,11 +1845,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
       `end_to_end.py` statik programı boş bir kökte, kütüphanesi ve yazı tipi olmayan bir makinede gibi çalıştırır.
   - **Android'in C kitaplığı** (`ANTHRACITE_ANDROID=arm64-v8a|x86_64`, `cmake/Android.cmake`, ortamı `android.nix`): NDK'nin clang'i ve
     bionic ile, Android 8 (API 26) ve sonrası için tek statik dosya. Çekirdek iki yanda da Linux'tur, o yüzden testler telefon
-    olmadan burada koşar: x86_64 doğrudan, arm64 `qemu-aarch64` ile. Pencere, `src/win_android` gelene kadar Wayland'inkidir.
+    olmadan burada koşar: x86_64 doğrudan, arm64 `qemu-aarch64` ile. Bu derlemenin penceresi Wayland'inkidir; telefondaki `win_android`'dir (`docs/platform_ve_olay_dongusu.md`).
     - **`char` işaretlidir** (`-fsigned-char`): ARM'da kendiliğinden işaretsizdir.
     - **bionic aynı işi başka çağrılarla yapar**: `rename` → `renameat2(…, 0)`, `unlink` → `unlinkat`, `poll` → `ppoll`.
       `tests/support/trace.py` (`call_of`) ikisini bir sayar. 39 numaralı sinyali program başlamadan kendisi yakalar.
-    - **`shm_open` yoktur**: yalnız Wayland penceresi ister, yerine `memfd_create` geçer; o pencereyle birlikte kalkacaktır.
+    - **`shm_open` yoktur**: yalnız Wayland penceresi ister, yerine `memfd_create` geçer.
     - **Gerçek telefonda** (ASUS_X018D, Android 8.1, Linux 3.18, 2,7 GB) ekran istemeyen 286 test doğrudan koşturuldu.
       `/tmp` olmadığından öz sınamanın geçici klasörü orada açılamaz (`os_posix/files_selftest.dats`): Android'in dosya yerleriyle
       birlikte çözülecektir. Arena belleğin dörtte biridir, orada 680 MB'dir; dolunca bloklar C kitaplığından gelir.

@@ -135,7 +135,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
 | ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer kendi modülünün aralık tipini ya da `I32` döner (`foundation/int_kinds.sats` kalktı). `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
 | ATS037 | `src/mem_array.hats` ve `src/mem.dats` dışında prelude'un `arrayptr_*` ayırma/bırakma çağrıları (tipli dizi `mem_array_*` ile yapılır) |
-| ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
+| ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/program.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 
@@ -194,11 +194,13 @@ işlevin `os_calls.toml`'da satırı vardır ve o dizinde kullanılabilir. Dizin
 olan dosyalara girer.
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
+Tek istisna ters yöndedir (kullanıcı onayı 2026-12-31): Java kitaplıktaki işlevi adıyla aradığı için `src/win_android` içindeki
+sınır dosyası `ext#Java_org_anthracite_Native_<ad>` yazabilir; gövdesi ATS'tedir.
 
 **Ingress duvarı** (`src/ingress/`, modül kuralları M005/M006/M008, ATS023): dış dünyaya
 (dosya sistemi, X11 olayları, pano, ortam, argümanlar, saat, fontconfig) yalnızca
 `src/ingress/` dokunur ve her işlemi doğrusal `Ingress` yetkisini (`absview`,
-derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
+derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/program.dats` açar;
 `core_runtime`, `ui_workspace/application`, `ui_workspace/workers` aşağı geçirir).
 İspatlı çekirdek yetkiyi göremez (M006): dış girdiyi ancak ingress'in kanıtlı tipe
 çevirdiği değer ya da görünür bir `Rejected` olarak alır. Geçersiz girdi
@@ -216,14 +218,14 @@ yedek alır; izleme bayrakları kabukta bir kez okunup çekirdeğe tipli değer 
 Worker havuzu ortamı da kabuktan gelir: çekirdek (`kernel/workers.dats`) `getenv` çağırmaz;
 `worker_config_read(pf | )` (`core_runtime/worker_config.sats`) `ANTHRACITE_WORKERS` (aralık tipli
 0..32 sayı ya da otomatik), `_THREAD_JITTER`, `_WORKER_COUNTERS`, `_PARALLEL_WRAP`,
-`_PARALLEL_SEARCH` (bool) değişkenlerini bir kez okur, `main.dats` sonucu `workers_configure`
+`_PARALLEL_SEARCH` (bool) değişkenlerini bir kez okur, `program.dats` sonucu `workers_configure`
 ile verir. Tanımsız: adlı varsayılan, log yok; boş/bozuk: `env.<ad>` reddi + adlı yedek
 (`workers_auto`, `workers_limit`, `thread_jitter_off`, `worker_counters_off`, `parallel_wrap_on`,
 `parallel_search_off`). Havuz boyutu/jitter/sayaç yalnız havuz başlamadan etkilidir; wrap/search
 anahtarları `workers_set_wrap/_search` ile her an değişir (testler `setenv` yerine bunu kullanır).
 Arena ortamı da kabuktan gelir: çekirdek (`kernel/arena.dats`) `getenv` çağırmaz; arena ya
 `arena_configure(ArenaConfig)` ile (`enabled`, `reserve_cap`, `prefault`; açılış hakkını kazanırsa
-`true`) ya da ilk ayırmada `arena_config_default()` ile tembel açılır. `main.dats`
+`true`) ya da ilk ayırmada `arena_config_default()` ile tembel açılır. `program.dats`
 `ingress_open`'dan hemen sonra, ilk ATS ayırmasından önce `arena_config_apply(arena_config_read(pf | ))`
 (`core_runtime/arena_config.sats`) çağırır: `ANTHRACITE_ARENA` ve `_ARENA_NO_PREFAULT` anahtardır
 (`1`/`0`; `NO_PREFAULT=0` ön doldurmayı açık tutar), `_ARENA_MAX` bayt sayısıdır
@@ -232,7 +234,7 @@ ayırma arenayı varsayılanlarla açardı. Boş/bozuk: `env.<ad>` reddi + adlı
 `arena_prefault_on`, `arena_reserve_auto`; ilk commit'in, 100 MiB, altı `arena_reserve_auto`,
 64 GiB üstü `arena_reserve_limit`). Arena açıldıktan sonra gelen yapılandırma kullanılmaz:
 `event=arena_config status=rejected reason=already_started fallback=arena_defaults`.
-`main.dats`'ı bağlamayan test/araç yürütücülerinde bu değişkenler etkisizdir (arena
+`program.dats`'ı bağlamayan test/araç yürütücülerinde bu değişkenler etkisizdir (arena
 varsayılanlarla açılır); gerekiyorsa aynı yolu çağırır (`arena_config_contracts`).
 Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
 çekirdek saati okumaz: olayın/karenin `Instant`'ını alır. Kare bekletmemesi gereken işler

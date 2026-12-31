@@ -3,16 +3,16 @@
 # not compiled at all, so a running program has neither a branch nor an indirect call for them.
 #
 #   ANTHRACITE_BACKEND  gl | cpu | dx
-#   ANTHRACITE_WINDOW   x11 | wayland | win32
+#   ANTHRACITE_WINDOW   x11 | wayland | win32 | android
 #   ANTHRACITE_MUSL     one static file, for cpu alone (cmake/Musl.cmake)
 #
 # Which state a shared face is made of (the `staload STATE` of src/gfx/gfx.sats, src/win/win.sats and
 # the faces of src/os) follows the names ANTHRACITE_PATSOPT defines. OpenGL in an X11 window on Linux
 # needs none, so a plain patsopt (the negative tests, the tools) sees that build.
 set(ANTHRACITE_BACKEND "gl" CACHE STRING "gl | cpu | dx")
-set(ANTHRACITE_WINDOW "x11" CACHE STRING "x11 | wayland | win32")
+set(ANTHRACITE_WINDOW "x11" CACHE STRING "x11 | wayland | win32 | android")
 set_property(CACHE ANTHRACITE_BACKEND PROPERTY STRINGS gl cpu dx)
-set_property(CACHE ANTHRACITE_WINDOW PROPERTY STRINGS x11 wayland win32)
+set_property(CACHE ANTHRACITE_WINDOW PROPERTY STRINGS x11 wayland win32 android)
 
 set(ANTHRACITE_BACKEND_DEFINES "")
 if(ANTHRACITE_BACKEND STREQUAL "gl")
@@ -35,8 +35,14 @@ elseif(ANTHRACITE_WINDOW STREQUAL "wayland")
 elseif(ANTHRACITE_WINDOW STREQUAL "win32")
   list(APPEND ANTHRACITE_BACKEND_DIRS win_win32 surf_${ANTHRACITE_BACKEND}_win32 os_win)
   list(APPEND ANTHRACITE_BACKEND_DEFINES ANTHRACITE_WIN_WIN32 ANTHRACITE_OS_WIN)
+elseif(ANTHRACITE_WINDOW STREQUAL "android")
+  if(NOT ANTHRACITE_ANDROID)
+    message(FATAL_ERROR "ANTHRACITE_WINDOW=android bir işlemci türü ister: -DANTHRACITE_ANDROID=arm64-v8a|x86_64")
+  endif()
+  list(APPEND ANTHRACITE_BACKEND_DIRS win_android surf_${ANTHRACITE_BACKEND}_android os_posix os_linux)
+  list(APPEND ANTHRACITE_BACKEND_DEFINES ANTHRACITE_WIN_ANDROID)
 else()
-  message(FATAL_ERROR "ANTHRACITE_WINDOW x11, wayland ya da win32 olmalı: ${ANTHRACITE_WINDOW}")
+  message(FATAL_ERROR "ANTHRACITE_WINDOW x11, wayland, win32 ya da android olmalı: ${ANTHRACITE_WINDOW}")
 endif()
 
 if(ANTHRACITE_MUSL)
@@ -114,6 +120,8 @@ if(ANTHRACITE_BACKEND STREQUAL "gl" AND ANTHRACITE_WINDOW STREQUAL "wayland")
   include_directories(${OPENGL_INCLUDE_DIR} ${OPENGL_EGL_INCLUDE_DIRS} ${ANTHRACITE_GBM_INCLUDE_DIR})
   list(APPEND ANTHRACITE_PLATFORM_LIBRARIES
     ${OPENGL_opengl_LIBRARY} ${OPENGL_egl_LIBRARY} ${ANTHRACITE_GBM_LIBRARY})
+elseif(ANTHRACITE_WINDOW STREQUAL "android")
+  list(APPEND ANTHRACITE_PLATFORM_LIBRARIES android EGL GLESv3)
 elseif(ANTHRACITE_BACKEND STREQUAL "gl")
   add_definitions(-DGL_GLEXT_PROTOTYPES)
   set(OpenGL_GL_PREFERENCE LEGACY)

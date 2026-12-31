@@ -978,7 +978,7 @@ endif()
 # are compiled for it where the program has another window.
 set(W32_PURE_C_SOURCES "")
 if(NOT "win_win32" IN_LIST ANTHRACITE_BACKEND_DIRS)
-  foreach(unit clip_text event_ring w32_keys w32_message)
+  foreach(unit clip_text w32_keys w32_message)
     anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c" "${CMAKE_SOURCE_DIR}/src/win_win32/${unit}.dats"
       TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
     list(APPEND W32_PURE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${unit}_dats.c")
@@ -1010,6 +1010,25 @@ foreach(name w32_pure_contracts frame_rows_contracts)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
 endforeach()
+
+# The messages of the Java side of Android (src/win_android/android_message.dats): pure as well.
+set(ANDROID_MESSAGE_C_SOURCES "")
+if(NOT "win_android" IN_LIST ANTHRACITE_BACKEND_DIRS)
+  anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/android_message_dats.c"
+    "${CMAKE_SOURCE_DIR}/src/win_android/android_message.dats"
+    TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+  set(ANDROID_MESSAGE_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/android_message_dats.c")
+endif()
+anthracite_ats_compile("${CMAKE_CURRENT_BINARY_DIR}/win_android/android_message_contracts_dats.c"
+  "${CMAKE_SOURCE_DIR}/tests/win_android/android_message_contracts.dats"
+  TYPECHECK INCLUDES "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/tests" "$ENV{PATSHOME}" "$ENV{PATSHOME}/share")
+add_executable(android_message_contracts EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_BINARY_DIR}/win_android/android_message_contracts_dats.c" ${ANDROID_MESSAGE_C_SOURCES})
+target_link_libraries(android_message_contracts PRIVATE host_program anthracite_platform m)
+target_compile_definitions(android_message_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_options(android_message_contracts PRIVATE -fuse-ld=lld)
+add_test(NAME android_message_contracts COMMAND android_message_contracts)
+set_tests_properties(android_message_contracts PROPERTIES TIMEOUT 120)
 
 # The text of Windows' calls (src/os_win/wide.dats): pure, so it is held against Python's on every system.
 set(WIDE_C_SOURCES "")

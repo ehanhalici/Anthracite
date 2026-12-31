@@ -2,8 +2,12 @@
 #ifndef ANTH_GL_SATS
 #define ANTH_GL_SATS
 
+#ifdef __ANDROID__
+#include <GLES3/gl3.h>
+#else
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/gl.h>
+#endif
 #include <stdint.h>
 
 static inline void *anth_buffer_offset(int bytes) { return (void *)(intptr_t)bytes; }
@@ -11,7 +15,7 @@ static inline void *anth_buffer_offset(int bytes) { return (void *)(intptr_t)byt
 #endif
 %}
 
-(* The OpenGL 3.3 core calls the device is made of (gfx_gl/gl_program.dats, gfx_gl/gl_device.dats). *)
+(* The calls the device is made of, which OpenGL 3.3 core and OpenGL ES 3.0 both have (gfx_gl/gl_program.dats, gfx_gl/gl_device.dats). *)
 staload "gfx_gl/gpu_state.sats"
 
 (* The name of a shader: it lives only until its program is linked. *)
@@ -69,10 +73,10 @@ macdef GL_CLAMP_TO_EDGE = $extval(GlTextureValue, "GL_CLAMP_TO_EDGE")
 (* ---- Shaders and programs --------------------------------------------------------- *)
 
 fun glCreateShader(kind: GlShaderKind):<!wrt> GlShader = "mac#"
-(* The one text at l is the source; lengths is the_null_ptr, for a text that ends with a NUL. *)
+(* The two texts at l, one after the other, are the source; lengths is the_null_ptr, for texts that end with a NUL. *)
 fun glShaderSource{l:addr}(
-    text: !string @ l | shader: GlShader,
-    count: int(1),
+    texts: !(@[string][2]) @ l | shader: GlShader,
+    count: int(2),
     sources: ptr(l),
     lengths: ptr
 ):<!wrt> void = "mac#"

@@ -5,7 +5,8 @@
 
    win_x11    Xlib
    win_wl     the Wayland protocol, spoken over its socket
-   win_win32  the windows of Windows *)
+   win_win32  the windows of Windows
+   win_android  the surface of an Activity, over messages of its Java side *)
 staload "flag.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
@@ -16,6 +17,9 @@ staload STATE = "win_wl/win_state.sats"
 #elif defined(ANTHRACITE_WIN_WIN32)
 #then
 staload STATE = "win_win32/win_state.sats"
+#elif defined(ANTHRACITE_WIN_ANDROID)
+#then
+staload STATE = "win_android/win_state.sats"
 #else
 staload STATE = "win_x11/win_state.sats"
 

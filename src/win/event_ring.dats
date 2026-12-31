@@ -8,7 +8,7 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 #include "mem_array.hats"
 
 macdef RING_MAX = 8388608

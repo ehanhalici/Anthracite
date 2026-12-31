@@ -1,11 +1,24 @@
-(* What the card runs (GLSL 3.30): one vertex shader and the fragment shader of each program of
-   gfx_gl/gl_device.dats. The text goes to the driver as it stands here; a backslash at the end of a
+(* What the card runs, in what GLSL 3.30 and GLSL ES 3.00 share: one vertex shader and the fragment shader of each
+   program of gfx_gl/gl_device.dats, each behind SHADER_START. The text goes to the driver as it stands here; a backslash at the end of a
    line only joins it to the next. *)
+
+(* The language of the texts below. OpenGL ES has no exactness of its own for a float in a fragment. *)
+#if defined(ANTHRACITE_WIN_ANDROID)
+#then
+macdef SHADER_START =
+    "\
+#version 300 es
+precision highp float;
+precision highp sampler2D;
+"
+#else
+macdef SHADER_START = "#version 330 core\n"
+
+#endif
 
 (* A vertex of gfx_gpu/vertex_layout.hats, in pixels from the top left corner of a frame of u_view. *)
 macdef VERTEX_SOURCE =
     "\
-#version 330 core
 layout(location=0) in vec2 a_pos;
 layout(location=1) in vec4 a_col;
 layout(location=2) in vec2 a_uv;
@@ -25,7 +38,6 @@ void main() {
    vertex, which may be in a textured batch (gfx_gpu/gpu_dev.sats gpu_draw). *)
 macdef QUAD_SOURCE =
     "\
-#version 330 core
 in vec4 v_col;
 in vec2 v_uv;
 uniform sampler2D u_tex;
@@ -48,7 +60,6 @@ void main() {
 (* The mean of 9 x 9 samples, u_pixel apart. *)
 macdef BLUR_SOURCE =
     "\
-#version 330 core
 in vec4 v_col;
 in vec2 v_uv;
 uniform sampler2D u_tex;
@@ -69,7 +80,6 @@ void main() {
    u_params holds the width of its border and the softness of its edge. *)
 macdef ROUND_SOURCE =
     "\
-#version 330 core
 in vec4 v_col;
 in vec2 v_uv;
 uniform vec2 u_size;

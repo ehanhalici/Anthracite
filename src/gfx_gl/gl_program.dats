@@ -11,6 +11,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "gfx_gl/gpu_state.sats"
 staload "gfx_gl/gl.sats"
+staload "gfx_gl/shader_sources.sats"
 staload "gfx_gl/gl_program.sats"
 
 (* What the driver says of a text it refuses is cut to this, its NUL included. *)
@@ -69,14 +70,14 @@ typedef ShaderMade = @{
     compiled = bool
 }
 
-(* The text at l is the whole source of the shader. *)
-fn source_give{l:addr}(text: !string @ l | shader: GlShader, at: ptr(l)):<!wrt> void =
-    glShaderSource(text | shader, 1, at, the_null_ptr)
+(* The texts at l are the whole source of the shader. *)
+fn source_give{l:addr}(texts: !(@[string][2]) @ l | shader: GlShader, at: ptr(l)):<!wrt> void =
+    glShaderSource(texts | shader, 2, at, the_null_ptr)
 
 fn shader_make(kind: GlShaderKind, source: string):<1> ShaderMade = let
     val shader = glCreateShader(kind)
-    var text: string = source
-    val () = source_give(view@ text | shader, addr@ text)
+    var texts = @[string] (SHADER_START, source)
+    val () = source_give(view@ texts | shader, addr@ texts)
     val () = glCompileShader(shader)
 in
     @{name = shader, compiled = shader_compiled(shader)}

@@ -1,5 +1,5 @@
 (* What the window of Windows decides without Windows: the words and the messages (win_win32/w32_message.sats), the keys
-   (win_win32/w32_keys.sats), the ring of events (win_win32/event_ring.sats) and the text of the clipboard
+   (win_win32/w32_keys.sats), the ring of events (win/event_ring.sats) and the text of the clipboard
    (win_win32/clip_text.sats). It runs on every system. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -11,7 +11,7 @@ staload "foundation/arith.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win_win32/clip_text.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 staload "win_win32/w32_keys.sats"
 staload "win_win32/w32_message.sats"
 staload "win_win32/w32_numbers.sats"

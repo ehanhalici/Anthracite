@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 staload "win_win32/w32_message.sats"
 staload "win_win32/w32_numbers.sats"
 

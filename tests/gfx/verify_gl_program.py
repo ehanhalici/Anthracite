@@ -12,8 +12,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERTEX = "#version 330 core\nout vec4 v_col;\nvoid main() {\n  gl_Position = vec4(0.0);\n  v_col = vec4(1.0);\n}\n"
-FRAGMENT = "#version 330 core\nin vec4 v_col;\nout vec4 frag;\nvoid main() { frag = v_col; }\n"
+VERTEX = "out vec4 v_col;\nvoid main() {\n  gl_Position = vec4(0.0);\n  v_col = vec4(1.0);\n}\n"
+FRAGMENT = "in vec4 v_col;\nout vec4 frag;\nvoid main() { frag = v_col; }\n"
 BAD_VERTEX = VERTEX.replace("vec4(0.0)", "lost_corner")
 BAD_FRAGMENT = FRAGMENT.replace("= v_col", "= lost_colour")
 OTHER_FRAGMENT = FRAGMENT.replace("in vec4 v_col", "in vec2 v_col").replace("= v_col", "= v_col.xyxy")

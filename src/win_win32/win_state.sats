@@ -14,7 +14,7 @@ staload SURFACE = "surf_dx_win32/surf_state.sats"
 
 #endif
 staload "os_win/wide.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 staload "win_win32/w32_message.sats"
 
 (* What a KindSelReq or a KindSelNotify is about: the clipboard, or the text last selected in this window, which Windows

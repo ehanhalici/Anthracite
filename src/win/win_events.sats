@@ -13,6 +13,9 @@ staload STATE = "win_wl/win_state.sats"
 #elif defined(ANTHRACITE_WIN_WIN32)
 #then
 staload STATE = "win_win32/win_state.sats"
+#elif defined(ANTHRACITE_WIN_ANDROID)
+#then
+staload STATE = "win_android/win_state.sats"
 #else
 staload STATE = "win_x11/win_state.sats"
 

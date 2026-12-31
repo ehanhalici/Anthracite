@@ -74,9 +74,12 @@ olarak derler (`build-dx-win32/`, `build-cpu-win32/`) ve burada Wine ile açar; 
 kurar, `~/.wine`'a dokunmaz. Windows 10 ve sonrası içindir; başka bilgisayara gidecek `.exe` de
 `--march x86-64-v3` ister. Şimdilik yalnız Wine'da sınandı.
 
-Android uygulaması yapım aşamasındadır, henüz telefonda açılan bir şey yoktur. Bugün derlenen, programın ve testlerinin Android'in C
-kitaplığıyla ve işlemcisiyle bu makinede koşan hâlidir; ortamı [`android.nix`](android.nix) ile kurulur, Android SDK lisansının
-kabul edilmiş olmasını ister (`arm64-v8a` telefon, `x86_64` emülatör içindir):
+`./compile.sh -r gl android` Android 8 ve sonrası için APK üretir (`build-android-app-arm64-v8a/anthracite.apk`) ve `adb` tek bir
+aygıt görüyorsa ona kurup açar. Emülatör için başına `ANTHRACITE_ANDROID=x86_64` yazılır. Ortamı [`android.nix`](android.nix) ile
+kurulur, Android SDK lisansının kabul edilmiş olmasını ister; SDK `~/.android`'de değilse yeri `ANTHRACITE_SDK` ile verilir.
+Uygulama yapım aşamasındadır: notlar açılır ve kaydırılır, klavye henüz yoktur, notlar uygulamanın kendi klasöründedir.
+
+Programın testleri Android'in C kitaplığıyla ve işlemcisiyle bu makinede koşar:
 
 ```sh
 nix-shell android.nix --argstr abi arm64-v8a

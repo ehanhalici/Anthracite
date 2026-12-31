@@ -64,7 +64,8 @@ CACHE_VERSION = "1"
 # directories carry (src/gfx_cpu, src/surf_cpu_wl, tests/win_wl): a unit of such a directory is read as
 # that build compiles it, every other one as OpenGL in an X11 window.
 BACKEND_NAMES = {"cpu": ("ANTHRACITE_GFX_CPU",), "wl": ("ANTHRACITE_WIN_WL",), "dx": ("ANTHRACITE_GFX_DX",),
-                 "win32": ("ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN")}
+                 "win32": ("ANTHRACITE_WIN_WIN32", "ANTHRACITE_OS_WIN"),
+                 "android": ("ANTHRACITE_WIN_ANDROID", "ANTHRACITE_ANDROID")}
 # src/os_win, tests/os_win: "win" alone is also the window system's shared face.
 WINDOWS_UNIT = re.compile(r"(?:src|tests)/os_win/")
 

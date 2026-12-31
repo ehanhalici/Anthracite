@@ -32,6 +32,12 @@ endif()
 # A plain char has a sign on x86-64 and none on ARM: here it has one everywhere, as in every other build.
 set(ANTHRACITE_TARGET_FLAGS "${ANTHRACITE_TARGET_OPTION} -fsigned-char ")
 set(ANTHRACITE_TARGET_LINK_FLAGS "-static -static-libsan -fuse-ld=lld")
+# The program itself is a library of the Java side then (android/), which the linker of Android loads: its segments lie
+# on pages of 16 KiB, as the newest phones have them, and only what Java calls is seen from outside.
+if(ANTHRACITE_WINDOW STREQUAL "android")
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+  set(CMAKE_SHARED_LINKER_FLAGS "-fuse-ld=lld -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--version-script=${CMAKE_SOURCE_DIR}/android/exports.map" CACHE STRING "" FORCE)
+endif()
 set(CMAKE_CROSSCOMPILING_EMULATOR "$ENV{ANTHRACITE_ANDROID_RUN}")
 # For the check of the C declarations (tools/lint/c_bindings.py).
 file(WRITE "${CMAKE_BINARY_DIR}/c_target.txt"

@@ -2,7 +2,7 @@
    system. *)
 staload "foundation/arith.sats"
 staload "win/input.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 
 (* ---- Words ---- *)
 

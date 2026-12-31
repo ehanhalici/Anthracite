@@ -57,7 +57,7 @@ RULES = {
     "ATS020": "public .sats function documented with a ~1 sentinel but typed as plain int above the frozen count",
     "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
     "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
-    "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats; ingress_worker_open anywhere but once in the worker thread entry",
+    "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/program.dats; ingress_worker_open anywhere but once in the worker thread entry",
     "ATS024": "effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*) above the frozen per-module count (a measurement inside #ifdef ANTHRACITE_PHASE_PROBE is not counted)",
     "ATS025": "airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time) above the frozen per-module count",
     "ATS026": "checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing) above the frozen per-module count",
@@ -1438,7 +1438,7 @@ def rule_dir_ratchets(sources: list, cfg: Config, report: Report, files: dict) -
 
 # ATS023 -------------------------------------------------------------------
 # The Ingress capability (src/ingress/ingress.sats) is the only door to outside input;
-# the process opens it exactly once, in main. Tests are harnesses and may open their own.
+# the process opens it exactly once, where the program starts. Tests are harnesses and may open their own.
 
 INGRESS_OPEN = re.compile(r"(?<!fun )(?<!implement )\bingress_open\s*\(")
 # A worker thread opens its own capability once, at its entry (the worker context).
@@ -1450,14 +1450,14 @@ def rule_ingress_open(sources: list, report: Report) -> None:
     sites = [(src, m.start()) for src in sources if src.path.startswith("src/")
              for m in INGRESS_OPEN.finditer(src.code)]
     for src, offset in sites:
-        if src.path != "src/main.dats":
-            report.add(src, offset, "ATS023", "ingress_open outside src/main.dats: receive the capability from the shell")
-    in_main = [x for x in sites if x[0].path == "src/main.dats"]
+        if src.path != "src/program.dats":
+            report.add(src, offset, "ATS023", "ingress_open outside src/program.dats: receive the capability from the shell")
+    in_main = [x for x in sites if x[0].path == "src/program.dats"]
     if len(in_main) > 1:
         for src, offset in in_main[1:]:
-            report.add(src, offset, "ATS023", "ingress_open more than once in src/main.dats")
-    if not in_main and any(s.path == "src/main.dats" for s in sources):
-        report.add_at("src/main.dats", 1, "ATS023", "src/main.dats never opens the Ingress capability")
+            report.add(src, offset, "ATS023", "ingress_open more than once in src/program.dats")
+    if not in_main and any(s.path == "src/program.dats" for s in sources):
+        report.add_at("src/program.dats", 1, "ATS023", "src/program.dats never opens the Ingress capability")
     workers = [(src, m.start()) for src in sources if src.path.startswith("src/")
                for m in INGRESS_WORKER_OPEN.finditer(src.code)]
     for src, offset in workers:
@@ -1708,6 +1708,10 @@ def move_refusal(table: str, head: dict, new: dict) -> str | None:
 #   2. holds no C: its C blocks only include headers, and what it takes from C are functions, the values of
 #      single names and types,
 #   3. binds only functions tools/lint/os_calls.toml has a row for that this directory may use.
+# One thing goes the other way (the user's approval of 2026-12-31): Java finds a function of a library by its name, so
+# the window of Android names those it has for Java, which are written in ATS.
+JAVA_HOME = "src/win_android/"
+JAVA_ENTRY = re.compile(r"ext#Java_org_anthracite_Native_[a-z]+")
 C_INCLUDE = re.compile(r'\s*(?:#\s*include\s+(?:<[^<>"]+>|"[^<>"]+")\s*)?')
 C_VALUE = re.compile(r"\$ext(val|ype|ype_struct|kind)\b")
 
@@ -1751,6 +1755,8 @@ def declarations_fault(src: Source, calls: dict) -> str | None:
             return f"$ext{m.group(1)} of more than a type: {text[:60]}"
     for offset, text in src.strings:
         if not re.match(r"(?:mac|ext|sta)#", text):
+            continue
+        if src.path.startswith(JAVA_HOME) and JAVA_ENTRY.fullmatch(text):
             continue
         bound = BINDING.match(text)
         if not bound or bound.group(1) != "mac":

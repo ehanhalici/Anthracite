@@ -7,13 +7,15 @@ if [ "${1:-}" = "-r" ] || [ "${1:-}" = "Release" ]; then
 elif [ "${1:-}" = "-d" ] || [ "${1:-}" = "Debug" ]; then
   BUILD_TYPE="Debug"
 else
-  echo "Usage: compile.sh -r|-d [gl|cpu|musl|dx] [x11|wayland|win] [--march <processor>] [anthracite args...]"
+  echo "Usage: compile.sh -r|-d [gl|cpu|musl|dx] [x11|wayland|win|android] [--march <processor>] [anthracite args...]"
   echo "  -r, Release: Release build"
   echo "  -d, Debug:   Debug build"
   echo "  gl|cpu|dx:       what draws: OpenGL (default), the processor, DirectX 11"
   echo "  musl:            drawn by the processor, as one static file that needs no library (musl.nix)"
   echo "  x11|wayland|win: the window system (default x11)"
   echo "  dx|cpu win:      an .exe for Windows 10 and later, run here with Wine (windows.nix)"
+  echo "  gl android:      an app for Android 8 and later (android.nix), put on the phone or emulator adb finds;"
+  echo "                   ANTHRACITE_ANDROID=arm64-v8a (default, phones) | x86_64 (the emulator)"
   echo "  --march <name>:  the processor the Release build is for, a clang -march name (default: this machine's);"
   echo "                   a program for other machines too takes x86-64 (any) or x86-64-v3 (since 2013, faster), and"
   echo "                   carries its fonts and tables in itself"
@@ -26,7 +28,7 @@ BACKEND=gl
 WINDOW=x11
 MUSL=OFF
 case "${1:-}" in gl|cpu|dx) BACKEND="$1"; shift ;; musl) BACKEND=cpu; MUSL=ON; shift ;; esac
-case "${1:-}" in x11|wayland) WINDOW="$1"; shift ;; win) WINDOW=win32; shift ;; esac
+case "${1:-}" in x11|wayland) WINDOW="$1"; shift ;; win) WINDOW=win32; shift ;; android) WINDOW=android; shift ;; esac
 MARCH=
 case "${1:-}" in
   --march)
@@ -40,6 +42,11 @@ esac
 BUILD=build
 [ "$BACKEND+$WINDOW" = "gl+x11" ] || BUILD="build-$BACKEND-$WINDOW"
 [ "$MUSL" = OFF ] || BUILD="build-musl-$WINDOW"
+ABI=
+if [ "$WINDOW" = android ]; then
+  ABI="${ANTHRACITE_ANDROID:-arm64-v8a}"
+  BUILD="build-android-app-$ABI"
+fi
 
 # The static build and the one for Windows have an environment of their own, which holds nothing of this machine's
 # libraries.
@@ -48,6 +55,8 @@ in_environment() {
     nix-shell --pure --keep TMPDIR musl.nix --argstr window "$WINDOW" --run "$(printf '%q ' "$@")"
   elif [ "$WINDOW" = win32 ]; then
     nix-shell windows.nix --run "$(printf '%q ' "$@")"
+  elif [ "$WINDOW" = android ]; then
+    nix-shell android.nix --argstr abi "$ABI" --run "$(printf '%q ' "$@")"
   else
     "$@"
   fi
@@ -70,6 +79,7 @@ if [ ! -f "$CACHE_FILE" ] || ! grep -q "^CMAKE_BUILD_TYPE:STRING=${BUILD_TYPE}$"
     -DANTHRACITE_BACKEND="${BACKEND}" \
     -DANTHRACITE_WINDOW="${WINDOW}" \
     -DANTHRACITE_MUSL="${MUSL}" \
+    -DANTHRACITE_ANDROID="${ABI}" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DANTHRACITE_CACHE_LINE="${CACHE_LINE}" \
     -DANTHRACITE_MARCH="${MARCH}" \
@@ -83,6 +93,16 @@ if [ "$WINDOW" = win32 ]; then
   # A Windows of its own that stays between two runs, so that the settings do; the user's ~/.wine is left alone.
   mkdir -p .cache
   in_environment env WINEPREFIX="$PWD/.cache/wine" wine "./$BUILD/anthracite.exe" "$@"
+  exit
+fi
+if [ "$WINDOW" = android ]; then
+  in_environment android/build_apk.sh "$BUILD" "$ABI"
+  ADB="${ANTHRACITE_SDK:-$HOME/.android}/platform-tools/adb"
+  if [ "$("$ADB" get-state 2>/dev/null)" = device ]; then
+    "$ADB" install -r "$BUILD/anthracite.apk"
+    exec "$ADB" shell am start -n org.anthracite/.MainActivity
+  fi
+  echo "compile.sh: no device, or more than one: adb install -r $BUILD/anthracite.apk"
   exit
 fi
 exec "./$BUILD/anthracite" "$@"

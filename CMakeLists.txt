@@ -218,7 +218,14 @@ target_sources(glyph_position_conformance PRIVATE ${ARABIC_MARKS_C_SOURCES})
 include(cmake/AirlockTests.cmake)
 include(cmake/FontProbe.cmake)
 
-add_executable(anthracite ${GENERATED_C_SOURCES})
+if(ANTHRACITE_WINDOW STREQUAL "android")
+  # The Java side starts it (src/win_android/android_entry.dats): there is no main.
+  set(library_sources ${GENERATED_C_SOURCES})
+  list(REMOVE_ITEM library_sources "${CMAKE_CURRENT_BINARY_DIR}/main_dats.c")
+  add_library(anthracite SHARED ${library_sources})
+else()
+  add_executable(anthracite ${GENERATED_C_SOURCES})
+endif()
 add_dependencies(anthracite unicode_data unicode_properties normalization_data script_data)
 target_compile_definitions(anthracite PRIVATE ATS_MEMALLOC_LIBC)
 

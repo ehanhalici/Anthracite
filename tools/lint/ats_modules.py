@@ -110,6 +110,8 @@ BACKENDS = {
     "src/surf_cpu_x11": ("src/gfx", "src/win_x11"),
     "src/surf_gl_wl": ("src/gfx", "src/win_wl"),
     "src/surf_cpu_wl": ("src/gfx", "src/win_wl"),
+    "src/win_android": ("src/win",),
+    "src/surf_gl_android": ("src/gfx", "src/win_android"),
     "src/os_win": ("src/os",),
     "src/win_win32": ("src/win",),
     "src/gfx_dx": ("src/gfx_gpu",),
@@ -118,19 +120,27 @@ BACKENDS = {
 }
 # Those that speak to Windows: their headers are there in its build alone, and those of the others are not.
 WINDOWS_BACKENDS = ("src/os_win", "src/win_win32", "src/gfx_dx", "src/surf_dx_win32", "src/surf_cpu_win32")
+# Those that speak to Android: likewise.
+ANDROID_BACKENDS = ("src/win_android", "src/surf_gl_android")
 # Files of a backend directory that others may import, and which files or modules may: the state
 # type a shared face is made of, and what two layers of one backend tell each other.
 BACKEND_DOORS = {
     "src/os_posix/wake_state.sats": ("src/os/wake.sats",),
     "src/os_posix/lock_state.sats": ("src/os/instance_lock.sats",),
-    "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11", "src/win_wl", "src/surf_gl_wl", "src/surf_cpu_wl"),
-    "src/os_posix/wait.sats": ("src/win_x11", "src/win_wl"),
+    "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11", "src/win_wl", "src/surf_gl_wl", "src/surf_cpu_wl",
+                                      "src/win_android"),
+    "src/os_posix/wait.sats": ("src/win_x11", "src/win_wl", "src/win_android"),
     "src/os_linux/watch_state.sats": ("src/os/change_watch.sats",),
     "src/win_x11/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
     "src/win_x11/x11_surface.sats": ("src/surf_gl_x11", "src/surf_cpu_x11"),
     "src/win_x11/x11_picture.sats": ("src/surf_cpu_x11",),
     "src/win_wl/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats", "src/surf_gl_wl", "src/surf_cpu_wl"),
     "src/win_wl/wl_surface.sats": ("src/surf_gl_wl", "src/surf_cpu_wl"),
+    "src/win_android/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats", "src/surf_gl_android"),
+    "src/win_android/native_window.sats": ("src/surf_gl_android",),
+    "src/win_android/android_link.sats": ("src/surf_gl_android",),
+    "src/win_android/android_surface.sats": ("src/surf_gl_android",),
+    "src/surf_gl_android/surf_state.sats": ("src/win_android",),
     "src/surf_gl_x11/surf_state.sats": ("src/win_x11",),
     "src/surf_cpu_x11/surf_state.sats": ("src/win_x11",),
     "src/surf_gl_wl/surf_state.sats": ("src/win_wl",),
@@ -138,9 +148,9 @@ BACKEND_DOORS = {
     "src/gfx_gpu/gfx_state.sats": ("src/gfx/gfx.sats",),
     "src/gfx_gpu/gpu_dev.sats": ("src/gfx_gl", "src/gfx_dx"),
     "src/gfx_gpu/vertex_layout.hats": ("src/gfx_gl", "src/gfx_dx"),
-    "src/gfx_gpu/render_open.sats": ("src/surf_gl_x11", "src/surf_gl_wl", "src/surf_dx_win32"),
+    "src/gfx_gpu/render_open.sats": ("src/surf_gl_x11", "src/surf_gl_wl", "src/surf_dx_win32", "src/surf_gl_android"),
     "src/gfx_gl/gpu_state.sats": ("src/gfx_gpu/gpu_dev.sats",),
-    "src/gfx_gl/gl_device.sats": ("src/surf_gl_x11", "src/surf_gl_wl"),
+    "src/gfx_gl/gl_device.sats": ("src/surf_gl_x11", "src/surf_gl_wl", "src/surf_gl_android"),
     "src/gfx_cpu/gfx_state.sats": ("src/gfx/gfx.sats",),
     "src/gfx_cpu/frame_out.sats": ("src/surf_cpu_x11", "src/surf_cpu_wl", "src/surf_cpu_win32"),
     "src/os_win/wake_state.sats": ("src/os/wake.sats",),
@@ -160,7 +170,7 @@ BACKEND_DOORS = {
 # layer itself.
 RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/win", "src/win_x11", "src/win_wl", "src/surf_gl_x11",
                    "src/surf_cpu_x11", "src/surf_gl_wl", "src/surf_cpu_wl", "src/os_win", "src/win_win32",
-                   "src/surf_dx_win32", "src/surf_cpu_win32", "src/ingress")
+                   "src/surf_dx_win32", "src/surf_cpu_win32", "src/win_android", "src/surf_gl_android", "src/ingress")
 # The imperative shell: the only modules that hold the Ingress capability.
 SHELL_MODULES = ("src", "src/core_runtime", "src/ui_workspace/application", "src/ui_workspace/workers")
 # Faces whose calls are effects (a log line, a counter, a GL call): M007 / ATS024.
@@ -249,6 +259,8 @@ def has_headers(rel, built, other_target=False):
     if backend is None or backend in ("src/gfx_cpu", "src/gfx_gpu"):
         return True
     if other_target and "src/os_win" not in (built or ()):
+        return backend in (built or ())
+    if backend in ANDROID_BACKENDS:
         return backend in (built or ())
     return (backend in WINDOWS_BACKENDS) == ("src/os_win" in (built or ()))
 

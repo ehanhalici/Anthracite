@@ -42,7 +42,7 @@ class Lexer(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     def test_ingress_open(self):
-        main = "src/main.dats"
+        main = "src/program.dats"
         self.assertIn("ATS023", one("val (pf | ()) = ingress_open()\n"))
         self.assertEqual(one("val (pf | ()) = ingress_open()\n", "ATS023", path=main), [])
         twice = "val (a | ()) = ingress_open()\nval (b | ()) = ingress_open()\n"
@@ -833,6 +833,18 @@ class BackendBoundary(unittest.TestCase):
         self.assertIn("__tls_get_addr has no row", self.staged(self.TEXT.replace("mac#zz_socket", "mac#__tls_get_addr")))
         for text in ("ext#zz_socket", "sta#zz_socket", "mac#zz_socket + 1"):
             self.assertIn("only a function of C", self.staged(self.TEXT.replace("mac#zz_socket", text)), text)
+
+    def test_the_window_of_android_names_what_java_calls(self):
+        def fault(name, path="src/win_android/window_c.sats"):
+            text = f'fun java_run(env: ptr): int = "{name}"\n'
+            return gate.declarations_fault(gate.lex(path, text), gate.tomllib.loads(self.calls)) or ""
+        self.assertEqual(fault("ext#Java_org_anthracite_Native_run"), "")
+        for name in ("ext#Java_org_anthracite_Native_", "ext#Java_org_anthracite_Native_run2", "ext#Java_org_other_Native_run",
+                     "ext#anth_run", "ext#run", "sta#Java_org_anthracite_Native_run"):
+            self.assertIn("only a function of C", fault(name), name)
+        self.assertIn("has no row", fault("mac#Java_org_anthracite_Native_run"))
+        for path in ("src/surf_gl_android/egl_c.sats", "src/win_x11/x11.sats", "src/win_android_more/a.sats"):
+            self.assertIn("only a function of C", fault("ext#Java_org_anthracite_Native_run", path), path)
 
     def test_only_a_backend_directory_without_a_boundary_has_first_files(self):
         def alone(name):

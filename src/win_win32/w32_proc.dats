@@ -1,4 +1,4 @@
-(* The window function: what Windows tells the window, as events of the ring (win_win32/event_ring.sats). What a message
+(* The window function: what Windows tells the window, as events of the ring (win/event_ring.sats). What a message
    means is decided in w32_message.sats and w32_keys.sats; here it is read, and Windows is asked for what the message does
    not say.
 
@@ -15,7 +15,7 @@ staload "foundation/pixel.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "os_win/wide.sats"
-staload "win_win32/event_ring.sats"
+staload "win/event_ring.sats"
 staload "win_win32/w32_keys.sats"
 staload "win_win32/w32_message.sats"
 staload "win_win32/w32_numbers.sats"

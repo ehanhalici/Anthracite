@@ -9,6 +9,8 @@ tuşlar) [input.sats](../src/win/input.sats) içindedir. Arka uç derlemede seç
 |---|---|
 | [win_x11](../src/win_x11) | X11 bağlantısı, pencere, olaylar, giriş yöntemi, pano |
 | [win_wl](../src/win_wl) | Wayland: protokol, pencere, ölçek, olaylar, klavye, pano; libwayland ve libxkbcommon yok |
+| [win_android](../src/win_android) | Android: Java kabuğunun iletileri, pencerenin gelişi ve gidişi, Java'nın çağırdığı iki giriş |
+| [surf_gl_android](../src/surf_gl_android) | EGL: OpenGL ES bağlamı, pencere varken ona, yokken kimsenin görmediği yüzeye çizer |
 | [surf_gl_x11](../src/surf_gl_x11) | GLX: görselin seçimi, bağlam, karenin pencereye verilmesi ([present.sats](../src/gfx/present.sats)) |
 | [surf_cpu_x11](../src/surf_cpu_x11) | İşlemciyle çizilen karenin değişen satırları X11 penceresine |
 | [surf_gl_wl](../src/surf_gl_wl) | EGL ve GBM: OpenGL karesi ekran kartının tamponuyla Wayland penceresine |
@@ -42,6 +44,28 @@ beklemeye döner. Arama ham metni dosyalar arasında 4 ms esnek bütçeyle işle
 tek dosyanın okunması/dönüştürülmesi ve katalog taraması atomiktir, kesin kare
 süresi garantisi değildir. Olay olmayan ve işi bitmiş durumda
 her ortamda tam yüzde sıfır CPU sayısal garantisi verilmez.
+
+## Android
+
+Program orada `main` ile başlamaz: `libanthracite.so` olur, [android/java](../android/java) altındaki kabuk onu yükler ve 8 MiB
+yığınlı kendi iş parçacığında `Native.run` ile çalıştırır. Kasanın yolu komut satırından değil ortamdan gelir
+(`ANTHRACITE_ANDROID_VAULT`, [program.sats](../src/program.sats)). Süreçte tek program vardır, bitince süreç de biter.
+
+İki yan aynı süreçte iki soketle konuşur ([android_link.sats](../src/win_android/android_link.sats)):
+
+- **İletiler** dört sayıdır; [android_message.sats](../src/win_android/android_message.sats) her dört sayıyı tipli bir değere
+  çevirir, anlamsızı `ToldNonsense` olur. Saf olduğu için `android_message_contracts` her sistemde koşar.
+- **Pencere** (`ANativeWindow`) ikinci soketten, onu yazan tek yerden (`Native.give`) tipli bir hak olarak gelir (`WindowHeld`).
+
+Android program ekrandan çıkınca pencereyi geri alır. Java o sırada `surfaceDestroyed` içinde bekler; program pencereyi bırakıp
+`link_let_go` ile yanıt verir. Bağlam ve dokular 1×1'lik yüzeyde yaşar, pencere dönünce ilk kare hemen çizilir. Bağlam da
+yitmişse yenisi kurulur, çizici `PresentedAnew` ile dokularını yeniden yükler. Görünmeyen kare ekranı beklemediği için 16 ms uyur.
+
+Elle denendi (2026-12-31): ASUS_X018D (Android 8.1, Mali-T860) ve emülatör (Android 17, 16 KB sayfa) üzerinde not açma, kaydırma,
+çıkıp dönme, ekranı kapatıp açma ve yan çevirme. Telefonda 58 MB bellek; önde boştayken işlemci kullanımı sıfır.
+
+Şimdilik geçici olanlar: ölçeği `SurfaceHolder.setFixedSize` verir, dokunma sol tuş, sürükleme tekerlektir, klavye yoktur, pano
+yalnız program içindir.
 
 ## Pano ve testler
 

@@ -80,9 +80,11 @@ pthread_setspecific = "XSH, Threads"
 read = "XSH"
 readdir = "XSH"
 readlink = "XSH"
+recv = { standard = "XSH", only = ["src/win_android"] }
 recvmsg = { standard = "XSH", only = ["src/win_wl"] }
 rmdir = "XSH"
 sched_yield = "XSH, Process Scheduling"
+send = { standard = "XSH", only = ["src/win_android"] }
 sendmsg = { standard = "XSH", only = ["src/win_wl"] }
 setenv = "XSH"
 shm_open = { standard = "XSH, Shared Memory Objects", only = ["src/win_wl"] }
@@ -110,7 +112,7 @@ syscall = { where = ["src/os_linux"], elsewhere = "GetFileInformationByHandle; R
 madvise = { where = ["src/os_linux"], elsewhere = "VirtualAlloc, without the hints" }
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
 ioctl = { where = ["src/os_linux"], elsewhere = "no counters" }
-memfd_create = { where = ["src/win_wl"], only = "a build for Android, which has no shm_open (cmake/Android.cmake), until it has a window of its own", elsewhere = "shm_open" }
+memfd_create = { where = ["src/win_wl"], only = "a build for Android, which has no shm_open (cmake/Android.cmake), with this window: the one its tests of the core run in", elsewhere = "shm_open" }
 
 # The calls of Windows 10. `dll`: the library that has it. `where`: the only directories that may use it.
 [win32]
@@ -244,7 +246,10 @@ names = "glX[A-Z]\\w*"
 where = ["src/surf_gl_x11"]
 [library.egl]
 names = "egl[A-Z]\\w*"
-where = ["src/surf_gl_wl"]
+where = ["src/surf_gl_wl", "src/surf_gl_android"]
+[library.android]
+names = "ANativeWindow_\\w+"
+where = ["src/win_android"]
 [library.gbm]
 names = "gbm_\\w+"
 where = ["src/surf_gl_wl"]
