@@ -33,6 +33,7 @@ fun selftest_search_release(s: App_record): void = let
     val () = buf_free(s.notice)
     val () = buf_free(s.field.text)
     val () = buf_free(s.sel_unseen)
+    val () = buf_free(s.tree_lines)
     val () = buf_free(s.dirs_unseen)
     val () = ingress_watch_close(s.watch)
     val () = ingress_watch_close(s.copies)

@@ -494,26 +494,18 @@ in
 end
 
 fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: PxPos): void = let
-    val row = tree_source_at_y(s, s.hovery)
+    val hit = tree_hit_at_y(s, s.hovery)
+    val row = hit.source
     val valid = row >= 0 andalso row < s.tn andalso row <> s.dragi
-    val top_y = tree_top_y_of(s)
 in
     if valid andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes) then let
-        val row_h = tree_row_h(s)
-        val first = s.treescroll
-        val at = tree_view_index_of_source(s, row)
+        val tall = tree_row_tall(s, row)
+        val top = hit.top
     in
-        (* a row above the first one shown, or one that is not in the list, has no place *)
-        if at < first then
+        if top < h then
+            ui_draw_border(r, 6, top, arith_sub(s.sidew, 12), tall, 2, col_accent())
+        else
             ()
-        else let
-            val ry = docpx_window(top_y, docpx_rows(arith_sub(at, first), row_h), 0LL)
-        in
-            if ry < h then
-                ui_draw_border(r, 6, ry, arith_sub(s.sidew, 12), row_h, 2, col_accent())
-            else
-                ()
-        end
     end else if not(valid) andalso s.hovery >= s.tb_h then
         ui_draw_border(
             r,

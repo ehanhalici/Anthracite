@@ -36,6 +36,7 @@ fun narrow_begins(s: &App_record >> _): void = let
     val () = s.menu_sub := SubNone
     val () = s.drag := DragNone
     val () = s.list_open := Off
+    val () = s.name_open := Off
     (* the bars are measured anew (ensure_chrome) *)
     val () = s.btnw := 0
 in
@@ -56,6 +57,7 @@ fun narrow_ends(s: &App_record >> _): void = let
     val () = s.menu := MenuNone
     val () = s.menu_sub := SubNone
     val () = s.list_open := Off
+    val () = s.name_open := Off
     val () = s.btnw := 0
     val count = tabs_len(s.tabs)
 in
@@ -137,15 +139,61 @@ in
     draw_bar_button(f, r, s, icon, view_button_x(w), false)
 end
 
+(* ---- The note's name ----
+
+   One too long for the bar is cut there; a press on it lays the whole of it below the bar until the next press. *)
+#define NAME_PAD_X 16
+#define NAME_PAD_Y 12
+
 (* Between the button of the sidebar and the two on the right. *)
 fun draw_note_name(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val room = max(1, w - 3 * UI_TOUCH_SIZE)
+    val col =
+        if is_on(s.name_open) then
+            col_accent_hi()
+        else
+            col_heading()
     var name: Buf = buf_make(128)
     val () = tabs_get_title(s.tabs, s.active, name)
-    val () = ui_draw_fitted_buf(f, r, UI_TOUCH_SIZE, 0, room, s.tb_h, 4, 4, On, name, col_heading())
+    val () = ui_draw_fitted_buf(f, r, UI_TOUCH_SIZE, 0, room, s.tb_h, 4, 4, On, name, col)
 in
     buf_free(name)
 end
+
+(* A name the bar shows whole does not open. *)
+fun draw_whole_name(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, name: &Buf >> _): void = let
+    val () = font_set_px(f, s.fontpx)
+    val n = buf_len(name)
+in
+    if font_width_buf(f, r, name, n) <= max(0, w - 3 * UI_TOUCH_SIZE - 8) then
+        s.name_open := Off
+    else let
+        var seg: Buf = buf_make(128)
+        val room = max(1, w - 2 * NAME_PAD_X)
+        val @(lines, _) = name_tip_measure(TREE_LINES_MAX, f, r, name, 0, room, seg, 0, 0)
+        val lh = min(TREE_LINE_MOST, font_line_h(f))
+        val (pf | tall) = arith_mul_bounded{TREE_LINES_MAX,TREE_LINE_MOST}(lines, lh)
+        prval () = mul_nat_nat_nat(pf)
+        val h = tall + 2 * NAME_PAD_Y
+        val () = rend_rect(r, 0, s.tb_h, w, h, col_surface())
+        val () = ui_divider(r, 0, s.tb_h + h - 1, w, Horizontal)
+        val y = pen_of(s.tb_h + NAME_PAD_Y)
+        val () = name_tip_paint(lines, f, r, name, 0, room, seg, NAME_PAD_X, y, col_heading())
+    in
+        buf_free(seg)
+    end
+end
+
+fun draw_name_opened(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos): void =
+    if is_off(s.name_open) then
+        ()
+    else let
+        var name: Buf = buf_make(128)
+        val () = tabs_get_title(s.tabs, s.active, name)
+        val () = draw_whole_name(f, r, s, w, name)
+    in
+        buf_free(name)
+    end
 
 (* How wide the vault's name may be: up to the buttons of the files, when they are there. *)
 fun vault_name_room(s: &App_record): PxNat = let

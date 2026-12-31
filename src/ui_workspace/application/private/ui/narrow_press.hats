@@ -4,6 +4,8 @@
 fun narrow_zone(s: &App_record, y: Px): Option_vt(DownZone) =
     if is_off(s.narrow) then
         None_vt()
+    else if is_on(s.name_open) then
+        Some_vt(DownName())
     else if is_on(s.list_open) then
         Some_vt(DownTabList())
     else if y >= arith_sub(s.last_h, UI_TOUCH_SIZE) then
@@ -106,7 +108,7 @@ in
             else if hit.x >= view_button_x(s.last_w) then
                 topbar_toggle_view(pf | s)
             else
-                ()
+                s.name_open := On
     in
         PressDone
     end else

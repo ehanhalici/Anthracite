@@ -100,7 +100,8 @@ fun merge_slot_free(slot: MergeSlot): void =
 
 datatype DownZone =
       DownMenu
-    (* only in a narrow window: the cards of the open notes and the bar at the bottom *)
+    (* only in a narrow window: all of it while the name lies open, the cards of the open notes and the bar at the bottom *)
+    | DownName
     | DownTabList
     | DownBottom
     | DownResize
@@ -239,6 +240,18 @@ typedef WideKept = @{
     split = Toggle
 }
 
+(* A name of the tree in a narrow window takes so many lines at most, each so tall at most (tree_rows.hats). *)
+#define TREE_LINES_MAX 32
+#define TREE_LINE_MOST 1000
+typedef TreeLines = [n:pos | n <= TREE_LINES_MAX] int(n)
+
+(* What those lines were counted for, and how tall one is. *)
+typedef TreeFit = @{
+    w = PxNat,
+    indent = OptValue,
+    line = natLte(TREE_LINE_MOST)
+}
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -268,6 +281,11 @@ vtypedef App_record = @{
     topen = Buf,
     tn = TreeRows,
     treescroll = TreeRows,
+    (* a byte for each row, the lines of its name; none until they are counted. The visible row to bring into sight once
+       they are, ~1 for none *)
+    tree_lines = Buf,
+    tree_fit = TreeFit,
+    tree_show = [r:int | ~1 <= r; r <= TREE_ROWS_MAX] int(r),
     hits = Buf,
     hmeta = Buf,
     hn = natLte(200),
@@ -388,6 +406,8 @@ vtypedef App_record = @{
     tall_h = PxSumPos,
     (* whether the cards of the open notes lie over the page, and how far they are scrolled *)
     list_open = Toggle,
+    (* whether the note's whole name lies below the bar that cuts it *)
+    name_open = Toggle,
     list_at = natLte(PX_MAX),
     (* the sheet a menu is there: how far its rows are scrolled, and where the note was before the sheet moved it, ~1 while
        none did (sheet.hats) *)
@@ -676,6 +696,8 @@ fun tree_rows_clear(s: &App_record >> _): void = let
     val () = buffer_clear(s.tree)
     val () = buffer_clear(s.tmeta)
     val () = buffer_clear(s.topen)
+    val () = buffer_clear(s.tree_lines)
+    val () = s.tree_show := ~1
 in
     s.tn := 0
 end

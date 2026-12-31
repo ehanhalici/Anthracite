@@ -111,6 +111,7 @@ fun pull_begins(a: !App, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos, h: PxPos): 
             val () = s.last_h := h
             val aim = aim_at(s, f, r, x, y, w, h)
             val () = s.touch.aim := aim
+            val () = s.name_open := Off
             val () = s.touch.x := x
             val () = s.touch.y := y
             val () = s.touch.part := 0
@@ -224,7 +225,15 @@ in
             scroll_document(s, by)
         end
     | AimTree() => let
-            val row = tree_row_h(s)
+            (* the row that goes out of sight, or comes into it *)
+            val passed = (
+                if up > 0 then
+                    s.treescroll
+                else
+                    arith_sub(s.treescroll, 1)
+            ): Int
+            val source = tree_source_for_view(s, passed)
+            val row = tree_row_tall(s, source)
             val rows = steps_taken(s, up, row)
         in
             scroll_tree(s, rows, h)

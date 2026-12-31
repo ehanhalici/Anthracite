@@ -34,6 +34,7 @@ fun handle_down_context_menu_open(s: &App_record >> _, f: !Font, r: !Rend, hit: 
     else
         case+ hit.zone of
         | DownMenu() => ()
+        | DownName() => ()
         | DownTabList() => ()
         | DownBottom() => ()
         | DownResize() => ()
@@ -237,6 +238,7 @@ fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: Down
     case+ hit.zone of
     | DownResize() => (begin_side_split(s, hit.x, hit.y); PressDone)
     | DownMenu() => PressMenu
+    | DownName() => (s.name_open := Off; press_over(s); PressDone)
     | DownTabList() => (list_pressed(pf | s, hit); press_over(s); PressDone)
     | DownBottom() => (bottom_pressed(pf | s, hit); press_over(s); PressDone)
     | DownTopbar() =>

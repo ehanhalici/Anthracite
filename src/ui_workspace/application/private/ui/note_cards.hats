@@ -125,6 +125,41 @@ in
     end
 end
 
+(* The name of a card, on a second line when one is too short for it; what is then left out ends with "…". The height it
+   takes. *)
+fun draw_card_name(
+    f: !Font,
+    r: !Rend,
+    x: [v:nat | v + CARD_GAP <= PX_MAX] int(v),
+    y: PxSum,
+    w: PxPos,
+    name: &Buf >> _,
+    rest: &Buf >> _,
+    seg: &Buf >> _
+): [v:int | CARD_NAME_H <= v; v <= CARD_H - 9] int(v) = let
+    val n = buf_len(name)
+    val room = max(1, w - UI_TOUCH_SIZE)
+    val lh = min(40, font_line_h(f))
+in
+    if n = 0 then
+        CARD_NAME_H
+    else if font_width_buf(f, r, name, n) <= room then let
+        val () = ui_draw_fitted_buf(f, r, x, y, w, CARD_NAME_H, 12, 36, Off, name, col_heading())
+    in
+        CARD_NAME_H
+    end else let
+        val cut = name_tip_line_end(f, r, name, 0, n, room, seg)
+        val top = arith_add(y, px_half(CARD_NAME_H - lh))
+        val () = draw_buf_range(f, r, name, 0, cut, x + 12, top, col_heading(), seg)
+        val () = buffer_clear(rest)
+        val () = buffer_append_rest(rest, name, cut)
+        val below = arith_add(top, lh)
+        val () = ui_draw_fitted_buf(f, r, x, below, w, lh, 12, 12, Off, rest, col_heading())
+    in
+        CARD_NAME_H + lh
+    end
+end
+
 fun draw_card(
     f: !Font,
     r: !Rend,
@@ -144,14 +179,14 @@ fun draw_card(
     val () = rend_rrect_ex(r, x, y, w, CARD_H, 8, 8, 8, 8, ground, ground, thick, edge, 1)
     val () = font_set_px(f, s.fontpx)
     val () = tabs_get_title(s.tabs, i, text)
-    val () = ui_draw_fitted_buf(f, r, x, y, w, CARD_NAME_H, 12, 36, Off, text, col_heading())
+    val name_h = draw_card_name(f, r, x, y, w, text, line, seg)
     val () = ui_draw_icon(f, r, UI_ICON_CLOSE, x + w - 26, arith_add(y, 16), 12, col_muted())
     val () = font_set_px(f, max(UI_FONT_PX_MIN, s.fontpx - 4))
     val lh = font_line_h(f)
     val () = tabs_head(s.tabs, i, CARD_BYTES, text)
-    val top = arith_add(y, CARD_NAME_H)
+    val top = arith_add(y, name_h)
     val room = max(1, w - 24)
-    val (pf_clip | outer) = rend_clip_push(r, x + 12, top, room, CARD_H - CARD_NAME_H - 8)
+    val (pf_clip | outer) = rend_clip_push(r, x + 12, top, room, CARD_H - name_h - 8)
     val () = draw_card_lines(CARD_LINES, f, r, text, 0, x + 12, top, room, lh, line, seg)
 in
     rend_clip_pop(pf_clip | r, outer)

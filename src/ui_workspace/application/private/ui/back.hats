@@ -1,18 +1,21 @@
 (* ---- The way back, on a system that has a gesture for it (win/system_news.sats NewsBack) ----
 
    What came up last goes first: a submenu's sheet, the menu, an open window (of the settings first the category) or
-   prompt, the cards of the notes, the sidebar of a narrow window. Then the note goes: to the one before it in its tab, or its tab is closed. With nothing left the program goes behind the others. *)
+   prompt, the whole name of the note, the cards of the notes, the sidebar of a narrow window. Then the note goes: to the one before it in its tab, or its tab is closed. With nothing left the program goes behind the others. *)
 datatype BackStep =
     | BackMenu
     (* what the Escape key closes *)
     | BackEscape
+    | BackName
     | BackList
     | BackDrawer
     | BackNote
     | BackLeave
 
 fun back_window(s: &App_record): BackStep =
-    if is_on(s.list_open) then
+    if is_on(s.name_open) then
+        BackName()
+    else if is_on(s.list_open) then
         BackList()
     else if is_on(s.narrow) andalso not(is_side_none(s.side)) then
         BackDrawer()
@@ -75,6 +78,7 @@ fun app_back(pf: !Ingress | a: !App): BackStep =
                         app_fsm_step(s, ActDismissMenu())
                     end
                 | BackEscape() => ()
+                | BackName() => s.name_open := Off
                 | BackList() => s.list_open := Off
                 | BackDrawer() => drawer_shut(s)
                 | BackNote() => back_note(pf | s)
@@ -94,6 +98,7 @@ fun on_back(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend): void =
         end
     | BackLeave() => plat_go_behind(p)
     | BackMenu() => ()
+    | BackName() => ()
     | BackList() => ()
     | BackDrawer() => ()
     | BackNote() => ()

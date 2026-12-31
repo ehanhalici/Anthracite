@@ -5,6 +5,8 @@ macdef NARROW_TEST_W = 360
 macdef NARROW_TEST_H = 700
 (* The same window with a keyboard below it. *)
 macdef NARROW_TEST_KEYS_H = 420
+macdef NAMES_TEST_LONG =
+    "names-vault/2026 yılı üçüncü çeyrek bütçe toplantısı notları ve alınan kararlar.md"
 
 fun selftest_narrow_frame(
     pf: !Ingress | a: !App,
@@ -315,6 +317,7 @@ fun back_code(step: BackStep): Nat =
     | BackDrawer() => 3
     | BackNote() => 4
     | BackLeave() => 5
+    | BackName() => 6
 
 (* Menu, cards, sidebar, note, and then nothing is left. *)
 fun selftest_narrow_back(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
@@ -349,6 +352,100 @@ in
     selftest_narrow_told("ends", not(seen.narrow) andalso seen.drawer)
 end
 
+(* ---- Names too long for a line ---- *)
+
+fun selftest_name_opened(a: !App): bool =
+    case+ a of
+    | @APP(s) => let
+            val opened = is_on(s.name_open)
+            prval () = fold@(a)
+        in
+            opened
+        end
+
+fun selftest_names_show(a: !App, i: TabIx): void =
+    case+ a of
+    | @APP(s) => let
+            val () = s.active := i
+            prval () = fold@(a)
+        in
+        end
+
+(* A press on a cut name opens it, the next press or the way back closes it; a name the bar shows whole does not open. *)
+fun selftest_names_bar(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val () = selftest_names_show(a, 0)
+    val () = selftest_narrow_press(pf | a, f, r, 170, 24)
+    val opened = selftest_name_opened(a)
+    val () = selftest_narrow_press(pf | a, f, r, 170, 300)
+    val shut = not(selftest_name_opened(a))
+    val () = selftest_narrow_press(pf | a, f, r, 170, 24)
+    val back = back_code(app_back(pf | a)) = back_code(BackName())
+    val gone = not(selftest_name_opened(a))
+    val () = selftest_names_show(a, 1)
+    val () = selftest_narrow_press(pf | a, f, r, 170, 24)
+    val short = not(selftest_name_opened(a))
+in
+    selftest_narrow_told("whole_name", opened andalso shut andalso back andalso gone andalso short)
+end
+
+(* The first row takes the lines of its name, and a press anywhere on it is one on it; the last row can be scrolled to
+   the top of a page too short for both. *)
+fun selftest_names_rows(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val () = selftest_narrow_press(pf | a, f, r, 24, 24)
+    val ok =
+        case+ a of
+        | @APP(s) => let
+                val top = tree_top_y_of(s)
+                val tall = tree_row_tall(s, 0)
+                val lines = tree_row_lines(s, 0)
+                val one = tree_row_lines(s, 1)
+                val last = tree_source_at_y(s, arith_add(top, arith_sub(tall, 1)))
+                val next = tree_source_at_y(s, arith_add(top, tall))
+                val fits = not(tree_overflows(s, NARROW_TEST_H))
+                val short = arith_add(arith_add(top, tall), UI_TOUCH_SIZE + 10)
+                val () = tree_scroll_to(s, 9, short)
+                val scrolled = s.treescroll
+                val () = tree_scroll_to_show(s, 0, short)
+                val shown = s.treescroll
+                val () = println!(
+                    "event=long_names lines=",
+                    lines,
+                    " tall=",
+                    tall,
+                    " scrolled=",
+                    scrolled
+                )
+                prval () = fold@(a)
+            in
+                lines > 1
+                    andalso one = 1
+                    andalso tall > UI_TOUCH_SIZE
+                    andalso last = 0
+                    andalso next = 1
+                    andalso fits
+                    andalso scrolled = 1
+                    andalso shown = 0
+            end
+in
+    selftest_narrow_told("long_rows", ok)
+end
+
+fun selftest_long_names(pf: !Ingress | f: !Font, r: !Rend, root: string): bool = let
+    val () = selftest_scroll_dir(pf | root, "names-vault")
+    val () = selftest_scroll_note(pf | root, NAMES_TEST_LONG)
+    val () = selftest_scroll_note(pf | root, "names-vault/kisa.md")
+    val tabs = app_tabs_open(pf | TNil(), need_path_in(root, NAMES_TEST_LONG))
+    val tabs = app_tabs_open(pf | tabs, need_path_in(root, "names-vault/kisa.md"))
+    var app = APP(selftest_app_make(pf | need_path_in(root, "names-vault"), tabs, ViewRead()))
+    val () = selftest_narrow_frame(pf | app, f, r, NARROW_TEST_W, NARROW_TEST_H)
+    val bar = selftest_names_bar(pf | app, f, r)
+    val rows = selftest_names_rows(pf | app, f, r)
+    val+ ~APP(s) = app
+    val () = selftest_search_release(s)
+in
+    bar andalso rows
+end
+
 fun selftest_narrow(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = selftest_scroll_dir(pf | root, "narrow-vault")
     val () = selftest_peek_text(pf | root, "narrow-vault/bir.md", "bir\n")
@@ -378,6 +475,7 @@ fun selftest_narrow(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val back = selftest_narrow_back(pf | app, f, r)
     val ends = selftest_narrow_ends(pf | app, f, r)
     val () = buf_free(path)
+    val names = selftest_long_names(pf | f, r, root)
     val () = font_close(f, r)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
@@ -394,6 +492,7 @@ in
         andalso merge
         andalso back
         andalso ends
+        andalso names
     then
         1
     else

@@ -100,6 +100,8 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
         val () = s.hdr_h := hdr_h
         val btnw = (if narrow then UI_TOUCH_SIZE else side_btn_width()): PxNat
         val () = s.btnw := btnw
+        (* the names of the tree are measured anew too *)
+        val () = buffer_clear(s.tree_lines)
         val modew = (
             if narrow then
                 UI_TOUCH_SIZE

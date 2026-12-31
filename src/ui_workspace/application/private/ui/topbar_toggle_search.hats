@@ -165,6 +165,7 @@ end
 
 fun is_zone_editor(z: DownZone): bool =
     case+ z of
+    | DownName() => false
     | DownTabList() => false
     | DownBottom() => false
     | DownEditor() => true
@@ -175,6 +176,7 @@ fun is_zone_editor(z: DownZone): bool =
 
 fun is_zone_topbar(z: DownZone): bool =
     case+ z of
+    | DownName() => false
     | DownTabList() => false
     | DownBottom() => false
     | DownTopbar() => true

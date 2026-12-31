@@ -255,6 +255,7 @@ fun handle_down_sidebar_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, hit:
                     ts
         )
     | DownMenu() => ts
+    | DownName() => ts
     | DownTabList() => ts
     | DownBottom() => ts
     | DownResize() => ts

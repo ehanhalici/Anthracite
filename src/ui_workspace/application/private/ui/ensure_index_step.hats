@@ -246,6 +246,7 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): vo
             val () =
                 if is_on(s.narrow) then let
                     val () = draw_narrow_bottom(f, r, s, w, h)
+                    val () = draw_name_opened(f, r, s, w)
                 in
                     draw_note_cards(f, r, s, w, h)
                 end else

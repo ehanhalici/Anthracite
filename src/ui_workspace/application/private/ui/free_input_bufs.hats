@@ -106,6 +106,7 @@ implement app_free(pf | a) = let
     val () = buf_free(notice)
     val () = buf_free(s.field.text)
     val () = buf_free(s.sel_unseen)
+    val () = buf_free(s.tree_lines)
     val () = buf_free(s.dirs_unseen)
     val () = ingress_watch_close(s.watch)
     val () = ingress_watch_close(s.copies)
@@ -215,6 +216,38 @@ fun tree_row_open_state(s: &App_record, row: TreeSource): Toggle = let
     val () = buf_unindex_var(s.topen)
 in
     v
+end
+
+(* The lines of a row's name: one where they are not counted. *)
+fun tree_lines_at_in{c:nat}(b: !BufN(c), row: TreeSource): TreeLines =
+    if row < 0 then
+        1
+    else if row < bufn_len(b) then
+        max(1, min(TREE_LINES_MAX, bufn_get(b, row)))
+    else
+        1
+
+fun tree_row_lines(s: &App_record, row: TreeSource): TreeLines =
+    if is_off(s.narrow) then
+        1
+    else let
+        val () = buf_index_var(s.tree_lines)
+        val v = tree_lines_at_in(s.tree_lines, row)
+        val () = buf_unindex_var(s.tree_lines)
+    in
+        v
+    end
+
+(* A row's height: each line after the first adds its own. *)
+stadef TREE_TALL_MAX = OPT_VALUE_MAX + TREE_LINES_MAX * TREE_LINE_MOST
+typedef TreeTall = [h:int | 26 <= h; h <= TREE_TALL_MAX] int(h)
+
+fun tree_row_tall(s: &App_record, row: TreeSource): TreeTall = let
+    val more = arith_sub(tree_row_lines(s, row), 1)
+    val (pf | tall) = arith_mul_bounded{TREE_LINES_MAX,TREE_LINE_MOST}(more, s.tree_fit.line)
+    prval () = mul_nat_nat_nat(pf)
+in
+    arith_add(tree_row_h(s), tall)
 end
 
 fun tree_open_put_in{c:nat}(b: !BufN(c), row: TreeSource, state: Toggle): void =
@@ -379,11 +412,56 @@ fun side_end(s: &App_record, h: PxSumPos): PxSumNat =
     else
         h
 
-fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) = let
-    val (_ | rows) = tree_page(arith_sub(side_end(s, h), tree_top_y_of(s)), tree_row_h(s))
+#define TREE_ROWS_MOST 4000
+
+(* The first of the visible rows before v that fill no more than room with those after them. *)
+fun tree_first_from{v:nat | v <= TREE_ROWS_MAX} .<v>. (
+    s: &App_record,
+    v: int(v),
+    room: PxSumNat
+): [r:nat | r <= v] int(r) =
+    if v = 0 then
+        0
+    else let
+        val source = tree_source_for_view(s, arith_sub(v, 1))
+        val tall = tree_row_tall(s, source)
+    in
+        if tall > room then
+            v
+        else
+            tree_first_from(s, arith_sub(v, 1), arith_sub(room, tall))
+    end
+
+(* The first visible row of a page that ends with visible row last: last itself where the page is shorter than it. *)
+fun tree_first_for{v:nat | v <= TREE_ROWS_MAX}(
+    s: &App_record,
+    last: int(v),
+    h: PxSumPos
+): [r:nat | r <= v] int(r) = let
+    val room = arith_sub(side_end(s, h), tree_top_y_of(s))
+    val source = tree_source_for_view(s, last)
+    val rest = arith_sub(room, tree_row_tall(s, source))
 in
-    rows
+    tree_first_from(s, last, max(0, rest))
 end
+
+(* In a narrow window, where rows differ in height: those of the last page. *)
+fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) =
+    if is_off(s.narrow) then let
+        val (_ | rows) = tree_page(arith_sub(side_end(s, h), tree_top_y_of(s)), tree_row_h(s))
+    in
+        rows
+    end else let
+        val total = tree_visible_count(s)
+    in
+        if total = 0 then
+            1
+        else let
+            val last = arith_sub(total, 1)
+        in
+            arith_sub(total, tree_first_for(s, last, h))
+        end
+    end
 
 fun tree_overflows(s: &App_record, h: PxSumPos): bool = tree_visible_count(s) > tree_page_rows(s, h)
 
@@ -400,7 +478,7 @@ fun tree_clamp_scroll(s: &App_record >> _, h: PxSumPos): void = tree_scroll_to(s
 
 (* Brings visible row vi onto the page with up to two rows around it; a row already on the
    page moves nothing. *)
-fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = let
+fun tree_show_even(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = let
     val rows = tree_page_rows(s, h)
     val around = min(2, arith_ndiv(arith_sub(rows, 1), 2))
     val wanted = (
@@ -414,6 +492,29 @@ fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = 
 in
     tree_scroll_to(s, wanted, h)
 end
+
+(* The same where rows differ in height. *)
+fun tree_show_uneven(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void =
+    if vi < s.treescroll then
+        tree_scroll_to(s, arith_sub(vi, 2), h)
+    else if s.treescroll >= tree_first_for(s, vi, h) then
+        tree_scroll_to(s, s.treescroll, h)
+    else let
+        val after = min(TREE_ROWS_MOST, arith_add(vi, 2))
+        (* the row itself stays, however tall those after it are *)
+        val first = min(vi, tree_first_for(s, after, h))
+    in
+        tree_scroll_to(s, first, h)
+    end
+
+fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void =
+    if is_off(s.narrow) then
+        tree_show_even(s, vi, h)
+    else if buf_len(s.tree_lines) < s.tn then
+        (* the heights are not known before the next frame (ensure_tree_lines) *)
+        s.tree_show := vi
+    else
+        tree_show_uneven(s, vi, h)
 
 (* ---- The search results' scroll ---------------------------------------------------
 
@@ -450,12 +551,35 @@ typedef TreeHit = @{
     top = [t:nat | t <= SEARCH_PX_MAX] int(t)
 }
 
+(* The visible row view, whose top is at top, and the left - 1 rows after it: the one y lies in. *)
+fun tree_hit_from
+    {n,v:nat | n + v <= 2 * TREE_ROWS_MAX}
+    {y:nat | y <= SEARCH_PX_MAX}
+    {t:nat | t <= y}
+    .<n>.
+(s: &App_record, left: int(n), view: int(v), top: int(t), y: int(y)): TreeHit =
+    if left = 0 then
+        @{source = ~1, top = top}
+    else let
+        val source = tree_source_for_view(s, view)
+        val below = arith_add(top, tree_row_tall(s, source))
+    in
+        if y < below then
+            @{source = source, top = top}
+        else
+            tree_hit_from(s, arith_sub(left, 1), arith_add(view, 1), below, y)
+    end
+
 fun tree_hit_at_y(s: &App_record, y: DragPos): TreeHit = let
     val top_y = tree_top_y_of(s)
 in
     if y < top_y then
         @{source = ~1, top = top_y}
-    else let
+    else if is_on(s.narrow) then let
+        val rows = tree_visible_count(s)
+    in
+        tree_hit_from(s, rows, s.treescroll, top_y, y)
+    end else let
         val row_h = tree_row_h(s)
         val depth = arith_sub(y, top_y)
     in

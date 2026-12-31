@@ -163,12 +163,15 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   bölmesi saklanır (`WideKept`), oturuma o yazılır, pencere genişleyince geri gelir.
   - *Notun adı* Android'de yalnız üst çubukta yazar; metnin üstündeki başlık ve çizgisi yoktur (`page_head_of`). Öbür sistemlerin dar
     penceresinde başlık durur.
+    Çubuğa sığmayan ada basınca tamamı çubuğun altında açılır (`draw_whole_name`), sonraki basış ya da geri hareketi kapatır.
   - *Okunan metin* kenara dayanır: soldaki pay sağdaki kadardır (16) ve yalnız katlama okunu taşır (`text_at_edge`). Düzenlerken
     satır numaraları ve yerleri durur.
     Bölmenin değil pencerenin genişliğine bakılır; geniş pencerenin dar bölmesinde pay iki kipte de aynıdır.
   - *Yan panel* bütün pencereyi kaplar. Üstünde kasanın adı (basınca kasa seçilir) ve gezginin düğmeleri, altında "Dosyalar | Ara"
     seçimi ve ayarlar vardır. Klasörün bütün satırı klasörü açıp kapatır; açılan not paneli kapatır.
-  - *Açık notlar* ([note_cards.hats](../src/ui_workspace/application/private/ui/note_cards.hats)) ikişerli kartlardır: ad, çarpı ve
+    Satıra sığmayan ad alt satırlara iner ve satırı o kadar yükselir ([tree_rows.hats](../src/ui_workspace/application/private/ui/tree_rows.hats)):
+    satır sayıları bir kez ölçülür (`tree_lines`), basma ve kaydırma yükseklikleri oradan okur (`tree_row_tall`).
+  - *Açık notlar* ([note_cards.hats](../src/ui_workspace/application/private/ui/note_cards.hats)) ikişerli kartlardır: ad (en çok iki satır), çarpı ve
     metnin başı (`tabs_head`, en çok 400 bayt). Etkin notun çerçevesi mavidir.
   - *Ayarlar* bulanıklık olmadan bütün pencereyi kaplar: önce bölümlerin listesi, sonra seçilen bölüm (`settings_page`).
   - *Menüler* alttan açılan sayfadır ([sheet.hats](../src/ui_workspace/application/private/ui/sheet.hats)). Alt menü sayfanın yerine geçer, üst satırı

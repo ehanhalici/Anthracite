@@ -90,6 +90,7 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     (* that is the wide layout; a narrow window makes its own of it (narrow.hats) *)
     val () = s.narrow := Off
     val () = s.list_open := Off
+    val () = s.name_open := Off
     val () = (s.treedirty := On; s.search_catalog := CatalogStale)
     val () = s.treescroll := 0
     (* the rows, the selection and the paths kept are those of the vault left behind: the open
@@ -228,6 +229,9 @@ in
         topen = buf_make(APP_RECORD_MAKE_TOPEN_INITIAL_BYTES),
         tn = 0,
         treescroll = 0,
+        tree_lines = buf_make(0),
+        tree_fit = @{w = 0, indent = 0, line = 0},
+        tree_show = ~1,
         hits = buf_make(APP_RECORD_MAKE_HITS_INITIAL_BYTES),
         hmeta = buf_make(APP_RECORD_MAKE_HMETA_INITIAL_BYTES),
         hn = 0,
@@ -328,6 +332,7 @@ in
         tall_w = 1,
         tall_h = 1,
         list_open = Off,
+        name_open = Off,
         list_at = 0,
         sheet_at = 0,
         sheet_tab = ~1,
