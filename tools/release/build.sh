@@ -21,7 +21,8 @@ case $name in
   *) echo "build.sh: bilinmeyen ad: $name" >&2; exit 1 ;;
 esac
 configure=(cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release -DANTHRACITE_BACKEND="$backend" -DANTHRACITE_WINDOW="$window"
-  -DANTHRACITE_MUSL=$musl -DANTHRACITE_ANDROID="$abi" -DANTHRACITE_CACHE_LINE=64 -DANTHRACITE_MARCH="$march")
+  -DANTHRACITE_MUSL=$musl -DANTHRACITE_ANDROID="$abi" -DANTHRACITE_CACHE_LINE=64 -DANTHRACITE_MARCH="$march"
+  -DCMAKE_SKIP_RPATH=ON)
 compile=(cmake --build "$build" --target anthracite --parallel "${ANTHRACITE_JOBS:-4}")
 # The linker of nixpkgs writes the places of its libraries into the program; elsewhere they do not exist.
 plain=
@@ -40,9 +41,11 @@ nix-shell windows.nix --run "llvm-strip --strip-all $(printf %q "$out/$program")
 if [ "${name%-*}" = gl ]; then
   nix-shell -p patchelf --run "patchelf --remove-rpath --set-interpreter /lib64/ld-linux-x86-64.so.2 $(printf %q "$out/$program")"
 fi
-# No path of this machine may be left in it.
-if grep -aqE '/nix/store|/tmp/nix-shell|/home/' "$out/$program"; then
-  echo "build.sh: $name bu makinenin yollarını taşıyor:" >&2
-  grep -aoE '(/nix/store|/tmp/nix-shell|/home/)[^[:cntrl:]]{0,80}' "$out/$program" | sort -u | head >&2
+# No path of this machine may be left in it. The static libX11 names its data directories, which it does without.
+left=$(grep -aoE '(/nix/store|/tmp/nix-shell)[^[:cntrl:]]{0,120}' "$out/$program" |
+  grep -vE '^/nix/store/[a-z0-9]+-libx11-static-[^/]+/(lib|share)/X11/(locale|XErrorDB|XKeysymDB)$' || true)
+left+=$(grep -aoF -e "$PWD" -e "$HOME" "$out/$program" || true)
+if [ -n "$left" ]; then
+  printf 'build.sh: %s bu makinenin yollarını taşıyor:\n%s\n' "$name" "$left" >&2
   exit 1
 fi
