@@ -512,8 +512,14 @@ typedef GutterX = [x:int | ~3 * PX_SUM_MAX <= x; x <= TEXT_X_MAX(EMBED_LEVEL_MAX
 fun arrow_pos_x(f: !Font, r: !Rend, colx: TextX):<1> GutterX
 fun gutter_num_end_x(f: !Font, r: !Rend, colx: TextX):<1> GutterX
 
-(* The left edge of a text column of cols characters in the pane at ox, pw wide. *)
-fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns):<1> ColumnX
+(* How a tab's page is shown: the view and the characters of its column. *)
+typedef PageLook = @{
+    view = ViewMode,
+    columns = TextColumns
+}
+
+(* The left edge of a text column of look.columns characters in the pane at ox, pw wide. *)
+fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, look: PageLook):<1> ColumnX
 (* An embed's box (its left bar) starts this far right of the column of document d: the width of
    the spaces before it on its line, cut at PX_MAX (farther right than any window reaches). *)
 fun embed_box_indent{nD1,tD1:nat}{ix:nat | ix < nD1}(
@@ -546,11 +552,12 @@ fun embed_box_text_width{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pw: Px,
     colx: TextX
 ):<1> PxPos
-(* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
-fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns):<1> PxPos
+(* The width of a text column of look.columns zero advances, narrowed to the pane at ox, pw wide. *)
+fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, look: PageLook):<1> PxPos
 
 (* The text column of tab idx in the pane at ox, pw wide, as its document was last laid out
-   (the default column before that): x its left edge, w its width. *)
+   (the column of look before that, and when it was laid out in the other view): x its left edge,
+   w its width. *)
 typedef TextColumnAt(l:int) = @{
     x = TextXAt(l),
     w = PxNat
@@ -558,7 +565,15 @@ typedef TextColumnAt(l:int) = @{
 
 typedef TextColumn = TextColumnAt(0)
 
-fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: TabIx, ox: PxSumNat, pw: Px):<1> TextColumn
+fun tab_text_column(
+    f: !Font,
+    r: !Rend,
+    ts: !Tabs,
+    idx: TabIx,
+    ox: PxSumNat,
+    pw: Px,
+    look: PageLook
+):<1> TextColumn
 
 (* ---- The reading view -----------------------------------------------------------------
    One renderer draws a document as it is read: a tab's page, the note a link preview shows and

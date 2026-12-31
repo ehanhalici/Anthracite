@@ -300,11 +300,14 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): natLte(1) = le
         On,
         Off
     )
-    val cw_wide = editor_colw(fnt, r, 0, 1400, TEXT_COLUMNS_DEFAULT)
-    val cw_narrow = editor_colw(fnt, r, 0, 400, TEXT_COLUMNS_DEFAULT)
+    val cw_wide = editor_colw(fnt, r, 0, 1400, @{view = ViewEdit(), columns = TEXT_COLUMNS_DEFAULT})
+    val cw_narrow =
+        editor_colw(fnt, r, 0, 400, @{view = ViewEdit(), columns = TEXT_COLUMNS_DEFAULT})
     (* the column follows the chosen width: fewer characters, a narrower column *)
-    val cw_least = editor_colw(fnt, r, 0, 1400, TEXT_COLUMNS_MIN_VALUE)
-    val cw_most = editor_colw(fnt, r, 0, 4000, TEXT_COLUMNS_MAX_VALUE)
+    val cw_least =
+        editor_colw(fnt, r, 0, 1400, @{view = ViewEdit(), columns = TEXT_COLUMNS_MIN_VALUE})
+    val cw_most =
+        editor_colw(fnt, r, 0, 4000, @{view = ViewEdit(), columns = TEXT_COLUMNS_MAX_VALUE})
     val col_ok =
         cw_wide > 300
             andalso cw_wide <= 1200

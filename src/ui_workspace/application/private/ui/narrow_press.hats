@@ -103,6 +103,8 @@ in
         val () =
             if hit.x >= arith_sub(s.last_w, UI_TOUCH_SIZE) then
                 sheet_begin(s, MenuVarNote)
+            else if hit.x >= view_button_x(s.last_w) then
+                topbar_toggle_view(pf | s)
             else
                 ()
     in

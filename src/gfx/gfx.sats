@@ -35,6 +35,8 @@ fun rend_close(r: Rend):<1> void
    as it always is when the processor draws, or Direct3D. *)
 fun rend_fit(r: !Rend, fit: ScreenFit):<1> void
 fun rend_begin(r: !Rend, w: PxPos, h: PxPos):<1> void
+(* The width of the frame begun last; 1 before the first. *)
+fun rend_width(r: !Rend):<1> PxPos
 fun rend_flush(r: !Rend):<1> void
 fun rend_rect(r: !Rend, x: DrawPlace, y: RectTop, w: WindowY, h: WindowY, c: uint):<1> void
 (* A stroke from the square of thick pixels at (x, y) over dots of them, each one to the right and one down or up of the one

@@ -70,7 +70,7 @@ görev öneklerinden sonra başka içerik varsa gömme satır içi sayılır ve 
 yerleşir; `- ![[x]]` gibi satırlar blok gömme olarak kalır (Obsidian düzeni). İlk satır dışındaki H1–H5 başlıkların üstünde ek bölüm aralığı vardır.
 
 Satır numaraları yalnız düzenleme modunda çizilir; okuma modunda yerleri boş kalır, mod
-değişince metin kaymaz.
+değişince metin kaymaz. Yalnız dar pencerede okunan metin o boşluğu da kullanır.
 
 Sayfaya basınca tek soru sorulur: noktada ne çizili (`tabs_point_on`: bağlantı, gömü, görsel,
 görev kutusu ya da hiçbiri)? Açma, görevi işaretleme ve görselin sağ tık menüsü bu cevabı okur;
@@ -121,7 +121,8 @@ yerleşim, sarma veya şekillendirme yoktur. Dışındaysa görünüm en az mikt
 yukarıdaysa üst kenara, aşağıdaysa alt kenara oturur, ortalanmaz. Kayan görünümün bandı aynı
 karede imleç satırına çapalanarak yeniden hazırlanır (yer tutucu satırlar şekillenir, görseller
 bağlanır) ve yerleşmiş satır aynı kenara konur; arka plan kareleri üstteki satırları
-şekillendirirken üst satır çapası görünümü koruduğundan ikinci bir sıçrama olmaz. Kabuğun
+şekillendirirken üst satır çapası görünümü koruduğundan ikinci bir sıçrama olmaz. Düzenlemenin eklediği, daha yerleşmemiş satır
+çapa olamaz (`laid_line_from`); yeri 0 okunur ve görünüm onunla aşağı kayardı. Kabuğun
 henüz yanıtlamadığı bir görsel/gömü varsa takip yanıtla çizilen kare için yeniden istenir.
 PageUp/PageDown anlamını korur (imleç `page_lines` mantıksal satır gider); takip yalnız imlecin
 görünmesini sağlar. Fare tekerleği, kaydırma çubuğu, pan ve gezinme geçmişi bekleyen takibi
@@ -154,11 +155,15 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   dokunduysa çizilir, fareyle hiç görünmez.
 - **Dar pencere** ([narrow.hats](../src/ui_workspace/application/private/ui/narrow.hats)): Genişlik `UI_NARROW_BELOW`'dan (600)
   küçükse telefon düzeni kurulur; düzeni işletim sistemi değil genişlik seçer (`layout_fit`), masaüstünde daraltılan pencere de bunu
-  alır. Tek not görünür. Üst çubukta yan panelin düğmesi, notun adı ve notun menüsü (⋮) vardır. Alt çubukta geri, ileri, ara, yeni not,
+  alır. Tek not görünür. Üst çubukta yan panelin düğmesi, notun adı, okuma/düzenleme düğmesi ve notun menüsü (⋮) vardır; düğme
+  gidilecek kipi gösterir (düzenlerken kitap, okurken kalem). Alt çubukta geri, ileri, ara, yeni not,
   açık not sayısı ve programın menüsü (☰) durur; sistemin klavyesi açıkken yerini biçimler alır (başlık, kalın, liste, görev,
   bağlantı, geri al). Klavyenin açıldığı, pencerenin aynı genişlikte `KEYBOARD_LEAST` (100) kadar alçalmasından anlaşılır
   (`keyboard_up`). Düğmeler ve satırlar en az `UI_TOUCH_SIZE` (48) yüksekliğindedir. Geniş düzenin yan paneli, genişliği ve ikinci
   bölmesi saklanır (`WideKept`), oturuma o yazılır, pencere genişleyince geri gelir.
+  - *Okunan metin* kenara dayanır: soldaki pay sağdaki kadardır (16) ve yalnız katlama okunu taşır (`text_at_edge`). Düzenlerken
+    satır numaraları ve yerleri durur.
+    Bölmenin değil pencerenin genişliğine bakılır; geniş pencerenin dar bölmesinde pay iki kipte de aynıdır.
   - *Yan panel* bütün pencereyi kaplar. Üstünde kasanın adı (basınca kasa seçilir) ve gezginin düğmeleri, altında "Dosyalar | Ara"
     seçimi ve ayarlar vardır. Klasörün bütün satırı klasörü açıp kapatır; açılan not paneli kapatır.
   - *Açık notlar* ([note_cards.hats](../src/ui_workspace/application/private/ui/note_cards.hats)) ikişerli kartlardır: ad, çarpı ve

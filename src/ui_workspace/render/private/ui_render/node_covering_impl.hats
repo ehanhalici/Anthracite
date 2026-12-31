@@ -252,6 +252,7 @@ implement draw_nodes(
     viewmode,
     cols
 ) = let
+    val page: PageLook = @{view = viewmode, columns = cols}
     val view = @{
         level = 0,
         x = ox,
@@ -259,7 +260,7 @@ implement draw_nodes(
         w = pw,
         h = ph,
         scroll = scroll,
-        column = @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)},
+        column = @{x = editor_colx(f, r, ox, pw, page), w = editor_colw(f, r, ox, pw, page)},
         lh = lh
     }: ReadViewAt(0)
     var pen_x: PenPos = pen_of(view.column.x)

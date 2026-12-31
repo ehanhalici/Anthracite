@@ -801,6 +801,9 @@ in
     buf_free(pbuf)
 end
 
+(* How the pages are shown now. *)
+fun page_look_of(s: &App_record): PageLook = @{view = s.viewmode, columns = s.run.wrap_columns}
+
 (* Title rows of the tab shown in the pane at ox, pw wide; the font is at the document size. *)
 fun pane_title_rows(
     f: !Font,
@@ -808,11 +811,12 @@ fun pane_title_rows(
     ts: !Tabs,
     tab_idx: TabIx,
     ox: PxSumNat,
-    pw: Px
+    pw: Px,
+    look: PageLook
 ): TitleRows = let
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-    val column = tab_text_column(f, r, ts, tab_idx, ox, pw)
+    val column = tab_text_column(f, r, ts, tab_idx, ox, pw, look)
     val rows = doc_title_rows(f, r, tbuf, column.w)
     val () = buf_free(tbuf)
 in
@@ -828,8 +832,9 @@ fun pane_content_top_y{t:nat | t <= PX_SUM_MAX}(
     ox: PxSumNat,
     pw: Px,
     doc_top: int(t),
-    doc_lh: PxNat
-): WindowH = doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
+    doc_lh: PxNat,
+    look: PageLook
+): WindowH = doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw, look))
 
 fun draw_pane_doc_title(
     f: !Font,
@@ -844,7 +849,7 @@ fun draw_pane_doc_title(
     val doc_top = page_top_y_of(s)
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-    val column = tab_text_column(f, r, ts, tab_idx, ox, pw)
+    val column = tab_text_column(f, r, ts, tab_idx, ox, pw, page_look_of(s))
     val colx = column.x
     val colw = column.w
     val rows = doc_title_rows(f, r, tbuf, colw)

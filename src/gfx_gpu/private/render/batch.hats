@@ -205,6 +205,14 @@ in
     fold@(r)
 end
 
+implement rend_width(r) = let
+    val+ @REND(s) = r
+    val w = s.vw
+    prval () = fold@(r)
+in
+    w
+end
+
 (* Two triangles over the rectangle: the colour runs from the top pair to the bottom pair, the
    texture coordinates from (uu0, vv0) at the top left to (uu1, vv1) at the bottom right. *)
 fun push_quad(

@@ -3,7 +3,7 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): natLte(1) = let
     val native = engine_ready(workspace_font_start(pf | f))
     val () = font_set_px(f, 16)
     val aw = font_arrow_w(f, r)
-    val colx = editor_colx(f, r, 0, 800, TEXT_COLUMNS_DEFAULT)
+    val colx = editor_colx(f, r, 0, 800, @{view = ViewEdit(), columns = TEXT_COLUMNS_DEFAULT})
     val arr_x = arrow_pos_x(f, r, colx)
     val num_end = gutter_num_end_x(f, r, colx)
     val ok1 = aw > 0 andalso num_end < arr_x

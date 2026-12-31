@@ -123,9 +123,23 @@ in
     ui_icon_only_button(f, r, icon, x, y, UI_TOUCH_SIZE, toggle_of(active), lit)
 end
 
-(* Between the button of the sidebar and the one of the note's menu. *)
+(* The button beside the note's menu goes to the other view, and shows it: a book while the note is written, a pencil
+   while it is read. *)
+fun view_button_x(w: PxPos): Px = arith_sub(w, 2 * UI_TOUCH_SIZE)
+
+fun draw_view_button(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
+    val icon =
+        if is_view_edit(s.viewmode) then
+            UI_ICON_BOOK
+        else
+            UI_ICON_PENCIL
+in
+    draw_bar_button(f, r, s, icon, view_button_x(w), false)
+end
+
+(* Between the button of the sidebar and the two on the right. *)
 fun draw_note_name(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
-    val room = max(1, w - 2 * UI_TOUCH_SIZE)
+    val room = max(1, w - 3 * UI_TOUCH_SIZE)
     var name: Buf = buf_make(128)
     val () = tabs_get_title(s.tabs, s.active, name)
     val () = ui_draw_fitted_buf(f, r, UI_TOUCH_SIZE, 0, room, s.tb_h, 4, 4, On, name, col_heading())
@@ -161,6 +175,7 @@ fun draw_narrow_top(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if is_side_none(s.side) then let
         val () = draw_bar_button(f, r, s, UI_ICON_SIDEBAR, 0, false)
         val () = draw_note_name(f, r, s, w)
+        val () = draw_view_button(f, r, s, w)
     in
         draw_bar_button(f, r, s, UI_ICON_MORE, arith_sub(w, UI_TOUCH_SIZE), false)
     end else let

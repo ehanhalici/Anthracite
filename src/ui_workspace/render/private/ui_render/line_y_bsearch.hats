@@ -28,6 +28,12 @@ end
 fn at_least{a,b:nat}(lo: int(a), v: int(b)):<> [m:int | a <= m; b <= m; m <= a + b] int(m) =
     if lo > v then lo else v
 
+(* A window as narrow as a phone's (UI_NARROW_BELOW) has no room to leave blank beside a text that is read; the one that is
+   written has its line numbers there. The window decides and not the pane, which may be as narrow in a wide window split
+   in two. *)
+fn text_at_edge(r: !Rend, view: ViewMode):<1> bool =
+    is_view_read(view) andalso rend_width(r) < UI_NARROW_BELOW
+
 (* The arrow's width and its pad left of the column: a sum of two metrics of the font. *)
 fn arrow_reach(f: !Font, r: !Rend):<1> PxSumPos =
     font_arrow_w(f, r) + at_least(4, quotient(font_line_h(f), 4))

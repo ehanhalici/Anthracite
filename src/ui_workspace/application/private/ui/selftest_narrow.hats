@@ -175,6 +175,56 @@ in
     )
 end
 
+fun selftest_narrow_reads(a: !App): bool =
+    case+ a of
+    | @APP(s) => let
+            val reads = is_view_read(s.viewmode)
+            prval () = fold@(a)
+        in
+            reads
+        end
+
+(* The button beside the note's menu goes to the other view and back, and opens no menu. *)
+fun selftest_narrow_view(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val before = selftest_narrow_reads(a)
+    val x = NARROW_TEST_W - UI_TOUCH_SIZE - 24
+    val () = selftest_narrow_press(pf | a, f, r, x, 24)
+    val other = selftest_narrow_reads(a)
+    val seen = selftest_narrow_seen(a)
+    val () = selftest_narrow_press(pf | a, f, r, x, 24)
+    val again = selftest_narrow_reads(a)
+in
+    selftest_narrow_told("view", before andalso not(other) andalso again andalso not(seen.menu))
+end
+
+(* The left edge and the width of a page as wide as the narrow window. *)
+fun selftest_narrow_column(f: !Font, r: !Rend, view: ViewMode): @(ColumnX, PxPos) = let
+    val () = font_set_px(f, 16)
+    val look: PageLook = @{view = view, columns = TEXT_COLUMNS_DEFAULT}
+in
+    @(editor_colx(f, r, 0, NARROW_TEST_W, look), editor_colw(f, r, 0, NARROW_TEST_W, look))
+end
+
+(* A text that is read starts at the edge, with room for the fold arrow, and is as far from the other one. The one that is
+   written keeps the room of its line numbers, and in a wide window a page as narrow has it in both views. *)
+fun selftest_narrow_edge(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val () = selftest_narrow_frame(pf | a, f, r, 1000, NARROW_TEST_H)
+    val @(wide, _) = selftest_narrow_column(f, r, ViewRead())
+    val () = selftest_narrow_frame(pf | a, f, r, NARROW_TEST_W, NARROW_TEST_H)
+    val @(written, _) = selftest_narrow_column(f, r, ViewEdit())
+    val @(x, w) = selftest_narrow_column(f, r, ViewRead())
+    val arrow = arrow_pos_x(f, r, x)
+in
+    selftest_narrow_told(
+        "edge",
+        x <= 20
+            andalso arrow >= 0
+            andalso x + w = NARROW_TEST_W - 16
+            andalso written >= 60
+            andalso wide = written
+    )
+end
+
 fun selftest_narrow_text(a: !App, path: !Buf, want: string): bool =
     case+ a of
     | @APP(s) => let
@@ -320,6 +370,8 @@ fun selftest_narrow(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val drawer = selftest_narrow_drawer(pf | app, f, r)
     val list = selftest_narrow_list(pf | app, f, r)
     val menus = selftest_narrow_menus(pf | app, f, r)
+    val view = selftest_narrow_view(pf | app, f, r)
+    val edge = selftest_narrow_edge(pf | app, f, r)
     val formats = selftest_narrow_formats(pf | app, f, r, path)
     val settings = selftest_narrow_settings(pf | app, f, r)
     val merge = selftest_narrow_merge(app, f, r)
@@ -335,6 +387,8 @@ in
         andalso drawer
         andalso list
         andalso menus
+        andalso view
+        andalso edge
         andalso formats
         andalso settings
         andalso merge

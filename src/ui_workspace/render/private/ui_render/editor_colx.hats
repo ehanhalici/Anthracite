@@ -8,11 +8,9 @@ prfn half_le{x:nat}(): [2 * ndiv(x,2) <= x] void = let
 in
 end
 
-(* The editor gutter right of the pane's left edge, up to the column's minimum left: the wider of
-   the fixed gutter and room for five arrow widths, the gap (half an arrow, at least 6), the arrow
-   and its pad, plus 16. A sum of screen coordinates from the font's metrics (an arrow advance and a
-   line height, each at most PX_MAX). *)
-fn editor_gutter_w(f: !Font, r: !Rend):<1> PxSumPos = let
+(* The room of the line numbers: the wider of the fixed gutter and five arrow widths, the gap (half
+   an arrow, at least 6), the arrow and its pad, plus 16. *)
+fn numbered_gutter_w(f: !Font, r: !Rend):<1> PxSumPos = let
     val [a:int] aw = font_arrow_w(f, r)
     val pad = at_least(4, quotient(font_line_h(f), 4))
     prval () = half_le{a}()
@@ -23,11 +21,24 @@ in
     gw + 16
 end
 
+(* The gutter right of the pane's left edge, up to the column's minimum left: the line numbers and
+   the fold arrow, or where the text is at the edge (text_at_edge) the arrow alone, in a margin as
+   wide as the one on the right unless it needs more. A sum of screen coordinates from the font's
+   metrics (an arrow advance and a line height, each at most PX_MAX). *)
+fn editor_gutter_w(f: !Font, r: !Rend, view: ViewMode):<1> PxSumPos =
+    if text_at_edge(r, view) then let
+        val reach = arrow_reach(f, r)
+    in
+        if reach > 16 then reach else 16
+    end else
+        numbered_gutter_w(f, r)
+
 fn editor_min_left{o:nat | o <= PX_SUM_MAX}(
     f: !Font,
     r: !Rend,
-    ox: int(o)
-):<1> [m:int | o < m; m <= o + PX_SUM_MAX] int(m) = ox + editor_gutter_w(f, r)
+    ox: int(o),
+    view: ViewMode
+):<1> [m:int | o < m; m <= o + PX_SUM_MAX] int(m) = ox + editor_gutter_w(f, r, view)
 
 (* The width of a zero: its glyph advance (below 2^24), or half the line height, at least 7, when
    the face has none. *)
@@ -62,9 +73,9 @@ in
     at_least(320, span)
 end
 
-implement editor_colw(f, r, ox, pw, cols) = let
-    val room = pw - (editor_gutter_w(f, r) + 16)
-    val text_w = measure_cols_w(f, r, cols)
+implement editor_colw(f, r, ox, pw, look) = let
+    val room = pw - (editor_gutter_w(f, r, look.view) + 16)
+    val text_w = measure_cols_w(f, r, look.columns)
 in
     if room < 1 then
         1
@@ -76,8 +87,15 @@ end
 
 (* The column's left edge for a text column colw wide: centred in the pane, kept right of the
    gutter and left of the pane's right edge; at the gutter when the pane has no room for it. *)
-fn editor_colx_of(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, colw: Nat):<1> ColumnX = let
-    val min_left = editor_min_left(f, r, ox)
+fn editor_colx_of(
+    f: !Font,
+    r: !Rend,
+    ox: PxSumNat,
+    pw: Px,
+    colw: Nat,
+    view: ViewMode
+):<1> ColumnX = let
+    val min_left = editor_min_left(f, r, ox, view)
     val last = ox + pw - 16
 in
     if colw <= last - min_left then let
@@ -92,11 +110,17 @@ in
         min_left
 end
 
-implement editor_colx(f, r, ox, pw, cols) =
-    editor_colx_of(f, r, ox, pw, editor_colw(f, r, ox, pw, cols))
+implement editor_colx(f, r, ox, pw, look) =
+    editor_colx_of(f, r, ox, pw, editor_colw(f, r, ox, pw, look), look.view)
+
+(* The view a document was last laid out in; the editing one before its first layout. *)
+fn doc_laid_view{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> ViewMode =
+    case+ doc_visual_projection(d) of
+    | VisualRendered() => ViewRead()
+    | VisualSource() => ViewEdit()
 
 (* The text column a document was last laid out in (its rows' width), or the default column
-   before its first layout. Clicks and the title read it, so they match what is drawn. *)
+   before its first layout. Clicks read it, so they match what is drawn. *)
 fn doc_text_colw{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -109,7 +133,7 @@ in
     if laid > 0 then
         laid
     else
-        editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
+        editor_colw(f, r, ox, pw, @{view = ViewEdit(), columns = TEXT_COLUMNS_DEFAULT})
 end
 
 fn doc_text_colx{nD1,tD1:nat}(
@@ -118,7 +142,7 @@ fn doc_text_colx{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
     pw: Px
-):<1> ColumnX = editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
+):<1> ColumnX = editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw), doc_laid_view(d))
 
 fn arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),

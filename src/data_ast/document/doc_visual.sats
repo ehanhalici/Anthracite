@@ -16,6 +16,8 @@ fun doc_visual_line_rows_upto{nD1,tD1:nat}{m:nat}(
 fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool
 (* The pixel width the rows were built for (0 when no rows exist). *)
 fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> PxNat
+(* The view the rows were built for; the source when no rows exist. *)
+fun doc_visual_projection{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> VisualProjection
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: Nat):<!ntm> WordRead
 

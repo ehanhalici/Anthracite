@@ -52,6 +52,8 @@ datatype UiIcon =
     | UI_ICON_SIDEBAR
     | UI_ICON_EDIT
     | UI_ICON_EYE
+    | UI_ICON_BOOK
+    | UI_ICON_PENCIL
     | UI_ICON_CHEVRON_RIGHT
     | UI_ICON_NEW_FOLDER
     | UI_ICON_SORT

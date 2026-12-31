@@ -486,7 +486,7 @@ fn draw_document_prepared_ex{nD1,tD1:nat}(
         else
             GuidesOff()
     (* the line numbers are the edit view's; the read view leaves their room blank, so the text
-       stays in place when the view changes *)
+       stays in place when the view changes, but in a narrow window (text_at_edge) *)
     val () =
         if is_view_edit(viewmode) then
             draw_line_gutter(f, r, d, colx, oy, ph, scroll, lh, caret, guides, look.indent, scratch)
@@ -521,6 +521,20 @@ in
         ()
 end
 
+(* The nearest line at or above `line` that was laid out below the document's top, or the first one. A line an edit has just
+   added has no place yet and reads as at the top: a view anchored on it would go where it is laid out, away from the text
+   above. *)
+fun laid_line_from{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX} .<l>. (
+    d: !DocOf(nD1, tD1),
+    line: int(l)
+):<1> [r:nat | r <= l] int(r) =
+    if line = 0 then
+        0
+    else if doc_line_top(d, line) > 0LL then
+        line
+    else
+        laid_line_from(d, line - 1)
+
 (* The work scope of a reading view of d whose top is at scroll, ph high: the document's own,
    anchored on the line at its top (none before its first layout), so the band around the view is
    laid out first and shaped heights move the line and the view together. *)
@@ -533,7 +547,7 @@ fn read_view_scope{nD1,tD1:nat}(
 ):<1> EmbedWorkScope = let
     val [l:int] line = (
         if doc_layout_cache_extent(d) > 0LL then
-            line_at_y_fast(d, scroll, lh)
+            laid_line_from(d, line_at_y_fast(d, scroll, lh))
         else
             ~1
     ): AnchorLine
@@ -576,8 +590,9 @@ fn draw_document_scrolled_ex{nD1,tD1:nat}(
     out_h: &DocY >> _
 ):<1> DocPx = let
     val lh: PxSumNat = font_pane_document_line_px(f, lh0)
-    val colx = editor_colx(f, r, ox, pw, look.columns)
-    val width = editor_colw(f, r, ox, pw, look.columns)
+    val page: PageLook = @{view = mode, columns = look.columns}
+    val colx = editor_colx(f, r, ox, pw, page)
+    val width = editor_colw(f, r, ox, pw, page)
     val state = work_state(c)
     val scope = read_view_scope(d, state.enabled, scroll, ph, lh)
     val () = work_set_scope(c, scope)

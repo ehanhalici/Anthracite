@@ -113,3 +113,9 @@ implement rend_begin(r, w, h) = let
 in
     fold@(r)
 end
+
+implement rend_width(r) = let
+    val+ REND(CANVAS(_, _, _ | _, _, across, _), _, _, _, _, _, _, _) = r
+in
+    across
+end

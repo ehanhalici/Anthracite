@@ -406,7 +406,7 @@ in
     if line < 0 then
         within
     else let
-        val width = editor_colw(f, r, ox, pw, cols)
+        val width = editor_colw(f, r, ox, pw, @{view = mode, columns = cols})
         val line_height = font_pane_document_line_px(f, lh)
         val state = work_state(cache)
         val scope: EmbedWorkScope = @{
@@ -448,7 +448,7 @@ in
     if line < 0 then
         scroll
     else let
-        val width = editor_colw(f, r, ox, pw, cols)
+        val width = editor_colw(f, r, ox, pw, @{view = mode, columns = cols})
         val line_height = font_pane_document_line_px(f, lh)
         (* Anchor the viewport on the target so a deferred document shapes the band
        around it instead of the whole file; lines above keep estimated heights. *)
@@ -762,12 +762,13 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     end else
         best
 
-(* The default text column, for a tab that is not there. *)
-fn default_text_column(f: !Font, r: !Rend, ox: PxSumNat, pw: Px):<1> TextColumn = let
-    val w = editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
-in
-    @{x = editor_colx_of(f, r, ox, pw, w), w = w}
-end
+(* The text column of a page shown as look. *)
+fn page_text_column(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, look: PageLook):<1> TextColumn =
+    @{x = editor_colx(f, r, ox, pw, look), w = editor_colw(f, r, ox, pw, look)}
+
+(* Whether a document was last laid out in the view. *)
+fn laid_in_view{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: ViewMode):<1> bool =
+    doc_visual_width(d) > 0 andalso is_view_read(doc_laid_view(d)) = is_view_read(view)
 
 fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
     f: !Font,
@@ -775,20 +776,21 @@ fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
     ts: !TabList(n),
     k: int(k),
     ox: PxSumNat,
-    pw: Px
+    pw: Px,
+    look: PageLook
 ):<1> TextColumn =
     case+ ts of
-    | TNil() => default_text_column(f, r, ox, pw)
+    | TNil() => page_text_column(f, r, ox, pw, look)
     | TCons(doc, _, _, _, rest) =>
-        if k = 0 then let
-            val w = doc_text_colw(f, r, doc, ox, pw)
-        in
-            @{x = editor_colx_of(f, r, ox, pw, w), w = w}
-        end else
-            tab_text_column_walk(f, r, rest, k - 1, ox, pw)
+        if k > 0 then
+            tab_text_column_walk(f, r, rest, k - 1, ox, pw, look)
+        else if laid_in_view(doc, look.view) then
+            @{x = doc_text_colx(f, r, doc, ox, pw), w = doc_text_colw(f, r, doc, ox, pw)}
+        else
+            page_text_column(f, r, ox, pw, look)
 
-implement tab_text_column(f, r, ts, idx, ox, pw) =
+implement tab_text_column(f, r, ts, idx, ox, pw, look) =
     if idx >= 0 then
-        tab_text_column_walk(f, r, ts, idx, ox, pw)
+        tab_text_column_walk(f, r, ts, idx, ox, pw, look)
     else
-        default_text_column(f, r, ox, pw)
+        page_text_column(f, r, ox, pw, look)

@@ -84,6 +84,72 @@ in
     buf_free(dirs)
 end
 
+datatype PlaceKey =
+    | PlaceWord
+    | PlaceNewline
+
+fun selftest_place_put(pf: !Ingress | ts: Tabs, key: PlaceKey, scratch: &Buf >> _): Tabs =
+    case+ key of
+    | PlaceWord() => tabs_ins(ts, 0, c_str_ptr("satir"), 5)
+    | PlaceNewline() => apply_key_newline(pf | ts, 0, scratch)
+
+(* What was written, and the frame that shows it. *)
+fun selftest_place_key(
+    pf: !Ingress | s: App_record,
+    f: !Font,
+    r: !Rend,
+    key: PlaceKey
+): App_record = let
+    var s0: App_record = s
+    val ts = s0.tabs
+    val () = s0.tabs := TNil()
+    val ts = selftest_place_put(pf | ts, key, s0.scratch)
+    val none = s0.tabs
+    val () = s0.tabs := ts
+    val () = pending_work_publish(tabs_free(none))
+in
+    selftest_place_drawn(pf | s0, f, r)
+end
+
+(* Whether the view stays at the top while so many lines are written in a note that began empty. *)
+fun selftest_place_writes{n:nat} .<n>. (
+    pf: !Ingress | left: int(n),
+    s: App_record,
+    f: !Font,
+    r: !Rend,
+    stays: bool
+): @(App_record, bool) =
+    if left = 0 then
+        @(s, stays)
+    else let
+        val s1 = selftest_place_key(pf | s, f, r, PlaceWord())
+        var s2: App_record = selftest_place_key(pf | s1, f, r, PlaceNewline())
+        val top = tabs_get_scroll(s2.tabs, 0)
+    in
+        selftest_place_writes(pf | left - 1, s2, f, r, stays andalso top = 0LL)
+    end
+
+(* Lines written one after the other at the end of a short note: all of them stay in view. *)
+fun selftest_place_written(pf: !Ingress | r: !Rend, root: string): bool = let
+    val path = need_path_in(root, "place-vault/kisa.md")
+    var text = buf_make(8)
+    val wrote = app_write_text(pf | path, text)
+    val () = buf_free(text)
+    val f = font_open()
+    val native = engine_ready(workspace_font_start(pf | f))
+    val tabs = app_tabs_open(pf | TNil(), path)
+    var s0: App_record = selftest_app_make(pf | need_path_in(root, "place-vault"), tabs, ViewEdit())
+    val () = s0.side := SideNone
+    var s1: App_record = selftest_place_drawn(pf | s0, f, r)
+    val @(s2, stays) = selftest_place_writes(pf | 5, s1, f, r, true)
+    var s3: App_record = s2
+    val () = font_close(f, r)
+    val () = selftest_search_release(s3)
+    val () = println!("event=written_place stays=", stays)
+in
+    native andalso wrote = 1 andalso stays
+end
+
 fun selftest_session_place(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val () = selftest_scroll_dir(pf | root, "place-vault")
     val path = need_path_in(root, "place-vault/uzun.md")
@@ -112,6 +178,7 @@ fun selftest_session_place(pf: !Ingress | r: !Rend, root: string): natLte(1) = l
     val settled = selftest_place_seen(s4)
     val () = font_close(f, r)
     val () = selftest_search_release(s4)
+    val stays = selftest_place_written(pf | r, root)
     val () = println!(
         "event=session_place left=",
         left.line,
@@ -130,6 +197,7 @@ in
         andalso again.line = left.line
         andalso again.within = left.within
         andalso settled.line = left.line
+        andalso stays
     then
         1
     else

@@ -293,6 +293,32 @@ in
     rend_rrect(r, x + px_half(sz - psz), y + px_half(sz - psz), psz, psz, pr, col)
 end
 
+(* A pencil that lies on the slant with its point at the lower left. *)
+fn draw_pencil_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val long = max(4, sz - 11)
+    val () = slant_at(r, x, y, 3, sz - 8, SlantUp(), long, 1, col)
+    val () = slant_at(r, x, y, 8, sz - 3, SlantUp(), long, 1, col)
+    val () = slant_at(r, x, y, sz - 9, 3, SlantDown(), 6, 1, col)
+    val () = rect_at(r, x, y, 2, sz - 8, 1, 6, col)
+in
+    rect_at(r, x, y, 2, sz - 3, 7, 1, col)
+end
+
+(* An open book: two pages that meet at the spine, with a few lines of text on each. *)
+fn draw_book_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val tr = col_clear()
+    val half = sz / 2
+    val tall = max(6, sz - 4)
+    val line = max(2, half - 6)
+    val () = rend_rrect_ex(r, x, y + 2, half + 1, tall, 3, 1, 1, 3, tr, tr, 1, col, 1)
+    val () = rend_rrect_ex(r, x + half, y + 2, half + 1, tall, 1, 3, 3, 1, tr, tr, 1, col, 1)
+    val () = rect_at(r, x, y, 3, 6, line, 1, col)
+    val () = rect_at(r, x, y, 3, 10, line, 1, col)
+    val () = rect_at(r, x, y, half + 3, 6, line, 1, col)
+in
+    rect_at(r, x, y, half + 3, 10, line, 1, col)
+end
+
 (* An outlined folder with a plus inside: it sits on any background. *)
 fn draw_new_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
@@ -467,6 +493,8 @@ implement ui_draw_icon(f, r, icon, x, y, sz, col) =
     | UI_ICON_SIDEBAR() => draw_sidebar_icon(r, x, y, sz, col)
     | UI_ICON_EDIT() => draw_edit_icon(r, x, y, sz, col)
     | UI_ICON_EYE() => draw_eye_icon(r, x, y, sz, col)
+    | UI_ICON_BOOK() => draw_book_icon(r, x, y, sz, col)
+    | UI_ICON_PENCIL() => draw_pencil_icon(r, x, y, sz, col)
     | UI_ICON_CHEVRON_RIGHT() => chevron_right(r, x, y, sz, col)
     | UI_ICON_NEW_FOLDER() => draw_new_folder_icon(r, x, y, sz, col)
     | UI_ICON_SORT() => draw_sort_icon(r, x, y, sz, col)
@@ -498,6 +526,8 @@ fn icon_is_shown(icon: UiIcon):<> bool =
     | UI_ICON_SIDEBAR() => true
     | UI_ICON_EDIT() => true
     | UI_ICON_EYE() => true
+    | UI_ICON_BOOK() => true
+    | UI_ICON_PENCIL() => true
     | UI_ICON_CHEVRON_RIGHT() => true
     | UI_ICON_NEW_FOLDER() => true
     | UI_ICON_SORT() => true

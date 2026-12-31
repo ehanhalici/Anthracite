@@ -1362,7 +1362,16 @@ fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): [x:nat | x <= TEXT_X_MAX(1)] i
                 in
                     embed_text_x(
                         f,
-                        arith_add(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
+                        arith_add(
+                            editor_colx(
+                                f,
+                                r,
+                                0,
+                                640,
+                                @{view = ViewEdit(), columns = TEXT_COLUMNS_DEFAULT}
+                            ),
+                            indent
+                        )
                     )
                 end
             )

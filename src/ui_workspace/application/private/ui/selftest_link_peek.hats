@@ -203,7 +203,8 @@ fun selftest_peek_size(f: !Font, r: !Rend, a: !App): @(bool, bool, bool) =
             val () = font_set_px(f, s.doc_fontpx)
             val lh = font_line_h(f)
             val row = peek_test_row_h(f)
-            val column = editor_colw(f, r, 0, 100000, PEEK_TEST_COLUMNS)
+            val column =
+                editor_colw(f, r, 0, 100000, @{view = ViewEdit(), columns = PEEK_TEST_COLUMNS})
             val () = font_set_px(f, s.fontpx)
             val box = s.peek.box
             val below = box.y >= s.peek.at_y
@@ -1334,7 +1335,7 @@ fun selftest_peek_column(f: !Font, r: !Rend, a: !App, laid: Nat): bool =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.doc_fontpx)
-            val column = editor_colw(f, r, 0, 100000, 50)
+            val column = editor_colw(f, r, 0, 100000, @{view = ViewEdit(), columns = 50})
             val () = font_set_px(f, s.fontpx)
             val chosen = s.run.peek_columns = PEEK_COLUMNS_DEFAULT
             prval () = fold@(a)

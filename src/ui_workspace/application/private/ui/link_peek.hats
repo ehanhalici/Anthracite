@@ -216,7 +216,8 @@ fun link_peek_find(
     val () = font_set_px(f, s.doc_fontpx)
     val lh = font_line_h(f)
     val top = page_top_y_of(s)
-    val oy = pane_content_top_y(f, r, s.tabs, pane.tab, pane.ox, pane.pw, top, lh)
+    val look = page_look_of(s)
+    val oy = pane_content_top_y(f, r, s.tabs, pane.tab, pane.ox, pane.pw, top, lh, look)
     val spot =
         if y < oy then
             link_spot_none()

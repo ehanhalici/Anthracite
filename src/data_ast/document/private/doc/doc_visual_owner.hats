@@ -200,6 +200,24 @@ implement doc_visual_width(d) =
             width
         end
 
+fn visual_projection{b:bool}(slot: !option_vt(VisualRows, b)):<> VisualProjection =
+    case+ slot of
+    | None_vt() => VisualSource()
+    | Some_vt(rows) => let
+            val+ VisualRows(t, m, l, data, n, key, plans) = rows
+        in
+            key.projection
+        end
+
+implement doc_visual_projection(d) =
+    case+ d of
+    | @DOC(s) => let
+            val projection = visual_projection(s.visual)
+            prval () = fold@(d)
+        in
+            projection
+        end
+
 (* The rows between the two line words of the line; 0 when they are not known. *)
 fun visual_count{b:bool}(
     slot: !option_vt(VisualRows, b),

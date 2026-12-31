@@ -113,7 +113,7 @@ fun editor_click_hit(
         s.hiti,
         editor
     )
-    val column = tab_text_column(f, r, ts4, idx2, ox, half)
+    val column = tab_text_column(f, r, ts4, idx2, ox, half, page_look_of(s))
     val colx_hit = column.x
     val arr_min = gutter_num_end_x(f, r, colx_hit)
     val on_arrow = is_on(editor) andalso x >= arr_min andalso x < colx_hit andalso s.hiti >= 0
@@ -372,7 +372,8 @@ fun handle_editor_body_click(
         ox,
         half,
         page_top_y_of(s),
-        doc_lh
+        doc_lh,
+        page_look_of(s)
     )
     val () = s.doc_top_y := doc_oy
     val sb_hit =
