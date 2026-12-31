@@ -133,6 +133,8 @@ datavtype Doc_(int,int) =
         flash_time = Deadline,
         embed_level = Nat,
         pending_jump = LineMark,
+        (* the line a restored view starts at (doc_request_place) *)
+        pending_place = [l:int | ~1 <= l; l < DOC_LINE_MAX] int(l),
         (* a keyboard caret motion or text edit asks the next drawn frame to bring the caret
            row into view (doc_request_follow) *)
         follow_caret = bool,
@@ -202,6 +204,7 @@ implement doc_open() =
         flash_time = 0LL,
         embed_level = 0,
         pending_jump = ~1,
+        pending_place = ~1,
         follow_caret = false,
         view_start = 0,
         view_finish = ~1,

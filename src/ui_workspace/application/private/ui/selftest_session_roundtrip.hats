@@ -116,10 +116,10 @@ end
 fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
     case+ ts of
     | STabsNil() => false
-    | STabsCons(p, sc, pn, rest) =>
+    | STabsCons(p, _, sc, pn, rest) =>
         case+ rest of
         | STabsNil() => false
-        | STabsCons(p2, sc2, pn2, rest2) => tab_pane_code(pn) = 0 andalso tab_pane_code(pn2) = 1
+        | STabsCons(p2, _, sc2, pn2, rest2) => tab_pane_code(pn) = 0 andalso tab_pane_code(pn2) = 1
 
 fun session_fields_ok(s: !Session): bool =
     case+ s of
@@ -659,6 +659,7 @@ implement app_selftest(pf | r, root) = let
             andalso selftest_touch_menu(pf | r, root) = 1
             andalso selftest_vault_switch(pf | root) = 1
             andalso selftest_session_wait(pf | root) = 1
+            andalso selftest_session_place(pf | r, root) = 1
             andalso selftest_open_in_place(pf | root) = 1
             andalso selftest_own_write(pf | root) = 1
             andalso selftest_tab_close(pf | root) = 1

@@ -46,6 +46,11 @@ kısayollarını saklar. JSON ve oturum yardımcıları özel uygulama grupları
 ayrılmıştır. `ANTHRACITE_CONFIG_DIR` test ve ayrı kurulumlar için mevcut
 yapılandırma yolu geçersiz kılma anahtarıdır.
 
+`session.json` her sekmenin yerini ilk görünen satır (`line`) ve o satırın içindeki kayma (`scroll`, piksel) olarak tutar. Yalnız piksel
+yetmez: satırların yüksekliği ölçülmeden bilinmez, yeniden açılışta üstteki satırlar daha ölçülmemiştir ve aynı piksel ileri bir satıra
+düşer. İlk kare o satırın çevresini ölçüp oradan başlar (`doc_request_place`). `line` alanı olmayan eski dosyada kayma notun başından
+sayılır. `selftest_session_place` sarılan uzun satırlı bir notla bunu denetler.
+
 ## Tanılama ve doğrulama
 
 [diag.sats](../src/os/diag.sats) günlük seviyelerini, `os_posix/base` günlük satırını ve

@@ -231,6 +231,31 @@ fn tab_index_field{n,k,c:nat | k <= SZ_MAX}(
 
 (* ---- The saved tabs ---- *)
 
+(* The line of a tab's place; none in a file of an older version, which is no refusal. *)
+fn tab_line_in{n,f,w:nat}(
+    b: !BufN(n),
+    from: int(f),
+    before: int(w),
+    rj: &ConfRejectList >> ConfRejectList
+):<1> TabLine =
+    case+ int_field_in(b, KEY_LINE, KEY_LINE_LEN, from, before) of
+    | ~IntAt(v) =>
+        if v < 0 then let
+            val () = reject_push(rj, "config.line", ConfOutOfRange(), "session_fallback_scroll")
+        in
+            0
+        end else if v >= DOC_LINE_LIMIT then let
+            val () = reject_push(rj, "config.line", ConfOutOfRange(), "session_fallback_scroll")
+        in
+            0
+        end else
+            v
+    | ~IntBad(why) => let
+            val () = reject_present(rj, "config.line", why, "session_fallback_scroll")
+        in
+            0
+        end
+
 fn tab_scroll_in{n,f,w:nat}(
     b: !BufN(n),
     from: int(f),
@@ -276,12 +301,12 @@ fn tab_pane_in{n,f,w:nat}(
 fun stabs_rev{a,c:nat} .<a>. (xs: SessionTabs(a), acc: SessionTabs(c)):<> SessionTabs(a + c) =
     case+ xs of
     | ~STabsNil() => acc
-    | ~STabsCons(p, sc, pn, rest) => stabs_rev(rest, STabsCons(p, sc, pn, acc))
+    | ~STabsCons(p, line, sc, pn, rest) => stabs_rev(rest, STabsCons(p, line, sc, pn, acc))
 
 fun stabs_free{n:nat} .<n>. (ts: SessionTabs(n)):<1> void =
     case+ ts of
     | ~STabsNil() => ()
-    | ~STabsCons(p, sc, pn, rest) => let
+    | ~STabsCons(p, line, sc, pn, rest) => let
             val () = buf_free(p)
         in
             stabs_free(rest)
@@ -299,10 +324,11 @@ fn tab_entry_read{n,c,p:nat | c + 1 <= SZ_MAX}(
     rj: &ConfRejectList >> ConfRejectList
 ):<1> @(SessionTabs(c + 1), int(c + 1)) = let
     val rbrace = skip_to_char(b, p, CHAR_RBRACE)
+    val line = tab_line_in(b, p, rbrace, rj)
     val sc = tab_scroll_in(b, p, rbrace, rj)
     val pn = tab_pane_in(b, p, rbrace, rj)
 in
-    @(STabsCons(path, sc, pn, acc), cnt + 1)
+    @(STabsCons(path, line, sc, pn, acc), cnt + 1)
 end
 
 (* An entry whose path is not a closed string is skipped (session_fallback_tab). *)

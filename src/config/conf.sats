@@ -15,6 +15,7 @@ staload "foundation/doc_pixel.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "flag.sats"
+staload "data_ast/document/doc.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -30,6 +31,9 @@ staload "ui_workspace/commands/ui_keymap.sats"
 typedef FontPx = [p:int | FONT_MIN <= p; p <= FONT_MAX] int(p)
 typedef SideW = [w:int | w >= SIDE_MIN; w <= PX_MAX] int(w)
 typedef TabScroll = DocY
+(* The line a tab's view starts at; TabScroll is how far it is scrolled off that line (doc_place_of). A file of an older version
+   has no line: all is scrolled off the first. *)
+typedef TabLine = [l:nat | l < DOC_LINE_MAX] int(l)
 
 datatype TabPane =
       PaneLeft
@@ -37,10 +41,10 @@ datatype TabPane =
 
 fun tab_pane_code(p: TabPane):<> [c:nat | c <= 1] int(c)
 
-(* The saved tabs, in order: path, scroll, pane. *)
+(* The saved tabs, in order: path, line, scroll, pane. *)
 datavtype SessionTabs(int) =
     | STabsNil(0) of ()
-    | {n:nat} STabsCons(n + 1) of (Buf, TabScroll, TabPane, SessionTabs(n))
+    | {n:nat} STabsCons(n + 1) of (Buf, TabLine, TabScroll, TabPane, SessionTabs(n))
 
 fun session_tabs_free{n:nat}(ts: SessionTabs(n)):<1> void
 

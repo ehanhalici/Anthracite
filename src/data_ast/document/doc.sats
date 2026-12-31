@@ -388,6 +388,24 @@ fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> ptr
 fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: NodeRef):<!wrt> void
 (* The requested jump line, or ~1 when none is pending; it is taken (cleared). *)
 fun doc_take_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> NodeRef
+
+(* Where a view of the document starts: a line and how far its top is scrolled off. The height of a line is known once it was
+   laid out, so a place in pixels alone names another line after the document is opened again. *)
+typedef DocPlace = @{
+    line = [l:nat | l < DOC_LINE_MAX] int(l),
+    within = DocY
+}
+
+(* The place of a view scrolled to y: the one still asked for (y is then within its line), else what the last layout has
+   there; a document not laid out yet has y in its first line. *)
+fun doc_place_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: DocY):<1> DocPlace
+(* The next drawn frame starts at this line, scrolled further by what the view is scrolled to. *)
+fun doc_request_place{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
+    d: !DocOf(nD1, tD1),
+    line: int(l)
+):<!wrt> void
+(* The line asked for, or ~1 when none is; it is taken (cleared). *)
+fun doc_take_place{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [l:int | ~1 <= l; l < DOC_LINE_MAX] int(l)
 (* A keyboard caret motion or text edit asks the next drawn frame to scroll the least amount
    that brings the caret's visual row fully into view; a wheel or scrollbar scroll drops the
    request (doc_drop_follow), so the view never snaps back to the caret on its own. *)

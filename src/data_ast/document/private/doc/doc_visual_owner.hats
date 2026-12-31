@@ -30,6 +30,76 @@ implement doc_take_jump(d) =
             line
         end
 
+implement doc_request_place(d, line) =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.pending_place := line
+        in
+            fold@(d)
+        end
+
+fn place_asked{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [l:int | ~1 <= l; l < DOC_LINE_MAX] int(l) =
+    case+ d of
+    | @DOC(s) => let
+            val line = s.pending_place
+            prval () = fold@(d)
+        in
+            line
+        end
+
+implement doc_take_place(d) = let
+    val line = place_asked(d)
+    val () = (
+        case+ d of
+        | @DOC(s) => let
+                val () = s.pending_place := ~1
+            in
+                fold@(d)
+            end
+    )
+in
+    line
+end
+
+(* The last line whose top is not below y, from lo up to below hi. *)
+fun place_search{nD1,tD1:nat}{lo,hi:nat | lo < hi; hi <= DOC_LINE_MAX} .<hi-lo>. (
+    d: !DocOf(nD1, tD1),
+    y: DocY,
+    lo: int(lo),
+    hi: int(hi)
+):<1> [l:nat | l < DOC_LINE_MAX] int(l) =
+    if hi - lo <= 1 then
+        lo
+    else let
+        val mid = lo + half(hi - lo)
+    in
+        if doc_line_top(d, mid) <= y then
+            place_search(d, y, mid, hi)
+        else
+            place_search(d, y, lo, mid)
+    end
+
+implement doc_place_of(d, y) = let
+    val asked = place_asked(d)
+    val n = doc_nlines(d)
+in
+    if asked >= 0 then
+        @{line = asked, within = y}
+    else if n <= 0 then
+        @{line = 0, within = y}
+    else if doc_layout_cache_extent(d) <= 0LL then
+        @{line = 0, within = y}
+    else let
+        val line = place_search(d, y, 0, n)
+        val top = doc_line_top(d, line)
+    in
+        if top <= y then
+            @{line = line, within = y - top}
+        else
+            @{line = 0, within = y}
+    end
+end
+
 fun follow_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pending: bool):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let

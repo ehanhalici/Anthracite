@@ -755,6 +755,7 @@ end
 fun restore_existing(
     pf: !Ingress | ts: Tabs,
     path: Buf,
+    line: TabLine,
     sc: DocY,
     pane: PaneIx,
     tab_pane: &Buf >> Buf
@@ -770,6 +771,11 @@ fun restore_existing(
                 val () = doc_load_note(d, buffer_c_string(path), note)
                 val () = doc_loaded_log(buffer_c_string(path))
                 val () = doc_work_publish(d)
+                val () =
+                    if line > 0 then
+                        doc_request_place(d, line)
+                    else
+                        ()
                 val () = buf_push(tab_pane, pane)
             in
                 open_tab_with(ts, d, path, sc)
@@ -796,12 +802,13 @@ fun restore_tabs{n:nat} .<n>. (
 ): Tabs =
     case+ xs of
     | ~STabsNil() => ts
-    | ~STabsCons(path, sc, pane, rest) => let
+    | ~STabsCons(path, line, sc, pane, rest) => let
             val ts2 = (
                 if ingress_exists(pf | buffer_c_string(path)) then
                     restore_existing(
                         pf | ts,
                         path,
+                        line,
                         sc,
                         (
                             case+ split of

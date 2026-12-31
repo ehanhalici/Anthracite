@@ -385,6 +385,50 @@ fn draw_tab_content_ex{nD1,tD1:nat}(
             out_h
         )
 
+(* A view restored at a line starts there: the lines around it are laid out first, as below, and those above it keep the
+   heights they were given. *)
+fn pending_place_scroll{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    doc: !DocOf(nD1, tD1),
+    ox: PxSumNat,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
+    vault: !Buf,
+    cache: &Cache >> _,
+    within: DocY,
+    mode: ViewMode,
+    cols: TextColumns
+):<1> DocY = let
+    val line = doc_take_place(doc)
+in
+    if line < 0 then
+        within
+    else let
+        val width = editor_colw(f, r, ox, pw, cols)
+        val line_height = font_pane_document_line_px(f, lh)
+        val state = work_state(cache)
+        val scope: EmbedWorkScope = @{
+            active = state.enabled,
+            document = doc_identity(doc),
+            (* clamp: the note may have lost lines since; the last one is shown then *)
+            anchorLine = min(line, doc_nlines(doc)),
+            scroll = within,
+            height = ph,
+            foreground = true,
+            childDelta = 0,
+            band = EmbedWorkVisible()
+        }
+        val () = work_set_scope(cache, scope)
+        val height = prepare_document_layout(f, doc, cache, r, vault, line_height, width, mode)
+        val () = work_set_scope(cache, state.scope)
+        val last = max(0, doc_nlines(doc) - 1)
+    in
+        follow_clamp(doc_line_top(doc, min(line, last)) + within, height, line_height)
+    end
+end
+
 fn pending_anchor_scroll{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -495,7 +539,7 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
         in
             ()
         end else let
-            val scroll = pending_anchor_scroll(
+            val start = pending_place_scroll(
                 f,
                 r,
                 doc,
@@ -506,6 +550,20 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
                 vault,
                 c,
                 sc,
+                viewmode,
+                look.columns
+            )
+            val scroll = pending_anchor_scroll(
+                f,
+                r,
+                doc,
+                ox,
+                pw,
+                ph,
+                lh,
+                vault,
+                c,
+                start,
                 viewmode,
                 look.columns
             )

@@ -25,7 +25,7 @@ end
 
 (* A scroll as the session file holds it, a 32-bit number: one past its range is written as the
    greatest one. *)
-fn session_scroll(sc: TabScroll):<> Nat =
+fn session_scroll(sc: DocY):<> Nat =
     if sc < 2147483647LL then
         int_of_llint(sc)
     else
@@ -47,8 +47,11 @@ fun tabs_to_json_walk{n,c,i:nat | i + n <= TABS_MAX} .<n>. (
                     ()
             val () = buffer_append_string(dst, "    {\"path\": \"")
             val () = buffer_append_all(dst, path)
-            val () = buffer_append_string(dst, "\", \"scroll\": ")
-            val () = buffer_append_integer(dst, session_scroll(sc))
+            val place = doc_place_of(doc, sc)
+            val () = buffer_append_string(dst, "\", \"line\": ")
+            val () = buffer_append_integer(dst, place.line)
+            val () = buffer_append_string(dst, ", \"scroll\": ")
+            val () = buffer_append_integer(dst, session_scroll(place.within))
             val pn = pane_at(tab_pane, i)
             val () = buffer_append_string(dst, ", \"pane\": ")
             val () = buffer_append_integer(dst, pn)

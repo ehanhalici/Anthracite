@@ -626,6 +626,7 @@ typedef Sum = @{
     act = int,
     ri = int,
     n = int,
+    ln = int,
     sc = int,
     pn = int,
     dirs = int
@@ -634,16 +635,20 @@ typedef Sum = @{
 fun tabs_len_of{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
     case+ ts of
       STabsNil() => acc
-    | STabsCons(p, sc, pn, rest) => tabs_len_of(rest, acc + 1)
+    | STabsCons(p, _, sc, pn, rest) => tabs_len_of(rest, acc + 1)
 
-(* The scroll and pane of the second tab (~1 when there is none). *)
-fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int) =
+(* The line, scroll and pane of the second tab (~1 when there is none). *)
+fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int, int) =
     case+ ts of
-    | STabsNil() => @(~1, ~1)
-    | STabsCons(p, sc, pn, rest) => (
+    | STabsNil() => @(~1, ~1, ~1)
+    | STabsCons(p, _, sc, pn, rest) => (
             case+ rest of
-            | STabsNil() => @(~1, ~1)
-            | STabsCons(p2, sc2, pn2, rest2) => @(docpx_offset(sc2, 0LL), tab_pane_code(pn2))
+            | STabsNil() => @(~1, ~1, ~1)
+            | STabsCons(p2, ln2, sc2, pn2, rest2) => @(
+                    ln2,
+                    docpx_offset(sc2, 0LL),
+                    tab_pane_code(pn2)
+                )
         )
 
 fun sum_of(s: !Session): Sum =
@@ -660,7 +665,7 @@ fun sum_of(s: !Session): Sum =
                 | None_vt() => ~1
             ): int
             val n = tabs_len_of(ts, 0)
-            val @(sc, pn) = second_tab(ts)
+            val @(ln, sc, pn) = second_tab(ts)
         in
             @{
                 px = px,
@@ -672,6 +677,7 @@ fun sum_of(s: !Session): Sum =
                 act = a,
                 ri = r,
                 n = n,
+                ln = ln,
                 sc = sc,
                 pn = pn,
                 dirs = buf_len(od)
@@ -713,6 +719,7 @@ fun same_sum(a: Sum, b: Sum): bool =
         andalso ieq(a.act, b.act)
         andalso ieq(a.ri, b.ri)
         andalso ieq(a.n, b.n)
+        andalso ieq(a.ln, b.ln)
         andalso ieq(a.sc, b.sc)
         andalso ieq(a.pn, b.pn)
         andalso ieq(a.dirs, b.dirs)
@@ -728,17 +735,47 @@ fun valid_sum(): Sum =
         act = 0,
         ri = 1,
         n = 2,
+        ln = 0,
         sc = 9,
         pn = 1,
         dirs = 5
     }
 
-fun valid_case(text: Buf): Nat = let
+fun valid_as(text: Buf, want: Sum): Nat = let
     var count: int = ~1
     var kind: string = ""
     val got = parse_sum(text, count, kind)
 in
-    test_miss(ieq(count, 0) andalso same_sum(got, valid_sum()))
+    test_miss(ieq(count, 0) andalso same_sum(got, want))
+end
+
+fun valid_case(text: Buf): Nat = valid_as(text, valid_sum())
+
+fun with_line(v: Sum, ln: int): Sum =
+    @{
+        px = v.px,
+        dpx = v.dpx,
+        vm = v.vm,
+        sp = v.sp,
+        so = v.so,
+        sw = v.sw,
+        act = v.act,
+        ri = v.ri,
+        n = v.n,
+        ln = ln,
+        sc = v.sc,
+        pn = v.pn,
+        dirs = v.dirs
+    }
+
+(* A tab with the line its view starts at; the texts of the other cases have none, as an earlier version wrote them. *)
+fun valid_line_case(): Nat = let
+    val v = valid_sum()
+in
+    valid_as(
+        session_text("", "20", "24", "1", "1", "0", "1", "0", "300", "9, \"line\": 268435454", "1"),
+        with_line(v, 268435454)
+    )
 end
 
 (* The face is not a setting: a session with an earlier version's font_path key and one without
@@ -768,6 +805,7 @@ fun with_px(v: Sum, px: int, dpx: int): Sum =
         act = v.act,
         ri = v.ri,
         n = v.n,
+        ln = v.ln,
         sc = v.sc,
         pn = v.pn,
         dirs = v.dirs
@@ -784,6 +822,7 @@ fun with_flags(v: Sum, vm: int, sp: int, so: int, sw: int): Sum =
         act = v.act,
         ri = v.ri,
         n = v.n,
+        ln = v.ln,
         sc = v.sc,
         pn = v.pn,
         dirs = v.dirs
@@ -800,6 +839,7 @@ fun with_tabs(v: Sum, act: int, ri: int, sc: int, pn: int): Sum =
         act = act,
         ri = ri,
         n = v.n,
+        ln = v.ln,
         sc = sc,
         pn = pn,
         dirs = v.dirs
@@ -852,13 +892,30 @@ fun invalid_field_cases(): Nat = let
         "config.scroll",
         with_tabs(v, 0, 1, 0, 1)
     )
+    val e_ln = invalid_case(
+        session_text(
+            FP_LINE,
+            "20",
+            "24",
+            "1",
+            "1",
+            "0",
+            "1",
+            "0",
+            "300",
+            "9, \"line\": 268435455",
+            "1"
+        ),
+        "config.line",
+        v
+    )
     val e_pn = invalid_case(
         session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "9", "4"),
         "config.pane",
         with_tabs(v, 0, 1, 9, 0)
     )
 in
-    (e_px + e_dpx + e_vm + e_sp) + (e_so + e_sw + e_act + e_ri) + (e_sc + e_pn)
+    (e_px + e_dpx + e_vm + e_sp) + (e_so + e_sw + e_act + e_ri) + (e_sc + e_ln + e_pn)
 end
 
 (* A vault without session.json: the documented session of a new vault. *)
@@ -893,6 +950,7 @@ fun missing_session_case(pf: !Ingress | dir: string): Nat = let
         act = ~1,
         ri = ~1,
         n = 0,
+        ln = ~1,
         sc = ~1,
         pn = ~1,
         dirs = 0
@@ -995,6 +1053,7 @@ end
 
 fun config_cases(pf: !Ingress | dir: string): Nat =
     valid_session_case()
+        + valid_line_case()
         + invalid_field_cases()
         + missing_session_case(pf | dir)
         + keybinding_case()

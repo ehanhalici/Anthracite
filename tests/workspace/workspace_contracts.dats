@@ -331,16 +331,16 @@ end
 fun tab_count{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
     case+ ts of
       STabsNil() => acc
-    | STabsCons(p, sc, pn, rest) => tab_count(rest, acc + 1)
+    | STabsCons(p, _, sc, pn, rest) => tab_count(rest, acc + 1)
 
 (* The scrolls save_session stored: kept as they were, the one past an int as the greatest int. *)
 fun tab_scrolls_ok{n:nat}(ts: !SessionTabs(n)): bool =
     case+ ts of
     | STabsNil() => false
-    | STabsCons(_, first, _, rest) => (
+    | STabsCons(_, _, first, _, rest) => (
             case+ rest of
             | STabsNil() => false
-            | STabsCons(_, second, _, _) => first = 7LL andalso second = 2147483647LL
+            | STabsCons(_, _, second, _, _) => first = 7LL andalso second = 2147483647LL
         )
 
 fun session_ok(s: !Session): bool =

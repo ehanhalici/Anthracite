@@ -11,6 +11,7 @@ staload "flag.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
+staload "data_ast/document/doc.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -38,6 +39,8 @@ macdef KEY_CONF_DIR = "\"conf_dir\""
 
 macdef KEY_SCROLL = "\"scroll\""
 #define KEY_SCROLL_LEN 8
+macdef KEY_LINE = "\"line\""
+#define KEY_LINE_LEN 6
 
 macdef KEY_FONT_PX = "\"font_px\""
 #define KEY_FONT_PX_LEN 9
