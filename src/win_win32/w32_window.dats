@@ -51,11 +51,12 @@ fn class_registered(module: ptr, class: !Wide):<!ref,!wrt> bool = let
     val () = it.cbClsExtra := 0
     val () = it.cbWndExtra := 0
     val () = it.hInstance := module
-    val () = it.hIcon := the_null_ptr
+    val () = it.hIcon := LoadIconW(module, PROGRAM_ICON)
     val () = it.hCursor := LoadCursorW(the_null_ptr, IDC_ARROW)
     val () = it.hbrBackground := the_null_ptr
     val () = it.lpszMenuName := the_null_ptr
     val () = it.lpszClassName := wide_ptr(class)
+    (* Windows takes the small one from the same icon *)
     val () = it.hIconSm := the_null_ptr
 in
     g0uint2uint_usint_uint(RegisterClassExW(it)) > 0u

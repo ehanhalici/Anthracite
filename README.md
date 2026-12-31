@@ -1,6 +1,8 @@
+<img src="icon/anthracite.svg" width="112" align="right" alt="Anthracite'ın simgesi: kesilmiş bir antrasit taşı">
+
 # Anthracite
 
-Anthracite, Linux için yazılmış yerel bir **Markdown not alma editörüdür**.
+Anthracite, Linux, Windows ve Android için yazılmış yerel bir **Markdown not alma editörüdür**.
 Tarayıcı motoru, Electron ya da GTK/Qt gibi bir arayüz çatısı kullanmaz; pencereyi
 X11/GLX ile açar, her şeyi OpenGL ile kendisi çizer. Hedefi hızlı açılan, boşta
 neredeyse hiç işlemci harcamayan ve büyük notlarla dolu klasörlerde de akıcı kalan
@@ -77,6 +79,11 @@ kurar, `~/.wine`'a dokunmaz. Windows 10 ve sonrası içindir; başka bilgisayara
 `./compile.sh -r gl android` Android 8 ve sonrası için APK üretir (`build-android-app-arm64-v8a/anthracite.apk`) ve `adb` tek bir
 aygıt görüyorsa ona kurup açar. Emülatör için başına `ANTHRACITE_ANDROID=x86_64` yazılır. Ortamı [`android.nix`](android.nix) ile
 kurulur, Android SDK lisansının kabul edilmiş olmasını ister; SDK `~/.android`'de değilse yeri `ANTHRACITE_SDK` ile verilir.
+
+**Simge ve yayın.** Simge çizilmez, hesaplanır: [`icon/make_icon.py`](icon/make_icon.py) on yedi düzlemin kestiği taşı ve ışığını
+bulur, `.svg`, `.ico`, `.png` ve Android dosyalarını yazar. Linux'ta programı simgesiyle menüye arşivdeki `simge_kur.sh` ekler.
+Yayımlanan paketleri [`tools/release/build.sh`](tools/release/build.sh) derler, [`tools/release/pack.py`](tools/release/pack.py)
+arşivler. APK'nın imza anahtarı depoda değildir; `ANTHRACITE_KEY` onun klasörünü gösterir.
 Uygulama yapım aşamasındadır: notlar ortak bir klasörden ya da uygulamanın kendi klasöründen açılır,
 ekran klavyesiyle yazılır. Arayüz henüz masaüstününkidir.
 

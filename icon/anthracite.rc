@@ -1,0 +1,2 @@
+// The first icon of a program is the one Windows shows for its file; the window takes it too (win_win32/w32_window.dats).
+1 ICON "anthracite.ico"

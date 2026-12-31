@@ -82,9 +82,13 @@ macdef CS_VREDRAW = $extval(uint, "CS_VREDRAW")
 macdef CS_HREDRAW = $extval(uint, "CS_HREDRAW")
 macdef CS_OWNDC = $extval(uint, "CS_OWNDC")
 macdef IDC_ARROW = $extval(ptr, "IDC_ARROW")
+(* The icon the program carries (icon/anthracite.rc). *)
+macdef PROGRAM_ICON = $extval(ptr, "MAKEINTRESOURCEW(1)")
 
 fun GetModuleHandleW(name: ptr(null)):<!ref> ptr = "mac#"
 fun LoadCursorW(module: ptr(null), name: ptr):<!ref> ptr = "mac#"
+(* NULL when the program carries no such icon, as those of the tests; it is shared and never given back. *)
+fun LoadIconW(module: ptr, name: ptr):<!ref> ptr = "mac#"
 fun RegisterClassExW(class: &WindowClass):<!ref,!wrt> usint = "mac#"
 fun UnregisterClassW(name: ptr, module: ptr):<!ref,!wrt> int = "mac#"
 

@@ -227,6 +227,18 @@ else()
   add_executable(anthracite ${GENERATED_C_SOURCES})
 endif()
 add_dependencies(anthracite unicode_data unicode_properties normalization_data script_data)
+if(ANTHRACITE_WINDOW STREQUAL "win32")
+  # The icon of the .exe, which its window takes too.
+  set(icon "${CMAKE_SOURCE_DIR}/icon/anthracite")
+  set(icon_resource "${CMAKE_BINARY_DIR}/icon.res")
+  add_custom_command(OUTPUT "${icon_resource}"
+    COMMAND llvm-rc /no-preprocess /FO "${icon_resource}" "${icon}.rc"
+    DEPENDS "${icon}.rc" "${icon}.ico" VERBATIM)
+  add_custom_target(icon_resource DEPENDS "${icon_resource}")
+  add_dependencies(anthracite icon_resource)
+  target_link_options(anthracite PRIVATE "${icon_resource}")
+  set_property(TARGET anthracite APPEND PROPERTY LINK_DEPENDS "${icon_resource}")
+endif()
 target_compile_definitions(anthracite PRIVATE ATS_MEMALLOC_LIBC)
 
 set(ANTHRACITE_RPATH_DIRS "")

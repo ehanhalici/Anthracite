@@ -178,6 +178,7 @@ InitializeSRWLock = { dll = "kernel32", where = ["src/os_win"] }
 K32GetPerformanceInfo = { dll = "kernel32", where = ["src/os_win"] }
 K32GetProcessMemoryInfo = { dll = "kernel32", where = ["src/os_win"] }
 LoadCursorW = { dll = "user32", where = ["src/win_win32"] }
+LoadIconW = { dll = "user32", where = ["src/win_win32"] }
 LocalAlloc = { dll = "kernel32", where = ["src/os_win"] }
 LocalFree = { dll = "kernel32", where = ["src/os_win"] }
 LocalLock = { dll = "kernel32", where = ["src/os_win"] }

@@ -9,6 +9,7 @@
     <application
         android:requestLegacyExternalStorage="true"
         android:label="Anthracite"
+        android:icon="@mipmap/icon"
         android:allowBackup="false"
         android:extractNativeLibs="false"
         android:theme="@android:style/Theme.Material.NoActionBar">

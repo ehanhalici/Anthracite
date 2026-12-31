@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher gives the two layers its own outline. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_ground" />
+    <foreground android:drawable="@drawable/stone" />
+</adaptive-icon>
