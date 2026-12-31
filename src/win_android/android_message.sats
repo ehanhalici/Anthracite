@@ -3,6 +3,7 @@
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "win/event_ring.sats"
+staload "win/system_news.sats"
 
 stadef MESSAGE_BYTES = 16
 
@@ -17,6 +18,10 @@ macdef TOLD_UP = 5
 macdef TOLD_WHEEL_UP = 6
 macdef TOLD_WHEEL_DOWN = 7
 macdef TOLD_CLOSE = 8
+macdef TOLD_REST = 9
+macdef TOLD_FRONT = 10
+(* its fourth number is the length of a text that comes on a socket of its own (os_android/java_side.sats) *)
+macdef TOLD_FOLDER = 11
 
 datavtype Told =
     (* a window of this size waits in the other socket: from now on the frames go there *)
@@ -28,3 +33,13 @@ datavtype Told =
     | ToldNonsense of ()
 
 fun told_of(message: !BufN(MESSAGE_BYTES)):<1> Told
+
+(* ---- News of the system ----
+
+   They wait among the events of the window, in their order: one is an event of the kind KindSystem whose x is the first
+   number of its message, and whose y is the length of its text. *)
+
+(* How long the text of an event is, which has to be taken from its socket with it: 0 when it has none. *)
+fun event_text_bytes(event: WindowEvent):<> [n:nat | n <= PX_MAX] int(n)
+(* What such an event tells, with the text that was brought for it. *)
+fun news_of(event: WindowEvent, text: Option_vt(Buf)):<1> SystemNews

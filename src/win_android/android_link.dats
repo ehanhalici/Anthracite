@@ -3,11 +3,9 @@
 #include "share/atspre_staload.hats"
 #include "foundation/arith_strict.hats"
 
-staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "mem.sats"
-staload "os/cstr.sats"
-staload "os/process.sats"
+staload "os_android/java_side.sats"
 staload "os_posix/descriptor.sats"
 staload "win_android/android_link.sats"
 staload "win_android/android_message.sats"
@@ -15,67 +13,7 @@ staload "win_android/native_window.sats"
 staload "win_android/window_c.sats"
 #include "foundation/checked_ix.hats"
 
-(* ---- The numbers of the sockets ---- *)
-
-(* No descriptor has more digits than this. *)
-#define DIGITS_MAX 7
-
-(* The number the digits from k on make behind v; ~1 when something else is among them. *)
-fun number_from{n,k:nat | k <= n; k <= DIGITS_MAX}{v:nat | v < 100000000} .<DIGITS_MAX-k>. (
-    text: string(n),
-    k: int(k),
-    v: int(v)
-):<> FdRead =
-    if string_is_atend(text, i2sz(k)) then
-        (if k > 0 then v else ~1)
-    else if k = DIGITS_MAX then
-        ~1
-    else let
-        val c = str_byte(text, k)
-    in
-        if c < 48 then
-            ~1
-        else if c > 57 then
-            ~1
-        else if v >= 10000000 then
-            ~1
-        else
-            number_from(text, k + 1, 10 * v + (c - 48))
-    end
-
-fn descriptor_named(name: string):<!ref> FdRead = let
-    val value = environment_value(name)
-in
-    if stropt_is_none(value) then
-        ~1
-    else
-        number_from(airlock_string(stropt_unsome(value)), 0, 0)
-end
-
 (* ---- Opening ---- *)
-
-datavtype Copied =
-    | {d:nat} CopiedAs of (FdHeld(d) | int(d))
-    | CopiedNone of ()
-
-fn descriptor_copy{d:int}(fd: int(d)):<!wrt> Copied = let
-    prval pf = unit_v()
-    val copy = os_descriptor_copy(pf | fd, F_DUPFD_CLOEXEC, 0)
-in
-    if copy >= 0 then let
-        prval Some_v(held) = pf
-    in
-        CopiedAs(held | copy)
-    end else let
-        prval None_v() = pf
-    in
-        CopiedNone()
-    end
-end
-
-fn descriptor_closed{d:nat}(pf: FdHeld(d) | fd: int(d)):<!wrt> void =
-    (* no action: the descriptor is gone whatever the answer *)
-    seen_int(int_word(os_close(pf | fd)))
 
 fn refused(reason: string):<1> LinkOpening = let
     val () = println!("event=platform_open status=rejected reason=", reason)

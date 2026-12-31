@@ -9,7 +9,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "os/cstr.sats"
 staload "os/desktop.sats"
-staload "os_posix/desktop_c.sats"
+staload "os_desktop/desktop_c.sats"
 #include "foundation/checked_ix.hats"
 
 (* ---- The first line a program prints ------------------------------------------------------ *)
@@ -187,3 +187,14 @@ implement open_link(url) =
         end else
             ()
     end
+
+(* ---- The folder of the notes ---- *)
+
+(* A program reaches every folder of its user, and none is its own. *)
+implement own_notes_folder() = stropt_none()
+
+implement has_folder_dialog() = false
+
+implement folder_ask(folder) = ()
+
+implement folder_is_refused(folder) = false

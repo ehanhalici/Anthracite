@@ -91,7 +91,7 @@ implement ingress_read_file(pf | path, limit) =
     else
         read_checked(path, limit)
 
-(* The note's unsaved copy under /dev/shm/anthracite (vfs_name_of) is read in its
+(* The note's unsaved copy (os/files.sats vfs_name_of) is read in its
    place when it exists and is not empty, as doc_load does. *)
 fun note_source(path: string, vfs: !Buf): string = let
     val vp = buf_cstr(vfs)
@@ -462,6 +462,21 @@ in
 end
 
 implement ingress_open_url(pf | url) = open_link(url)
+
+implement ingress_own_notes(pf | ) = let
+    val folder = own_notes_folder()
+in
+    if stropt_is_none(folder) then
+        None_vt()
+    else
+        Some_vt(stropt_unsome(folder))
+end
+
+implement ingress_has_folder_dialog() = has_folder_dialog()
+
+implement ingress_folder_ask(pf | folder) = folder_ask(folder)
+
+implement ingress_folder_refused(pf | folder) = folder_is_refused(folder)
 
 implement ingress_cwd(pf | ) = let
     val dst = bufn_make(4096)

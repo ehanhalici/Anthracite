@@ -12,6 +12,7 @@ staload "os/answers.sats"
 staload "os/cstr.sats"
 staload "os/files.sats"
 staload "os_linux/files_c.sats"
+staload "os_linux/files_place.sats"
 #include "foundation/checked_ix.hats"
 
 (* ---- Renames ------------------------------------------------------------------------ *)
@@ -19,17 +20,37 @@ staload "os_linux/files_c.sats"
 (* The word of a call made by number, which answers a C long: 0, or ~1 when it failed. *)
 fn call_word(answer: lint):<> [r:int] int(r) = int_word(g0int2int_lint_int(answer))
 
-fn rename_as(src: string, dst: string, flags: uint):<!wrt> Effected =
-    zero_is_done(call_word(os_renameat2(SYS_renameat2, AT_FDCWD, src, AT_FDCWD, dst, flags)))
+(* How a rename with flags ended. RenameUnknown: the system, the kernel or the file system has no such call. *)
+datatype RenameEnd =
+    | RenameDone
+    | RenameUnknown
+    | RenameRefused
 
-implement swap_paths(a, b) = rename_as(a, b, RENAME_EXCHANGE)
-
-(* Whether the call just made failed because the kernel or the file system does not know it. *)
-fn is_unknown_call():<!ref> bool = let
+(* Why the rename just made failed. *)
+fn rename_fault():<!ref> RenameEnd = let
     val fault = int_word(errno_now)
 in
-    if fault = EINVAL then true else fault = ENOSYS
+    if fault = EINVAL then
+        RenameUnknown()
+    else if fault = ENOSYS then
+        RenameUnknown()
+    else
+        RenameRefused()
 end
+
+fn rename_as(src: string, dst: string, flags: uint):<1> RenameEnd =
+    if not(has_numbered_calls()) then
+        RenameUnknown()
+    else if call_word(os_renameat2(SYS_renameat2, AT_FDCWD, src, AT_FDCWD, dst, flags)) = 0 then
+        RenameDone()
+    else
+        rename_fault()
+
+implement swap_paths(a, b) =
+    case+ rename_as(a, b, RENAME_EXCHANGE) of
+    | RenameDone() => EffectDone()
+    | RenameUnknown() => EffectFailed(IngressIoFailed())
+    | RenameRefused() => EffectFailed(IngressIoFailed())
 
 (* The free name taken by a second name for the same file, whose first one then goes. One that stays does so
    beside the file it is, so the new name has it either way. A directory has no second name. *)
@@ -42,13 +63,10 @@ fn linked_new(src: string, dst: string):<1> Effected =
         EffectFailed(IngressIoFailed())
 
 implement rename_new(src, dst) =
-    if call_word(os_renameat2(SYS_renameat2, AT_FDCWD, src, AT_FDCWD, dst, RENAME_NOREPLACE)) = 0
-    then
-        EffectDone()
-    else if is_unknown_call() then
-        linked_new(src, dst)
-    else
-        EffectFailed(IngressIoFailed())
+    case+ rename_as(src, dst, RENAME_NOREPLACE) of
+    | RenameDone() => EffectDone()
+    | RenameUnknown() => linked_new(src, dst)
+    | RenameRefused() => EffectFailed(IngressIoFailed())
 
 (* ---- File times ---------------------------------------------------------------------- *)
 
@@ -60,8 +78,12 @@ datatype StatxFound(bool) =
     | StatxThere(true) of ()
     | StatxNone(false) of ()
 
-fn statx_of(path: string, st: &StatxAnswer? >> opt(StatxAnswer, b)):<!wrt> #[b:bool] StatxFound(b) =
-    if os_statx(SYS_statx, AT_FDCWD, path, 0, STATX_BTIME, st) = 0L then
+fn statx_of(path: string, st: &StatxAnswer? >> opt(StatxAnswer, b)):<1> #[b:bool] StatxFound(b) =
+    if not(has_numbered_calls()) then let
+        prval () = opt_none(st)
+    in
+        StatxNone()
+    end else if os_statx(SYS_statx, AT_FDCWD, path, 0, STATX_BTIME, st) = 0L then
         StatxThere()
     else
         StatxNone()
@@ -161,8 +183,6 @@ end
    in eight hexadecimal digits (32-bit FNV-1a, whose arithmetic is modulo 2^32), then what follows the
    last '/' of the path, at most COPY_NAME_BYTES of it and whole characters. The names are those of the copies
    already on the disk: a change here would lose them. *)
-macdef COPIES_FOLDER = "/dev/shm/anthracite"
-
 (* The path of a copy has at most COPY_PATH_MAX bytes, in a room that also holds its NUL: more than the folder, the
    hash and the longest name take. *)
 stadef COPY_PATH_MAX = 510
@@ -292,7 +312,7 @@ implement vfs_name_of(path) = let
         if string_is_atend(path, i2sz(0)) then
             ()
         else let
-            val at = put_text(b, 0, COPIES_FOLDER, i2sz(0))
+            val at = put_text(b, 0, airlock_string(copies_folder()), i2sz(0))
             val at = put_byte(b, at, 47)
             val at = put_hex(b, at, path_hash(path, i2sz(0), FNV_START), 8)
             val at = put_byte(b, at, 95)
@@ -310,7 +330,7 @@ implement vfs_path_of(path) = let
             ()
         else
             (* a folder already there is the usual failure, and any other shows when the copy is written *)
-            effect_free(make_dir(COPIES_FOLDER))
+            effect_free(make_dir(copies_folder()))
 in
     vfs_name_of(path)
 end

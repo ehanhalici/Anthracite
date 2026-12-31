@@ -18,6 +18,8 @@ staload "win/event_words.sats"
 staload "win/event_ring.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
+staload "os_android/java_side.sats"
 staload "win_android/android_link.sats"
 staload "win_android/android_message.sats"
 staload "win_android/android_surface.sats"
@@ -30,11 +32,11 @@ staload "win_android/win_state.sats"
 
 fn selection_none():<> SelectionPlace = @{owned = false, due = false, paste = false}
 
-fn plat_over(link: AndroidLink, surface: Surface, w: PxPos, h: PxPos):<1> Plat =
+fn plat_over(link: AndroidLink, surface: Surface, ring: EventRing, w: PxPos, h: PxPos):<1> Plat =
     ANDROID_WIN(@{
         link = link,
         surface = surface,
-        ring = ring_make(RING_ROOM),
+        ring = ring,
         w = w,
         h = h,
         wake = ~1,
@@ -44,9 +46,37 @@ fn plat_over(link: AndroidLink, surface: Surface, w: PxPos, h: PxPos):<1> Plat =
         primary = selection_none(),
         told = OfClipboard(),
         pasted = None_vt(),
+        news = NewsNone(),
         text = bufn_make(KEY_TEXT_BYTES),
         text_n = 0
     })
+
+(* The text that comes with an event, when one does. *)
+fn text_of(event: WindowEvent):<1> Option_vt(Buf) = let
+    val n = event_text_bytes(event)
+in
+    if n > 0 then java_brought(n) else None_vt()
+end
+
+(* An event nobody takes: its text goes with it, or the next one would get it. *)
+fn event_let_go(event: WindowEvent):<1> void = system_news_free(news_of(event, text_of(event)))
+
+fn event_put(ring: !EventRing >> _, event: WindowEvent):<1> void =
+    case+ ring_push(ring, event) of
+    | RingHas() => ()
+    | RingFull() => let
+            val () = println!("event=android_event status=dropped reason=too_many_wait")
+        in
+            event_let_go(event)
+        end
+
+(* Before the first window there is nothing to touch, but the system has news then too: it may have ended the program behind
+   the window that chooses a folder, and starts it anew with the answer. *)
+fn early_event(ring: !EventRing >> _, event: WindowEvent):<1> void =
+    if is_kind_ev(event.kind, KindSystem()) then
+        event_put(ring, event)
+    else
+        event_let_go(event)
 
 datavtype FirstWindow =
     | {l:agz} FirstWindow of (WindowHeld(l) | ptr(l), PxPos, PxPos)
@@ -62,8 +92,12 @@ end
 (* Messages, and ends of a wait, before the first window: far more than Java sends. *)
 #define FIRST_TRIES 4096
 
-(* The program starts before its window is there. What is told before it is of a window nobody saw. *)
-fun first_window{k:nat} .<k>. (link: !AndroidLink, tries: int(k)):<1> FirstWindow =
+(* The program starts before its window is there. What is told of a window before it is of one nobody saw. *)
+fun first_window{k:nat} .<k>. (
+    link: !AndroidLink,
+    ring: !EventRing >> _,
+    tries: int(k)
+):<1> FirstWindow =
     if tries = 0 then
         none_came("no_android_window")
     else if stop_signal_came() then
@@ -76,22 +110,26 @@ fun first_window{k:nat} .<k>. (link: !AndroidLink, tries: int(k)):<1> FirstWindo
                 (* what ended the wait is seen in what waits then *)
                 val _ = descriptors_wait(link_listens(link), wake, ~1)
             in
-                first_window(link, tries - 1)
+                first_window(link, ring, tries - 1)
             end
         | ~NewsTold(told) => (
                 case+ told of
                 | ~ToldSurface(w, h) => (
                         case+ link_window(link) of
                         | ~WindowTaken(held | window) => FirstWindow(held | window, w, h)
-                        | ~WindowMissing() => first_window(link, tries - 1)
+                        | ~WindowMissing() => first_window(link, ring, tries - 1)
                     )
                 | ~ToldSurfaceGone() => let
                         val () = link_let_go(link)
                     in
-                        first_window(link, tries - 1)
+                        first_window(link, ring, tries - 1)
                     end
-                | ~ToldEvent(_) => first_window(link, tries - 1)
-                | ~ToldNonsense() => first_window(link, tries - 1)
+                | ~ToldEvent(event) => let
+                        val () = early_event(ring, event)
+                    in
+                        first_window(link, ring, tries - 1)
+                    end
+                | ~ToldNonsense() => first_window(link, ring, tries - 1)
             )
 
 implement plat_open() = let
@@ -100,23 +138,27 @@ implement plat_open() = let
 in
     case+ link_open() of
     | ~LinkRefused() => PlatRefused(PlatNoDisplay())
-    | ~LinkReady(link) => (
-            case+ first_window(link, FIRST_TRIES) of
+    | ~LinkReady(link) => let
+            val ring = ring_make(RING_ROOM)
+        in
+            case+ first_window(link, ring, FIRST_TRIES) of
             | ~FirstNone() => let
+                    val () = ring_free(ring)
                     val () = link_close(link)
                 in
                     PlatRefused(PlatNoDisplay())
                 end
             | ~FirstWindow(held | window, w, h) => (
                     case+ surface_open(held | window) of
-                    | ~SurfaceReady(surface) => PlatReady(plat_over(link, surface, w, h))
+                    | ~SurfaceReady(surface) => PlatReady(plat_over(link, surface, ring, w, h))
                     | ~SurfaceRefused() => let
+                            val () = ring_free(ring)
                             val () = link_close(link)
                         in
                             PlatRefused(PlatNoSurface())
                         end
                 )
-        )
+        end
 end
 
 fn pasted_dropped(pasted: Option_vt(Buf)):<!ntm,!ref,!wrt> void =
@@ -130,6 +172,7 @@ implement plat_close(p) = let
     val () = link_close(r.link)
     val () = ring_free(r.ring)
     val () = pasted_dropped(r.pasted)
+    val () = system_news_free(r.news)
 in
     bufn_free(r.text)
 end
@@ -181,11 +224,6 @@ in
 end
 
 (* ---- Messages ---- *)
-
-fn event_put(ring: !EventRing >> _, event: WindowEvent):<1> void =
-    case+ ring_push(ring, event) of
-    | RingHas() => ()
-    | RingFull() => println!("event=android_event status=dropped reason=too_many_wait")
 
 (* The window is there: the frame is drawn for it anew, whatever size the one before had. *)
 fn surface_told(p: !Plat, w: PxPos, h: PxPos):<1> void = let
@@ -316,7 +354,7 @@ fn raw_of(event: WindowEvent):<> RawEvent =
     }
 
 (* The next event there is, that of a selection first; KindNone when there is none. *)
-fn event_taken(p: !Plat):<!wrt> RawEvent = let
+fn event_taken(p: !Plat):<1> RawEvent = let
     val+ @ANDROID_WIN(r) = p
     val clipboard = selection_news(r.clipboard)
     val none = is_kind_ev(clipboard, KindNone())
@@ -331,7 +369,10 @@ in
     if is_kind_ev(news, KindNone()) then let
         val slot = ring_take(r.ring, r.text)
         val () = r.text_n := slot.typed
+        val was = r.news
+        val () = r.news := news_of(slot.event, text_of(slot.event))
         val () = fold@(p)
+        val () = system_news_free(was)
     in
         raw_of(slot.event)
     end else let
@@ -351,6 +392,15 @@ implement plat_next(p) =
     in
         event_taken(p)
     end
+
+implement plat_news(p) = let
+    val+ @ANDROID_WIN(r) = p
+    val news = r.news
+    val () = r.news := NewsNone()
+    val () = fold@(p)
+in
+    news
+end
 
 implement plat_key_text(p) = let
     val+ @ANDROID_WIN(r) = p

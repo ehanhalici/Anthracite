@@ -18,6 +18,7 @@ staload "win/input.sats"
 staload "win/win.sats"
 staload "win/event_words.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
 staload "os/instance_lock.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
@@ -140,6 +141,7 @@ datavtype EventOf(bool) =
     (* The bytes of the requested selection (empty when the owner refused it). *)
     | {n:nat} EvPaste(true) of (BufN(n))
     | EvSelLost(true) of ()
+    | EvSystem(true) of (SystemNews)
     | EvSignalExit(true) of ()
     | EvRejected(false) of (IngressError)
 
@@ -250,6 +252,13 @@ fun ingress_rss_kb(pf: !Ingress | (*none*) ): [k:nat] int(k)
 fun ingress_pause(pf: !Ingress | microseconds: Microseconds): void
 (* Hands an external link to the desktop opener (xdg-open). *)
 fun ingress_open_url(pf: !Ingress | url: string): void
+(* The folder of the notes (os/desktop.sats): that of this program alone when the system gives it one, whether the system
+   has a window to choose a folder with, the ask for a folder (its path, or "" for one the user chooses; the answer is an
+   EvSystem), and whether the system keeps the program out of a folder. *)
+fun ingress_own_notes(pf: !Ingress | (*none*) ): Option_vt(string)
+fun ingress_has_folder_dialog():<> bool
+fun ingress_folder_ask(pf: !Ingress | folder: string): void
+fun ingress_folder_refused(pf: !Ingress | folder: string): bool
 (* The working directory as a terminated Buf, None when the system cannot state it. *)
 fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
 

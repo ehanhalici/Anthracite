@@ -11,7 +11,7 @@ staload "win_android/window_c.sats"
 #include "foundation/arith_strict.hats"
 #include "foundation/checked_ix.hats"
 
-implement java_run(env, class) = program_run_told()
+implement java_run(env, class) = program_run_bare()
 
 implement java_give(env, class, surfaces, surface) =
     if window_give(env, int_word(surfaces), surface) then

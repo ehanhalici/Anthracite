@@ -507,6 +507,7 @@ in
     | ~EvExpose() => ()
     | ~EvResize(_, _) => ()
     | ~EvSelLost() => ()
+    | ~EvSystem(news) => app_system_news(pf | a, news)
     | ~EvSignalExit() => ()
 end
 

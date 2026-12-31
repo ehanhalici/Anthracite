@@ -128,7 +128,10 @@ fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf): Toggle =
         | ~VaultNotNamed(_) => On
         | ~VaultNamed(act) => let
                 val s_act = buffer_c_string(act)
-                val known = buf_len(act) > 0 andalso ingress_exists(pf | s_act)
+                val known =
+                    buf_len(act) > 0
+                        andalso not(ingress_folder_refused(pf | s_act))
+                        andalso ingress_exists(pf | s_act)
                 val () =
                     if known then
                         buffer_append_string(vb, s_act)
@@ -146,6 +149,20 @@ fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, Toggle) = let
 in
     @(vb, picker)
 end
+
+(* The vault of the last time is not open: when the system closed its folder to this program since, that is said. *)
+fun notice_closed_vault(pf: !Ingress | notice: &Buf >> _): void =
+    case+ config_active_vault(pf | ) of
+    | ~VaultNotNamed(_) => ()
+    | ~VaultNamed(act) => let
+            val () =
+                if ingress_folder_refused(pf | buffer_c_string(act)) then
+                    external_notice(notice, "Klasöre izin yok: ", act)
+                else
+                    ()
+        in
+            buf_free(act)
+        end
 
 fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, VaultCnt) = let
     var vpaths = buf_make(OPEN_SCAN_VAULTS_VPATHS_INITIAL_BYTES)
@@ -342,7 +359,7 @@ implement app_open(pf | vault) = let
     var notice: Buf = buf_make(0)
     val () =
         case+ f_vsel of
-        | On() => ()
+        | On() => notice_closed_vault(pf | notice)
         | Off() => vault_notes_recovered(pf | notice, vb)
     val @(tabs, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) =
         init_vault_tabs(pf | vb, f_vsel, tab_pane, open_dirs)

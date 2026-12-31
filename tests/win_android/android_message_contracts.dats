@@ -6,11 +6,14 @@
 #include "support/test_errors.hats"
 staload "airlock.sats"
 staload "mem.sats"
+staload "os/cstr.sats"
 staload "foundation/arith.sats"
+staload "effect/need.sats"
 staload "foundation/pixel.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/event_ring.sats"
+staload "win/system_news.sats"
 staload "win_android/android_message.sats"
 #include "foundation/checked_ix.hats"
 
@@ -25,17 +28,19 @@ in
     test_miss(ok)
 end
 
-fn told(kind: int, x: int, y: int): Told = let
+fn told_with(kind: int, x: int, y: int, text_bytes: int): Told = let
     val message = bufn_make(MESSAGE_BYTES)
     val () = bufn_set32(message, 0, int_word(kind))
     val () = bufn_set32(message, 1, int_word(x))
     val () = bufn_set32(message, 2, int_word(y))
-    val () = bufn_set32(message, 3, 0)
+    val () = bufn_set32(message, 3, int_word(text_bytes))
     val read = told_of(message)
     val () = bufn_free(message)
 in
     read
 end
+
+fn told(kind: int, x: int, y: int): Told = told_with(kind, x, y, 0)
 
 fn is_surface(kind: int, x: int, y: int): bool =
     case+ told(kind, x, y) of
@@ -102,11 +107,89 @@ fn events_wrong(): Nat =
 
 fn nonsense_wrong(): Nat =
     check("no kind", is_nonsense(0, 7, 9))
-        + check("a kind after the last", is_nonsense(9, 7, 9))
+        + check("a kind after the last", is_nonsense(12, 7, 9))
         + check("a kind below nothing", is_nonsense(~1, 7, 9))
 
+(* ---- News of the system ---- *)
+
+fn text_of(text: string): Option_vt(Buf) = Some_vt(need_path(text))
+
+fn no_text(): Option_vt(Buf) = None_vt()
+
+(* The news as one word; the folder's is its path. *)
+fn news_word(news: SystemNews): Buf = let
+    var b: Buf = buf_make(16)
+    val () = (
+        case+ news of
+        | ~NewsNone() => buf_push_cstr(b, "none")
+        | ~NewsRest() => buf_push_cstr(b, "rest")
+        | ~NewsFront() => buf_push_cstr(b, "front")
+        | ~NewsFolder(path) => let
+                val () = buf_push_cstr(b, "folder ")
+                val () = buf_push_cstr(b, buf_cstr(path))
+            in
+                buf_free(path)
+            end
+    ): void
+    val () = buf_terminate(b)
+in
+    b
+end
+
+(* The message of this kind, whose text has so many bytes, waits as an event that wants wanted bytes and tells this. *)
+fn is_news(kind: int, text_bytes: int, wanted: int, text: Option_vt(Buf), word: string): bool =
+    case+ told_with(kind, 0, 0, text_bytes) of
+    | ~ToldEvent(e) => let
+            val told = news_word(news_of(e, text))
+            val same = cstr_same(buf_cstr(told), word)
+            val () = buf_free(told)
+        in
+            is_kind_ev(e.kind, KindSystem()) andalso event_text_bytes(e) = wanted andalso same
+        end
+    | ~ToldSurface(_, _) => let
+            val () = system_news_free(news_of(event_bare(KindClose()), text))
+        in
+            false
+        end
+    | ~ToldSurfaceGone() => let
+            val () = system_news_free(news_of(event_bare(KindClose()), text))
+        in
+            false
+        end
+    | ~ToldNonsense() => let
+            val () = system_news_free(news_of(event_bare(KindClose()), text))
+        in
+            false
+        end
+
+(* No event of the hand has a text to take. *)
+fn has_no_text(kind: int): bool =
+    case+ told_with(kind, 7, 9, 5) of
+    | ~ToldEvent(e) => event_text_bytes(e) = 0
+    | ~ToldSurface(_, _) => false
+    | ~ToldSurfaceGone() => false
+    | ~ToldNonsense() => false
+
+(* No text is so long: the message is none. *)
+fn is_no_text_length(text_bytes: int): bool =
+    case+ told_with(11, 0, 0, text_bytes) of
+    | ~ToldNonsense() => true
+    | ~ToldEvent(_) => false
+    | ~ToldSurface(_, _) => false
+    | ~ToldSurfaceGone() => false
+
+fn news_wrong(): Nat =
+    check("behind the others", is_news(9, 0, 0, no_text(), "rest"))
+        + check("in front again", is_news(10, 0, 0, no_text(), "front"))
+        + check("a folder", is_news(11, 5, 5, text_of("/a/b"), "folder /a/b"))
+        + check("a folder without its text", is_news(11, 0, 0, no_text(), "none"))
+        + check("a text below nothing", is_no_text_length(~5))
+        + check("a text that was not asked for", is_news(9, 0, 0, text_of("x"), "rest"))
+        + check("a finger has no text", has_no_text(3))
+        + check("the end has no text", has_no_text(8))
+
 implement main() = let
-    val wrong = surfaces_wrong() + events_wrong() + nonsense_wrong()
+    val wrong = surfaces_wrong() + events_wrong() + nonsense_wrong() + news_wrong()
     val live = mem_live()
     val () = println!("event=android_message_contracts wrong=", wrong, " live=", live)
 in

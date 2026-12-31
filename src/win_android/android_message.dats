@@ -9,6 +9,7 @@ staload "foundation/pixel.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/event_ring.sats"
+staload "win/system_news.sats"
 staload "win_android/android_message.sats"
 
 (* An event of the pointer at a place; ingress rejects a place out of range. *)
@@ -38,6 +39,26 @@ fn surface_of{w,h:int}(w: int(w), h: int(h)):<1> Told =
     else
         ToldSurface(w, h)
 
+(* The length of a text is one a text can have: none is empty where one is due. *)
+fn system_told{w:pos | w <= 16}{n:int}(what: int(w), n: int(n)):<1> Told =
+    if n < 0 then
+        ToldNonsense()
+    else if n > PX_MAX_VALUE then
+        ToldNonsense()
+    else let
+        val event = @{
+            kind = KindSystem(),
+            x = what,
+            y = n,
+            button = ReadNoButton(),
+            mods = @{ctrl = false, shift = false, alt = false},
+            key = 0,
+            letter = 0
+        }: WindowEvent
+    in
+        ToldEvent(event)
+    end
+
 implement told_of(message) = let
     val what = bufn_get32(message, 0)
     val x = bufn_get32(message, 1)
@@ -59,6 +80,46 @@ in
         pointed(KindWheel(), ReadWheelDown(), x, y)
     else if what = TOLD_CLOSE then
         ToldEvent(event_bare(KindClose()))
+    else if what = TOLD_REST then
+        system_told(what, 0)
+    else if what = TOLD_FRONT then
+        system_told(what, 0)
+    else if what = TOLD_FOLDER then
+        system_told(what, bufn_get32(message, 3))
     else
         ToldNonsense()
 end
+
+(* ---- News of the system ---- *)
+
+implement event_text_bytes(event) =
+    if is_kind_ev(event.kind, KindSystem()) then let
+        val n = event.y
+    in
+        if n > 0 then n else 0
+    end else
+        0
+
+fn text_let_go(text: Option_vt(Buf)):<1> void =
+    case+ text of
+    | ~None_vt() => ()
+    | ~Some_vt(b) => buf_free(b)
+
+fn bare_news(what: PxRead):<1> SystemNews =
+    if what = TOLD_REST then
+        NewsRest()
+    else if what = TOLD_FRONT then
+        NewsFront()
+    else
+        NewsNone()
+
+implement news_of(event, text) =
+    if event.x = TOLD_FOLDER then (
+        case+ text of
+        | ~Some_vt(path) => NewsFolder(path)
+        | ~None_vt() => NewsNone()
+    ) else let
+        val () = text_let_go(text)
+    in
+        bare_news(event.x)
+    end

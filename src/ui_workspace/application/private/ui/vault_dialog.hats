@@ -56,6 +56,8 @@ typedef VaultGeo = @{
     label_y = VaultPx,
     input_y = VaultPx,
     input_w = Px,
+    (* of the button beside the input *)
+    button_w = PxNat,
     hint_y = VaultPx
 }
 
@@ -228,6 +230,15 @@ fun vault_max_h(h: PxPos): [v:int | ~47 <= v; v <= PX_MAX] int(v) =
         arith_ndiv(arith_mul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
     )
 
+(* The two buttons of a system with a window for folders share the line; the one beside a path is narrow. *)
+fun vault_button_w{l:int | ~PX_MAX <= l; l <= PX_MAX}(
+    list_w: int(l)
+): [b:nat | b <= PX_MAX; b <= 110 || 2 * b <= l] int(b) =
+    if ingress_has_folder_dialog() then
+        arith_ndiv(max(0, arith_sub(list_w, VAULT_DIALOG_FIELD_GAP)), 2)
+    else
+        VAULT_DIALOG_BUTTON_WIDTH
+
 fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo = let
     val lh = font_line_h(f)
     val pad = VAULT_DIALOG_PADDING
@@ -268,6 +279,7 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo 
     val input_y = arith_add(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))
     val hint_y = arith_add(arith_add(input_y, input_h), VAULT_DIALOG_HINT_GAP)
     val dh = arith_add(arith_add(hint_y, lh), pad)
+    val button_w = vault_button_w(list_w)
 in
     @{
         lh = lh,
@@ -283,7 +295,8 @@ in
         divider_y = arith_sub(label_y, arith_ndiv(gap, 2)),
         label_y = label_y,
         input_y = input_y,
-        input_w = arith_sub(list_w, arith_add(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)),
+        input_w = arith_sub(list_w, arith_add(button_w, VAULT_DIALOG_FIELD_GAP)),
+        button_w = button_w,
         hint_y = hint_y
     }
 end
@@ -295,7 +308,7 @@ fun vault_row_x(g: VaultGeo): VaultPx = arith_add(g.mx, arith_sub(g.list_x, VAUL
 fun vault_row_w(g: VaultGeo): PxSum = arith_add(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
 
 fun vault_button_x(g: VaultGeo): VaultPx =
-    arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
+    arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, g.button_w))
 
 fun vault_close_x(g: VaultGeo): VaultPx =
     arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
@@ -585,6 +598,22 @@ fun draw_vault_close(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
     end else
         ()
 
+(* Where the system has a window to choose a folder with, two buttons stand in the place of the path and its button: that
+   window, and the folder the system gives this program alone. *)
+fun draw_vault_new_folder(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
+    val fx = arith_add(g.mx, g.list_x)
+    val bx = vault_button_x(g)
+    val py = arith_add(g.my, g.input_y)
+    val ih = vault_input_h(g)
+    val on_choose = in_rect(s.hoverx, s.hovery, fx, py, g.input_w, ih)
+    val on_own = in_rect(s.hoverx, s.hovery, bx, py, g.button_w, ih)
+    val () = rend_rect(r, fx, arith_add(g.my, g.divider_y), g.list_w, 1, col_line())
+    val () = vault_section_label(f, r, fx, arith_add(g.my, g.label_y), "YENİ KASA")
+    val () = ui_button(f, r, fx, py, g.input_w, ih, "Klasör seç", toggle_of(on_choose), On)
+in
+    ui_button(f, r, bx, py, g.button_w, ih, "Özel alan", toggle_of(on_own), Off)
+end
+
 fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
     val fx = arith_add(g.mx, g.list_x)
     val py = arith_add(g.my, g.input_y)
@@ -607,10 +636,25 @@ fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void 
         "/home/kullanici/Notlar"
     )
     val bx = vault_button_x(g)
-    val hov = in_rect(s.hoverx, s.hovery, bx, py, VAULT_DIALOG_BUTTON_WIDTH, ih)
+    val hov = in_rect(s.hoverx, s.hovery, bx, py, g.button_w, ih)
 in
-    ui_button(f, r, bx, py, VAULT_DIALOG_BUTTON_WIDTH, ih, "Aç", toggle_of(hov), On)
+    ui_button(f, r, bx, py, g.button_w, ih, "Aç", toggle_of(hov), On)
 end
+
+fun draw_vault_folder_hint(f: !Font, r: !Rend, g: VaultGeo): void =
+    ui_draw_fitted_text(
+        f,
+        r,
+        arith_add(g.mx, g.list_x),
+        arith_add(g.my, g.hint_y),
+        g.list_w,
+        g.lh,
+        0,
+        0,
+        Off,
+        "Özel alan başkasına kapalı.",
+        col_muted()
+    )
 
 fun draw_vault_hint(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
     draw_s(
@@ -658,14 +702,26 @@ fun draw_vault_card(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
         0,
         0,
         Off,
-        "Bir klasörü kasa olarak seç ya da yenisini oluştur.",
+        (
+            if ingress_has_folder_dialog() then
+                "Notların nerede dursun?"
+            else
+                "Bir klasörü kasa olarak seç ya da yenisini oluştur."
+        ),
         col_muted()
     )
     val () = draw_vault_list(f, r, s, g)
     val () = draw_vault_close(f, r, s, g)
-    val () = draw_vault_new_field(f, r, s, g)
 in
-    draw_vault_hint(f, r, s, g)
+    if ingress_has_folder_dialog() then let
+        val () = draw_vault_new_folder(f, r, s, g)
+    in
+        draw_vault_folder_hint(f, r, g)
+    end else let
+        val () = draw_vault_new_field(f, r, s, g)
+    in
+        draw_vault_hint(f, r, s, g)
+    end
 end
 
 fun draw_vault_select(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =

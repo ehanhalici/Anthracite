@@ -13,8 +13,10 @@
 | [machine.sats](../src/os/machine.sats) | işlemci çekirdekleri: boş olanlar, önbellek payı, yük (yalnız işçi havuzu için) |
 | [diag.sats](../src/os/diag.sats) | günlük satırı |
 
-Gerçekleme iki dizindedir: [os_posix](../src/os_posix) yalnız POSIX'te bulunan çağrıları,
-[os_linux](../src/os_linux) yalnız Linux'ta bulunanları (inotify, `renameat2`, `statx`, `/proc`) kullanır.
+Gerçekleme dört dizindedir: [os_posix](../src/os_posix) yalnız POSIX'te bulunan çağrıları,
+[os_linux](../src/os_linux) yalnız Linux'ta bulunanları (inotify, `renameat2`, `statx`, `/proc`) kullanır. Masaüstü ile Android'in ayrıldığı yerler
+[os_desktop](../src/os_desktop) ve [os_android](../src/os_android)'dedir: bağlantı ve klasör açma, kopyaların klasörü, numarayla
+yapılan çağrıların serbest olup olmadığı. Windows'unki [os_win](../src/os_win)'dedir.
 Ham bağlar `*_c.sats` dosyalarındadır ve onları yalnız kendi dizinleri içe alır. Bir sistem çağrısının
 `int` cevabı bir kez, [answers.sats](../src/os/answers.sats) kapılarından geçerek tipe çevrilir.
 Pencereler olayları [wait.sats](../src/os_posix/wait.sats) ile bekler: pencere bağlantısı, dosya izleyicisi ve kapatma isteği aynı
@@ -24,7 +26,13 @@ beklemeyi bitirir. `base/` altındaki birimler programın geri kalanına dayanma
 ilk parametresi dosya tanıtıcısı değildir. `swap_paths(a, b)` iki dosyanın yerini değiştirir: sonrasında
 `b`, `a`'nın o andaki içeriğini tutar, yani başka bir programın yazdığı kaybolmaz.
 
-Kaydedilmemiş kopyanın yolu `vfs_path_of` / `vfs_name_of` ile üretilir. Belge tarafındaki
+Android'de bu adım yoktur. 11'den önceki sürümler `renameat2` ve `statx` çağıran süreci öldürür, bu yüzden orada hiç çağrılmazlar
+(`has_numbered_calls`, [files_place.sats](../src/os_linux/files_place.sats)); sonrakilerde ortak depolama yer değiştirmeyi ve sabit
+bağı tanımaz. Not o zaman yanına taşınır, yeni metin boş kalan ada yalnız orada bir şey yoksa yazılır
+([ingress_need.dats](../src/ingress/ingress_need.dats), "Without a change of places").
+
+Kaydedilmemiş kopyanın yolu `vfs_path_of` / `vfs_name_of` ile üretilir: masaüstünde bellekteki `/dev/shm/anthracite`, Android'de
+programın kendi klasöründeki `unsaved`. Belge tarafındaki
 `doc_save_vfs` ve `doc_save_physical` yollarıyla birlikte değerlendirilir.
 Geçici dosya, yazma/senkronizasyon ve yeniden adlandırma işlemlerinin hata
 durumları kaynakta denetlenmelidir; yalnız `rename` kullanılması her donanım ve

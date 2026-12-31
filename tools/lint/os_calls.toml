@@ -80,11 +80,11 @@ pthread_setspecific = "XSH, Threads"
 read = "XSH"
 readdir = "XSH"
 readlink = "XSH"
-recv = { standard = "XSH", only = ["src/win_android"] }
+recv = { standard = "XSH", only = ["src/win_android", "src/os_android"] }
 recvmsg = { standard = "XSH", only = ["src/win_wl"] }
 rmdir = "XSH"
 sched_yield = "XSH, Process Scheduling"
-send = { standard = "XSH", only = ["src/win_android"] }
+send = { standard = "XSH", only = ["src/win_android", "src/os_android"] }
 sendmsg = { standard = "XSH", only = ["src/win_wl"] }
 setenv = "XSH"
 shm_open = { standard = "XSH, Shared Memory Objects", only = ["src/win_wl"] }

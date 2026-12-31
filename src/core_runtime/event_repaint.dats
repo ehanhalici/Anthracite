@@ -19,6 +19,7 @@ implement event_repaint(k) =
     | KindMotion() => RepaintNeeded()
     | KindWheel() => RepaintNeeded()
     | KindSelNotify() => RepaintNeeded()
+    | KindSystem() => RepaintNeeded()
 
 implement repaint_merge(a, b) =
     case+ a of

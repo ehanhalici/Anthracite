@@ -14,6 +14,7 @@ staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
 staload "os_win/wait.sats"
 staload "win/event_ring.sats"
 staload "win_win32/w32_message.sats"
@@ -273,3 +274,6 @@ implement plat_wait(p, ms) =
         else
             wait_answer(p, waited(p, ms))
     end
+
+(* a desktop has no news of this kind *)
+implement plat_news(p) = NewsNone()

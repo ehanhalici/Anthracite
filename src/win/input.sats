@@ -19,6 +19,8 @@ datatype EvKind =
     | KindSelReq
     | KindSelNotify
     | KindSelClear
+    (* news of the system itself (win/system_news.sats) *)
+    | KindSystem
 
 fun is_kind_ev(a: EvKind, b: EvKind):<> bool
 

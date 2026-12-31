@@ -395,6 +395,7 @@ fun seen_of(ev: !Event): Seen =
     | EvPaste(b) => @(10, bufn_len(b), 0, 0, 0, 0)
     | EvSelLost() => @(11, 0, 0, 0, 0, 0)
     | EvSignalExit() => @(12, 0, 0, 0, 0, 0)
+    | EvSystem(_) => @(14, 0, 0, 0, 0, 0)
     | EvRejected(e) => @(
             13,
             (

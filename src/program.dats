@@ -237,11 +237,6 @@ end
 
 implement program_run() = exit_status(program_started(ingress_args))
 
-(* The name is fixed for the build: nobody but the Java side of the program sets it. *)
-fun vault_told(pf: !Ingress | ): RunMode =
-    case+ ingress_env(pf | "ANTHRACITE_ANDROID_VAULT") of
-    | ~EnvSet(vault) => RunNormal(Some_vt(vault))
-    | ~EnvEmpty() => RunNormal(None_vt())
-    | ~EnvUnset() => RunNormal(None_vt())
+fun without_arguments(pf: !Ingress | (*none*) ): RunMode = RunNormal(None_vt())
 
-implement program_run_told() = exit_status(program_started(vault_told))
+implement program_run_bare() = exit_status(program_started(without_arguments))

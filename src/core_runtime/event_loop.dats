@@ -79,6 +79,7 @@ fn plat_route{d:bool}(p: !Plat, ev: !EventOf(d)):<1> EventRoute(d) =
     | EvSelRequest(_) => RouteDelivered()
     | EvPaste(_) => RouteDelivered()
     | EvSelLost() => RouteDelivered()
+    | EvSystem(_) => RouteDelivered()
     | EvRejected(_) => RouteDropped()
 
 (* A dropped event changes nothing on the screen (event_repaint of KindNone, its kind). *)

@@ -372,6 +372,7 @@ implement app_motion_changes(a, ev) =
     | EvSelRequest(_) => false
     | EvPaste(_) => false
     | EvSelLost() => false
+    | EvSystem(_) => false
     | EvSignalExit() => false
 
 fun on_up_move_to_right(pf: !Ingress | s: &App_record >> _, ti: TabIx): void = let

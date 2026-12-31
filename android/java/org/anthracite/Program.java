@@ -1,6 +1,7 @@
 package org.anthracite;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -19,6 +20,7 @@ final class Program {
     private static final long STACK_BYTES = 8L << 20;
 
     private static Link link;
+    private static Link.Asked shown;
 
     private Program() {}
 
@@ -29,6 +31,7 @@ final class Program {
                 logged();
                 placed(context);
                 link = new Link();
+                link.listen((what, text) -> shown.asked(what, text));
             } catch (ErrnoException | IOException failure) {
                 throw new IllegalStateException(failure);
             }
@@ -37,13 +40,26 @@ final class Program {
         return link;
     }
 
+    /** What the program asks is done by the screen shown last. */
+    static void shown(Link.Asked asked) {
+        shown = asked;
+    }
+
     /** Where the program finds its settings and its notes: the folder of the app, which no other one reads. */
     private static void placed(Context context) throws ErrnoException, IOException {
         File home = context.getFilesDir();
         Os.setenv("HOME", home.getPath(), true);
         Os.setenv("TMPDIR", context.getCacheDir().getPath(), true);
         Os.setenv("ANTHRACITE_CONFIG_DIR", folder(home, "settings"), true);
-        Os.setenv("ANTHRACITE_ANDROID_VAULT", folder(home, "notes"), true);
+        Os.setenv("ANTHRACITE_ANDROID_NOTES", folder(home, "notes"), true);
+        Os.setenv("ANTHRACITE_ANDROID_COPIES", folder(home, "unsaved"), true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // An older Android ends the program at the first of these calls (src/os_linux/files_place.sats).
+            Os.setenv("ANTHRACITE_ANDROID_NUMBERED_CALLS", "1", true);
+        }
+        if (!Folders.allowed(context)) {
+            Os.setenv("ANTHRACITE_ANDROID_REFUSED", Folders.SHARED, true);
+        }
     }
 
     private static String folder(File parent, String name) throws IOException {

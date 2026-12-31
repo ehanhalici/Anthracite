@@ -2,7 +2,12 @@
 <!-- The Java side of the program (android/java) and its one screen. The numbers of the versions are given by android/build_apk.sh. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.anthracite">
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <!-- The notes may lie in the storage all apps share, where other programs carry them to other devices. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <application
+        android:requestLegacyExternalStorage="true"
         android:label="Anthracite"
         android:allowBackup="false"
         android:extractNativeLibs="false"

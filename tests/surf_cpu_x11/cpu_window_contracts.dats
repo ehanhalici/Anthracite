@@ -110,6 +110,7 @@ fun events_taken{k:nat} .<k>. (p: !Plat, left: int(k), taken: Nat, exposed: Nat)
         | KindSelReq() => events_taken(p, left - 1, taken + 1, exposed)
         | KindSelNotify() => events_taken(p, left - 1, taken + 1, exposed)
         | KindSelClear() => events_taken(p, left - 1, taken + 1, exposed)
+        | KindSystem() => events_taken(p, left - 1, taken + 1, exposed)
     end
 
 fn events_told(p: !Plat, ms: Int): void = let

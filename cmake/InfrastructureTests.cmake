@@ -701,11 +701,13 @@ if("os_linux" IN_LIST ANTHRACITE_BACKEND_DIRS)
   add_test(NAME process_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_process.py"
     "$<TARGET_FILE_DIR:process_contracts>/$<TARGET_FILE_BASE_NAME:process_contracts>")
   set_tests_properties(process_contracts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-  anthracite_contract_test(desktop_contracts tests/os/desktop_contracts.dats
-    "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/desktop_posix_dats.c")
-  add_test(NAME desktop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_desktop.py"
-    "$<TARGET_FILE_DIR:desktop_contracts>/$<TARGET_FILE_BASE_NAME:desktop_contracts>")
-  set_tests_properties(desktop_contracts PROPERTIES TIMEOUT 120)
+  if("os_desktop" IN_LIST ANTHRACITE_BACKEND_DIRS)
+    anthracite_contract_test(desktop_contracts tests/os/desktop_contracts.dats
+      "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/desktop_programs_dats.c")
+    add_test(NAME desktop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_desktop.py"
+      "$<TARGET_FILE_DIR:desktop_contracts>/$<TARGET_FILE_BASE_NAME:desktop_contracts>")
+    set_tests_properties(desktop_contracts PROPERTIES TIMEOUT 120)
+  endif()
   anthracite_contract_test(stop_contracts tests/os/stop_contracts.dats
     "${CMAKE_CURRENT_BINARY_DIR}/wait_posix_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/answers_dats.c")
   add_test(NAME stop_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/os/verify_stop.py"

@@ -51,21 +51,43 @@ fun vault_close_dialog(s: &App_record >> _): void =
     else
         ()
 
+(* The folder the system gives this program alone is the vault from now on. *)
+fun vault_open_own(pf: !Ingress | s: &App_record >> _): void =
+    case+ ingress_own_notes(pf | ) of
+    | ~Some_vt(folder) => switch_to_vault(pf | s, folder)
+    | ~None_vt() => ()
+
+(* A press on the button of a path's field: that of the folder of the program where the system has a window for the
+   others. *)
+fun vault_click_open(pf: !Ingress | s: &App_record >> _): void =
+    if ingress_has_folder_dialog() then
+        vault_open_own(pf | s)
+    else if buf_len(s.promptb) > 0 then
+        vault_open_from_prompt(pf | s)
+    else
+        ()
+
 fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: Px, y: Px): void = let
     val cs = VAULT_DIALOG_CLOSE_SIZE
-    val on_open = in_rect(
-        x,
-        y,
-        vault_button_x(g),
-        arith_add(g.my, g.input_y),
-        VAULT_DIALOG_BUTTON_WIDTH,
-        vault_input_h(g)
-    )
+    val on_open =
+        in_rect(x, y, vault_button_x(g), arith_add(g.my, g.input_y), g.button_w, vault_input_h(g))
+    val on_choose =
+        ingress_has_folder_dialog()
+            andalso in_rect(
+                x,
+                y,
+                arith_add(g.mx, g.list_x),
+                arith_add(g.my, g.input_y),
+                g.input_w,
+                vault_input_h(g)
+            )
     val on_close = in_rect(x, y, vault_close_x(g), vault_close_y(g), cs, cs)
     val outside = not(in_rect(x, y, g.mx, g.my, g.dw, g.dh))
 in
-    if on_open andalso buf_len(s.promptb) > 0 then
-        vault_open_from_prompt(pf | s)
+    if on_open then
+        vault_click_open(pf | s)
+    else if on_choose then
+        ingress_folder_ask(pf | "")
     else if on_close orelse outside then
         vault_close_dialog(s)
     else

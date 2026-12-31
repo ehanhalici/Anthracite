@@ -5,6 +5,7 @@ staload "foundation/pixel.sats"
 staload "os/wake.sats"
 staload "win/input.sats"
 staload "win/event_ring.sats"
+staload "win/system_news.sats"
 staload "win_android/android_link.sats"
 staload "win_android/android_surface.sats"
 
@@ -40,6 +41,8 @@ datavtype WinState =
         (* what the event taken last is of, and the contents that are to be pasted *)
         told = SelectionName,
         pasted = Option_vt(Buf),
+        (* what the event taken last tells, when it is of the kind KindSystem *)
+        news = SystemNews,
         text = BufN(KEY_TEXT_BYTES),
         text_n = TypedCount
     }

@@ -101,6 +101,8 @@ RAW_FACES = (
 BACKENDS = {
     "src/os_posix": ("src/os",),
     "src/os_linux": ("src/os",),
+    "src/os_desktop": ("src/os", "src/os_linux"),
+    "src/os_android": ("src/os", "src/os_linux"),
     "src/win_x11": ("src/win",),
     "src/win_wl": ("src/win",),
     "src/gfx_gpu": ("src/gfx",),
@@ -121,16 +123,18 @@ BACKENDS = {
 # Those that speak to Windows: their headers are there in its build alone, and those of the others are not.
 WINDOWS_BACKENDS = ("src/os_win", "src/win_win32", "src/gfx_dx", "src/surf_dx_win32", "src/surf_cpu_win32")
 # Those that speak to Android: likewise.
-ANDROID_BACKENDS = ("src/win_android", "src/surf_gl_android")
+ANDROID_BACKENDS = ("src/os_android", "src/win_android", "src/surf_gl_android")
 # Files of a backend directory that others may import, and which files or modules may: the state
 # type a shared face is made of, and what two layers of one backend tell each other.
 BACKEND_DOORS = {
     "src/os_posix/wake_state.sats": ("src/os/wake.sats",),
     "src/os_posix/lock_state.sats": ("src/os/instance_lock.sats",),
     "src/os_posix/descriptor.sats": ("src/os_linux", "src/win_x11", "src/win_wl", "src/surf_gl_wl", "src/surf_cpu_wl",
-                                      "src/win_android"),
+                                      "src/win_android", "src/os_android"),
     "src/os_posix/wait.sats": ("src/win_x11", "src/win_wl", "src/win_android"),
     "src/os_linux/watch_state.sats": ("src/os/change_watch.sats",),
+    "src/os_linux/files_place.sats": ("src/os_desktop", "src/os_android"),
+    "src/os_android/java_side.sats": ("src/win_android",),
     "src/win_x11/win_state.sats": ("src/win/win.sats", "src/win/win_events.sats"),
     "src/win_x11/x11_surface.sats": ("src/surf_gl_x11", "src/surf_cpu_x11"),
     "src/win_x11/x11_picture.sats": ("src/surf_cpu_x11",),
@@ -168,7 +172,7 @@ BACKEND_DOORS = {
 }
 # Owners of the raw faces: the operating system, the window, their backends, and the ingress
 # layer itself.
-RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/win", "src/win_x11", "src/win_wl", "src/surf_gl_x11",
+RAW_FACE_OWNERS = ("src/os", "src/os_posix", "src/os_linux", "src/os_desktop", "src/os_android", "src/win", "src/win_x11", "src/win_wl", "src/surf_gl_x11",
                    "src/surf_cpu_x11", "src/surf_gl_wl", "src/surf_cpu_wl", "src/os_win", "src/win_win32",
                    "src/surf_dx_win32", "src/surf_cpu_win32", "src/win_android", "src/surf_gl_android", "src/ingress")
 # The imperative shell: the only modules that hold the Ingress capability.
@@ -199,7 +203,7 @@ SHELL_FACES = (
 # no output.
 PLAIN_OS_FACES = ("src/os/cstr.sats", "src/os/wake.sats", "src/os/changes.sats", "src/os/answers.sats",
                   "src/os/path_words.sats", "src/os/beside_names.sats")
-SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/os_posix", "src/os_linux", "src/os_win", "src/ingress")
+SHELL_FACE_MODULES = ("src", "src/core_runtime", "src/os", "src/os_posix", "src/os_linux", "src/os_desktop", "src/os_android", "src/os_win", "src/ingress")
 # The files of src/ui_workspace/application that carry out the effects the pure modules ask for.
 EFFECT_FILES = (
     "src/ui_workspace/application/render_effects.dats",

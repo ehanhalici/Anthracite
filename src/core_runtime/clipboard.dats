@@ -13,6 +13,7 @@ staload "foundation/instant.sats"
 #include "foundation/doc_pixel_ops.hats"
 staload "win/win.sats"
 staload "win/input.sats"
+staload "win/system_news.sats"
 staload "core_runtime/platform_wait.sats"
 staload "core_runtime/clipboard.sats"
 
@@ -119,6 +120,11 @@ fn take_sel(pf: !Ingress | p: !Plat, ev: Event, data: &Buf >> _):<1> ClipOutcome
     | ~EvButton(_, _) => ClipTimedOut()
     | ~EvMotion(_) => ClipTimedOut()
     | ~EvWheel(_) => ClipTimedOut()
+    | ~EvSystem(news) => let
+            val () = system_news_free(news)
+        in
+            ClipTimedOut()
+        end
     | ~EvSignalExit() => ClipTimedOut()
     | ~EvRejected(_) => ClipTimedOut()
 

@@ -156,6 +156,7 @@ fn kind_name(kind: EvKind): string =
     | KindSelReq() => "sel_request"
     | KindSelNotify() => "sel_told"
     | KindSelClear() => "sel_lost"
+    | KindSystem() => "system"
 
 fn button_name(button: ButtonRead): string =
     case+ button of
@@ -242,6 +243,7 @@ fn event_told(p: !Plat, offered: !Buf): bool = let
         | KindMotion() => ()
         | KindWheel() => ()
         | KindSelClear() => ()
+        | KindSystem() => ()
     ): void
     val () = println!()
 in

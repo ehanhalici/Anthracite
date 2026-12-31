@@ -13,6 +13,7 @@ staload "os/wake.sats"
 staload "win/input.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
 staload "win_wl/win_state.sats"
 staload "win_wl/wl_client.sats"
 staload "win_wl/wl_link.sats"
@@ -60,3 +61,6 @@ implement plat_key_text(p) = let
 in
     @(text, n)
 end
+
+(* a desktop has no news of this kind *)
+implement plat_news(p) = NewsNone()

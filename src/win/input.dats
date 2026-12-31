@@ -4,7 +4,7 @@
 
 staload "win/input.sats"
 
-fn kind_code(k: EvKind):<> natLte(11) =
+fn kind_code(k: EvKind):<> natLte(12) =
     case+ k of
     | KindNone() => 0
     | KindClose() => 1
@@ -18,6 +18,7 @@ fn kind_code(k: EvKind):<> natLte(11) =
     | KindSelReq() => 9
     | KindSelNotify() => 10
     | KindSelClear() => 11
+    | KindSystem() => 12
 
 implement is_kind_ev(a, b) = kind_code(a) = kind_code(b)
 

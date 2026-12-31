@@ -1,0 +1,15 @@
+(* What a system with apps tells one beside the events of its window. Data: the window backend makes it (win/win_events.sats
+   plat_news), src/ingress hands it on, the application does what it asks. *)
+staload "mem.sats"
+
+datavtype SystemNews =
+    (* nothing: the desktops have no such news *)
+    | NewsNone of ()
+    (* the program goes behind the others, where the system may end it without another word *)
+    | NewsRest of ()
+    (* it is before the user again *)
+    | NewsFront of ()
+    (* the folder at the path is open to the program now, as was asked (os/desktop.sats folder_ask) *)
+    | NewsFolder of (Buf)
+
+fun system_news_free(news: SystemNews):<1> void

@@ -2,9 +2,7 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <sys/socket.h>
-#include <unistd.h>
 %}
 
 (* The calls the two sockets to Java are made of, the window that comes over one of them, and the two functions Java
@@ -12,19 +10,6 @@
    once. *)
 staload "os_posix/descriptor.sats"
 staload "win_android/native_window.sats"
-
-(* ---- Descriptors ---- *)
-
-macdef F_DUPFD_CLOEXEC = $extval(int, "F_DUPFD_CLOEXEC")
-
-(* A descriptor of this program for what the one at fd names: Java keeps its own. *)
-fun os_descriptor_copy(
-    pf: !unit_v >> option_v(FdHeld(d), d >= 0) | fd: int,
-    command: int,
-    least: int
-):<!wrt> #[d:int] int(d) = "mac#fcntl"
-(* The descriptor is gone whatever the answer. *)
-fun os_close{d:nat}(pf: FdHeld(d) | fd: int(d)):<!wrt> int = "mac#close"
 
 (* ---- Messages ---- *)
 

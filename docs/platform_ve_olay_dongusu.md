@@ -48,14 +48,24 @@ her ortamda tam yüzde sıfır CPU sayısal garantisi verilmez.
 ## Android
 
 Program orada `main` ile başlamaz: `libanthracite.so` olur, [android/java](../android/java) altındaki kabuk onu yükler ve 8 MiB
-yığınlı kendi iş parçacığında `Native.run` ile çalıştırır. Kasanın yolu komut satırından değil ortamdan gelir
-(`ANTHRACITE_ANDROID_VAULT`, [program.sats](../src/program.sats)). Süreçte tek program vardır, bitince süreç de biter.
+yığınlı kendi iş parçacığında `Native.run` ile çalıştırır. Klasörlerin yeri ortamdan gelir (`Program.java`); kasayı, masaüstündeki
+gibi, ayarlar söyler. Süreçte tek program vardır, bitince süreç de biter.
 
-İki yan aynı süreçte iki soketle konuşur ([android_link.sats](../src/win_android/android_link.sats)):
+İki yan aynı süreçte üç soketle konuşur ([android_link.sats](../src/win_android/android_link.sats),
+[java_side.sats](../src/os_android/java_side.sats)):
 
 - **İletiler** dört sayıdır; [android_message.sats](../src/win_android/android_message.sats) her dört sayıyı tipli bir değere
   çevirir, anlamsızı `ToldNonsense` olur. Saf olduğu için `android_message_contracts` her sistemde koşar.
 - **Pencere** (`ANativeWindow`) ikinci soketten, onu yazan tek yerden (`Native.give`) tipli bir hak olarak gelir (`WindowHeld`).
+- **Metinler** üçüncü soketten akar. Java'nın metni olan iletisi uzunluğunu söyler, program onu olayı kuyruktan alırken okur.
+  Atılan olayın metni de okunup atılır, yoksa sonraki ileti onu alırdı. Program da buradan Java'dan iş ister (`JavaAsk`: bağlantı
+  aç, klasör sor).
+
+Sistemin haberleri (`SystemNews`, [system_news.sats](../src/win/system_news.sats)) pencere olaylarıyla aynı sırada gelir:
+
+- `NewsRest`: program arka plana geçiyor. Android süreci ondan sonra haber vermeden öldürebilir; notlar ve oturum o anda yazılır.
+- `NewsFolder`: sorulan klasör artık açık, kasa odur.
+- `NewsFront`: program yeniden önde. Bir şey taranmaz: arka plandaki değişiklikleri de izleyici (inotify) bildirir.
 
 Android program ekrandan çıkınca pencereyi geri alır. Java o sırada `surfaceDestroyed` içinde bekler; program pencereyi bırakıp
 `link_let_go` ile yanıt verir. Bağlam ve dokular 1×1'lik yüzeyde yaşar, pencere dönünce ilk kare hemen çizilir. Bağlam da
@@ -63,6 +73,11 @@ yitmişse yenisi kurulur, çizici `PresentedAnew` ile dokularını yeniden yükl
 
 Elle denendi (2026-12-31): ASUS_X018D (Android 8.1, Mali-T860) ve emülatör (Android 17, 16 KB sayfa) üzerinde not açma, kaydırma,
 çıkıp dönme, ekranı kapatıp açma ve yan çevirme. Telefonda 58 MB bellek; önde boştayken işlemci kullanımı sıfır.
+
+Dosyalar için aynı gün denendi. Telefonda (sdcardfs) ortak depolamadaki kasada başka kullanıcının yazdığı not hem öndeyken hem
+arka plandayken geldi. Düzenlemenin ardından öldürülen süreç açılınca metni geri getirdi ve kaydetti. İzin geri alınınca kasa
+açılmadı, nedeni bildirim satırında yazdı. Emülatörde (Android 17, ortak depolama FUSE) klasör seçimi izinle birlikte kasayı açtı;
+işaretlenen görev, programdan çıkılıp süreç öldürüldükten sonra dosyada ve yeniden açılan programda duruyordu.
 
 Şimdilik geçici olanlar: ölçeği `SurfaceHolder.setFixedSize` verir, dokunma sol tuş, sürükleme tekerlektir, klavye yoktur, pano
 yalnız program içindir.

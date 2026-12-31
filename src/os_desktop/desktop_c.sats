@@ -6,12 +6,12 @@
 #include <unistd.h>
 %}
 
-(* The calls that start a program and read what it prints: desktop_posix.dats alone imports this face. *)
+(* The calls that start a program and read what it prints: desktop_programs.dats alone imports this face. *)
 
 (* The running program whose output is read at l: os_pclose ends it, once. *)
 absview PipeOpen(l:addr)
 
-(* The command goes to a shell: only a text written in desktop_posix.dats may be one. *)
+(* The command goes to a shell: only a text written in desktop_programs.dats may be one. *)
 fun os_popen(
     command: string,
     mode: string

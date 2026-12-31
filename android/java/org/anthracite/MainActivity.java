@@ -1,11 +1,16 @@
 package org.anthracite;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.ViewConfiguration;
+import android.widget.Toast;
 
 /** The one screen: a surface the program draws on, and what the finger does there. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
@@ -15,6 +20,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int NOTCH = 40;
 
     private Link link;
+    private Folders folders;
     private SurfaceView view;
     private boolean given;
 
@@ -22,6 +28,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         link = Program.started(getApplicationContext());
+        folders = new Folders(this, link, state);
+        Program.shown(this::asked);
         view = new SurfaceView(this);
         view.getHolder().addCallback(this);
         // A surface of a fixed size is not told of a new size of the view: it would only be stretched over it.
@@ -38,6 +46,66 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);
+    }
+
+    // ---- The program among the others ----
+
+    /** Android may end the program from here on without another word. */
+    @Override
+    protected void onPause() {
+        link.tell(Link.REST, 0, 0);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        link.tell(Link.FRONT, 0, 0);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        folders.keep(state);
+    }
+
+    // ---- What the program asks ----
+
+    private void asked(int what, String text) {
+        switch (what) {
+            case Link.ASK_LINK:
+                open(text);
+                break;
+            case Link.ASK_FOLDER:
+                folders.ask(text);
+                break;
+            default:
+                Log.w("anthracite", "event=android_ask status=rejected what=" + what);
+        }
+    }
+
+    private void open(String address) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+        } catch (ActivityNotFoundException | SecurityException none) {
+            Toast.makeText(this, "Bu bağlantıyı açacak bir uygulama yok.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent answer) {
+        if (request == Folders.ALLOW) {
+            folders.answered();
+        } else if (request == Folders.CHOOSE && result == RESULT_OK) {
+            folders.chosen(answer);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request == Folders.ALLOW) {
+            folders.answered();
+        }
     }
 
     // ---- The surface ----

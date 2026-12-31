@@ -73,6 +73,7 @@ fn kind_name(kind: EvKind): string =
     | KindSelReq() => "asked"
     | KindSelNotify() => "told"
     | KindSelClear() => "lost"
+    | KindSystem() => "system"
 
 fn button_number(button: ButtonRead): int =
     case+ button of
@@ -153,6 +154,7 @@ fn tell_event(p: !Plat, data: !Buf): void = let
         | KindMotion() => ()
         | KindWheel() => ()
         | KindSelClear() => ()
+        | KindSystem() => ()
     ): void
 in
     print_newline()

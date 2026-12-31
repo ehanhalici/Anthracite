@@ -285,6 +285,7 @@ fun link_peek_event(pf: !Ingress | s: &App_record >> _, f: !Font, ev: !Delivered
     | EvSelRequest(_) => PeekPassed
     | EvPaste(_) => PeekPassed
     | EvSelLost() => PeekPassed
+    | EvSystem(_) => PeekPassed
     | EvSignalExit() => PeekPassed
 
 (* The box's part of an event (app_event), before the event goes anywhere else. *)

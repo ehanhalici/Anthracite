@@ -6,6 +6,7 @@ staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
+staload "win/system_news.sats"
 staload "win/win.sats"
 #if defined(ANTHRACITE_WIN_WL)
 #then
@@ -41,6 +42,9 @@ typedef RawEvent = @{
 fun plat_next(p: !Plat):<1> RawEvent
 (* The bytes the key of a KindKey typed, and how many they are. *)
 fun plat_key_text(p: !Plat):<1> @(BufN(KEY_TEXT_BYTES), TextCount(KEY_TEXT_BYTES))
+
+(* What a KindSystem tells. *)
+fun plat_news(p: !Plat):<1> SystemNews
 
 (* What a KindSelReq asks for: answered once with the whole contents of data, or dropped. *)
 vtypedef RawRequest = $STATE.WinRequest

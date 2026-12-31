@@ -11,6 +11,7 @@ staload "foundation/arith.sats"
 staload "win/input.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
 staload "win/typing.sats"
 staload "win_x11/win_state.sats"
 staload "win_x11/x11.sats"
@@ -216,3 +217,6 @@ in
     else
         event_read(p, event)
 end
+
+(* a desktop has no news of this kind *)
+implement plat_news(p) = NewsNone()

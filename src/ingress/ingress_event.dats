@@ -11,6 +11,7 @@ staload "win/input.sats"
 staload "win/win.sats"
 staload "win/event_words.sats"
 staload "win/win_events.sats"
+staload "win/system_news.sats"
 staload "os/stop_signal.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
@@ -145,6 +146,7 @@ implement ingress_pointer_of(kind, button, x, y, mods) =
     | KindSelReq() => dropped("x11.pointer", IngressMalformed())
     | KindSelNotify() => dropped("x11.pointer", IngressMalformed())
     | KindSelClear() => dropped("x11.pointer", IngressMalformed())
+    | KindSystem() => dropped("x11.pointer", IngressMalformed())
 
 (* The key's own control code (Escape types ESC) is not text: no rejection. The
    window backend wrote the bytes without setting the length, so the capacity view reads them. *)
@@ -238,6 +240,7 @@ fun decode(p: !Plat, ev: RawEvent): Event =
     | KindSelReq() => EvSelRequest(plat_request(p))
     | KindSelNotify() => paste_from(p)
     | KindSelClear() => EvSelLost()
+    | KindSystem() => EvSystem(plat_news(p))
 
 implement ingress_stop_watch(pf | ) = stop_signal_watch()
 
@@ -269,6 +272,7 @@ implement ingress_event_kind(ev) =
     | EvSelRequest(_) => KindSelReq()
     | EvPaste(_) => KindSelNotify()
     | EvSelLost() => KindSelClear()
+    | EvSystem(_) => KindSystem()
     | EvSignalExit() => KindNone()
     | EvRejected(_) => KindNone()
 
@@ -290,6 +294,7 @@ implement ingress_event_free(ev) =
     | ~EvSelRequest(req) => plat_request_drop(req)
     | ~EvPaste(b) => bufn_free(b)
     | ~EvSelLost() => ()
+    | ~EvSystem(news) => system_news_free(news)
     | ~EvSignalExit() => ()
     | ~EvRejected(_) => ()
 

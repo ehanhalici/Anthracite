@@ -116,3 +116,14 @@ implement arabic_font_file(dst, n) =
         true
     else
         font_told("arial.ttf", dst, n)
+
+(* ---- The folder of the notes ---- *)
+
+(* A program reaches every folder of its user, and none is its own. *)
+implement own_notes_folder() = stropt_none()
+
+implement has_folder_dialog() = false
+
+implement folder_ask(folder) = ()
+
+implement folder_is_refused(folder) = false

@@ -169,8 +169,8 @@ typedef FileStamp = @{
 
 fun file_stamp_same(a: FileStamp, b: FileStamp):<1> bool
 
-(* The stamp of a note's source as a reader sees it: its unsaved copy (the virtual file under
-   /dev/shm/anthracite) when that exists and is not empty, otherwise the file itself; exists
+(* The stamp of a note's source as a reader sees it: its unsaved copy (os/files.sats
+   vfs_path_of) when that exists and is not empty, otherwise the file itself; exists
    is false when there is nothing to stamp. *)
 typedef SourceStamp = @{
     exists = bool,

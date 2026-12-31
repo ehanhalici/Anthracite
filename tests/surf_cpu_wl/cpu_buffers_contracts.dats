@@ -92,6 +92,7 @@ fn kind_name(kind: EvKind): string =
     | KindSelReq() => "asked"
     | KindSelNotify() => "told"
     | KindSelClear() => "lost"
+    | KindSystem() => "system"
 
 fn is_resize(kind: EvKind): bool = is_kind_ev(kind, KindResize())
 

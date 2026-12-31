@@ -264,7 +264,12 @@ fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: TabIx): void =
                 var pbuf = buf_make(SELECT_VAULT_ROW_PBUF_INITIAL_BYTES)
                 val () = append_stored(pbuf, s.vpaths, poff, plen, "vault_path")
                 val target = buffer_c_string(pbuf)
-                val () = switch_to_vault(pf | s, target)
+                val () =
+                    (* the system asks the user again, and tells when the folder is open (NewsFolder) *)
+                    if ingress_folder_refused(pf | target) then
+                        ingress_folder_ask(pf | target)
+                    else
+                        switch_to_vault(pf | s, target)
                 val () = buf_free(pbuf)
             in
             end

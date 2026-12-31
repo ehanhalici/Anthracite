@@ -192,7 +192,7 @@ typedef TabSaved = @{
 
 (* ---- The note on disk ------------------------------------------------------------
 
-   An edit is written to the note's unsaved copy only (/dev/shm); the note itself is written
+   An edit is written to the note's unsaved copy only (os_linux/files_place.sats); the note itself is written
    the settings' autosave delay after the last edit, or by Ctrl+S, closing the tab, leaving
    the vault or quitting. While edits are unwritten the document keeps what the note held when
    they began (its base). A write never replaces a change another program made meanwhile:

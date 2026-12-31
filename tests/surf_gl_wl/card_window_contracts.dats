@@ -206,6 +206,7 @@ fun events_taken{k:nat | k <= 1000}{e:nat | e + k <= 1000} .<k>. (
         | KindSelReq() => events_taken(p, left - 1, exposed, closes)
         | KindSelNotify() => events_taken(p, left - 1, exposed, closes)
         | KindSelClear() => events_taken(p, left - 1, exposed, closes)
+        | KindSystem() => events_taken(p, left - 1, exposed, closes)
     end
 
 fn events_told(p: !Plat, ms: I32): void = let
