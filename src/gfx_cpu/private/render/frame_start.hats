@@ -89,6 +89,8 @@ end
 fn ground_piece{w,h:pos | w <= PX_MAX; h <= PX_MAX}(w: int(w), h: int(h)):<> Piece =
     piece_fill(@{x0 = 0, y0 = 0, x1 = w, y1 = h}, pixel_of_color(col_bg()))
 
+implement rend_fit(r, fit) = ()
+
 implement rend_begin(r, w, h) = let
     val () =
         if frame_is_sized(r, w, h) then

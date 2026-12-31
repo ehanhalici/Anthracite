@@ -39,6 +39,8 @@ fun font_run_quad(
     position: GlyphPosition,
     scale: GlyphScale,
     g: gmet,
+    (* how wide a pixel of the glyph's ink is (font_ink_pixel) *)
+    ink: double,
     x: double,
     baseline: double
 ):<1> FontRunQuad

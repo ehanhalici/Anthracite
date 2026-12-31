@@ -254,6 +254,12 @@ anthracite_contract_test(doc_pixel_contracts tests/memory/doc_pixel_contracts.da
 anthracite_ends_on_undefined(doc_pixel_contracts)
 add_test(NAME doc_pixel_contracts COMMAND doc_pixel_contracts)
 set_tests_properties(doc_pixel_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=doc_pixel_contracts errors=0")
+# The program's pixels on a finer screen (foundation/screen_fit.sats).
+anthracite_contract_test(screen_fit_contracts tests/memory/screen_fit_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/screen_fit_dats.c")
+anthracite_ends_on_undefined(screen_fit_contracts)
+add_test(NAME screen_fit_contracts COMMAND screen_fit_contracts)
+set_tests_properties(screen_fit_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=screen_fit_contracts errors=0")
 function(anthracite_arith_type_error name expect)
   add_test(NAME arith_${name}_type_error COMMAND "${CMAKE_COMMAND}"
     "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
@@ -1019,6 +1025,13 @@ target_link_libraries(text_field_contracts PRIVATE host_program anthracite_platf
 target_link_options(text_field_contracts PRIVATE -fuse-ld=lld)
 add_test(NAME text_field_contracts COMMAND text_field_contracts)
 set_tests_properties(text_field_contracts PROPERTIES TIMEOUT 120)
+
+# What a finger on the screen means (src/win/touch.dats).
+anthracite_contract_test(touch_contracts tests/win/touch_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/touch_dats.c")
+anthracite_ends_on_undefined(touch_contracts)
+add_test(NAME touch_contracts COMMAND touch_contracts)
+set_tests_properties(touch_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=touch_contracts errors=0")
 
 # The messages of the Java side of Android (src/win_android/android_message.dats): pure as well.
 set(ANDROID_MESSAGE_C_SOURCES "")

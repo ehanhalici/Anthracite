@@ -18,6 +18,16 @@ in
     tabs_at<>(ts, idx)
 end
 
+implement tabs_select_span(ts, idx, anchor, caret) = let
+    implement tab_at$work<>(doc, path, title, scroll) = let
+        val () = doc_set_caret_move(doc, anchor)
+    in
+        doc_set_caret_extend(doc, caret)
+    end
+in
+    tabs_at<>(ts, idx)
+end
+
 implement tabs_caret(ts, idx) = let
     implement tab_get$work<Nat> (doc, path, title, scroll) = doc_caret(doc)
 

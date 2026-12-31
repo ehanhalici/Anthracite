@@ -20,6 +20,7 @@ staload "os_posix/descriptor.sats"
 staload "os/stop_signal.sats"
 staload "os_posix/wait.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "foundation/instant.sats"
 staload "airlock.sats"
 staload "mem.sats"
@@ -314,6 +315,13 @@ implement x11_surface_exchange(p, next) = let
     prval () = fold@(p)
 in
     was
+end
+
+(* a pixel of the program is one of the screen *)
+implement plat_fit(p) = let
+    val @(w, h) = platform_dimensions(p)
+in
+    screen_as_is(w, h)
 end
 
 implement platform_dimensions(p) =

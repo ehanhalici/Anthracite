@@ -2,10 +2,12 @@
 staload "flag.sats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "os/wake.sats"
 staload "win/input.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
+staload "win/touch.sats"
 staload "win_android/android_link.sats"
 staload "win_android/android_surface.sats"
 
@@ -30,6 +32,8 @@ datavtype WinState =
         ring = EventRing,
         w = PxPos,
         h = PxPos,
+        (* the surface the frames go to, which is told of before the program has that size *)
+        fit = ScreenFit,
         (* what else ends a wait, besides the messages; ~1 is nothing *)
         wake = Wake,
         running = Toggle,
@@ -42,6 +46,8 @@ datavtype WinState =
         pasted = Option_vt(Buf),
         (* what the event taken last tells, when it is of the kind KindSystem *)
         news = SystemNews,
+        touch = TouchState,
+        rules = TouchRules,
         text = BufN(KEY_TEXT_BYTES),
         text_n = TypedCount
     }

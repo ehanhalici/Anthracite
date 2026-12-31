@@ -151,20 +151,7 @@ fun motion_editor_drag(
     y: DragPos,
     w: PxPos
 ): void = let
-    val () = font_set_px(f, s.doc_fontpx)
-    val sidew = side_open_w(s)
-    val pw0 = arith_sub(w, sidew)
-    val half = pane_half(s.split, pw0)
-    val ox = (
-        if is_on(s.focus) then
-            arith_add(sidew, half)
-        else
-            sidew
-    ): PxSumNat
-    val idx = pane_of(s.focus, s.active, s.righti)
-    val lh = font_line_h(f)
-    val doc_top = doc_top_y_of(s)
-    val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
+    val @{idx = idx, ox = ox, half = half, oy = doc_oy, lh = lh} = focused_page(s, f, r, w)
     (* why: written by the click walk only; nothing reads it here *)
     var hiti: int = 0
     val embedded = cache_embed_selection_active(s.cache)

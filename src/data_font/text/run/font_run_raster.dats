@@ -14,6 +14,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 staload "data_font/private/font_math.sats"
+staload "data_font/private/font_metrics.sats"
+staload "foundation/screen_fit.sats"
+
+(* The edge of the screen's pixel nearest to a place, fine of them to a pixel of the program. *)
+fn on_screen(at: double, fine: double):<> double = n_floor(at * fine + 0.5) / fine
 
 fn quad(
     f: !Font,
@@ -29,10 +34,11 @@ fn quad(
     if g.bw = 0 orelse g.bh = 0 then
         ()
     else let
-        val box = font_run_quad(origin, p, scale, g, x, y)
+        val box = font_run_quad(origin, p, scale, g, font_ink_pixel(f), x, y)
         val snap = scale.xPpem = scale.yPpem andalso x = n_floor(x) andalso y = n_floor(y)
-        val qx = if snap then n_floor(box.x + 0.5) else box.x
-        val qy = if snap then n_floor(box.y + 0.5) else box.y
+        val fine = density_ratio(font_get_density(f))
+        val qx = if snap then on_screen(box.x, fine) else box.x
+        val qy = if snap then on_screen(box.y, fine) else box.y
     in
         rend_quad_pixels(
             r,

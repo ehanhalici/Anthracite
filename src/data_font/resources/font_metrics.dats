@@ -19,6 +19,7 @@ staload "data_font/private/font_cache.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_metrics.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 
 #include "foundation/quotient.hats"
 
@@ -161,12 +162,65 @@ in
     arith_ndiv(d, 2)
 end
 
+implement font_ink_size(f) = let
+    val px = font_get_px(f)
+    val (pf | ink) = arith_mul_bounded{FONT_PX_MAX,DENSITY_MAX}(px, font_get_density(f))
+    prval () = arith_mul_nat_bound{FONT_PX_MAX,DENSITY_MAX}(pf)
+in
+    if ink > 6144 then 6144 else ink
+end
+
+implement font_ink_pixel(f) = let
+    val ink = font_ink_size(f)
+in
+    if ink > 0 then
+        n_i2d(64 * font_get_px(f)) / n_i2d(ink)
+    else
+        1.0
+end
+
+(* adv of n parts of which own make a whole one: in 64 bits, where the product always fits. *)
+fn advance_part{a,n:nat | a <= ADVANCE26_MAX + 255; n <= 6144}{d:pos}(
+    adv: int(a),
+    n: int(n),
+    own: int(d)
+):<> Advance26 = let
+    prval pf = mul_make{a,n}()
+    prval () = arith_mul_nat_bound{ADVANCE26_MAX + 255,6144}(pf)
+    val product = llint_mul(g1int2int_int_llint(adv), g1int2int_int_llint(n))
+    prval () = quotient_le{a * n,d}()
+    val part = llint_ndiv(product, g1int2int_int_llint(own))
+in
+    if part > 1073740800LL then
+        ADVANCE26_MAX_VALUE
+    else
+        int_of_llint(part)
+end
+
+implement ink_advance_px(f, adv) = let
+    val ink = font_ink_size(f)
+in
+    if font_get_density(f) = DENSITY_ONE then
+        glyph_advance_px(adv)
+    else if ink > 0 then
+        glyph_advance_px(advance_part(adv, 64 * font_get_px(f), ink))
+    else
+        glyph_advance_px(adv)
+end
+
 implement font_scale26(f) = let
     val den = divisor(font_get_units(f))
-    val (pf | ppem) = arith_mul_bounded{64,FONT_PX_MAX}(64, font_get_px(f))
-    prval () = arith_mul_nat_bound{64,FONT_PX_MAX}(pf)
-    val (pg | wide) = arith_mul_bounded{65536,6144}(65536, ppem)
+    val (pg | wide) = arith_mul_bounded{65536,6144}(65536, font_ink_size(f))
     prval () = arith_mul_nat_bound{65536,6144}(pg)
 in
     g1int2int_int_llint(quotient(wide + half_divisor(den), den))
 end
+
+implement font_set_density(f, density) =
+    if font_get_density(f) = density then
+        ()
+    else let
+        val () = font_set_density_of(f, density)
+    in
+        font_textures_gone(f)
+    end

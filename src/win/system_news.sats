@@ -2,6 +2,7 @@
    plat_news), src/ingress hands it on, the application does what it asks. *)
 staload "mem.sats"
 staload "win/text_field.sats"
+staload "win/touch.sats"
 
 datavtype SystemNews =
     (* nothing: the desktops have no such news *)
@@ -14,5 +15,7 @@ datavtype SystemNews =
     | NewsFolder of (Buf)
     (* the keyboard put the text there (win/win.sats plat_field) *)
     | NewsEdit of (FieldEdit, Buf)
+    (* a finger did that; a short touch is no news but a press and a release of the left button *)
+    | NewsTouch of (Gesture)
 
 fun system_news_free(news: SystemNews):<1> void

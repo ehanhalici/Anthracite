@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "gfx/draw_types.sats"
 #if defined(ANTHRACITE_GFX_DX)
 #then
@@ -33,6 +34,9 @@ typedef VertexCount = [n:nat | n < BATCH_MAX_VERTICES] int(n)
 
 (* The backend opens a device in a way of its own (gfx_gl/gl_device.sats, gfx_dx/dx_device.sats). *)
 fun gpu_close(d: GpuDev): void
+(* What the frames from now on are shown on. Without it a pixel of the frame is one of the screen, as with Direct3D
+   always. *)
+fun gpu_fit(d: !GpuDev, fit: ScreenFit): void
 (* A frame of w x h starts, all of it ground, cut by no scissor. *)
 fun gpu_begin(d: !GpuDev, w: PxPos, h: PxPos, ground: uint): void
 (* From now on clip cuts what is drawn in the frame of w x h. *)

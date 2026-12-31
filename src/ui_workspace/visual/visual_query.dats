@@ -106,8 +106,12 @@ in
     result
 end
 
-fn caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows):<1> VisualRowSpan = let
-    val @{found = ok_at, at = at} = visual_rows_offset(rows, doc_caret(d))
+fn row_span_at{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    offset: Sz
+):<1> VisualRowSpan = let
+    val @{found = ok_at, at = at} = visual_rows_offset(rows, offset)
     val @{found = ok_i, at = i} = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
 in
@@ -121,16 +125,18 @@ in
     end
 end
 
-implement visual_caret_row(d) = let
+implement visual_offset_row(d, offset) = let
     val state = doc_visual_take(d)
     val result =
         case+ state of
         | None_vt() => @{found = false, line = 0, y = 0LL, height = 0}
-        | Some_vt(rows) => caret_row_span(d, rows)
+        | Some_vt(rows) => row_span_at(d, rows, offset)
     val () = doc_visual_put(d, state)
 in
     result
 end
+
+implement visual_caret_row(d) = visual_offset_row(d, doc_caret(d))
 
 (* row: a row of the document, the caret's. *)
 fn beside{nD1,tD1:nat}(

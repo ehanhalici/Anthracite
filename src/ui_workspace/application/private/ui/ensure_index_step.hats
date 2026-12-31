@@ -203,6 +203,7 @@ fun app_overlay_state(a: !App): OverlaySnap =
 fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
+            val () = draw_selection_ends(f, r, s, w, h)
             val () = draw_file_drag_overlay(f, r, s, w, h)
             val () = draw_tab_tooltip(f, r, s, w)
             val () = draw_link_peek_frame(f, r, s, w, h)

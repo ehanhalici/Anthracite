@@ -2,17 +2,22 @@
    Pure: any four numbers are read to one of these. *)
 staload "mem.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "win/input.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
+staload "win/touch.sats"
 
 stadef MESSAGE_BYTES = 16
 
 macdef MESSAGE_BYTES = 16
 
-(* The first number says of what the message is, the next two are a size or a place in pixels of the surface. *)
+(* The first number says of what the message is, the next two are a size or a place. A place is in
+   pixels of the program (foundation/screen_fit.sats). *)
+(* its size is in pixels of the screen, and its fourth number the density *)
 macdef TOLD_SURFACE = 1
 macdef TOLD_SURFACE_GONE = 2
+(* a mouse; the fingers have messages of their own *)
 macdef TOLD_MOVE = 3
 macdef TOLD_DOWN = 4
 macdef TOLD_UP = 5
@@ -29,6 +34,15 @@ macdef TOLD_EDIT = 12
 macdef TOLD_KEY = 13
 (* the text of the clipboard, as was asked, which can be none *)
 macdef TOLD_PASTE = 14
+(* the fingers: the fourth number is the time in milliseconds *)
+macdef TOLD_TOUCH_DOWN = 15
+macdef TOLD_TOUCH_MOVE = 16
+macdef TOLD_TOUCH_UP = 17
+(* the second number is how far two are apart *)
+macdef TOLD_TOUCH_TWO = 18
+macdef TOLD_TOUCH_LOST = 19
+(* how far a finger may go that has not moved, in pixels, and how long one lies that holds, in milliseconds *)
+macdef TOLD_TOUCH_RULES = 20
 
 (* What of the second number of a key is held with it, on top of the key's own number. *)
 macdef KEY_SHIFTED = 65536
@@ -39,13 +53,15 @@ macdef KEY_WITH_ALT = 262144
 typedef Typed = [c:nat | c < 1114112] int(c)
 
 datavtype Told =
-    (* a window of this size waits in the other socket: from now on the frames go there *)
-    | ToldSurface of (PxPos, PxPos)
+    (* a window on this screen waits in the other socket: from now on the frames go there *)
+    | ToldSurface of ScreenFit
     (* the window is taken away; Java waits for the answer (link_let_go) *)
     | ToldSurfaceGone of ()
     | ToldEvent of WindowEvent
     (* a key that types the character, 0 when it types none *)
     | ToldKey of (WindowEvent, Typed)
+    | ToldTouch of Touch
+    | ToldRules of TouchRules
     (* no message there is *)
     | ToldNonsense of ()
 
@@ -65,6 +81,10 @@ fun typed_text(text: !BufN(KEY_TEXT_BYTES), c: Typed):<!wrt> TypedCount
 stadef EDIT_HEAD_BYTES = 20
 
 macdef EDIT_HEAD_BYTES = 20
+
+(* What of the window's events comes of a gesture is one of the kind KindSystem at its place, whose letter tells which; a
+   short touch has none. *)
+fun gesture_event(gesture: Gesture):<> WindowEvent
 
 (* How long the text of an event is, which has to be taken from its socket with it: 0 when it has none. *)
 fun event_text_bytes(event: WindowEvent):<> [n:nat | n <= PX_MAX] int(n)

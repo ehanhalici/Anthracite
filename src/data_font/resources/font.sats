@@ -4,6 +4,7 @@ staload "flag.sats"
 staload "gfx/gfx.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "foundation/arith.sats"
 staload "foundation/work_tally.sats"
 
@@ -149,6 +150,10 @@ typedef FontPx = [n:nat | n <= FONT_PX_MAX] int(n)
 
 fun font_get_px(f: !Font):<> FontPx
 (* The size is in range by its type: nothing is tested or refused. *)
+(* How finely the glyphs are inked. Another density empties the atlas; no measure of a text changes with it. *)
+fun font_set_density(f: !Font, density: Density):<1> void
+fun font_get_density(f: !Font):<> Density
+fun font_set_density_of(f: !Font, v: Density):<!wrt> void
 fun font_set_px_of(f: !Font, v: FontPx):<!wrt> void
 (* Line height and ascender in pixels, as the metric setters compute them from the size and the
    face's metrics: screen coordinates. *)

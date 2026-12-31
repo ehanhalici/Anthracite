@@ -109,6 +109,9 @@ fun outline26_wide{v:int}(v: llint(v)):<> Outline26
    pp2.x - pp1.x, each phantom point scaled on its own (ttgload.c, compute_glyph_metrics); at most
    2^30 - 1024, a whole-pixel advance below GLYPH_ADVANCE_MAX. *)
 stadef ADVANCE26_MAX = 1073740800
+
+macdef ADVANCE26_MAX_VALUE = 1073740800
+
 typedef Advance26 = [v:nat | v <= ADVANCE26_MAX] int(v)
 
 (* The advance with a synthetic bold's strength (at most 255) added. *)

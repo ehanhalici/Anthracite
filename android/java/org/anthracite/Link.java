@@ -36,6 +36,12 @@ final class Link {
     static final int EDIT = 12;
     static final int KEY = 13;
     static final int PASTE = 14;
+    static final int TOUCH_DOWN = 15;
+    static final int TOUCH_MOVE = 16;
+    static final int TOUCH_UP = 17;
+    static final int TOUCH_TWO = 18;
+    static final int TOUCH_LOST = 19;
+    static final int TOUCH_RULES = 20;
 
     /** What is held with a key, in the number of the key. */
     static final int WITH_SHIFT = 1 << 16;
@@ -110,9 +116,10 @@ final class Link {
         return tell(what, x, y, 0);
     }
 
-    private boolean tell(int what, int x, int y, int bytes) {
+    /** The last number is how long the text of the message is, or what else its kind has there. */
+    boolean tell(int what, int x, int y, int last) {
         message.clear();
-        message.putInt(what).putInt(x).putInt(y).putInt(bytes).flip();
+        message.putInt(what).putInt(x).putInt(y).putInt(last).flip();
         try {
             return Os.write(messages, message) == MESSAGE_BYTES;
         } catch (ErrnoException | IOException gone) {
@@ -140,8 +147,8 @@ final class Link {
     }
 
     /** The program draws into the surface from now on. */
-    boolean give(Surface surface, int width, int height) {
-        return Native.give(windows.getFd(), surface) != 0 && tell(SURFACE, width, height);
+    boolean give(Surface surface, int width, int height, int density) {
+        return Native.give(windows.getFd(), surface) != 0 && tell(SURFACE, width, height, density);
     }
 
     /** Comes back when the program draws into the surface no more. */

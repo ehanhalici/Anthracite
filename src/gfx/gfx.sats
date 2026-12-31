@@ -9,6 +9,7 @@
 staload "mem.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "foundation/doc_pixel.sats"
 staload "gfx/draw_types.sats"
 #if defined(ANTHRACITE_GFX_CPU)
@@ -30,9 +31,23 @@ fun tex_is_none(t: Tex):<> bool
 
 (* Opened over a window: gfx/present.sats. *)
 fun rend_close(r: Rend):<1> void
+(* What the frames from now on are shown on (win/win.sats plat_fit). Without it a pixel of the frame is one of the screen,
+   as it always is when the processor draws, or Direct3D. *)
+fun rend_fit(r: !Rend, fit: ScreenFit):<1> void
 fun rend_begin(r: !Rend, w: PxPos, h: PxPos):<1> void
 fun rend_flush(r: !Rend):<1> void
 fun rend_rect(r: !Rend, x: DrawPlace, y: RectTop, w: WindowY, h: WindowY, c: uint):<1> void
+(* A stroke from the square of thick pixels at (x, y) over dots of them, each one to the right and one down or up of the one
+   before: those squares, or one smooth stroke where the screen is finer than the program. *)
+fun rend_slant(
+    r: !Rend,
+    x: SlantPlace,
+    y: SlantPlace,
+    way: Slant,
+    dots: PxNat,
+    thick: WindowH,
+    c: uint
+):<1> void
 fun rend_rect_grad(
     r: !Rend,
     x: DrawPlace,

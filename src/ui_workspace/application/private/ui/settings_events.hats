@@ -263,29 +263,66 @@ fun press_item(
             ()
     | ItemKeyRow() => ()
 
-fun press_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
-    pf: !Ingress | left: int(k),
-    s: &App_record >> _,
+(* The item under y and its top, counted from item i, at below the top of the content. *)
+fun item_under{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
+    left: int(k),
+    s: &App_record,
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     i: int(i),
     at: llint(a),
-    x: SettingsSum,
     y: DragPos
-): void =
+): Option(@(SetItem, WindowY)) =
     if left = 0 then
-        ()
+        None()
     else let
         val it = settings_item(s, i)
         val h = item_height(f, r, g, it)
         val top = docpx_window(g.cy, at, llint_of_int(s.settings_scroll))
     in
         if y >= top andalso arith_sub(y, h) < top then
-            press_item(pf | s, g, it, top, x, y)
+            Some(@(it, top))
         else
-            press_items_from(pf | left - 1, s, f, r, g, arith_add(i, 1), at + llint_of_int(h), x, y)
+            item_under(left - 1, s, f, r, g, arith_add(i, 1), at + llint_of_int(h), y)
     end
+
+(* Whether a drag from (x, y) moves a slider of the window. *)
+fun settings_slider_at(
+    s: &App_record,
+    f: !Font,
+    r: !Rend,
+    x: Px,
+    y: Px,
+    w: PxPos,
+    h: PxSumPos
+): bool = let
+    val () = font_set_px(f, settings_font_px(s, w, h))
+    val g = settings_geo(f, r, w, h)
+    val inside = y >= g.cy andalso y < arith_add(g.cy, g.ch)
+    val under = item_under(settings_count(s), s, f, r, g, 0, 0LL, y)
+    val () = font_set_px(f, s.fontpx)
+in
+    case+ under of
+    | None() => false
+    | Some(@(it, top)) => (
+            case+ it.kind of
+            | ItemEditorSize() => inside andalso slider_pressed(g, top, x, y)
+            | ItemDocSize() => inside andalso slider_pressed(g, top, x, y)
+            | ItemHeading() => false
+            | ItemNote() => false
+            | ItemVaultPath() => false
+            | ItemVaultButton() => false
+            | ItemSortRow() => false
+            | ItemReadMode() => false
+            | ItemSplit() => false
+            | ItemSidebar() => false
+            | ItemSidebarWidth() => false
+            | ItemChoice() => false
+            | ItemKeysButton() => false
+            | ItemKeyRow() => false
+        )
+end
 
 (* The row of the left column a place below its top lies in: above the end of the last row. *)
 fn nav_row_at{b:nat}{h:pos | b < SETTINGS_TABS * h}(
@@ -380,8 +417,11 @@ fun settings_press_content(
         settings_scroll_press(f, r, g, s, y)
     end else if x < arith_sub(g.cx, 9) then
         ()
-    else
-        press_items_from(pf | settings_count(s), s, f, r, g, 0, 0LL, x, y)
+    else (
+        case+ item_under(settings_count(s), s, f, r, g, 0, 0LL, y) of
+        | None() => ()
+        | Some(@(it, top)) => press_item(pf | s, g, it, top, x, y)
+    )
 
 fun settings_press(
     pf: !Ingress | s: &App_record >> _,

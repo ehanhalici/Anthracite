@@ -17,6 +17,7 @@ staload "foundation/instant.sats"
 staload "os/cstr.sats"
 staload "gfx/draw_types.sats"
 staload "gfx/gfx.sats"
+staload "gfx/slant_dots.sats"
 staload "gfx_cpu/cpu_ink.sats"
 staload _ = "gfx_cpu/cpu_ink.dats"
 staload "gfx_cpu/cpu_place.sats"
@@ -41,4 +42,7 @@ staload "core_runtime/performance.sats"
 #include "gfx_cpu/private/render/frame_start.hats"
 #include "gfx_cpu/private/render/painting.hats"
 #include "gfx_cpu/private/render/pieces.hats"
+
+implement rend_slant(r, x, y, way, dots, thick, c) = slant_dots(r, x, y, way, dots, dots, thick, c)
+
 #include "gfx_cpu/private/render/lending.hats"

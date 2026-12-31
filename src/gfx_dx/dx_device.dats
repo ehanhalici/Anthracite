@@ -439,6 +439,9 @@ in
     ID3D11DeviceContext_RSSetScissorRects(s.context, 1u, rect)
 end
 
+(* a window of Windows is as fine as the program *)
+implement gpu_fit(d, fit) = ()
+
 implement gpu_begin(d, w, h, ground) = let
     val () =
         if has_target(d, w, h) then

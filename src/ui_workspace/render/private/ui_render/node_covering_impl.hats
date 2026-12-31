@@ -115,6 +115,86 @@ implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti
     end else
         ts
 
+(* ---- The ends of the selection ---- *)
+
+fn no_end():<> SelectionEnd = @{x = 0, y = 0, row = 0, at = 0}
+
+fn no_ends():<> SelectionEnds = @{some = false, first = no_end(), last = no_end()}
+
+fn selection_end{n,t:nat}(
+    f: !Font,
+    d: !DocOf(n, t),
+    at: Sz,
+    colx: ColX,
+    oy: WindowY,
+    scroll: DocYD,
+    lh: PxSumNat,
+    scratch: &Buf >> _
+):<1> SelectionEnd = let
+    val point = visual_offset_point(f, d, at, colx, oy, scroll, scratch)
+    val row = visual_offset_row(d, at)
+    (* clamp: a row higher than the window is as high as one *)
+    val high = (
+        if row.height > 0 then
+            min(row.height, PX_MAX_VALUE)
+        else
+            lh
+    ): PxSumNat
+in
+    @{x = point.x, y = point.y, row = high, at = at}
+end
+
+fn doc_selection_ends{n,t:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(n, t),
+    ox: PxSumNat,
+    oy: WindowY,
+    pw: Px,
+    scroll: DocYD,
+    lh: PxSumNat,
+    scratch: &Buf >> _
+):<1> SelectionEnds = let
+    val caret = doc_caret(d)
+    val anchor = doc_anchor(d)
+in
+    if caret = anchor then
+        no_ends()
+    else if visual_layout_refresh(f, r, d) then let
+        val colx = doc_text_colx(f, r, d, ox, pw)
+        val first = selection_end(f, d, min(caret, anchor), colx, oy, scroll, lh, scratch)
+        val last = selection_end(f, d, max(caret, anchor), colx, oy, scroll, lh, scratch)
+    in
+        @{some = true, first = first, last = last}
+    end else
+        no_ends()
+end
+
+fun selection_ends_walk{n,k:nat} .<n>. (
+    f: !Font,
+    r: !Rend,
+    ts: !TabList(n),
+    k: int(k),
+    ox: PxSumNat,
+    oy: WindowY,
+    pw: Px,
+    lh: PxSumNat,
+    scratch: &Buf >> _
+):<1> SelectionEnds =
+    case+ ts of
+    | TNil() => no_ends()
+    | TCons(doc, _, _, sc, rest) =>
+        if k > 0 then
+            selection_ends_walk(f, r, rest, k - 1, ox, oy, pw, lh, scratch)
+        else
+            doc_selection_ends(f, r, doc, ox, oy, pw, sc, lh, scratch)
+
+implement tabs_selection_ends(f, r, ts, idx, ox, oy, pw, lh, scratch) =
+    if idx >= 0 then
+        selection_ends_walk(f, r, ts, idx, ox, oy, pw, lh, scratch)
+    else
+        no_ends()
+
 (* Whether the line at y shows its source: the line being edited, in edit mode. Its images and
    embeds are not drawn. *)
 fn point_is_raw{n,t:nat}(

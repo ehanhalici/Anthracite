@@ -59,8 +59,8 @@ implement font_run_next(d, pen, p) =
     | PositionLTR() => @{x = pen_sum(pen.x, p.xAdvance), y = pen_sum(pen.y, p.yAdvance)}
     | PositionRTL() => @{x = pen_diff(pen.x, p.xAdvance), y = pen_diff(pen.y, p.yAdvance)}
 
-implement font_run_quad(origin, p, scale, g, x, baseline) = let
-    val stretch = quad_ratio(scale.xPpem, scale.yPpem)
+implement font_run_quad(origin, p, scale, g, ink, x, baseline) = let
+    val stretch = quad_ratio(scale.xPpem, scale.yPpem) * ink
 in
     @{
         x = quad_finite(quad_finite(x)
@@ -70,8 +70,8 @@ in
         y = quad_finite(quad_finite(baseline)
             - n_i2d(origin.y) / 64.0
             - n_i2d(p.yOffset) / 64.0
-            - n_i2d(g.top)),
+            - n_i2d(g.top) * ink),
         w = quad_finite(n_i2d(g.bw) * stretch),
-        h = n_i2d(g.bh)
+        h = quad_finite(n_i2d(g.bh) * ink)
     }
 end

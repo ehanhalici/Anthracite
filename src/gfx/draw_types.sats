@@ -21,6 +21,14 @@ stadef DRAW_PLACE_MAX = 126 * PX_MAX
 
 typedef DrawPlace = [v:int | ~DRAW_PLACE_MAX <= v; v <= DRAW_PLACE_MAX] int(v)
 
+(* Where a slanted stroke starts: a window's side further on it is still such a place. Its way is to the right, and down or
+   up as far. *)
+typedef SlantPlace = [v:int | ~(DRAW_PLACE_MAX - PX_MAX) <= v; v <= DRAW_PLACE_MAX - PX_MAX] int(v)
+
+datatype Slant =
+    | SlantDown
+    | SlantUp
+
 (* Where a rectangle starts from the top: such a place, or the bottom edge of a box of a document,
    which starts at a window distance (WindowY) and is at most as tall as a view (WindowH). *)
 typedef RectTop = [v:int | ~DRAW_PLACE_MAX <= v; v < WINDOW_Y_MAX + WINDOW_Y_MAX] int(v)

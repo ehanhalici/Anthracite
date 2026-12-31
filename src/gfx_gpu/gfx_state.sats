@@ -24,6 +24,8 @@ datatype BatchHold =
 datavtype RendState =
     REND of @{
         dev = GpuDev,
+        (* the screen has finer pixels than the program *)
+        fine = bool,
         batch = Buf,
         (* the clip in force; the whole viewport when none is pushed *)
         clip = RenderClipBox,

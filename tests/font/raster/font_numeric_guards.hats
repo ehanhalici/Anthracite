@@ -43,7 +43,7 @@ fun numeric_quad_cases(): int = let
         ok = On()
     }
     val scale: GlyphScale = @{units = 0, xPpem = 16, yPpem = 0}
-    val q = font_run_quad(@{x = 0, y = 0}, position, scale, g, numeric_nan(), numeric_inf())
+    val q = font_run_quad(@{x = 0, y = 0}, position, scale, g, 1.0, numeric_nan(), numeric_inf())
     val lim = n_i2d(NUMERIC_LIMIT)
 in
     numeric_check(q.x >= 0.0 - lim andalso q.x <= lim)

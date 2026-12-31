@@ -221,6 +221,8 @@ datavtype TabJump =
    flash; both stop at the line's end. *)
 fun tabs_jump_span(ts: !Tabs, idx: TabIx, line: Nat, col: Nat, mlen: Nat, now: Instant):<1> TabJump
 fun tabs_select_word_at(ts: Tabs, idx: TabIx, pos: Nat):<1> Tabs
+(* The selection goes from anchor to caret, each held in the text. *)
+fun tabs_select_span(ts: Tabs, idx: TabIx, anchor: Nat, caret: Nat):<1> Tabs
 (* The index of the tab whose path is p, or ~1 when no tab has it. *)
 fun tabs_find_path(ts: !Tabs, p: !Buf):<1> [r:int | r >= ~1] int(r)
 (* The caret byte offset of tab idx; 0 when there is no such tab. *)

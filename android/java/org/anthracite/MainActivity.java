@@ -14,13 +14,8 @@ import android.view.ViewConfiguration;
 import android.widget.Toast;
 import java.nio.charset.StandardCharsets;
 
-/** The one screen: a surface the program draws on, and what the finger does there. */
+/** The one screen: a surface the program draws on, and what the fingers do there. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
-    /** A length of the desktop on the screen of a phone, in dp, until the interface has a scale of its own. */
-    private static final float DP_PER_PIXEL = 0.8f;
-    /** How far the finger goes for one notch of the wheel, in pixels of the program. */
-    private static final int NOTCH = 40;
-
     private Link link;
     private Folders folders;
     private Page view;
@@ -34,12 +29,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         view = new Page(this, link);
         Program.shown(this::asked);
         view.getHolder().addCallback(this);
-        // A surface of a fixed size is not told of a new size of the view: it would only be stretched over it.
-        view.addOnLayoutChangeListener((changed, l, t, r, b, wasL, wasT, wasR, wasB) -> {
-            if (r - l != wasR - wasL || b - t != wasB - wasT) {
-                view.post(() -> view.getHolder().setFixedSize(surfaceWidth(), surfaceHeight()));
-            }
-        });
         view.setOnTouchListener((touched, event) -> touch(event));
         setContentView(view);
         view.requestFocus();
@@ -142,31 +131,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- The surface ----
 
+    /** The pixels of the screen in one of the program, which is a dp, in 64ths: how the program takes it. */
+    private int density() {
+        return Math.round(getResources().getDisplayMetrics().density * 64);
+    }
+
     private float scale() {
-        return getResources().getDisplayMetrics().density * DP_PER_PIXEL;
-    }
-
-    private int surfaceWidth() {
-        return Math.max(1, Math.round(view.getWidth() / scale()));
-    }
-
-    private int surfaceHeight() {
-        return Math.max(1, Math.round(view.getHeight() / scale()));
+        return density() / 64f;
     }
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {}
 
-    /** The screen makes the surface larger by the scale: the program draws fewer pixels than there are. */
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        int w = surfaceWidth();
-        int h = surfaceHeight();
-        if (width != w || height != h) {
-            holder.setFixedSize(w, h);
-        } else {
-            given = link.give(holder.getSurface(), w, h);
-        }
+        given = link.give(holder.getSurface(), width, height, density());
     }
 
     @Override
@@ -177,57 +156,37 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    // ---- The finger ----
+    // ---- The fingers ----
 
-    private float downX;
-    private float downY;
-    /** Where the last notch was, while the finger moves the page. */
-    private float notchY;
-    private boolean moves;
-
-    /** A touch is a press where the finger went down; a finger that goes on moves the page as a wheel does. */
+    /** What a finger means is found by the program (src/win/touch.sats): it is told where each touch is, and when. */
     private boolean touch(MotionEvent event) {
         float scale = scale();
         int x = Math.round(event.getX() / scale);
         int y = Math.round(event.getY() / scale);
+        int at = (int) (event.getEventTime() & Integer.MAX_VALUE);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = event.getX();
-                downY = event.getY();
-                notchY = downY;
-                moves = false;
-                link.tell(Link.MOVE, x, y);
-                return true;
+                ViewConfiguration rules = ViewConfiguration.get(this);
+                int slop = Math.max(1, Math.round(rules.getScaledTouchSlop() / scale));
+                link.tell(Link.TOUCH_RULES, slop, ViewConfiguration.getLongPressTimeout());
+                return link.tell(Link.TOUCH_DOWN, x, y, at);
+            case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_MOVE:
-                int slop = ViewConfiguration.get(this).getScaledTouchSlop();
-                moves = moves || Math.hypot(event.getX() - downX, event.getY() - downY) > slop;
-                if (moves) {
-                    notches(event.getY(), NOTCH * scale);
+                if (event.getPointerCount() == 1) {
+                    link.tell(Link.TOUCH_MOVE, x, y, at);
+                } else {
+                    double apart = Math.hypot(event.getX(1) - event.getX(0), event.getY(1) - event.getY(0));
+                    link.tell(Link.TOUCH_TWO, (int) Math.round(apart / scale), 0, at);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (!moves) {
-                    int pressX = Math.round(downX / scale);
-                    int pressY = Math.round(downY / scale);
-                    link.tell(Link.DOWN, pressX, pressY);
-                    link.tell(Link.UP, pressX, pressY);
-                }
+                link.tell(Link.TOUCH_UP, x, y, at);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                link.tell(Link.TOUCH_LOST, x, y, at);
                 return true;
             default:
                 return true;
-        }
-    }
-
-    /** The page follows the finger: down is a wheel that turns up. */
-    private void notches(float to, float notch) {
-        float scale = scale();
-        int x = Math.round(downX / scale);
-        int y = Math.round(downY / scale);
-        for (; to - notchY >= notch; notchY += notch) {
-            link.tell(Link.WHEEL_UP, x, y);
-        }
-        for (; notchY - to >= notch; notchY -= notch) {
-            link.tell(Link.WHEEL_DOWN, x, y);
         }
     }
 }

@@ -17,6 +17,7 @@ staload "gfx/gfx.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/face_id.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -89,6 +90,7 @@ datavtype Font_ =
         cells = GrayCells,
         arcs = GrayArcs,
         px = FontPx,
+        density = Density,
         asc = SfntMetric,
         desc = SfntMetric,
         lgap = SfntMetric,

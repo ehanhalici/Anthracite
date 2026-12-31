@@ -10,6 +10,7 @@ staload "flag.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "os/stop_signal.sats"
 staload "win/input.sats"
 staload "win/win.sats"
@@ -313,6 +314,13 @@ implement w32_surface_exchange(p, next) = let
     prval () = fold@(p)
 in
     was
+end
+
+(* a pixel of the program is one of the screen *)
+implement plat_fit(p) = let
+    val @(w, h) = platform_dimensions(p)
+in
+    screen_as_is(w, h)
 end
 
 implement platform_dimensions(p) = let

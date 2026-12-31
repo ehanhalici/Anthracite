@@ -73,6 +73,7 @@ in
         cells = gray_cells_make(),
         arcs = gray_arcs_make(),
         px = 16,
+        density = DENSITY_ONE,
         asc = 0,
         desc = 0,
         lgap = 0,
@@ -234,6 +235,23 @@ implement font_get_px(f) =
         in
             fold@(f);
             value
+        end
+
+implement font_get_density(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.density
+        in
+            fold@(f);
+            value
+        end
+
+implement font_set_density_of(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.density := v
+        in
+            fold@(f)
         end
 
 implement f_registry(f) =

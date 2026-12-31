@@ -319,6 +319,7 @@ in
         line_paste = Off,
         field = text_field_none(),
         field_up = Off,
+        touch = touch_held_none(),
         tree_sort = SortNameAsc,
         run = run_prefs_default(),
         answers_stale = true,

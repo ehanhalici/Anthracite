@@ -79,6 +79,25 @@ Sistemin haberleri (`SystemNews`, [system_news.sats](../src/win/system_news.sats
 - Donanım klavyesi ve klavyenin tuş olarak yolladıkları (`TOLD_KEY`) masaüstünün tuş yolundan geçer, kısayollar da öyle çalışır.
 - Oluşmakta olan sözcüğün altı çizilmez. Masaüstünde `plat_shows_field` yanlıştır, bu yolun hiçbiri koşmaz.
 
+**Ölçek** ekranın yoğunluğudur ([screen_fit.sats](../src/foundation/screen_fit.sats), `ScreenFit`). Yerleşim, olaylar ve bütün `UI_*`
+ölçüleri programın kendi pikselinde kalır; Android'de o piksel 1 dp'dir. Yoğunluk (64'te bir, masaüstünde 64) yalnız iki yere girer:
+
+- OpenGL aygıtına (`gpu_fit`): görüntü alanı ekranın kendi pikseli, izdüşüm ve kırpma programınki.
+- Yazı tipi mürekkebine (`font_set_density`): glifler ekranın pikselinde çizilir, ilerlemeler programın pikselinde kalır. Bu yüzden
+  satır sonları yoğunlukla değişmez.
+
+Yoğunluk 64'te bütün hesaplar eskisinin aynısıdır; masaüstünün görüntüleri bu yüzden değişmez. Eğik simge çizgileri `rend_slant` ile
+masaüstünde aynı noktalardan, ince ekranda düz tek çizgiden oluşur.
+
+**Dokunma** iki basamaktır. Java parmağın yerini ve zamanını olduğu gibi yollar (`TOLD_TOUCH_*`), kaymanın ve uzun basmanın sınırlarını
+da sistemden okuyup verir. Ne anlama geldiğine saf tanıyıcı karar verir ([touch.sats](../src/win/touch.sats), `touch_contracts`):
+
+- Kısa dokunuş sol tuşun basılıp bırakılmasıdır, ardından işaretçi pencereden çıkar ki altında bir şey işaretli kalmasın.
+- Öbürleri `NewsTouch` olur: uzun basma, çekme (başı, yeri, sonu), iki parmağın açılması ve kapanması.
+- Hızla bırakılan sayfa süzülür: tanıyıcı, parmak sürüyormuş gibi `GesturePulled` vermeyi sürdürür. Hız 64'te bir pikselle tutulur, bu
+  yüzden gidilen yol kare hızına bağlı değildir. Dokunan parmak süzülmeyi durdurur.
+- Zaman tanıyıcının içinde değildir: `plat_wait` ancak bir şey beklenirken (`touch_due`) kısa bekler, boşta yine süresiz uyur.
+
 Klavye açılınca Android görünümü küçültür; yeni boyut imleci izlemeyi ister (`field_resized`), imleç satırı görünür kalır.
 
 Android program ekrandan çıkınca pencereyi geri alır. Java o sırada `surfaceDestroyed` içinde bekler; program pencereyi bırakıp
@@ -97,7 +116,9 @@ Klavye emülatörde Gboard ile denendi: İngilizce ve Arapça yazma, öneri seç
 geri alma, Android panosuna kopyalama ve oradan yapıştırma. Telefonda (Android 8.1) üreticinin klavyesiyle Türkçe yazma ("yagmur"dan
 "yağmur"a düzeltme), sözcüğün ortasına yazma, silme ve arama alanı denendi.
 
-Şimdilik geçici olanlar: ölçeği `SurfaceHolder.setFixedSize` verir, dokunma sol tuş, sürükleme tekerlektir.
+Dokunma emülatörde ve telefonda (Android 8.1) denendi: kaydırma, süzülme, sözcük seçme, tutamakla seçimi uzatma, iki parmakla yazı
+boyutu, alt menü. Parmağın üzerine gelmesi alt menüyü açmaz, yalnız basması açar: alt menü dar ekranda parmağın altına gelir, tek
+dokunuş ondan da seçerdi (`selftest_touch_menu`).
 
 ## Pano ve testler
 

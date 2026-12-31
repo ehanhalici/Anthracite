@@ -101,7 +101,7 @@ fun geometry(): Nat = let
     }
     val g: gmet = @{ax = 999, bx = 2, top = 8, bw = 10, bh = 11, x0 = 0, y0 = 0, ok = On()}
     val pen = font_run_origin(PositionRTL(), @{x = 1400, y = 0}, p)
-    val q = font_run_quad(pen, p, @{units = 1024, xPpem = 32, yPpem = 16}, g, 50.25, 72.5)
+    val q = font_run_quad(pen, p, @{units = 1024, xPpem = 32, yPpem = 16}, g, 1.0, 50.25, 72.5)
 in
     if q.x = 65.671875 andalso q.y = 64.234375 andalso q.w = 20.0 andalso q.h = 11.0 then
         0

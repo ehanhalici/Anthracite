@@ -656,6 +656,7 @@ implement app_selftest(pf | r, root) = let
             andalso selftest_invalid_note(pf | root) = 1
             andalso selftest_sidebar_scroll(pf | r, root) = 1
             andalso selftest_name_tip(pf | r, root) = 1
+            andalso selftest_touch_menu(pf | r, root) = 1
             andalso selftest_vault_switch(pf | root) = 1
             andalso selftest_session_wait(pf | root) = 1
             andalso selftest_open_in_place(pf | root) = 1

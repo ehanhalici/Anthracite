@@ -445,6 +445,33 @@ fun tabs_click_oy(
     keep: Toggle,
     hiti: &NodeRef >> _
 ):<1> Tabs
+
+(* Where the selection of a tab begins and ends on the screen, for what a finger moves it by: the places left of its first
+   character and right of its last one, and how high their rows are. some = false when nothing is selected. *)
+typedef SelectionEnd = @{
+    x = CaretX,
+    y = WindowY,
+    row = [h:nat | h <= WINDOW_Y_MAX] int(h),
+    at = Nat
+}
+
+typedef SelectionEnds = @{
+    some = bool,
+    first = SelectionEnd,
+    last = SelectionEnd
+}
+
+fun tabs_selection_ends(
+    f: !Font,
+    r: !Rend,
+    ts: !Tabs,
+    idx: TabIx,
+    ox: PxSumNat,
+    oy: WindowY,
+    pw: Px,
+    lh: PxSumNat,
+    scratch: &Buf >> _
+):<1> SelectionEnds
 fun tabs_point_was_raw(
     ts: !Tabs,
     idx: TabIx,

@@ -199,6 +199,34 @@ datatype SearchCatalog =
     | CatalogWhole
     | CatalogCut
 
+(* What the finger that pulls moves: a slider or the edge of the sidebar as the mouse does, an end of the selection, or
+   what lies under it. *)
+datatype TouchAim =
+    | AimNone
+    | AimMouse
+    | AimEnd
+    | AimNote
+    | AimTree
+    | AimResults
+    | AimStrip
+    | AimSettings
+    | AimMerge
+
+(* The finger: whether one was the last to point, what it moves, where it was, and what of a row it has moved on. An end of
+   the selection is held off_x, off_y from the finger. *)
+typedef TouchHeld = @{
+    seen = Toggle,
+    aim = TouchAim,
+    x = Px,
+    y = Px,
+    part = WindowY,
+    off_x = Px,
+    off_y = Px
+}
+
+fun touch_held_none(): TouchHeld =
+    @{seen = Off, aim = AimNone, x = 0, y = 0, part = 0, off_x = 0, off_y = 0}
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -339,6 +367,7 @@ vtypedef App_record = @{
     (* what a keyboard outside the program was shown (text_field.hats), and whether it comes up *)
     field = TextField,
     field_up = Toggle,
+    touch = TouchHeld,
     tree_sort = TreeSort,
     (* the settings window's choices (config.json) *)
     run = RunPrefs,

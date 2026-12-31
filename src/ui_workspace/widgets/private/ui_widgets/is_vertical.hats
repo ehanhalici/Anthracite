@@ -92,7 +92,7 @@ implement ui_draw_shadow(r, x, y, w, h, rad) = let
 in
 end
 
-(* The strokes of an icon are drawn by a loop that counts the strokes left, m, down from the count n:
+(* The strokes of an arrowhead are drawn by a loop that counts the strokes left, m, down from the count n:
    stroke n - m is drawn while m > 0. Every place is an offset from the icon's origin (x, y). *)
 
 (* The arrowheads: stroke i is sz - 2i long, and 2 * n <= sz keeps every stroke at least 2 long. *)
@@ -116,43 +116,41 @@ fun arrow_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m
 (* The stroke width of a chevron: two pixels from a 12 pixel icon up. *)
 fn chevron_width(sz: PxNat):<> [t:int | 1 <= t; t <= 2] int(t) = if sz >= 12 then 2 else 1
 
-fun chevron_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
+(* A slanted stroke at an offset from the origin, as rect_at. *)
+fn slant_at(
     r: !Rend,
     x: UiIn,
     y: UiIn,
-    sz: int(s),
-    col: uint,
-    n: int(n),
-    m: int(m)
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val t = chevron_width(sz)
-        val () = rect_at(r, x, y, sz / 4 + i, i, t, t, col)
-        val () = rect_at(r, x, y, sz / 4 + i, sz - i - t, t, t, col)
-    in
-        chevron_right_m(r, x, y, sz, col, n, m - 1)
-    end else
-        ()
+    dx: UiStep,
+    dy: UiStep,
+    way: Slant,
+    dots: PxNat,
+    thick: [t:int | 1 <= t; t <= 2] int(t),
+    col: uint
+):<1> void = rend_slant(r, x + dx, y + dy, way, dots, thick, col)
 
-fun chevron_down_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    sz: int(s),
-    col: uint,
-    n: int(n),
-    m: int(m)
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val t = chevron_width(sz)
-        val () = rect_at(r, x, y, i, sz / 4 + i, t, t, col)
-        val () = rect_at(r, x, y, sz - i - t, sz / 4 + i, t, t, col)
-    in
-        chevron_down_m(r, x, y, sz, col, n, m - 1)
-    end else
-        ()
+(* The chevrons: two strokes of half the size each. *)
+fn chevron_right(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val t = chevron_width(sz)
+    val () = slant_at(r, x, y, sz / 4, 0, SlantDown(), sz / 2, t, col)
+in
+    slant_at(r, x, y, sz / 4, sz - t, SlantUp(), sz / 2, t, col)
+end
+
+fn chevron_down(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val t = chevron_width(sz)
+    val n = sz / 2
+    val () = slant_at(r, x, y, 0, sz / 4, SlantDown(), n, t, col)
+in
+    slant_at(r, x, y, sz - n + 1 - t, sz / 4 + n - 1, SlantUp(), n, t, col)
+end
+
+fn chevron_left(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val n = sz / 2
+    val () = slant_at(r, x, y, 0, n - 1, SlantUp(), n, 2, col)
+in
+    slant_at(r, x, y, 0, sz - n - 1, SlantDown(), n, 2, col)
+end
 
 fun arrow_down_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
     r: !Rend,
@@ -189,30 +187,12 @@ fun arrow_left_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>
     end else
         ()
 
-fun chevron_left_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    sz: int(s),
-    col: uint,
-    n: int(n),
-    m: int(m)
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val () = rect_at(r, x, y, m - 1, i, 2, 2, col)
-        val () = rect_at(r, x, y, m - 1, sz - i - 2, 2, 2, col)
-    in
-        chevron_left_m(r, x, y, sz, col, n, m - 1)
-    end else
-        ()
-
 (* The half-size count is the number of strokes. *)
 fn draw_arrow_right(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     if sz >= 8 then
-        chevron_right_m(r, x, y, sz, col, n, n)
+        chevron_right(r, x, y, sz, col)
     else
         arrow_right_m(r, x, y, sz, col, n, n)
 end
@@ -221,7 +201,7 @@ fn draw_arrow_down(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = 
     val n = sz / 2
 in
     if sz >= 8 then
-        chevron_down_m(r, x, y, sz, col, n, n)
+        chevron_down(r, x, y, sz, col)
     else
         arrow_down_m(r, x, y, sz, col, n, n)
 end
@@ -230,7 +210,7 @@ fn draw_arrow_left(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = 
     val n = sz / 2
 in
     if sz >= 12 then
-        chevron_left_m(r, x, y, sz, col, n, n)
+        chevron_left(r, x, y, sz, col)
     else
         arrow_left_m(r, x, y, sz, col, n, n)
 end
@@ -245,26 +225,12 @@ fn draw_check(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
 in
 end
 
-(* Both diagonals of the sz by sz square, sz strokes each. *)
-fun close_icon_m{s:nat | s <= PX_MAX}{m:nat | m <= s} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    sz: int(s),
-    col: uint,
-    m: int(m)
-):<1> void =
-    if m > 0 then let
-        val i = sz - m
-        val () = rect_at(r, x, y, i, i, 1, 1, col)
-        val () = rect_at(r, x, y, m - 1, i, 1, 1, col)
-    in
-        close_icon_m(r, x, y, sz, col, m - 1)
-    end else
-        ()
-
-fn draw_close_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void =
-    close_icon_m(r, x, y, sz, col, sz)
+(* Both diagonals of the sz by sz square. *)
+fn draw_close_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val () = slant_at(r, x, y, 0, 0, SlantDown(), sz, 1, col)
+in
+    slant_at(r, x, y, 0, sz - 1, SlantUp(), sz, 1, col)
+end
 
 fn draw_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val () = rend_rect(r, x, y, sz / 2, 2, col)
@@ -273,50 +239,13 @@ fn draw_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void =
 in
 end
 
-(* A diagonal of n dots from (dx, dy): down to the right, or up to the right. *)
-fun slant_down_m{n:nat | n <= PX_MAX}{m:nat | m <= n} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    dx: PxSum,
-    dy: PxSum,
-    n: int(n),
-    m: int(m),
-    col: uint
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val () = rect_at(r, x, y, dx + i, dy + i, 2, 2, col)
-    in
-        slant_down_m(r, x, y, dx, dy, n, m - 1, col)
-    end else
-        ()
-
-fun slant_up_m{n:nat | n <= PX_MAX}{m:nat | m <= n} .<m>. (
-    r: !Rend,
-    x: UiIn,
-    y: UiIn,
-    dx: PxSum,
-    dy: PxSum,
-    n: int(n),
-    m: int(m),
-    col: uint
-):<1> void =
-    if m > 0 then let
-        val i = n - m
-        val () = rect_at(r, x, y, dx + i, dy - i, 2, 2, col)
-    in
-        slant_up_m(r, x, y, dx, dy, n, m - 1, col)
-    end else
-        ()
-
 fn draw_search_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val ring = max(6, sz - 3)
     val rad = ring / 2
     val tr = col_clear()
     val () = rend_rrect_ex(r, x, y, ring, ring, rad, rad, rad, rad, tr, tr, 1, col, 1)
 in
-    slant_down_m(r, x, y, ring - 2, ring - 2, 4, 4, col)
+    slant_at(r, x, y, ring - 2, ring - 2, SlantDown(), 4, 2, col)
 end
 
 fn draw_settings_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
@@ -347,7 +276,7 @@ fn draw_edit_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = l
     (* the pencil's strokes *)
     val steps = max(4, sz - 5)
     val () = rend_rrect_ex(r, x, y, sz, sz, 3, 3, 3, 3, tr, tr, 1, col, 1)
-    val () = slant_up_m(r, x, y, 3, sz - 5, steps, steps, col)
+    val () = slant_at(r, x, y, 3, sz - 5, SlantUp(), steps, 2, col)
 in
     rect_at(r, x, y, 2, sz - 3, 2, 1, col)
 end
@@ -394,18 +323,12 @@ fn draw_tick_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = l
     (* the short stroke: a third of the size, at least 3 *)
     val short = max(3, sz / 3)
     val foot_y = sz - 3
-    val () = slant_down_m(r, x, y, 0, foot_y - short, short, short, col)
+    val () = slant_at(r, x, y, 0, foot_y - short, SlantDown(), short, 2, col)
 in
     if sz >= short then
-        slant_up_m(r, x, y, short, foot_y, sz - short, sz - short, col)
+        slant_at(r, x, y, short, foot_y, SlantUp(), sz - short, 2, col)
     else
         ()
-end
-
-fn draw_chevron_thin_r(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
-    val n = sz / 2
-in
-    chevron_right_m(r, x, y, sz, col, n, n)
 end
 
 implement ui_draw_icon(f, r, icon, x, y, sz, col) =
@@ -422,7 +345,7 @@ implement ui_draw_icon(f, r, icon, x, y, sz, col) =
     | UI_ICON_SIDEBAR() => draw_sidebar_icon(r, x, y, sz, col)
     | UI_ICON_EDIT() => draw_edit_icon(r, x, y, sz, col)
     | UI_ICON_EYE() => draw_eye_icon(r, x, y, sz, col)
-    | UI_ICON_CHEVRON_RIGHT() => draw_chevron_thin_r(r, x, y, sz, col)
+    | UI_ICON_CHEVRON_RIGHT() => chevron_right(r, x, y, sz, col)
     | UI_ICON_NEW_FOLDER() => draw_new_folder_icon(r, x, y, sz, col)
     | UI_ICON_SORT() => draw_sort_icon(r, x, y, sz, col)
     | UI_ICON_TICK() => draw_tick_icon(r, x, y, sz, col)

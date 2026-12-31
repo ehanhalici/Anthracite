@@ -7,6 +7,7 @@ implement tex_is_none(t) = gpu_tex_same(t, gpu_tex_none())
 implement render_over(dev) =
     REND(@{
         dev = dev,
+        fine = false,
         batch = buf_make(BATCH_MAX_VERTICES * RENDER_VERTEX_BYTES),
         clip = viewport_box(1, 1),
         scissor = viewport_box(1, 1),
@@ -179,6 +180,14 @@ in
         in
             fold@(r)
         end
+end
+
+implement rend_fit(r, fit) = let
+    val+ @REND(s) = r
+    val () = gpu_fit(s.dev, fit)
+    val () = s.fine := fit.density > DENSITY_ONE
+in
+    fold@(r)
 end
 
 implement rend_begin(r, w, h) = let

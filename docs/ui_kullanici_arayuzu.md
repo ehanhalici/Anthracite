@@ -145,6 +145,13 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   açık sekmeler ve [ui_tab_history.sats](../src/ui_workspace/tabs/ui_tab_history.sats)
   girdileri yeni yol önekiyle güncellenir. Belgede orta tuş veya `Alt+Sol`
   sürüklemesi metin/embed seçimini bozmadan dikey kaydırma panı yapar.
+- **Parmak** ([touch_events.hats](../src/ui_workspace/application/private/ui/touch_events.hats)): Çekme, başladığı yerdeki şeyi
+  kaydırır (`TouchAim`: not, dosya ağacı, arama sonuçları, sekme şeridi, ayarlar, birleştirme penceresi); yan panelin kenarı ile
+  ayarların kaydırıcıları farenin sürüklemesi olur. Kaydırma çubukları parmakla tutulmaz. Satır satır kayan listelerde artan piksel
+  sonraki çekmeye kalır. Uzun basma sağ tuşun menüsünü açar, metinde altındaki sözcüğü de seçer; basılan yer zaten seçiliyse seçim
+  kalır. Seçimin iki ucunda tutamak çıkar ([touch_ends.hats](../src/ui_workspace/application/private/ui/touch_ends.hats)); 48 px'lik
+  çevresinden tutulur, öbür uç yerinde durur. İki parmak not yazısını ikişer piksel büyütür ya da küçültür. Tutamaklar ancak parmak
+  dokunduysa çizilir, fareyle hiç görünmez.
 - **İnce kaydırma çubukları ve bölünmüş odak:** Belge ve dosya ağacı sağ
   kenarlarında `UI_SCROLLBAR_IDLE_WIDTH = 4` (üzerine gelince/sürüklenince 6 px)
   tıklanabilir ve sürüklenebilir scrollbar gösterir. Bölünmüş görünümde etkin drag,

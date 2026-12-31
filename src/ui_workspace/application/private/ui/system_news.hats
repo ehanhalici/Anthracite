@@ -16,7 +16,8 @@ fun app_system_news(pf: !Ingress | a: !App, news: SystemNews): void =
                 | ~NewsNone() => ()
                 | ~NewsRest() => app_rests(pf | s)
                 | ~NewsFront() => ()
-                (* app_event_route took it: it can be a key *)
+                (* event_route.hats took them *)
+                | ~NewsTouch(_) => ()
                 | ~NewsEdit(_, text) => buf_free(text)
                 | ~NewsFolder(path) => let
                         val () = switch_to_vault(pf | s, buffer_c_string(path))

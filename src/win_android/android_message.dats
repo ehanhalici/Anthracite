@@ -6,10 +6,12 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
+staload "win/touch.sats"
 staload "win/text_field.sats"
 staload "win_android/android_message.sats"
 
@@ -28,7 +30,7 @@ in
     ToldEvent(event)
 end
 
-fn surface_of{w,h:int}(w: int(w), h: int(h)):<1> Told =
+fn surface_of{w,h,d:int}(w: int(w), h: int(h), density: int(d)):<1> Told =
     if w < 1 then
         ToldNonsense()
     else if h < 1 then
@@ -38,7 +40,7 @@ fn surface_of{w,h:int}(w: int(w), h: int(h)):<1> Told =
     else if h > PX_MAX_VALUE then
         ToldNonsense()
     else
-        ToldSurface(w, h)
+        ToldSurface(@{density = density_nearest(density), w = w, h = h})
 
 (* An event with a text: the length is one a text can have. *)
 fn event_with_text{w:pos | w <= 16}{n:int}(kind: EvKind, what: int(w), n: int(n)):<1> Told =
@@ -223,13 +225,30 @@ fn key_told{x,y:int}(x: int(x), y: int(y)):<1> Told =
         ToldKey(key_event_of(key, @{ctrl = ctrl, shift = shift, alt = alt}), typed)
     end
 
+(* A place past what a screen has is none, and so is the touch. *)
+fn touched{x,y,at:int}(kind: TouchKind, x: int(x), y: int(y), at: int(at)):<1> Told =
+    if x < ~PX_MAX_VALUE then
+        ToldNonsense()
+    else if x > PX_MAX_VALUE then
+        ToldNonsense()
+    else if y < ~PX_MAX_VALUE then
+        ToldNonsense()
+    else if y > PX_MAX_VALUE then
+        ToldNonsense()
+    else if at < 0 then
+        ToldNonsense()
+    else if at > 2147483647 then
+        ToldNonsense()
+    else
+        ToldTouch(@{kind = kind, at = at, x = x, y = y})
+
 implement told_of(message) = let
     val what = bufn_get32(message, 0)
     val x = bufn_get32(message, 1)
     val y = bufn_get32(message, 2)
 in
     if what = TOLD_SURFACE then
-        surface_of(x, y)
+        surface_of(x, y, bufn_get32(message, 3))
     else if what = TOLD_SURFACE_GONE then
         ToldSurfaceGone()
     else if what = TOLD_MOVE then
@@ -256,14 +275,64 @@ in
         key_told(x, y)
     else if what = TOLD_PASTE then
         event_with_text(KindSelNotify(), what, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_DOWN then
+        touched(TouchDown(), x, y, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_MOVE then
+        touched(TouchMove(), x, y, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_UP then
+        touched(TouchUp(), x, y, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_TWO then
+        touched(TouchTwo(), x, y, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_LOST then
+        touched(TouchLost(), x, y, bufn_get32(message, 3))
+    else if what = TOLD_TOUCH_RULES then
+        ToldRules(touch_rules_of(x, y))
     else
         ToldNonsense()
 end
 
 (* ---- News of the system ---- *)
 
+fn gesture_code(kind: GestureKind):<> [c:nat | c <= 7] int(c) =
+    case+ kind of
+    | GestureNone() => 0
+    | GestureTap() => 1
+    | GestureHold() => 2
+    | GesturePull() => 3
+    | GesturePulled() => 4
+    | GestureLeft() => 5
+    | GestureWider() => 6
+    | GestureCloser() => 7
+
+fn gesture_kind{c:int}(code: int(c)):<> GestureKind =
+    case+ code of
+    | 1 => GestureTap()
+    | 2 => GestureHold()
+    | 3 => GesturePull()
+    | 4 => GesturePulled()
+    | 5 => GestureLeft()
+    | 6 => GestureWider()
+    | 7 => GestureCloser()
+    | _ => GestureNone()
+
+implement gesture_event(gesture) =
+    @{
+        kind = KindSystem(),
+        x = gesture.x,
+        y = gesture.y,
+        button = ReadNoButton(),
+        mods = @{ctrl = false, shift = false, alt = false},
+        key = 0,
+        letter = gesture_code(gesture.kind)
+    }
+
+fn px_of(v: PxRead):<> Px = if v < ~PX_MAX_VALUE then ~PX_MAX_VALUE else v
+
 implement event_text_bytes(event) =
-    if is_kind_ev(event.kind, KindSystem()) orelse is_kind_ev(event.kind, KindSelNotify()) then let
+    if event.letter > 0 then
+        0
+    else if is_kind_ev(event.kind, KindSystem()) orelse is_kind_ev(event.kind, KindSelNotify())
+    then let
         val n = event.y
     in
         if n > 0 then n else 0
@@ -353,7 +422,11 @@ in
 end
 
 implement news_of(event, text) =
-    if event.x = TOLD_FOLDER then (
+    if event.letter > 0 then let
+        val () = text_let_go(text)
+    in
+        NewsTouch(@{kind = gesture_kind(event.letter), x = px_of(event.x), y = px_of(event.y)})
+    end else if event.x = TOLD_FOLDER then (
         case+ text of
         | ~Some_vt(path) => NewsFolder(path)
         | ~None_vt() => NewsNone()

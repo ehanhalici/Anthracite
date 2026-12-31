@@ -9,7 +9,9 @@ fun menu_hover_update(
 ): void =
     if is_menu_none(s.menu) then
         ()
-    else let
+    else if is_on(s.touch.seen) then
+    (* a finger rests over nothing: its tap opens the submenu, which would else lie under it before the press *)
+    () else let
         val mw = menu_width_shown(s)
         val in_sub =
             not(is_sub_none(s.menu_sub))

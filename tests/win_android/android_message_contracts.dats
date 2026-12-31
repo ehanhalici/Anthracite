@@ -15,6 +15,7 @@ staload "win/event_words.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
 staload "win/text_field.sats"
+staload "win/touch.sats"
 staload "win_android/android_message.sats"
 #include "foundation/checked_ix.hats"
 
@@ -43,27 +44,35 @@ end
 
 fn told(kind: int, x: int, y: int): Told = told_with(kind, x, y, 0)
 
-fn is_surface(kind: int, x: int, y: int): bool =
-    case+ told(kind, x, y) of
-    | ~ToldSurface(w, h) => w = x andalso h = y
+fn is_surface_of(kind: int, x: int, y: int, told_density: int, density: int): bool =
+    case+ told_with(kind, x, y, told_density) of
+    | ~ToldSurface(fit) => fit.w = x andalso fit.h = y andalso fit.density = density
     | ~ToldSurfaceGone() => false
     | ~ToldEvent(_) => false
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
     | ~ToldNonsense() => false
+
+fn is_surface(kind: int, x: int, y: int): bool = is_surface_of(kind, x, y, 168, 168)
 
 fn is_gone(kind: int): bool =
     case+ told(kind, 0, 0) of
     | ~ToldSurfaceGone() => true
-    | ~ToldSurface(_, _) => false
+    | ~ToldSurface(_) => false
     | ~ToldEvent(_) => false
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
     | ~ToldNonsense() => false
 
 fn is_nonsense(kind: int, x: int, y: int): bool =
     case+ told(kind, x, y) of
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
     | ~ToldNonsense() => true
-    | ~ToldSurface(_, _) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldEvent(_) => false
 
@@ -84,9 +93,11 @@ fn is_event(told_kind: int, x: int, y: int, kind: EvKind, button: int, at_x: int
             andalso button_number(e.button) = button
             andalso e.x = at_x
             andalso e.y = at_y
-    | ~ToldSurface(_, _) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
     | ~ToldNonsense() => false
 
 fn surfaces_wrong(): Nat =
@@ -112,7 +123,7 @@ fn events_wrong(): Nat =
 
 fn nonsense_wrong(): Nat =
     check("no kind", is_nonsense(0, 7, 9))
-        + check("a kind after the last", is_nonsense(15, 7, 9))
+        + check("a kind after the last", is_nonsense(21, 7, 9))
         + check("a kind below nothing", is_nonsense(~1, 7, 9))
 
 (* ---- News of the system ---- *)
@@ -147,6 +158,7 @@ fn news_word(news: SystemNews): Buf = let
             in
                 buf_free(typed)
             end
+        | ~NewsTouch(_) => buf_push_cstr(b, "touch")
     ): void
     val () = buf_terminate(b)
 in
@@ -163,7 +175,7 @@ fn is_news(kind: int, text_bytes: int, wanted: int, text: Option_vt(Buf), word: 
         in
             is_kind_ev(e.kind, KindSystem()) andalso event_text_bytes(e) = wanted andalso same
         end
-    | ~ToldSurface(_, _) => let
+    | ~ToldSurface(_) => let
             val () = system_news_free(news_of(event_bare(KindClose()), text))
         in
             false
@@ -178,6 +190,16 @@ fn is_news(kind: int, text_bytes: int, wanted: int, text: Option_vt(Buf), word: 
         in
             false
         end
+    | ~ToldTouch(_) => let
+            val () = system_news_free(news_of(event_bare(KindClose()), text))
+        in
+            false
+        end
+    | ~ToldRules(_) => let
+            val () = system_news_free(news_of(event_bare(KindClose()), text))
+        in
+            false
+        end
     | ~ToldNonsense() => let
             val () = system_news_free(news_of(event_bare(KindClose()), text))
         in
@@ -188,9 +210,11 @@ fn is_news(kind: int, text_bytes: int, wanted: int, text: Option_vt(Buf), word: 
 fn has_no_text(kind: int): bool =
     case+ told_with(kind, 7, 9, 5) of
     | ~ToldEvent(e) => event_text_bytes(e) = 0
-    | ~ToldSurface(_, _) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
     | ~ToldNonsense() => false
 
 (* No text is so long: the message is none. *)
@@ -198,9 +222,11 @@ fn is_no_text_length(text_bytes: int): bool =
     case+ told_with(11, 0, 0, text_bytes) of
     | ~ToldNonsense() => true
     | ~ToldEvent(_) => false
-    | ~ToldSurface(_, _) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldKey(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
 
 fn news_wrong(): Nat =
     check("behind the others", is_news(9, 0, 0, no_text(), "rest"))
@@ -290,7 +316,9 @@ fn is_key(
                 andalso e.mods.alt = alt
                 andalso same
         end
-    | ~ToldSurface(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldEvent(_) => false
     | ~ToldNonsense() => false
@@ -331,15 +359,87 @@ fn is_paste(text_bytes: int): bool =
     case+ told_with(14, 0, 0, text_bytes) of
     | ~ToldEvent(e) => is_kind_ev(e.kind, KindSelNotify()) andalso event_text_bytes(e) = text_bytes
     | ~ToldKey(_, _) => false
-    | ~ToldSurface(_, _) => false
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
+    | ~ToldSurface(_) => false
     | ~ToldSurfaceGone() => false
     | ~ToldNonsense() => false
 
 fn pastes_wrong(): Nat = check("a paste", is_paste(5)) + check("an empty clipboard", is_paste(0))
 
+(* ---- The fingers ---- *)
+
+(* The message tells this touch. *)
+fn is_touch(kind: int, x: int, y: int, at: int): bool =
+    case+ told_with(kind, x, y, at) of
+    | ~ToldTouch(t) => t.x = x andalso t.y = y andalso t.at = at
+    | ~ToldRules(_) => false
+    | ~ToldEvent(_) => false
+    | ~ToldKey(_, _) => false
+    | ~ToldSurface(_) => false
+    | ~ToldSurfaceGone() => false
+    | ~ToldNonsense() => false
+
+fn is_touch_nonsense(kind: int, x: int, y: int, at: int): bool =
+    case+ told_with(kind, x, y, at) of
+    | ~ToldNonsense() => true
+    | ~ToldTouch(_) => false
+    | ~ToldRules(_) => false
+    | ~ToldEvent(_) => false
+    | ~ToldKey(_, _) => false
+    | ~ToldSurface(_) => false
+    | ~ToldSurfaceGone() => false
+
+fn are_rules(slop: int, hold: int, told_slop: int, told_hold: int): bool =
+    case+ told(20, slop, hold) of
+    | ~ToldRules(rules) => rules.slop = told_slop andalso rules.hold = told_hold
+    | ~ToldTouch(_) => false
+    | ~ToldEvent(_) => false
+    | ~ToldKey(_, _) => false
+    | ~ToldSurface(_) => false
+    | ~ToldSurfaceGone() => false
+    | ~ToldNonsense() => false
+
+(* A gesture is the same behind the ring of events, and takes no text. *)
+fn passes(kind: GestureKind, code: int): bool = let
+    val event = gesture_event(@{kind = kind, x = ~7, y = 9})
+    val text_bytes = event_text_bytes(event)
+in
+    case+ news_of(event, None_vt()) of
+    | ~NewsTouch(g) =>
+        g.x = ~7
+            andalso g.y = 9
+            andalso text_bytes = 0
+            andalso event.letter = code
+            andalso (gesture_event(g)).letter = code
+    | ~NewsNone() => false
+    | ~NewsRest() => false
+    | ~NewsFront() => false
+    | ~NewsFolder(b) => (buf_free(b); false)
+    | ~NewsEdit(_, b) => (buf_free(b); false)
+end
+
+fn touches_wrong(): Nat =
+    check("a finger comes down", is_touch(15, 10, 20, 1234))
+        + check("it moves out of the window", is_touch(16, ~10, ~20, 0))
+        + check("it leaves", is_touch(17, 10, 20, 2147483647))
+        + check("two of them", is_touch(18, 300, 0, 5))
+        + check("a touch taken away", is_touch(19, 0, 0, 5))
+        + check("a time below nothing", is_touch_nonsense(15, 1, 2, ~1))
+        + check("a place no screen has", is_touch_nonsense(16, 2000000000, 2, 1))
+        + check("another one", is_touch_nonsense(16, 2, ~2000000000, 1))
+        + check("rules", are_rules(8, 500, 8, 500))
+        + check("rules that are none", are_rules(0, ~1, 8, 400))
+        + check("a hold", passes(GestureHold(), 2))
+        + check("a pull", passes(GesturePull(), 3))
+        + check("where it is", passes(GesturePulled(), 4))
+        + check("its end", passes(GestureLeft(), 5))
+        + check("wider", passes(GestureWider(), 6))
+        + check("closer", passes(GestureCloser(), 7))
+
 implement main() = let
     val messages = surfaces_wrong() + events_wrong() + nonsense_wrong() + news_wrong()
-    val wrong = messages + edits_wrong() + keys_wrong() + pastes_wrong()
+    val wrong = messages + edits_wrong() + keys_wrong() + pastes_wrong() + touches_wrong()
     val live = mem_live()
     val () = println!("event=android_message_contracts wrong=", wrong, " live=", live)
 in

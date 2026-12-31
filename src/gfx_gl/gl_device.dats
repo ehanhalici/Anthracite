@@ -12,6 +12,7 @@ staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "os/cstr.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 staload "gfx/draw_types.sats"
@@ -97,6 +98,9 @@ in
         rect_loc_radii = glGetUniformLocation(rect_prog, "u_radii"),
         rect_loc_border = glGetUniformLocation(rect_prog, "u_border_col"),
         rect_loc_params = glGetUniformLocation(rect_prog, "u_params"),
+        density = DENSITY_ONE,
+        screen_w = 1,
+        screen_h = 1,
         blur_w = 0,
         blur_h = 0
     })
@@ -173,17 +177,48 @@ in
     glDeleteBuffers(1, vbo)
 end
 
+implement gpu_fit(d, fit) = let
+    val+ @GPU_GL(s) = d
+    val () = s.density := fit.density
+    val () = s.screen_w := fit.w
+    val () = s.screen_h := fit.h
+in
+    fold@(d)
+end
+
+(* The screen under a frame of w x h. *)
+fn screen_under(d: !GpuDev, w: PxPos, h: PxPos): ScreenFit = let
+    val+ GPU_GL(s) = d
+in
+    if s.density = DENSITY_ONE then
+        screen_as_is(w, h)
+    else
+        @{density = s.density, w = s.screen_w, h = s.screen_h}
+end
+
+(* A side of the screen in pixels of the frame, a part of one included. *)
+fn view_side(side: PxPos, density: Density): float =
+    g0float2float_double_float(n_i2d(side) / density_ratio(density))
+
+(* A program is told the size of what it draws on, which is in proportion to the viewport. *)
+fn view_told(d: !GpuDev, at: UniformLoc, w: PxPos, h: PxPos): void = let
+    val screen = screen_under(d, w, h)
+in
+    glUniform2f(at, view_side(screen.w, screen.density), view_side(screen.h, screen.density))
+end
+
 (* The program of plain and textured quads, told the size of the frame. *)
 fn base_program(d: !GpuDev, w: PxPos, h: PxPos): void = let
     val+ GPU_GL(s) = d
     val () = glUseProgram(s.prog)
-    val () = glUniform2f(s.loc_view, f_of(w), f_of(h))
+    val () = view_told(d, s.loc_view, w, h)
 in
     glUniform1i(s.loc_tex, 0)
 end
 
 implement gpu_begin(d, w, h, ground) = let
-    val () = glViewport(0, 0, w, h)
+    val screen = screen_under(d, w, h)
+    val () = glViewport(0, 0, screen.w, screen.h)
     val () = glDisable(GL_SCISSOR_TEST)
     val () = glClearColor(
         color_red(ground),
@@ -198,10 +233,14 @@ end
 
 (* The scissor's origin is the bottom left of the surface: height pixels up from the top, less the
    clip's top and extent. *)
-fn clip_apply(height: PxPos, clip: RenderClipBox): void = let
+fn clip_apply(screen: ScreenFit, clip: RenderClipBox): void = let
+    val left = edge_before(clip.x, screen.density)
+    val top = edge_before(clip.y, screen.density)
+    val right = edge_after(clip.x + clip.width, screen.density)
+    val bottom = edge_after(clip.y + clip.height, screen.density)
     val () = glEnable(GL_SCISSOR_TEST)
 in
-    glScissor(clip.x, height - clip.y - clip.height, clip.width, clip.height)
+    glScissor(left, screen.h - bottom, max(0, right - left), max(0, bottom - top))
 end
 
 (* The whole viewport needs no scissor. *)
@@ -209,7 +248,7 @@ implement gpu_scissor(d, w, h, clip) =
     if clip_is(clip, viewport_box(w, h)) then
         glDisable(GL_SCISSOR_TEST)
     else
-        clip_apply(h, clip)
+        clip_apply(screen_under(d, w, h), clip)
 
 fn upload_batch(d: !GpuDev, batch: !Buf, count: VertexCount): void = let
     val+ GPU_GL(s) = d
@@ -238,7 +277,7 @@ fn round_uniforms(d: !GpuDev, w: PxPos, h: PxPos, shape: RoundRect): void = let
     val+ GPU_GL(s) = d
     val line = shape.border_color
     val () = glUseProgram(s.rect_prog)
-    val () = glUniform2f(s.rect_loc_view, f_of(w), f_of(h))
+    val () = view_told(d, s.rect_loc_view, w, h)
     val () = glUniform2f(s.rect_loc_size, f_of(shape.w), f_of(shape.h))
     val () = glUniform4f(
         s.rect_loc_radii,
@@ -255,7 +294,13 @@ fn round_uniforms(d: !GpuDev, w: PxPos, h: PxPos, shape: RoundRect): void = let
         color_alpha(line)
     )
 in
-    glUniform4f(s.rect_loc_params, f_of(shape.border), f_of(shape.softness), f_of(0), f_of(0))
+    glUniform4f(
+        s.rect_loc_params,
+        f_of(shape.border),
+        f_of(shape.softness),
+        view_side(1, s.density),
+        f_of(0)
+    )
 end
 
 implement gpu_draw_round(d, w, h, batch, count, shape) = let
@@ -307,11 +352,12 @@ in
 end
 
 implement gpu_capture(d, w, h) = let
-    val () = capture_prepare(d, w, h)
+    val screen = screen_under(d, w, h)
+    val () = capture_prepare(d, screen.w, screen.h)
     val+ GPU_GL(s) = d
     val () = glBindTexture(GL_TEXTURE_2D, s.blur_tex)
 in
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h)
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, screen.w, screen.h)
 end
 
 implement gpu_captured(d) = let
@@ -320,14 +366,15 @@ in
     s.blur_tex
 end
 
-(* OpenGL copies a frame bottom row first. *)
+(* OpenGL copies a frame bottom row first. A last row that stands out of the screen by a part is not told apart: what is
+   captured is only shown blurred. *)
 implement gpu_captured_v(y, h) = (n_i2d(h) - y) / n_i2d(h)
 
 implement gpu_draw_blurred(d, w, h, batch, count, radius) = let
     val () = upload_batch(d, batch, count)
     val+ GPU_GL(s) = d
     val () = glUseProgram(s.blur_prog)
-    val () = glUniform2f(s.blur_loc_view, f_of(w), f_of(h))
+    val () = view_told(d, s.blur_loc_view, w, h)
     val () = glUniform1i(s.blur_loc_tex, 0)
     val () = glUniform2f(s.blur_loc_pixel, f_of(radius) / f_of(w), f_of(radius) / f_of(h))
     val () = glActiveTexture(GL_TEXTURE0)

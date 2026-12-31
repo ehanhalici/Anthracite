@@ -10,8 +10,10 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "os/stop_signal.sats"
 staload "os/wake.sats"
+staload "os/process.sats"
 staload "os_posix/wait.sats"
 staload "win/input.sats"
 staload "win/event_words.sats"
@@ -19,6 +21,7 @@ staload "win/event_ring.sats"
 staload "win/win.sats"
 staload "win/win_events.sats"
 staload "win/system_news.sats"
+staload "win/touch.sats"
 staload "os_android/java_side.sats"
 staload "win_android/android_link.sats"
 staload "win_android/android_message.sats"
@@ -32,13 +35,20 @@ staload "win_android/win_state.sats"
 
 fn selection_none():<> SelectionPlace = @{owned = false, due = false, paste = false}
 
-fn plat_over(link: AndroidLink, surface: Surface, ring: EventRing, w: PxPos, h: PxPos):<1> Plat =
+fn plat_over(
+    link: AndroidLink,
+    surface: Surface,
+    ring: EventRing,
+    fit: ScreenFit,
+    rules: TouchRules
+):<1> Plat =
     ANDROID_WIN(@{
         link = link,
         surface = surface,
         ring = ring,
-        w = w,
-        h = h,
+        w = fitted_side(fit.w, fit.density),
+        h = fitted_side(fit.h, fit.density),
+        fit = fit,
         wake = ~1,
         running = On,
         ended = false,
@@ -47,6 +57,8 @@ fn plat_over(link: AndroidLink, surface: Surface, ring: EventRing, w: PxPos, h: 
         told = OfClipboard(),
         pasted = None_vt(),
         news = NewsNone(),
+        touch = touch_rest(),
+        rules = rules,
         text = bufn_make(KEY_TEXT_BYTES),
         text_n = 0
     })
@@ -79,7 +91,7 @@ fn early_event(ring: !EventRing >> _, event: WindowEvent):<1> void =
         event_let_go(event)
 
 datavtype FirstWindow =
-    | {l:agz} FirstWindow of (WindowHeld(l) | ptr(l), PxPos, PxPos)
+    | {l:agz} FirstWindow of (WindowHeld(l) | ptr(l), ScreenFit)
     (* logged *)
     | FirstNone of ()
 
@@ -114,9 +126,9 @@ fun first_window{k:nat} .<k>. (
             end
         | ~NewsTold(told) => (
                 case+ told of
-                | ~ToldSurface(w, h) => (
+                | ~ToldSurface(fit) => (
                         case+ link_window(link) of
-                        | ~WindowTaken(held | window) => FirstWindow(held | window, w, h)
+                        | ~WindowTaken(held | window) => FirstWindow(held | window, fit)
                         | ~WindowMissing() => first_window(link, ring, tries - 1)
                     )
                 | ~ToldSurfaceGone() => let
@@ -130,6 +142,8 @@ fun first_window{k:nat} .<k>. (
                         first_window(link, ring, tries - 1)
                     end
                 | ~ToldKey(_, _) => first_window(link, ring, tries - 1)
+                | ~ToldTouch(_) => first_window(link, ring, tries - 1)
+                | ~ToldRules(_) => first_window(link, ring, tries - 1)
                 | ~ToldNonsense() => first_window(link, ring, tries - 1)
             )
 
@@ -149,9 +163,10 @@ in
                 in
                     PlatRefused(PlatNoDisplay())
                 end
-            | ~FirstWindow(held | window, w, h) => (
+            | ~FirstWindow(held | window, fit) => (
                     case+ surface_open(held | window) of
-                    | ~SurfaceReady(surface) => PlatReady(plat_over(link, surface, ring, w, h))
+                    | ~SurfaceReady(surface) =>
+                        PlatReady(plat_over(link, surface, ring, fit, touch_rules()))
                     | ~SurfaceRefused() => let
                             val () = ring_free(ring)
                             val () = link_close(link)
@@ -186,6 +201,14 @@ implement platform_dimensions(p) = let
     val () = fold@(p)
 in
     size
+end
+
+implement plat_fit(p) = let
+    val+ @ANDROID_WIN(r) = p
+    val fit = r.fit
+    val () = fold@(p)
+in
+    fit
 end
 
 implement plat_set_wh(p, w, h) = let
@@ -227,7 +250,7 @@ end
 (* ---- Messages ---- *)
 
 (* The window is there: the frame is drawn for it anew, whatever size the one before had. *)
-fn surface_told(p: !Plat, w: PxPos, h: PxPos):<1> void = let
+fn surface_told(p: !Plat, fit: ScreenFit):<1> void = let
     val+ @ANDROID_WIN(r) = p
 in
     case+ link_window(r.link) of
@@ -238,10 +261,11 @@ in
         end
     | ~WindowTaken(held | window) => let
             val () = surface_shown(held | r.surface, window)
+            val () = r.fit := fit
             val size = @{
                 kind = KindResize(),
-                x = w,
-                y = h,
+                x = fitted_side(fit.w, fit.density),
+                y = fitted_side(fit.h, fit.density),
                 button = ReadNoButton(),
                 mods = @{ctrl = false, shift = false, alt = false},
                 key = 0,
@@ -254,9 +278,84 @@ in
         end
 end
 
+(* ---- The fingers ---- *)
+
+fn pointer_event(kind: EvKind, button: ButtonRead, x: Px, y: Px):<> WindowEvent =
+    @{
+        kind = kind,
+        x = x,
+        y = y,
+        button = button,
+        mods = @{ctrl = false, shift = false, alt = false},
+        key = 0,
+        letter = 0
+    }
+
+(* A short touch is a mouse that comes, presses and goes: under a finger that left nothing stays marked. *)
+fn tap_put(ring: !EventRing >> _, x: Px, y: Px):<1> void = let
+    val () = event_put(ring, pointer_event(KindMotion(), ReadNoButton(), x, y))
+    val () = event_put(ring, pointer_event(KindDown(), ReadLeft(), x, y))
+    val () = event_put(ring, pointer_event(KindUp(), ReadLeft(), x, y))
+in
+    event_put(ring, pointer_event(KindMotion(), ReadNoButton(), ~1, ~1))
+end
+
+fn gesture_put(ring: !EventRing >> _, gesture: Gesture):<1> void =
+    case+ gesture.kind of
+    | GestureNone() => ()
+    | GestureTap() => tap_put(ring, gesture.x, gesture.y)
+    | GestureHold() => event_put(ring, gesture_event(gesture))
+    | GesturePull() => event_put(ring, gesture_event(gesture))
+    | GesturePulled() => event_put(ring, gesture_event(gesture))
+    | GestureLeft() => event_put(ring, gesture_event(gesture))
+    | GestureWider() => event_put(ring, gesture_event(gesture))
+    | GestureCloser() => event_put(ring, gesture_event(gesture))
+
+fn touch_done(p: !Plat, touch: Touch):<1> void = let
+    val+ @ANDROID_WIN(r) = p
+    val gesture = touch_taken(r.touch, r.rules, touch)
+    val () = gesture_put(r.ring, gesture)
+in
+    fold@(p)
+end
+
+(* The clock of the times Java gives: it starts anew every 2^31 milliseconds. *)
+fn touch_now():<!ref> TouchTime =
+    int_of_llint(llint_nmod(llint_ndiv(mono_ns(), 1000000LL), 2147483648LL))
+
+(* What a finger or a glide has waited for. *)
+fn touch_ticked(p: !Plat):<1> void = let
+    val+ @ANDROID_WIN(r) = p
+    val due = touch_due(r.touch, r.rules, 0)
+    val () = fold@(p)
+in
+    if due < 0 then
+        ()
+    else
+        touch_done(p, @{kind = TouchTick(), at = touch_now(), x = 0, y = 0})
+end
+
+(* A wait of ms, or until a tick is due. *)
+fn wait_till_due(p: !Plat, ms: WaitMs):<!ref> WaitMs = let
+    val+ @ANDROID_WIN(r) = p
+    val touch = r.touch
+    val rules = r.rules
+    val () = fold@(p)
+    val due = touch_due(touch, rules, touch_now())
+in
+    if due < 0 then
+        ms
+    else if ms < 0 then
+        due
+    else if ms < due then
+        ms
+    else
+        due
+end
+
 fn told_done(p: !Plat, told: Told):<1> void =
     case+ told of
-    | ~ToldSurface(w, h) => surface_told(p, w, h)
+    | ~ToldSurface(fit) => surface_told(p, fit)
     | ~ToldSurfaceGone() => let
             val+ @ANDROID_WIN(r) = p
             val () = surface_hidden(r.surface)
@@ -281,6 +380,13 @@ fn told_done(p: !Plat, told: Told):<1> void =
             case+ answer of
             | RingHas() => ()
             | RingFull() => println!("event=android_event status=dropped reason=too_many_wait")
+        end
+    | ~ToldTouch(touch) => touch_done(p, touch)
+    | ~ToldRules(rules) => let
+            val+ @ANDROID_WIN(r) = p
+            val () = r.rules := rules
+        in
+            fold@(p)
         end
     | ~ToldNonsense() => println!("event=android_message status=rejected reason=unknown")
 
@@ -351,6 +457,7 @@ end
 
 implement plat_pending(p) = let
     val () = messages_taken(p, MESSAGES_AT_ONCE)
+    val () = touch_ticked(p)
 in
     if is_ending(p) then 0 else events_waiting(p)
 end
@@ -452,6 +559,7 @@ implement plat_wait(p, ms) =
         if waiting > 0 then
             waiting
         else let
+            val ms = wait_till_due(p, ms)
             val+ @ANDROID_WIN(r) = p
             val ready = descriptors_wait(link_listens(r.link), r.wake, ms)
             val () = fold@(p)

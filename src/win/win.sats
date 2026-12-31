@@ -11,6 +11,7 @@ staload "win/text_field.sats"
 staload "flag.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "os/wake.sats"
 #if defined(ANTHRACITE_WIN_WL)
 #then
@@ -48,6 +49,8 @@ fun plat_close(p: Plat):<1> void
 #define PLAT_DEFAULT_W 1100
 #define PLAT_DEFAULT_H 720
 fun platform_dimensions(p: !Plat):<> @(PxPos, PxPos)
+(* The screen the window lies on, of which it is as large as its last resize said. *)
+fun plat_fit(p: !Plat):<> ScreenFit
 (* Told of every resize before the next frame begins. *)
 fun plat_set_wh(p: !Plat, w: PxPos, h: PxPos):<1> void
 fun plat_running(p: !Plat):<!ref> Toggle

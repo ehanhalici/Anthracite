@@ -70,7 +70,7 @@ fn raster_outline{g:nat}(
     g: &gmet >> _
 ):<1> void = let
     val advance = load_outline(f, gid, font_scale26(f))
-    val ax = glyph_advance_px(weigh_outline(f, draw, advance))
+    val ax = ink_advance_px(f, weigh_outline(f, draw, advance))
 in
     glyph_bitmap(f, r, ax, font_outline_box(f), g)
 end

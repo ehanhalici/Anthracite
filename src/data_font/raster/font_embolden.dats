@@ -20,15 +20,18 @@ staload "data_font/glyph/core/glyph_component.sats"
 staload "data_font/raster/font_fixed.sats"
 staload "data_font/raster/font_gray.sats"
 staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_metrics.sats"
 staload "data_font/raster/private/font_embolden.sats"
 
-fn per1024{w:nat | w <= 262080}(w: int(w)):<> BoldStrength = let
-    prval () = quotient_mul_le{w}{1024}()
+(* An em over 24 of a size in 26.6 pixels: 65536 is 64 * 1024. *)
+fn strength_at{n:nat | n <= 6144}(ink: int(n)):<> BoldStrength = let
+    val w = 2730 * ink
+    prval () = quotient_mul_le{2730 * n}{65536}()
 in
-    arith_ndiv(w, 1024)
+    arith_ndiv(w, 65536)
 end
 
-implement bold_strength26(px) = per1024(px * 2730)
+implement bold_strength26(px) = strength_at(64 * px)
 
 (* ---- integer helpers ---- *)
 
@@ -752,7 +755,7 @@ in
 end
 
 implement outline_embolden(f, advance) = let
-    val strength = bold_strength26(font_get_px(f))
+    val strength = strength_at(font_ink_size(f))
     val () = embolden_points(f, half_of(strength))
 in
     if advance > 0 then

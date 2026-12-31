@@ -38,6 +38,88 @@ end
 implement rend_quad(r, tex, mode, x, y, w, h, u0d, v0d, u1d, v1d, c) =
     rend_quad_pixels(r, tex, mode, n_i2d(x), n_i2d(y), n_i2d(w), n_i2d(h), u0d, v0d, u1d, v1d, c)
 
+(* The stroke between its ends (x0, y0) and (x1, y1), top first, half of it on either side. *)
+fn band_pushed(
+    r: !Rend,
+    x0: double,
+    y0: double,
+    x1: double,
+    y1: double,
+    half: double,
+    c: uint
+): void = let
+    val u = i2f(SOLID_VERTEX_U)
+    val z = i2f(0)
+    val cr = color_red(c)
+    val cg = color_green(c)
+    val cb = color_blue(c)
+    val ca = color_alpha(c)
+    val top = anth_d2f(y0)
+    val bottom = anth_d2f(y1)
+    val () = push(r, anth_d2f(x0 - half), top, cr, cg, cb, ca, u, z)
+    val () = push(r, anth_d2f(x0 + half), top, cr, cg, cb, ca, u, z)
+    val () = push(r, anth_d2f(x1 + half), bottom, cr, cg, cb, ca, u, z)
+    val () = push(r, anth_d2f(x0 - half), top, cr, cg, cb, ca, u, z)
+    val () = push(r, anth_d2f(x1 + half), bottom, cr, cg, cb, ca, u, z)
+    val () = push(r, anth_d2f(x1 - half), bottom, cr, cg, cb, ca, u, z)
+in
+end
+
+(* As wide across as the squares look: those of one pixel and a half, those of two and a third. *)
+fn slant_band(
+    r: !Rend,
+    x: SlantPlace,
+    y: SlantPlace,
+    way: Slant,
+    dots: PxPos,
+    thick: WindowH,
+    c: uint
+): void = let
+    val reach = n_i2d(dots) - 1.0 + n_i2d(thick)
+    val half = 0.35 + 0.4 * n_i2d(thick)
+    val left = n_i2d(x)
+    val top = (
+        case+ way of
+        | SlantDown() => n_i2d(y)
+        | SlantUp() => n_i2d(y) - n_i2d(dots) + 1.0
+    ): double
+    val show = quad_admit(
+        r,
+        anth_d2f(left - half),
+        anth_d2f(top),
+        anth_d2f(left + reach + half),
+        anth_d2f(top + reach)
+    )
+in
+    if quad_hidden(show) then
+        ()
+    else let
+        val () = bind_mode(r, ShadeSolid, gpu_tex_none())
+        val () =
+            case+ way of
+            | SlantDown() => band_pushed(r, left, top, left + reach, top + reach, half, c)
+            | SlantUp() => band_pushed(r, left + reach, top, left, top + reach, half, c)
+    in
+        quad_queued(r, show)
+    end
+end
+
+fn is_fine(r: !Rend): bool = let
+    val+ @REND(s) = r
+    val fine = s.fine
+    val () = fold@(r)
+in
+    fine
+end
+
+implement rend_slant(r, x, y, way, dots, thick, c) =
+    if dots <= 0 then
+        ()
+    else if is_fine(r) then
+        slant_band(r, x, y, way, dots, thick, c)
+    else
+        slant_dots(r, x, y, way, dots, dots, thick, c)
+
 implement rend_capture(r) = let
     val () = rend_flush(r)
     val+ @REND(s) = r

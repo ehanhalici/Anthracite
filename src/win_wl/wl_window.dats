@@ -9,6 +9,7 @@ staload "flag.sats"
 staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/screen_fit.sats"
 staload "mem.sats"
 staload "os/stop_signal.sats"
 staload "os/wake.sats"
@@ -69,6 +70,13 @@ in
 end
 
 (* ---- The state ---- *)
+
+(* a pixel of the program is one of the screen *)
+implement plat_fit(p) = let
+    val @(w, h) = platform_dimensions(p)
+in
+    screen_as_is(w, h)
+end
 
 implement platform_dimensions(p) = let
     val+ @WL_WIN(r) = p
