@@ -93,5 +93,10 @@ typedef PollFd = $extype_struct "struct pollfd" of {
 }
 
 (* Sleeps until one of the n has something to tell, at most ms milliseconds (below 0: as long as it takes):
-   how many have, below 0 when a signal or an error broke it off. One with a negative fd is not asked. *)
-fun os_poll{n:nat}(fds: &(@[PollFd][n]) >> _, n: ulint(n), ms: int):<!wrt> int = "mac#poll"
+   how many have, below 0 when a signal or an error broke it off. One with a negative fd is not asked. The bound: the
+   count is 32 bits wide on Android, 64 elsewhere. *)
+fun os_poll{n:nat | n <= 1024}(
+    fds: &(@[PollFd][n]) >> _,
+    n: ulint(n),
+    ms: int
+):<!wrt> int = "mac#poll"

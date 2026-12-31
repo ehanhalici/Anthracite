@@ -241,13 +241,15 @@ def built_backends(build):
         return {"src/" + line.strip() for line in f if line.strip()}
 
 
-def has_headers(rel, built):
+def has_headers(rel, built, other_target=False):
     """Whether the C headers a file asks for are there in a build of these backends: a file outside the backends, and
     one of a backend that calls no library, needs none of one system. The tests of a backend lie in tests/ under its
-    name."""
+    name. other_target: the build is not for this machine, whose libraries it cannot count on."""
     backend = backend_of(re.sub(r"^tests/", "src/", rel))
     if backend is None or backend in ("src/gfx_cpu", "src/gfx_gpu"):
         return True
+    if other_target and "src/os_win" not in (built or ()):
+        return backend in (built or ())
     return (backend in WINDOWS_BACKENDS) == ("src/os_win" in (built or ()))
 
 

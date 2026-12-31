@@ -110,6 +110,7 @@ syscall = { where = ["src/os_linux"], elsewhere = "GetFileInformationByHandle; R
 madvise = { where = ["src/os_linux"], elsewhere = "VirtualAlloc, without the hints" }
 sched_getcpu = { where = ["src/os_linux"], elsewhere = "GetCurrentProcessorNumber" }
 ioctl = { where = ["src/os_linux"], elsewhere = "no counters" }
+memfd_create = { where = ["src/win_wl"], only = "a build for Android, which has no shm_open (cmake/Android.cmake), until it has a window of its own", elsewhere = "shm_open" }
 
 # The calls of Windows 10. `dll`: the library that has it. `where`: the only directories that may use it.
 [win32]
@@ -259,7 +260,8 @@ where = ["src/gfx_dx", "src/surf_dx_win32"]
 __acrt_iob_func = { what = "stdout and stderr on Windows", only = ["src/os_win"] }
 __cxa_atexit = "the C library's start"
 __cxa_finalize = "the C library's start"
-__errno_location = "errno"
+__errno = { what = "errno", only = "a build for Android" }
+__errno_location = { what = "errno", only = "a build over glibc or musl" }
 __gmon_start__ = "the C library's start"
 __libc_start_main = "the C library's start"
 __mingw_fprintf = { what = "fprintf on Windows, with the formats of C99", only = ["src/os_win"] }

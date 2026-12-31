@@ -14,11 +14,19 @@ foreach(target IN LISTS ANTHRACITE_CHECK_TARGETS)
       if(NOT target STREQUAL "anthracite")
         target_link_libraries("${target}" PRIVATE host_program anthracite_platform)
       endif()
-      # What a test script starts by the name without .exe: the program in Wine, its lines ended as on the other systems
-      # (the C library of Windows ends them in a carriage return too).
+    endif()
+    # What a test script starts by the name without the suffix, when another program runs it: Wine, its lines ended as on
+    # the other systems (the C library of Windows ends them in a carriage return too), or QEMU for the ARM of Android.
+    if(CMAKE_CROSSCOMPILING_EMULATOR)
+      set(shell "/bin/sh")
+      set(lines "")
+      if(ANTHRACITE_WINDOW STREQUAL "win32")
+        set(shell "/usr/bin/env bash")
+        set(lines " > >(exec sed -u 's/\\r$//')")
+      endif()
       file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>" CONTENT
-"#!/usr/bin/env bash
-exec '${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:${target}>' \"$@\" > >(exec sed -u 's/\\r$//')
+"#!${shell}
+exec '${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:${target}>' \"$@\"${lines}
 " FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
     endif()
   endif()
@@ -41,3 +49,14 @@ add_custom_target(check-perf
   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
   DEPENDS check-build
   USES_TERMINAL)
+# QEMU takes up to twenty times as long as the processor.
+if(ANTHRACITE_ANDROID AND CMAKE_CROSSCOMPILING_EMULATOR)
+  get_property(tests DIRECTORY PROPERTY TESTS)
+  foreach(test IN LISTS tests)
+    get_property(seconds TEST "${test}" PROPERTY TIMEOUT)
+    if(seconds)
+      math(EXPR seconds "${seconds} * 20")
+      set_tests_properties("${test}" PROPERTIES TIMEOUT "${seconds}")
+    endif()
+  endforeach()
+endif()

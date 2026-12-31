@@ -467,7 +467,7 @@ static void pin(int cpu) {
   cpu_set_t set;
   CPU_ZERO(&set);
   CPU_SET(cpu, &set);
-  pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
+  sched_setaffinity(0, sizeof(set), &set); /* 0: the thread that asks */
 }
 
 /* The measured window of a thread: it opens when the start flag is set. */
@@ -738,7 +738,9 @@ int main(int argc, char **argv) {
     failures, (unsigned long long)after.threads, (unsigned long long)after.segments,
     (unsigned long long)after.remote_frees, (unsigned long long)(after.committed >> 20), (unsigned long long)after.libc_fallback);
   CHECK(after.remote_frees > 0, "remote free path exercised");
-  CHECK(after.libc_fallback == before.libc_fallback, "no allocation fell back to libc");
+  /* The arena is a part of the memory there is: that of a phone may be full before the 12 workers are served. */
+  CHECK(after.libc_fallback == before.libc_fallback || after.committed + (64ull << 20) > after.reserved,
+    "no allocation fell back to libc while the arena had room");
   /* Heaps of finished threads are adopted: at most 12 workers + main at once. */
   CHECK(after.threads <= 13, "finished threads' heaps are reused (%llu heaps)", (unsigned long long)after.threads);
   return failures ? 1 : 0;

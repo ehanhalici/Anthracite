@@ -16,6 +16,12 @@ extern long syscall(long, ...);
  * ATS has no name for. (machine_linux.dats takes this face in twice: by its own name and by machine_c.sats.) */
 #ifndef ANTH_LINUX_COUNTER_ASKED
 #define ANTH_LINUX_COUNTER_ASKED
+/* What ioctl is asked with: glibc has another type for it than musl and bionic. */
+#ifdef __GLIBC__
+typedef unsigned long anth_ioctl_request;
+#else
+typedef int anth_ioctl_request;
+#endif
 static inline void anth_counter_asked(struct perf_event_attr *asked, unsigned long long event) {
   *asked = (struct perf_event_attr){.size = sizeof *asked, .type = PERF_TYPE_HARDWARE, .config = event, .disabled = 1, .exclude_kernel = 1, .exclude_hv = 1};
 }
@@ -124,7 +130,7 @@ fun address_after{o:nat}(start: ptr, offset: llint(o)):<> ptr = "mac#atspre_add_
 
 (* What a counter counts, and what is asked of one. *)
 abst@ype HardwareEvent = $extype "unsigned long long"
-abst@ype CounterRequest = $extype "unsigned long"
+abst@ype CounterRequest = $extype "anth_ioctl_request"
 
 macdef PERF_COUNT_HW_CPU_CYCLES = $extval(HardwareEvent, "PERF_COUNT_HW_CPU_CYCLES")
 macdef PERF_COUNT_HW_INSTRUCTIONS = $extval(HardwareEvent, "PERF_COUNT_HW_INSTRUCTIONS")

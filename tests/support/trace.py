@@ -15,8 +15,9 @@ from pathlib import Path
 TRACEME, GETREGS, SETREGS, SYSCALL, SETOPTIONS = 0, 12, 13, 24, 0x4200
 TRACESYSGOOD, EXITKILL = 0x1, 0x100000
 Registers = ctypes.c_ulonglong * 27
-R8, RAX, RDX, RSI, RDI, ORIG_RAX, RIP = 9, 10, 12, 13, 14, 15, 16
+R10, R8, RAX, RDX, RSI, RDI, ORIG_RAX, RIP = 7, 9, 10, 12, 13, 14, 15, 16
 WORD = 1 << 64
+X86_64 = 62         # e_machine (elf.h)
 AT_FDCWD = -100
 # System call numbers (asm/unistd_64.h).
 READ, WRITE, OPEN, CLOSE, POLL = 0, 1, 2, 3, 7
@@ -25,14 +26,26 @@ NANOSLEEP, FCNTL, FSYNC, RENAME, LINK, UNLINK = 35, 72, 74, 82, 86, 87
 GETDENTS64, CLOCK_NANOSLEEP = 217, 230
 INOTIFY_ADD_WATCH, OPENAT, INOTIFY_INIT1, RENAMEAT2 = 254, 257, 294, 316
 PIDFD_OPEN, PIDFD_GETFD = 434, 438
+UNLINKAT, LINKAT, PPOLL = 263, 265, 271
 
 LIBC = ctypes.CDLL(None, use_errno=True)
 LIBC.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
 LIBC.ptrace.restype = ctypes.c_long
 
 
-def is_supported():
-    return platform.system() == "Linux" and platform.machine() == "x86_64"
+def is_supported(exe):
+    """This machine can trace the program: one for another processor runs in an emulator, whose calls and signals are
+    not the program's own."""
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        return False
+    with open(exe, "rb") as program:
+        head = program.read(20)
+    return head[:4] == b"\x7fELF" and int.from_bytes(head[18:20], "little") == X86_64
+
+
+def is_for_android(exe):
+    """The program has the C library of Android, which sets signals and reserves memory of its own."""
+    return b"Android\0" in Path(exe).read_bytes()
 
 
 def ptrace(request, pid, data=None):
@@ -54,6 +67,28 @@ def path_at(pid, directory, address):
     if name.is_absolute() or descriptor == AT_FDCWD:
         return name
     return Path(os.readlink(f"/proc/{pid}/fd/{descriptor}")) / name
+
+
+def call_of(regs):
+    """The number of a call. The C library of Android makes the calls on a path, and poll, with their newer forms:
+    one that asks for no more than the plain call does is told by the number of that."""
+    number = regs[ORIG_RAX]
+    plain = {
+        RENAMEAT2: (RENAME, regs[R8] == 0 and in_working_directory(regs[RDI], regs[RDX])),
+        LINKAT: (LINK, regs[R8] == 0 and in_working_directory(regs[RDI], regs[RDX])),
+        UNLINKAT: (UNLINK, regs[RDX] == 0 and in_working_directory(regs[RDI])),
+        PPOLL: (POLL, regs[R10] == 0),
+    }.get(number)
+    return plain[0] if plain and plain[1] else number
+
+
+def in_working_directory(*directories):
+    return all(ctypes.c_int(directory & 0xffffffff).value == AT_FDCWD for directory in directories)
+
+
+def first_path(pid, regs):
+    """The first path of a call that call_of tells as RENAME, LINK or UNLINK."""
+    return path_argument(pid, regs[RSI if regs[ORIG_RAX] in (RENAMEAT2, LINKAT, UNLINKAT) else RDI])
 
 
 def opened_path(pid, regs):

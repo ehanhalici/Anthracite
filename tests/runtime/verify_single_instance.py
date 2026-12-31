@@ -105,7 +105,7 @@ def late_pid_is_told(session, env):
     """A holder that has the lock and not yet written its pid: the file names the holder before it. The
     second instance waits and asks again; it is stopped just as that wait begins, and the new pid is
     written then."""
-    if not trace.is_supported():
+    if not trace.is_supported(session.exe):
         print("event=single_instance_contracts case=late_pid status=skipped reason=not_x86_64")
         return
     asked = []

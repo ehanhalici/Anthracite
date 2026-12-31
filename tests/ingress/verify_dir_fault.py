@@ -427,7 +427,7 @@ def main():
     if len(sys.argv) != 4:
         print("usage: verify_dir_fault.py <reader> <copier> <remover>", file=sys.stderr)
         return 2
-    if not trace.is_supported():
+    if not trace.is_supported(sys.argv[1]):
         print("SKIP the registers of the traced process are those of x86-64")
         return 77
     root = Path(tempfile.mkdtemp(prefix="anthracite-dir-fault-")).resolve()

@@ -27,7 +27,7 @@ RENAME_EXCHANGE = 2
 
 def step_of(regs):
     """The change of names a call makes, None for any other call."""
-    number = regs[trace.ORIG_RAX]
+    number = trace.call_of(regs)
     if number == trace.RENAMEAT2:
         return SWAP if regs[trace.R8] & RENAME_EXCHANGE else TAKE
     return LINK if number == trace.LINK else None
@@ -292,7 +292,7 @@ def main():
     if len(sys.argv) != 2:
         print("usage: verify_note_replace.py <executable>", file=sys.stderr)
         return 2
-    if os.geteuid() == 0 or not trace.is_supported():
+    if os.geteuid() == 0 or not trace.is_supported(sys.argv[1]):
         print("SKIP needs x86-64 Linux ptrace and a user that is not root")
         return 77
     root = Path(tempfile.mkdtemp(prefix="anthracite-note-replace-"))

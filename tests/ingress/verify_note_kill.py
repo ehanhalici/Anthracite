@@ -119,7 +119,7 @@ def main():
     if not 2 <= len(sys.argv) <= 4:
         print("usage: verify_note_kill.py <executable> [<seconds> [<folder>]]", file=sys.stderr)
         return 2
-    if not trace.is_supported():
+    if not trace.is_supported(sys.argv[1]):
         print("SKIP needs x86-64 Linux")
         return 77
     seconds = float(sys.argv[2]) if len(sys.argv) > 2 else SECONDS

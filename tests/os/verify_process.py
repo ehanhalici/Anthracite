@@ -119,7 +119,7 @@ def main():
         print("usage: verify_process.py <executable>", file=sys.stderr)
         return 2
     exe = os.path.abspath(sys.argv[1])
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("SKIP: traces x86-64 Linux alone")
         return 77
     for case in (command_lines, statuses, memory, files_not_there):

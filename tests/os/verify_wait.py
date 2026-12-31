@@ -164,17 +164,18 @@ def just_before_the_sleep(exe):
     """The signal comes and is handled when the program is about to enter poll: nothing is left to break
     the sleep off, so what the handler left behind has to."""
     def visit_of(pid):
-        steps = []
+        steps, made = [], []
 
         def visit(regs, entering):
-            if entering and regs[trace.ORIG_RAX] == trace.POLL and not steps:
+            if entering and trace.call_of(regs) == trace.POLL and not steps:
                 steps.append("kept")
+                made.append(regs[trace.ORIG_RAX])
                 trace.skip_call(regs)
                 return True
             if not entering and steps == ["kept"]:
                 steps.append("asked")
                 os.kill(pid, signal.SIGTERM)
-                trace.make_again(regs, trace.POLL)
+                trace.make_again(regs, made[0])
                 return True
             return False
         return visit
@@ -187,7 +188,7 @@ def refused(exe, number, error):
         steps = []
 
         def visit(regs, entering):
-            if entering and regs[trace.ORIG_RAX] == number and not steps:
+            if entering and trace.call_of(regs) == number and not steps:
                 steps.append("kept")
                 trace.skip_call(regs)
                 return True
@@ -210,7 +211,7 @@ def without_a_pipe(exe):
         steps = []
 
         def visit(regs, entering):
-            call = regs[trace.ORIG_RAX]
+            call = trace.call_of(regs)
             if entering and call in trace.PIPES and not steps:
                 steps.append("kept")
                 trace.skip_call(regs)
@@ -236,7 +237,7 @@ def main():
     for case in (news, broken_wake, several, asked_to_end, kept_to_itself):
         case(exe)
         print(f"event=wait_contracts case={case.__name__} status=ok")
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("event=wait_contracts status=not_traced")
         return 77
     for case in (just_before_the_sleep, failed, without_a_pipe):

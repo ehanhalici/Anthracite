@@ -78,7 +78,7 @@ def linked_root_is_refused(exe, root):
 def swapped_for_a_link(exe, root):
     """Another program puts a link in place of a directory right before the removal opens it, the root
     too: what the link names stays."""
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("event=remove_tree_contract case=swapped_for_a_link status=skipped reason=not_x86_64")
         return
     outside = root / "başkasının"

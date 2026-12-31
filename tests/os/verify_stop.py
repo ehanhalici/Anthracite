@@ -15,6 +15,8 @@ import trace  # tests/support/trace.py
 STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
 RT_SIGACTION = 13       # x86-64
 SA_RESTORER = 0x04000000        # set by the C library itself
+ANDROID_OWN = range(32, 42)     # the C library of Android keeps these for itself, and catches one before the program starts
+ANDROID_CAUGHT = 39
 
 
 def started(exe):
@@ -40,23 +42,26 @@ def noted(exe):
 
 
 def others_as_before(exe):
+    if not trace.is_supported(exe):
+        print("event=stop_contracts case=others_as_before status=not_read")
+        return
     process = started(exe)
     status = Path(f"/proc/{process.pid}/status").read_text().split()
     caught, blocked = (int(status[status.index(key) + 1], 16) for key in ("SigCgt:", "SigBlk:"))
-    assert (caught, blocked) == (sum(1 << (stop - 1) for stop in STOPS), 0), (hex(caught), hex(blocked))
+    assert (caught, blocked) == (sum(1 << (stop - 1) for stop in (*STOPS, *([ANDROID_CAUGHT] if trace.is_for_android(exe) else []))), 0), (hex(caught), hex(blocked))
     process.send_signal(signal.SIGUSR1)
     assert ended(process) == (-signal.SIGUSR1, b"")
 
 
 def as_asked(exe):
     """Each signal is set once, with no flag and nothing held back: a call that waits comes back."""
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("event=stop_contracts case=as_asked status=not_traced")
         return
-    asked = []
+    asked, own = [], ANDROID_OWN if trace.is_for_android(exe) else ()
 
     def visit(regs, entering):
-        if entering and regs[trace.ORIG_RAX] == RT_SIGACTION and regs[trace.RSI]:
+        if entering and regs[trace.ORIG_RAX] == RT_SIGACTION and regs[trace.RSI] and regs[trace.RDI] not in own:
             with open(f"/proc/{process.pid}/mem", "rb", 0) as memory:
                 memory.seek(regs[trace.RSI])
                 _, flags, _, held = struct.unpack("4Q", memory.read(32))

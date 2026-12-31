@@ -38,7 +38,8 @@ be a function (type-generic, lvalue use) belong in the allow-list.
 
 A build for Windows names its own compiler, headers and C library (c_target.txt, cmake/Windows.cmake): then the
 files of the Windows backends are checked and those of the other systems, whose headers are not there, are not; in
-every other build it is the other way round.
+every other build it is the other way round. One for Android (cmake/Android.cmake) names them too: it has the headers
+of its own backends alone.
 
 Exit 1 on any error. Needs clang and PATSHOME (run inside nix-shell / CTest).
 """
@@ -257,8 +258,24 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
             name = decl.group(1)
             found.append({"path": src.path, "line": src.position(offset)[0], "ats": name,
                           "c": m.group(2) or name, "params": split_params(without_proofs(COMMENT.sub("", decl.group(3)))),
+                          "bounds": dict(re.findall(r"\b(\w+)\s*<=\s*(\d+)", decl.group(2))),
                           "result": without_proofs(re.sub(r"^<[^>]*>\s*", "", decl.group(4)))})
     return found
+
+
+# What a file declares in a build for Android, and in every other.
+ANDROID_BRANCHES = re.compile(r"^#if defined\(ANTHRACITE_ANDROID\)\n#then\n(.*?)(?:^#else\n(.*?))?^#endif$", re.M | re.S)
+
+
+def of_target(text: str, android: bool) -> str:
+    """The text with the declarations the build does not compile blanked, each line at its place."""
+    def kept(m):
+        first, second = m.start(1) - m.start(), m.start(2) - m.start() if m.group(2) is not None else None
+        whole, blank = m.group(0), lambda part: re.sub(r"[^\n]", "", part)
+        if second is None:
+            return whole if android else blank(whole)
+        return whole[:second] + blank(whole[second:]) if android else blank(whole[:first] + m.group(1)) + whole[first + len(m.group(1)):]
+    return ANDROID_BRANCHES.sub(kept, text)
 
 
 def probe_source(files: dict, cfg: gate.Config) -> str:
@@ -306,16 +323,23 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
             ENUMS[node["name"]] = enum_class(node)
         if node.get("kind") != "FunctionDecl" or "name" not in node:
             continue
-        params = [p.get("type", {}) for p in node.get("inner", []) if p.get("kind") == "ParmVarDecl"]
+        params = [without_function_typedef(p.get("type", {}).get("desugaredQualType") or p.get("type", {}).get("qualType", ""), typedefs)
+                  for p in node.get("inner", []) if p.get("kind") == "ParmVarDecl"]
         qual = node["type"].get("qualType", "")
         result = qual.split("(", 1)[0].strip()
         result = typedefs.get(result, result)     # a result keeps its typedef's name, a parameter does not
-        funcs.setdefault(node["name"], ([(t.get("desugaredQualType") or t.get("qualType", "")) for t in params],
-                                        result, qual.endswith("...)")))
+        funcs.setdefault(node["name"], (params, result, qual.endswith("...)")))
     RESOLVED.clear()
     RESOLVED.update((name, funcs[PROBED_TYPE + name][0][0]) for name in EXTYPES if PROBED_TYPE + name in funcs)
     names = set(re.findall(r"^#define\s+([A-Za-z_]\w*)", macros, re.M))
     return funcs, names
+
+
+def without_function_typedef(c: str, typedefs: dict) -> str:
+    """`fn_t *` for `typedef void fn_t(int)` is `void (*)(int)`: clang keeps the name of a function type."""
+    m = re.fullmatch(r"(\w+) \*", c)
+    function = re.fullmatch(r"([^()]*?)\s*(\([^()]*\))", typedefs.get(m.group(1), "")) if m else None
+    return f"{function.group(1)} (*){function.group(2)}" if function else c
 
 
 def plain(c: str) -> str:
@@ -350,6 +374,13 @@ def compare_fields(funcs: dict) -> list:
     return errors
 
 
+def fits_by_bound(ats: str, a: tuple, k: tuple, bounds: dict) -> bool:
+    """An unsigned `ulint(n)` that goes to a narrower C type which holds every n up to the bound its function sets."""
+    m = re.fullmatch(r"\w+\((\w+)\)", ats.strip())
+    return bool(m) and m.group(1) in bounds and a[0] == k[0] == "int" and not a[2] and a[1] > k[1] \
+        and int(bounds[m.group(1)]) < 2 ** (k[1] - k[2])
+
+
 def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
     errors, notes = [], []
     where = f"{b['path']}:{b['line']} {b['ats']} -> {b['c']}"
@@ -380,6 +411,8 @@ def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
         a, k = ats_class(ats), c_class(c)
         if k[0] == "unknown":
             notes.append(f"{where}: {role} C type '{c}' not classified")
+        elif fits_by_bound(ats, a, k, b.get("bounds", {})):
+            continue
         elif a[0] != k[0] or (a[0] in ("int", "float") and a[1] != k[1]):
             errors.append(f"{where}: {role} ATS '{ats.strip()}' vs C '{c}'")
         elif a[0] == "int" and a[2] != k[2]:
@@ -394,7 +427,10 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     cfg = gate.Config.load(gate.CONFIG)
     built = modules.built_backends(args.build_dir)
-    files = {p: t for p, t in gate.read_tree(False).items() if modules.has_headers(p, built)}
+    other_target = (pathlib.Path(args.build_dir) / TARGET).is_file()
+    android = other_target and "android" in (pathlib.Path(args.build_dir) / TARGET).read_text(encoding="utf-8")
+    files = {p: of_target(t, android) for p, t in gate.read_tree(False).items()
+             if modules.has_headers(p, built, other_target)}
     if "src/os_win" in (built or ()):
         INT_WIDTH.update({"long": 32, "unsigned long": 32})
         ATS_SCALAR.update(lint=("int", 32, True), ulint=("int", 32, False))

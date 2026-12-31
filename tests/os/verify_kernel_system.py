@@ -28,6 +28,7 @@ PRIVATE_ANONYMOUS_UNCOUNTED = 0x2 | 0x20 | 0x4000
 HUGE, SMALL, FILL = 14, 15, 23
 KIB, MIB, GIB = 1 << 10, 1 << 20, 1 << 30
 SEGMENT, FIRST_COMMIT, STEP = 2 * MIB, 100 * MIB, 64 * MIB
+RESERVED = 4 * MIB      # by the runner itself, for "memory"
 
 
 def environment(what):
@@ -40,7 +41,10 @@ def run(what, exe, limits=()):
         for name, value in limits:
             resource.setrlimit(name, (value, value))
     res = subprocess.run([exe], capture_output=True, env=environment(what), timeout=60, preexec_fn=limit)
-    assert (res.returncode, res.stderr) == (0, b""), res
+    said = res.stderr.splitlines()
+    if trace.is_for_android(exe):       # its C library tells of a thread it could not start
+        said = [line for line in said if not line.startswith(b"libc: ")]
+    assert (res.returncode, said) == (0, []), res
     return res.stdout.decode()
 
 
@@ -75,9 +79,16 @@ def traced(what, exe, refuse=lambda call: 0, numbers=MEMORY):
     return process.stdout.read().decode(), calls
 
 
+def address_limit(exe):
+    """Too few addresses for a reservation, enough for the rest: the C library of Android takes 8.3 GiB as it starts."""
+    return 2 * GIB + (9 * GIB if trace.is_for_android(exe) else 0)
+
+
 def is_reservation(call):
+    """One of the program: the C library of Android makes some like it, of other sizes."""
     number, arguments = call[:2]
-    return number == MMAP and arguments[2] == PROT_NONE and arguments[3] == PRIVATE_ANONYMOUS_UNCOUNTED
+    return (number == MMAP and arguments[2] == PROT_NONE and arguments[3] == PRIVATE_ANONYMOUS_UNCOUNTED
+            and arguments[1] in (RESERVED, reserved_size() + SEGMENT))
 
 
 def from_reservation(calls):
@@ -97,8 +108,8 @@ def memory_face(exe):
     physical = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGESIZE")
     assert said == f"machine={physical}\nreserve=given\ncommit=given\ncommit_after_release=refused\n", said
     (_, asked, start), rest = from_reservation(calls)
-    assert asked[:2] == (0, 4 * MIB) and signed(asked[4]) == -1 and asked[5] == 0, asked
-    assert in_range(rest, start, 4 * MIB) == [
+    assert asked[:2] == (0, RESERVED) and signed(asked[4]) == -1 and asked[5] == 0, asked
+    assert in_range(rest, start, RESERVED) == [
         (MPROTECT, 2 * MIB, MIB, READ_WRITE), (MADVISE, 2 * MIB, MIB, HUGE), (MADVISE, 2 * MIB, MIB // 2, SMALL),
         (MADVISE, 2 * MIB, 4 * KIB, FILL), (MUNMAP, 0, 4 * MIB), (MPROTECT, 0, 4 * KIB, READ_WRITE)], rest
 
@@ -107,7 +118,7 @@ def reservation_refused(exe):
     said, _ = traced("memory", exe, lambda call: errno.ENOMEM if is_reservation(call) else 0)
     assert said.splitlines()[1:] == ["reserve=refused"], said
     assert run("wide", exe) == "reserve=given\n"
-    assert run("wide", exe, [(resource.RLIMIT_AS, 2 * GIB)]) == "reserve=refused\n"
+    assert run("wide", exe, [(resource.RLIMIT_AS, address_limit(exe))]) == "reserve=refused\n"
 
 
 def reserved_size():
@@ -129,7 +140,7 @@ def arena_opened(exe):
 
 def arena_without_memory(exe):
     """No reservation, or no first commit: libc serves every block, and nothing stays reserved."""
-    limited = run("arena", exe, [(resource.RLIMIT_AS, 2 * GIB)])
+    limited = run("arena", exe, [(resource.RLIMIT_AS, address_limit(exe))])
     said, _ = traced("arena", exe, lambda call: errno.ENOMEM if is_reservation(call) else 0)
     off = "small=true\nenabled=0 reserved=0\n" + "block=true\n" * 4 + "committed=0 fallbacks=5\n"
     assert limited == off, limited
@@ -324,7 +335,7 @@ def main():
         print("usage: verify_kernel_system.py <executable>", file=sys.stderr)
         return 2
     exe = os.path.abspath(sys.argv[1])
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("SKIP: traces x86-64 Linux alone")
         return 77
     for case in (memory_face, reservation_refused, arena_opened, arena_without_memory, commit_step_refused, clock, pause, threads, stack, pool,

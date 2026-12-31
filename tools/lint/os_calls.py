@@ -111,6 +111,12 @@ def linked_objects(build):
     return sorted({build / name for w in words if (name := w.strip('"')).endswith(".o") and not name.startswith("/")})
 
 
+def program_of(build):
+    """The program itself: one for another processor stands beside the script that starts it (cmake/Check.cmake)."""
+    other = build / f"{PROGRAM}.elf"
+    return other if other.is_file() else build / PROGRAM
+
+
 def needed_by(program):
     """The names a program asks of the libraries it is loaded with; None for one static file, which asks nobody."""
     out = subprocess.run(["nm", "-D", "--undefined-only", str(program)], capture_output=True, text=True, check=True).stdout
@@ -129,7 +135,7 @@ def calls(build, root, built=None):
         src = source_of(obj, stems)
         for name in names - defined:
             used.setdefault(name, set()).add(src or pathlib.Path(obj).name)
-    needed = None if WINDOWS in (built or ()) else needed_by(build / PROGRAM)
+    needed = None if WINDOWS in (built or ()) else needed_by(program_of(build))
     for name in (needed or set()) - set(used):
         used[name] = {PROGRAM}
     return used, needed is not None

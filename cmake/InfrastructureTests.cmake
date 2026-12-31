@@ -548,6 +548,10 @@ if(NOT ANTHRACITE_WINDOW STREQUAL "win32")
   add_executable(arena_contracts EXCLUDE_FROM_ALL tests/runtime/arena_contracts.c)
   target_include_directories(arena_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
   set_target_properties(arena_contracts PROPERTIES C_STANDARD 11)
+  if(ANTHRACITE_ANDROID)
+    # Its own madvise stands before that of the C library, which here brings its one along with other calls.
+    target_link_options(arena_contracts PRIVATE -Wl,-z,muldefs)
+  endif()
   add_test(NAME arena_contracts COMMAND arena_contracts)
   set_tests_properties(arena_contracts PROPERTIES LABELS "runtime;tsan" TIMEOUT 600)
   add_test(NAME arena_scaling_contracts COMMAND arena_contracts --scaling)
@@ -559,9 +563,14 @@ endif()
 anthracite_contract_test(arena_config_contracts tests/runtime/arena_config_contracts.dats)
 target_link_libraries(arena_config_contracts PRIVATE anthracite_host native_text_engine
   anthracite_platform)
+# Neither Windows nor an emulator (QEMU, Wine) fills memory ahead.
+set(prefaults 1)
+if(CMAKE_CROSSCOMPILING_EMULATOR)
+  set(prefaults 0)
+endif()
 add_test(NAME arena_config_contracts COMMAND "${CMAKE_COMMAND}"
   "-DEXECUTABLE=$<TARGET_FILE_DIR:arena_config_contracts>/$<TARGET_FILE_BASE_NAME:arena_config_contracts>"
-  "-DPREFAULTS=$<NOT:$<STREQUAL:${ANTHRACITE_WINDOW},win32>>" -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
+  -DPREFAULTS=${prefaults} -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
 set_tests_properties(arena_config_contracts PROPERTIES LABELS runtime TIMEOUT 300)
 # Concurrency stress (tsan label): pool start race, full result ring, sleep and wake, arena
 # start race, thread churn and heap handover, statistics rows beyond the table. One process per

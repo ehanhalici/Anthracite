@@ -7,13 +7,12 @@ runner's switch directory is.
 usage: verify_tree_fault.py <tree_fault_contracts>
 """
 import os
-import platform
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-from verify_dir_fault import FAULTY, REFUSALS, expect, run
+from verify_dir_fault import FAULTY, REFUSALS, expect, run, trace
 
 # The steps of the runner and the row selected after each (~1 is printed as -1).
 FAULT_STEPS = [
@@ -58,7 +57,7 @@ def main():
     if len(sys.argv) != 2:
         print("usage: verify_tree_fault.py <runner>", file=sys.stderr)
         return 2
-    if platform.machine() != "x86_64":
+    if not trace.is_supported(sys.argv[1]):
         print("SKIP the registers of the traced process are those of x86-64")
         return 77
     # the runner's settings go to the fixture it makes

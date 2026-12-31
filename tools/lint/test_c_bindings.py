@@ -54,6 +54,25 @@ class Proofs(unittest.TestCase):
         self.assertEqual(len(verdict(text, ["long"], "int")[0]), 1)
 
 
+class Bounds(unittest.TestCase):
+    """A count wider than C's fits when the function bounds it; without the bound, or with one too high, it does not."""
+    WAIT = 'fun wait{n:nat%s}(n: ulint(n)):<!wrt> int = "mac#c_wait"\n'
+
+    def test_a_bounded_count_fits(self):
+        self.assertEqual(verdict(self.WAIT % " | n <= 4294967295", ["unsigned int"], "int"), ([], []))
+        self.assertEqual(verdict(self.WAIT % " | n <= 2147483647", ["int"], "int"), ([], []))
+
+    def test_an_unbounded_one_does_not(self):
+        self.assertEqual(len(verdict(self.WAIT % "", ["unsigned int"], "int")[0]), 1)
+        self.assertEqual(len(verdict(self.WAIT % " | n <= 4294967296", ["unsigned int"], "int")[0]), 1)
+        self.assertEqual(len(verdict(self.WAIT % " | n <= 4294967295", ["int"], "int")[0]), 1)
+
+    def test_the_name_of_a_function_type_is_seen_through(self):
+        types = {"fn_t": "void (int)", "word_t": "int"}
+        self.assertEqual(cb.without_function_typedef("fn_t *", types), "void (*)(int)")
+        self.assertEqual(cb.without_function_typedef("word_t *", types), "word_t *")
+
+
 class Extype(unittest.TestCase):
     def accepted(self, *case):
         self.assertEqual(verdict(*case), ([], []))
@@ -235,6 +254,28 @@ class ThroughClang(unittest.TestCase):
         self.assertEqual(self.chosen("at = ptr"), [])
         self.assertEqual(len(self.chosen("at = uint")), 1)
         self.assertEqual(cb.c_class("enum plain *"), ("pointer", 64, True))
+
+
+class Target(unittest.TestCase):
+    TEXT = 'a\n#if defined(ANTHRACITE_ANDROID)\n#then\nfun x(): int = "mac#x"\n#else\nfun y(): int = "mac#y"\n#endif\nz\n'
+
+    def test_only_the_declarations_of_the_build_are_read(self):
+        for android, there, gone in ((True, "mac#x", "mac#y"), (False, "mac#y", "mac#x")):
+            text = cb.of_target(self.TEXT, android)
+            self.assertIn(there, text)
+            self.assertNotIn(gone, text)
+            self.assertEqual(text.count("\n"), self.TEXT.count("\n"))
+            self.assertEqual([i for i, line in enumerate(text.split("\n")) if there in line],
+                             [i for i, line in enumerate(self.TEXT.split("\n")) if there in line])
+
+    def test_a_branch_without_another(self):
+        alone = self.TEXT.replace('#else\nfun y(): int = "mac#y"\n', "")
+        self.assertIn("mac#x", cb.of_target(alone, True))
+        self.assertNotIn("mac#x", cb.of_target(alone, False))
+
+    def test_other_conditions_stay(self):
+        other = self.TEXT.replace("ANTHRACITE_ANDROID", "ANTHRACITE_OS_WIN")
+        self.assertEqual(cb.of_target(other, True), other)
 
 
 if __name__ == "__main__":

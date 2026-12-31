@@ -74,6 +74,17 @@ olarak derler (`build-dx-win32/`, `build-cpu-win32/`) ve burada Wine ile açar; 
 kurar, `~/.wine`'a dokunmaz. Windows 10 ve sonrası içindir; başka bilgisayara gidecek `.exe` de
 `--march x86-64-v3` ister. Şimdilik yalnız Wine'da sınandı.
 
+Android uygulaması yapım aşamasındadır, henüz telefonda açılan bir şey yoktur. Bugün derlenen, programın ve testlerinin Android'in C
+kitaplığıyla ve işlemcisiyle bu makinede koşan hâlidir; ortamı [`android.nix`](android.nix) ile kurulur, Android SDK lisansının
+kabul edilmiş olmasını ister (`arm64-v8a` telefon, `x86_64` emülatör içindir):
+
+```sh
+nix-shell android.nix --argstr abi arm64-v8a
+cmake -S . -B build-android-arm64 -DANTHRACITE_ANDROID=arm64-v8a -DANTHRACITE_BACKEND=cpu -DANTHRACITE_WINDOW=wayland
+cmake --build build-android-arm64 --target check-build --parallel "$(( $(nproc) / 2 ))"
+ctest --test-dir build-android-arm64 --output-on-failure -LE graphics
+```
+
 `compile.sh` kalan argümanları doğrudan editöre geçirir. Testler için:
 
 ```sh

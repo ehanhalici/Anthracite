@@ -156,7 +156,7 @@ def traced(exe, line, visit_write):
 
 def cut_writes(exe):
     """The system may write less than it is given: the line goes on where it stopped. An error ends it."""
-    if not trace.is_supported():
+    if not trace.is_supported(exe):
         print("event=log_contracts case=cut_writes status=not_traced")
         return
     whole = expected(*PLAIN)

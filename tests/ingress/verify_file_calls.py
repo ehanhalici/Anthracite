@@ -87,7 +87,7 @@ def traced(exe, root, args, plan):
         if name == "open":
             return trace.opened_path(pid, regs)
         if name in ("rename", "unlink"):
-            return trace.path_argument(pid, regs[trace.RDI])
+            return trace.first_path(pid, regs)
         try:
             return Path(os.readlink(f"/proc/{pid}/fd/{regs[trace.RDI]}"))
         except OSError:
@@ -101,7 +101,7 @@ def traced(exe, root, args, plan):
             if number:
                 trace.answer_error(regs, number)
             return bool(number)
-        name = NAMES.get(regs[trace.ORIG_RAX])
+        name = NAMES.get(trace.call_of(regs))
         if name == "fcntl" and regs[trace.RSI] == fcntl.F_SETFD:
             name = None     # musl's own, after an open with O_CLOEXEC
         path = path_of(name, regs) if name else Path()
@@ -656,7 +656,7 @@ def main():
     if len(sys.argv) < 2:
         print("usage: verify_file_calls.py <executable> [case...]", file=sys.stderr)
         return 2
-    if os.geteuid() == 0 or not trace.is_supported():
+    if os.geteuid() == 0 or not trace.is_supported(sys.argv[1]):
         print("SKIP needs x86-64 Linux ptrace and a user that is not root")
         return 77
     exe = os.path.abspath(sys.argv[1])  # a case runs it in another directory

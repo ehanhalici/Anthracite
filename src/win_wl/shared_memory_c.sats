@@ -1,6 +1,10 @@
 %{#
 #include <fcntl.h>
 #include <sys/mman.h>
+#ifdef __ANDROID__
+/* The headers have it for Android 11 and later alone; the C library linked in has it. */
+extern int memfd_create(const char *, unsigned);
+#endif
 %}
 
 (* Memory shared with the compositor, by the calls of POSIX: win_wl/wl_shared_memory.dats alone imports
@@ -13,6 +17,15 @@ macdef O_RDWR = $extval(uint, "O_RDWR")
 macdef O_CREAT = $extval(uint, "O_CREAT")
 macdef O_EXCL = $extval(uint, "O_EXCL")
 
+#if defined(ANTHRACITE_ANDROID)
+#then
+(* The C library of Android has no shm_open: an object without a name in the system. The right to the descriptor comes
+   with one, and only then. *)
+fun os_memfd_create(
+    pf: !unit_v >> option_v(FdHeld(d), d >= 0) | name: string,
+    flags: uint
+):<!wrt> #[d:int] int(d) = "mac#memfd_create"
+#else
 (* A new object under a name of the system; the right to the descriptor comes with one, and only then. *)
 fun os_shm_open(
     pf: !unit_v >> option_v(FdHeld(d), d >= 0) | name: string,
@@ -21,6 +34,8 @@ fun os_shm_open(
 ):<!wrt> #[d:int] int(d) = "mac#shm_open"
 (* The name goes; the object stays for as long as something has it open or mapped. *)
 fun os_shm_unlink(name: string):<!wrt> int = "mac#shm_unlink"
+
+#endif
 
 (* The object at d has n bytes: what is mapped lies within it, and nothing cuts it short. *)
 absview ObjectBytes(d:int,n:int)

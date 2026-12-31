@@ -76,6 +76,24 @@ datavtype ObjectOpening =
     | {d:nat} ObjectOpen of (FdHeld(d) | int(d))
     | ObjectNone of ()
 
+#if defined(ANTHRACITE_ANDROID)
+#then
+fn object_named(name: !Buf):<!wrt> ObjectOpening = let
+    prval pf = unit_v()
+    val fd = os_memfd_create(pf | buf_cstr(name), 0u)
+in
+    if fd >= 0 then let
+        prval Some_v(held) = pf
+    in
+        ObjectOpen(held | fd)
+    end else let
+        prval None_v() = pf
+    in
+        ObjectNone()
+    end
+end
+
+#else
 fn object_named(name: !Buf):<!wrt> ObjectOpening = let
     prval pf = unit_v()
     val fd = os_shm_open(pf | buf_cstr(name), O_RDWR lor O_CREAT lor O_EXCL, OWNER_ALONE)
@@ -92,6 +110,8 @@ in
         ObjectNone()
     end
 end
+
+#endif
 
 fun object_open{k:nat} .<k>. (tries: int(k)):<1> ObjectOpening =
     if tries = 0 then
