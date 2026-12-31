@@ -384,7 +384,18 @@ fun draw_editor_right_pane(
         val () = font_set_px(f, s.doc_fontpx)
         val doc_lh = font_line_h(f)
         val top = page_top_y_of(s)
-        val doc_oy = pane_content_top_y(f, r, ts, shown, mid, rw, top, doc_lh, page_look_of(s))
+        val doc_oy = pane_content_top_y(
+            f,
+            r,
+            ts,
+            shown,
+            mid,
+            rw,
+            top,
+            doc_lh,
+            page_look_of(s),
+            page_head_of(s)
+        )
         val doc_ph = pane_body_h(h, doc_oy)
         val () = draw_pane_doc_title(f, r, s, ts, mid, rw, shown, doc_lh)
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
@@ -433,7 +444,18 @@ fun draw_editor_left_pane(
     val () = font_set_px(f, s.doc_fontpx)
     val doc_lh = font_line_h(f)
     val top = page_top_y_of(s)
-    val doc_oy = pane_content_top_y(f, r, ts2, shown, ox, half, top, doc_lh, page_look_of(s))
+    val doc_oy = pane_content_top_y(
+        f,
+        r,
+        ts2,
+        shown,
+        ox,
+        half,
+        top,
+        doc_lh,
+        page_look_of(s),
+        page_head_of(s)
+    )
     val doc_ph = pane_body_h(h, doc_oy)
     val () = s.doc_top_y := doc_oy
     val () = s.doc_vh := doc_ph

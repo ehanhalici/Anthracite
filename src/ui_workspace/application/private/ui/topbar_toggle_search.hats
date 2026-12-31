@@ -373,7 +373,8 @@ fun handle_editor_body_click(
         half,
         page_top_y_of(s),
         doc_lh,
-        page_look_of(s)
+        page_look_of(s),
+        page_head_of(s)
     )
     val () = s.doc_top_y := doc_oy
     val sb_hit =

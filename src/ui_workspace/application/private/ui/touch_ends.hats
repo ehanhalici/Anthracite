@@ -24,7 +24,8 @@ fun focused_page(s: &App_record, f: !Font, r: !Rend, w: PxPos): FocusedPage = le
     val lh = font_line_h(f)
     val top = page_top_y_of(s)
     val look = page_look_of(s)
-    val oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, top, lh, look)
+    val head = page_head_of(s)
+    val oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, top, lh, look, head)
 in
     @{idx = idx, ox = ox, half = half, oy = oy, lh = lh}
 end

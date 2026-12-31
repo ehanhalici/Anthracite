@@ -161,6 +161,8 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   bağlantı, geri al). Klavyenin açıldığı, pencerenin aynı genişlikte `KEYBOARD_LEAST` (100) kadar alçalmasından anlaşılır
   (`keyboard_up`). Düğmeler ve satırlar en az `UI_TOUCH_SIZE` (48) yüksekliğindedir. Geniş düzenin yan paneli, genişliği ve ikinci
   bölmesi saklanır (`WideKept`), oturuma o yazılır, pencere genişleyince geri gelir.
+  - *Notun adı* Android'de yalnız üst çubukta yazar; metnin üstündeki başlık ve çizgisi yoktur (`page_head_of`). Öbür sistemlerin dar
+    penceresinde başlık durur.
   - *Okunan metin* kenara dayanır: soldaki pay sağdaki kadardır (16) ve yalnız katlama okunu taşır (`text_at_edge`). Düzenlerken
     satır numaraları ve yerleri durur.
     Bölmenin değil pencerenin genişliğine bakılır; geniş pencerenin dar bölmesinde pay iki kipte de aynıdır.

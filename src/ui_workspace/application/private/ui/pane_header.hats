@@ -804,6 +804,30 @@ end
 (* How the pages are shown now. *)
 fun page_look_of(s: &App_record): PageLook = @{view = s.viewmode, columns = s.run.wrap_columns}
 
+(* Whether the bar of a narrow window is the only place that names the note: on a phone the title would take a part of the
+   page that does not scroll away. *)
+#if defined(ANTHRACITE_ANDROID)
+#then
+macdef BAR_NAMES_ALONE = true
+#else
+macdef BAR_NAMES_ALONE = false
+
+#endif
+
+(* What is above the text of a page. *)
+datatype PageHead =
+    | HeadTitle
+    | HeadPad
+
+fun page_head_of(s: &App_record): PageHead =
+    if BAR_NAMES_ALONE andalso is_on(s.narrow) then
+        HeadPad()
+    else
+        HeadTitle()
+
+(* The room above the text of a page without a title. *)
+#define UNTITLED_PAGE_PAD 8
+
 (* Title rows of the tab shown in the pane at ox, pw wide; the font is at the document size. *)
 fun pane_title_rows(
     f: !Font,
@@ -823,7 +847,7 @@ in
     rows
 end
 
-(* The top of the document body in the pane at ox, pw wide, below its wrapped title. *)
+(* The top of the document body in the pane at ox, pw wide: below its wrapped title when it has one. *)
 fun pane_content_top_y{t:nat | t <= PX_SUM_MAX}(
     f: !Font,
     r: !Rend,
@@ -833,10 +857,15 @@ fun pane_content_top_y{t:nat | t <= PX_SUM_MAX}(
     pw: Px,
     doc_top: int(t),
     doc_lh: PxNat,
-    look: PageLook
-): WindowH = doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw, look))
+    look: PageLook,
+    head: PageHead
+): WindowH =
+    case+ head of
+    | HeadTitle() =>
+        doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw, look))
+    | HeadPad() => docpx_height(llint_of_int(doc_top) + llint_of_int(UNTITLED_PAGE_PAD))
 
-fun draw_pane_doc_title(
+fun draw_pane_title_rows(
     f: !Font,
     r: !Rend,
     s: &App_record,
@@ -877,6 +906,21 @@ fun draw_pane_doc_title(
 in
     buf_free(tbuf)
 end
+
+(* What is above the text of a page: its title, or the room without one. *)
+fun draw_pane_doc_title(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    ts: !Tabs,
+    ox: PxSumNat,
+    pw: Px,
+    tab_idx: TabIx,
+    doc_lh: PxNat
+): void =
+    case+ page_head_of(s) of
+    | HeadTitle() => draw_pane_title_rows(f, r, s, ts, ox, pw, tab_idx, doc_lh)
+    | HeadPad() => rend_rect(r, ox, page_top_y_of(s), pw, UNTITLED_PAGE_PAD, col_bg())
 
 fun open_dirs_add_line(open_dirs: &Buf >> _, dir: !Buf): void =
     if buf_len(dir) > 0 andalso not(is_in_lines(open_dirs, dir)) then (
