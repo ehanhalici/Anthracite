@@ -29,7 +29,7 @@ debug=--debug-mode
 [ -z "${ANTHRACITE_KEY:-}" ] || debug=
 # the versions: the code grows by one with every APK that is published
 "$tools/aapt2" link -o "$work/bare.apk" -I "$platform" --manifest "$here/AndroidManifest.xml" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 5 --version-name 0.1.1 $debug "$work/res.zip"
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 6 --version-name 0.1.1 $debug "$work/res.zip"
 llvm-strip --strip-unneeded -o "$work/lib/$abi/libanthracite.so" "$build/libanthracite.so"
 # The library stays as it is in the file: Android maps it from there.
 python3 - "$work" "$abi" "${ANTHRACITE_LICENSES:-}" <<'PY'
