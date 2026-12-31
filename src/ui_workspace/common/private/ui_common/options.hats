@@ -1,9 +1,18 @@
 (* ---- The settings window's choices (ui_common.sats) ------------------------------ *)
 
+(* The seconds before a changed note is written. A phone stops a program without asking, and a note that has no name yet
+   has no copy to come back from. *)
+#if defined(ANTHRACITE_ANDROID)
+#then
+#define AUTOSAVE_SECONDS_DEFAULT 2
+#else
+#define AUTOSAVE_SECONDS_DEFAULT 10
+#endif
+
 implement run_prefs_default() =
     @{
         autosave_on = 1,
-        autosave_s = 10,
+        autosave_s = AUTOSAVE_SECONDS_DEFAULT,
         workers = 0,
         search_threads = 1,
         parallel_wrap = 1,
