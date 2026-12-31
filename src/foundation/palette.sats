@@ -58,6 +58,8 @@ macdef col_row_flash() = (0x2D5BB048u: uint)
 
 (* Menus, dialogs and the tree. *)
 macdef col_menu() = (0x1A1A1CF4u: uint)
+(* Over the page while something of a narrow window lies on it. *)
+macdef col_shade() = (0x000000A0u: uint)
 macdef col_press_overlay() = (0xFFFFFF0Cu: uint)
 macdef col_shadow_strong() = (0x00000068u: uint)
 macdef col_shadow_soft() = (0x00000034u: uint)

@@ -39,10 +39,10 @@ fun more_rows{n,k:nat | n + k <= 4}{r,h:nat | r + h <= PX_MAX}{l:pos | l <= PX_S
 (* The rows asked for beyond the first one. *)
 fn rows_asked(rows: Nat):<> natLte(4) = arith_sub(max(1, min(rows, QUERY_ROWS_MAX)), 1)
 
-implement search_geometry_ex(lh0, topbar_h, width, height, query_rows) = let
+implement search_geometry_ex(lh0, topbar_h, width, height, query_rows, least) = let
     val lh = max(1, lh0)
     val top = arith_add(topbar_h, SEARCH_HEADER_INSET_PIXELS)
-    val ctrl_row = arith_add(lh, SEARCH_PADDING_PIXELS)
+    val ctrl_row = max(least, arith_add(lh, SEARCH_PADDING_PIXELS))
     val res_row = arith_add(arith_mul(lh, 3), 12)
     val available = max(1, arith_sub(width, arith_mul(2, SEARCH_PADDING_PIXELS)))
     val ctrl_gap = arith_add(ctrl_row, SEARCH_GAP_PIXELS)
@@ -72,7 +72,7 @@ in
 end
 
 implement search_geometry(lh0, width, height) =
-    search_geometry_ex(lh0, UI_TOPBAR_HEIGHT, width, height, 1)
+    search_geometry_ex(lh0, UI_TOPBAR_HEIGHT, width, height, 1, 0)
 
 implement is_scope_document(scope) =
     case+ scope of

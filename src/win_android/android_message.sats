@@ -44,6 +44,11 @@ macdef TOLD_TOUCH_LOST = 19
 (* how far a finger may go that has not moved, in pixels, and how long one lies that holds, in milliseconds *)
 macdef TOLD_TOUCH_RULES = 20
 
+(* the user goes one step back *)
+stadef TOLD_BACK = 21
+
+macdef TOLD_BACK = 21
+
 (* What of the second number of a key is held with it, on top of the key's own number. *)
 macdef KEY_SHIFTED = 65536
 macdef KEY_WITH_CTRL = 131072

@@ -120,6 +120,13 @@ Dokunma emülatörde ve telefonda (Android 8.1) denendi: kaydırma, süzülme, s
 boyutu, alt menü. Parmağın üzerine gelmesi alt menüyü açmaz, yalnız basması açar: alt menü dar ekranda parmağın altına gelir, tek
 dokunuş ondan da seçerdi (`selftest_touch_menu`).
 
+Android'in geri hareketi Java'dan `Link.BACK` iletisiyle gelir ve `NewsBack` olur; ne kapatacağını arayüz seçer (`on_back`). Kapatacak
+bir şey kalmadıysa program `plat_go_behind` ile kendini öbür uygulamaların arkasına aldırır, süreç yaşar.
+
+Telefon düzeni telefonda (360 dp) ve emülatörde (411 dp) denendi: yan panel, arama, kartlar, ayarların listesi ve bölümü, alttan
+açılan menüler. Ekranın altında seçilen sözcük sayfa açılınca görünen alanın ortasına geldi, kapanınca eski yerine döndü. Kaydırılmış
+not, süreç öldürülüp açılınca aynı satırda ve aynı pikselde durdu.
+
 ## Pano ve testler
 
 [clipboard](../src/core_runtime/clipboard.dats) X11 seçim iletişimini;

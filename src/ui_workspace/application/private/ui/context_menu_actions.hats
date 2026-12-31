@@ -9,20 +9,28 @@ fun menu_hover_update(
 ): void =
     if is_menu_none(s.menu) then
         ()
-    else if is_on(s.touch.seen) then
+    else if is_on(s.touch.seen) orelse is_on(s.narrow) then
     (* a finger rests over nothing: its tap opens the submenu, which would else lie under it before the press *)
     () else let
         val mw = menu_width_shown(s)
         val in_sub =
             not(is_sub_none(s.menu_sub))
-                andalso menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+                andalso menu_hit_sub(
+                    s.menu_sub,
+                    s.menu_sub_x,
+                    s.menu_sub_y,
+                    s.menu_sub_w,
+                    x,
+                    y,
+                    menu_rows_of(s)
+                )
                     >= 0
     in
         if in_sub then
             ()
         else let
             val [n:int] mv = s.menu_var
-            val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y)
+            val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y, menu_rows_of(s))
         in
             if hit_r >= 0 then let
                 val next_sub = menu_var_submenu(mv, hit_r)
@@ -43,7 +51,8 @@ fun menu_hover_update(
                         h,
                         s.menu_sub_x,
                         s.menu_sub_y,
-                        s.menu_sub_w
+                        s.menu_sub_w,
+                        menu_rows_of(s)
                     )
                 end else
                     s.menu_sub := SubNone
@@ -278,6 +287,60 @@ fun exec_tree_action(pf: !Ingress | s: &App_record >> _, ts0: Tabs, act: TreeAct
     | TreeActRename() => (prefill_rename_prompt(s); ts0)
     | TreeActDelete() => exec_tree_delete(pf | s, ts0)
 
+(* The files of the vault with the row of the note at path chosen and in sight, when it has one. *)
+fun side_shows_files(pf: !Ingress | s: &App_record >> _, path: !Buf): void = let
+    val () =
+        if is_side_files(s.side) then
+            ()
+        else
+            topbar_toggle_files(pf | s)
+    val () = ensure_tree_fresh(pf | s)
+    val row = find_tree_row_by_path(s.tree, s.tmeta, s.tn, path)
+    val () = tree_select(s, row)
+in
+    if row < 0 then
+        ()
+    else let
+        val seen = tree_view_index_of_source(s, row)
+    in
+        if seen >= 0 then
+            tree_scroll_to_show(s, seen, s.last_h)
+        else
+            ()
+    end
+end
+
+fun exec_shell_action(
+    pf: !Ingress | s: &App_record >> _,
+    ts0: Tabs,
+    idx: TabIx,
+    act: ShellAction
+): Tabs =
+    case+ act of
+    | ShellMode() => (topbar_toggle_view(pf | s); ts0)
+    | ShellFind() => let
+            val () =
+                if is_side_search(s.side) then
+                    ()
+                else
+                    topbar_toggle_search(pf | s)
+            val () = s.scope := SEARCH_SCOPE_DOCUMENT
+            val () = search_job_begin(pf | s)
+        in
+            ts0
+        end
+    | ShellCloseNote() => tab_close_at(pf | s, ts0, idx)
+    | ShellFiles() => let
+            var path = buf_make(256)
+            val () = tabs_get_path(ts0, idx, path)
+            val () = side_shows_files(pf | s, path)
+            val () = buf_free(path)
+        in
+            ts0
+        end
+    | ShellVault() => (settings_change_vault(pf | s); ts0)
+    | ShellSettings() => (settings_open_window(s); ts0)
+
 fun execute_context_action(
     pf: !Ingress | s: &App_record >> _,
     fx: &MouseEffects >> _,
@@ -293,6 +356,57 @@ fun execute_context_action(
     | ~CtxClip(c) => exec_clip_action(pf | s, fx, ts0, idx, c)
     | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
     | ~CtxSort(k) => (apply_tree_sort(s, k); ts0)
+    | ~CtxShell(act) => exec_shell_action(pf | s, ts0, idx, act)
+
+(* A press while the menu is a sheet (sheet.hats). *)
+fun sheet_pressed(
+    pf: !Ingress | s: &App_record >> _,
+    fx: &MouseEffects >> _,
+    ts0: Tabs,
+    idx: TabIx,
+    x: Px,
+    y: PxSum,
+    keep_open: &bool >> _
+): Tabs = let
+    val [n:int] mv = s.menu_var
+    val [m:int] sub = s.menu_sub
+    val () = keep_open := true
+in
+    case+ sheet_hit(s, x, y) of
+    | ~SheetOutside() => (keep_open := false; ts0)
+    | ~SheetNothing() => ts0
+    | ~SheetGoBack() => (s.menu_sub := SubNone; s.sheet_at := 0; ts0)
+    | ~SheetClip(i) => let
+            val row = clip_menu_row(i)
+            val () = keep_open := false
+        in
+            if row < menu_var_count(mv) then
+                execute_context_action(pf | s, fx, ts0, idx, menu_var_action(mv, row))
+            else
+                ts0
+        end
+    | ~SheetRow(i) =>
+        if not(is_sub_none(sub)) then (
+            if i < menu_sub_count(sub) then let
+                val () = keep_open := false
+            in
+                execute_context_action(pf | s, fx, ts0, idx, menu_sub_action(sub, i))
+            end else
+                ts0
+        ) else let
+            val row = menu_row_of(s, i)
+            val next = menu_opens_sub(s, row)
+        in
+            if not(is_sub_none(next)) then
+                (s.menu_sub := next; s.sheet_at := 0; ts0)
+            else if row < menu_var_count(mv) then let
+                val () = keep_open := false
+            in
+                execute_context_action(pf | s, fx, ts0, idx, menu_var_action(mv, row))
+            end else
+                ts0
+        end
+end
 
 fun handle_menu_click_v2(
     pf: !Ingress | s: &App_record >> _,
@@ -310,7 +424,7 @@ fun handle_menu_click_v2(
         if is_sub_none(sub) then
             ~1
         else
-            menu_hit_sub(sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+            menu_hit_sub(sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y, menu_rows_of(s))
     ): MenuRowHit(m)
 in
     if hit_s >= 0 then (
@@ -319,7 +433,7 @@ in
     ) else let
         val mw = menu_width_shown(s)
         val [n:int] mv = s.menu_var
-        val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y)
+        val hit_r = menu_hit_root(mv, s.menux, s.menuy, mw, x, y, menu_rows_of(s))
     in
         if hit_r >= 0 then let
             val sub_hit = menu_var_submenu(mv, hit_r)
@@ -341,7 +455,8 @@ in
                     s.last_h,
                     s.menu_sub_x,
                     s.menu_sub_y,
-                    s.menu_sub_w
+                    s.menu_sub_w,
+                    menu_rows_of(s)
                 );
                 ts0
             end else (

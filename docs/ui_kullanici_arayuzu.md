@@ -152,6 +152,26 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   kalır. Seçimin iki ucunda tutamak çıkar ([touch_ends.hats](../src/ui_workspace/application/private/ui/touch_ends.hats)); 48 px'lik
   çevresinden tutulur, öbür uç yerinde durur. İki parmak not yazısını ikişer piksel büyütür ya da küçültür. Tutamaklar ancak parmak
   dokunduysa çizilir, fareyle hiç görünmez.
+- **Dar pencere** ([narrow.hats](../src/ui_workspace/application/private/ui/narrow.hats)): Genişlik `UI_NARROW_BELOW`'dan (600)
+  küçükse telefon düzeni kurulur; düzeni işletim sistemi değil genişlik seçer (`layout_fit`), masaüstünde daraltılan pencere de bunu
+  alır. Tek not görünür. Üst çubukta yan panelin düğmesi, notun adı ve notun menüsü (⋮) vardır. Alt çubukta geri, ileri, ara, yeni not,
+  açık not sayısı ve programın menüsü (☰) durur; sistemin klavyesi açıkken yerini biçimler alır (başlık, kalın, liste, görev,
+  bağlantı, geri al). Klavyenin açıldığı, pencerenin aynı genişlikte `KEYBOARD_LEAST` (100) kadar alçalmasından anlaşılır
+  (`keyboard_up`). Düğmeler ve satırlar en az `UI_TOUCH_SIZE` (48) yüksekliğindedir. Geniş düzenin yan paneli, genişliği ve ikinci
+  bölmesi saklanır (`WideKept`), oturuma o yazılır, pencere genişleyince geri gelir.
+  - *Yan panel* bütün pencereyi kaplar. Üstünde kasanın adı (basınca kasa seçilir) ve gezginin düğmeleri, altında "Dosyalar | Ara"
+    seçimi ve ayarlar vardır. Klasörün bütün satırı klasörü açıp kapatır; açılan not paneli kapatır.
+  - *Açık notlar* ([note_cards.hats](../src/ui_workspace/application/private/ui/note_cards.hats)) ikişerli kartlardır: ad, çarpı ve
+    metnin başı (`tabs_head`, en çok 400 bayt). Etkin notun çerçevesi mavidir.
+  - *Ayarlar* bulanıklık olmadan bütün pencereyi kaplar: önce bölümlerin listesi, sonra seçilen bölüm (`settings_page`).
+  - *Menüler* alttan açılan sayfadır ([sheet.hats](../src/ui_workspace/application/private/ui/sheet.hats)). Alt menü sayfanın yerine geçer, üst satırı
+    geri döner. Metnin menüsünde pano işlemleri tek sırada simgeyle durur. Seçim sayfanın altında kalacaksa not kayar ve seçim
+    görünen alanın ortasına gelir (`sheet_moves_note`, notun son satırında da); sayfa kapanınca not eski yerine döner. Sayfanın
+    üstünde nottan en az `SHEET_PAGE_LEAST` (96) piksel kalır, sığmayan satırlar kaydırılır.
+- **Geri** ([back.hats](../src/ui_workspace/application/private/ui/back.hats)): Android'in geri hareketi (`NewsBack`) en son açılanı
+  kapatır: alt menüden menüye, menü, pencere ya da istem (ayarlarda önce bölümden listeye), kartlar, yan panel. Sonra sekmenin
+  geçmişinde bir önceki nota döner, geçmiş yoksa sekmeyi kapatır. Tek not kaldıysa program öbür uygulamaların arkasına geçer
+  (`plat_go_behind`).
 - **İnce kaydırma çubukları ve bölünmüş odak:** Belge ve dosya ağacı sağ
   kenarlarında `UI_SCROLLBAR_IDLE_WIDTH = 4` (üzerine gelince/sürüklenince 6 px)
   tıklanabilir ve sürüklenebilir scrollbar gösterir. Bölünmüş görünümde etkin drag,

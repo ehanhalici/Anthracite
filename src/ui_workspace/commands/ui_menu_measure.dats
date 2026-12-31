@@ -40,6 +40,8 @@ fn var_has_mark(mv: MenuVariant):<> Toggle =
     | MenuVarReadText() => Off
     | MenuVarTreeItem() => Off
     | MenuVarTreeEmpty() => Off
+    | MenuVarNote() => Off
+    | MenuVarProgram() => Off
 
 fun measure_var_w_m
     {n:nat | n <= MENU_ROWS_MAX}

@@ -76,6 +76,38 @@ in
     tabs_get<DocY>(ts, idx)
 end
 
+(* DOC_PX_MAX (foundation/doc_pixel.sats) *)
+macdef DOC_PX_MAX_VALUE = 1152921504606846976LL
+
+implement tabs_get_place(ts, idx) = let
+    implement tab_get$work<DocPlace> (doc, path, title, scroll) = doc_place_of(doc, scroll)
+
+    implement tab_get$none<DocPlace> () = @{line = 0, within = 0LL}
+in
+    tabs_get<DocPlace>(ts, idx)
+end
+
+implement tabs_place_top(ts, idx, place) = let
+    implement tab_get$work<DocY> (doc, path, title, scroll) = let
+        val top = doc_line_top(doc, place.line)
+        val within = place.within
+    in
+        (* clamp: a place asked for before the note was laid out may lie past every document *)
+        if within <= DOC_PX_MAX_VALUE then top + within else top
+    end
+
+    implement tab_get$none<DocY> () = 0LL
+in
+    tabs_get<DocY>(ts, idx)
+end
+
+implement tabs_to_place(ts, idx, place) = let
+    implement tab_at$work<>(doc, path, title, scroll) =
+        (doc_drop_follow(doc); doc_request_place(doc, place.line); scroll := place.within)
+in
+    tabs_at<>(ts, idx)
+end
+
 implement tabs_set_scroll(ts, idx, sc) = let
     implement tab_at$work<>(doc, path, title, scroll) =
         (
@@ -302,6 +334,29 @@ fun tabs_get_buf_m{n,i:nat} .<n>. (
 fn tabs_get_buf(ts: !Tabs, idx: TabIx, field: TabTextField, dst: &Buf >> _):<1> void =
     if idx >= 0 then
         tabs_get_buf_m(ts, idx, field, dst)
+    else
+        buffer_clear(dst)
+
+fun tabs_head_m{n,i:nat} .<n>. (
+    ts: !TabList(n),
+    idx: int(i),
+    most: natLte(4096),
+    dst: &Buf >> _
+):<1> void =
+    case+ ts of
+    | TNil() => buffer_clear(dst)
+    | TCons(doc, _, _, _, rest) =>
+        if idx = 0 then let
+            val t = doc_text_len(doc)
+            val finish = char_start(doc, t, min(t, most), LATER_BYTES)
+        in
+            doc_text_range(doc, 0, finish, dst)
+        end else
+            tabs_head_m(rest, idx - 1, most, dst)
+
+implement tabs_head(ts, idx, most, dst) =
+    if idx >= 0 then
+        tabs_head_m(ts, idx, most, dst)
     else
         buffer_clear(dst)
 

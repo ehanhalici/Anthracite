@@ -10,6 +10,7 @@ implement system_news_free(news) =
     | ~NewsNone() => ()
     | ~NewsRest() => ()
     | ~NewsFront() => ()
+    | ~NewsBack() => ()
     | ~NewsFolder(path) => buf_free(path)
     | ~NewsEdit(_, text) => buf_free(text)
     | ~NewsTouch(_) => ()

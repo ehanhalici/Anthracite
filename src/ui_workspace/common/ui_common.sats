@@ -424,6 +424,14 @@ typedef ChromeHdrH = [h:int | h >= 32; h <= PX_MAX + 8] int(h)
 fun chrome_topbar_h(line_h: PxNat):<> ChromeTopH
 fun chrome_hdr_h(line_h: PxNat):<> ChromeHdrH
 
+(* A window narrower than this is laid out as on a phone (application/private/ui/narrow.hats); what is touched there is
+   at least so tall, and the drawer at most so wide. *)
+macdef UI_NARROW_BELOW = 600
+
+stadef UI_TOUCH_SIZE = 48
+
+macdef UI_TOUCH_SIZE = 48
+macdef UI_DRAWER_WIDTH = 320
 macdef UI_SIDEBAR_WIDTH = 280
 macdef UI_SIDEBAR_MIN_WIDTH = 160
 macdef UI_SIDEBAR_GRAB_WIDTH = 12

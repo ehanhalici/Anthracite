@@ -171,7 +171,12 @@ fun tree_scroll_track(
     val top_y = tree_top_y_of(s)
     val total = llint_of_int(tree_visible_count(s))
 in
-    @{top = top_y, track_h = max(1, arith_sub(h, top_y)), total = total, vis = tree_page_rows(s, h)}
+    @{
+        top = top_y,
+        track_h = max(1, arith_sub(side_end(s, h), top_y)),
+        total = total,
+        vis = tree_page_rows(s, h)
+    }
 end
 
 fun begin_tree_scroll_drag(s: &App_record >> _, y: DragPos, h: PxSumPos): void = let

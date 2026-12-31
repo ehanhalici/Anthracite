@@ -76,17 +76,24 @@ implement app_free(pf | a) = let
     var notice: Buf = s.notice
     val () = app_save_everything(pf | notice, s.tabs, s.vault)
     val ts2 = app_tabs_flush_paths(pf | notice, s.tabs, s.vault)
-    val side_open = (if is_side_none(s.side) then Off else On): Toggle
+    (* what is remembered of the layout is the wide one's *)
+    val wide = (
+        if is_on(s.narrow) then
+            s.wide
+        else
+            @{side = s.side, sidew = s.sidew, split = s.split}
+    ): WideKept
+    val side_open = (if is_side_none(wide.side) then Off else On): Toggle
     val () = save_session_impl(
         pf | s.vault,
         s.fontpx,
         s.doc_fontpx,
         s.viewmode,
-        s.split,
+        wide.split,
         s.active,
         s.righti,
         side_open,
-        s.sidew,
+        wide.sidew,
         s.tab_pane,
         s.open_dirs,
         ts2
@@ -365,8 +372,15 @@ fun tree_page{m:int | m <= PX_SUM_MAX}{h:pos}(
     end
 
 (* The rows the tree area holds in full (at least one). *)
+(* The sidebar's end in a window h tall: a narrow window has its bar below. *)
+fun side_end(s: &App_record, h: PxSumPos): PxSumNat =
+    if is_on(s.narrow) then
+        max(0, arith_sub(h, UI_TOUCH_SIZE))
+    else
+        h
+
 fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) = let
-    val (_ | rows) = tree_page(arith_sub(h, tree_top_y_of(s)), tree_row_h(s))
+    val (_ | rows) = tree_page(arith_sub(side_end(s, h), tree_top_y_of(s)), tree_row_h(s))
 in
     rows
 end
@@ -422,6 +436,7 @@ fun sidebar_bar_at(s: &App_record, y: Place): bool =
 
 fun side_grab_hit(s: &App_record, x: Place, y: Place): bool =
     not(is_side_none(s.side))
+        andalso is_off(s.narrow)
         andalso y >= s.tb_h
         andalso x >= arith_sub(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2))
         andalso x < arith_add(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2))

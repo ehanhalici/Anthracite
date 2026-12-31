@@ -87,6 +87,9 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
     val () = s.righti := righti
     val () = s.side := (if side_open then SideFiles else SideNone)
     val () = s.sidew := sidew
+    (* that is the wide layout; a narrow window makes its own of it (narrow.hats) *)
+    val () = s.narrow := Off
+    val () = s.list_open := Off
     val () = (s.treedirty := On; s.search_catalog := CatalogStale)
     val () = s.treescroll := 0
     (* the rows, the selection and the paths kept are those of the vault left behind: the open
@@ -320,6 +323,16 @@ in
         field = text_field_none(),
         field_up = Off,
         touch = touch_held_none(),
+        narrow = Off,
+        wide = @{side = SideNone, sidew = UI_SIDEBAR_WIDTH, split = Off},
+        tall_w = 1,
+        tall_h = 1,
+        list_open = Off,
+        list_at = 0,
+        sheet_at = 0,
+        sheet_tab = ~1,
+        sheet_from = @{line = 0, within = 0LL},
+        settings_page = Off,
         tree_sort = SortNameAsc,
         run = run_prefs_default(),
         answers_stale = true,

@@ -945,8 +945,9 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         font_pane_document_line_px(f, font_line_h(f)),
         s.tb_h,
         sidew,
-        h,
-        query_row_count(qrows)
+        min(PX_MAX_VALUE, side_end(s, h)),
+        query_row_count(qrows),
+        (if is_on(s.narrow) then UI_TOUCH_SIZE else 0)
     )
     val () = s.search_layout := g
     val total = search_visible_count(s.hmeta, s.ixq)
@@ -1062,6 +1063,68 @@ in
     buf_free(base)
 end
 
+(* A row of the sidebar that has the whole of a narrow window, its name in s.scratch: a folder has its picture before the
+   name and tells at the right end whether it is open. *)
+fun draw_tree_row_wide(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    source: TreeSource,
+    row_y: TreeRowY,
+    sidew: PxPos,
+    row: TreeRow
+): void = let
+    val row_h = tree_row_h(s)
+    val chosen = s.sel = source
+    val folder = is_dir_mark(row.dir, DirYes)
+    val () =
+        if chosen then
+            rend_rrect(
+                r,
+                6,
+                arith_add(row_y, 2),
+                max(1, arith_sub(sidew, 12)),
+                arith_sub(row_h, 4),
+                8,
+                col_accent()
+            )
+        else
+            ()
+    val x = arith_add(18, tree_indent_w(row.depth, s.run.tree_indent))
+    val name_x = arith_add(x, 24)
+    val room = max(1, arith_sub(arith_sub(sidew, 40), name_x))
+    val col = if chosen then col_white() else col_text()
+    val () = ui_draw_fitted_buf(f, r, name_x, row_y, room, row_h, 0, 0, Off, s.scratch, col)
+in
+    if folder then let
+        val () = ui_draw_icon(
+            f,
+            r,
+            UI_ICON_FOLDER,
+            x,
+            arith_add(row_y, arith_ndiv(arith_sub(row_h, 16), 2)),
+            16,
+            col_muted()
+        )
+        val way =
+            if tree_row_is_open(s, source) then
+                UI_ICON_DOWN_ARROW
+            else
+                UI_ICON_RIGHT_ARROW
+    in
+        ui_draw_icon(
+            f,
+            r,
+            way,
+            arith_sub(sidew, 32),
+            arith_add(row_y, arith_ndiv(arith_sub(row_h, 10), 2)),
+            10,
+            col_muted()
+        )
+    end else
+        ()
+end
+
 fun draw_tree_row_at(
     f: !Font,
     r: !Rend,
@@ -1129,22 +1192,26 @@ in
                 andalso s.hoverx < arith_sub(sidew, 6)
                 andalso s.hovery >= row_y
                 andalso s.hovery < arith_add(row_y, row_h)
-        val () = ui_cell(
-            f,
-            r,
-            6,
-            row_y,
-            arith_sub(sidew, 12),
-            row_h,
-            depth,
-            toggle_of(is_dir_mark(mark, DirYes)),
-            toggle_of(tree_row_is_open(s, source)),
-            icon,
-            buffer_c_string(s.scratch),
-            "",
-            toggle_of(is_sel),
-            toggle_of(is_hov)
-        )
+        val () =
+            if is_on(s.narrow) then
+                draw_tree_row_wide(f, r, s, source, row_y, sidew, row)
+            else
+                ui_cell(
+                    f,
+                    r,
+                    6,
+                    row_y,
+                    arith_sub(sidew, 12),
+                    row_h,
+                    depth,
+                    toggle_of(is_dir_mark(mark, DirYes)),
+                    toggle_of(tree_row_is_open(s, source)),
+                    icon,
+                    buffer_c_string(s.scratch),
+                    "",
+                    toggle_of(is_sel),
+                    toggle_of(is_hov)
+                )
         val flashing =
             source = s.tree_flash_row
                 andalso s.tree_flash_until_ns > 0LL
@@ -1218,10 +1285,11 @@ fun file_rows_with_fuel
 fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSumPos): void = let
     val top_y = tree_top_y_of(s)
     (* clamp: a window shorter than the tree top leaves no height for rows *)
-    val visible_h = max(0, arith_sub(h, top_y))
+    val end_y = side_end(s, h)
+    val visible_h = max(0, arith_sub(end_y, top_y))
     val () = tree_clamp_scroll(s, h)
     val row_h = tree_row_h(s)
-    val (pf | rows) = tree_page(arith_sub(h, top_y), row_h)
+    val (pf | rows) = tree_page(arith_sub(end_y, top_y), row_h)
     val total = tree_visible_count(s)
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
     val () = file_rows_with_fuel(MULind(pf) | arith_add(rows, 1), f, r, s, 0, top_y, row_h, sidew)
@@ -1256,14 +1324,16 @@ fun draw_side_frame(r: !Rend, s: &App_record, h: PxSumPos): ClipPushed = let
     val (pf_clip | outer) = rend_clip_push(r, 0, s.tb_h, s.sidew, body_h)
     val () = rend_rect(r, 0, s.tb_h, s.sidew, body_h, col_side())
     val () =
-        if is_side_search(s.side) then
+        if is_side_search(s.side) orelse is_on(s.narrow) then
             ()
         else
             ui_divider(r, 0, doc_top_y_of(s), s.sidew, Horizontal)
     val active_div =
         is_drag_split(s.drag) orelse (not(is_drag_file(s.drag)) andalso side_divider_hovered(s))
     val () =
-        if active_div then
+        if is_on(s.narrow) then
+            ()
+        else if active_div then
             rend_rect(r, arith_sub(s.sidew, 3), s.tb_h, 3, body_h, col_accent())
         else
             ui_divider(r, arith_sub(s.sidew, 1), s.tb_h, body_h, Vertical)

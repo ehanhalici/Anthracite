@@ -117,6 +117,7 @@ fn ask_number(what: JavaAsk):<> Nat =
     | AskKeyboard() => 4
     | AskCopy() => 5
     | AskPaste() => 6
+    | AskBehind() => 7
 
 fn head_made{n:nat}(what: JavaAsk, n: int(n)):<1> BufN(HEAD_BYTES) = let
     val head = bufn_make(HEAD_BYTES)

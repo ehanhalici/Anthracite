@@ -123,7 +123,7 @@ fn events_wrong(): Nat =
 
 fn nonsense_wrong(): Nat =
     check("no kind", is_nonsense(0, 7, 9))
-        + check("a kind after the last", is_nonsense(21, 7, 9))
+        + check("a kind after the last", is_nonsense(22, 7, 9))
         + check("a kind below nothing", is_nonsense(~1, 7, 9))
 
 (* ---- News of the system ---- *)
@@ -140,6 +140,7 @@ fn news_word(news: SystemNews): Buf = let
         | ~NewsNone() => buf_push_cstr(b, "none")
         | ~NewsRest() => buf_push_cstr(b, "rest")
         | ~NewsFront() => buf_push_cstr(b, "front")
+        | ~NewsBack() => buf_push_cstr(b, "back")
         | ~NewsFolder(path) => let
                 val () = buf_push_cstr(b, "folder ")
                 val () = buf_push_cstr(b, buf_cstr(path))
@@ -415,6 +416,7 @@ in
     | ~NewsNone() => false
     | ~NewsRest() => false
     | ~NewsFront() => false
+    | ~NewsBack() => false
     | ~NewsFolder(b) => (buf_free(b); false)
     | ~NewsEdit(_, b) => (buf_free(b); false)
 end

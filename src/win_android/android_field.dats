@@ -32,9 +32,14 @@ in
     buf_free(told)
 end
 
-implement plat_keyboard_up(p) = let
+(* Asked without a text. *)
+fn asked_alone(what: JavaAsk):<1> void = let
     val none = buf_make(1)
-    val () = java_ask(AskKeyboard(), none)
+    val () = java_ask(what, none)
 in
     buf_free(none)
 end
+
+implement plat_keyboard_up(p) = asked_alone(AskKeyboard())
+
+implement plat_go_behind(p) = asked_alone(AskBehind())

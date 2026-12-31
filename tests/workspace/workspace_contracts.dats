@@ -422,16 +422,17 @@ fun is_ctx_hl(a: ContextAction): bool = same_action(a, CtxWrap(WrapHighlight()))
 fun hit_all_root_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
     rem: int(m),
     mv: MenuVariantOf(n),
-    i: int(j)
+    i: int(j),
+    rows: MenuRows
 ): bool =
     if rem = 0 then
         true
     else let
-        val ry = 20 + menu_var_row_y(mv, i)
-        val mid_y = ry + (UI_MENU_ITEM_HEIGHT / 2)
+        val ry = 20 + menu_var_row_y(mv, i, rows)
+        val mid_y = ry + (menu_row_h(rows) / 2)
     in
-        if ieq(menu_hit_root(mv, 20, 20, 260, 40, mid_y), i) then
-            hit_all_root_m(rem - 1, mv, i + 1)
+        if ieq(menu_hit_root(mv, 20, 20, 260, 40, mid_y, rows), i) then
+            hit_all_root_m(rem - 1, mv, i + 1, rows)
         else
             false
     end
@@ -439,19 +440,28 @@ fun hit_all_root_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
 fun hit_all_sub_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
     rem: int(m),
     sub: SubmenuOf(n),
-    i: int(j)
+    i: int(j),
+    rows: MenuRows
 ): bool =
     if rem = 0 then
         true
     else let
-        val ry = 30 + menu_sub_row_y(sub, i)
-        val mid_y = ry + (UI_MENU_ITEM_HEIGHT / 2)
+        val ry = 30 + menu_sub_row_y(sub, i, rows)
+        val mid_y = ry + (menu_row_h(rows) / 2)
     in
-        if ieq(menu_hit_sub(sub, 30, 30, 240, 50, mid_y), i) then
-            hit_all_sub_m(rem - 1, sub, i + 1)
+        if ieq(menu_hit_sub(sub, 30, 30, 240, 50, mid_y, rows), i) then
+            hit_all_sub_m(rem - 1, sub, i + 1, rows)
         else
             false
     end
+
+(* Every row is hit in its middle, and the menu holds them all, whether for a mouse or for a finger. *)
+fun menu_rows_ok(rows: MenuRows): bool =
+    hit_all_root_m(menu_var_count(MenuVarEditText), MenuVarEditText, 0, rows)
+        andalso hit_all_root_m(menu_var_count(MenuVarTreeItem), MenuVarTreeItem, 0, rows)
+        andalso hit_all_sub_m(menu_sub_count(SubParagraph), SubParagraph, 0, rows)
+        andalso igt(menu_var_height(MenuVarEditText, rows), 10 * menu_row_h(rows))
+        andalso igt(menu_sub_height(SubParagraph, rows), 9 * menu_row_h(rows))
 
 fun menu_contract_checks(): Nat = let
     val counts_ok =
@@ -474,11 +484,9 @@ fun menu_contract_checks(): Nat = let
         is_ctx_hl(menu_sub_action(SubFormat, 3))
             andalso ieq(c_strcmp(menu_sub_label(SubFormat, 3), "Vurgula"), 0)
     val hit_ok =
-        hit_all_root_m(menu_var_count(MenuVarEditText), MenuVarEditText, 0)
-            andalso hit_all_root_m(menu_var_count(MenuVarTreeItem), MenuVarTreeItem, 0)
-            andalso hit_all_sub_m(menu_sub_count(SubParagraph), SubParagraph, 0)
-            andalso igt(menu_var_height(MenuVarEditText), 10 * UI_MENU_ITEM_HEIGHT)
-            andalso igt(menu_sub_height(SubParagraph), 9 * UI_MENU_ITEM_HEIGHT)
+        menu_rows_ok(RowsForMouse())
+            andalso menu_rows_ok(RowsForFinger())
+            andalso ieq(menu_row_h(RowsForFinger()), UI_TOUCH_SIZE)
 in
     check(counts_ok andalso read_ok andalso empty_ok andalso hl_ok andalso hit_ok)
 end

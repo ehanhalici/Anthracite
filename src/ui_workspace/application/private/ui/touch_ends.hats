@@ -22,7 +22,7 @@ fun focused_page(s: &App_record, f: !Font, r: !Rend, w: PxPos): FocusedPage = le
     ): PxSumNat
     val idx = pane_of(s.focus, s.active, s.righti)
     val lh = font_line_h(f)
-    val top = doc_top_y_of(s)
+    val top = page_top_y_of(s)
     val oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, top, lh)
 in
     @{idx = idx, ox = ox, half = half, oy = oy, lh = lh}
@@ -90,11 +90,18 @@ in
         draw_knob(r, k, side)
 end
 
-(* Drawn while a finger points. *)
+(* They are there while a finger points and the page shows its selection: it has the focus, and nothing of a narrow window
+   lies on it. *)
+fun ends_shown(s: &App_record): bool =
+    if is_off(s.touch.seen) orelse is_off(s.editor_focused) then
+        false
+    else if is_on(s.narrow) andalso (is_on(s.list_open) orelse not(is_side_none(s.side))) then
+        false
+    else
+        tabs_len(s.tabs) > 0
+
 fun draw_selection_ends(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void =
-    if is_off(s.touch.seen) then
-        ()
-    else if tabs_len(s.tabs) = 0 then
+    if not(ends_shown(s)) then
         ()
     else let
         val at = focused_page(s, f, r, w)

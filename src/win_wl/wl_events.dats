@@ -71,3 +71,5 @@ implement plat_shows_field(p) = false
 implement plat_field(p, field) = ()
 
 implement plat_keyboard_up(p) = ()
+
+implement plat_go_behind(p) = ()

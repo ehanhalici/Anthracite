@@ -395,6 +395,12 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
                     reveal_path_in_tree(pf | s, made)
                 else
                     ()
+            (* a new note is written next: the drawer does not stay on it *)
+            val () =
+                if shown andalso is_prompt_newfile(prompt_kind) then
+                    drawer_shut(s)
+                else
+                    ()
             val () = buf_free(made)
             val () = buf_free(dir)
         in

@@ -505,7 +505,7 @@ in
     rend_clip_pop(pf_clip | r, outer)
 end
 
-fun draw_pane_header(
+fun draw_pane_header_shown(
     f: !Font,
     r: !Rend,
     s: &App_record,
@@ -534,6 +534,22 @@ fun draw_pane_header(
 in
     buf_free(rel)
 end
+
+(* A narrow window has none: its bar names the note (narrow.hats). *)
+fun draw_pane_header(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    ts: !Tabs,
+    ox: PxSumNat,
+    pw: Px,
+    tab_idx: TabIx,
+    is_active_pane: Toggle
+): void =
+    if is_on(s.narrow) then
+        ()
+    else
+        draw_pane_header_shown(f, r, s, ts, ox, pw, tab_idx, is_active_pane)
 
 (* The note title wraps like body text: rows break after a space; a word wider than the
    column breaks between code points. The title is drawn and measured at
@@ -825,7 +841,7 @@ fun draw_pane_doc_title(
     tab_idx: TabIx,
     doc_lh: PxNat
 ): void = let
-    val doc_top = doc_top_y_of(s)
+    val doc_top = page_top_y_of(s)
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
     val column = tab_text_column(f, r, ts, tab_idx, ox, pw)

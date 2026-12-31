@@ -2,6 +2,7 @@
 
 fun settings_open_window(s: &App_record >> _): void = let
     val () = s.settings_open := On
+    val () = s.settings_page := Off
     val () = s.settings_scroll := 0
     val () = s.menu := MenuNone
     val () = s.prompt := PromptNone
@@ -90,7 +91,7 @@ fun step_pressed(
     x: SettingsSum,
     y: DragPos
 ): [d:int | ~1 <= d; d <= 1] int(d) = let
-    val by = arith_add(top, 6)
+    val by = control_y(g, top)
 in
     if in_rect(x, y, step_minus_x(g), by, g.btn_h, g.btn_h) then
         ~1
@@ -101,7 +102,7 @@ in
 end
 
 fun switch_pressed(g: SettingsGeo, top: WindowY, x: SettingsSum, y: DragPos): bool =
-    in_rect(x, y, switch_x(g), arith_add(top, 6), g.switch_w, g.btn_h)
+    in_rect(x, y, switch_x(g), control_y(g, top), g.switch_w, g.btn_h)
 
 fun slider_pressed(g: SettingsGeo, top: WindowY, x: SettingsSum, y: DragPos): bool =
     in_rect(
@@ -287,6 +288,9 @@ fun item_under{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
             item_under(left - 1, s, f, r, g, arith_add(i, 1), at + llint_of_int(h), y)
     end
 
+(* Only the list of the categories is there. *)
+fun settings_lists(s: &App_record): bool = is_on(s.narrow) andalso is_off(s.settings_page)
+
 (* Whether a drag from (x, y) moves a slider of the window. *)
 fun settings_slider_at(
     s: &App_record,
@@ -299,7 +303,7 @@ fun settings_slider_at(
 ): bool = let
     val () = font_set_px(f, settings_font_px(s, w, h))
     val g = settings_geo(f, r, w, h)
-    val inside = y >= g.cy andalso y < arith_add(g.cy, g.ch)
+    val inside = not(settings_lists(s)) andalso y >= g.cy andalso y < arith_add(g.cy, g.ch)
     val under = item_under(settings_count(s), s, f, r, g, 0, 0LL, y)
     val () = font_set_px(f, s.fontpx)
 in
@@ -336,7 +340,7 @@ in
 end
 
 (* The category of the left column under (x, y), ~1 when none. *)
-fun settings_nav_at(
+fun settings_nav_in_column(
     g: SettingsGeo,
     x: SettingsSum,
     y: DragPos
@@ -356,11 +360,54 @@ in
         arith_neg(1)
 end
 
+(* The same in the list of a narrow window, scrolled by at. *)
+fun settings_nav_in_list(
+    g: SettingsGeo,
+    y: DragPos,
+    at: WindowH
+): [t:int | ~1 <= t; t < SETTINGS_TABS] int(t) = let
+    val below = arith_sub(y, g.nav_y)
+in
+    if below < 0 then
+        arith_neg(1)
+    else if at >= SETTINGS_TABS * SETTINGS_LIST_ROW then
+        arith_neg(1)
+    else let
+        val down = arith_add(below, at)
+    in
+        if down >= SETTINGS_TABS * SETTINGS_LIST_ROW then
+            arith_neg(1)
+        else
+            nav_row_at(down, SETTINGS_LIST_ROW)
+    end
+end
+
+fun settings_nav_at(
+    s: &App_record,
+    g: SettingsGeo,
+    x: SettingsSum,
+    y: DragPos
+): [t:int | ~1 <= t; t < SETTINGS_TABS] int(t) =
+    if g.drop = 0 then
+        settings_nav_in_column(g, x, y)
+    else if is_on(s.settings_page) then
+        arith_neg(1)
+    else
+        settings_nav_in_list(g, y, s.settings_scroll)
+
 fun settings_select_tab(s: &App_record >> _, i: SettingsTabIx): void = let
     val () = s.settings_tab := settings_tab_at(i)
+    val () = s.settings_page := On
 in
     s.settings_scroll := 0
 end
+
+(* One step out: from a category of a narrow window to the list of them, else the window closes. *)
+fun settings_step_out(pf: !Ingress | s: &App_record >> _): void =
+    if is_on(s.narrow) andalso is_on(s.settings_page) then
+        (s.settings_page := Off; s.settings_scroll := 0)
+    else
+        settings_close(pf | s)
 
 (* The scroll bar's track: the whole content area, the page the thumb stands for. *)
 fun settings_scroll_track(
@@ -434,12 +481,14 @@ fun settings_press(
 ): void = let
     val () = font_set_px(f, settings_font_px(s, w, h))
     val g = settings_geo(f, r, w, h)
-    val tab = settings_nav_at(g, x, y)
+    val tab = settings_nav_at(s, g, x, y)
     val () =
         if in_rect(x, y, g.close_x, g.close_y, g.btn_h, g.btn_h) then
-            settings_close(pf | s)
+            settings_step_out(pf | s)
         else if tab >= 0 then
             settings_select_tab(s, tab)
+        else if settings_lists(s) then
+            ()
         else if y >= g.cy andalso y < arith_add(g.cy, g.ch) andalso x < arith_add(g.mx, g.dw) then
             settings_press_content(pf | s, f, r, g, x, y)
         else
@@ -480,6 +529,6 @@ fun settings_scroll_by(s: &App_record >> _, delta: Px): void =
 
 fun settings_key(pf: !Ingress | s: &App_record >> _, k: !KeyPress): void =
     if key_press_is(k, KeyEscape) then
-        settings_close(pf | s)
+        settings_step_out(pf | s)
     else
         ()

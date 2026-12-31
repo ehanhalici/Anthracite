@@ -14,7 +14,9 @@ fun draw_side(pf: !Ingress | f: !Font, r: !Rend, a: !App, h: PxPos): void =
             val () = font_set_px(f, s.fontpx)
             val (pf_clip | outer) = draw_side_frame(r, s, h)
             val () =
-                if is_side_files(s.side) then
+                if is_on(s.narrow) then
+                    ()
+                else if is_side_files(s.side) then
                     draw_explorer_header(f, r, s)
                 else if is_side_search(s.side) then
                     ()
@@ -41,6 +43,8 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
                 | MenuVarReadText() => ~1
                 | MenuVarTreeItem() => ~1
                 | MenuVarTreeEmpty() => ~1
+                | MenuVarNote() => ~1
+                | MenuVarProgram() => ~1
             ): MenuRowHit(n)
             val () =
                 if not(is_menu_none(s.menu)) then
@@ -57,7 +61,8 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
                         s.menu_sub_w,
                         s.hoverx,
                         s.hovery,
-                        checked
+                        checked,
+                        menu_rows_of(s)
                     )
                 else
                     ()
@@ -86,10 +91,22 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
     else let
         val () = font_set_px(f, s.fontpx)
         val lh = font_line_h(f)
-        val () = s.tb_h := chrome_topbar_h(lh)
-        val () = s.hdr_h := chrome_hdr_h(lh)
-        val () = s.btnw := side_btn_width()
-        val () = s.modew := mode_btn_width(f, r)
+        val narrow = is_on(s.narrow)
+        val top = chrome_topbar_h(lh)
+        val hdr = chrome_hdr_h(lh)
+        val tb_h = (if narrow then max(UI_TOUCH_SIZE, top) else top): ChromeTopH
+        val () = s.tb_h := tb_h
+        val hdr_h = (if narrow then max(UI_TOUCH_SIZE, hdr) else hdr): ChromeHdrH
+        val () = s.hdr_h := hdr_h
+        val btnw = (if narrow then UI_TOUCH_SIZE else side_btn_width()): PxNat
+        val () = s.btnw := btnw
+        val modew = (
+            if narrow then
+                UI_TOUCH_SIZE
+            else
+                mode_btn_width(f, r)
+        ): PxSumNat
+        val () = s.modew := modew
     in
         s.menuw := menu_width(f, r)
     end
@@ -98,7 +115,7 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
 typedef TopbarX = [v:int | ~(PX_SUM_MAX + 10) <= v; v <= PX_MAX] int(v)
 
 (* The left edge of the bar's first three buttons. *)
-fun topbar_btn_x{i:nat | i <= 2}(idx: int(i)): PxNat =
+fun topbar_btn_x{i:nat | i <= 2}(s: &App_record, idx: int(i)): [x:nat | x <= 200] int(x) =
     arith_add(UI_TOPBAR_LEFT_PAD, arith_mul(idx, arith_add(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
 
 fun topbar_mode_btn_x(w: PxPos, modew: PxSumNat): TopbarX = arith_sub(w, arith_add(modew, 10))
@@ -112,9 +129,9 @@ fun bar_hovered(s: &App_record, x: TopbarX, bw: PxSumNat): bool =
 fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
     val bw = s.btnw
     val iy = px_half(arith_sub(s.tb_h, bw))
-    val x1 = topbar_btn_x(0)
-    val x2 = topbar_btn_x(1)
-    val x3 = topbar_btn_x(2)
+    val x1 = topbar_btn_x(s, 0)
+    val x2 = topbar_btn_x(s, 1)
+    val x3 = topbar_btn_x(s, 2)
     val () = ui_icon_only_button(
         f,
         r,
@@ -152,9 +169,15 @@ fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val th = s.tb_h
     val () = rend_rect(r, 0, 0, w, th, col_bar())
     val () = ui_divider(r, 0, arith_sub(th, 1), w, Horizontal)
-    val () = draw_topbar_side_buttons(f, r, s)
     val () =
-        if not(is_side_none(s.side)) andalso s.sidew >= 124 then
+        if is_on(s.narrow) then
+            ()
+        else
+            draw_topbar_side_buttons(f, r, s)
+    val () =
+        if is_on(s.narrow) then
+            ()
+        else if not(is_side_none(s.side)) andalso s.sidew >= 124 then
             ui_divider(r, arith_sub(s.sidew, 1), 0, th, Vertical)
         else
             ui_divider(r, 118, 8, arith_sub(th, 16), Vertical)
@@ -360,7 +383,8 @@ fun draw_editor_right_pane(
         val () = draw_pane_header(f, r, s, ts, mid, rw, shown, s.focus)
         val () = font_set_px(f, s.doc_fontpx)
         val doc_lh = font_line_h(f)
-        val doc_oy = pane_content_top_y(f, r, ts, shown, mid, rw, doc_top_y_of(s), doc_lh)
+        val top = page_top_y_of(s)
+        val doc_oy = pane_content_top_y(f, r, ts, shown, mid, rw, top, doc_lh)
         val doc_ph = pane_body_h(h, doc_oy)
         val () = draw_pane_doc_title(f, r, s, ts, mid, rw, shown, doc_lh)
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
@@ -408,7 +432,8 @@ fun draw_editor_left_pane(
     val () = draw_pane_header(f, r, s, ts2, ox, half, shown, active_left)
     val () = font_set_px(f, s.doc_fontpx)
     val doc_lh = font_line_h(f)
-    val doc_oy = pane_content_top_y(f, r, ts2, shown, ox, half, doc_top_y_of(s), doc_lh)
+    val top = page_top_y_of(s)
+    val doc_oy = pane_content_top_y(f, r, ts2, shown, ox, half, top, doc_lh)
     val doc_ph = pane_body_h(h, doc_oy)
     val () = s.doc_top_y := doc_oy
     val () = s.doc_vh := doc_ph
@@ -516,7 +541,12 @@ fun draw_editor_panes(
             ~1
     val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), c_idx)
     val @(st_l, st_r) = tab_strips_settle(s, w, mid, total)
-    val ts2 = choose_tabrow(f, r, ts, s, st_l, st_r)
+    val ts2 = (
+        if is_on(s.narrow) then
+            ts
+        else
+            choose_tabrow(f, r, ts, s, st_l, st_r)
+    ): Tabs
     val ts3 = draw_editor_left_pane(f, r, s, ts2, ox, half, h)
     val ts4 = draw_editor_right_pane(f, r, s, ts3, mid, right_w, h)
     val ph = s.tabs;

@@ -18,9 +18,9 @@ end
 
 fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px): void = let
     val bw = s.btnw
-    val x1 = topbar_btn_x(0)
-    val x2 = topbar_btn_x(1)
-    val x3 = topbar_btn_x(2)
+    val x1 = topbar_btn_x(s, 0)
+    val x2 = topbar_btn_x(s, 1)
+    val x3 = topbar_btn_x(s, 2)
     val bx = topbar_mode_btn_x(w, s.modew)
     val () = s.editor_focused := Off
 in
@@ -165,6 +165,8 @@ end
 
 fun is_zone_editor(z: DownZone): bool =
     case+ z of
+    | DownTabList() => false
+    | DownBottom() => false
     | DownEditor() => true
     | DownMenu() => false
     | DownResize() => false
@@ -173,6 +175,8 @@ fun is_zone_editor(z: DownZone): bool =
 
 fun is_zone_topbar(z: DownZone): bool =
     case+ z of
+    | DownTabList() => false
+    | DownBottom() => false
     | DownTopbar() => true
     | DownMenu() => false
     | DownResize() => false
@@ -367,7 +371,7 @@ fun handle_editor_body_click(
         pane_of(s.focus, s.active, s.righti),
         ox,
         half,
-        doc_top_y_of(s),
+        page_top_y_of(s),
         doc_lh
     )
     val () = s.doc_top_y := doc_oy
@@ -468,7 +472,7 @@ fun handle_editor_click(
             half
     ): Px
 in
-    if is_left andalso hit.y < doc_top_y_of(s) then
+    if is_left andalso hit.y < page_top_y_of(s) then
         handle_pane_header_click(pf | f, r, s, ts, pane, hit.x, ox, pw)
     else
         handle_editor_body_click(

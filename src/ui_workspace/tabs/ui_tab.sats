@@ -192,6 +192,11 @@ fun tabs_scroll(ts: Tabs, idx: TabIx, dv: Px, lim: DocY):<1> Tabs
 (* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
 fun tabs_get_scroll(ts: !Tabs, idx: TabIx):<1> DocY
 fun tabs_set_scroll(ts: Tabs, idx: TabIx, sc: DocYD):<1> Tabs
+(* Where the view of a tab starts, as a line (doc_place_of): it still names that line when those above it change their height.
+   tabs_place_top is that place in pixels as the lines are laid out now; the next frame of tabs_to_place starts there. *)
+fun tabs_get_place(ts: !Tabs, idx: TabIx):<1> DocPlace
+fun tabs_place_top(ts: !Tabs, idx: TabIx, place: DocPlace):<1> DocY
+fun tabs_to_place(ts: Tabs, idx: TabIx, place: DocPlace):<1> Tabs
 fun tabs_set_caret(ts: Tabs, idx: TabIx, c: Nat):<1> Tabs
 (* The next frame shows the caret, as after a key. *)
 fun tabs_follow(ts: Tabs, idx: TabIx):<1> Tabs
@@ -200,6 +205,8 @@ fun tabs_follow(ts: Tabs, idx: TabIx):<1> Tabs
 fun tabs_field(ts: !Tabs, idx: TabIx, at: Nat, len: Nat, dst: &Buf >> _):<1> FieldPlace
 (* What that keyboard did: the bytes [start, finish) become text, and the selection goes from anchor to caret. *)
 fun tabs_field_edit(ts: Tabs, idx: TabIx, edit: FieldEdit, text: !Buf):<1> Tabs
+(* dst becomes the beginning of the tab's text, whole characters of at most so many bytes. *)
+fun tabs_head(ts: !Tabs, idx: TabIx, most: natLte(4096), dst: &Buf >> _):<1> void
 fun tabs_get_path(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_get_title(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf):<1> Tabs

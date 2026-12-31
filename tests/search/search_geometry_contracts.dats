@@ -64,8 +64,8 @@ fun sizes{n:nat | n <= 49} .<n>. (left: int(n), lh: int(61 - n), acc: int): int 
 (* A query of several rows: the box grows by whole rows and moves the rest down by as much, up to
    five rows and never over the last result row that fits. *)
 fun grown(lh: PxSumNat, height: PxNat, asked: Nat, shown: int): bool = let
-    val one = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, 1)
-    val g = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, asked)
+    val one = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, 1, 0)
+    val g = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, asked, 0)
     val more = (shown - 1) * lh
 in
     ieq(g.queryRows, shown)
@@ -82,7 +82,7 @@ fun growth_cases(): int = let
             andalso grown(20, 800, 3, 3)
             andalso grown(20, 800, 5, 5)
             andalso grown(20, 800, 900, 5)
-    val one = search_geometry_ex(20, UI_TOPBAR_HEIGHT, 280, 800, 1)
+    val one = search_geometry_ex(20, UI_TOPBAR_HEIGHT, 280, 800, 1, 0)
     (* room for the first result row and 45 pixels: two rows more, not three *)
     val fits = airlock_int(((one.resultsTop) + (one.rowHeight)) + 45)
     val short =

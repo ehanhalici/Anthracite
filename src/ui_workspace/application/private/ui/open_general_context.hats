@@ -18,8 +18,9 @@ fun open_general_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit):
     val () = s.menuw := mw
     var mx: Px = s.menux
     var my: PxSum = s.menuy
-    val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h)
+    val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h, menu_rows_of(s))
     val () = (s.menux := mx; s.menuy := my)
+    val () = s.sheet_at := 0
     val () = s.menu := m
     val () = s.menu_var := mv
     val () = s.menu_sub := SubNone
@@ -33,25 +34,21 @@ fun handle_down_context_menu_open(s: &App_record >> _, f: !Font, r: !Rend, hit: 
     else
         case+ hit.zone of
         | DownMenu() => ()
+        | DownTabList() => ()
+        | DownBottom() => ()
         | DownResize() => ()
         | DownSidebar() => open_tree_context(s, f, r, hit)
         | DownTopbar() => ()
         | DownEditor() => open_general_context(s, f, r, hit)
-
-fun begin_explorer_prompt(s: &App_record >> _, kind: PromptKind): void = let
-    val () = s.qfocus := Off
-    val () = s.editor_focused := Off
-in
-    begin_prompt(s, kind)
-end
 
 fun open_sort_menu(s: &App_record >> _, f: !Font, r: !Rend): void = let
     val () = font_set_px(f, s.fontpx)
     val mw = menu_fit_width(s.last_w, menu_var_measure_width(f, r, MenuVarSort))
     var mx: Px = explorer_button_x(s, 2)
     var my: PxSum = arith_sub(doc_top_y_of(s), 2)
-    val () = menu_clamp_root(MenuVarSort, mx, my, mw, s.last_w, s.last_h)
+    val () = menu_clamp_root(MenuVarSort, mx, my, mw, s.last_w, s.last_h, menu_rows_of(s))
     val () = (s.menux := mx; s.menuy := my; s.menuw := mw)
+    val () = s.sheet_at := 0
     val () = s.menu := MenuFileTree
     val () = s.menu_var := MenuVarSort
     val () = s.menu_sub := SubNone
@@ -165,17 +162,21 @@ in
     s.downy := y
 end
 
-fun down_zone(s: &App_record, button: Btn, x: Px, y: Px, sidew: PxNat): DownZone =
+fun down_zone(s: &App_record, button: Btn, x: Px, y: Px): DownZone =
     if not(is_menu_none(s.menu)) then
         DownMenu
     else if side_split_hit(s, button, x, y) then
         DownResize
-    else if y < s.tb_h then
-        DownTopbar
-    else if sidew > 0 andalso x < sidew then
-        DownSidebar
     else
-        DownEditor
+        case+ narrow_zone(s, y) of
+        | ~Some_vt(zone) => zone
+        | ~None_vt() =>
+            if y < s.tb_h then
+                DownTopbar
+            else if x < side_reach(s) then
+                DownSidebar
+            else
+                DownEditor
 
 fun down_hit(s: &App_record, b: Pointer): DownHit = let
     val x = b.x
@@ -189,7 +190,7 @@ in
         sidew = sidew,
         button = button,
         mods = b.mods,
-        zone = down_zone(s, button, x, y, sidew)
+        zone = down_zone(s, button, x, y)
     }
 end
 
@@ -202,11 +203,18 @@ fun dispatch_menu_down(
     r: !Rend,
     hit: DownHit
 ): void = let
+    (* before the action, which may ask for the caret in sight *)
+    val () = sheet_leaves_note(s)
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     val idx = pane_of(s.focus, s.active, s.righti)
     var keep_open: bool = false
-    val ts1 = handle_menu_click_v2(pf | s, fx, f, r, ts0, idx, hit.x, hit.y, keep_open)
+    val ts1 = (
+        if is_on(s.narrow) then
+            sheet_pressed(pf | s, fx, ts0, idx, hit.x, hit.y, keep_open)
+        else
+            handle_menu_click_v2(pf | s, fx, f, r, ts0, idx, hit.x, hit.y, keep_open)
+    ): Tabs
     val ph = s.tabs
     val () = s.tabs := ts1
     val () = pending_work_publish(tabs_free(ph))
@@ -229,8 +237,19 @@ fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: Down
     case+ hit.zone of
     | DownResize() => (begin_side_split(s, hit.x, hit.y); PressDone)
     | DownMenu() => PressMenu
+    | DownTabList() => (list_pressed(pf | s, hit); press_over(s); PressDone)
+    | DownBottom() => (bottom_pressed(pf | s, hit); press_over(s); PressDone)
     | DownTopbar() =>
-        (handle_topbar_action(pf | s, w, hit.x); press_strip_arrows(s, w, hit); PressTabs)
+        if is_on(s.narrow) then let
+            val rest = narrow_top_pressed(pf | s, hit)
+            val () = press_over(s)
+        in
+            rest
+        end else (
+            handle_topbar_action(pf | s, w, hit.x);
+            press_strip_arrows(s, w, hit);
+            PressTabs
+        )
     | DownSidebar() => press_sidebar(pf | s, f, hit)
     | DownEditor() => PressTabs
 

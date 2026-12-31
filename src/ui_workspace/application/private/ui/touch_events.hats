@@ -51,9 +51,7 @@ end
 
 (* Whether the pull takes an end of the selection. *)
 fun end_takes(s: &App_record >> _, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos): bool =
-    if is_off(s.touch.seen) then
-        false
-    else if tabs_len(s.tabs) = 0 then
+    if not(ends_shown(s)) then
         false
     else let
         val at = focused_page(s, f, r, w)
@@ -75,9 +73,11 @@ fun end_takes(s: &App_record >> _, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos): 
 fun aim_on_page(s: &App_record, x: Px, y: Px): TouchAim =
     if side_grab_hit(s, x, y) then
         AimMouse()
+    else if is_on(s.list_open) then
+        AimList()
     else if y < s.tb_h then
-        AimStrip()
-    else if x >= side_open_w(s) then
+        (if is_on(s.narrow) then AimNone() else AimStrip())
+    else if x >= side_reach(s) then
         AimNote()
     else if is_side_search(s.side) then
         AimResults()
@@ -97,7 +97,7 @@ fun aim_at(s: &App_record >> _, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos, h: P
             AimSettings()
     | ModalNone() =>
         if not(is_menu_none(s.menu)) then
-            AimNone()
+            AimMenu()
         else if end_takes(s, f, r, x, y, w) then
             AimEnd()
         else
@@ -127,6 +127,8 @@ fun pull_begins(a: !App, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos, h: PxPos): 
                 | AimStrip() => false
                 | AimSettings() => false
                 | AimMerge() => false
+                | AimMenu() => false
+                | AimList() => false
             ): bool
         in
             fold@(a);
@@ -177,6 +179,34 @@ in
     font_set_px(f, s.fontpx)
 end
 
+(* A menu taller than the window goes with the finger, as far as shows its last row; an open submenu goes alone. *)
+fun menu_place_pulled(
+    top: PxSum,
+    up: DragPos,
+    tall: [t:nat | t <= 514] int(t),
+    h: PxPos
+): PxSum = let
+    val least = min(4, h - tall - 4)
+in
+    if tall + 8 <= h then
+        top
+    else
+        max(least, min(4, top - up))
+end
+
+fun menu_pulled(s: &App_record >> _, up: DragPos, h: PxPos): void = let
+    val rows = menu_rows_of(s)
+in
+    if is_on(s.narrow) then let
+        val by = steps_taken(s, up, 1)
+    in
+        sheet_scroll(s, by, h)
+    end else if is_sub_none(s.menu_sub) then
+        s.menuy := menu_place_pulled(s.menuy, up, menu_var_height(s.menu_var, rows), h)
+    else
+        s.menu_sub_y := menu_place_pulled(s.menu_sub_y, up, menu_sub_height(s.menu_sub, rows), h)
+end
+
 (* The page goes with the finger: down shows what is above. *)
 fun pulled_to(s: &App_record >> _, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos, h: PxPos): void = let
     val up = arith_sub(s.touch.y, y)
@@ -205,6 +235,12 @@ in
         in
             scroll_search(s, rows)
         end
+    | AimList() => let
+            val by = steps_taken(s, up, 1)
+        in
+            list_scroll(s, by)
+        end
+    | AimMenu() => menu_pulled(s, up, h)
     | AimStrip() => let
             val tabs = steps_taken(s, back, TAB_PULL)
         in
@@ -237,6 +273,8 @@ fun pull_goes(a: !App, f: !Font, r: !Rend, x: Px, y: Px, w: PxPos, h: PxPos): bo
                 | AimStrip() => false
                 | AimSettings() => false
                 | AimMerge() => false
+                | AimMenu() => false
+                | AimList() => false
             ): bool
             val () =
                 if mouse then

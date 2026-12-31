@@ -8,7 +8,10 @@
    had, so the slider does not move under the pointer. Every category
    is a list of items; drawing, pressing and measuring walk the same list, so they agree on
    where each one is. Changes apply and are saved at once (config.json); the ones read at
-   startup say so. Escape or "X" closes. *)
+   startup say so. Escape or "X" closes.
+
+   A narrow window (narrow.hats) is covered whole: first by the list of the categories, then by the chosen one
+   (settings_page), with a setting's buttons below its title. *)
 
 macdef SETTINGS_MARGIN = 28
 (* width : height = SETTINGS_RATIO_W : SETTINGS_RATIO_H *)
@@ -31,6 +34,8 @@ macdef SETTINGS_SIDEW_STEP = 20
    that a control's label and buttons and the left column's rows fit. *)
 macdef SETTINGS_FIT_COLS = 36
 macdef SETTINGS_FIT_ROWS = 15
+(* A narrow window has its whole width for a title. *)
+macdef SETTINGS_NARROW_COLS = 22
 
 (* Screen coordinates from the window size (w PxPos, h PxSumPos) and the line height (PxNat). The
    left column is SETTINGS_TABS rows of 1.5 line heights, so the window's height, and every place
@@ -51,7 +56,11 @@ typedef SettingsGeo = @{
     lh = PxPos,
     btn_h = SettingsPxNat,
     row_h = PxSumPos,
+    (* the categories: where the first stands, and how wide a column of them is *)
+    nav_y = SettingsPx,
     nav_w = SettingsPxNat,
+    (* how far below a setting's title its buttons are; 0 is beside it *)
+    drop = natLte(4096),
     cx = SettingsPx,
     cy = SettingsPx,
     cw = SettingsPx,
@@ -108,13 +117,15 @@ fun settings_nav_w{d:nat | d <= PX_MAX + 360}(
     min(arith_ndiv(arith_mul(dw, 2), 5), max(arith_ndiv(dw, 6), labels))
 
 (* The window's text size in a (w, h) application window. *)
-fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): FontPx = let
-    val chosen = (
+fun settings_font_chosen(s: &App_record): FontPx =
+    (
         if is_drag_editor_font_slider(s.drag) then
             s.settings_drag_px
         else
             s.fontpx
     ): FontPx
+
+fun settings_font_wide(s: &App_record, w: PxPos, h: PxSumPos): FontPx = let
     val room_h = settings_room(h, 160)
     val width = min(
         settings_room(w, 360),
@@ -123,8 +134,14 @@ fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): FontPx = let
     val by_w = arith_ndiv(arith_sub(width, 48), SETTINGS_FIT_COLS)
     val by_h = arith_ndiv(arith_sub(room_h, 34), SETTINGS_FIT_ROWS)
 in
-    min(chosen, max(UI_FONT_PX_MIN, min(by_w, by_h)))
+    min(settings_font_chosen(s), max(UI_FONT_PX_MIN, min(by_w, by_h)))
 end
+
+fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): FontPx =
+    if w < UI_NARROW_BELOW then
+        min(settings_font_chosen(s), max(UI_FONT_PX_MIN, arith_ndiv(w, SETTINGS_NARROW_COLS)))
+    else
+        settings_font_wide(s, w, h)
 
 (* The number of a category, in the order of the left column. *)
 typedef SettingsTabIx = natLt(7)
@@ -157,7 +174,7 @@ fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS-k>. (
 (* The largest window of the ratio that fits (w, h) with the margins, SETTINGS_MAX_H tall
    at most; where that is too low for the left column it grows taller. The font must be
    set to settings_font_px. *)
-fun settings_geo(f: !Font, r: !Rend, w: PxPos, h: PxSumPos): SettingsGeo = let
+fun settings_geo_wide(f: !Font, r: !Rend, w: PxPos, h: PxSumPos): SettingsGeo = let
     val lh = max(14, font_line_h(f))
     val btn_h = arith_add(lh, arith_ndiv(lh, 2))
     val row_h = btn_h
@@ -182,7 +199,9 @@ in
         lh = lh,
         btn_h = btn_h,
         row_h = row_h,
+        nav_y = cy,
         nav_w = nav_w,
+        drop = 0,
         cx = arith_add(mx, arith_add(nav_w, SETTINGS_PAD)),
         cy = cy,
         cw = arith_sub(dw, arith_add(nav_w, arith_mul(SETTINGS_PAD, 2))),
@@ -194,6 +213,43 @@ in
         button_w = arith_mul(lh, 12)
     }
 end
+
+(* A row of the list of the categories: its name and a line about it. *)
+#define SETTINGS_LIST_ROW 68
+
+fun settings_geo_narrow(f: !Font, w: PxPos, h: PxSumPos): SettingsGeo = let
+    val lh = max(14, font_line_h(f))
+    val btn_h = max(UI_TOUCH_SIZE, arith_add(lh, 16))
+    val cy = arith_add(btn_h, 9)
+in
+    @{
+        mx = 0,
+        my = 0,
+        dw = w,
+        dh = h,
+        lh = lh,
+        btn_h = btn_h,
+        row_h = SETTINGS_LIST_ROW,
+        nav_y = cy,
+        nav_w = w,
+        drop = min(4096, arith_add(lh, 4)),
+        cx = SETTINGS_PAD,
+        cy = cy,
+        cw = arith_sub(w, arith_mul(SETTINGS_PAD, 2)),
+        ch = max(lh, arith_sub(h, cy)),
+        close_x = 0,
+        close_y = 0,
+        value_w = arith_mul(lh, 5),
+        switch_w = arith_mul(lh, 5),
+        button_w = arith_mul(lh, 12)
+    }
+end
+
+fun settings_geo(f: !Font, r: !Rend, w: PxPos, h: PxSumPos): SettingsGeo =
+    if w < UI_NARROW_BELOW then
+        settings_geo_narrow(f, w, h)
+    else
+        settings_geo_wide(f, r, w, h)
 
 (* ---- The categories and their items --------------------------------------------- *)
 
@@ -269,6 +325,15 @@ fun general_item(i: Nat): SetItem =
         | 6 => item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
         | 7 => item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
         | _ => item_heading("Dosya sıralaması (dizinler her zaman üstte)")
+
+(* A narrow window has one page and a sidebar of its own width: the three settings of those are not there. *)
+#define GENERAL_NARROW 6
+
+fun general_item_narrow(i: Nat): SetItem =
+    if i >= GENERAL_NARROW - 1 then
+        general_item(arith_add(min(i, 64), GENERAL_FIXED - GENERAL_NARROW))
+    else
+        general_item(i)
 
 macdef APPEARANCE_ITEMS = 10
 
@@ -365,7 +430,11 @@ fun shortcuts_item(i: Nat): SetItem =
 (* The items of the open category. *)
 fun settings_count(s: &App_record): [k:nat | k <= KEYMAP_MAX + 15] int(k) =
     case+ s.settings_tab of
-    | SetGeneral() => arith_add(GENERAL_FIXED, 6)
+    | SetGeneral() =>
+        if is_on(s.narrow) then
+            arith_add(GENERAL_NARROW, 6)
+        else
+            arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => APPEARANCE_ITEMS
     | SetEditor() => 12
     | SetSaving() => 7
@@ -375,7 +444,11 @@ fun settings_count(s: &App_record): [k:nat | k <= KEYMAP_MAX + 15] int(k) =
 
 fun settings_item(s: &App_record, i: Nat): SetItem =
     case+ s.settings_tab of
-    | SetGeneral() => general_item(i)
+    | SetGeneral() =>
+        if is_on(s.narrow) then
+            general_item_narrow(i)
+        else
+            general_item(i)
     | SetAppearance() => appearance_item(i)
     | SetEditor() => editor_item(i)
     | SetSaving() => saving_item(i)
@@ -465,8 +538,8 @@ end
 
 (* ---- Heights -------------------------------------------------------------------- *)
 
-(* An item: a wrapped text of at most SETTINGS_WRAP_FUEL lines, a button and a line. *)
-stadef SETTINGS_ITEM_H_MAX = 64 * PX_MAX + SETTINGS_PX_MAX + PX_MAX
+(* An item: a wrapped text of at most SETTINGS_WRAP_FUEL lines, a button, a title over it and a line. *)
+stadef SETTINGS_ITEM_H_MAX = 64 * PX_MAX + SETTINGS_PX_MAX + 2 * PX_MAX
 typedef SettingsItemH = [h:nat | h <= SETTINGS_ITEM_H_MAX] int(h)
 
 fun text_rows(f: !Font, r: !Rend, text: string, w: UiLen): [r:int | 1 <= r; r <= 64] int(r) = let
@@ -496,7 +569,10 @@ end
 
 (* A control's row with its hint under it. *)
 fun control_height(f: !Font, r: !Rend, g: SettingsGeo, hint: string): SettingsItemH =
-    arith_add(g.btn_h, arith_add(text_h(f, r, g, hint), g.lh))
+    arith_add(arith_add(g.btn_h, g.drop), arith_add(text_h(f, r, g, hint), g.lh))
+
+(* A row that chooses the order of the files. *)
+fun sort_row_h(g: SettingsGeo): PxSumPos = if g.drop > 0 then UI_TOUCH_SIZE else g.row_h
 
 fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): SettingsItemH =
     case+ it.kind of
@@ -504,7 +580,7 @@ fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): SettingsItemH 
     | ItemNote() => arith_add(text_h(f, r, g, it.text), 10)
     | ItemVaultPath() => arith_add(g.lh, 10)
     | ItemVaultButton() => arith_add(g.btn_h, 12)
-    | ItemSortRow() => g.row_h
+    | ItemSortRow() => sort_row_h(g)
     | ItemReadMode() => control_height(f, r, g, it.text)
     | ItemSplit() => control_height(f, r, g, it.text)
     | ItemSidebar() => control_height(f, r, g, it.text)
@@ -609,7 +685,7 @@ end
 fun slider_track_y(g: SettingsGeo, y: WindowY): UiIn = arith_add(y, arith_add(g.lh, 27))
 
 fun hint_y(g: SettingsGeo, y: WindowY): WindowY =
-    docpx_window(y, llint_of_int(arith_add(g.btn_h, 15)), 0LL)
+    docpx_window(y, llint_of_int(arith_add(arith_add(g.btn_h, g.drop), 15)), 0LL)
 
 fun draw_slider_item(
     f: !Font,
@@ -719,6 +795,35 @@ fun step_minus_x(g: SettingsGeo): SettingsSum = arith_add(g.cx, step_minus_dx(g)
 
 fun switch_x(g: SettingsGeo): SettingsSum = arith_add(g.cx, switch_dx(g))
 
+(* A setting's title: beside its buttons, room pixels wide, or over them. *)
+fun draw_control_title(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    y: UiY,
+    room: [v:int | ~4 * SETTINGS_PX_MAX <= v; v <= SETTINGS_PX_MAX] int(v),
+    title: string
+): void =
+    if g.drop > 0 then
+        ui_draw_fitted_text(f, r, g.cx, y, max(40, g.cw), g.drop, 0, 0, Off, title, col_text())
+    else
+        ui_draw_fitted_text(
+            f,
+            r,
+            g.cx,
+            y,
+            max(40, arith_sub(room, 8)),
+            g.btn_h,
+            0,
+            0,
+            Off,
+            title,
+            col_text()
+        )
+
+(* The top of a setting's buttons, y below the item's top. *)
+fun control_y(g: SettingsGeo, y: WindowY): UiY = arith_add(y, arith_add(g.drop, 6))
+
 fun draw_step_item(
     f: !Font,
     r: !Rend,
@@ -730,22 +835,10 @@ fun draw_step_item(
     hx: Px,
     hy: PxSum
 ): void = let
-    val by = arith_add(y, 6)
+    val by = control_y(g, y)
     val mx = step_minus_x(g)
     val px = step_plus_x(g)
-    val () = ui_draw_fitted_text(
-        f,
-        r,
-        g.cx,
-        by,
-        max(40, arith_sub(step_minus_dx(g), 8)),
-        g.btn_h,
-        0,
-        0,
-        Off,
-        title,
-        col_text()
-    )
+    val () = draw_control_title(f, r, g, arith_add(y, 6), step_minus_dx(g), title)
     val () = ui_button(
         f,
         r,
@@ -796,21 +889,9 @@ fun draw_switch_item(
     hx: Px,
     hy: PxSum
 ): void = let
-    val by = arith_add(y, 6)
+    val by = control_y(g, y)
     val bx = switch_x(g)
-    val () = ui_draw_fitted_text(
-        f,
-        r,
-        g.cx,
-        by,
-        max(40, arith_sub(switch_dx(g), 8)),
-        g.btn_h,
-        0,
-        0,
-        Off,
-        title,
-        col_text()
-    )
+    val () = draw_control_title(f, r, g, arith_add(y, 6), switch_dx(g), title)
     val () = ui_button(
         f,
         r,
@@ -905,7 +986,7 @@ in
         g.cx,
         y,
         g.cw,
-        g.row_h,
+        sort_row_h(g),
         0,
         Off,
         Off,
@@ -913,7 +994,7 @@ in
         label,
         "",
         toggle_of(chosen),
-        toggle_of(in_rect(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h))
+        toggle_of(in_rect(s.hoverx, s.hovery, g.cx, y, g.cw, sort_row_h(g)))
     )
 end
 
@@ -1088,6 +1169,61 @@ fun draw_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>
         end
     end
 
+fun settings_tab_hint(i: SettingsTabIx): string =
+    case+ i of
+    | 1 => "Yazı boyutu, dosya gezgini"
+    | 2 => "Yazma, imleç, satır genişliği"
+    | 3 => "Otomatik kayıt"
+    | 4 => "İşlemci ve bellek"
+    | 5 => "Tanılama"
+    | 6 => "Klavye kısayolları"
+    | _ => "Kasa, görünüm, dosya sıralaması"
+
+fun settings_tab_icon(i: SettingsTabIx): UiIcon =
+    case+ i of
+    | 1 => UI_ICON_EYE
+    | 2 => UI_ICON_EDIT
+    | 3 => UI_ICON_SAVE
+    | 4 => UI_ICON_PULSE
+    | 5 => UI_ICON_CODE
+    | 6 => UI_ICON_KEYS
+    | _ => UI_ICON_SETTINGS
+
+(* The list of the categories, which has a narrow window until one is chosen. *)
+fun draw_category_list{k,i:nat | i + k <= 7} .<k>. (
+    left: int(k),
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    s: &App_record,
+    i: int(i)
+): void =
+    if left = 0 then
+        ()
+    else let
+        val above = arith_mul(i, SETTINGS_LIST_ROW)
+        val y = docpx_window(g.cy, llint_of_int(above), llint_of_int(s.settings_scroll))
+        val w = max(1, arith_sub(g.dw, 104))
+        val () = ui_draw_icon(f, r, settings_tab_icon(i), 22, arith_add(y, 24), 20, col_muted())
+        val name = settings_tab_label(i)
+        val hint = settings_tab_hint(i)
+        val () = ui_draw_fitted_text(f, r, 60, arith_add(y, 8), w, 28, 0, 0, Off, name, col_text())
+        val () =
+            ui_draw_fitted_text(f, r, 60, arith_add(y, 34), w, 26, 0, 0, Off, hint, col_muted())
+        val () = ui_draw_icon(
+            f,
+            r,
+            UI_ICON_RIGHT_ARROW,
+            arith_sub(g.dw, 34),
+            arith_add(y, 29),
+            10,
+            col_muted()
+        )
+        val () = ui_divider(r, 60, arith_add(y, SETTINGS_LIST_ROW - 1), g.dw, Horizontal)
+    in
+        draw_category_list(left - 1, f, r, g, s, arith_add(i, 1))
+    end
+
 fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
     left: int(k),
     f: !Font,
@@ -1102,7 +1238,7 @@ fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
         val x = arith_add(g.mx, 8)
         val (pf | above) = arith_mul_bounded{6,PX_SUM_MAX}(i, g.row_h)
         prval () = mul_nat_nat_nat(pf)
-        val y = arith_add(g.cy, above)
+        val y = arith_add(g.nav_y, above)
         val w = arith_sub(g.nav_w, 16)
         val () = ui_cell(
             f,
@@ -1134,7 +1270,38 @@ in
     s.settings_scroll := max(0, min(limit, s.settings_scroll))
 end
 
-fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let
+(* The chosen category's items and their scroll bar. *)
+fun draw_settings_items(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    s: &App_record,
+    total: WindowY
+): void = let
+    val (pf_clip | outer) = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
+    val n = settings_count(s)
+    val () = draw_items_from(n, f, r, g, s, 0, 0LL)
+    val () = rend_clip_pop(pf_clip | r, outer)
+in
+    if total > g.ch then
+        ui_scroll_bar(
+            r,
+            arith_sub(arith_add(g.mx, g.dw), 15),
+            g.cy,
+            12,
+            g.ch,
+            Vertical,
+            llint_of_any_int(total),
+            g.ch,
+            llint_of_any_int(s.settings_scroll),
+            Off,
+            toggle_of(is_drag_settings_scroll(s.drag))
+        )
+    else
+        ()
+end
+
+fun settings_draw_wide(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let
     val total = settings_content_h(f, r, g, s)
     val () = settings_bound_scroll(g, total, s)
     val () = ui_pane_begin(r, g.mx, g.my, g.dw, g.dh, col_side())
@@ -1171,28 +1338,49 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
         Vertical
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
-    val (pf_clip | outer) = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
-    val n = settings_count(s)
-    val () = draw_items_from(n, f, r, g, s, 0, 0LL)
-    val () = rend_clip_pop(pf_clip | r, outer)
 in
-    if total > g.ch then
-        ui_scroll_bar(
-            r,
-            arith_sub(arith_add(g.mx, g.dw), 15),
-            g.cy,
-            12,
-            g.ch,
-            Vertical,
-            llint_of_any_int(total),
-            g.ch,
-            llint_of_any_int(s.settings_scroll),
-            Off,
-            toggle_of(is_drag_settings_scroll(s.drag))
-        )
-    else
-        ()
+    draw_settings_items(f, r, g, s, total)
 end
+
+(* The whole of a narrow window: the list of the categories, or the chosen one under its name. *)
+fun settings_draw_narrow(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let
+    val page = is_on(s.settings_page)
+    val total = (
+        if page then
+            settings_content_h(f, r, g, s)
+        else
+            SETTINGS_TABS * SETTINGS_LIST_ROW
+    ): WindowY
+    val () = settings_bound_scroll(g, total, s)
+    val () = rend_rect(r, 0, 0, g.dw, g.dh, col_bg())
+    val () = rend_rect(r, 0, 0, g.dw, g.btn_h, col_bar())
+    val () = ui_divider(r, 0, g.btn_h, g.dw, Horizontal)
+    val middle = px_half(arith_sub(g.btn_h, 14))
+    val () = ui_draw_icon(f, r, UI_ICON_LEFT_ARROW, 17, middle, 14, col_text())
+    val title =
+        if page then
+            settings_tab_label(settings_tab_code(s.settings_tab))
+        else
+            "Ayarlar"
+    val room = max(40, arith_sub(g.dw, UI_TOUCH_SIZE))
+    val () =
+        ui_draw_fitted_text(f, r, UI_TOUCH_SIZE, 0, room, g.btn_h, 4, 4, Off, title, col_heading())
+in
+    if page then
+        draw_settings_items(f, r, g, s, total)
+    else let
+        val (pf_clip | outer) = rend_clip_push(r, 0, g.cy, g.dw, g.ch)
+        val () = draw_category_list(SETTINGS_TABS, f, r, g, s, 0)
+    in
+        rend_clip_pop(pf_clip | r, outer)
+    end
+end
+
+fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void =
+    if g.drop > 0 then
+        settings_draw_narrow(f, r, g, s)
+    else
+        settings_draw_wide(f, r, g, s)
 
 fun draw_settings_window(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of

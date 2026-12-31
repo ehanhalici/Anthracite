@@ -75,6 +75,8 @@ fun plat_shows_field(p: !Plat):<> bool
 fun plat_field(p: !Plat, field: &TextField):<1> void
 (* The user pressed where a text can be typed: a keyboard that hides comes up. *)
 fun plat_keyboard_up(p: !Plat):<1> void
+(* The window goes behind those of the other programs, on a system whose way back leads there (NewsBack); elsewhere it stays. *)
+fun plat_go_behind(p: !Plat):<1> void
 
 (* Which selection: the clipboard (copy and paste) or the last selected text, where the window system
    keeps one. *)

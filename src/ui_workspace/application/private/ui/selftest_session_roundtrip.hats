@@ -423,9 +423,9 @@ fun chk_var_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
                 UI_MENU_PAD_R
         ): PxNat
         val fits = arith_add(UI_MENU_PAD_L, arith_add(tw, pr)) <= mw
-        val ry = arith_add(40, menu_var_row_y(mv, i))
+        val ry = arith_add(40, menu_var_row_y(mv, i, RowsForMouse))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
-        val hit_ok = menu_hit_root(mv, 40, 40, mw, 50, mid_y) = i
+        val hit_ok = menu_hit_root(mv, 40, 40, mw, 50, mid_y, RowsForMouse) = i
     in
         if fits andalso hit_ok then
             chk_var_rows_m(rem - 1, fnt, r, mv, mw, i + 1)
@@ -454,9 +454,9 @@ fun chk_sub_rows_m{n,m,j:nat | m + j == n; n <= MENU_ROWS_MAX} .<m>. (
         val lbl = menu_sub_label(sub, i)
         val tw = label_px(fnt, r, lbl)
         val fits = arith_add(UI_MENU_PAD_L, arith_add(tw, UI_MENU_PAD_R)) <= sw
-        val ry = arith_add(100, menu_sub_row_y(sub, i))
+        val ry = arith_add(100, menu_sub_row_y(sub, i, RowsForMouse))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
-        val hit_ok = menu_hit_sub(sub, 100, 100, sw, 110, mid_y) = i
+        val hit_ok = menu_hit_sub(sub, 100, 100, sw, 110, mid_y, RowsForMouse) = i
     in
         if fits andalso hit_ok then
             chk_sub_rows_m(rem - 1, fnt, r, sub, sw, i + 1)
@@ -475,11 +475,11 @@ fun chk_sub_vp_one(
 ): bool = let
     val mw = menu_var_measure_width(fnt, r, MenuVarEditText)
     val sw_meas = menu_sub_measure_width(fnt, r, sub)
-    val sh = menu_sub_height(sub)
+    val sh = menu_sub_height(sub, RowsForMouse)
     var sx: Px = 0;
     var sy: PxSum = 0;
     var sw: PxSumNat = 0
-    val () = menu_sub_pos(MenuVarEditText, sub, mx, my, mw, sw_meas, w, h, sx, sy, sw)
+    val () = menu_sub_pos(MenuVarEditText, sub, mx, my, mw, sw_meas, w, h, sx, sy, sw, RowsForMouse)
     val w_ok =
         if sw_meas <= arith_sub(w, 8) then
             sw >= sw_meas
@@ -667,6 +667,8 @@ implement app_selftest(pf | r, root) = let
             andalso selftest_link_peek(pf | r, root) = 1
             andalso selftest_reading_click(pf | r, root) = 1
             andalso selftest_dialog_fit(pf | r, root) = 1
+            andalso selftest_narrow(pf | r, root) = 1
+            andalso selftest_sheet(pf | r, root) = 1
             andalso selftest_answer_hold(pf | r, root) = 1
     val nav_ok = selftest_draw(pf | r, doc, cache, vault, scratch)
     val () = buf_free(d1)

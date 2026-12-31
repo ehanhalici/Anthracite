@@ -8,8 +8,6 @@ staload "data_font/resources/font.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
 
-fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind):<1> void
-
 (* What Left and Right mean on a line: the text's order, where the caret is drawn by the width of
    the text before it, or the way they point, where it is drawn at its glyph (step_on_screen). *)
 datatype LineArrows =
@@ -86,6 +84,14 @@ datatype MenuVariantOf(int) =
     | MenuVarTreeItem(5)
     | MenuVarTreeEmpty(2)
     | MenuVarSort(6)
+    (* only in a narrow window: what the bars' buttons for the note and for the program open *)
+    | MenuVarNote(3)
+    | MenuVarProgram(3)
+
+(* A row of a menu is as tall as a mouse needs, or as a finger does. *)
+datatype MenuRows =
+      RowsForMouse
+    | RowsForFinger
 
 typedef MenuVariant = [n:pos | n <= MENU_ROWS_MAX] MenuVariantOf(n)
 
@@ -146,6 +152,15 @@ datatype TreeAction =
     | TreeActRename
     | TreeActDelete
 
+(* What a wide window has a button for. *)
+datatype ShellAction =
+    | ShellMode
+    | ShellFind
+    | ShellCloseNote
+    | ShellFiles
+    | ShellVault
+    | ShellSettings
+
 (* Linear: the payload constructors are boxed, and ATS frees a box only when a
    ~pattern consumes it (no GC). The nullary groups above are unboxed. *)
 datavtype ContextAction =
@@ -156,10 +171,11 @@ datavtype ContextAction =
     | CtxClip of ClipAction
     | CtxTree of TreeAction
     | CtxSort of TreeSort
+    | CtxShell of ShellAction
 
 (* Total, injective numbering of ContextAction (equality and tests): 0 none, 100+ wrap, 200+ prefix,
-   300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
-fun context_action_code(a: !ContextAction):<> [r:nat | r <= 605] int(r)
+   300+ insert, 400+ clip, 500+ tree, 600+ sort, 700+ shell. *)
+fun context_action_code(a: !ContextAction):<> [r:nat | r <= 705] int(r)
 fun context_action_free(a: ContextAction):<> void
 fun sub_menu_code(s: SubmenuL1):<> [r:nat | r <= 3] int(r)
 
@@ -173,14 +189,39 @@ fun menu_sub_count{n:int}(sub: SubmenuOf(n)):<> [0 <= n; n < MENU_ROWS_MAX] int(
    of the bottom. *)
 fun menu_var_row_y{n,i:nat | i <= n; n <= MENU_ROWS_MAX}(
     mv: MenuVariantOf(n),
-    idx: int(i)
-):<1> [y:nat | y <= 366] int(y)
+    idx: int(i),
+    rows: MenuRows
+):<1> [y:nat | y <= 506] int(y)
 fun menu_sub_row_y{n,i:nat | i <= n; n <= MENU_ROWS_MAX}(
     sub: SubmenuOf(n),
-    idx: int(i)
-):<1> [y:nat | y <= 366] int(y)
-fun menu_var_height(mv: MenuVariant):<1> [h:nat | h <= 400] int(h)
-fun menu_sub_height(sub: SubmenuL1):<1> [h:nat | h <= 400] int(h)
+    idx: int(i),
+    rows: MenuRows
+):<1> [y:nat | y <= 506] int(y)
+fun menu_row_h(rows: MenuRows):<> [h:int | h == 34 || h == 48] int(h)
+
+(* The box of the new file's and the new folder's name, taller for a finger. *)
+typedef PromptBox = @{
+    x = natLte(64),
+    y = natLte(128),
+    w = [w:nat | w >= 128; w <= 512] int(w),
+    h = natLte(128),
+    (* the field's top in the box, and its height *)
+    field_y = natLte(64),
+    field_h = [h:nat | h >= 26; h <= 64] int(h)
+}
+
+fun prompt_box(rows: MenuRows):<> PromptBox
+fun draw_prompt(
+    f: !Font,
+    r: !Rend,
+    b: !Buf,
+    sel: LineSelection,
+    prompt: PromptKind,
+    rows: MenuRows
+):<1> void
+
+fun menu_var_height(mv: MenuVariant, rows: MenuRows):<1> [h:nat | h <= 514] int(h)
+fun menu_sub_height(sub: SubmenuL1, rows: MenuRows):<1> [h:nat | h <= 514] int(h)
 (* CtxNone for a row that opens a submenu. *)
 fun menu_var_action{n:int}{i:nat | i < n}(mv: MenuVariantOf(n), idx: int(i)):<1> ContextAction
 fun menu_sub_action{n:int}{i:nat | i < n}(sub: SubmenuOf(n), idx: int(i)):<1> ContextAction
@@ -198,7 +239,8 @@ fun menu_hit_root{n:int}(
     my: PxSum,
     mw: PxSumNat,
     x: Px,
-    y: PxSum
+    y: PxSum,
+    rows: MenuRows
 ):<1> MenuRowHit(n)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
 fun menu_hit_sub{n:int}(
@@ -207,7 +249,8 @@ fun menu_hit_sub{n:int}(
     sy: PxSum,
     sw: PxSumNat,
     x: Px,
-    y: PxSum
+    y: PxSum,
+    rows: MenuRows
 ):<1> MenuRowHit(n)
 (* The submenu beside the root menu, kept inside a window of w by h like the root menu. *)
 fun menu_sub_pos(
@@ -221,7 +264,8 @@ fun menu_sub_pos(
     h: PxSumPos,
     sx: &Px >> Px,
     sy: &PxSum >> PxSum,
-    sw: &PxSumNat >> PxSumNat
+    sw: &PxSumNat >> PxSumNat,
+    rows: MenuRows
 ):<1> void
 (* A root menu of width mw kept inside a window of w by h (h a page height, see last_h): x at most
    PX_MAX, y at most the height. *)
@@ -231,7 +275,8 @@ fun menu_clamp_root(
     my: &PxSum >> PxSum,
     mw: PxSumNat,
     w: PxPos,
-    h: PxSumPos
+    h: PxSumPos,
+    rows: MenuRows
 ):<1> void
 (* A root menu's width in a window of width w: the measured width, at most w - 8 (and 40). *)
 fun menu_fit_width(w: PxPos, measured: PxSumNat):<> PxSumNat
@@ -250,5 +295,6 @@ fun draw_menu_v2{n:int}(
     sw: PxSumNat,
     hx: Px,
     hy: PxSum,
-    checked: MenuRowHit(n)
+    checked: MenuRowHit(n),
+    rows: MenuRows
 ):<1> void

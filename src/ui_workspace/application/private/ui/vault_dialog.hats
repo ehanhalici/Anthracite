@@ -7,6 +7,8 @@ staload "data_font/text/font_text_draw.sats"
 
 macdef VAULT_DIALOG_MIN_WIDTH = 720
 macdef VAULT_DIALOG_SCREEN_MARGIN = 24
+(* beside the window of a narrow layout: its lines need the room *)
+macdef VAULT_DIALOG_NARROW_MARGIN = 8
 macdef VAULT_DIALOG_PADDING = 32
 macdef VAULT_DIALOG_RADIUS = 12
 macdef VAULT_DIALOG_SECTION_GAP = 20
@@ -218,11 +220,14 @@ fun vault_half{d:int | ~VAULT_PX_MAX <= d; d <= PX_MAX}(
     else
         arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
 
-fun vault_dw{w:int | 0 < w; w <= PX_MAX}(w: int(w)): [v:int | ~47 <= v; v <= w - 48] int(v) =
-    min(
-        arith_sub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
-        max(VAULT_DIALOG_MIN_WIDTH, arith_ndiv(arith_mul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
-    )
+fun vault_dw{w:int | 0 < w; w <= PX_MAX}(w: int(w)): [v:int | ~47 <= v; v <= w - 16] int(v) =
+    if w < UI_NARROW_BELOW then
+        arith_sub(w, arith_mul(VAULT_DIALOG_NARROW_MARGIN, 2))
+    else
+        min(
+            arith_sub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+            max(VAULT_DIALOG_MIN_WIDTH, arith_ndiv(arith_mul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
+        )
 
 fun vault_max_h(h: PxPos): [v:int | ~47 <= v; v <= PX_MAX] int(v) =
     min(
@@ -652,7 +657,7 @@ fun draw_vault_folder_hint(f: !Font, r: !Rend, g: VaultGeo): void =
         0,
         0,
         Off,
-        "Özel alan başkasına kapalı.",
+        "Özel alan dışa kapalı.",
         col_muted()
     )
 

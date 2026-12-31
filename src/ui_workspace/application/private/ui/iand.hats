@@ -100,6 +100,9 @@ fun merge_slot_free(slot: MergeSlot): void =
 
 datatype DownZone =
       DownMenu
+    (* only in a narrow window: the cards of the open notes and the bar at the bottom *)
+    | DownTabList
+    | DownBottom
     | DownResize
     | DownTopbar
     | DownSidebar
@@ -211,6 +214,8 @@ datatype TouchAim =
     | AimStrip
     | AimSettings
     | AimMerge
+    | AimMenu
+    | AimList
 
 (* The finger: whether one was the last to point, what it moves, where it was, and what of a row it has moved on. An end of
    the selection is held off_x, off_y from the finger. *)
@@ -226,6 +231,13 @@ typedef TouchHeld = @{
 
 fun touch_held_none(): TouchHeld =
     @{seen = Off, aim = AimNone, x = 0, y = 0, part = 0, off_x = 0, off_y = 0}
+
+(* What the wide layout has, kept while the window is narrow (narrow.hats). *)
+typedef WideKept = @{
+    side = Sidebar,
+    sidew = PxPos,
+    split = Toggle
+}
 
 vtypedef App_record = @{
     vault = Buf,
@@ -368,6 +380,22 @@ vtypedef App_record = @{
     field = TextField,
     field_up = Toggle,
     touch = TouchHeld,
+    (* the window is as narrow as a phone's: one note at a time, and the sidebar covers it *)
+    narrow = Toggle,
+    wide = WideKept,
+    (* the tallest that window was at this width: a keyboard makes it lower *)
+    tall_w = PxPos,
+    tall_h = PxSumPos,
+    (* whether the cards of the open notes lie over the page, and how far they are scrolled *)
+    list_open = Toggle,
+    list_at = natLte(PX_MAX),
+    (* the sheet a menu is there: how far its rows are scrolled, and where the note was before the sheet moved it, ~1 while
+       none did (sheet.hats) *)
+    sheet_at = natLte(PX_MAX),
+    sheet_tab = TabIx,
+    sheet_from = DocPlace,
+    (* one category of the settings has the window there, not the list of them *)
+    settings_page = Toggle,
     tree_sort = TreeSort,
     (* the settings window's choices (config.json) *)
     run = RunPrefs,
@@ -659,8 +687,15 @@ in
     buffer_clear(s.sel_unseen)
 end
 
+(* What is remembered of the layout is the wide one's. *)
+fun side_kept(s: &App_record): Sidebar = if is_on(s.narrow) then s.wide.side else s.side
+
+fun sidew_kept(s: &App_record): PxPos = if is_on(s.narrow) then s.wide.sidew else s.sidew
+
+fun split_kept(s: &App_record): Toggle = if is_on(s.narrow) then s.wide.split else s.split
+
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
-    config_save_prefs(pf | s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)
+    config_save_prefs(pf | s.fontpx, s.doc_fontpx, sidew_kept(s), s.tree_sort, s.run)
 
 (* How long a changed session waits: the changes made meanwhile go in the same write. *)
 macdef SESSION_WAIT_NS = 1500000000LL
@@ -681,18 +716,20 @@ in
     if n > 0 then let
         val () = sync_open_dirs_from_tree(s)
         val () = sync_tab_pane(s.tab_pane, n)
-        val side_open = (if is_side_none(s.side) then Off else On): Toggle
+        val side_open = (if is_side_none(side_kept(s)) then Off else On): Toggle
+        val sidew = sidew_kept(s)
+        val split = split_kept(s)
     in
         save_session_impl(
             pf | s.vault,
             s.fontpx,
             s.doc_fontpx,
             s.viewmode,
-            s.split,
+            split,
             s.active,
             s.righti,
             side_open,
-            s.sidew,
+            sidew,
             s.tab_pane,
             s.open_dirs,
             s.tabs
@@ -892,8 +929,30 @@ end
 fun doc_top_y_of(s: &App_record): [y:int | y >= 72; y <= 2 * PX_MAX + 22] int(y) =
     arith_add(s.tb_h, s.hdr_h)
 
-(* The width the sidebar takes: its width when it is open, none when it is closed. *)
-fun side_open_w(s: &App_record): PxNat = if is_side_none(s.side) then 0 else s.sidew
+(* The rows of a sidebar list or the pixels of the document a wheel notch moves: up (negative) or
+   down. *)
+typedef WheelStep = [d:int | 0 - OPT_VALUE_MAX <= d; d <= OPT_VALUE_MAX] int(d)
+
+(* The page's top: a narrow window has no pane header, its bar names the note. *)
+fun page_top_y_of(s: &App_record): [y:int | y >= 40; y <= 2 * PX_MAX + 22] int(y) =
+    if is_on(s.narrow) then
+        s.tb_h
+    else
+        doc_top_y_of(s)
+
+(* How far the open sidebar reaches from the left, over the page or beside it. *)
+fun side_reach(s: &App_record): PxNat = if is_side_none(s.side) then 0 else s.sidew
+
+(* The width the sidebar takes from the page: its width when it is open, none when it is closed. A drawer lies over
+   the page. *)
+fun side_open_w(s: &App_record): PxNat = if is_on(s.narrow) then 0 else side_reach(s)
+
+(* The rows of the menus: a finger has been here, or is likely to. *)
+fun menu_rows_of(s: &App_record): MenuRows =
+    if is_on(s.narrow) orelse is_on(s.touch.seen) then
+        RowsForFinger()
+    else
+        RowsForMouse()
 
 (* The width of the left pane (of the only one when the editor is not split) in the width d right
    of the sidebar: between none and all of d, which is negative in a window narrower than the
@@ -915,11 +974,14 @@ fun pane_body_h{h:pos}{y:nat}(h: int(h), oy: int(y)): [p:pos | p <= h] int(p) =
 (* The open menu's width: the measured one, or the default before the first measure. *)
 fun menu_width_shown(s: &App_record): PxSumNat = if s.menuw > 0 then s.menuw else UI_MENU_WIDTH
 
-fun tree_top_y_of(s: &App_record): [y:int | y >= 80; y <= 2 * PX_MAX + 30] int(y) =
-    arith_add(doc_top_y_of(s), 8)
+fun tree_top_y_of(s: &App_record): [y:int | y >= 48; y <= 2 * PX_MAX + 30] int(y) =
+    arith_add(page_top_y_of(s), 8)
 
 fun tree_row_h(s: &App_record): [h:int | 26 <= h; h <= OPT_VALUE_MAX] int(h) =
-    max(s.run.tree_row, arith_add(s.fontpx, 14))
+    if is_on(s.narrow) then
+        max(UI_TOUCH_SIZE, max(s.run.tree_row, arith_add(s.fontpx, 14)))
+    else
+        max(s.run.tree_row, arith_add(s.fontpx, 14))
 
 (* The store of closed tabs holds no more than the settings allow. *)
 fun trim_closed(s: &App_record >> _): void = let

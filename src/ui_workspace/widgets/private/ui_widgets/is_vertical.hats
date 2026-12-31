@@ -331,6 +331,128 @@ in
         ()
 end
 
+(* An outline with round corners, at an offset from the origin. *)
+fn outline_at(
+    r: !Rend,
+    x: UiIn,
+    y: UiIn,
+    dx: UiStep,
+    dy: UiStep,
+    w: PxNat,
+    h: PxNat,
+    rad: natLte(4),
+    col: uint
+):<1> void = let
+    val tr = col_clear()
+in
+    rend_rrect_ex(r, x + dx, y + dy, w, h, rad, rad, rad, rad, tr, tr, 1, col, 1)
+end
+
+(* Three dots, one below the other. *)
+fn draw_more_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val left = max(0, sz / 2 - 1)
+    val () = rect_at(r, x, y, left, 1, 3, 3, col)
+    val () = rect_at(r, x, y, left, left, 3, 3, col)
+in
+    rect_at(r, x, y, left, max(0, sz - 4), 3, 3, col)
+end
+
+fn draw_menu_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val () = rect_at(r, x, y, 0, 3, sz, 2, col)
+    val () = rect_at(r, x, y, 0, max(0, sz / 2 - 1), sz, 2, col)
+in
+    rect_at(r, x, y, 0, max(0, sz - 5), sz, 2, col)
+end
+
+fn draw_plus_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val middle = max(0, sz / 2 - 1)
+    val () = rect_at(r, x, y, 0, middle, sz, 2, col)
+in
+    rect_at(r, x, y, middle, 0, 2, sz, col)
+end
+
+(* Two crossed blades and their handles. *)
+fn draw_cut_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val ring = max(4, sz / 3)
+    val blade = max(0, sz - ring)
+    val () = slant_at(r, x, y, ring / 2, 0, SlantDown(), blade, 1, col)
+    val () = slant_at(r, x, y, ring / 2, blade, SlantUp(), blade, 1, col)
+    val () = outline_at(r, x, y, 0, blade, ring, ring, 2, col)
+in
+    outline_at(r, x, y, blade, blade, ring, ring, 2, col)
+end
+
+fn draw_copy_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val side = max(4, sz * 2 / 3)
+    val () = outline_at(r, x, y, 0, 0, side, side, 2, col)
+    val () = rect_at(r, x, y, sz / 3, sz / 3, side, side, col_surface())
+in
+    outline_at(r, x, y, sz / 3, sz / 3, side, side, 2, col)
+end
+
+(* A board with its clip. *)
+fn draw_paste_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val () = outline_at(r, x, y, 2, 2, max(0, sz - 4), max(0, sz - 2), 2, col)
+in
+    rect_at(r, x, y, sz / 3, 0, sz / 3, 4, col)
+end
+
+fn draw_text_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val () = rect_at(r, x, y, 1, 1, max(0, sz - 2), 2, col)
+in
+    rect_at(r, x, y, max(0, sz / 2 - 1), 1, 2, max(0, sz - 2), col)
+end
+
+(* Two links of a chain. *)
+fn draw_link_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val long = max(6, sz * 3 / 5)
+    val high = max(5, sz * 2 / 5)
+    val top = sz * 3 / 10
+    val () = outline_at(r, x, y, 0, top, long, high, 4, col)
+in
+    outline_at(r, x, y, max(0, sz - long), top, long, high, 4, col)
+end
+
+(* A disk. *)
+fn draw_save_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val () = outline_at(r, x, y, 0, 0, sz, sz, 2, col)
+    val () = outline_at(r, x, y, sz / 4, 0, sz / 2, sz / 3, 0, col)
+in
+    outline_at(r, x, y, sz / 4, sz * 3 / 5, sz / 2, sz * 2 / 5, 0, col)
+end
+
+(* A line with one beat in it. *)
+fn draw_pulse_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val q = sz / 4
+    val () = rect_at(r, x, y, 0, sz / 2, q, 1, col)
+    val () = slant_at(r, x, y, q, sz / 2, SlantUp(), q, 1, col)
+    val () = slant_at(r, x, y, q + q, q, SlantDown(), q + q, 1, col)
+in
+    rect_at(r, x, y, max(0, sz - q), sz / 2, q, 1, col)
+end
+
+fn draw_keys_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val top = sz / 5
+    val high = max(6, sz * 3 / 5)
+    val () = outline_at(r, x, y, 0, top, sz, high, 2, col)
+    val () = rect_at(r, x, y, sz / 4, top + high / 3, 2, 2, col)
+    val () = rect_at(r, x, y, sz / 2, top + high / 3, 2, 2, col)
+    val () = rect_at(r, x, y, sz * 3 / 4, top + high / 3, 2, 2, col)
+in
+    rect_at(r, x, y, sz / 3, top + high * 2 / 3, sz / 3, 1, col)
+end
+
+fn draw_code_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
+    val n = sz / 3
+    val y0 = max(1, sz / 2 - n)
+    val () = slant_at(r, x, y, 0, y0 + n - 1, SlantUp(), n, 2, col)
+    val () = slant_at(r, x, y, 0, y0 + n - 1, SlantDown(), n, 2, col)
+    val right = max(0, sz - n - 1)
+    val () = slant_at(r, x, y, right, y0, SlantDown(), n, 2, col)
+in
+    slant_at(r, x, y, right, y0 + n + n - 2, SlantUp(), n, 2, col)
+end
+
 implement ui_draw_icon(f, r, icon, x, y, sz, col) =
     case+ icon of
     | UI_ICON_NONE() => ()
@@ -349,6 +471,18 @@ implement ui_draw_icon(f, r, icon, x, y, sz, col) =
     | UI_ICON_NEW_FOLDER() => draw_new_folder_icon(r, x, y, sz, col)
     | UI_ICON_SORT() => draw_sort_icon(r, x, y, sz, col)
     | UI_ICON_TICK() => draw_tick_icon(r, x, y, sz, col)
+    | UI_ICON_MORE() => draw_more_icon(r, x, y, sz, col)
+    | UI_ICON_MENU() => draw_menu_icon(r, x, y, sz, col)
+    | UI_ICON_PLUS() => draw_plus_icon(r, x, y, sz, col)
+    | UI_ICON_CUT() => draw_cut_icon(r, x, y, sz, col)
+    | UI_ICON_COPY() => draw_copy_icon(r, x, y, sz, col)
+    | UI_ICON_PASTE() => draw_paste_icon(r, x, y, sz, col)
+    | UI_ICON_TEXT() => draw_text_icon(r, x, y, sz, col)
+    | UI_ICON_LINK() => draw_link_icon(r, x, y, sz, col)
+    | UI_ICON_SAVE() => draw_save_icon(r, x, y, sz, col)
+    | UI_ICON_PULSE() => draw_pulse_icon(r, x, y, sz, col)
+    | UI_ICON_KEYS() => draw_keys_icon(r, x, y, sz, col)
+    | UI_ICON_CODE() => draw_code_icon(r, x, y, sz, col)
 
 fn icon_is_shown(icon: UiIcon):<> bool =
     case+ icon of
@@ -368,6 +502,18 @@ fn icon_is_shown(icon: UiIcon):<> bool =
     | UI_ICON_NEW_FOLDER() => true
     | UI_ICON_SORT() => true
     | UI_ICON_TICK() => true
+    | UI_ICON_MORE() => true
+    | UI_ICON_MENU() => true
+    | UI_ICON_PLUS() => true
+    | UI_ICON_CUT() => true
+    | UI_ICON_COPY() => true
+    | UI_ICON_PASTE() => true
+    | UI_ICON_TEXT() => true
+    | UI_ICON_LINK() => true
+    | UI_ICON_SAVE() => true
+    | UI_ICON_PULSE() => true
+    | UI_ICON_KEYS() => true
+    | UI_ICON_CODE() => true
 
 implement ui_divider(r, x, y, len, is_vert) =
     if is_vertical(is_vert) then

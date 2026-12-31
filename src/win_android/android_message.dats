@@ -43,7 +43,7 @@ fn surface_of{w,h,d:int}(w: int(w), h: int(h), density: int(d)):<1> Told =
         ToldSurface(@{density = density_nearest(density), w = w, h = h})
 
 (* An event with a text: the length is one a text can have. *)
-fn event_with_text{w:pos | w <= 16}{n:int}(kind: EvKind, what: int(w), n: int(n)):<1> Told =
+fn event_with_text{w:pos | w <= TOLD_BACK}{n:int}(kind: EvKind, what: int(w), n: int(n)):<1> Told =
     if n < 0 then
         ToldNonsense()
     else if n > PX_MAX_VALUE then
@@ -62,7 +62,7 @@ fn event_with_text{w:pos | w <= 16}{n:int}(kind: EvKind, what: int(w), n: int(n)
         ToldEvent(event)
     end
 
-fn system_told{w:pos | w <= 16}{n:int}(what: int(w), n: int(n)):<1> Told =
+fn system_told{w:pos | w <= TOLD_BACK}{n:int}(what: int(w), n: int(n)):<1> Told =
     event_with_text(KindSystem(), what, n)
 
 (* ---- Keys ---- *)
@@ -246,9 +246,10 @@ implement told_of(message) = let
     val what = bufn_get32(message, 0)
     val x = bufn_get32(message, 1)
     val y = bufn_get32(message, 2)
+    val last = bufn_get32(message, 3)
 in
     if what = TOLD_SURFACE then
-        surface_of(x, y, bufn_get32(message, 3))
+        surface_of(x, y, last)
     else if what = TOLD_SURFACE_GONE then
         ToldSurfaceGone()
     else if what = TOLD_MOVE then
@@ -267,24 +268,26 @@ in
         system_told(what, 0)
     else if what = TOLD_FRONT then
         system_told(what, 0)
+    else if what = TOLD_BACK then
+        system_told(what, 0)
     else if what = TOLD_FOLDER then
-        system_told(what, bufn_get32(message, 3))
+        system_told(what, last)
     else if what = TOLD_EDIT then
-        system_told(what, bufn_get32(message, 3))
+        system_told(what, last)
     else if what = TOLD_KEY then
         key_told(x, y)
     else if what = TOLD_PASTE then
-        event_with_text(KindSelNotify(), what, bufn_get32(message, 3))
+        event_with_text(KindSelNotify(), what, last)
     else if what = TOLD_TOUCH_DOWN then
-        touched(TouchDown(), x, y, bufn_get32(message, 3))
+        touched(TouchDown(), x, y, last)
     else if what = TOLD_TOUCH_MOVE then
-        touched(TouchMove(), x, y, bufn_get32(message, 3))
+        touched(TouchMove(), x, y, last)
     else if what = TOLD_TOUCH_UP then
-        touched(TouchUp(), x, y, bufn_get32(message, 3))
+        touched(TouchUp(), x, y, last)
     else if what = TOLD_TOUCH_TWO then
-        touched(TouchTwo(), x, y, bufn_get32(message, 3))
+        touched(TouchTwo(), x, y, last)
     else if what = TOLD_TOUCH_LOST then
-        touched(TouchLost(), x, y, bufn_get32(message, 3))
+        touched(TouchLost(), x, y, last)
     else if what = TOLD_TOUCH_RULES then
         ToldRules(touch_rules_of(x, y))
     else
@@ -349,6 +352,8 @@ fn bare_news(what: PxRead):<1> SystemNews =
         NewsRest()
     else if what = TOLD_FRONT then
         NewsFront()
+    else if what = TOLD_BACK then
+        NewsBack()
     else
         NewsNone()
 

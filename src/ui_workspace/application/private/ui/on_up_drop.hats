@@ -46,10 +46,6 @@ implement app_release(pf | a, b, w) =
             fold@(a)
         end
 
-(* The rows of a sidebar list or the pixels of the document a wheel notch moves: up (negative) or
-   down. *)
-typedef WheelStep = [d:int | 0 - OPT_VALUE_MAX <= d; d <= OPT_VALUE_MAX] int(d)
-
 fun scroll_tree(s: &App_record >> _, delta: WheelStep, h: PxSumPos): void =
     tree_scroll_to(s, arith_add(s.treescroll, delta), h)
 

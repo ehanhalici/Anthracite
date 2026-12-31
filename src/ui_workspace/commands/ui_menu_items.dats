@@ -74,6 +74,15 @@ fn clip_action_code(c: ClipAction):<> [r:nat | r <= 7] int(r) =
     | ClipImgReveal() => 6
     | ClipImgRemove() => 7
 
+fn shell_action_code(a: ShellAction):<> [r:nat | r <= 5] int(r) =
+    case+ a of
+    | ShellMode() => 0
+    | ShellFind() => 1
+    | ShellCloseNote() => 2
+    | ShellFiles() => 3
+    | ShellVault() => 4
+    | ShellSettings() => 5
+
 fn tree_action_code(t: TreeAction):<> [r:nat | r <= 4] int(r) =
     case+ t of
     | TreeActNewNote() => 0
@@ -91,6 +100,7 @@ implement context_action_code(a) =
     | CtxClip(c) => 400 + clip_action_code(c)
     | CtxTree(t) => 500 + tree_action_code(t)
     | CtxSort(k) => 600 + tree_sort_code(k)
+    | CtxShell(a) => 700 + shell_action_code(a)
 
 implement context_action_free(a) =
     case+ a of
@@ -101,6 +111,7 @@ implement context_action_free(a) =
     | ~CtxClip(_) => ()
     | ~CtxTree(_) => ()
     | ~CtxSort(_) => ()
+    | ~CtxShell(_) => ()
 
 implement menu_var_count(mv) =
     case+ mv of
@@ -110,6 +121,8 @@ implement menu_var_count(mv) =
     | MenuVarTreeItem() => 5
     | MenuVarTreeEmpty() => 2
     | MenuVarSort() => 6
+    | MenuVarNote() => 3
+    | MenuVarProgram() => 3
 
 implement menu_sub_count(sub) =
     case+ sub of
@@ -137,6 +150,22 @@ fn tree_item_action{i:nat | i < 5}(i: int(i)):<> ContextAction =
     | 3 => CtxTree(TreeActRename())
     | _ (* 4 *) => CtxTree(TreeActDelete())
 
+fn note_action{i:nat | i < 3}(i: int(i)):<> ShellAction =
+    if i = 0 then
+        ShellMode()
+    else if i = 1 then
+        ShellFind()
+    else
+        ShellCloseNote()
+
+fn program_action{i:nat | i < 3}(i: int(i)):<> ShellAction =
+    if i = 0 then
+        ShellFiles()
+    else if i = 1 then
+        ShellVault()
+    else
+        ShellSettings()
+
 implement menu_var_action(mv, idx) =
     case+ mv of
     | MenuVarEditText() => edit_text_action(idx)
@@ -159,6 +188,8 @@ implement menu_var_action(mv, idx) =
         else
             CtxTree(TreeActNewDir())
     | MenuVarSort() => CtxSort(tree_sort_of_code(idx))
+    | MenuVarNote() => CtxShell(note_action(idx))
+    | MenuVarProgram() => CtxShell(program_action(idx))
 
 fn sub_para_action{i:nat | i < 9}(i: int(i)):<> ContextAction =
     case+ i of
@@ -211,6 +242,8 @@ implement menu_var_submenu(mv, idx) =
     | MenuVarTreeItem() => SubNone
     | MenuVarTreeEmpty() => SubNone
     | MenuVarSort() => SubNone
+    | MenuVarNote() => SubNone
+    | MenuVarProgram() => SubNone
 
 fn edit_text_label{i:nat | i < 10}(i: int(i)):<> string =
     case+ i of
@@ -260,6 +293,20 @@ implement menu_var_label(mv, idx) =
     | MenuVarTreeItem() => tree_item_label(idx)
     | MenuVarTreeEmpty() => if idx = 0 then "Yeni not" else "Yeni klasör"
     | MenuVarSort() => sort_label(idx)
+    | MenuVarNote() =>
+        if idx = 0 then
+            "Okuma / düzenleme"
+        else if idx = 1 then
+            "Notta ara"
+        else
+            "Notu kapat"
+    | MenuVarProgram() =>
+        if idx = 0 then
+            "Dosyalar"
+        else if idx = 1 then
+            "Kasayı değiştir"
+        else
+            "Ayarlar"
 
 fn sub_para_label{i:nat | i < 9}(i: int(i)):<> string =
     case+ i of
@@ -310,3 +357,5 @@ implement menu_var_row_for_sub(mv, sub) =
     | MenuVarTreeItem() => ~1
     | MenuVarTreeEmpty() => ~1
     | MenuVarSort() => ~1
+    | MenuVarNote() => ~1
+    | MenuVarProgram() => ~1

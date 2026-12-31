@@ -5,7 +5,10 @@
    result (starting as the base, the note as it was when the edits began) and theirs (the
    note on disk now). Each change has a ">" or "<" that takes it into the result and an "X"
    that rejects it; "Onayla" writes the result once every change is decided, "Sonra" puts
-   the merge off (Ctrl+S asks it again). Unchanged runs are folded to a few lines. *)
+   the merge off (Ctrl+S asks it again). Unchanged runs are folded to a few lines.
+
+   A narrow window (narrow.hats) is covered whole and shows two columns, ours and theirs, with the choices over their
+   texts: what is taken and what is not is seen on the buttons. *)
 macdef MERGE_MARGIN = 28
 macdef MERGE_PAD = 24
 (* A choice button is a square of the line height, at least this; the gutter holds two. *)
@@ -17,6 +20,8 @@ macdef MERGE_SCROLL_STEP = 90
 macdef MERGE_HEADER_Y = 12
 macdef MERGE_BAR_W = 21
 macdef MERGE_WRAP_FUEL = 4096
+macdef MERGE_NARROW_PAD = 8
+macdef MERGE_NARROW_COLS = 27
 
 (* Screen coordinates from the window size (PxPos), the line height (PxNat) and the label widths
    (PxNat): a size is at most a few of them (PxNat, PxSumNat), a place a sum of them that a
@@ -44,6 +49,8 @@ typedef MergeGeo = @{
     btn_h = PxSumNat,
     choice = PxPos,
     gutter = PxSumNat,
+    (* the room of the choices over a change; 0 when they stand in the gutters, beside the result *)
+    over = PxNat,
     context = OptValue (* unchanged lines kept on each side of a change *)
 }
 
@@ -52,10 +59,16 @@ typedef MergeGeo = @{
 macdef MERGE_FIT_COLS = 40
 
 fun merge_font_px(s: &App_record, w: PxPos): PxNat = let
+    val narrow = w < UI_NARROW_BELOW
     val (pf | scaled) = arith_mul_bounded{FONT_MAX,OPT_VALUE_MAX}(s.doc_fontpx, s.run.merge_scale)
     prval () = mul_nat_nat_nat(pf)
     val chosen = quotient(scaled, 100)
-    val fits = arith_div(arith_sub(w, arith_mul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
+    val fits = (
+        if narrow then
+            arith_div(w, MERGE_NARROW_COLS)
+        else
+            arith_div(arith_sub(w, arith_mul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
+    ): Int
 in
     min(chosen, max(UI_FONT_PX_MIN, fits))
 end
@@ -64,7 +77,7 @@ end
 fun merge_col_w{n:int | n <= PX_MAX}(room: int(n)): PxPos =
     if room < 180 then 60 else arith_ndiv(room, 3)
 
-fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: OptValue): MergeGeo = let
+fun merge_geo_wide(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: OptValue): MergeGeo = let
     val lh = max(18, font_line_h(f))
     val mx = MERGE_MARGIN
     val my = MERGE_MARGIN
@@ -112,9 +125,60 @@ in
         btn_h = btn_h,
         choice = choice,
         gutter = gutter,
+        over = 0,
         context = context
     }
 end
+
+fun merge_geo_narrow(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: OptValue): MergeGeo = let
+    val lh = max(18, font_line_h(f))
+    val pad = MERGE_NARROW_PAD
+    val col_w = max(60, arith_ndiv(max(0, arith_sub(w, arith_mul(pad, 3))), 2))
+    val x_theirs = arith_add(arith_mul(pad, 2), col_w)
+    val choice = max(UI_TOUCH_SIZE, lh)
+    val btn_h = max(UI_TOUCH_SIZE, arith_add(lh, 18))
+    val head_y = arith_add(btn_h, MERGE_PAD)
+    val body_y = arith_add(head_y, arith_add(lh, 15))
+    val foot_y = arith_sub(h, arith_add(btn_h, pad))
+    val right = arith_sub(w, pad)
+    val apply_w = min(arith_add(label_px(f, r, "Çakışmayanları uygula"), 20), quotient(w, 2))
+    val later_w = arith_add(label_px(f, r, "Sonra"), 40)
+    val ok_w = arith_add(label_px(f, r, "Onayla"), 40)
+    val ok_x = arith_sub(right, ok_w)
+in
+    @{
+        mx = 0,
+        my = 0,
+        dw = w,
+        dh = h,
+        lh = lh,
+        col_w = col_w,
+        x_ours = pad,
+        x_mid = pad,
+        x_theirs = x_theirs,
+        head_y = head_y,
+        body_y = body_y,
+        body_h = max(lh, arith_sub(arith_sub(foot_y, 12), body_y)),
+        foot_y = foot_y,
+        apply_x = arith_sub(right, apply_w),
+        apply_w = apply_w,
+        later_x = arith_sub(ok_x, arith_add(later_w, 10)),
+        later_w = later_w,
+        ok_x = ok_x,
+        ok_w = ok_w,
+        btn_h = btn_h,
+        choice = choice,
+        gutter = 0,
+        over = min(PX_MAX_VALUE, arith_add(choice, MERGE_BLOCK_PAD)),
+        context = context
+    }
+end
+
+fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: OptValue): MergeGeo =
+    if w < UI_NARROW_BELOW then
+        merge_geo_narrow(f, r, w, h, context)
+    else
+        merge_geo_wide(f, r, w, h, context)
 
 (* ---- A column's lines: up to two runs of a text ---------------------------------- *)
 
@@ -293,7 +357,8 @@ fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat):
     val ours = merge_column_rows(f, r, m, merge_side_column(m, c, k, PlaceOurs, g.context), w)
     val mid = merge_column_rows(f, r, m, merge_side_column(m, c, k, PlaceResult, g.context), w)
     val theirs = merge_column_rows(f, r, m, merge_side_column(m, c, k, PlaceTheirs, g.context), w)
-    val rows = max(1, max(ours, max(mid, theirs)))
+    val result = (if g.over > 0 then 0 else mid): WindowH
+    val rows = max(1, max(ours, max(result, theirs)))
     val text_h = docpx_height(docpx_rows(rows, g.lh))
     val change = (
         case+ k.kind of
@@ -305,7 +370,14 @@ fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat):
     ): bool
 in
     merge_place_after(
-        (if change then max(text_h, g.choice) else text_h): WindowH,
+        (
+            if not(change) then
+                text_h
+            else if g.over > 0 then
+                merge_place_after(text_h, g.over)
+            else
+                max(text_h, g.choice)
+        ): WindowH,
         arith_mul(MERGE_BLOCK_PAD, 2)
     )
 end
@@ -573,8 +645,16 @@ typedef MergeX = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX + 2 * PX_MAX] int(v)
 (* The buttons of one side in its gutter: take (">" ours, "<" theirs) and reject "X". *)
 fun merge_side_buttons_x(g: MergeGeo, side: MergeSide): MergeX =
     case+ side of
-    | MergeOurs() => arith_add(arith_add(g.x_ours, g.col_w), 3)
-    | MergeTheirs() => arith_add(arith_add(g.x_mid, g.col_w), 3)
+    | MergeOurs() =>
+        if g.over > 0 then
+            arith_add(g.x_ours, 3)
+        else
+            arith_add(arith_add(g.x_ours, g.col_w), 3)
+    | MergeTheirs() =>
+        if g.over > 0 then
+            arith_add(g.x_theirs, 3)
+        else
+            arith_add(arith_add(g.x_mid, g.col_w), 3)
     | MergeBase() => 0
 
 (* Ours: ">" nearest the result is on the left, "X" after it; theirs mirrored. *)
@@ -633,10 +713,11 @@ fun merge_draw_choice(
     if not(merge_has_side(kind, side)) then
         ()
     else let
+        val stacked = g.over > 0
         val take = (
             case+ side of
-              MergeOurs() => ">"
-            | MergeTheirs() => "<"
+              MergeOurs() => if stacked then "✓" else ">"
+            | MergeTheirs() => if stacked then "✓" else "<"
             | MergeBase() => ""
         ): string
         val tx = merge_take_x(g, side)
@@ -698,12 +779,15 @@ fun merge_draw_tints(
         else
             ()
 in
-    case+ kind of
-    | ChunkSame() => ()
-    | ChunkOurs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
-    | ChunkTheirs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
-    | ChunkAgreed() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
-    | ChunkConflict() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+    if g.over > 0 then
+        ()
+    else
+        case+ kind of
+        | ChunkSame() => ()
+        | ChunkOurs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+        | ChunkTheirs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+        | ChunkAgreed() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+        | ChunkConflict() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
 end
 
 fun merge_draw_chunk(
@@ -728,6 +812,15 @@ fun merge_draw_chunk(
         | ChunkAgreed() => col_text()
         | ChunkConflict() => col_text()
     ): uint
+    val over = (
+        case+ k.kind of
+        | ChunkSame() => 0
+        | ChunkOurs() => g.over
+        | ChunkTheirs() => g.over
+        | ChunkAgreed() => g.over
+        | ChunkConflict() => g.over
+    ): PxNat
+    val text_y = docpx_window(ty, llint_of_int(over), 0LL)
     val () = merge_draw_column(
         f,
         r,
@@ -735,19 +828,23 @@ fun merge_draw_chunk(
         m,
         merge_side_column(m, c, k, PlaceOurs, g.context),
         g.x_ours,
-        ty,
+        text_y,
         color
     )
-    val () = merge_draw_column(
-        f,
-        r,
-        g,
-        m,
-        merge_side_column(m, c, k, PlaceResult, g.context),
-        g.x_mid,
-        ty,
-        color
-    )
+    val () =
+        if g.over > 0 then
+            ()
+        else
+            merge_draw_column(
+                f,
+                r,
+                g,
+                m,
+                merge_side_column(m, c, k, PlaceResult, g.context),
+                g.x_mid,
+                ty,
+                color
+            )
     val () = merge_draw_column(
         f,
         r,
@@ -755,7 +852,7 @@ fun merge_draw_chunk(
         m,
         merge_side_column(m, c, k, PlaceTheirs, g.context),
         g.x_theirs,
-        ty,
+        text_y,
         color
     )
     val () = merge_draw_choice(f, r, g, m, c, k.kind, MergeOurs, ty, hx, hy)
@@ -834,7 +931,11 @@ fun merge_draw_titles(f: !Font, r: !Rend, g: MergeGeo, path: !Buf): void = let
     val () = buf_free(title)
     val () = buf_free(name)
     val () = merge_draw_header(f, r, g, g.x_ours, "Bizim (kaydedilmemiş)", "Bizim", col_accent_hi())
-    val () = merge_draw_header(f, r, g, g.x_mid, "Sonuç (eski hâlden)", "Sonuç", col_heading())
+    val () =
+        if g.over > 0 then
+            ()
+        else
+            merge_draw_header(f, r, g, g.x_mid, "Sonuç (eski hâlden)", "Sonuç", col_heading())
 in
     ui_draw_fitted_text(
         f,

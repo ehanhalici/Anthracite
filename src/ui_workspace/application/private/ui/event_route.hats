@@ -29,6 +29,7 @@ fun on_system_news(
     case+ news of
     | ~NewsEdit(edit, text) => on_field_edit(pf | a, p, f, r, edit, text)
     | ~NewsTouch(gesture) => on_gesture(pf | a, p, f, r, gesture, w, h)
+    | ~NewsBack() => on_back(pf | a, p, f, r)
     | ~NewsNone() => ()
     | NewsRest() => app_system_news(pf | a, news)
     | NewsFront() => app_system_news(pf | a, news)
@@ -78,6 +79,7 @@ end
 
 implement app_event(pf | a, p, f, r, ev, w, h) = let
     val () = app_event_now(pf | a)
+    val () = app_layout_fit(a, w)
     val () = prepare_chrome(pf | a, f, r)
     (* a key or a click dismisses the notice line (a refused note) before it is handled *)
     val () = if is_press(ev) then app_notice_clear(a) else ()

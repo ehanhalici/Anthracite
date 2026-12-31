@@ -56,6 +56,18 @@ datatype UiIcon =
     | UI_ICON_NEW_FOLDER
     | UI_ICON_SORT
     | UI_ICON_TICK
+    | UI_ICON_MORE
+    | UI_ICON_MENU
+    | UI_ICON_PLUS
+    | UI_ICON_CUT
+    | UI_ICON_COPY
+    | UI_ICON_PASTE
+    | UI_ICON_TEXT
+    | UI_ICON_LINK
+    | UI_ICON_SAVE
+    | UI_ICON_PULSE
+    | UI_ICON_KEYS
+    | UI_ICON_CODE
 
 (* Two-state visual flags and orientation (Toggle lives in flag.sats). *)
 datatype Axis =

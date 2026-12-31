@@ -131,7 +131,11 @@ fun handle_tree_click(
     val () = s.editor_focused := Off
     val row = tree_source_at_y(s, y)
     val valid_row = row >= 0 andalso row < s.tn
-    val on_expander = valid_row andalso tree_expander_hit(s, row, x)
+    (* in a drawer the whole row of a folder opens it *)
+    val on_expander =
+        valid_row
+            andalso (tree_expander_hit(s, row, x)
+                orelse (is_on(s.narrow) andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes)))
     val is_file =
         valid_row andalso not(on_expander) andalso is_dir_mark(meta_dir(s.tmeta, row), DirNo)
     val () = down_select_tree_row(s, row, toggle_of(valid_row))
@@ -141,9 +145,11 @@ fun handle_tree_click(
         else
             ()
 in
-    if is_file then
+    if is_file then let
+        val () = drawer_shut(s)
+    in
         tree_open_file(pf | s, ts, row, mods)
-    else
+    end else
         ts
 end
 
@@ -162,11 +168,13 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: TabIx
             ts
         end else let
             val () = s.qfocus := Off
+            val () = drawer_shut(s)
         in
             open_hit(pf | s, ts, row, On)
         end
     ) else let
         val () = s.qfocus := Off
+        val () = drawer_shut(s)
     in
         open_hit(pf | s, ts, row, On)
     end
@@ -247,6 +255,8 @@ fun handle_down_sidebar_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, hit:
                     ts
         )
     | DownMenu() => ts
+    | DownTabList() => ts
+    | DownBottom() => ts
     | DownResize() => ts
     | DownTopbar() => ts
     | DownEditor() => ts
@@ -268,9 +278,10 @@ fun open_tree_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): vo
         val () = s.menuw := mw
         var mx: Px = hit.x
         var my: PxSum = hit.y
-        val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h)
+        val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h, menu_rows_of(s))
         val () = s.menux := mx
         val () = s.menuy := my
+        val () = s.sheet_at := 0
         val () = s.menu := MenuFileTree
         val () = s.menu_var := mv
         val () = s.menu_sub := SubNone

@@ -11,6 +11,8 @@ datavtype SystemNews =
     | NewsRest of ()
     (* it is before the user again *)
     | NewsFront of ()
+    (* the user goes one step back, out of what is open last *)
+    | NewsBack of ()
     (* the folder at the path is open to the program now, as was asked (os/desktop.sats folder_ask) *)
     | NewsFolder of (Buf)
     (* the keyboard put the text there (win/win.sats plat_field) *)

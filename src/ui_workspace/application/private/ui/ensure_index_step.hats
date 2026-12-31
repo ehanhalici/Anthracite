@@ -98,11 +98,13 @@ fun draw_tab_drag_overlay(
 fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
+            val () = layout_fit(s, w)
+            val () = window_measured(s, w, h)
             val () = ensure_index_step(pf | s)
             val () = font_set_px(f, s.fontpx)
             val () = ensure_chrome(f, r, s)
             val () =
-                if is_side_none(s.side) then
+                if is_side_none(s.side) orelse is_on(s.narrow) then
                     ()
                 else let
                     val max_sw = max(UI_SIDEBAR_MIN_WIDTH, arith_sub(w, 260))
@@ -116,9 +118,16 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): 
             val half = pane_half(s.split, pw)
             val () = rend_rect(r, 0, 0, w, h, col_bg())
             val () = draw_topbar_chrome(f, r, s, w)
-            val () = draw_editor_panes(f, r, s, ox, half, w, h)
+            val page_h = page_height(s, h)
+            val () = sheet_settles(s, f, r, w, h)
+            val () = draw_editor_panes(f, r, s, ox, half, w, page_h)
             val () = draw_tab_drag_overlay(f, r, s, ox, pw, w, h)
-            val () = draw_topbar_mode(f, r, s, w)
+            val () = font_set_px(f, s.fontpx)
+            val () =
+                if is_on(s.narrow) then
+                    draw_narrow_top(f, r, s, w)
+                else
+                    draw_topbar_mode(f, r, s, w)
         in
             fold@(a)
         end
@@ -126,7 +135,8 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): 
 fun ui_draw_prompt(f: !Font, r: !Rend, a: !App): void =
     case+ a of
     | @APP(s) => let
-            val () = draw_prompt(f, r, s.promptb, s.line_sel, s.prompt)
+            val rows = menu_rows_of(s)
+            val () = draw_prompt(f, r, s.promptb, s.line_sel, s.prompt, rows)
         in
             fold@(a)
         end
@@ -136,6 +146,7 @@ typedef OverlaySnap = @{
     prompt = PromptKind,
     menu = MenuKind,
     mv = MenuVariant,
+    rows = MenuRows,
     sub = SubmenuL1,
     mx = Px,
     my = PxSum,
@@ -148,9 +159,19 @@ typedef OverlaySnap = @{
 
 fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
     val menu_open = not(is_menu_none(ov.menu))
-    val mh = (if menu_open then menu_var_height(ov.mv) else 0): natLte(400)
+    val mh = (
+        if menu_open then
+            menu_var_height(ov.mv, ov.rows)
+        else
+            0
+    ): natLte(514)
     val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso menu_sub_count(ov.sub) > 0
-    val sh = (if sub_open then menu_sub_height(ov.sub) else 0): natLte(400)
+    val sh = (
+        if sub_open then
+            menu_sub_height(ov.sub, ov.rows)
+        else
+            0
+    ): natLte(514)
     val floating_p = is_prompt_newfile(ov.prompt) orelse is_prompt_newfolder(ov.prompt)
     val modal = not(modal_is_none(ov.modal))
     val active = floating_p orelse mh > 0 orelse modal
@@ -161,9 +182,11 @@ fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
         else
             ()
     val () =
-        if floating_p then
-            rend_blur_rect(r, 12, 68, 256, 56, 6)
-        else
+        if floating_p then let
+            val at = prompt_box(ov.rows)
+        in
+            rend_blur_rect(r, at.x, at.y, at.w, at.h, 6)
+        end else
             ()
     val () =
         if mh > 0 then
@@ -181,11 +204,25 @@ fun app_overlay_state(a: !App): OverlaySnap =
     case+ a of
     | @APP(s) => let
             val mw = if s.menuw > 0 then s.menuw else UI_MENU_WIDTH
+            (* a sheet and the settings of a narrow window hide or darken what is behind, with no blur *)
+            val menu = (if is_on(s.narrow) then MenuNone else s.menu): MenuKind
+            val modal = (
+                case+ app_modal(s) of
+                | ModalSettings() =>
+                    if is_on(s.narrow) then
+                        ModalNone()
+                    else
+                        ModalSettings()
+                | ModalMerge() => ModalMerge()
+                | ModalVault() => ModalVault()
+                | ModalNone() => ModalNone()
+            ): AppModal
             val result: OverlaySnap = @{
                 side = s.side,
                 prompt = s.prompt,
-                menu = s.menu,
+                menu = menu,
                 mv = s.menu_var,
+                rows = menu_rows_of(s),
                 sub = s.menu_sub,
                 mx = s.menux,
                 my = s.menuy,
@@ -193,7 +230,7 @@ fun app_overlay_state(a: !App): OverlaySnap =
                 sx = s.menu_sub_x,
                 sy = s.menu_sub_y,
                 sw = s.menu_sub_w,
-                modal = app_modal(s)
+                modal = modal
             }
         in
             fold@(a);
@@ -203,9 +240,16 @@ fun app_overlay_state(a: !App): OverlaySnap =
 fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
-            val () = draw_selection_ends(f, r, s, w, h)
+            val page_h = page_height(s, h)
+            val () = draw_selection_ends(f, r, s, w, page_h)
             val () = draw_file_drag_overlay(f, r, s, w, h)
-            val () = draw_tab_tooltip(f, r, s, w)
+            val () =
+                if is_on(s.narrow) then let
+                    val () = draw_narrow_bottom(f, r, s, w, h)
+                in
+                    draw_note_cards(f, r, s, w, h)
+                end else
+                    draw_tab_tooltip(f, r, s, w)
             val () = draw_link_peek_frame(f, r, s, w, h)
             val () = draw_name_tip(f, r, s, w, h)
         in
@@ -229,7 +273,7 @@ fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPo
     val () = draw_app_hover_overlays(f, r, a, w, h)
     val () = draw_overlay_blur(r, ov, w, h)
     val () = ui_draw_prompt(f, r, a)
-    val () = ui_draw_menu(f, r, a)
+    val () = app_draw_menu(f, r, a, w, h)
     val () = draw_settings_window(f, r, a, w, h)
     val () = draw_vault_select(f, r, a, w, h)
     val () = draw_merge_window(f, r, a, w, h)

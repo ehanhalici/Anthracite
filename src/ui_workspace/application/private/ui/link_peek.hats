@@ -24,7 +24,7 @@ fun link_peek_screen(s: &App_record): bool =
 
 (* The point is on the notes: right of the sidebar, below the tab bar and the title. *)
 fun link_peek_over_notes(s: &App_record, x: Px, y: PxSum): bool =
-    link_peek_screen(s) andalso x >= side_open_w(s) andalso y >= s.doc_top_y
+    link_peek_screen(s) andalso x >= side_reach(s) andalso y >= s.doc_top_y
 
 (* A box is shown: the pointer is on the link or the box, or it left them and the box closes
    at due_ns. *)
@@ -215,7 +215,7 @@ fun link_peek_find(
     val pane = link_peek_pane(s, w, x)
     val () = font_set_px(f, s.doc_fontpx)
     val lh = font_line_h(f)
-    val top = doc_top_y_of(s)
+    val top = page_top_y_of(s)
     val oy = pane_content_top_y(f, r, s.tabs, pane.tab, pane.ox, pane.pw, top, lh)
     val spot =
         if y < oy then

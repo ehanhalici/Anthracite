@@ -34,10 +34,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         view.requestFocus();
     }
 
-    /** The program goes on behind the other apps, as it does behind other windows. */
+    /** The program closes what is open last; with nothing left it asks to go behind the other apps. */
     @Override
     public void onBackPressed() {
-        moveTaskToBack(true);
+        link.tell(Link.BACK, 0, 0);
     }
 
     // ---- The program among the others ----
@@ -82,6 +82,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
             case Link.ASK_PASTE:
                 link.tell(Link.PASTE, clipboard());
+                break;
+            case Link.ASK_BEHIND:
+                moveTaskToBack(true);
                 break;
             default:
                 Log.w("anthracite", "event=android_ask status=rejected what=" + what);

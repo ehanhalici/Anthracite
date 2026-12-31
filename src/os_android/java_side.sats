@@ -31,6 +31,8 @@ datatype JavaAsk =
     | AskCopy
     (* brings the text of the clipboard, as an event of the window; no text *)
     | AskPaste
+    (* the app goes behind the others; no text *)
+    | AskBehind
 
 (* Java does it on its own thread; that it is gone is seen elsewhere. *)
 fun java_ask(what: JavaAsk, text: !Buf):<1> void

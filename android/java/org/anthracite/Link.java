@@ -42,6 +42,7 @@ final class Link {
     static final int TOUCH_TWO = 18;
     static final int TOUCH_LOST = 19;
     static final int TOUCH_RULES = 20;
+    static final int BACK = 21;
 
     /** What is held with a key, in the number of the key. */
     static final int WITH_SHIFT = 1 << 16;
@@ -54,6 +55,7 @@ final class Link {
     static final int ASK_KEYBOARD = 4;
     static final int ASK_COPY = 5;
     static final int ASK_PASTE = 6;
+    static final int ASK_BEHIND = 7;
 
     /** Does on the main thread what the program asks. */
     interface Asked {

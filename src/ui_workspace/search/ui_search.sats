@@ -65,13 +65,14 @@ typedef SearchGeometry = @{
 fun search_geometry(line_height: PxSumNat, width: PxPos, height: PxNat):<1> SearchGeometry
 (* query_rows: the rows the query wraps to. The box is as many rows tall, at least one and at most
    QUERY_ROWS_MAX, and no taller than leaves one result row in the panel; everything below it
-   moves down with it. search_geometry is the panel of a one-row query. *)
+   moves down with it. The buttons and the box are at least least tall. search_geometry is the panel of a one-row query. *)
 fun search_geometry_ex(
     line_height: PxSumNat,
     topbar_h: ChromeTopH,
     width: PxPos,
     height: PxNat,
-    query_rows: Nat
+    query_rows: Nat,
+    least: natLte(UI_TOUCH_SIZE)
 ):<1> SearchGeometry
 (* The scope button under (x, y): 0 the first (the vault's), 1 the second (the document's), or ~1
    when there is none. *)
