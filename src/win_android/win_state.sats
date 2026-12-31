@@ -16,8 +16,7 @@ datatype SelectionName =
 datavtype WinRequest =
     ANDROID_REQUEST of SelectionName
 
-(* A selection of this window: it is there, its contents are asked for to be pasted here, or they are there to be read.
-   Other programs do not see it yet. *)
+(* A selection of this window: it is there, its contents are asked for, or they are there to be read. *)
 typedef SelectionPlace = @{
     owned = bool,
     due = bool,

@@ -113,6 +113,10 @@ fn ask_number(what: JavaAsk):<> Nat =
     case+ what of
     | AskLink() => 1
     | AskFolder() => 2
+    | AskField() => 3
+    | AskKeyboard() => 4
+    | AskCopy() => 5
+    | AskPaste() => 6
 
 fn head_made{n:nat}(what: JavaAsk, n: int(n)):<1> BufN(HEAD_BYTES) = let
     val head = bufn_make(HEAD_BYTES)

@@ -277,3 +277,10 @@ implement plat_wait(p, ms) =
 
 (* a desktop has no news of this kind *)
 implement plat_news(p) = NewsNone()
+
+(* the keys of a desktop come one by one *)
+implement plat_shows_field(p) = false
+
+implement plat_field(p, field) = ()
+
+implement plat_keyboard_up(p) = ()

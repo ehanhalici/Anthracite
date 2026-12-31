@@ -93,6 +93,169 @@ in
     tabs_at<>(ts, idx)
 end
 
+implement tabs_follow(ts, idx) = let
+    implement tab_at$work<>(doc, path, title, scroll) = doc_request_follow(doc)
+in
+    tabs_at<>(ts, idx)
+end
+
+(* ---- A keyboard outside the program ---- *)
+
+(* The start of the character the place p is in. *)
+fun char_start{n,t:nat}{p:nat | p <= t}{k:nat} .<k>. (
+    d: !DocOf(n, t),
+    t: int(t),
+    p: int(p),
+    k: int(k)
+):<!ntm> [r:nat | r <= p] int(r) =
+    if k = 0 then
+        p
+    else if p = 0 then
+        p
+    else if p = t then
+        p
+    else let
+        val byte = doc_byte_at(d, p)
+    in
+        if byte < 128 then
+            p
+        else if byte >= 192 then
+            p
+        else
+            char_start(d, t, p - 1, k - 1)
+    end
+
+(* The start of the first character from p on. *)
+fun char_after{n,t:nat | t <= DOC_TEXT_MAX}{p:nat | p <= t}{k:nat} .<k>. (
+    d: !DocOf(n, t),
+    t: int(t),
+    p: int(p),
+    k: int(k)
+):<!ntm> [r:nat | p <= r; r <= t] int(r) =
+    if k = 0 then
+        p
+    else if p = t then
+        p
+    else let
+        val byte = doc_byte_at(d, p)
+    in
+        if byte < 128 then
+            p
+        else if byte >= 192 then
+            p
+        else
+            char_after(d, t, p + 1, k - 1)
+    end
+
+(* A character has at most three bytes behind its first. *)
+#define LATER_BYTES 3
+
+fn doc_field{n,t:nat}(d: !DocOf(n, t), at: Nat, len: Nat, dst: &Buf >> _):<1> FieldPlace = let
+    prval () = doc_bounds(d)
+    val t = doc_text_len(d)
+    val caret = doc_caret(d)
+    val anchor = doc_anchor(d)
+    val span = text_span(caret, anchor)
+    val lo = span.start
+    val hi = span.finish
+in
+    if arith_sub(hi, lo) > FIELD_REACH then let
+        val () = buffer_clear(dst)
+    in
+        @{at = lo, anchor = 0, caret = 0}
+    end else let
+        val window = field_window(t, lo, hi, at, len)
+        val start = char_start(d, t, window.start, LATER_BYTES)
+        val finish = char_after(d, t, window.finish, LATER_BYTES)
+        val () = doc_text_range(d, start, finish, dst)
+    in
+        @{at = start, anchor = arith_sub(anchor, start), caret = arith_sub(caret, start)}
+    end
+end
+
+fun tabs_field_m{n,i:nat} .<n>. (
+    ts: !TabList(n),
+    idx: int(i),
+    at: Nat,
+    len: Nat,
+    dst: &Buf >> _
+):<1> FieldPlace =
+    case+ ts of
+    | TNil() => let
+            val () = buffer_clear(dst)
+        in
+            field_place_none()
+        end
+    | TCons(doc, _, _, _, rest) =>
+        if idx = 0 then
+            doc_field(doc, at, len, dst)
+        else
+            tabs_field_m(rest, idx - 1, at, len, dst)
+
+implement tabs_field(ts, idx, at, len, dst) =
+    if idx < 0 then let
+        val () = buffer_clear(dst)
+    in
+        field_place_none()
+    end else
+        tabs_field_m(ts, idx, at, len, dst)
+
+fn doc_select(d: !Doc, anchor: Nat, caret: Nat):<1> void = let
+    val () = doc_set_caret_move(d, anchor)
+in
+    doc_set_caret_extend(d, caret)
+end
+
+(* The bytes are the one character before the caret, and nothing is selected: what the backspace key takes away, so that a
+   row of them is undone as one of keys is. *)
+fn is_backspace{n,t:nat}(d: !DocOf(n, t), start: Nat, finish: Nat):<!ntm> bool = let
+    val caret = doc_caret(d)
+in
+    if caret <> finish then
+        false
+    else if caret <> doc_anchor(d) then
+        false
+    else if start = finish then
+        false
+    else
+        doc_cp_prev(d, caret) = start
+end
+
+fn doc_field_edit(d: &Doc >> Doc, edit: FieldEdit, text: ptr, n: Nat):<1> void =
+    if n > 0 then let
+        val () = doc_select(d, edit.start, edit.finish)
+        val () = doc_insert(d, text, n)
+    in
+        doc_select(d, edit.anchor, edit.caret)
+    end else if edit.start = edit.finish then
+        doc_select(d, edit.anchor, edit.caret)
+    else let
+        val () = (
+            if is_backspace(d, edit.start, edit.finish) then
+                ()
+            else
+                doc_select(d, edit.start, edit.finish)
+        ): void
+        val () = doc_backspace(d)
+    in
+        doc_select(d, edit.anchor, edit.caret)
+    end
+
+fn tabs_field_bytes(ts: Tabs, idx: TabIx, edit: FieldEdit, text: ptr, n: Nat):<1> Tabs = let
+    implement tab_at$work<>(doc, path, title, scroll) =
+        (doc_field_edit(doc, edit, text, n); doc_request_follow(doc))
+in
+    tabs_at<>(ts, idx)
+end
+
+implement tabs_field_edit(ts, idx, edit, text) = let
+    val () = buf_index_borrow(text)
+    val ts2 = tabs_field_bytes(ts, idx, edit, bufn_ptr(text), bufn_len(text))
+    val () = buf_unindex_borrow(text)
+in
+    ts2
+end
+
 (* until: the tabs still to pass before the active one (0: this is it, ~1: it is behind us or
    there is none). *)
 fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (

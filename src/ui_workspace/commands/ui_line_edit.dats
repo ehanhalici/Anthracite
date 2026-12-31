@@ -9,6 +9,7 @@
 
 staload "mem.sats"
 staload "win/input.sats"
+staload "win/text_field.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/caret/caret_step.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -385,4 +386,29 @@ in
         EditChanged
     end else
         EditNone
+end
+
+fn push_line_text(b: &Buf >> Buf, text: !Buf):<1> void = let
+    val () = buf_index_borrow(text)
+    val () = push_pasted_run(b, text, 0, bufn_len(text))
+in
+    buf_unindex_borrow(text)
+end
+
+implement edit_line_field(b, sel, edit, text) = let
+    val n = buf_len(b)
+    val span = text_span(line_pos_within(edit.start, n), line_pos_within(edit.finish, n))
+    val changes = buf_len(text) > 0 orelse span.start < span.finish
+    val () = (
+        if changes then let
+            val tail = line_split(b, n, span.start, span.finish)
+            val () = push_line_text(b, text)
+        in
+            line_join(b, sel, tail)
+        end else
+            ()
+    ): void
+    val () = sel := @{caret = edit.caret, mark = edit.anchor}
+in
+    if changes then EditChanged else EditNone
 end

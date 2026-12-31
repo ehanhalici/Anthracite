@@ -97,6 +97,7 @@ implement app_free(pf | a) = let
     val () = tab_hist_free(s.tab_hists)
     val () = keymap_free(s.keymap)
     val () = buf_free(notice)
+    val () = buf_free(s.field.text)
     val () = buf_free(s.sel_unseen)
     val () = buf_free(s.dirs_unseen)
     val () = ingress_watch_close(s.watch)

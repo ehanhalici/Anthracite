@@ -2,15 +2,17 @@ package org.anthracite;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.ViewConfiguration;
 import android.widget.Toast;
+import java.nio.charset.StandardCharsets;
 
 /** The one screen: a surface the program draws on, and what the finger does there. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
@@ -21,7 +23,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private Link link;
     private Folders folders;
-    private SurfaceView view;
+    private Page view;
     private boolean given;
 
     @Override
@@ -29,8 +31,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onCreate(state);
         link = Program.started(getApplicationContext());
         folders = new Folders(this, link, state);
+        view = new Page(this, link);
         Program.shown(this::asked);
-        view = new SurfaceView(this);
         view.getHolder().addCallback(this);
         // A surface of a fixed size is not told of a new size of the view: it would only be stretched over it.
         view.addOnLayoutChangeListener((changed, l, t, r, b, wasL, wasT, wasR, wasB) -> {
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
         view.setOnTouchListener((touched, event) -> touch(event));
         setContentView(view);
+        view.requestFocus();
     }
 
     /** The program goes on behind the other apps, as it does behind other windows. */
@@ -71,13 +74,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- What the program asks ----
 
-    private void asked(int what, String text) {
+    private void asked(int what, byte[] text) {
         switch (what) {
             case Link.ASK_LINK:
-                open(text);
+                open(new String(text, StandardCharsets.UTF_8));
                 break;
             case Link.ASK_FOLDER:
-                folders.ask(text);
+                folders.ask(new String(text, StandardCharsets.UTF_8));
+                break;
+            case Link.ASK_FIELD:
+                view.typing.shown(text);
+                break;
+            case Link.ASK_KEYBOARD:
+                view.typing.up();
+                break;
+            case Link.ASK_COPY:
+                copy(new String(text, StandardCharsets.UTF_8));
+                break;
+            case Link.ASK_PASTE:
+                link.tell(Link.PASTE, clipboard());
                 break;
             default:
                 Log.w("anthracite", "event=android_ask status=rejected what=" + what);
@@ -90,6 +105,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (ActivityNotFoundException | SecurityException none) {
             Toast.makeText(this, "Bu bağlantıyı açacak bir uygulama yok.", Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void copy(String text) {
+        try {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Anthracite", text));
+        } catch (RuntimeException tooLong) {
+            // Android hands a clip from one program to another in one piece of at most a megabyte
+            Log.w("anthracite", "event=clipboard_copy status=failed chars=" + text.length());
+            Toast.makeText(this, "Bu kadar uzun bir metin panoya sığmıyor.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Empty when there is no text in it. */
+    private String clipboard() {
+        ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
+        CharSequence text = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(this);
+        return text == null ? "" : text.toString();
     }
 
     @Override

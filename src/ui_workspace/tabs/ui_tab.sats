@@ -8,6 +8,7 @@ staload "foundation/work_tally.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
+staload "win/text_field.sats"
 
 (* At most TABS_MAX tabs are open: a tab past it is not opened. The bound keeps every tab index
    and every index walk inside an int. *)
@@ -192,6 +193,13 @@ fun tabs_scroll(ts: Tabs, idx: TabIx, dv: Px, lim: DocY):<1> Tabs
 fun tabs_get_scroll(ts: !Tabs, idx: TabIx):<1> DocY
 fun tabs_set_scroll(ts: Tabs, idx: TabIx, sc: DocYD):<1> Tabs
 fun tabs_set_caret(ts: Tabs, idx: TabIx, c: Nat):<1> Tabs
+(* The next frame shows the caret, as after a key. *)
+fun tabs_follow(ts: Tabs, idx: TabIx):<1> Tabs
+(* What a keyboard outside the program sees of the tab's text (win/text_field.sats): dst becomes the window around the
+   caret, the one of len bytes from at on while that is one still. *)
+fun tabs_field(ts: !Tabs, idx: TabIx, at: Nat, len: Nat, dst: &Buf >> _):<1> FieldPlace
+(* What that keyboard did: the bytes [start, finish) become text, and the selection goes from anchor to caret. *)
+fun tabs_field_edit(ts: Tabs, idx: TabIx, edit: FieldEdit, text: !Buf):<1> Tabs
 fun tabs_get_path(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_get_title(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf):<1> Tabs

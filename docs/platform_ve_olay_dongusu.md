@@ -59,13 +59,27 @@ gibi, ayarlar söyler. Süreçte tek program vardır, bitince süreç de biter.
 - **Pencere** (`ANativeWindow`) ikinci soketten, onu yazan tek yerden (`Native.give`) tipli bir hak olarak gelir (`WindowHeld`).
 - **Metinler** üçüncü soketten akar. Java'nın metni olan iletisi uzunluğunu söyler, program onu olayı kuyruktan alırken okur.
   Atılan olayın metni de okunup atılır, yoksa sonraki ileti onu alırdı. Program da buradan Java'dan iş ister (`JavaAsk`: bağlantı
-  aç, klasör sor).
+  aç, klasör sor, metni göster, klavyeyi aç, panoya koy, panoyu ver).
 
 Sistemin haberleri (`SystemNews`, [system_news.sats](../src/win/system_news.sats)) pencere olaylarıyla aynı sırada gelir:
 
 - `NewsRest`: program arka plana geçiyor. Android süreci ondan sonra haber vermeden öldürebilir; notlar ve oturum o anda yazılır.
 - `NewsFolder`: sorulan klasör artık açık, kasa odur.
 - `NewsFront`: program yeniden önde. Bir şey taranmaz: arka plandaki değişiklikleri de izleyici (inotify) bildirir.
+
+**Klavye** Java'nındır ve belgeyi değil, programın gösterdiği bir kopyayı düzenler ([text_field.sats](../src/win/text_field.sats),
+[Typing.java](../android/java/org/anthracite/Typing.java)):
+
+- Program her kareden önce odaktaki metnin imleç çevresini gösterir (`app_field_show`, seçimin iki yanından 2 KB). Pencere yalnız
+  değiştiyse gider. Seçim bundan büyükse pencere boştur, yazılan seçimin yerine geçer.
+- Her gösterimin numarası vardır. Klavyenin yaptığı, kopyada tek bir değişiklik olarak (`NewsEdit`: aralık, yeni metin, seçim) o
+  numarayla döner. Önce programın kendi kopyasına uygulanır (`field_edited`): eski gösterimin değişikliği atılır (`EditStale`),
+  karakterin ortasına düşen ya da kopyanın dışına çıkan anlamsızdır (`EditNonsense`). Belge ancak ondan sonra değişir.
+- Yalnız satır sonu gelen değişiklik Enter tuşudur: liste ve alıntı masaüstündeki gibi sürer.
+- Donanım klavyesi ve klavyenin tuş olarak yolladıkları (`TOLD_KEY`) masaüstünün tuş yolundan geçer, kısayollar da öyle çalışır.
+- Oluşmakta olan sözcüğün altı çizilmez. Masaüstünde `plat_shows_field` yanlıştır, bu yolun hiçbiri koşmaz.
+
+Klavye açılınca Android görünümü küçültür; yeni boyut imleci izlemeyi ister (`field_resized`), imleç satırı görünür kalır.
 
 Android program ekrandan çıkınca pencereyi geri alır. Java o sırada `surfaceDestroyed` içinde bekler; program pencereyi bırakıp
 `link_let_go` ile yanıt verir. Bağlam ve dokular 1×1'lik yüzeyde yaşar, pencere dönünce ilk kare hemen çizilir. Bağlam da
@@ -79,8 +93,11 @@ arka plandayken geldi. Düzenlemenin ardından öldürülen süreç açılınca 
 açılmadı, nedeni bildirim satırında yazdı. Emülatörde (Android 17, ortak depolama FUSE) klasör seçimi izinle birlikte kasayı açtı;
 işaretlenen görev, programdan çıkılıp süreç öldürüldükten sonra dosyada ve yeniden açılan programda duruyordu.
 
-Şimdilik geçici olanlar: ölçeği `SurfaceHolder.setFixedSize` verir, dokunma sol tuş, sürükleme tekerlektir, klavye yoktur, pano
-yalnız program içindir.
+Klavye emülatörde Gboard ile denendi: İngilizce ve Arapça yazma, öneri seçme, otomatik düzeltme ve klavyenin onu geri alması, adım adım
+geri alma, Android panosuna kopyalama ve oradan yapıştırma. Telefonda (Android 8.1) üreticinin klavyesiyle Türkçe yazma ("yagmur"dan
+"yağmur"a düzeltme), sözcüğün ortasına yazma, silme ve arama alanı denendi.
+
+Şimdilik geçici olanlar: ölçeği `SurfaceHolder.setFixedSize` verir, dokunma sol tuş, sürükleme tekerlektir.
 
 ## Pano ve testler
 

@@ -317,6 +317,8 @@ in
         paste_plain = Off,
         line_sel = @{caret = 0, mark = 0},
         line_paste = Off,
+        field = text_field_none(),
+        field_up = Off,
         tree_sort = SortNameAsc,
         run = run_prefs_default(),
         answers_stale = true,

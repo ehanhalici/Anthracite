@@ -129,6 +129,7 @@ fun first_window{k:nat} .<k>. (
                     in
                         first_window(link, ring, tries - 1)
                     end
+                | ~ToldKey(_, _) => first_window(link, ring, tries - 1)
                 | ~ToldNonsense() => first_window(link, ring, tries - 1)
             )
 
@@ -269,6 +270,18 @@ fn told_done(p: !Plat, told: Told):<1> void =
         in
             fold@(p)
         end
+    | ~ToldKey(event, typed) => let
+            val+ @ANDROID_WIN(r) = p
+            val text = bufn_make(KEY_TEXT_BYTES)
+            val n = typed_text(text, typed)
+            val answer = ring_push_key(r.ring, event, text, n)
+            val () = bufn_free(text)
+            val () = fold@(p)
+        in
+            case+ answer of
+            | RingHas() => ()
+            | RingFull() => println!("event=android_event status=dropped reason=too_many_wait")
+        end
     | ~ToldNonsense() => println!("event=android_message status=rejected reason=unknown")
 
 (* How many messages are taken before the events they made are. *)
@@ -353,6 +366,26 @@ fn raw_of(event: WindowEvent):<> RawEvent =
         letter = event.letter
     }
 
+(* What comes with an event is kept until it is asked for: the clipboard (plat_read), or the news (plat_news). *)
+fn brought_kept(p: !Plat, event: WindowEvent):<1> void = let
+    val text = text_of(event)
+    val+ @ANDROID_WIN(r) = p
+in
+    if is_kind_ev(event.kind, KindSelNotify()) then let
+        val was = r.pasted
+        val () = r.pasted := text
+        val () = fold@(p)
+    in
+        pasted_dropped(was)
+    end else let
+        val was = r.news
+        val () = r.news := news_of(event, text)
+        val () = fold@(p)
+    in
+        system_news_free(was)
+    end
+end
+
 (* The next event there is, that of a selection first; KindNone when there is none. *)
 fn event_taken(p: !Plat):<1> RawEvent = let
     val+ @ANDROID_WIN(r) = p
@@ -369,10 +402,8 @@ in
     if is_kind_ev(news, KindNone()) then let
         val slot = ring_take(r.ring, r.text)
         val () = r.text_n := slot.typed
-        val was = r.news
-        val () = r.news := news_of(slot.event, text_of(slot.event))
         val () = fold@(p)
-        val () = system_news_free(was)
+        val () = brought_kept(p, slot.event)
     in
         raw_of(slot.event)
     end else let

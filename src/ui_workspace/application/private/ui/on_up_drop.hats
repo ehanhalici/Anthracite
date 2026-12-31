@@ -423,6 +423,11 @@ fun on_press(
 ): void = let
     val rest = app_press(pf | a, f, b, w, h)
     val fx = app_press_rest(pf | a, f, r, b, w, h, rest)
+    val () =
+        if plat_shows_field(p) then
+            field_pressed(a, b)
+        else
+            ()
 in
     app_selection_apply(p, fx.own_selection, fx.request_paste)
 end
@@ -473,6 +478,31 @@ fun app_answer_renderer(pf: !Ingress | a: !App): void =
             fold@(a)
         end
 
+(* What the keyboard on the screen did to the text it was shown; its Enter is the key. *)
+fun on_field_edit(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    edit: FieldEdit,
+    text: Buf
+): void =
+    case+ app_field_edit(pf | a, edit, text) of
+    | EditDone() => ()
+    | EditIsEnter() => let
+            val mods = @{ctrl = false, shift = false, alt = false}: Mods
+        in
+            on_key_alone(pf | a, p, f, r, KeyPressOf(key_code(KeyReturn()), None_vt(), mods))
+        end
+
+fun on_system_news(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, news: SystemNews): void =
+    case+ news of
+    | ~NewsEdit(edit, text) => on_field_edit(pf | a, p, f, r, edit, text)
+    | ~NewsNone() => ()
+    | NewsRest() => app_system_news(pf | a, news)
+    | NewsFront() => app_system_news(pf | a, news)
+    | NewsFolder(_) => app_system_news(pf | a, news)
+
 (* An event the preview's box did not take: a press or a key closes the box first, as the
    wheel off its box does. *)
 fun app_event_route(
@@ -505,9 +535,13 @@ in
     | ~EvNone() => ()
     | ~EvClose() => ()
     | ~EvExpose() => ()
-    | ~EvResize(_, _) => ()
+    | ~EvResize(_, _) =>
+        if plat_shows_field(p) then
+            field_resized(a)
+        else
+            ()
     | ~EvSelLost() => ()
-    | ~EvSystem(news) => app_system_news(pf | a, news)
+    | ~EvSystem(news) => on_system_news(pf | a, p, f, r, news)
     | ~EvSignalExit() => ()
 end
 

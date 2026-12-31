@@ -1013,6 +1013,13 @@ foreach(name w32_pure_contracts frame_rows_contracts)
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
 endforeach()
 
+# What a keyboard outside the program sees and changes (src/win/text_field.dats).
+anthracite_contract_test(text_field_contracts tests/win/text_field_contracts.dats)
+target_link_libraries(text_field_contracts PRIVATE host_program anthracite_platform)
+target_link_options(text_field_contracts PRIVATE -fuse-ld=lld)
+add_test(NAME text_field_contracts COMMAND text_field_contracts)
+set_tests_properties(text_field_contracts PROPERTIES TIMEOUT 120)
+
 # The messages of the Java side of Android (src/win_android/android_message.dats): pure as well.
 set(ANDROID_MESSAGE_C_SOURCES "")
 if(NOT "win_android" IN_LIST ANTHRACITE_BACKEND_DIRS)

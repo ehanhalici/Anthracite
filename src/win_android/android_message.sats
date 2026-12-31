@@ -2,6 +2,7 @@
    Pure: any four numbers are read to one of these. *)
 staload "mem.sats"
 staload "foundation/pixel.sats"
+staload "win/input.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
 
@@ -22,6 +23,20 @@ macdef TOLD_REST = 9
 macdef TOLD_FRONT = 10
 (* its fourth number is the length of a text that comes on a socket of its own (os_android/java_side.sats) *)
 macdef TOLD_FOLDER = 11
+(* its fourth number is the length of what is typed (EDIT_HEAD_BYTES and a text) *)
+macdef TOLD_EDIT = 12
+(* a key: its number among Android's and the held ones (KEY_SHIFTED ..), and the character it types *)
+macdef TOLD_KEY = 13
+(* the text of the clipboard, as was asked, which can be none *)
+macdef TOLD_PASTE = 14
+
+(* What of the second number of a key is held with it, on top of the key's own number. *)
+macdef KEY_SHIFTED = 65536
+macdef KEY_WITH_CTRL = 131072
+macdef KEY_WITH_ALT = 262144
+
+(* A character of Unicode, 0 for none. *)
+typedef Typed = [c:nat | c < 1114112] int(c)
 
 datavtype Told =
     (* a window of this size waits in the other socket: from now on the frames go there *)
@@ -29,15 +44,27 @@ datavtype Told =
     (* the window is taken away; Java waits for the answer (link_let_go) *)
     | ToldSurfaceGone of ()
     | ToldEvent of WindowEvent
+    (* a key that types the character, 0 when it types none *)
+    | ToldKey of (WindowEvent, Typed)
     (* no message there is *)
     | ToldNonsense of ()
 
 fun told_of(message: !BufN(MESSAGE_BYTES)):<1> Told
 
+(* The character as UTF-8 at the start of text: how many bytes that are. *)
+fun typed_text(text: !BufN(KEY_TEXT_BYTES), c: Typed):<!wrt> TypedCount
+
 (* ---- News of the system ----
 
    They wait among the events of the window, in their order: one is an event of the kind KindSystem whose x is the first
-   number of its message, and whose y is the length of its text. *)
+   number of its message, and whose y is the length of its text. A paste is an event of the kind KindSelNotify, as on the
+   desktops, with the length of its text in y as well.
+
+   The text of an edit begins with five numbers, as a message has them: the parts of a FieldEdit in their order
+   (win/text_field.sats). *)
+stadef EDIT_HEAD_BYTES = 20
+
+macdef EDIT_HEAD_BYTES = 20
 
 (* How long the text of an event is, which has to be taken from its socket with it: 0 when it has none. *)
 fun event_text_bytes(event: WindowEvent):<> [n:nat | n <= PX_MAX] int(n)

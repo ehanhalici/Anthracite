@@ -33,13 +33,25 @@ final class Link {
     static final int REST = 9;
     static final int FRONT = 10;
     static final int FOLDER = 11;
+    static final int EDIT = 12;
+    static final int KEY = 13;
+    static final int PASTE = 14;
+
+    /** What is held with a key, in the number of the key. */
+    static final int WITH_SHIFT = 1 << 16;
+    static final int WITH_CTRL = 1 << 17;
+    static final int WITH_ALT = 1 << 18;
 
     static final int ASK_LINK = 1;
     static final int ASK_FOLDER = 2;
+    static final int ASK_FIELD = 3;
+    static final int ASK_KEYBOARD = 4;
+    static final int ASK_COPY = 5;
+    static final int ASK_PASTE = 6;
 
     /** Does on the main thread what the program asks. */
     interface Asked {
-        void asked(int what, String text);
+        void asked(int what, byte[] text);
     }
 
     private static final int MESSAGE_BYTES = 16;
@@ -83,8 +95,7 @@ final class Link {
                     int what = numbers.getInt();
                     byte[] bytes = new byte[numbers.getInt()];
                     in.readFully(bytes);
-                    String text = new String(bytes, StandardCharsets.UTF_8);
-                    main.post(() -> asked.asked(what, text));
+                    main.post(() -> asked.asked(what, bytes));
                 }
             } catch (IOException ended) {
                 Log.i("anthracite", "event=android_asks status=ended");
@@ -111,8 +122,11 @@ final class Link {
 
     /** The message goes first: the program reads the text when it comes to it, so a long one never waits for nobody. */
     boolean tell(int what, String text) {
-        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length == 0 || bytes.length > TEXT_BYTES_MAX || !tell(what, 0, 0, bytes.length)) {
+        return tell(what, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    boolean tell(int what, byte[] bytes) {
+        if (bytes.length > TEXT_BYTES_MAX || !tell(what, 0, 0, bytes.length)) {
             return false;
         }
         try {

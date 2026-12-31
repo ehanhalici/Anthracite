@@ -10,6 +10,7 @@ staload "win/input.sats"
 staload "win/event_words.sats"
 staload "win/event_ring.sats"
 staload "win/system_news.sats"
+staload "win/text_field.sats"
 staload "win_android/android_message.sats"
 
 (* An event of the pointer at a place; ingress rejects a place out of range. *)
@@ -39,15 +40,15 @@ fn surface_of{w,h:int}(w: int(w), h: int(h)):<1> Told =
     else
         ToldSurface(w, h)
 
-(* The length of a text is one a text can have: none is empty where one is due. *)
-fn system_told{w:pos | w <= 16}{n:int}(what: int(w), n: int(n)):<1> Told =
+(* An event with a text: the length is one a text can have. *)
+fn event_with_text{w:pos | w <= 16}{n:int}(kind: EvKind, what: int(w), n: int(n)):<1> Told =
     if n < 0 then
         ToldNonsense()
     else if n > PX_MAX_VALUE then
         ToldNonsense()
     else let
         val event = @{
-            kind = KindSystem(),
+            kind = kind,
             x = what,
             y = n,
             button = ReadNoButton(),
@@ -57,6 +58,169 @@ fn system_told{w:pos | w <= 16}{n:int}(what: int(w), n: int(n)):<1> Told =
         }: WindowEvent
     in
         ToldEvent(event)
+    end
+
+fn system_told{w:pos | w <= 16}{n:int}(what: int(w), n: int(n)):<1> Told =
+    event_with_text(KindSystem(), what, n)
+
+(* ---- Keys ---- *)
+
+(* The editing keys. *)
+fn named_key{n:nat}(number: int(n)):<> KeyId =
+    case+ number of
+    | 19 => key_code(KeyUp())
+    | 20 => key_code(KeyDown())
+    | 21 => key_code(KeyLeft())
+    | 22 => key_code(KeyRight())
+    | 61 => key_code(KeyTab())
+    | 62 => 32
+    | 66 => key_code(KeyReturn())
+    | 160 => key_code(KeyReturn())
+    | 67 => key_code(KeyBackspace())
+    | 92 => key_code(KeyPageUp())
+    | 93 => key_code(KeyPageDown())
+    | 111 => key_code(KeyEscape())
+    | 112 => key_code(KeyDelete())
+    | 122 => key_code(KeyHome())
+    | 123 => key_code(KeyEnd())
+    (* a key that only types something, as a letter of another script or a sign *)
+    | _ => 0
+
+(* The key of an Android key number: the letters and digits as ASCII, the editing keys by name; 0 for one the keymap has
+   no name for. *)
+fn key_of{n:nat}(number: int(n)):<> KeyId =
+    if number - 29 < 26 then (
+        if number >= 29 then
+            number - 29 + 97
+        else if number < 7 then
+            0
+        else if number <= 16 then
+            number - 7 + 48
+        else
+            named_key(number)
+    ) else if number < 131 then
+        named_key(number)
+    else if number <= 142 then
+        number - 131 + 272
+    else
+        named_key(number)
+
+(* The key by what it types where Android's number tells nothing: ASCII, letters small. *)
+fn key_typing(c: Typed):<> KeyId =
+    if c < 32 then
+        0
+    else if c > 126 then
+        0
+    else if c < 65 then
+        c
+    else if c <= 90 then
+        c + 32
+    else
+        c
+
+fn letter_of(key: KeyId):<> KeyCharRead =
+    if key > 122 then
+        0
+    else if key >= 97 then
+        key
+    else if key > 57 then
+        0
+    else if key >= 48 then
+        key
+    else
+        0
+
+fn key_event_of(key: KeyId, held: Mods):<> WindowEvent =
+    @{
+        kind = KindKey(),
+        x = 0,
+        y = 0,
+        button = ReadNoButton(),
+        mods = held,
+        key = key,
+        letter = letter_of(key)
+    }
+
+(* A key's own control code (Enter types LF) is not text, and neither is half a pair of UTF-16. *)
+fn typed_of{c:int}(c: int(c)):<> Typed =
+    if c < 32 then
+        0
+    else if c >= 1114112 then
+        0
+    else if c < 55296 then
+        (if c = 127 then 0 else c)
+    else if c < 57344 then
+        0
+    else
+        c
+
+(* All but the last six bits of a character, and those as a byte behind the first one of UTF-8. *)
+typedef SixBits(c:int) = [q:nat | 64 * q <= c; c < 64 * q + 64] @(int(q), ByteValue)
+
+fn six_bits{c:nat | c < 1114112}(c: int(c)):<> SixBits(c) = let
+    prval [q:int,r:int] pdm = divmod_istot{c,64}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval () = mul_elim(pq)
+    val above = arith_ndiv(c, 64)
+in
+    @(above, 128 + (c - 64 * above))
+end
+
+implement typed_text(text, c) =
+    if c = 0 then
+        0
+    else if c < 128 then let
+        val () = bufn_set(text, 0, c)
+    in
+        1
+    end else let
+        val @(c1, last) = six_bits(c)
+    in
+        if c < 2048 then let
+            val () = bufn_set(text, 0, 192 + c1)
+            val () = bufn_set(text, 1, last)
+        in
+            2
+        end else let
+            val @(c2, third) = six_bits(c1)
+        in
+            if c < 65536 then let
+                val () = bufn_set(text, 0, 224 + c2)
+                val () = bufn_set(text, 1, third)
+                val () = bufn_set(text, 2, last)
+            in
+                3
+            end else let
+                val @(c3, second) = six_bits(c2)
+                val () = bufn_set(text, 0, 240 + c3)
+                val () = bufn_set(text, 1, second)
+                val () = bufn_set(text, 2, third)
+                val () = bufn_set(text, 3, last)
+            in
+                4
+            end
+        end
+    end
+
+(* Whether the bit is in the word, and the word without it. *)
+fn bit_off{b:pos}{x:nat | x < 2 * b}(x: int(x), bit: int(b)):<> [v:nat | v < b] @(int(v), bool) =
+    if x >= bit then @(x - bit, true) else @(x, false)
+
+fn key_told{x,y:int}(x: int(x), y: int(y)):<1> Told =
+    if x < 0 then
+        ToldNonsense()
+    else if x >= 2 * KEY_WITH_ALT then
+        ToldNonsense()
+    else let
+        val @(below_alt, alt) = bit_off(x, KEY_WITH_ALT)
+        val @(below_ctrl, ctrl) = bit_off(below_alt, KEY_WITH_CTRL)
+        val @(number, shift) = bit_off(below_ctrl, KEY_SHIFTED)
+        val typed = typed_of(y)
+        val named = key_of(number)
+        val key = (if named > 0 then named else key_typing(typed)): KeyId
+    in
+        ToldKey(key_event_of(key, @{ctrl = ctrl, shift = shift, alt = alt}), typed)
     end
 
 implement told_of(message) = let
@@ -86,6 +250,12 @@ in
         system_told(what, 0)
     else if what = TOLD_FOLDER then
         system_told(what, bufn_get32(message, 3))
+    else if what = TOLD_EDIT then
+        system_told(what, bufn_get32(message, 3))
+    else if what = TOLD_KEY then
+        key_told(x, y)
+    else if what = TOLD_PASTE then
+        event_with_text(KindSelNotify(), what, bufn_get32(message, 3))
     else
         ToldNonsense()
 end
@@ -93,7 +263,7 @@ end
 (* ---- News of the system ---- *)
 
 implement event_text_bytes(event) =
-    if is_kind_ev(event.kind, KindSystem()) then let
+    if is_kind_ev(event.kind, KindSystem()) orelse is_kind_ev(event.kind, KindSelNotify()) then let
         val n = event.y
     in
         if n > 0 then n else 0
@@ -113,10 +283,83 @@ fn bare_news(what: PxRead):<1> SystemNews =
     else
         NewsNone()
 
+(* One place of an edit. *)
+fn edit_place{n:nat}{i:nat | 4 * i + 4 <= n}(
+    b: !BufN(n),
+    i: int(i)
+):<> [v:int | ~1 <= v; v <= SZ_MAX] int(v) = let
+    val v = bufn_get32(b, i)
+in
+    if v < 0 then
+        ~1
+    else if v > 1073741823 then
+        ~1
+    else
+        v
+end
+
+(* The five numbers before the text, and the text without them. *)
+fn edit_in{n:nat | EDIT_HEAD_BYTES <= n}{m:nat | EDIT_HEAD_BYTES <= m; m <= n; n <= SZ_MAX}(
+    b: !BufN(n),
+    m: int(m)
+):<1> SystemNews = let
+    val turn = edit_place(b, 0)
+    val start = edit_place(b, 1)
+    val finish = edit_place(b, 2)
+    val anchor = edit_place(b, 3)
+    val caret = edit_place(b, 4)
+in
+    if turn < 0 then
+        NewsNone()
+    else if start < 0 then
+        NewsNone()
+    else if finish < 0 then
+        NewsNone()
+    else if anchor < 0 then
+        NewsNone()
+    else if caret < 0 then
+        NewsNone()
+    else let
+        var text = buf_make(m - EDIT_HEAD_BYTES + 1)
+        val () = buf_append_range(text, b, EDIT_HEAD_BYTES, m - EDIT_HEAD_BYTES)
+        val edit = @{
+            turn = turn,
+            start = start,
+            finish = finish,
+            anchor = anchor,
+            caret = caret
+        }: FieldEdit
+    in
+        NewsEdit(edit, text)
+    end
+end
+
+(* An edit whose head is not whole, or has a number no place has, is none. *)
+fn edit_whole{n:nat | n <= SZ_MAX}(b: !BufN(n)):<1> SystemNews = let
+    val m = bufn_len(b)
+in
+    if m >= EDIT_HEAD_BYTES then
+        edit_in(b, m)
+    else
+        NewsNone()
+end
+
+fn edit_news(whole: Buf):<1> SystemNews = let
+    val b = buf_index_open(whole)
+    val news = edit_whole(b)
+    val () = bufn_free(b)
+in
+    news
+end
+
 implement news_of(event, text) =
     if event.x = TOLD_FOLDER then (
         case+ text of
         | ~Some_vt(path) => NewsFolder(path)
+        | ~None_vt() => NewsNone()
+    ) else if event.x = TOLD_EDIT then (
+        case+ text of
+        | ~Some_vt(whole) => edit_news(whole)
         | ~None_vt() => NewsNone()
     ) else let
         val () = text_let_go(text)

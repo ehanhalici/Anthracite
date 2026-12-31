@@ -336,6 +336,9 @@ vtypedef App_record = @{
        query; one at a time), and whether a paste for it waits for the clipboard *)
     line_sel = LineSelection,
     line_paste = Toggle,
+    (* what a keyboard outside the program was shown (text_field.hats), and whether it comes up *)
+    field = TextField,
+    field_up = Toggle,
     tree_sort = TreeSort,
     (* the settings window's choices (config.json) *)
     run = RunPrefs,

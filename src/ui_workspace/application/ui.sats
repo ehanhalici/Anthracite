@@ -144,6 +144,9 @@ typedef AppView = @{
 
 fun app_view(a: !App): AppView
 (* A motion that changes what is drawn (hover zones, drags); false for any other event. *)
+(* Before a frame, on a system whose keyboard has to be shown the text around the caret (win/win.sats plat_shows_field):
+   shows it what changed. *)
+fun app_field_show(a: !App, p: !Plat): void
 fun app_motion_changes(a: !App, ev: !DeliveredEvent): bool
 (* 1 when every application selftest passed, 0 otherwise. *)
 (* The changes other programs made since the last call (watched with inotify): the tree is

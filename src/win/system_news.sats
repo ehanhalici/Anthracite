@@ -1,6 +1,7 @@
 (* What a system with apps tells one beside the events of its window. Data: the window backend makes it (win/win_events.sats
    plat_news), src/ingress hands it on, the application does what it asks. *)
 staload "mem.sats"
+staload "win/text_field.sats"
 
 datavtype SystemNews =
     (* nothing: the desktops have no such news *)
@@ -11,5 +12,7 @@ datavtype SystemNews =
     | NewsFront of ()
     (* the folder at the path is open to the program now, as was asked (os/desktop.sats folder_ask) *)
     | NewsFolder of (Buf)
+    (* the keyboard put the text there (win/win.sats plat_field) *)
+    | NewsEdit of (FieldEdit, Buf)
 
 fun system_news_free(news: SystemNews):<1> void

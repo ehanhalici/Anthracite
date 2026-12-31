@@ -13,6 +13,7 @@ staload "data_ast/document/doc.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "foundation/work_tally.sats"
+staload "win/text_field.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 

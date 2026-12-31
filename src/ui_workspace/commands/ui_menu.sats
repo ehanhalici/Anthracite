@@ -1,3 +1,4 @@
+staload "win/text_field.sats"
 staload "mem.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "win/input.sats"
@@ -41,6 +42,14 @@ fun edit_line_paste{n:nat}(
     b: &Buf >> Buf,
     sel: &LineSelection >> _,
     pasted: !BufN(n)
+):<1> EditResult
+(* What a keyboard outside the program did (win/text_field.sats): the bytes [start, finish) become text, cleaned as a
+   paste is, and the selection goes from anchor to caret. EditNone when the text stays. *)
+fun edit_line_field(
+    b: &Buf >> Buf,
+    sel: &LineSelection >> _,
+    edit: FieldEdit,
+    text: !Buf
 ):<1> EditResult
 (* The caret at the end of the text, nothing selected: a field that just took the keys. *)
 fun line_selection_end(b: !Buf):<> LineSelection

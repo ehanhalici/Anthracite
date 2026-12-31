@@ -243,6 +243,11 @@ fun frame_loop(
             else
                 drained
         ): Repaint
+        val () =
+            if plat_shows_field(p) then
+                app_field_show(a, p)
+            else
+                ()
     in
         if is_off(plat_running(p)) then
             ()

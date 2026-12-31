@@ -23,6 +23,14 @@ datatype JavaAsk =
     (* lets the user choose a folder, or, when the text is one, lets the program into it: the answer comes as an event of
        the window (KindFolder) *)
     | AskFolder
+    (* shows the keyboard what is around the caret: the text begins with numbers (win_android/android_field.dats) *)
+    | AskField
+    (* the keyboard comes up; no text *)
+    | AskKeyboard
+    (* the text is the clipboard's from now on *)
+    | AskCopy
+    (* brings the text of the clipboard, as an event of the window; no text *)
+    | AskPaste
 
 (* Java does it on its own thread; that it is gone is seen elsewhere. *)
 fun java_ask(what: JavaAsk, text: !Buf):<1> void

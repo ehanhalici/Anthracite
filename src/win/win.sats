@@ -7,6 +7,7 @@
    win_wl     the Wayland protocol, spoken over its socket
    win_win32  the windows of Windows
    win_android  the surface of an Activity, over messages of its Java side *)
+staload "win/text_field.sats"
 staload "flag.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
@@ -65,6 +66,13 @@ fun plat_also_wake(p: !Plat, wake: Wake):<1> void
 (* The input method, when the window system has one, is there from now on. *)
 fun plat_ensure_im(p: !Plat):<!wrt> void
 
+(* Whether the keyboard is one that has to be shown the text around the caret (win/text_field.sats): plat_field is told of
+   it before every frame then, and never otherwise. *)
+fun plat_shows_field(p: !Plat):<> bool
+fun plat_field(p: !Plat, field: &TextField):<1> void
+(* The user pressed where a text can be typed: a keyboard that hides comes up. *)
+fun plat_keyboard_up(p: !Plat):<1> void
+
 (* Which selection: the clipboard (copy and paste) or the last selected text, where the window system
    keeps one. *)
 datatype Selection =
@@ -74,6 +82,6 @@ datatype Selection =
 (* This window offers sel from now on: whoever pastes it asks here (EvSelRequest). *)
 fun plat_own(p: !Plat, sel: Selection):<!wrt> void
 (* Asks for sel: its bytes come as an event (EvPaste). *)
-fun plat_paste(p: !Plat, sel: Selection):<!wrt> void
+fun plat_paste(p: !Plat, sel: Selection):<1> void
 (* The window system reports this window as the owner of sel (after plat_own). *)
 fun plat_owns(p: !Plat, sel: Selection):<!ref> bool
