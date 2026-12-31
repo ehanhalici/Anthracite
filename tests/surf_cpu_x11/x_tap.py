@@ -77,7 +77,11 @@ class Tap:
         number = re.fullmatch(r":(\d+)(?:\.\d+)?", display)
         assert number, f"a display of this machine: {display}"
         self.server = socket.socket(socket.AF_UNIX)
-        self.server.connect(f"/tmp/.X11-unix/X{number[1]}")
+        place = f"/tmp/.X11-unix/X{number[1]}"
+        try:        # as Xlib does: the name without a file first, which nobody who tidies up /tmp takes away
+            self.server.connect("\0" + place)
+        except OSError:
+            self.server.connect(place)
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
