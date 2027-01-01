@@ -58,6 +58,46 @@ in
     s.hscroll := max(0, min(max_scroll, arith_add(s.hscroll, delta)))
 end
 
+(* The results go by pixels on, below 0 back; no further than the end of the last one at the end of the page. *)
+fun search_pulled(s: &App_record >> _, by: WheelStep, h: PxSumPos): void = let
+    val g = s.search_layout
+    val tall = g.rowHeight
+    val total = search_visible_count(s.hmeta, s.ixq)
+    val most = max(0, arith_sub(total, g.rows))
+    val to = arith_add(search_past_px(s), by)
+    val at = (
+        if to >= 0 then
+            @{row = arith_add(s.hscroll, quotient(to, tall)), px = arith_nmod(to, tall)}
+        else let
+            val up = arith_neg(to)
+            val rows = arith_add(quotient(arith_sub(up, 1), tall), 1)
+            val row = arith_sub(s.hscroll, rows)
+        in
+            if row < 0 then
+                @{row = 0, px = 0}
+            else
+                @{row = row, px = arith_sub(arith_sub(tall, 1), arith_nmod(arith_sub(up, 1), tall))}
+        end
+    ): @{row = Nat, px = SearchPx}
+    (* what the page has below its last whole row *)
+    val room = max(0, arith_sub(side_end(s, h), g.resultsTop))
+    val rest = arith_nmod(room, tall)
+    val last = (
+        if most = 0 then
+            @{row = 0, px = 0}
+        else if rest = 0 then
+            @{row = most, px = 0}
+        else
+            @{row = arith_sub(most, 1), px = arith_sub(tall, rest)}
+    ): @{row = Sz, px = SearchPx}
+    val over = at.row > last.row orelse (at.row = last.row andalso at.px > last.px)
+    val row = (if over then last.row else min(at.row, most)): Sz
+    val px = (if over then last.px else at.px): SearchPx
+    val () = s.hscroll := row
+in
+    s.search_past := @{row = row, px = px}
+end
+
 fun scroll_document(s: &App_record >> _, delta: WheelStep): void = let
     val idx = pane_of(s.focus, s.active, s.righti)
     val pane =

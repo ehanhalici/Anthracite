@@ -252,6 +252,17 @@ typedef TreeFit = @{
     line = natLte(TREE_LINE_MOST)
 }
 
+(* A row's height: each line after the first adds its own. *)
+stadef TREE_TALL_MAX = OPT_VALUE_MAX + TREE_LINES_MAX * TREE_LINE_MOST
+typedef TreeTall = [h:int | 26 <= h; h <= TREE_TALL_MAX] int(h)
+
+(* How much of visible row view is above the top of the tree in a narrow window: it holds while that row is the first
+   shown (treescroll), so whatever scrolls by rows begins at the top of one. *)
+typedef TreePast = @{
+    view = TreeRows,
+    px = natLte(TREE_TALL_MAX)
+}
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -281,8 +292,13 @@ vtypedef App_record = @{
     topen = Buf,
     tn = TreeRows,
     treescroll = TreeRows,
-    (* a byte for each row, the lines of its name; none until they are counted. The visible row to bring into sight once
-       they are, ~1 for none *)
+    (* the rows no closed folder hides, a word each, and how many: ~1 until they are looked for again (tree_seen_ready).
+       What changes the rows or opens a folder says so there *)
+    tree_seen = Buf,
+    tree_seen_n = [n:int | ~1 <= n; n <= TREE_ROWS_MAX] int(n),
+    tree_past = TreePast,
+    (* a byte for each row, the lines of its name: 0 until it comes near the page. The visible row to bring into sight
+       once the heights around it are known, ~1 for none *)
     tree_lines = Buf,
     tree_fit = TreeFit,
     tree_show = [r:int | ~1 <= r; r <= TREE_ROWS_MAX] int(r),
@@ -299,6 +315,8 @@ vtypedef App_record = @{
     scope = SearchScope,
     (* the first result row shown *)
     hscroll = Sz,
+    (* so much of it is above the top of the results in a narrow window, while it is the first (search_past_px) *)
+    search_past = @{row = Sz, px = SearchPx},
     search_state = SearchState,
     search_pattern = Option_vt(LiteralPattern),
     (* the next catalog record to search; the tab searched in the document scope *)
@@ -696,6 +714,7 @@ fun tree_rows_clear(s: &App_record >> _): void = let
     val () = buffer_clear(s.tree)
     val () = buffer_clear(s.tmeta)
     val () = buffer_clear(s.topen)
+    val () = s.tree_seen_n := ~1
     val () = buffer_clear(s.tree_lines)
     val () = s.tree_show := ~1
 in

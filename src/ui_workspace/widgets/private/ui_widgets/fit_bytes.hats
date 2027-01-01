@@ -30,18 +30,69 @@ fun fit_bytes_m{c:nat | c <= SZ_MAX}{i,n:int | 0 <= i; i <= n; n <= c} .<n-i>. (
     end else
         last_fit
 
-(* The copy was made for n bytes; bufn_reserve states n <= capacity as a static index. *)
-fn fit_in_copy{n:nat}(
+(* The start of the character byte i lies in. *)
+fun fit_start{c:nat}{i:nat | i < c} .<i>. (
+    src: !BufN(c),
+    i: int(i)
+):<> [k:nat | k <= i] int(k) = let
+    val b = bufn_get(src, i)
+in
+    if i = 0 then
+        0
+    else if b < 128 then
+        i
+    else if b >= 192 then
+        i
+    else
+        fit_start(src, i - 1)
+end
+
+(* From byte i, a start, on when p[0, i) fits, else from the character before it. *)
+fun fit_about{c:nat | c <= SZ_MAX}{i,n:nat | i < n; n <= c} .<i>. (
+    f: !Font,
+    r: !Rend,
+    p: ptr,
+    src: !BufN(c),
+    n: int(n),
+    max_w: UiLen,
+    i: int(i)
+):<1> [k:nat | k <= n] int(k) =
+    if i = 0 then
+        fit_bytes_m(f, r, p, src, n, max_w, 0, 0)
+    else if font_width(f, r, p, i) <= max_w then
+        fit_bytes_m(f, r, p, src, n, max_w, i, i)
+    else let
+        val before = fit_start(src, i - 1)
+    in
+        fit_about(f, r, p, src, n, max_w, before)
+    end
+
+(* The byte a text of n bytes and w pixels is cut at for max_w of them, were its characters all as wide. *)
+fn fit_guess{n:pos | n <= SZ_MAX}(n: int(n), w: PxNat, max_w: UiLen):<> natLt(n) = let
+    (* in 64ths of a pixel *)
+    val one = max(1, arith_ndiv(64 * w, n))
+    (* clamp: a text that is cut is wider than this *)
+    val room = max(0, min(PX_MAX_VALUE, max_w))
+in
+    (* clamp: a guess only *)
+    max(0, min(n - 1, arith_ndiv(64 * room, one)))
+end
+
+(* The copy was made for n bytes; bufn_reserve states n <= capacity as a static index. The text is w wide as a whole.
+   Each width asked for is a text to shape, so the search begins where the cut is likely, not at the first character. *)
+fn fit_in_copy{n:pos | n <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     p: ptr,
     copy: &Buf >> _,
     n: int(n),
+    w: PxNat,
     max_w: UiLen
 ):<1> [k:nat | k <= n] int(k) = let
     val () = buf_index_var(copy)
     val () = bufn_reserve(copy, n)
-    val fit = fit_bytes_m(f, r, p, copy, n, max_w, 0, 0)
+    val near = fit_start(copy, fit_guess(n, w, max_w))
+    val fit = fit_about(f, r, p, copy, n, max_w, near)
     val () = buf_unindex_var(copy)
 in
     fit
@@ -52,16 +103,22 @@ implement ui_fit_str_bytes(f, r, p, n, max_w) =
         0
     else if max_w <= 0 then
         0
-    else if font_width(f, r, p, n) <= max_w then
-        n
     else let
-        (* the bytes are read from a checked copy, never through the raw pointer *)
-        var copy = buf_make(n)
-        val () = buf_append(copy, p, n)
-        val fit = fit_in_copy(f, r, p, copy, n, max_w)
-        val () = buf_free(copy)
+        val w = font_width(f, r, p, n)
     in
-        fit
+        if w <= max_w then
+            n
+        else if n > SZ_MAX_VALUE then
+            0
+        else let
+            (* the bytes are read from a checked copy, never through the raw pointer *)
+            var copy = buf_make(n)
+            val () = buf_append(copy, p, n)
+            val fit = fit_in_copy(f, r, p, copy, n, w, max_w)
+            val () = buf_free(copy)
+        in
+            fit
+        end
     end
 
 (* pl + pr <= bw is tested as pr <= bw - pl, so no sum of two paddings is formed. *)

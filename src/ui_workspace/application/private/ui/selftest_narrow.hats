@@ -388,6 +388,27 @@ in
     selftest_narrow_told("whole_name", opened andalso shut andalso back andalso gone andalso short)
 end
 
+(* Under a finger the tree goes by pixels: within the first row, back no further than its top, on no further than the end of
+   the last row at the end of the page. *)
+fun selftest_tree_pulled(s: &App_record >> _, f: !Font, tall: TreeTall, h: PxSumPos): bool = let
+    val top = tree_top_y_of(s)
+    val () = tree_pulled(s, f, 10, h)
+    val within = s.treescroll = 0 andalso tree_past_px(s) = 10
+    val same = tree_source_at_y(s, arith_add(top, arith_sub(tall, 11)))
+    val next = tree_source_at_y(s, arith_add(top, arith_sub(tall, 10)))
+    val () = tree_pulled(s, f, ~300, h)
+    val back = s.treescroll = 0 andalso tree_past_px(s) = 0
+    val () = tree_pulled(s, f, 3000, h)
+    val room = tree_room(s, h)
+    val last = tree_place_above(s, 2, room)
+    val px = tree_past_px(s)
+    val ends = s.treescroll = last.view andalso px = last.px
+    val () = println!("event=tree_pulled view=", last.view, " px=", px)
+    val () = tree_pulled(s, f, ~3000, h)
+in
+    within andalso same = 0 andalso next = 1 andalso back andalso ends andalso px > 0
+end
+
 (* The first row takes the lines of its name, and a press anywhere on it is one on it; the last row can be scrolled to
    the top of a page too short for both. *)
 fun selftest_names_rows(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
@@ -403,9 +424,11 @@ fun selftest_names_rows(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
                 val next = tree_source_at_y(s, arith_add(top, tall))
                 val fits = not(tree_overflows(s, NARROW_TEST_H))
                 val short = arith_add(arith_add(top, tall), UI_TOUCH_SIZE + 10)
+                val pulled = selftest_tree_pulled(s, f, tall, short)
                 val () = tree_scroll_to(s, 9, short)
                 val scrolled = s.treescroll
                 val () = tree_scroll_to_show(s, 0, short)
+                val () = tree_show_wanted(s, f, short)
                 val shown = s.treescroll
                 val () = println!(
                     "event=long_names lines=",
@@ -423,6 +446,7 @@ fun selftest_names_rows(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
                     andalso last = 0
                     andalso next = 1
                     andalso fits
+                    andalso pulled
                     andalso scrolled = 1
                     andalso shown = 0
             end

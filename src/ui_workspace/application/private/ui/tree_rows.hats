@@ -2,7 +2,7 @@
 
 (* The top of a drawn row, which is above the end of the sidebar. *)
 stadef TREE_ROWS_END = PX_SUM_MAX + 2 * PX_MAX + 30 + 2 * OPT_VALUE_MAX
-typedef TreeRowY = [y:nat | y <= TREE_ROWS_END] int(y)
+typedef TreeRowY = [y:int | ~TREE_TALL_MAX <= y; y <= TREE_ROWS_END] int(y)
 
 (* left = guides still to draw (depth - d). *)
 fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
@@ -38,8 +38,9 @@ end
 
 (* ---- The names of a narrow window ----
 
-   Its sidebar shows every name whole: one too long for a line goes on below, and its row is that much taller. The lines
-   are counted once for all rows (tree_lines), as presses and the scroll need the heights without the renderer. *)
+   Its sidebar shows every name whole: one too long for a line goes on below, and its row is that much taller. Lines are
+   counted only for the rows near the page, each once (tree_lines): presses and the scroll need the heights without the
+   renderer, and to measure every name of a large folder would hold the frame up for seconds. *)
 
 (* Where a name begins, and the room it has: a folder tells at the right end whether it is open. *)
 fun tree_name_x(
@@ -54,66 +55,202 @@ in
     max(1, arith_sub(arith_sub(s.sidew, right), tree_name_x(s, row.depth)))
 end
 
-(* Row rows - left and those after it. *)
-fun tree_lines_count{n,k:nat | n <= k; k <= TREE_ROWS_MAX} .<n>. (
-    left: int(n),
-    rows: int(k),
-    f: !Font,
-    r: !Rend,
+fun tree_row_count_lines(s: &App_record >> _, f: !Font, source: TreeSource): TreeLines =
+    case+ tree_meta_row(s.tmeta, source) of
+    | ~None_vt() => 1
+    | ~Some_vt(row) => let
+            var text: Buf = buf_make(128)
+            val () = tree_row_label(s.tree, row.text_off, row.text_len, row.dir, text)
+            val room = tree_name_room(s, row)
+            val lines = name_lines(TREE_LINES_MAX, f, text, room)
+            val () = buf_free(text)
+        in
+            lines
+        end
+
+fun tree_line_read{c:nat}(b: !BufN(c), row: TreeSource): ByteValue =
+    if row < 0 then
+        1
+    else if row < bufn_len(b) then
+        bufn_get(b, row)
+    else
+        1
+
+fun tree_line_put{c:nat}(b: !BufN(c), row: TreeSource, lines: TreeLines): void =
+    if row < 0 then
+        ()
+    else if row < bufn_len(b) then
+        bufn_set(b, row, lines)
+    else
+        ()
+
+(* From here on the height of the row is known. *)
+fun tree_row_measure(s: &App_record >> _, f: !Font, source: TreeSource): void = let
+    val () = buf_index_var(s.tree_lines)
+    val known = tree_line_read(s.tree_lines, source) > 0
+    val () = buf_unindex_var(s.tree_lines)
+in
+    if known then
+        ()
+    else let
+        val lines = tree_row_count_lines(s, f, source)
+        val () = buf_index_var(s.tree_lines)
+        val () = tree_line_put(s.tree_lines, source, lines)
+    in
+        buf_unindex_var(s.tree_lines)
+    end
+end
+
+(* The visible rows before v, up to the one that reaches room pixels above it. *)
+fun tree_measure_above{v:nat | v <= TREE_ROWS_MAX} .<v>. (
     s: &App_record >> _,
-    text: &Buf >> _,
-    seg: &Buf >> _
+    f: !Font,
+    v: int(v),
+    room: PxSumNat
+): void =
+    if v = 0 then
+        ()
+    else let
+        val above = arith_sub(v, 1)
+        val source = tree_source_for_view(s, above)
+        val () = tree_row_measure(s, f, source)
+        val tall = tree_row_tall(s, source)
+    in
+        if tall >= room then
+            ()
+        else
+            tree_measure_above(s, f, above, arith_sub(room, tall))
+    end
+
+(* Visible row v and the left - 1 after it, up to the one that reaches room pixels below its top. *)
+fun tree_measure_below{n,v:nat | n + v <= 2 * TREE_ROWS_MAX} .<n>. (
+    left: int(n),
+    s: &App_record >> _,
+    f: !Font,
+    v: int(v),
+    room: [m:int | m <= PX_SUM_MAX + TREE_TALL_MAX] int(m)
 ): void =
     if left = 0 then
         ()
+    else if room <= 0 then
+        ()
     else let
-        val lines = (
-            case+ tree_meta_row(s.tmeta, arith_sub(rows, left)) of
-            | ~None_vt() => 1
-            | ~Some_vt(row) => let
-                    val () = tree_row_label(s.tree, row.text_off, row.text_len, row.dir, text)
-                    val room = tree_name_room(s, row)
-                    val @(lines, _) =
-                        name_tip_measure(TREE_LINES_MAX, f, r, text, 0, room, seg, 0, 0)
-                in
-                    max(1, lines)
-                end
-        ): TreeLines
-        val () = buf_push(s.tree_lines, lines)
+        val source = tree_source_for_view(s, v)
+        val () = tree_row_measure(s, f, source)
+        val rest = arith_sub(room, tree_row_tall(s, source))
     in
-        tree_lines_count(left - 1, rows, f, r, s, text, seg)
+        tree_measure_below(left - 1, s, f, arith_add(v, 1), rest)
     end
 
-(* The count belongs to the rows, the width and the indent; another size or face of the text drops it (ensure_chrome). *)
-fun tree_lines_known(s: &App_record): bool =
+fun tree_lines_zero{n:nat} .<n>. (b: &Buf >> _, left: int(n)): void =
+    if left = 0 then
+        ()
+    else let
+        val () = buf_push(b, 0)
+    in
+        tree_lines_zero(b, left - 1)
+    end
+
+(* A count belongs to the rows, the width and the indent; another size or face of the text drops it (ensure_chrome). *)
+fun tree_lines_valid(s: &App_record): bool =
     buf_len(s.tree_lines) = s.tn
         andalso s.tree_fit.w = s.sidew
         andalso s.tree_fit.indent = s.run.tree_indent
 
-fun ensure_tree_lines(f: !Font, r: !Rend, s: &App_record >> _, h: PxSumPos): void =
-    if is_off(s.narrow) then
-        ()
-    else if tree_lines_known(s) then
+fun tree_lines_renew(s: &App_record >> _, f: !Font): void =
+    if tree_lines_valid(s) then
         ()
     else let
-        val () = font_set_px(f, s.fontpx)
         val lh = min(TREE_LINE_MOST, font_line_h(f))
         val () = s.tree_fit := @{w = s.sidew, indent = s.run.tree_indent, line = lh}
         val () = buffer_clear(s.tree_lines)
-        var text: Buf = buf_make(128)
-        var seg: Buf = buf_make(128)
         val rows = s.tn
-        val () = tree_lines_count(rows, rows, f, r, s, text, seg)
-        val () = buf_free(seg)
-        val () = buf_free(text)
-        val wanted = s.tree_show
-        val () = s.tree_show := ~1
     in
-        if wanted >= 0 then
-            tree_scroll_to_show(s, wanted, h)
-        else
-            ()
+        tree_lines_zero(s.tree_lines, rows)
     end
+
+fun tree_show_wanted(s: &App_record >> _, f: !Font, h: PxSumPos): void = let
+    val wanted = s.tree_show
+    val () = s.tree_show := ~1
+in
+    if wanted < 0 then
+        ()
+    else let
+        (* with the two rows after it (tree_show_uneven) *)
+        val after = min(tree_visible_count(s), min(TREE_ROWS_MOST, arith_add(wanted, 3)))
+        val room = tree_room(s, h)
+        val () = tree_measure_above(s, f, after, room)
+    in
+        tree_show_uneven(s, wanted, h)
+    end
+end
+
+(* The heights of the page and of the last page, and the tree within its range. *)
+fun ensure_tree_lines(f: !Font, s: &App_record >> _, h: PxSumPos): void =
+    if is_off(s.narrow) then
+        tree_clamp_scroll(s, h)
+    else let
+        val () = font_set_px(f, s.fontpx)
+        val () = tree_lines_renew(s, f)
+        val room = tree_room(s, h)
+        val total = tree_visible_count(s)
+        val () = tree_measure_above(s, f, total, room)
+        val () = tree_show_wanted(s, f, h)
+        val first = s.treescroll
+        val source = tree_source_for_view(s, first)
+        val () = tree_row_measure(s, f, source)
+        val () = tree_clamp_scroll(s, h)
+        val below = arith_add(room, tree_past_px(s))
+        val first = s.treescroll
+    in
+        tree_measure_below(total, s, f, first, below)
+    end
+
+(* ---- Pulled by a finger ---- *)
+
+(* The place down pixels below the top of visible row v, in it or in one of the left - 1 after it. *)
+fun tree_place_below{n,v:nat | n + v <= 2 * TREE_ROWS_MAX; v <= TREE_ROWS_MAX} .<n>. (
+    left: int(n),
+    s: &App_record >> _,
+    f: !Font,
+    v: int(v),
+    down: PxSumNat
+): TreePast = let
+    val source = tree_source_for_view(s, v)
+    val () = tree_row_measure(s, f, source)
+    val tall = tree_row_tall(s, source)
+in
+    if down < tall then
+        @{view = v, px = down}
+    else if left = 0 then
+        @{view = v, px = 0}
+    else if v >= TREE_ROWS_MOST then
+        @{view = v, px = 0}
+    else
+        tree_place_below(left - 1, s, f, arith_add(v, 1), arith_sub(down, tall))
+end
+
+(* The tree goes by pixels on, below 0 back. *)
+fun tree_pulled(s: &App_record >> _, f: !Font, by: WheelStep, h: PxSumPos): void = let
+    val () = font_set_px(f, s.fontpx)
+    val v = s.treescroll
+    val to = arith_add(tree_past_px(s), by)
+    val at = (
+        if to < 0 then let
+            val up = arith_neg(to)
+            val () = tree_measure_above(s, f, v, up)
+        in
+            tree_place_above(s, v, up)
+        end else let
+            val rows = tree_visible_count(s)
+        in
+            tree_place_below(rows, s, f, v, to)
+        end
+    ): TreePast
+    val () = tree_place_set(s, at)
+in
+    tree_clamp_scroll(s, h)
+end
 
 (* A row of the sidebar that has the whole of a narrow window, its name in s.scratch: a folder has its picture before the
    name and tells at the right end whether it is open. *)
@@ -149,10 +286,8 @@ fun draw_tree_row_wide(
     prval () = mul_nat_nat_nat(pf)
     val name_y = pen_of(arith_add(row_y, px_half(arith_sub(row_h, tall))))
     val room = tree_name_room(s, row)
-    var seg: Buf = buf_make(128)
     val name_x = tree_name_x(s, row.depth)
-    val () = name_tip_paint(lines, f, r, s.scratch, 0, room, seg, name_x, name_y, col)
-    val () = buf_free(seg)
+    val () = name_lines_paint(lines, f, r, s.scratch, room, name_x, name_y, col)
 in
     if folder then let
         val () = ui_draw_icon(
@@ -333,11 +468,11 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSu
     (* clamp: a window shorter than the tree top leaves no height for rows *)
     val end_y = side_end(s, h)
     val visible_h = max(0, arith_sub(end_y, top_y))
-    val () = ensure_tree_lines(f, r, s, h)
-    val () = tree_clamp_scroll(s, h)
+    val () = ensure_tree_lines(f, s, h)
+    val first_y = arith_sub(top_y, tree_past_px(s))
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)
-    val () = draw_tree_rows(total, f, r, s, s.treescroll, top_y, end_y, sidew)
+    val () = draw_tree_rows(total, f, r, s, s.treescroll, first_y, end_y, sidew)
     val shover =
         s.hoverx >= arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH)
             andalso s.hoverx < sidew

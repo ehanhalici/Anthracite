@@ -123,6 +123,7 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
         val () = tree_rows_clear(s)
         val cover = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn, s.tree_sort)
         val () = tree_open_defaults(s.tree, s.tmeta, s.open_dirs, s.topen, s.tn)
+        val () = s.tree_seen_n := ~1
         val () = tree_selection_find(s)
         val () = tree_unseen_settle(s, cover)
     in
@@ -1018,10 +1019,19 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
     val top = g.resultsTop
     (* a panel shorter than the results top has no room for a row: nothing to draw *)
     val () =
-        if top <= h then
-            search_rows(arith_sub(h, top), f, r, s, 0, top, g.rowHeight)
-        else
+        if top > h then
             ()
+        else if is_off(s.narrow) then
+            search_rows(arith_sub(h, top), f, r, s, 0, top, g.rowHeight)
+        else let
+            val (pf_clip | outer) = rend_clip_push(r, 0, top, sidew, arith_sub(h, top))
+            val first = max(0, arith_sub(top, search_past_px(s)))
+            (* with the rows that the ends of the page cut *)
+            val room = arith_add(arith_sub(h, first), arith_sub(g.rowHeight, 1))
+            val () = search_rows(min(room, 2 * PX_MAX_VALUE), f, r, s, 0, first, g.rowHeight)
+        in
+            rend_clip_pop(pf_clip | r, outer)
+        end
 in
     draw_search_scroll_bar(r, s, total, sidew, h)
 end

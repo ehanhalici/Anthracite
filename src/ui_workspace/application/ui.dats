@@ -123,6 +123,8 @@ staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/font_files.sats"
 staload "data_font/resources/font_document_metrics.sats"
+staload "data_font/text/font_text.sats"
+staload "data_font/text/span/font_span_types.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 
 (* Private implementation groups share this owner and its linear representation. *)

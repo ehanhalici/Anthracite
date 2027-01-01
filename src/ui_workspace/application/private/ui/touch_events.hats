@@ -225,24 +225,14 @@ in
             scroll_document(s, by)
         end
     | AimTree() => let
-            (* the row that goes out of sight, or comes into it *)
-            val passed = (
-                if up > 0 then
-                    s.treescroll
-                else
-                    arith_sub(s.treescroll, 1)
-            ): Int
-            val source = tree_source_for_view(s, passed)
-            val row = tree_row_tall(s, source)
-            val rows = steps_taken(s, up, row)
+            val by = steps_taken(s, up, 1)
         in
-            scroll_tree(s, rows, h)
+            tree_pulled(s, f, by, h)
         end
     | AimResults() => let
-            val row = s.search_layout.rowHeight
-            val rows = steps_taken(s, up, row)
+            val by = steps_taken(s, up, 1)
         in
-            scroll_search(s, rows)
+            search_pulled(s, by, h)
         end
     | AimList() => let
             val by = steps_taken(s, up, 1)

@@ -333,6 +333,49 @@ in
     pending_work_publish(tabs_free(empty))
 end
 
+(* Under a finger the results go by pixels: back to the top, and on until the last one ends with the page. *)
+fun selftest_results_pulled(f: !Font, r: !Rend, s: &App_record >> _): bool = let
+    val () = s.narrow := On
+    val () = s.hscroll := 0
+    val () = draw_sidebar_search(f, r, s, s.sidew, 600)
+    val g = s.search_layout
+    val tall = g.rowHeight
+    val near = min(3000, arith_add(tall, 5))
+    val () = search_pulled(s, near, 600)
+    val on = s.hscroll = 1 andalso search_past_px(s) = 5
+    val under =
+        search_view_at(s, arith_add(min(600, g.resultsTop), arith_sub(min(600, tall), 5))) = 2
+    val () = search_pulled(s, ~6, 600)
+    val back = s.hscroll = 0 andalso search_past_px(s) = arith_sub(tall, 1)
+    val total = search_visible_count(s.hmeta, s.ixq)
+    (* one pull is at most so long: from near the end, and from near the top *)
+    val () = s.hscroll := max(0, arith_sub(total, arith_add(g.rows, 2)))
+    val () = search_pulled(s, 3000, 600)
+    val end_y = min(600, side_end(s, 600))
+    (* the page's last pixel is the last result's, and the next one is no result's *)
+    val ends =
+        search_view_at(s, arith_sub(end_y, 1)) = arith_sub(total, 1)
+            andalso search_view_at(s, end_y) = total
+    val () = s.hscroll := 2
+    val () = search_pulled(s, ~3000, 600)
+    val top = s.hscroll = 0 andalso search_past_px(s) = 0
+    val () = s.narrow := Off
+    val () = println!(
+        "event=search_pulled on=",
+        on,
+        " under=",
+        under,
+        " back=",
+        back,
+        " ends=",
+        ends,
+        " top=",
+        top
+    )
+in
+    on andalso under andalso back andalso ends andalso top
+end
+
 (* Results that overflow have a scroll bar: a press at its end goes to the last result
    without opening one, a drag follows the pointer, and the resize handle leaves it alone. *)
 fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_record >> _): bool = let
@@ -361,7 +404,7 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
         dragged
     )
 in
-    over andalso handle andalso ended andalso dragged
+    over andalso handle andalso ended andalso dragged andalso selftest_results_pulled(f, r, s)
 end
 
 (* Without results there is no bar, and the handle takes both sides of the edge again. *)

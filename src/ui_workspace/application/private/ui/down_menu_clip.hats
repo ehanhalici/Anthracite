@@ -206,7 +206,7 @@ in
     then
         (s.qfocus := On; ts)
     else let
-        val visible = search_visible_hit(s.search_layout, y, s.hscroll)
+        val visible = search_view_at(s, y)
         val row = search_source_row(s.hmeta, s.ixq, visible)
     in
         search_result_click(pf | s, ts, row, x)
