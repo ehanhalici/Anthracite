@@ -424,6 +424,8 @@ vtypedef App_record = @{
     tall_h = PxSumPos,
     (* whether the cards of the open notes lie over the page, and how far they are scrolled *)
     list_open = Toggle,
+    (* what the cards show of their notes, by tab; none while they are shut *)
+    card_pages = [n:nat] CardPages(n),
     (* whether the note's whole name lies below the bar that cuts it *)
     name_open = Toggle,
     list_at = natLte(PX_MAX),

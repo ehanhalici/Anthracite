@@ -336,6 +336,7 @@ in
         tall_w = 1,
         tall_h = 1,
         list_open = Off,
+        card_pages = CardPagesNil(),
         name_open = Off,
         list_at = 0,
         sheet_at = 0,

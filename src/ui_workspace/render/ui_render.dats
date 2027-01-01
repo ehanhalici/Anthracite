@@ -68,6 +68,8 @@ staload "data_font/resources/font_paint.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "data_font/text/font_text.sats"
+staload "data_font/text/span/font_span_types.sats"
+staload "data_font/text/span/font_span.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/visual/visual_decor.sats"
 
@@ -106,3 +108,4 @@ macdef UI_WRAP_CELL_WIDTH = 9
 #include "ui_workspace/render/private/ui_render/point_hit.hats"
 #include "ui_workspace/render/private/ui_render/embed_selection.hats"
 #include "ui_workspace/render/private/ui_render/link_peek.hats"
+#include "ui_workspace/render/private/ui_render/card_page.hats"

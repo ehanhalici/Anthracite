@@ -207,6 +207,8 @@ fun tabs_field(ts: !Tabs, idx: TabIx, at: Nat, len: Nat, dst: &Buf >> _):<1> Fie
 fun tabs_field_edit(ts: Tabs, idx: TabIx, edit: FieldEdit, text: !Buf):<1> Tabs
 (* dst becomes the beginning of the tab's text, whole characters of at most so many bytes. *)
 fun tabs_head(ts: !Tabs, idx: TabIx, most: natLte(4096), dst: &Buf >> _):<1> void
+(* Whether that text is read as Markdown; On when there is no such tab. *)
+fun tabs_is_md(ts: !Tabs, idx: TabIx):<1> Toggle
 fun tabs_get_path(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_get_title(ts: !Tabs, idx: TabIx, dst: &Buf >> _):<1> void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf):<1> Tabs

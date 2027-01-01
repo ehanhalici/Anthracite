@@ -127,12 +127,12 @@ fun selftest_narrow_list(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
     val () = selftest_narrow_tool(pf | a, f, r, 3)
     val made = selftest_narrow_seen(a)
     val () = selftest_narrow_tool(pf | a, f, r, 4)
-    val () = selftest_narrow_press(pf | a, f, r, 154, 48 + 12 + 160 + 20)
+    val () = selftest_narrow_press(pf | a, f, r, 154, 48 + CARD_GAP + CARD_PITCH + 20)
     val shut = selftest_narrow_seen(a)
     val () = selftest_narrow_press(pf | a, f, r, NARROW_TEST_W - 20, 20)
     val again = selftest_narrow_seen(a)
     val () = selftest_narrow_tool(pf | a, f, r, 4)
-    val () = selftest_narrow_press(pf | a, f, r, 154, 48 + 12 + 160 + 20)
+    val () = selftest_narrow_press(pf | a, f, r, 154, 48 + CARD_GAP + CARD_PITCH + 20)
     val () = selftest_narrow_press(pf | a, f, r, 20, 20)
     val left = selftest_narrow_seen(a)
 in
@@ -150,6 +150,79 @@ in
             andalso not(again.list)
             andalso left.notes = 2
             andalso not(left.list)
+    )
+end
+
+fun selftest_card_pages{n:nat} .<n>. (pages: !CardPages(n), held: natLte(9)): natLte(9) =
+    case+ pages of
+    | CardPagesNil() => held
+    | CardPagesCons(_, page, rest) => let
+            val one = (
+                case+ page of
+                | CardPageNone() => 0
+                | CardPageHeld(d, _, _) => if doc_nnodes(d) > 0 then 1 else 0
+            ): natLt(2)
+        in
+            selftest_card_pages(rest, min(9, held + one))
+        end
+
+fun selftest_cards_held(a: !App): Nat =
+    case+ a of
+    | @APP(s) => let
+            val held = selftest_card_pages(s.card_pages, 0)
+            prval () = fold@(a)
+        in
+            held
+        end
+
+(* A long name takes its card whole and no more, a short one a line; the notes are read under short names while the cards
+   are open. *)
+fun selftest_narrow_cards(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    var name: Buf = buf_make(256)
+    var seg: Buf = buf_make(64)
+    val () = font_set_px(f, 18)
+    val lh = font_line_h(f)
+    val () = buffer_append_string(name, "kisa")
+    var held_name: CardName = CardNameNone()
+    val short = draw_card_head(f, r, name, held_name, 20, 60, 130, seg)
+    val again = draw_card_head(f, r, name, held_name, 20, 60, 130, seg)
+    val () =
+        buffer_append_string(name, " ama sonra cok uzayan bir not adi ki kartin butun satirlarini ")
+    val () = buffer_append_string(
+        name,
+        "doldurur ve yine de bitmez cunku daha da uzun yazilmis bir addir"
+    )
+    val long = draw_card_head(f, r, name, held_name, 20, 60, 130, seg)
+    val () = card_name_free(held_name)
+    val () = buf_free(seg)
+    val () = buf_free(name)
+    val () = selftest_narrow_tool(pf | a, f, r, 4)
+    val () = selftest_narrow_frame(pf | a, f, r, NARROW_TEST_W, NARROW_TEST_H)
+    val held = selftest_cards_held(a)
+    val () = selftest_narrow_press(pf | a, f, r, 20, 20)
+    val () = selftest_narrow_frame(pf | a, f, r, NARROW_TEST_W, NARROW_TEST_H)
+    val left = selftest_cards_held(a)
+    val () = println!(
+        "event=note_cards short=",
+        short,
+        " long=",
+        long,
+        " lh=",
+        lh,
+        " held=",
+        held,
+        " left=",
+        left
+    )
+in
+    selftest_narrow_told(
+        "cards",
+        short = lh
+            andalso again = short
+            andalso long <= CARD_H - 2 * CARD_PAD
+            andalso long + lh > CARD_H - 2 * CARD_PAD
+            andalso held > 0
+            andalso left = 0
     )
 end
 
@@ -490,6 +563,7 @@ fun selftest_narrow(pf: !Ingress | r: !Rend, root: string): natLte(1) = let
     val begins = selftest_narrow_begins(pf | app, f, r)
     val drawer = selftest_narrow_drawer(pf | app, f, r)
     val list = selftest_narrow_list(pf | app, f, r)
+    val cards = selftest_narrow_cards(pf | app, f, r)
     val menus = selftest_narrow_menus(pf | app, f, r)
     val view = selftest_narrow_view(pf | app, f, r)
     val edge = selftest_narrow_edge(pf | app, f, r)
@@ -508,6 +582,7 @@ in
         andalso begins
         andalso drawer
         andalso list
+        andalso cards
         andalso menus
         andalso view
         andalso edge

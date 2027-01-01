@@ -571,7 +571,13 @@ fun draw_editor_panes(
         else
             choose_tabrow(f, r, ts, s, st_l, st_r)
     ): Tabs
-    val ts3 = draw_editor_left_pane(f, r, s, ts2, ox, half, h)
+    (* the cards of the notes hide the page *)
+    val ts3 = (
+        if is_on(s.narrow) andalso is_on(s.list_open) then
+            ts2
+        else
+            draw_editor_left_pane(f, r, s, ts2, ox, half, h)
+    ): Tabs
     val ts4 = draw_editor_right_pane(f, r, s, ts3, mid, right_w, h)
     val ph = s.tabs;
     val () = s.tabs := ts4;

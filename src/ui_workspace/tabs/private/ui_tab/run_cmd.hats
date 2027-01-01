@@ -360,6 +360,17 @@ implement tabs_head(ts, idx, most, dst) =
     else
         buffer_clear(dst)
 
+fun tabs_is_md_m{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)):<1> Toggle =
+    case+ ts of
+    | TNil() => On
+    | TCons(doc, _, _, _, rest) =>
+        if idx = 0 then
+            doc_is_md(doc)
+        else
+            tabs_is_md_m(rest, idx - 1)
+
+implement tabs_is_md(ts, idx) = if idx >= 0 then tabs_is_md_m(ts, idx) else On
+
 implement tabs_get_path(ts, idx, dst) = tabs_get_buf(ts, idx, TabFieldPath(), dst)
 
 implement tabs_get_title(ts, idx, dst) = tabs_get_buf(ts, idx, TabFieldTitle(), dst)

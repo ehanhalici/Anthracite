@@ -125,6 +125,10 @@ staload "core_runtime/font_files.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/span/font_span_types.sats"
+staload "data_font/text/span/font_span.sats"
+staload "data_font/text/span/font_span_paint.sats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/run/font_run.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 
 (* Private implementation groups share this owner and its linear representation. *)

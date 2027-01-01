@@ -11,6 +11,7 @@ staload "gfx/gfx.sats"
 staload "data_image/img_common.sats"
 staload "data_image/image.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/text/span/font_span_types.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
 staload "foundation/work_tally.sats"
@@ -837,6 +838,55 @@ fun link_peek_release(c: &Cache >> _, note: PeekNote):<1> void
 fun link_peek_note_free(note: PeekNote):<1> PendingWork
 (* A wheel notch over the box: the held note's text moves step pixels, inside its range. *)
 fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat):<!wrt> void
+
+(* ---- The beginning of a note on its card (application note_cards.hats) ----
+   CardPageHeld: a small document of its own with that text, the text it was made of, and the layout it was drawn with last.
+   The open note itself keeps the layout of its pane. *)
+typedef CardLaid = @{
+    laid = PeekLaidState,
+    width = PxNat,
+    lh = PxSumNat
+}
+
+datavtype CardPage =
+    | CardPageNone of ()
+    | CardPageHeld of (Doc, Buf, CardLaid)
+
+(* The lines of a card's name as they are drawn, each with its place from the top. *)
+#define CARD_NAME_LINES 12
+
+datavtype CardLines(int) =
+    | CardLinesNil(0) of ()
+    | {n:nat} CardLinesCons(n + 1) of (natLt(CARD_NAME_LINES), FontSpanLayout, CardLines(n))
+
+(* CardNameHeld: the name, the width and the size of the text its lines were made for, and how many they are. *)
+datavtype CardName =
+    | CardNameNone of ()
+    | {n:nat} CardNameHeld of (Buf, PxPos, FontPx, natLte(CARD_NAME_LINES), CardLines(n))
+
+datavtype CardPages(int) =
+    | CardPagesNil(0) of ()
+    | {n:nat} CardPagesCons(n + 1) of (CardName, CardPage, CardPages(n))
+
+fun card_name_free(name: CardName):<1> void
+
+(* text as it is read, from the top, in the w by h pixels at (x, y), at the font's size; what is further down is cut. *)
+fun draw_card_page(
+    f: !Font,
+    r: !Rend,
+    text: !Buf,
+    md: Toggle,
+    page: &CardPage >> _,
+    x: PxNat,
+    y: WindowY,
+    w: PxPos,
+    h: PxNat,
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _
+):<1> void
+fun card_pages_free{n:nat}(pages: CardPages(n)):<1> PendingWork
+
 (* How far the held note's text is scrolled up (0 when none is held). *)
 fun link_peek_scrolled(note: !PeekNote):<> DocPx
 (* The width the held note's rows were laid out at (0 when none is held). *)

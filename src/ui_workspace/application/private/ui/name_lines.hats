@@ -147,7 +147,7 @@ fun name_fit_from
     else
         name_fit_from(flags, places, arith_add(e, 1), n, most, e)
 
-(* The end of the line starting at st; as name_tip_line_end. *)
+(* The end of the line starting at st. *)
 fun name_line_end{n,s:nat | s < n; n <= SZ_MAX}(
     cuts: !WrapTablesOf(n),
     text: !Buf,
@@ -169,8 +169,12 @@ in
     end else if name_tip_after(text, fit, arith_add(fit, 1), 32) > fit then
         (* the space after a full line stays at its end: it would start the next one *)
         arith_add(fit, 1)
-    else
-        name_tip_cut(text, st, fit)
+    else let
+        (* a word goes whole to the next line, unless it is longer than one *)
+        val after = name_tip_break(text, st, fit)
+    in
+        if after > st then after else fit
+    end
 end
 
 fun name_lines_count{k,l:nat | k + l <= SZ_MAX}{n,s:nat | s <= n; n <= SZ_MAX} .<k>. (

@@ -40,6 +40,7 @@ fun selftest_search_release(s: App_record): void = let
     val () = ingress_watch_close(s.copies)
     val () = merge_slot_free(s.merge)
     val () = pending_work_publish(link_peek_note_free(s.peek_note))
+    val () = pending_work_publish(card_pages_free(s.card_pages))
     val () = buf_free(s.peek_rel)
     val () = buf_free(s.peek_anchor)
     val () = tab_hist_free(s.tab_hists)
