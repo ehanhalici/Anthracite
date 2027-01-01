@@ -50,7 +50,7 @@ macdef GL_COMPILE_STATUS = $extval(GlShaderStatus, "GL_COMPILE_STATUS")
 macdef GL_LINK_STATUS = $extval(GlProgramStatus, "GL_LINK_STATUS")
 macdef GL_COLOR_BUFFER_BIT = $extval(GlClearMask, "GL_COLOR_BUFFER_BIT")
 macdef GL_FALSE = $extval(GlBoolean, "GL_FALSE")
-macdef GL_DYNAMIC_DRAW = $extval(GlEnum, "GL_DYNAMIC_DRAW")
+macdef GL_STREAM_DRAW = $extval(GlEnum, "GL_STREAM_DRAW")
 macdef GL_FLOAT = $extval(GlEnum, "GL_FLOAT")
 macdef GL_TRIANGLES = $extval(GlEnum, "GL_TRIANGLES")
 macdef GL_SRC_ALPHA = $extval(GlEnum, "GL_SRC_ALPHA")
@@ -120,7 +120,6 @@ fun glGenBuffers(n: int, b: &GlBuffer >> _):<!wrt> void = "mac#"
 fun glDeleteBuffers(n: int, b: &GlBuffer):<!wrt> void = "mac#"
 fun glBindBuffer(target: GlBufferTarget, b: GlBuffer):<!wrt> void = "mac#"
 fun glBufferData(target: GlBufferTarget, size: lint, data: ptr, usage: GlEnum):<!wrt> void = "mac#"
-fun glBufferSubData(target: GlBufferTarget, off: lint, size: lint, data: ptr):<!wrt> void = "mac#"
 fun glEnableVertexAttribArray(i: uint):<!wrt> void = "mac#"
 (* start is a place in the buffer that is bound, which OpenGL takes in the form of a pointer:
    gl_buffer_offset makes it from the bytes before it. *)

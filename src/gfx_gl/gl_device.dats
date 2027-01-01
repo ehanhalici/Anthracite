@@ -40,10 +40,9 @@ fn attribute{o:nat}(i: uint, components: Sz, off: int(o)):<!wrt> void =
         gl_buffer_offset(off)
     )
 
-fn gl_batch_bind(vao: GlVertexArray, vbo: GlBuffer, nbytes: Sz): void = let
+fn gl_batch_bind(vao: GlVertexArray, vbo: GlBuffer): void = let
     val () = glBindVertexArray(vao)
     val () = glBindBuffer(GL_ARRAY_BUFFER, vbo)
-    val () = glBufferData(GL_ARRAY_BUFFER, anth_i2lint(nbytes), the_null_ptr, GL_DYNAMIC_DRAW)
     val () = glEnableVertexAttribArray(u_of(RENDER_POSITION_ATTRIBUTE))
     val () = glEnableVertexAttribArray(u_of(RENDER_COLOR_ATTRIBUTE))
     val () = glEnableVertexAttribArray(u_of(RENDER_TEXTURE_ATTRIBUTE))
@@ -77,7 +76,7 @@ fn device_over(prog: GlProgram, blur_prog: GlProgram, rect_prog: GlProgram): Gpu
     var vbo: GlBuffer = NO_BUFFER
     val () = glGenVertexArrays(1, vao)
     val () = glGenBuffers(1, vbo)
-    val () = gl_batch_bind(vao, vbo, BATCH_MAX_VERTICES * RENDER_VERTEX_BYTES)
+    val () = gl_batch_bind(vao, vbo)
     val () = gl_init_state(prog)
 in
     GPU_GL(@{
@@ -250,16 +249,19 @@ implement gpu_scissor(d, w, h, clip) =
     else
         clip_apply(screen_under(d, w, h), clip)
 
+(* Memory of its own for every batch. The card still reads what the batch before it left in the buffer: written over in
+   place, a phone's driver (Mali) copies the whole buffer for each batch, which took more time than all the rest of a
+   frame. *)
 fn upload_batch(d: !GpuDev, batch: !Buf, count: VertexCount): void = let
     val+ GPU_GL(s) = d
     val () = glBindVertexArray(s.vao)
     val () = glBindBuffer(GL_ARRAY_BUFFER, s.vbo)
 in
-    glBufferSubData(
+    glBufferData(
         GL_ARRAY_BUFFER,
-        anth_i2lint(0),
         anth_i2lint(count * RENDER_VERTEX_BYTES),
-        buf_ptr(batch)
+        buf_ptr(batch),
+        GL_STREAM_DRAW
     )
 end
 
